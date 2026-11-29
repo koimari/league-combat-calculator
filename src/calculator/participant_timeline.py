@@ -1787,6 +1787,78 @@ def _support_effect_templates(
                 denial_receipts.append(dict(template))
             continue
         templates.append(_apply_item_support_selection(attacker, template, all_actors))
+    # Cross-ally champion resistance shred propagation (e.g. Corki E, Renekton E,
+    # Jarvan IV Q, Wukong Q, Vi W, Kog'Maw Q, Rumble E, Evelynn W).
+    # Authority.SPLIT with owner=attacker.participant_id: the caster's pair fight
+    # already priced its own resistance windows, so teammates receive the shred
+    # without double-applying to the caster.
+    shred_windows = result.get("champion_shred_windows")
+    shred_target_id = target_id or applied_pair_defender
+    if isinstance(shred_windows, list) and shred_windows and shred_target_id:
+        champion_name = str(attacker.champion_data["name"])
+        for shred_idx, win in enumerate(shred_windows):
+            if not isinstance(win, Mapping):
+                continue
+            s_key = str(win["source_key"])
+            w_time = float(win["time"])
+            w_dur = float(win["duration"])
+            w_pers = bool(win["persistent"])
+            if not w_pers and w_dur <= 0.0:
+                continue
+            a_pct = float(win["armor_reduction_percent"])
+            a_flat = float(win["armor_reduction_flat"])
+            m_pct = float(win["mr_reduction_percent"])
+            m_flat = float(win["mr_reduction_flat"])
+            if a_pct > 0.0 or a_flat > 0.0:
+                templates.append(
+                    {
+                        "kind": PacketKind.DAMAGE_MODIFIER.value,
+                        "time": w_time,
+                        "duration": w_dur,
+                        "persistent": w_pers,
+                        "amount": a_pct if a_pct > 0.0 else a_flat,
+                        "armor_reduction_percent": a_pct,
+                        "armor_reduction_flat": a_flat,
+                        "resistance_type": "armor",
+                        "all_sources": True,
+                        "damage_classes": frozenset({DamageClass.PHYSICAL}),
+                        "attack_classes": frozenset(AttackClass),
+                        "owner": attacker.participant_id,
+                        "attacker": attacker.participant_id,
+                        "target": shred_target_id,
+                        "target_scope": "enemy_champion",
+                        "target_policy": "pair_target",
+                        "source": f"{champion_name} {s_key} — Armor Shred",
+                        "_event_id": (
+                            f"{attacker.participant_id}:champ_shred:armor:{s_key}:{shred_idx}"
+                        ),
+                    }
+                )
+            if m_pct > 0.0 or m_flat > 0.0:
+                templates.append(
+                    {
+                        "kind": PacketKind.DAMAGE_MODIFIER.value,
+                        "time": w_time,
+                        "duration": w_dur,
+                        "persistent": w_pers,
+                        "amount": m_pct if m_pct > 0.0 else m_flat,
+                        "mr_reduction_percent": m_pct,
+                        "mr_reduction_flat": m_flat,
+                        "resistance_type": "magic_resistance",
+                        "all_sources": True,
+                        "damage_classes": frozenset({DamageClass.MAGIC}),
+                        "attack_classes": frozenset(AttackClass),
+                        "owner": attacker.participant_id,
+                        "attacker": attacker.participant_id,
+                        "target": shred_target_id,
+                        "target_scope": "enemy_champion",
+                        "target_policy": "pair_target",
+                        "source": f"{champion_name} {s_key} — MR Shred",
+                        "_event_id": (
+                            f"{attacker.participant_id}:champ_shred:mr:{s_key}:{shred_idx}"
+                        ),
+                    }
+                )
     # The champion-cast cleanse (Gangplank W Remove Scurvy).
     #  Every W cast is a cleanse activation at the cast time — the game's
     #  W is a heal+cleanse cast, NOT an optional toggle (no user option;

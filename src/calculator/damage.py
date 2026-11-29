@@ -21,7 +21,10 @@ from .fight.after.amplifiers import _add_expose_weakness, _apply_damage_amplifie
 from .fight.after.empowered_swings import _reattribute_empowered_swings
 from .fight.after.execute_display import _add_execute_display
 from .fight.after.fight_notes import _collect_fight_notes
-from .fight.after.resistance_windows import _apply_resistance_windows
+from .fight.after.resistance_windows import (
+    _apply_resistance_windows,
+    serialize_shred_windows,
+)
 from .fight.after.reprice import _add_shadowflame_cinderbloom
 from .fight.after.shield_outcome import _resolve_starting_shield_outcome
 from .fight.after.stored_damage import _add_stored_damage
@@ -433,6 +436,7 @@ def calculate_fight_damage(
         "timeline_coverage": timeline_coverage,
         "damage_events": damage_events,
         "control_events": rotation.control_events,
+        "champion_shred_windows": serialize_shred_windows(state),
         **shield_outcome,
         # Exposed for champion-specific ability calculators (Case 1: stack
         # acceleration). Champions like Vayne can check which autos grant

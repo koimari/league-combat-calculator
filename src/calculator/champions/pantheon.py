@@ -152,6 +152,10 @@ def _grand_starfall(
     # One shockwave crossing the target area — one part and one hit, which
     # carries R's reviewed slow into the event ledger.
     entry["event_order_certified"] = "single_hit"
+    pen = extract_value(ability, "Armor Penetration", rank)
+    if pen > 0:
+        entry["stat_buff"] = {"armor_penetration_percent": pen}
+        entry["innate_grant"] = True
     entry["detail"] = (
         f"{'Reduced edge' if attr == 'Reduced Damage' else 'Center'} "
         "Magic Damage row (edge hits take up to 50% less)."

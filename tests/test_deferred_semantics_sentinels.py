@@ -121,6 +121,8 @@ ARMED_MODIFIER_FIELDS = frozenset(
         "next_event_only",
         "armor_reduction_percent",
         "mr_reduction_percent",
+        "armor_reduction_flat",
+        "mr_reduction_flat",
         "resistance_type",
         "holder",
         # The roster slot that *authored* the packet, which is what the

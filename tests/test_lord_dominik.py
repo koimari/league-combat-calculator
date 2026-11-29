@@ -47,10 +47,8 @@ def test_level_14_rengar_ldr_against_ambessa_target_context() -> None:
     assert amplifier["total_damage"] == pytest.approx(
         result["total_damage"] * 0.09 / 1.09
     )
-    # base armor untouched + bonus armor x 0.65
-    assert result["effective_armor"] == pytest.approx(
-        base_armor + ambessa_stats["bonus_armor"] * 0.65
-    )
+    # LDR's 35% is TOTAL armor penetration (cuts both base and bonus armor).
+    assert result["effective_armor"] == pytest.approx(ambessa_stats["armor"] * 0.65)
     assert {event["damage_type"] for event in amplifier["damage_events"]} == {
         "physical",
         "magic",

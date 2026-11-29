@@ -511,10 +511,10 @@ def test_a_bonus_channel_holder_routes_its_cached_percentage_to_bonus_armour(
         (get_item_by_name(holder)["stats"]["armorPenetration"]).get("percent", 0.0)
     )
     assert percent
-    assert stat_derivation.armor_penetration_split(holder, percent) == (0.0, percent)
+    assert stat_derivation.armor_penetration_split(holder, percent) == (percent, 0.0)
     stats = get_item_stats(get_item_by_name(holder))
-    assert stats["armor_penetration_bonus_percent"] == percent
-    assert stats["armor_penetration_percent"] == 0.0
+    assert stats["armor_penetration_percent"] == percent
+    assert stats["armor_penetration_bonus_percent"] == 0.0
 
 
 def test_a_total_channel_holder_says_so_rather_than_being_left_to_silence() -> None:
@@ -558,7 +558,7 @@ def test_the_channel_declaration_is_not_counted_as_runtime_behaviour() -> None:
         for rule in catalog.behavior_rules("Last Whisper")
         if rule.family is RuleFamily.STAT_DERIVATION
     ]
-    assert rule.payload.granted is DerivedStat.ARMOR_PENETRATION_BONUS_PERCENT
+    assert rule.payload.granted is DerivedStat.ARMOR_PENETRATION_PERCENT
     assert not catalog.declares_runtime_behaviour(rule)
 
 

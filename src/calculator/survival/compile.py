@@ -167,7 +167,12 @@ def unrepresentable_modifier_receipt(template: Mapping[str, Any]) -> str | None:
         multiplier = _finite_or_none(declared or 1.0, floor=0.0)
         if multiplier is None:
             return "support_damage_modifier_multiplier=nonfinite"
-    for field in ("armor_reduction_percent", "mr_reduction_percent"):
+    for field in (
+        "armor_reduction_percent",
+        "mr_reduction_percent",
+        "armor_reduction_flat",
+        "mr_reduction_flat",
+    ):
         if _finite_or_none(template.get(field)) is None:
             return f"support_damage_modifier_{field}=nonfinite"
     return None

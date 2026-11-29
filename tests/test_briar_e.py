@@ -1153,6 +1153,7 @@ class TestDeterministicReceipts:
                 event
                 for event in combat["support_events"]
                 if event.get("kind") == "damage_modifier"
+                and event.get("target") == event.get("attacker")
             ]
 
         one, two = modifiers(first), modifiers(second)
