@@ -2,9 +2,9 @@
   "coupled_scenarios": {
     "amp_armed_mage_roster": {
       "combat/0:main/incoming": "0.0",
-      "combat/0:main/outgoing": "1713.1",
+      "combat/0:main/outgoing": "1633.7",
       "combat/1:ally:Pantheon/incoming": "0.0",
-      "combat/1:ally:Pantheon/outgoing": "874.9",
+      "combat/1:ally:Pantheon/outgoing": "954.3",
       "combat/2:enemy:Aatrox/incoming": "2588.0",
       "combat/2:enemy:Aatrox/outgoing": "0.0",
       "fights/0:Aatrox": "3681.8"
@@ -38,10 +38,10 @@
       "combat/0:main/incoming": "2469.3",
       "combat/0:main/outgoing": "2318.4",
       "combat/1:ally:Pantheon/incoming": "2179.0",
-      "combat/1:ally:Pantheon/outgoing": "1646.8",
-      "combat/2:enemy:Aatrox/incoming": "1973.1",
+      "combat/1:ally:Pantheon/outgoing": "1804.3",
+      "combat/2:enemy:Aatrox/incoming": "2052.4",
       "combat/2:enemy:Aatrox/outgoing": "2859.0",
-      "combat/3:enemy:Malphite/incoming": "1992.1",
+      "combat/3:enemy:Malphite/incoming": "2070.3",
       "combat/3:enemy:Malphite/outgoing": "1789.3",
       "fights/0:Aatrox": "1148.4",
       "fights/1:Malphite": "1170.0"
@@ -81,12 +81,12 @@
     },
     "control_event_roster": {
       "combat/0:main/incoming": "2849.0",
-      "combat/0:main/outgoing": "2513.4",
+      "combat/0:main/outgoing": "2336.8",
       "combat/1:ally:Pantheon/incoming": "2503.0",
-      "combat/1:ally:Pantheon/outgoing": "1954.3",
-      "combat/2:enemy:Aatrox/incoming": "2177.7",
+      "combat/1:ally:Pantheon/outgoing": "2169.6",
+      "combat/2:enemy:Aatrox/incoming": "2208.0",
       "combat/2:enemy:Aatrox/outgoing": "3502.4",
-      "combat/3:enemy:Veigar/incoming": "2290.0",
+      "combat/3:enemy:Veigar/incoming": "2298.3",
       "combat/3:enemy:Veigar/outgoing": "1849.6",
       "fights/0:Aatrox": "2487.4",
       "fights/1:Veigar": "2634.0"
@@ -157,16 +157,16 @@
       "combat/0:main/incoming": "736.3",
       "combat/0:main/outgoing": "2189.8",
       "combat/1:ally:Pantheon/incoming": "678.9",
-      "combat/1:ally:Pantheon/outgoing": "843.6",
-      "combat/2:enemy:Malphite/incoming": "3033.4",
+      "combat/1:ally:Pantheon/outgoing": "926.0",
+      "combat/2:enemy:Malphite/incoming": "3115.9",
       "combat/2:enemy:Malphite/outgoing": "1415.2",
       "fights/0:Malphite": "2282.7"
     },
     "mandate_abyssal_curse_roster": {
       "combat/0:main/incoming": "1021.2",
-      "combat/0:main/outgoing": "1699.4",
+      "combat/0:main/outgoing": "1567.7",
       "combat/1:ally:Pantheon/incoming": "875.3",
-      "combat/1:ally:Pantheon/outgoing": "888.6",
+      "combat/1:ally:Pantheon/outgoing": "1020.3",
       "combat/2:enemy:Aatrox/incoming": "2588.0",
       "combat/2:enemy:Aatrox/outgoing": "1896.6",
       "fights/0:Aatrox": "2423.1"
@@ -189,19 +189,19 @@
       "fights/1:Vayne": "494.3"
     },
     "score_event_scan_holder": {
-      "combat/0:main/incoming": "1547.5",
-      "combat/0:main/outgoing": "1865.2",
-      "combat/1:ally:Pantheon/incoming": "1319.5",
-      "combat/1:ally:Pantheon/outgoing": "824.6",
-      "combat/2:enemy:Aatrox/incoming": "2689.9",
-      "combat/2:enemy:Aatrox/outgoing": "2867.0",
+      "combat/0:main/incoming": "1258.1",
+      "combat/0:main/outgoing": "1821.3",
+      "combat/1:ally:Pantheon/incoming": "1072.8",
+      "combat/1:ally:Pantheon/outgoing": "904.0",
+      "combat/2:enemy:Aatrox/incoming": "2725.3",
+      "combat/2:enemy:Aatrox/outgoing": "2330.9",
       "fights/0:Aatrox": "1865.2"
     },
     "score_event_view_holder": {
       "combat/0:main/incoming": "1026.6",
-      "combat/0:main/outgoing": "1763.4",
+      "combat/0:main/outgoing": "1684.0",
       "combat/1:ally:Pantheon/incoming": "875.3",
-      "combat/1:ally:Pantheon/outgoing": "824.6",
+      "combat/1:ally:Pantheon/outgoing": "904.0",
       "combat/2:enemy:Aatrox/incoming": "2588.0",
       "combat/2:enemy:Aatrox/outgoing": "1901.9",
       "fights/0:Aatrox": "2089.8"
@@ -210,8 +210,8 @@
       "combat/0:main/incoming": "1547.5",
       "combat/0:main/outgoing": "1643.9",
       "combat/1:ally:Pantheon/incoming": "1319.5",
-      "combat/1:ally:Pantheon/outgoing": "824.6",
-      "combat/2:enemy:Aatrox/incoming": "2468.5",
+      "combat/1:ally:Pantheon/outgoing": "904.0",
+      "combat/2:enemy:Aatrox/incoming": "2547.8",
       "combat/2:enemy:Aatrox/outgoing": "2867.0",
       "fights/0:Aatrox": "1643.9"
     },
@@ -308,11 +308,11 @@
       "numeric_leaves": 0,
       "sections": "coupled_scenarios"
     },
-    "git_head": "c419bdfd8868be55fd53ad97d137caa84a430ec9",
+    "git_head": "b3b0f4147cb397577caf27281a135294e41195d8",
     "items_fetched_at": 1787268672.008812,
     "producer_count": 6,
     "scenario_count": 32,
     "snapshot_kind": "coupled",
-    "src_tree_sha": "de3e7724cccb9219c5c87bccc9bb3494b757e21c"
+    "src_tree_sha": "f9354a0ee2fe07c1dc97d3ed4f39c47f9177fb5b"
   }
 }
