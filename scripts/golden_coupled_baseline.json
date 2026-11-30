@@ -105,10 +105,6 @@
             "shield_absorbed": 0.0,
             "sources": [
               {
-                "name": "Comet Spear",
-                "total_damage": 233.7
-              },
-              {
                 "name": "Shield Vault",
                 "total_damage": 112.5
               },
@@ -119,6 +115,10 @@
               {
                 "name": "Grand Starfall",
                 "total_damage": 469.5
+              },
+              {
+                "name": "Comet Spear",
+                "total_damage": 233.7
               }
             ],
             "support_shield_received": 0.0,
@@ -680,6 +680,18 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[1].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[1].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[1].crowd_control.until": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[1].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -924,18 +936,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[2].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[2].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[2].crowd_control.until": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[2].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -1060,6 +1060,10 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[3].support_damage_multiplier.multiplier": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[3].time": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -1077,10 +1081,6 @@
             "view_tag": "applied"
           },
           "events[4].raw_damage": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[4].support_damage_multiplier.multiplier": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -2894,58 +2894,41 @@
             "time": 0.0
           },
           {
-            "area_damage": true,
-            "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 233.7,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:0",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 233.7,
-            "raw_damage": 430.0,
-            "sequence": 0,
-            "skillshot": true,
-            "source": "Q",
-            "target": "enemy:Aatrox",
-            "time": 0.0
-          },
-          {
             "attacker": "ally:Pantheon",
             "cc_duration": 1.0,
             "cc_kind": "stun",
             "crowd_control": {
               "duration": 1.0,
               "kind": "stun",
-              "until": 1.2
+              "until": 1.0
             },
             "damage": 112.5,
             "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:1",
+            "event_id": "ally:Pantheon:enemy:Aatrox:0",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 112.5,
             "raw_damage": 207.0,
-            "sequence": 1,
+            "sequence": 0,
             "source": "W",
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.0
           },
           {
             "attacker": "ally:Pantheon",
             "cc_kind": "none",
             "damage": 138.6,
             "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:2",
+            "event_id": "ally:Pantheon:enemy:Aatrox:1",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 138.6,
             "raw_damage": 255.0,
-            "sequence": 2,
+            "sequence": 1,
             "skillshot": true,
             "source": "E",
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.0
           },
           {
             "area_damage": true,
@@ -2953,12 +2936,12 @@
             "cc_kind": "slow",
             "damage": 469.5,
             "damage_type": "magic",
-            "event_id": "ally:Pantheon:enemy:Aatrox:3",
+            "event_id": "ally:Pantheon:enemy:Aatrox:2",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 469.5,
             "raw_damage": 700.0,
-            "sequence": 3,
+            "sequence": 2,
             "skillshot": true,
             "source": "R",
             "support_damage_multiplier": {
@@ -2966,7 +2949,24 @@
               "source": "Abyssal Mask \u2014 Unmake"
             },
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.0
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 233.7,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Aatrox:3",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 233.7,
+            "raw_damage": 430.0,
+            "sequence": 3,
+            "skillshot": true,
+            "source": "Q",
+            "target": "enemy:Aatrox",
+            "time": 0.1
           },
           {
             "area_damage": true,
@@ -4232,11 +4232,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 },
                 {
                   "end": 8.0,
@@ -4263,11 +4263,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "crowd_control_until": 1.8,
@@ -5465,10 +5465,6 @@
             "shield_absorbed": 0.0,
             "sources": [
               {
-                "name": "Comet Spear",
-                "total_damage": 463.9
-              },
-              {
                 "name": "Shield Vault",
                 "total_damage": 216.7
               },
@@ -5479,6 +5475,10 @@
               {
                 "name": "Grand Starfall",
                 "total_damage": 848.6
+              },
+              {
+                "name": "Comet Spear",
+                "total_damage": 463.9
               }
             ],
             "support_shield_received": 0.0,
@@ -6401,6 +6401,18 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[2].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[2].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[2].crowd_control.until": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[2].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -6650,6 +6662,18 @@
             "view_tag": "applied"
           },
           "events[39].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[3].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[3].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[3].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -7037,18 +7061,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[6].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[6].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[6].crowd_control.until": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[6].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -7066,18 +7078,6 @@
             "view_tag": "applied"
           },
           "events[6].time": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[7].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[7].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[7].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -9469,36 +9469,44 @@
             "time": 0.0
           },
           {
-            "area_damage": true,
             "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 233.7,
+            "cc_duration": 1.0,
+            "cc_kind": "stun",
+            "crowd_control": {
+              "duration": 1.0,
+              "kind": "stun",
+              "until": 1.0
+            },
+            "damage": 112.5,
             "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Aatrox:0",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 233.7,
-            "raw_damage": 430.0,
+            "pair_damage": 112.5,
+            "raw_damage": 207.0,
             "sequence": 0,
-            "skillshot": true,
-            "source": "Q",
+            "source": "W",
             "target": "enemy:Aatrox",
             "time": 0.0
           },
           {
-            "area_damage": true,
             "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 230.2,
+            "cc_duration": 1.0,
+            "cc_kind": "stun",
+            "crowd_control": {
+              "duration": 1.0,
+              "kind": "stun",
+              "until": 1.0
+            },
+            "damage": 104.2,
             "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Malphite:0",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 230.2,
-            "raw_damage": 430.0,
+            "pair_damage": 104.2,
+            "raw_damage": 194.6,
             "sequence": 0,
-            "skillshot": true,
-            "source": "Q",
+            "source": "W",
             "target": "enemy:Malphite",
             "time": 0.0
           },
@@ -9536,77 +9544,35 @@
           },
           {
             "attacker": "ally:Pantheon",
-            "cc_duration": 1.0,
-            "cc_kind": "stun",
-            "crowd_control": {
-              "duration": 1.0,
-              "kind": "stun",
-              "until": 1.2
-            },
-            "damage": 112.5,
+            "cc_kind": "none",
+            "damage": 138.6,
             "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Aatrox:1",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 112.5,
-            "raw_damage": 207.0,
-            "sequence": 1,
-            "source": "W",
-            "target": "enemy:Aatrox",
-            "time": 0.2
-          },
-          {
-            "attacker": "ally:Pantheon",
-            "cc_duration": 1.0,
-            "cc_kind": "stun",
-            "crowd_control": {
-              "duration": 1.0,
-              "kind": "stun",
-              "until": 1.2
-            },
-            "damage": 104.2,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Malphite:1",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 104.2,
-            "raw_damage": 194.6,
-            "sequence": 1,
-            "source": "W",
-            "target": "enemy:Malphite",
-            "time": 0.2
-          },
-          {
-            "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 138.6,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:2",
-            "event_precision": "exact",
-            "overkill": 0.0,
             "pair_damage": 138.6,
             "raw_damage": 255.0,
-            "sequence": 2,
+            "sequence": 1,
             "skillshot": true,
             "source": "E",
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.0
           },
           {
             "attacker": "ally:Pantheon",
             "cc_kind": "none",
             "damage": 136.5,
             "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Malphite:2",
+            "event_id": "ally:Pantheon:enemy:Malphite:1",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 136.5,
             "raw_damage": 255.0,
-            "sequence": 2,
+            "sequence": 1,
             "skillshot": true,
             "source": "E",
             "target": "enemy:Malphite",
-            "time": 0.2
+            "time": 0.0
           },
           {
             "area_damage": true,
@@ -9614,16 +9580,16 @@
             "cc_kind": "slow",
             "damage": 419.2,
             "damage_type": "magic",
-            "event_id": "ally:Pantheon:enemy:Aatrox:3",
+            "event_id": "ally:Pantheon:enemy:Aatrox:2",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 419.2,
             "raw_damage": 700.0,
-            "sequence": 3,
+            "sequence": 2,
             "skillshot": true,
             "source": "R",
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.0
           },
           {
             "area_damage": true,
@@ -9631,16 +9597,50 @@
             "cc_kind": "slow",
             "damage": 429.4,
             "damage_type": "magic",
-            "event_id": "ally:Pantheon:enemy:Malphite:3",
+            "event_id": "ally:Pantheon:enemy:Malphite:2",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 429.4,
             "raw_damage": 700.0,
-            "sequence": 3,
+            "sequence": 2,
             "skillshot": true,
             "source": "R",
             "target": "enemy:Malphite",
-            "time": 0.2
+            "time": 0.0
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 233.7,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Aatrox:3",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 233.7,
+            "raw_damage": 430.0,
+            "sequence": 3,
+            "skillshot": true,
+            "source": "Q",
+            "target": "enemy:Aatrox",
+            "time": 0.1
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 230.2,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Malphite:3",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 230.2,
+            "raw_damage": 430.0,
+            "sequence": 3,
+            "skillshot": true,
+            "source": "Q",
+            "target": "enemy:Malphite",
+            "time": 0.1
           },
           {
             "area_damage": true,
@@ -11347,11 +11347,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "aftershock": {
@@ -11371,11 +11371,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "crowd_control_until": 1.8,
@@ -11517,11 +11517,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Malphite",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "aftershock": {
@@ -11541,11 +11541,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Malphite",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "crowd_control_until": 1.8,
@@ -57828,7 +57828,7 @@
             "healing_reduced": 0.0,
             "health_damage": 2849.0,
             "incoming_damage": 2849.0,
-            "outgoing_damage_before_death": 2336.8,
+            "outgoing_damage_before_death": 2513.4,
             "participant_id": "main",
             "shield_absorbed": 0.0,
             "sources": [
@@ -57838,7 +57838,7 @@
               },
               {
                 "name": "Auto Attacks",
-                "total_damage": 618.1
+                "total_damage": 794.7
               },
               {
                 "name": "Bladecaller",
@@ -57853,7 +57853,7 @@
             "support_value": 4.8,
             "survived_window": false,
             "team": "main",
-            "total_damage": 2336.8,
+            "total_damage": 2513.4,
             "utility_outcomes": {
               "applied_dimensions": [],
               "cleanse": {
@@ -57912,36 +57912,36 @@
             "healing_reduced": 0.0,
             "health_damage": 2503.0,
             "incoming_damage": 2503.0,
-            "outgoing_damage_before_death": 2169.6,
+            "outgoing_damage_before_death": 2153.7,
             "participant_id": "ally:Pantheon",
             "shield_absorbed": 0.0,
             "sources": [
               {
-                "name": "Comet Spear",
-                "total_damage": 480.5
-              },
-              {
-                "name": "Auto Attacks",
-                "total_damage": 284.4
-              },
-              {
                 "name": "Shield Vault",
-                "total_damage": 233.5
+                "total_damage": 223.5
               },
               {
                 "name": "Aegis Assault",
-                "total_damage": 297.4
+                "total_damage": 285.0
               },
               {
                 "name": "Grand Starfall",
                 "total_damage": 873.7
+              },
+              {
+                "name": "Comet Spear",
+                "total_damage": 487.1
+              },
+              {
+                "name": "Auto Attacks",
+                "total_damage": 284.4
               }
             ],
             "support_shield_received": 0.0,
             "support_value": 0.0,
             "survived_window": false,
             "team": "ally",
-            "total_damage": 2169.6,
+            "total_damage": 2153.7,
             "utility_outcomes": {
               "applied_dimensions": [],
               "cleanse": {
@@ -57994,12 +57994,12 @@
           {
             "champion": "Aatrox",
             "death_time": null,
-            "effective_health": 4796.0,
+            "effective_health": 4842.3,
             "healing_output": 0.0,
-            "healing_received": 2208.0,
+            "healing_received": 2254.3,
             "healing_reduced": 0.0,
-            "health_damage": 2208.0,
-            "incoming_damage": 2208.0,
+            "health_damage": 2277.9,
+            "incoming_damage": 2277.9,
             "outgoing_damage_before_death": 3502.4,
             "participant_id": "enemy:Aatrox",
             "shield_absorbed": 0.0,
@@ -58084,8 +58084,8 @@
             "healing_output": 0.0,
             "healing_received": 0.0,
             "healing_reduced": 0.0,
-            "health_damage": 2298.3,
-            "incoming_damage": 2298.3,
+            "health_damage": 2389.1,
+            "incoming_damage": 2389.1,
             "outgoing_damage_before_death": 1849.6,
             "participant_id": "enemy:Veigar",
             "shield_absorbed": 0.0,
@@ -58683,14 +58683,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[10].support_resistance_reduction[0].factor": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[10].support_resistance_reduction[0].fraction": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[10].time": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59171,18 +59163,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[12].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[12].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[12].crowd_control.until": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[12].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59343,18 +59323,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[13].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[13].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[13].crowd_control.until": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[13].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59388,14 +59356,6 @@
             "view_tag": "applied"
           },
           "events[14].raw_damage": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[14].support_resistance_reduction[0].factor": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[14].support_resistance_reduction[0].fraction": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -59436,6 +59396,14 @@
             "view_tag": "applied"
           },
           "events[16].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[16].support_resistance_reduction[0].factor": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[16].support_resistance_reduction[0].fraction": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -59767,6 +59735,18 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[2].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[2].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[2].crowd_control.until": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[2].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59992,6 +59972,18 @@
             "view_tag": "applied"
           },
           "events[39].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[3].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[3].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[3].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -60344,13 +60336,11 @@
             "view_tag": "applied"
           },
           "events[54].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[54].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[54].pair_damage": {
@@ -60366,13 +60356,11 @@
             "view_tag": "applied"
           },
           "events[55].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[55].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[55].pair_damage": {
@@ -60388,11 +60376,13 @@
             "view_tag": "applied"
           },
           "events[56].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[56].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[56].pair_damage": {
@@ -60408,11 +60398,13 @@
             "view_tag": "applied"
           },
           "events[57].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[57].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[57].pair_damage": {
@@ -60652,13 +60644,11 @@
             "view_tag": "applied"
           },
           "events[68].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[68].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[68].pair_damage": {
@@ -60674,13 +60664,11 @@
             "view_tag": "applied"
           },
           "events[69].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[69].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[69].pair_damage": {
@@ -60716,11 +60704,13 @@
             "view_tag": "applied"
           },
           "events[70].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[70].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[70].pair_damage": {
@@ -60736,11 +60726,13 @@
             "view_tag": "applied"
           },
           "events[71].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[71].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[71].pair_damage": {
@@ -61024,13 +61016,11 @@
             "view_tag": "applied"
           },
           "events[84].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[84].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[84].pair_damage": {
@@ -61046,13 +61036,11 @@
             "view_tag": "applied"
           },
           "events[85].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[85].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[85].pair_damage": {
@@ -65649,36 +65637,44 @@
             "time": 0.0
           },
           {
-            "area_damage": true,
             "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 233.7,
+            "cc_duration": 1.0,
+            "cc_kind": "stun",
+            "crowd_control": {
+              "duration": 1.0,
+              "kind": "stun",
+              "until": 1.0
+            },
+            "damage": 112.5,
             "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Aatrox:0",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 233.7,
-            "raw_damage": 430.0,
+            "pair_damage": 112.5,
+            "raw_damage": 207.0,
             "sequence": 0,
-            "skillshot": true,
-            "source": "Q",
+            "source": "W",
             "target": "enemy:Aatrox",
             "time": 0.0
           },
           {
-            "area_damage": true,
             "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 246.8,
+            "cc_duration": 1.0,
+            "cc_kind": "stun",
+            "crowd_control": {
+              "duration": 1.0,
+              "kind": "stun",
+              "until": 1.0
+            },
+            "damage": 111.0,
             "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Veigar:0",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 246.8,
-            "raw_damage": 430.0,
+            "pair_damage": 111.0,
+            "raw_damage": 193.3,
             "sequence": 0,
-            "skillshot": true,
-            "source": "Q",
+            "source": "W",
             "target": "enemy:Veigar",
             "time": 0.0
           },
@@ -65717,6 +65713,72 @@
             "time": 0.0
           },
           {
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 138.6,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Aatrox:1",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 138.6,
+            "raw_damage": 255.0,
+            "sequence": 1,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 0.0
+          },
+          {
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 146.4,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Veigar:1",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 146.4,
+            "raw_damage": 255.0,
+            "sequence": 1,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 0.0
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "slow",
+            "damage": 419.2,
+            "damage_type": "magic",
+            "event_id": "ally:Pantheon:enemy:Aatrox:2",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 419.2,
+            "raw_damage": 700.0,
+            "sequence": 2,
+            "skillshot": true,
+            "source": "R",
+            "target": "enemy:Aatrox",
+            "time": 0.0
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "slow",
+            "damage": 454.5,
+            "damage_type": "magic",
+            "event_id": "ally:Pantheon:enemy:Veigar:2",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 454.5,
+            "raw_damage": 700.0,
+            "sequence": 2,
+            "skillshot": true,
+            "source": "R",
+            "target": "enemy:Veigar",
+            "time": 0.0
+          },
+          {
             "area_damage": true,
             "attacker": "main",
             "cc_kind": "none",
@@ -65745,6 +65807,48 @@
             "pair_damage": 70.6,
             "raw_damage": 127.5,
             "sequence": 1,
+            "skillshot": true,
+            "source": "Q",
+            "target": "enemy:Veigar",
+            "time": 0.1
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 240.3,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Aatrox:3",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 240.3,
+            "raw_damage": 430.0,
+            "sequence": 3,
+            "skillshot": true,
+            "source": "Q",
+            "support_resistance_reduction": [
+              {
+                "factor": 1.03,
+                "fraction": 0.06,
+                "source": "Black Cleaver \u2014 Carve",
+                "type": "armor_reduction_percent"
+              }
+            ],
+            "target": "enemy:Aatrox",
+            "time": 0.1
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 246.8,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Veigar:3",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 246.8,
+            "raw_damage": 430.0,
+            "sequence": 3,
             "skillshot": true,
             "source": "Q",
             "target": "enemy:Veigar",
@@ -65782,7 +65886,7 @@
             "attacker": "ally:Pantheon",
             "damage": 71.1,
             "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:1",
+            "event_id": "ally:Pantheon:enemy:Aatrox:4",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 71.1,
@@ -65804,7 +65908,7 @@
             "attacker": "ally:Pantheon",
             "damage": 68.9,
             "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Veigar:1",
+            "event_id": "ally:Pantheon:enemy:Veigar:4",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 68.9,
@@ -65813,130 +65917,6 @@
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 0.19
-          },
-          {
-            "attacker": "ally:Pantheon",
-            "cc_duration": 1.0,
-            "cc_kind": "stun",
-            "crowd_control": {
-              "duration": 1.0,
-              "kind": "stun",
-              "until": 1.2
-            },
-            "damage": 122.6,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:2",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 122.6,
-            "raw_damage": 207.0,
-            "sequence": 1,
-            "source": "W",
-            "support_resistance_reduction": [
-              {
-                "factor": 1.09,
-                "fraction": 0.18,
-                "source": "Black Cleaver \u2014 Carve",
-                "type": "armor_reduction_percent"
-              }
-            ],
-            "target": "enemy:Aatrox",
-            "time": 0.2
-          },
-          {
-            "attacker": "ally:Pantheon",
-            "cc_duration": 1.0,
-            "cc_kind": "stun",
-            "crowd_control": {
-              "duration": 1.0,
-              "kind": "stun",
-              "until": 1.2
-            },
-            "damage": 111.0,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Veigar:2",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 111.0,
-            "raw_damage": 193.3,
-            "sequence": 1,
-            "source": "W",
-            "target": "enemy:Veigar",
-            "time": 0.2
-          },
-          {
-            "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 151.0,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:3",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 151.0,
-            "raw_damage": 255.0,
-            "sequence": 2,
-            "skillshot": true,
-            "source": "E",
-            "support_resistance_reduction": [
-              {
-                "factor": 1.09,
-                "fraction": 0.18,
-                "source": "Black Cleaver \u2014 Carve",
-                "type": "armor_reduction_percent"
-              }
-            ],
-            "target": "enemy:Aatrox",
-            "time": 0.2
-          },
-          {
-            "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 146.4,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Veigar:3",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 146.4,
-            "raw_damage": 255.0,
-            "sequence": 2,
-            "skillshot": true,
-            "source": "E",
-            "target": "enemy:Veigar",
-            "time": 0.2
-          },
-          {
-            "area_damage": true,
-            "attacker": "ally:Pantheon",
-            "cc_kind": "slow",
-            "damage": 419.2,
-            "damage_type": "magic",
-            "event_id": "ally:Pantheon:enemy:Aatrox:4",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 419.2,
-            "raw_damage": 700.0,
-            "sequence": 3,
-            "skillshot": true,
-            "source": "R",
-            "target": "enemy:Aatrox",
-            "time": 0.2
-          },
-          {
-            "area_damage": true,
-            "attacker": "ally:Pantheon",
-            "cc_kind": "slow",
-            "damage": 454.5,
-            "damage_type": "magic",
-            "event_id": "ally:Pantheon:enemy:Veigar:4",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 454.5,
-            "raw_damage": 700.0,
-            "sequence": 3,
-            "skillshot": true,
-            "source": "R",
-            "target": "enemy:Veigar",
-            "time": 0.2
           },
           {
             "attacker": "enemy:Aatrox",
@@ -66182,7 +66162,7 @@
             "sequence": 0,
             "source": "Q",
             "target": "ally:Pantheon",
-            "time": 1.2
+            "time": 1.0
           },
           {
             "area_damage": true,
@@ -66198,7 +66178,7 @@
             "sequence": 0,
             "source": "Q",
             "target": "main",
-            "time": 1.2
+            "time": 1.0
           },
           {
             "attacker": "ally:Pantheon",
@@ -66355,6 +66335,38 @@
             "time": 1.38
           },
           {
+            "attacker": "enemy:Veigar",
+            "cc_kind": "none",
+            "damage": 275.0,
+            "damage_type": "magic",
+            "event_id": "enemy:Veigar:ally:Pantheon:2",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 217.0,
+            "raw_damage": 353.7,
+            "sequence": 3,
+            "skillshot": true,
+            "source": "R",
+            "target": "ally:Pantheon",
+            "time": 1.5
+          },
+          {
+            "attacker": "enemy:Veigar",
+            "cc_kind": "none",
+            "damage": 295.4,
+            "damage_type": "magic",
+            "event_id": "enemy:Veigar:main:2",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 231.6,
+            "raw_damage": 352.0,
+            "sequence": 3,
+            "skillshot": true,
+            "source": "R",
+            "target": "main",
+            "time": 1.5
+          },
+          {
             "attacker": "main",
             "damage": 107.2,
             "damage_type": "physical",
@@ -66383,38 +66395,6 @@
             "time": 1.56
           },
           {
-            "attacker": "enemy:Veigar",
-            "cc_kind": "none",
-            "damage": 275.0,
-            "damage_type": "magic",
-            "event_id": "enemy:Veigar:ally:Pantheon:2",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 217.0,
-            "raw_damage": 353.7,
-            "sequence": 3,
-            "skillshot": true,
-            "source": "R",
-            "target": "ally:Pantheon",
-            "time": 1.7
-          },
-          {
-            "attacker": "enemy:Veigar",
-            "cc_kind": "none",
-            "damage": 295.4,
-            "damage_type": "magic",
-            "event_id": "enemy:Veigar:main:2",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 231.6,
-            "raw_damage": 352.0,
-            "sequence": 3,
-            "skillshot": true,
-            "source": "R",
-            "target": "main",
-            "time": 1.7
-          },
-          {
             "attacker": "enemy:Aatrox",
             "cc_kind": "slow",
             "damage": 67.5,
@@ -66428,7 +66408,7 @@
             "skillshot": true,
             "source": "W",
             "target": "ally:Pantheon",
-            "time": 1.8
+            "time": 1.6
           },
           {
             "attacker": "enemy:Aatrox",
@@ -66444,7 +66424,7 @@
             "skillshot": true,
             "source": "W",
             "target": "main",
-            "time": 1.8
+            "time": 1.6
           },
           {
             "attacker": "enemy:Veigar",
@@ -66453,7 +66433,7 @@
             "crowd_control": {
               "duration": 2.5,
               "kind": "stun",
-              "until": 4.45
+              "until": 4.25
             },
             "damage": 0.0,
             "damage_type": "",
@@ -66465,7 +66445,7 @@
             "sequence": 1000000,
             "source": "E",
             "target": "ally:Pantheon",
-            "time": 1.95
+            "time": 1.75
           },
           {
             "attacker": "enemy:Veigar",
@@ -66474,7 +66454,7 @@
             "crowd_control": {
               "duration": 2.5,
               "kind": "stun",
-              "until": 4.45
+              "until": 4.25
             },
             "damage": 0.0,
             "damage_type": "",
@@ -66486,7 +66466,7 @@
             "sequence": 1000000,
             "source": "E",
             "target": "main",
-            "time": 1.95
+            "time": 1.75
           },
           {
             "area_damage": true,
@@ -66502,7 +66482,7 @@
             "sequence": 1,
             "source": "Q",
             "target": "ally:Pantheon",
-            "time": 2.2
+            "time": 2.0
           },
           {
             "area_damage": true,
@@ -66518,7 +66498,7 @@
             "sequence": 1,
             "source": "Q",
             "target": "main",
-            "time": 2.2
+            "time": 2.0
           },
           {
             "attacker": "ally:Pantheon",
@@ -66548,6 +66528,38 @@
             "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
+            "time": 2.22
+          },
+          {
+            "area_damage": true,
+            "attacker": "enemy:Veigar",
+            "cc_kind": "none",
+            "damage": 187.1,
+            "damage_type": "magic",
+            "event_id": "enemy:Veigar:ally:Pantheon:4",
+            "event_precision": "hit",
+            "overkill": 0.0,
+            "pair_damage": 187.1,
+            "raw_damage": 305.0,
+            "sequence": 2,
+            "source": "W",
+            "target": "ally:Pantheon",
+            "time": 2.22
+          },
+          {
+            "area_damage": true,
+            "attacker": "enemy:Veigar",
+            "cc_kind": "none",
+            "damage": 200.7,
+            "damage_type": "magic",
+            "event_id": "enemy:Veigar:main:4",
+            "event_precision": "hit",
+            "overkill": 0.0,
+            "pair_damage": 200.7,
+            "raw_damage": 305.0,
+            "sequence": 2,
+            "source": "W",
+            "target": "main",
             "time": 2.22
           },
           {
@@ -66637,38 +66649,6 @@
             "time": 2.37
           },
           {
-            "area_damage": true,
-            "attacker": "enemy:Veigar",
-            "cc_kind": "none",
-            "damage": 187.1,
-            "damage_type": "magic",
-            "event_id": "enemy:Veigar:ally:Pantheon:4",
-            "event_precision": "hit",
-            "overkill": 0.0,
-            "pair_damage": 187.1,
-            "raw_damage": 305.0,
-            "sequence": 2,
-            "source": "W",
-            "target": "ally:Pantheon",
-            "time": 2.42
-          },
-          {
-            "area_damage": true,
-            "attacker": "enemy:Veigar",
-            "cc_kind": "none",
-            "damage": 200.7,
-            "damage_type": "magic",
-            "event_id": "enemy:Veigar:main:4",
-            "event_precision": "hit",
-            "overkill": 0.0,
-            "pair_damage": 200.7,
-            "raw_damage": 305.0,
-            "sequence": 2,
-            "source": "W",
-            "target": "main",
-            "time": 2.42
-          },
-          {
             "attacker": "enemy:Veigar",
             "damage": 43.8,
             "damage_type": "physical",
@@ -66740,7 +66720,7 @@
             "sequence": 2,
             "source": "Q",
             "target": "ally:Pantheon",
-            "time": 3.2
+            "time": 3.0
           },
           {
             "area_damage": true,
@@ -66756,7 +66736,39 @@
             "sequence": 2,
             "source": "Q",
             "target": "main",
-            "time": 3.2
+            "time": 3.0
+          },
+          {
+            "attacker": "enemy:Aatrox",
+            "cc_kind": "pull",
+            "damage": 67.5,
+            "damage_type": "physical",
+            "event_id": "enemy:Aatrox:ally:Pantheon:8",
+            "event_precision": "hit",
+            "overkill": 0.0,
+            "pair_damage": 67.5,
+            "raw_damage": 151.2,
+            "sequence": 7,
+            "skillshot": true,
+            "source": "W",
+            "target": "ally:Pantheon",
+            "time": 3.1
+          },
+          {
+            "attacker": "enemy:Aatrox",
+            "cc_kind": "pull",
+            "damage": 77.1,
+            "damage_type": "physical",
+            "event_id": "enemy:Aatrox:main:8",
+            "event_precision": "hit",
+            "overkill": 0.0,
+            "pair_damage": 77.1,
+            "raw_damage": 151.2,
+            "sequence": 7,
+            "skillshot": true,
+            "source": "W",
+            "target": "main",
+            "time": 3.1
           },
           {
             "attacker": "ally:Pantheon",
@@ -66787,38 +66799,6 @@
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 3.23
-          },
-          {
-            "attacker": "enemy:Aatrox",
-            "cc_kind": "pull",
-            "damage": 67.5,
-            "damage_type": "physical",
-            "event_id": "enemy:Aatrox:ally:Pantheon:8",
-            "event_precision": "hit",
-            "overkill": 0.0,
-            "pair_damage": 67.5,
-            "raw_damage": 151.2,
-            "sequence": 7,
-            "skillshot": true,
-            "source": "W",
-            "target": "ally:Pantheon",
-            "time": 3.3
-          },
-          {
-            "attacker": "enemy:Aatrox",
-            "cc_kind": "pull",
-            "damage": 77.1,
-            "damage_type": "physical",
-            "event_id": "enemy:Aatrox:main:8",
-            "event_precision": "hit",
-            "overkill": 0.0,
-            "pair_damage": 77.1,
-            "raw_damage": 151.2,
-            "sequence": 7,
-            "skillshot": true,
-            "source": "W",
-            "target": "main",
-            "time": 3.3
           },
           {
             "attacker": "enemy:Aatrox",
@@ -67000,7 +66980,7 @@
           },
           {
             "attacker": "main",
-            "damage": 0.0,
+            "damage": 85.8,
             "damage_type": "physical",
             "event_id": "main:enemy:Aatrox:10",
             "event_precision": "exact",
@@ -67008,14 +66988,13 @@
             "pair_damage": 85.8,
             "raw_damage": 164.0,
             "sequence": 13,
-            "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
             "time": 4.32
           },
           {
             "attacker": "main",
-            "damage": 0.0,
+            "damage": 90.8,
             "damage_type": "physical",
             "event_id": "main:enemy:Veigar:10",
             "event_precision": "exact",
@@ -67023,7 +67002,6 @@
             "pair_damage": 90.8,
             "raw_damage": 164.0,
             "sequence": 13,
-            "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 4.32
@@ -68331,11 +68309,11 @@
           },
           {
             "amount": 374.9,
-            "applied_amount": 132.3,
+            "applied_amount": 116.4,
             "attacker": "enemy:Aatrox",
             "event_id": "enemy:Aatrox:heal:14:main",
             "healing_reduction_factor": 1.0,
-            "overheal": 242.6,
+            "overheal": 258.5,
             "raw_amount": 374.9,
             "reduced_amount": 374.9,
             "source": "Deathbringer Stance",
@@ -68376,11 +68354,11 @@
           },
           {
             "amount": 29.0,
-            "applied_amount": 0.0,
+            "applied_amount": 29.0,
             "attacker": "enemy:Aatrox",
             "event_id": "enemy:Aatrox:heal:18:ally:Pantheon",
             "healing_reduction_factor": 1.0,
-            "overheal": 29.0,
+            "overheal": 0.0,
             "raw_amount": 29.0,
             "reduced_amount": 29.0,
             "source": "Umbral Dash",
@@ -68391,11 +68369,11 @@
           },
           {
             "amount": 33.1,
-            "applied_amount": 0.0,
+            "applied_amount": 33.1,
             "attacker": "enemy:Aatrox",
             "event_id": "enemy:Aatrox:heal:18:main",
             "healing_reduction_factor": 1.0,
-            "overheal": 33.1,
+            "overheal": 0.0,
             "raw_amount": 33.1,
             "reduced_amount": 33.1,
             "source": "Umbral Dash",
@@ -68856,8 +68834,8 @@
         "item_denial_receipts": [],
         "objective": {
           "enemy_team_damage_before_death": 5352.0,
-          "enemy_team_effective_health": 7212.0,
-          "focus_damage_before_death": 2336.8,
+          "enemy_team_effective_health": 7258.3,
+          "focus_damage_before_death": 2513.4,
           "focus_healing": 0.0,
           "focus_participant_id": "main",
           "focus_support_value": 4.8,
@@ -68865,11 +68843,11 @@
             "action_downtime": 5.97,
             "action_downtime_intervals": [
               {
-                "end": 4.45,
+                "end": 4.25,
                 "kind": "stun",
                 "recipient": "main",
                 "source": "Event Horizon",
-                "start": 1.95
+                "start": 1.75
               },
               {
                 "end": 8.0,
@@ -68889,14 +68867,14 @@
             "crowd_control_immunity_until": 0.0,
             "crowd_control_intervals": [
               {
-                "end": 4.45,
+                "end": 4.25,
                 "kind": "stun",
                 "recipient": "main",
                 "source": "Event Horizon",
-                "start": 1.95
+                "start": 1.75
               }
             ],
-            "crowd_control_until": 4.45,
+            "crowd_control_until": 4.25,
             "damage_deferral_cleared": 0.0,
             "damage_deferral_fraction": 0.0,
             "damage_deferral_pending": 0.0,
@@ -69021,7 +68999,7 @@
               "ward_uses": 0
             }
           },
-          "main_team_damage_before_death": 4506.4,
+          "main_team_damage_before_death": 4667.1,
           "main_team_effective_health": 5352.0,
           "surviving_main_team": 0,
           "total_healing_reduced": 0.0,
@@ -69085,11 +69063,11 @@
               "action_downtime": 5.97,
               "action_downtime_intervals": [
                 {
-                  "end": 4.45,
+                  "end": 4.25,
                   "kind": "stun",
                   "recipient": "main",
                   "source": "Event Horizon",
-                  "start": 1.95
+                  "start": 1.75
                 },
                 {
                   "end": 8.0,
@@ -69109,14 +69087,14 @@
               "crowd_control_immunity_until": 0.0,
               "crowd_control_intervals": [
                 {
-                  "end": 4.45,
+                  "end": 4.25,
                   "kind": "stun",
                   "recipient": "main",
                   "source": "Event Horizon",
-                  "start": 1.95
+                  "start": 1.75
                 }
               ],
-              "crowd_control_until": 4.45,
+              "crowd_control_until": 4.25,
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
@@ -69248,11 +69226,11 @@
               "action_downtime": 5.97,
               "action_downtime_intervals": [
                 {
-                  "end": 4.45,
+                  "end": 4.25,
                   "kind": "stun",
                   "recipient": "ally:Pantheon",
                   "source": "Event Horizon",
-                  "start": 1.95
+                  "start": 1.75
                 },
                 {
                   "end": 8.0,
@@ -69272,14 +69250,14 @@
               "crowd_control_immunity_until": 0.0,
               "crowd_control_intervals": [
                 {
-                  "end": 4.45,
+                  "end": 4.25,
                   "kind": "stun",
                   "recipient": "ally:Pantheon",
                   "source": "Event Horizon",
-                  "start": 1.95
+                  "start": 1.75
                 }
               ],
-              "crowd_control_until": 4.45,
+              "crowd_control_until": 4.25,
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
@@ -69411,11 +69389,11 @@
               "action_downtime": 1.0,
               "action_downtime_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "aftershock": {
@@ -69428,11 +69406,11 @@
               "crowd_control_immunity_until": 0.0,
               "crowd_control_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 },
                 {
                   "end": 1.5,
@@ -69446,14 +69424,14 @@
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
-              "damage_taken": 2208.0,
+              "damage_taken": 2277.9,
               "death_time": null,
               "defy_heal_received": 0.0,
               "defy_trigger_time": null,
               "defy_triggered": false,
-              "effective_health": 4796.0,
-              "ending_health": 2588.0,
-              "ending_health_ratio": 1.0,
+              "effective_health": 4842.3,
+              "ending_health": 2564.4,
+              "ending_health_ratio": 0.99,
               "execute_source": "",
               "execute_time": null,
               "first_death_time": null,
@@ -69467,12 +69445,12 @@
                 "cooldown_until": 0.0,
                 "trigger_events": []
               },
-              "healing_received": 2208.0,
+              "healing_received": 2254.3,
               "healing_reduced": 0.0,
               "healing_reduction_events": [],
               "healing_reduction_until": 0.0,
               "healing_reduction_window_sources": [],
-              "health_damage": 2208.0,
+              "health_damage": 2277.9,
               "invulnerable_until": 0.0,
               "jaksho": {
                 "dynamic_bonus_armor": 0.0,
@@ -69481,7 +69459,7 @@
                 "stacks": 0
               },
               "max_health": 2588.0,
-              "overhealing": 413.9,
+              "overhealing": 367.6,
               "overkill": 0.0,
               "permanent_bonus_health_events": [],
               "permanent_bonus_health_received": 0.0,
@@ -69574,11 +69552,11 @@
               "action_downtime": 1.0,
               "action_downtime_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Veigar",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "aftershock": {
@@ -69591,11 +69569,11 @@
               "crowd_control_immunity_until": 0.0,
               "crowd_control_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Veigar",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 },
                 {
                   "end": 1.5,
@@ -69609,14 +69587,14 @@
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
-              "damage_taken": 2298.3,
+              "damage_taken": 2389.1,
               "death_time": null,
               "defy_heal_received": 0.0,
               "defy_trigger_time": null,
               "defy_triggered": false,
               "effective_health": 2416.0,
-              "ending_health": 117.7,
-              "ending_health_ratio": 0.05,
+              "ending_health": 26.9,
+              "ending_health_ratio": 0.01,
               "execute_source": "",
               "execute_time": null,
               "first_death_time": null,
@@ -69635,7 +69613,7 @@
               "healing_reduction_events": [],
               "healing_reduction_until": 0.0,
               "healing_reduction_window_sources": [],
-              "health_damage": 2298.3,
+              "health_damage": 2389.1,
               "invulnerable_until": 0.0,
               "jaksho": {
                 "dynamic_bonus_armor": 0.0,
@@ -135447,10 +135425,6 @@
             "shield_absorbed": 0.0,
             "sources": [
               {
-                "name": "Comet Spear",
-                "total_damage": 230.2
-              },
-              {
                 "name": "Shield Vault",
                 "total_damage": 129.9
               },
@@ -135461,6 +135435,10 @@
               {
                 "name": "Grand Starfall",
                 "total_damage": 429.4
+              },
+              {
+                "name": "Comet Spear",
+                "total_damage": 230.2
               }
             ],
             "support_shield_received": 0.0,
@@ -136028,6 +136006,18 @@
             "view_tag": "applied"
           },
           "events[19].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[1].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[1].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[1].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -136756,18 +136746,6 @@
             "view_tag": "applied"
           },
           "events[4].time": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[5].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[5].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[5].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -138065,19 +138043,23 @@
             "time": 0.0
           },
           {
-            "area_damage": true,
             "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 230.2,
+            "cc_duration": 1.0,
+            "cc_kind": "stun",
+            "crowd_control": {
+              "duration": 1.0,
+              "kind": "stun",
+              "until": 1.0
+            },
+            "damage": 129.9,
             "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Malphite:0",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 230.2,
-            "raw_damage": 430.0,
+            "pair_damage": 129.9,
+            "raw_damage": 242.6,
             "sequence": 0,
-            "skillshot": true,
-            "source": "Q",
+            "source": "W",
             "target": "enemy:Malphite",
             "time": 0.0
           },
@@ -138114,6 +138096,39 @@
             "time": 0.0
           },
           {
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 136.5,
+            "damage_type": "physical",
+            "event_id": "ally:Pantheon:enemy:Malphite:1",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 136.5,
+            "raw_damage": 255.0,
+            "sequence": 1,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Malphite",
+            "time": 0.0
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "slow",
+            "damage": 429.4,
+            "damage_type": "magic",
+            "event_id": "ally:Pantheon:enemy:Malphite:2",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 429.4,
+            "raw_damage": 700.0,
+            "sequence": 2,
+            "skillshot": true,
+            "source": "R",
+            "target": "enemy:Malphite",
+            "time": 0.0
+          },
+          {
             "attacker": "main",
             "damage": 12.1,
             "damage_type": "magic",
@@ -138128,58 +138143,21 @@
             "time": 0.0
           },
           {
-            "attacker": "ally:Pantheon",
-            "cc_duration": 1.0,
-            "cc_kind": "stun",
-            "crowd_control": {
-              "duration": 1.0,
-              "kind": "stun",
-              "until": 1.2
-            },
-            "damage": 129.9,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Malphite:1",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 129.9,
-            "raw_damage": 242.6,
-            "sequence": 1,
-            "source": "W",
-            "target": "enemy:Malphite",
-            "time": 0.2
-          },
-          {
-            "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 136.5,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Malphite:2",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 136.5,
-            "raw_damage": 255.0,
-            "sequence": 2,
-            "skillshot": true,
-            "source": "E",
-            "target": "enemy:Malphite",
-            "time": 0.2
-          },
-          {
             "area_damage": true,
             "attacker": "ally:Pantheon",
-            "cc_kind": "slow",
-            "damage": 429.4,
-            "damage_type": "magic",
+            "cc_kind": "none",
+            "damage": 230.2,
+            "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Malphite:3",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 429.4,
-            "raw_damage": 700.0,
+            "pair_damage": 230.2,
+            "raw_damage": 430.0,
             "sequence": 3,
             "skillshot": true,
-            "source": "R",
+            "source": "Q",
             "target": "enemy:Malphite",
-            "time": 0.2
+            "time": 0.1
           },
           {
             "area_damage": true,
@@ -139417,11 +139395,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Malphite",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "aftershock": {
@@ -139441,11 +139419,11 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Malphite",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "crowd_control_until": 1.8,
@@ -140470,7 +140448,7 @@
             "healing_reduced": 0.0,
             "health_damage": 1021.2,
             "incoming_damage": 1021.2,
-            "outgoing_damage_before_death": 1567.7,
+            "outgoing_damage_before_death": 1617.4,
             "participant_id": "main",
             "shield_absorbed": 0.0,
             "sources": [
@@ -140484,11 +140462,11 @@
               },
               {
                 "name": "Damage Amplification (Imperial Mandate \u2014 Command)",
-                "total_damage": 74.5
+                "total_damage": 88.0
               },
               {
                 "name": "Fox-Fire",
-                "total_damage": 415.0
+                "total_damage": 451.2
               },
               {
                 "name": "Spirit Rush",
@@ -140499,7 +140477,7 @@
             "support_value": 1.5,
             "survived_window": true,
             "team": "main",
-            "total_damage": 1567.7,
+            "total_damage": 1617.4,
             "utility_outcomes": {
               "applied_dimensions": [],
               "cleanse": {
@@ -140558,32 +140536,32 @@
             "healing_reduced": 0.0,
             "health_damage": 875.3,
             "incoming_damage": 875.3,
-            "outgoing_damage_before_death": 1020.3,
+            "outgoing_damage_before_death": 970.6,
             "participant_id": "ally:Pantheon",
             "shield_absorbed": 0.0,
             "sources": [
               {
-                "name": "Comet Spear",
-                "total_damage": 233.7
-              },
-              {
                 "name": "Shield Vault",
-                "total_damage": 120.4
+                "total_damage": 112.5
               },
               {
                 "name": "Aegis Assault",
-                "total_damage": 148.3
+                "total_damage": 138.6
               },
               {
                 "name": "Grand Starfall",
-                "total_damage": 517.9
+                "total_damage": 469.5
+              },
+              {
+                "name": "Comet Spear",
+                "total_damage": 250.1
               }
             ],
             "support_shield_received": 0.0,
             "support_value": 0.0,
             "survived_window": true,
             "team": "ally",
-            "total_damage": 1020.3,
+            "total_damage": 970.6,
             "utility_outcomes": {
               "applied_dimensions": [],
               "cleanse": {
@@ -141137,6 +141115,18 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[1].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[1].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[1].crowd_control.until": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[1].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -141318,13 +141308,11 @@
             "view_tag": "applied"
           },
           "events[28].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[28].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[28].pair_damage": {
@@ -141361,18 +141349,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[2].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[2].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[2].crowd_control.until": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[2].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -141386,10 +141362,6 @@
             "view_tag": "applied"
           },
           "events[2].raw_damage": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[2].support_damage_multiplier.multiplier": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -141640,14 +141612,6 @@
             "view_tag": "applied"
           },
           "events[4].support_damage_multiplier.multiplier": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[4].support_resistance_reduction[0].factor": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[4].support_resistance_reduction[0].fraction": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -143870,95 +143834,83 @@
             "time": 0.0
           },
           {
-            "area_damage": true,
-            "attacker": "ally:Pantheon",
-            "cc_kind": "none",
-            "damage": 233.7,
-            "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:0",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 233.7,
-            "raw_damage": 430.0,
-            "sequence": 0,
-            "skillshot": true,
-            "source": "Q",
-            "target": "enemy:Aatrox",
-            "time": 0.0
-          },
-          {
             "attacker": "ally:Pantheon",
             "cc_duration": 1.0,
             "cc_kind": "stun",
             "crowd_control": {
               "duration": 1.0,
               "kind": "stun",
-              "until": 1.2
+              "until": 1.0
             },
-            "damage": 120.4,
+            "damage": 112.5,
             "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:1",
+            "event_id": "ally:Pantheon:enemy:Aatrox:0",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 120.4,
+            "pair_damage": 112.5,
             "raw_damage": 207.0,
-            "sequence": 1,
+            "sequence": 0,
             "source": "W",
-            "support_damage_multiplier": {
-              "multiplier": 1.07,
-              "source": "Imperial Mandate \u2014 Command"
-            },
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.0
           },
           {
             "attacker": "ally:Pantheon",
             "cc_kind": "none",
-            "damage": 148.3,
+            "damage": 138.6,
             "damage_type": "physical",
-            "event_id": "ally:Pantheon:enemy:Aatrox:2",
+            "event_id": "ally:Pantheon:enemy:Aatrox:1",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 148.3,
+            "pair_damage": 138.6,
             "raw_damage": 255.0,
-            "sequence": 2,
+            "sequence": 1,
             "skillshot": true,
             "source": "E",
-            "support_damage_multiplier": {
-              "multiplier": 1.07,
-              "source": "Imperial Mandate \u2014 Command"
-            },
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.0
           },
           {
             "area_damage": true,
             "attacker": "ally:Pantheon",
             "cc_kind": "slow",
-            "damage": 517.9,
+            "damage": 469.5,
             "damage_type": "magic",
+            "event_id": "ally:Pantheon:enemy:Aatrox:2",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 469.5,
+            "raw_damage": 700.0,
+            "sequence": 2,
+            "skillshot": true,
+            "source": "R",
+            "support_damage_multiplier": {
+              "multiplier": 1.12,
+              "source": "Abyssal Mask \u2014 Unmake"
+            },
+            "target": "enemy:Aatrox",
+            "time": 0.0
+          },
+          {
+            "area_damage": true,
+            "attacker": "ally:Pantheon",
+            "cc_kind": "none",
+            "damage": 250.1,
+            "damage_type": "physical",
             "event_id": "ally:Pantheon:enemy:Aatrox:3",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 517.9,
-            "raw_damage": 700.0,
+            "pair_damage": 250.1,
+            "raw_damage": 430.0,
             "sequence": 3,
             "skillshot": true,
-            "source": "R",
+            "source": "Q",
             "support_damage_multiplier": {
               "multiplier": 1.07,
               "source": "Imperial Mandate \u2014 Command"
             },
-            "support_resistance_reduction": [
-              {
-                "factor": 1.03,
-                "fraction": 0.07,
-                "source": "Bloodletter's Curse \u2014 Vile Decay",
-                "type": "mr_reduction_percent"
-              }
-            ],
             "target": "enemy:Aatrox",
-            "time": 0.2
+            "time": 0.1
           },
           {
             "area_damage": true,
@@ -144308,11 +144260,11 @@
           {
             "attacker": "main",
             "cc_kind": "none",
-            "damage": 189.4,
+            "damage": 225.6,
             "damage_type": "magic",
             "event_id": "main:enemy:Aatrox:13",
             "event_precision": "exact",
-            "overkill": 36.2,
+            "overkill": 0.0,
             "pair_damage": 225.6,
             "raw_damage": 102.0,
             "sequence": 7,
@@ -144323,15 +144275,14 @@
           },
           {
             "attacker": "main",
-            "damage": 0.0,
+            "damage": 13.5,
             "damage_type": "magic",
             "event_id": "main:enemy:Aatrox:14",
             "event_precision": "exact",
-            "overkill": 0.0,
+            "overkill": 2.3,
             "pair_damage": 15.8,
-            "raw_damage": 0.0,
+            "raw_damage": 13.5,
             "sequence": 18,
-            "skipped_reason": "target_dead",
             "source": "damage_amp_Imperial Mandate",
             "target": "enemy:Aatrox",
             "time": 3.95
@@ -144787,7 +144738,7 @@
         "objective": {
           "enemy_team_damage_before_death": 1896.6,
           "enemy_team_effective_health": 2588.0,
-          "focus_damage_before_death": 1567.7,
+          "focus_damage_before_death": 1617.4,
           "focus_healing": 0.0,
           "focus_participant_id": "main",
           "focus_support_value": 1.5,
@@ -145281,17 +145232,17 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 },
                 {
                   "end": 8.0,
                   "kind": "death",
                   "recipient": "enemy:Aatrox",
-                  "source": "W",
+                  "source": "damage_amp_Imperial Mandate",
                   "start": 3.95
                 }
               ],
@@ -145312,18 +145263,18 @@
                   "start": 0.0
                 },
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "crowd_control_until": 1.8,
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
-              "damage_taken": 2624.2,
+              "damage_taken": 2590.3,
               "death_time": 3.95,
               "defy_heal_received": 0.0,
               "defy_trigger_time": null,
@@ -145359,7 +145310,7 @@
               },
               "max_health": 2588.0,
               "overhealing": 0.0,
-              "overkill": 36.2,
+              "overkill": 2.3,
               "permanent_bonus_health_events": [],
               "permanent_bonus_health_received": 0.0,
               "projectile_defense": null,
@@ -151214,11 +151165,11 @@
               "action_downtime": 1.5,
               "action_downtime_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 },
                 {
                   "end": 8.0,
@@ -151238,14 +151189,14 @@
               "crowd_control_immunity_until": 0.0,
               "crowd_control_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
-              "crowd_control_until": 1.2,
+              "crowd_control_until": 1.0,
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
@@ -152986,11 +152937,11 @@
               "action_downtime": 2.65,
               "action_downtime_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 },
                 {
                   "end": 8.0,
@@ -153010,14 +152961,14 @@
               "crowd_control_immunity_until": 0.0,
               "crowd_control_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
-              "crowd_control_until": 1.2,
+              "crowd_control_until": 1.0,
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
@@ -154738,11 +154689,11 @@
               "action_downtime": 1.0,
               "action_downtime_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
               "aftershock": {
@@ -154755,14 +154706,14 @@
               "crowd_control_immunity_until": 0.0,
               "crowd_control_intervals": [
                 {
-                  "end": 1.2,
+                  "end": 1.0,
                   "kind": "stun",
                   "recipient": "enemy:Aatrox",
                   "source": "W",
-                  "start": 0.2
+                  "start": 0.0
                 }
               ],
-              "crowd_control_until": 1.2,
+              "crowd_control_until": 1.0,
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
@@ -210957,15 +210908,15 @@
     "exact": false,
     "fingerprint": {
       "entries": 28,
-      "leaves": 134691,
-      "numeric_leaves": 43610,
+      "leaves": 134662,
+      "numeric_leaves": 43605,
       "sections": "coupled_scenarios"
     },
-    "git_head": "b3b0f4147cb397577caf27281a135294e41195d8",
+    "git_head": "a6aaecbd3e80c1ab34b835b3797e072a81b54725",
     "items_fetched_at": 1787268672.008812,
     "producer_count": 6,
     "scenario_count": 28,
     "snapshot_kind": "coupled",
-    "src_tree_sha": "f9354a0ee2fe07c1dc97d3ed4f39c47f9177fb5b"
+    "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
   }
 }

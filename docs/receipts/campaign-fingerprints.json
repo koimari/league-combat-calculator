@@ -54,21 +54,21 @@
   "entries": 672,
   "leaves": 61233,
   "numeric_leaves": 46999,
-  "src_tree_sha": "f9354a0ee2fe07c1dc97d3ed4f39c47f9177fb5b"
+  "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
  },
  "coupled_golden": {
   "sections": "coupled_scenarios",
   "entries": 28,
-  "leaves": 134691,
-  "numeric_leaves": 43610,
-  "src_tree_sha": "f9354a0ee2fe07c1dc97d3ed4f39c47f9177fb5b"
+  "leaves": 134662,
+  "numeric_leaves": 43605,
+  "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
  },
  "coupled_golden_exact": {
   "sections": "coupled_scenarios",
   "entries": 32,
   "leaves": 234,
   "numeric_leaves": 0,
-  "src_tree_sha": "f9354a0ee2fe07c1dc97d3ed4f39c47f9177fb5b"
+  "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
  },
  "bench": {
   "cassiopeia_3champ": {
@@ -793,7 +793,7 @@
   }
  ],
  "coupled_golden_exact_values": {
-  "sha256": "e3be2072360f622c6051659a3329f92d4ced2d46862d83d2c381f8e9a6db7c04",
+  "sha256": "3b4fc852320e289b90c6aea7713e9ec74cbd067f498bd5e994e877d9d0a44b8d",
   "over": "scripts/golden_coupled_exact.json coupled_scenarios",
   "rule": "scripts/golden_snapshot.exact_values_digest: sha256 over json.dumps({scenario: dict(sorted(totals))} sorted by scenario, sort_keys=True, separators=(',', ':')). The RULE is now code and a test recomputes it, so this field cannot go stale again.",
   "gate": "tests/test_golden_snapshot.py::TestFingerprintsReceipt::test_the_exact_values_digest_is_recomputable",

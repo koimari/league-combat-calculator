@@ -54221,14 +54221,14 @@
       "numeric_leaves": 46999,
       "sections": "champion_baselines,item_sweep,keystone_fights,registered_champion_fights"
     },
-    "git_head": "b3b0f4147cb397577caf27281a135294e41195d8",
+    "git_head": "a6aaecbd3e80c1ab34b835b3797e072a81b54725",
     "item_count": 324,
     "item_sweep_error_count": 0,
     "items_fetched_at": 1787268672.008812,
     "patch_last_changed_max": "26.16",
     "registered_champion_count": 173,
     "snapshot_kind": "pair",
-    "src_tree_sha": "f9354a0ee2fe07c1dc97d3ed4f39c47f9177fb5b"
+    "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
   },
   "registered_champion_fights": {
     "Aatrox": {
