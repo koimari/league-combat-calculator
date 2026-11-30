@@ -113616,12 +113616,12 @@
           {
             "champion": "Darius",
             "death_time": null,
-            "effective_health": 4178.5,
+            "effective_health": 4164.9,
             "healing_output": 0.0,
-            "healing_received": 208.5,
+            "healing_received": 194.9,
             "healing_reduced": 0.0,
-            "health_damage": 2194.1,
-            "incoming_damage": 2424.1,
+            "health_damage": 2114.1,
+            "incoming_damage": 2344.1,
             "outgoing_damage_before_death": 5362.8,
             "participant_id": "main",
             "shield_absorbed": 230.0,
@@ -113827,7 +113827,7 @@
             "healing_reduced": 0.0,
             "health_damage": 6288.8,
             "incoming_damage": 6288.8,
-            "outgoing_damage_before_death": 4740.0,
+            "outgoing_damage_before_death": 4659.9,
             "participant_id": "enemy:Aatrox",
             "shield_absorbed": 0.0,
             "sources": [
@@ -113837,7 +113837,7 @@
               },
               {
                 "name": "deferred_auto_attacks",
-                "total_damage": 77.4
+                "total_damage": 64.5
               },
               {
                 "name": "Deathbringer Stance (on-hit)",
@@ -113845,7 +113845,7 @@
               },
               {
                 "name": "deferred_on_hit_ability_passive",
-                "total_damage": 403.1
+                "total_damage": 335.9
               },
               {
                 "name": "The Darkin Blade",
@@ -113868,7 +113868,7 @@
             "support_value": 0.0,
             "survived_window": true,
             "team": "enemy",
-            "total_damage": 4740.0,
+            "total_damage": 4659.9,
             "utility_outcomes": {
               "applied_dimensions": [],
               "cleanse": {
@@ -115511,11 +115511,13 @@
             "view_tag": "applied"
           },
           "events[15].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[15].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[15].pair_damage": {
@@ -115751,11 +115753,13 @@
             "view_tag": "applied"
           },
           "events[16].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[16].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[16].pair_damage": {
@@ -116149,11 +116153,13 @@
             "view_tag": "applied"
           },
           "events[32].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[32].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[32].pair_damage": {
@@ -116169,11 +116175,13 @@
             "view_tag": "applied"
           },
           "events[33].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[33].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[33].pair_damage": {
@@ -116591,11 +116599,13 @@
             "view_tag": "applied"
           },
           "events[52].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[52].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[52].pair_damage": {
@@ -116611,11 +116621,13 @@
             "view_tag": "applied"
           },
           "events[53].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[53].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "trigger_event_skipped",
             "view_tag": "applied"
           },
           "events[53].pair_damage": {
@@ -121133,7 +121145,7 @@
           },
           {
             "attacker": "enemy:Aatrox",
-            "damage": 4.3,
+            "damage": 0.0,
             "damage_type": "true",
             "deferred_from": "enemy:Aatrox:main:0",
             "event_id": "enemy:Aatrox:main:0:deferred:1",
@@ -121142,13 +121154,15 @@
             "pair_damage": 4.3,
             "raw_damage": 203.0,
             "sequence": 8,
+            "skipped_reason": "trigger_event_skipped",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 1.21
+            "time": 1.21,
+            "trigger_event_id": "enemy:Aatrox:main:0"
           },
           {
             "attacker": "enemy:Aatrox",
-            "damage": 22.4,
+            "damage": 0.0,
             "damage_type": "true",
             "deferred_from": "enemy:Aatrox:main:1",
             "event_id": "enemy:Aatrox:main:1:deferred:1",
@@ -121157,9 +121171,11 @@
             "pair_damage": 22.4,
             "raw_damage": 374.0,
             "sequence": 16,
+            "skipped_reason": "trigger_event_skipped",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 1.21
+            "time": 1.21,
+            "trigger_event_id": "enemy:Aatrox:main:1"
           },
           {
             "attacker": "ally:Lulu",
@@ -121350,7 +121366,8 @@
             "sequence": 0,
             "source": "deferred_Q",
             "target": "main",
-            "time": 2.0
+            "time": 2.0,
+            "trigger_event_id": "enemy:Aatrox:main:2"
           },
           {
             "area_damage": true,
@@ -121384,7 +121401,7 @@
           },
           {
             "attacker": "enemy:Aatrox",
-            "damage": 4.3,
+            "damage": 0.0,
             "damage_type": "true",
             "deferred_from": "enemy:Aatrox:main:0",
             "event_id": "enemy:Aatrox:main:0:deferred:2",
@@ -121393,13 +121410,15 @@
             "pair_damage": 4.3,
             "raw_damage": 203.0,
             "sequence": 8,
+            "skipped_reason": "trigger_event_skipped",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 2.21
+            "time": 2.21,
+            "trigger_event_id": "enemy:Aatrox:main:0"
           },
           {
             "attacker": "enemy:Aatrox",
-            "damage": 22.4,
+            "damage": 0.0,
             "damage_type": "true",
             "deferred_from": "enemy:Aatrox:main:1",
             "event_id": "enemy:Aatrox:main:1:deferred:2",
@@ -121408,9 +121427,11 @@
             "pair_damage": 22.4,
             "raw_damage": 374.0,
             "sequence": 16,
+            "skipped_reason": "trigger_event_skipped",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 2.21
+            "time": 2.21,
+            "trigger_event_id": "enemy:Aatrox:main:1"
           },
           {
             "area_damage": true,
@@ -121469,7 +121490,8 @@
             "sequence": 9,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 2.29
+            "time": 2.29,
+            "trigger_event_id": "enemy:Aatrox:main:5"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -121484,7 +121506,8 @@
             "sequence": 17,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 2.29
+            "time": 2.29,
+            "trigger_event_id": "enemy:Aatrox:main:6"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -121602,7 +121625,8 @@
             "skillshot": true,
             "source": "deferred_W",
             "target": "main",
-            "time": 2.6
+            "time": 2.6,
+            "trigger_event_id": "enemy:Aatrox:main:3"
           },
           {
             "area_damage": true,
@@ -121619,7 +121643,8 @@
             "sequence": 0,
             "source": "deferred_Q",
             "target": "main",
-            "time": 3.0
+            "time": 3.0,
+            "trigger_event_id": "enemy:Aatrox:main:2"
           },
           {
             "area_damage": true,
@@ -121636,7 +121661,8 @@
             "sequence": 1,
             "source": "deferred_Q",
             "target": "main",
-            "time": 3.0
+            "time": 3.0,
+            "trigger_event_id": "enemy:Aatrox:main:4"
           },
           {
             "area_damage": true,
@@ -121686,7 +121712,7 @@
           },
           {
             "attacker": "enemy:Aatrox",
-            "damage": 4.3,
+            "damage": 0.0,
             "damage_type": "true",
             "deferred_from": "enemy:Aatrox:main:0",
             "event_id": "enemy:Aatrox:main:0:deferred:3",
@@ -121695,13 +121721,15 @@
             "pair_damage": 4.3,
             "raw_damage": 203.0,
             "sequence": 8,
+            "skipped_reason": "trigger_event_skipped",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 3.21
+            "time": 3.21,
+            "trigger_event_id": "enemy:Aatrox:main:0"
           },
           {
             "attacker": "enemy:Aatrox",
-            "damage": 22.4,
+            "damage": 0.0,
             "damage_type": "true",
             "deferred_from": "enemy:Aatrox:main:1",
             "event_id": "enemy:Aatrox:main:1:deferred:3",
@@ -121710,9 +121738,11 @@
             "pair_damage": 22.4,
             "raw_damage": 374.0,
             "sequence": 16,
+            "skipped_reason": "trigger_event_skipped",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 3.21
+            "time": 3.21,
+            "trigger_event_id": "enemy:Aatrox:main:1"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -121727,7 +121757,8 @@
             "sequence": 9,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 3.29
+            "time": 3.29,
+            "trigger_event_id": "enemy:Aatrox:main:5"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -121742,7 +121773,8 @@
             "sequence": 17,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 3.29
+            "time": 3.29,
+            "trigger_event_id": "enemy:Aatrox:main:6"
           },
           {
             "attacker": "ally:Lulu",
@@ -121785,7 +121817,8 @@
             "sequence": 10,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 3.37
+            "time": 3.37,
+            "trigger_event_id": "enemy:Aatrox:main:9"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -121800,7 +121833,8 @@
             "sequence": 18,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 3.37
+            "time": 3.37,
+            "trigger_event_id": "enemy:Aatrox:main:10"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -121873,7 +121907,8 @@
             "skillshot": true,
             "source": "deferred_W",
             "target": "main",
-            "time": 3.6
+            "time": 3.6,
+            "trigger_event_id": "enemy:Aatrox:main:3"
           },
           {
             "attacker": "main",
@@ -121918,7 +121953,8 @@
             "sequence": 0,
             "source": "deferred_Q",
             "target": "main",
-            "time": 4.0
+            "time": 4.0,
+            "trigger_event_id": "enemy:Aatrox:main:2"
           },
           {
             "area_damage": true,
@@ -121935,7 +121971,8 @@
             "sequence": 1,
             "source": "deferred_Q",
             "target": "main",
-            "time": 4.0
+            "time": 4.0,
+            "trigger_event_id": "enemy:Aatrox:main:4"
           },
           {
             "area_damage": true,
@@ -121952,7 +121989,8 @@
             "sequence": 2,
             "source": "deferred_Q",
             "target": "main",
-            "time": 4.0
+            "time": 4.0,
+            "trigger_event_id": "enemy:Aatrox:main:7"
           },
           {
             "attacker": "main",
@@ -121983,7 +122021,8 @@
             "skillshot": true,
             "source": "deferred_W",
             "target": "main",
-            "time": 4.1
+            "time": 4.1,
+            "trigger_event_id": "enemy:Aatrox:main:8"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -121998,7 +122037,8 @@
             "sequence": 9,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 4.29
+            "time": 4.29,
+            "trigger_event_id": "enemy:Aatrox:main:5"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122013,7 +122053,8 @@
             "sequence": 17,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 4.29
+            "time": 4.29,
+            "trigger_event_id": "enemy:Aatrox:main:6"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122028,7 +122069,8 @@
             "sequence": 10,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 4.37
+            "time": 4.37,
+            "trigger_event_id": "enemy:Aatrox:main:9"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122043,7 +122085,8 @@
             "sequence": 18,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 4.37
+            "time": 4.37,
+            "trigger_event_id": "enemy:Aatrox:main:10"
           },
           {
             "attacker": "ally:Lulu",
@@ -122086,7 +122129,8 @@
             "sequence": 11,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 4.45
+            "time": 4.45,
+            "trigger_event_id": "enemy:Aatrox:main:11"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122101,7 +122145,8 @@
             "sequence": 19,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 4.45
+            "time": 4.45,
+            "trigger_event_id": "enemy:Aatrox:main:12"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122174,7 +122219,8 @@
             "skillshot": true,
             "source": "deferred_W",
             "target": "main",
-            "time": 4.6
+            "time": 4.6,
+            "trigger_event_id": "enemy:Aatrox:main:3"
           },
           {
             "attacker": "main",
@@ -122205,7 +122251,8 @@
             "sequence": 1,
             "source": "deferred_Q",
             "target": "main",
-            "time": 5.0
+            "time": 5.0,
+            "trigger_event_id": "enemy:Aatrox:main:4"
           },
           {
             "area_damage": true,
@@ -122222,7 +122269,8 @@
             "sequence": 2,
             "source": "deferred_Q",
             "target": "main",
-            "time": 5.0
+            "time": 5.0,
+            "trigger_event_id": "enemy:Aatrox:main:7"
           },
           {
             "attacker": "main",
@@ -122267,7 +122315,8 @@
             "skillshot": true,
             "source": "deferred_W",
             "target": "main",
-            "time": 5.1
+            "time": 5.1,
+            "trigger_event_id": "enemy:Aatrox:main:8"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122282,7 +122331,8 @@
             "sequence": 10,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 5.37
+            "time": 5.37,
+            "trigger_event_id": "enemy:Aatrox:main:9"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122297,7 +122347,8 @@
             "sequence": 18,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 5.37
+            "time": 5.37,
+            "trigger_event_id": "enemy:Aatrox:main:10"
           },
           {
             "area_damage": true,
@@ -122356,7 +122407,8 @@
             "sequence": 11,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 5.45
+            "time": 5.45,
+            "trigger_event_id": "enemy:Aatrox:main:11"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122371,7 +122423,8 @@
             "sequence": 19,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 5.45
+            "time": 5.45,
+            "trigger_event_id": "enemy:Aatrox:main:12"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122386,7 +122439,8 @@
             "sequence": 12,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 5.53
+            "time": 5.53,
+            "trigger_event_id": "enemy:Aatrox:main:13"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122401,7 +122455,8 @@
             "sequence": 20,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 5.53
+            "time": 5.53,
+            "trigger_event_id": "enemy:Aatrox:main:14"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122488,7 +122543,8 @@
             "sequence": 2,
             "source": "deferred_Q",
             "target": "main",
-            "time": 6.0
+            "time": 6.0,
+            "trigger_event_id": "enemy:Aatrox:main:7"
           },
           {
             "attacker": "main",
@@ -122519,7 +122575,8 @@
             "skillshot": true,
             "source": "deferred_W",
             "target": "main",
-            "time": 6.1
+            "time": 6.1,
+            "trigger_event_id": "enemy:Aatrox:main:8"
           },
           {
             "attacker": "main",
@@ -122577,7 +122634,8 @@
             "sequence": 11,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 6.45
+            "time": 6.45,
+            "trigger_event_id": "enemy:Aatrox:main:11"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122592,7 +122650,8 @@
             "sequence": 19,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 6.45
+            "time": 6.45,
+            "trigger_event_id": "enemy:Aatrox:main:12"
           },
           {
             "attacker": "ally:Lulu",
@@ -122637,7 +122696,8 @@
             "sequence": 12,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 6.53
+            "time": 6.53,
+            "trigger_event_id": "enemy:Aatrox:main:13"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122652,7 +122712,8 @@
             "sequence": 20,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 6.53
+            "time": 6.53,
+            "trigger_event_id": "enemy:Aatrox:main:14"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122667,7 +122728,8 @@
             "sequence": 13,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 6.6
+            "time": 6.6,
+            "trigger_event_id": "enemy:Aatrox:main:15"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122682,7 +122744,8 @@
             "sequence": 21,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 6.6
+            "time": 6.6,
+            "trigger_event_id": "enemy:Aatrox:main:16"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122879,7 +122942,8 @@
             "sequence": 12,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 7.53
+            "time": 7.53,
+            "trigger_event_id": "enemy:Aatrox:main:13"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122894,7 +122958,8 @@
             "sequence": 20,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 7.53
+            "time": 7.53,
+            "trigger_event_id": "enemy:Aatrox:main:14"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122909,7 +122974,8 @@
             "sequence": 13,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 7.6
+            "time": 7.6,
+            "trigger_event_id": "enemy:Aatrox:main:15"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122924,7 +122990,8 @@
             "sequence": 21,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 7.6
+            "time": 7.6,
+            "trigger_event_id": "enemy:Aatrox:main:16"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122939,7 +123006,8 @@
             "sequence": 14,
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 7.68
+            "time": 7.68,
+            "trigger_event_id": "enemy:Aatrox:main:17"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -122954,7 +123022,8 @@
             "sequence": 22,
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 7.68
+            "time": 7.68,
+            "trigger_event_id": "enemy:Aatrox:main:18"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123029,7 +123098,8 @@
             "sequence": 3,
             "source": "deferred_Q",
             "target": "main",
-            "time": 7.85
+            "time": 7.85,
+            "trigger_event_id": "enemy:Aatrox:main:19"
           },
           {
             "area_damage": true,
@@ -123092,7 +123162,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 8.6
+            "time": 8.6,
+            "trigger_event_id": "enemy:Aatrox:main:15"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123108,7 +123179,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 8.6
+            "time": 8.6,
+            "trigger_event_id": "enemy:Aatrox:main:16"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123124,7 +123196,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 8.68
+            "time": 8.68,
+            "trigger_event_id": "enemy:Aatrox:main:17"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123140,7 +123213,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 8.68
+            "time": 8.68,
+            "trigger_event_id": "enemy:Aatrox:main:18"
           },
           {
             "attacker": "main",
@@ -123171,7 +123245,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 8.76
+            "time": 8.76,
+            "trigger_event_id": "enemy:Aatrox:main:20"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123187,7 +123262,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 8.76
+            "time": 8.76,
+            "trigger_event_id": "enemy:Aatrox:main:21"
           },
           {
             "area_damage": true,
@@ -123205,7 +123281,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 8.85
+            "time": 8.85,
+            "trigger_event_id": "enemy:Aatrox:main:19"
           },
           {
             "area_damage": true,
@@ -123223,7 +123300,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 8.85
+            "time": 8.85,
+            "trigger_event_id": "enemy:Aatrox:main:22"
           },
           {
             "area_damage": true,
@@ -123272,7 +123350,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 9.68
+            "time": 9.68,
+            "trigger_event_id": "enemy:Aatrox:main:17"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123288,7 +123367,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 9.68
+            "time": 9.68,
+            "trigger_event_id": "enemy:Aatrox:main:18"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123304,7 +123384,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 9.76
+            "time": 9.76,
+            "trigger_event_id": "enemy:Aatrox:main:20"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123320,7 +123401,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 9.76
+            "time": 9.76,
+            "trigger_event_id": "enemy:Aatrox:main:21"
           },
           {
             "area_damage": true,
@@ -123338,7 +123420,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 9.85
+            "time": 9.85,
+            "trigger_event_id": "enemy:Aatrox:main:19"
           },
           {
             "area_damage": true,
@@ -123356,7 +123439,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 9.85
+            "time": 9.85,
+            "trigger_event_id": "enemy:Aatrox:main:22"
           },
           {
             "area_damage": true,
@@ -123374,7 +123458,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 9.85
+            "time": 9.85,
+            "trigger_event_id": "enemy:Aatrox:main:23"
           },
           {
             "attacker": "main",
@@ -123405,7 +123490,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_auto_attacks",
             "target": "main",
-            "time": 10.76
+            "time": 10.76,
+            "trigger_event_id": "enemy:Aatrox:main:20"
           },
           {
             "attacker": "enemy:Aatrox",
@@ -123421,7 +123507,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_on_hit_ability_passive",
             "target": "main",
-            "time": 10.76
+            "time": 10.76,
+            "trigger_event_id": "enemy:Aatrox:main:21"
           },
           {
             "area_damage": true,
@@ -123439,7 +123526,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 10.85
+            "time": 10.85,
+            "trigger_event_id": "enemy:Aatrox:main:22"
           },
           {
             "area_damage": true,
@@ -123457,7 +123545,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 10.85
+            "time": 10.85,
+            "trigger_event_id": "enemy:Aatrox:main:23"
           },
           {
             "attacker": "main",
@@ -123490,7 +123579,8 @@
             "skipped_reason": "outside_window",
             "source": "deferred_Q",
             "target": "main",
-            "time": 11.85
+            "time": 11.85,
+            "trigger_event_id": "enemy:Aatrox:main:23"
           },
           {
             "attacker": "main",
@@ -124142,13 +124232,13 @@
           },
           {
             "amount": 0.0,
-            "applied_amount": 208.5,
+            "applied_amount": 194.9,
             "attacker": "main",
             "event_id": "main:heal:1:enemy:Aatrox",
             "healing_reduction_factor": 1.0,
             "overheal": 0.0,
-            "raw_amount": 208.5,
-            "reduced_amount": 208.5,
+            "raw_amount": 194.9,
+            "reduced_amount": 194.9,
             "source": "Decimate",
             "temporary_health": 0.0,
             "time": 5.4,
@@ -124528,10 +124618,10 @@
         ],
         "item_denial_receipts": [],
         "objective": {
-          "enemy_team_damage_before_death": 4740.0,
+          "enemy_team_damage_before_death": 4659.9,
           "enemy_team_effective_health": 8180.2,
           "focus_damage_before_death": 5362.8,
-          "focus_healing": 208.5,
+          "focus_healing": 194.9,
           "focus_participant_id": "main",
           "focus_support_value": 0.0,
           "focus_survival": {
@@ -124549,15 +124639,15 @@
             "crowd_control_until": 0.0,
             "damage_deferral_cleared": 0.0,
             "damage_deferral_fraction": 0.3,
-            "damage_deferral_pending": 266.8,
-            "damage_taken": 2424.1,
+            "damage_deferral_pending": 346.9,
+            "damage_taken": 2344.1,
             "death_time": null,
             "defy_heal_received": 0.0,
             "defy_trigger_time": null,
             "defy_triggered": false,
-            "effective_health": 4178.5,
-            "ending_health": 1754.4,
-            "ending_health_ratio": 0.47,
+            "effective_health": 4164.9,
+            "ending_health": 1820.8,
+            "ending_health_ratio": 0.49,
             "execute_source": "",
             "execute_time": null,
             "first_death_time": null,
@@ -124571,12 +124661,12 @@
               "cooldown_until": 0.0,
               "trigger_events": []
             },
-            "healing_received": 208.5,
+            "healing_received": 194.9,
             "healing_reduced": 0.0,
             "healing_reduction_events": [],
             "healing_reduction_until": 0.0,
             "healing_reduction_window_sources": [],
-            "health_damage": 2194.1,
+            "health_damage": 2114.1,
             "invulnerable_until": 0.0,
             "jaksho": {
               "dynamic_bonus_armor": 0.0,
@@ -124695,7 +124785,7 @@
             }
           },
           "main_team_damage_before_death": 6288.8,
-          "main_team_effective_health": 6307.5,
+          "main_team_effective_health": 6293.9,
           "surviving_main_team": 1,
           "total_healing_reduced": 0.0,
           "total_support_value": 230.0
@@ -124773,15 +124863,15 @@
               "crowd_control_until": 0.0,
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.3,
-              "damage_deferral_pending": 266.8,
-              "damage_taken": 2424.1,
+              "damage_deferral_pending": 346.9,
+              "damage_taken": 2344.1,
               "death_time": null,
               "defy_heal_received": 0.0,
               "defy_trigger_time": null,
               "defy_triggered": false,
-              "effective_health": 4178.5,
-              "ending_health": 1754.4,
-              "ending_health_ratio": 0.47,
+              "effective_health": 4164.9,
+              "ending_health": 1820.8,
+              "ending_health_ratio": 0.49,
               "execute_source": "",
               "execute_time": null,
               "first_death_time": null,
@@ -124795,12 +124885,12 @@
                 "cooldown_until": 0.0,
                 "trigger_events": []
               },
-              "healing_received": 208.5,
+              "healing_received": 194.9,
               "healing_reduced": 0.0,
               "healing_reduction_events": [],
               "healing_reduction_until": 0.0,
               "healing_reduction_window_sources": [],
-              "health_damage": 2194.1,
+              "health_damage": 2114.1,
               "invulnerable_until": 0.0,
               "jaksho": {
                 "dynamic_bonus_armor": 0.0,
@@ -135328,7 +135418,7 @@
             "healing_reduced": 0.0,
             "health_damage": 736.3,
             "incoming_damage": 736.3,
-            "outgoing_damage_before_death": 2189.8,
+            "outgoing_damage_before_death": 2255.8,
             "participant_id": "main",
             "shield_absorbed": 0.0,
             "sources": [
@@ -135354,14 +135444,14 @@
               },
               {
                 "name": "Liandry's Torment (burn)",
-                "total_damage": 158.4
+                "total_damage": 224.5
               }
             ],
             "support_shield_received": 0.0,
             "support_value": 0.0,
             "survived_window": true,
             "team": "main",
-            "total_damage": 2189.8,
+            "total_damage": 2255.8,
             "utility_outcomes": {
               "applied_dimensions": [],
               "cleanse": {
@@ -135502,8 +135592,8 @@
             "healing_output": 0.0,
             "healing_received": 400.0,
             "healing_reduced": 0.0,
-            "health_damage": 2812.6,
-            "incoming_damage": 3115.9,
+            "health_damage": 2878.6,
+            "incoming_damage": 3181.9,
             "outgoing_damage_before_death": 1415.2,
             "participant_id": "enemy:Malphite",
             "shield_absorbed": 303.3,
@@ -136414,13 +136504,11 @@
             "view_tag": "applied"
           },
           "events[36].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[36].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[36].pair_damage": {
@@ -136458,13 +136546,11 @@
             "view_tag": "applied"
           },
           "events[38].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[38].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[38].pair_damage": {
@@ -136522,13 +136608,11 @@
             "view_tag": "applied"
           },
           "events[40].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[40].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[40].pair_damage": {
@@ -138629,15 +138713,14 @@
           },
           {
             "attacker": "main",
-            "damage": 0.0,
+            "damage": 22.0,
             "damage_type": "magic",
             "event_id": "main:enemy:Malphite:22",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 22.0,
-            "raw_damage": 0.0,
+            "raw_damage": 22.0,
             "sequence": 11,
-            "skipped_reason": "attacker_state_blocked",
             "source": "burn_Liandry's Torment",
             "target": "enemy:Malphite",
             "time": 2.5
@@ -138659,15 +138742,14 @@
           },
           {
             "attacker": "main",
-            "damage": 0.0,
+            "damage": 22.0,
             "damage_type": "magic",
             "event_id": "main:enemy:Malphite:24",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 22.0,
-            "raw_damage": 0.0,
+            "raw_damage": 22.0,
             "sequence": 12,
-            "skipped_reason": "attacker_state_blocked",
             "source": "burn_Liandry's Torment",
             "target": "enemy:Malphite",
             "time": 3.0
@@ -138689,15 +138771,14 @@
           },
           {
             "attacker": "main",
-            "damage": 0.0,
+            "damage": 22.0,
             "damage_type": "magic",
             "event_id": "main:enemy:Malphite:26",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 22.0,
-            "raw_damage": 0.0,
+            "raw_damage": 22.0,
             "sequence": 13,
-            "skipped_reason": "attacker_state_blocked",
             "source": "burn_Liandry's Torment",
             "target": "enemy:Malphite",
             "time": 3.5
@@ -138853,7 +138934,7 @@
         "objective": {
           "enemy_team_damage_before_death": 1415.2,
           "enemy_team_effective_health": 4036.3,
-          "focus_damage_before_death": 2189.8,
+          "focus_damage_before_death": 2255.8,
           "focus_healing": 169.0,
           "focus_participant_id": "main",
           "focus_support_value": 0.0,
@@ -139008,7 +139089,7 @@
               "ward_uses": 0
             }
           },
-          "main_team_damage_before_death": 3115.8,
+          "main_team_damage_before_death": 3181.8,
           "main_team_effective_health": 5330.0,
           "surviving_main_team": 2,
           "total_healing_reduced": 0.0,
@@ -139430,14 +139511,14 @@
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
-              "damage_taken": 3115.9,
+              "damage_taken": 3181.9,
               "death_time": null,
               "defy_heal_received": 0.0,
               "defy_trigger_time": null,
               "defy_triggered": false,
               "effective_health": 4036.3,
-              "ending_health": 920.4,
-              "ending_health_ratio": 0.28,
+              "ending_health": 854.4,
+              "ending_health_ratio": 0.26,
               "execute_source": "",
               "execute_time": null,
               "first_death_time": null,
@@ -139456,7 +139537,7 @@
               "healing_reduction_events": [],
               "healing_reduction_until": 0.0,
               "healing_reduction_window_sources": [],
-              "health_damage": 2812.6,
+              "health_damage": 2878.6,
               "invulnerable_until": 0.0,
               "jaksho": {
                 "dynamic_bonus_armor": 0.0,
@@ -210908,15 +210989,15 @@
     "exact": false,
     "fingerprint": {
       "entries": 28,
-      "leaves": 134662,
+      "leaves": 134743,
       "numeric_leaves": 43605,
       "sections": "coupled_scenarios"
     },
-    "git_head": "a6aaecbd3e80c1ab34b835b3797e072a81b54725",
+    "git_head": "56623365ca449900a003bb1a5ab3667a10919e38",
     "items_fetched_at": 1787268672.008812,
     "producer_count": 6,
     "scenario_count": 28,
     "snapshot_kind": "coupled",
-    "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
+    "src_tree_sha": "a7340cca1ecef9e0db920df3528a0f24e915fd68"
   }
 }
