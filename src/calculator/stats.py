@@ -97,16 +97,26 @@ def calculate_total_stats(
         "move_speed_percent": 0.0,
     }
 
+    # Percent penetration and Group A tenacity stack multiplicatively per League Wiki
+    # (https://wiki.leagueoflegends.com/en-us/Armor_penetration, Magic_penetration, Tenacity).
+    _MULT_PERCENT_KEYS = (
+        "armor_penetration_percent",
+        "armor_penetration_bonus_percent",
+        "magic_penetration_percent",
+        "tenacity_percent",
+    )
     for item in items:
         item_stats = get_item_stats(item)
-        # Most items grant a handful of the tracked stats; adding the zeros
-        # is a no-op bit-for-bit, so only non-zero grants touch the totals
-        # (keys outside the tracked set are ignored exactly as before).
         for key, value in item_stats.items():
             if value:
                 total = total_item_stats.get(key)
                 if total is not None:
-                    total_item_stats[key] = total + value
+                    if key in _MULT_PERCENT_KEYS:
+                        total_item_stats[key] = (
+                            1.0 - (1.0 - total / 100.0) * (1.0 - value / 100.0)
+                        ) * 100.0
+                    else:
+                        total_item_stats[key] = total + value
 
     # Stateful item inputs are explicit scenario state, not guessed proc
     # counts. Apply their sourced health/mana before conversions (Awe,
@@ -352,11 +362,15 @@ def calculate_total_stats(
     )
 
     final_armor_pen_percent = (
-        total_item_stats["armor_penetration_percent"] + bonuses.bonus_pen_percent
-    )
+        1.0
+        - (1.0 - total_item_stats["armor_penetration_percent"] / 100.0)
+        * (1.0 - bonuses.bonus_pen_percent / 100.0)
+    ) * 100.0
     final_magic_pen_percent = (
-        total_item_stats["magic_penetration_percent"] + bonuses.bonus_pen_percent
-    )
+        1.0
+        - (1.0 - total_item_stats["magic_penetration_percent"] / 100.0)
+        * (1.0 - bonuses.bonus_pen_percent / 100.0)
+    ) * 100.0
     result = {
         "health": round(total_health),
         "attack_damage": round(total_ad),

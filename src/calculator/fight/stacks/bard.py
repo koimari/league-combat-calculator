@@ -78,7 +78,7 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
         nonlocal current, consumed
         before = current
         if event.accepted:
-            current -= event.amount
+            # Chimes are permanent passive stacks; consuming a Meep never reduces chimes.
             consumed += 1
         receipts.append(
             _stack_receipt_row(

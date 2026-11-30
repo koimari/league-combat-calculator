@@ -116,7 +116,7 @@ def _mitigate_basic_attack_swing(
         state.magic_amp,
     )
     mitigated *= state.basic_amp
-    if critical_strike:
+    if critical_strike and damage_type != "true":
         mitigated *= state.target_critical_strike_damage_multiplier
     if damage_type != "true":
         mitigated = _apply_target_basic_damage_reduction(state, mitigated)

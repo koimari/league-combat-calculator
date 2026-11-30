@@ -260,8 +260,8 @@ def _resolve_combat_state(
         effect.mr_reduction for effect in item_cast_procs.ultimate_procs
     )
 
-    base_mr = max(config.target_magic_resistance, 0)
-    reduced_mr = max(config.target_magic_resistance - malignance_mr_reduction, 0)
+    base_mr = config.target_magic_resistance
+    reduced_mr = config.target_magic_resistance - malignance_mr_reduction
 
     # Stacking MR reduction (Bloodletter's Curse Vile Decay), declared
     mr_shred = _shred_slot(
@@ -342,7 +342,9 @@ def _resolve_combat_state(
                 duration_seconds=fight_duration_seconds,
                 phase=_impact_phase(config, attack_speed),
                 uptime=auto_attack_uptime,
-                critical_chance=champion_stats["critical_strike_chance"] / 100.0,
+                critical_chance=min(
+                    1.0, max(0.0, champion_stats["critical_strike_chance"] / 100.0)
+                ),
             )
         )
     else:

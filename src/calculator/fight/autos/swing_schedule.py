@@ -243,9 +243,13 @@ class _HailStacks:
         return True
 
     def expire(self, time: float) -> bool:
-        """Drop the stacks once ``time`` is past the window."""
+        """Drop the stacks once ``time`` is past the window and start cooldown."""
         if time > self.active_until + 1e-9:
-            self.stacks = 0
+            if self.stacks > 0:
+                self.stacks = 0
+                self.ready_at = max(
+                    self.ready_at, self.active_until + self.effect.cooldown_seconds
+                )
             return True
         return False
 
@@ -493,8 +497,11 @@ def _apply_spellblade_attack_speed(
         if next_swing >= len(adjusted) - 1:
             break
         # The swing at ``next_swing`` consumes the charge; its faster
-        # windup makes every later authored impact arrive ``advance`` sooner.
+        # windup makes every later authored impact arrive ``advance`` sooner,
+        # clamped so swing timestamps remain monotonically non-decreasing.
+        gap = adjusted[next_swing + 1] - adjusted[next_swing]
+        clamped_advance = min(advance, max(0.0, gap))
         for index in range(next_swing + 1, len(adjusted)):
-            adjusted[index] -= advance
+            adjusted[index] -= clamped_advance
         next_swing += 1
     return adjusted

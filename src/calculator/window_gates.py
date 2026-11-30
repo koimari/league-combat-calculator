@@ -86,6 +86,7 @@ class WindowStackGate:
         self.rule = rule
         self._timeline = StateTimeline()
         self._first_stack: dict[str, float] = {}
+        self._stack_counts: dict[str, int] = {}
         self._ready_at: dict[str, float] = {}
         self._procs: list[WindowProc] = []
 
@@ -104,9 +105,10 @@ class WindowStackGate:
     ) -> list[WindowProc]:
         """Process one trigger; return procs completed at this timestamp."""
         stamp = EventStamp(time, sequence)
-        target = target or "default"
+        target = (target or "default") if self.rule.per_target else "default"
         ready_at = self._ready_at.get(target, float("-inf"))
         if time + _EPS < ready_at:
+            cur = self._stack_counts.get(target, 0)
             self._timeline.record(
                 stamp,
                 "trigger_skipped",
@@ -116,12 +118,13 @@ class WindowStackGate:
                     "reason": "per_target_cooldown",
                     "target": target,
                     "cooldown_until": ready_at,
-                    "stacks_before": 1 if target in self._first_stack else 0,
-                    "stacks_after": 1 if target in self._first_stack else 0,
+                    "stacks_before": cur,
+                    "stacks_after": cur,
                 },
             )
             return []
         first = self._first_stack.get(target)
+        cur_count = self._stack_counts.get(target, 0)
         if first is None or time - first > self.rule.window_seconds + _EPS:
             if first is not None:
                 self._timeline.record(
@@ -132,12 +135,13 @@ class WindowStackGate:
                         "state": self.rule.name,
                         "reason": "window_lapse",
                         "target": target,
-                        "stacks_before": 1,
+                        "stacks_before": cur_count,
                         "stacks_after": 0,
                         "expires_at": first + self.rule.window_seconds,
                     },
                 )
             self._first_stack[target] = time
+            self._stack_counts[target] = 1
             self._timeline.record(
                 stamp,
                 "gain",
@@ -148,6 +152,22 @@ class WindowStackGate:
                     "stacks_before": 0,
                     "stacks_after": 1,
                     "expires_at": time + self.rule.window_seconds,
+                },
+            )
+            return []
+        next_count = cur_count + 1
+        if next_count < self.rule.stacks_required:
+            self._stack_counts[target] = next_count
+            self._timeline.record(
+                stamp,
+                "gain",
+                tier=TIER_GAIN,
+                detail={
+                    "state": self.rule.name,
+                    "target": target,
+                    "stacks_before": cur_count,
+                    "stacks_after": next_count,
+                    "expires_at": first + self.rule.window_seconds,
                 },
             )
             return []
@@ -163,7 +183,7 @@ class WindowStackGate:
                 "state": self.rule.name,
                 "target": target,
                 "window_start": first,
-                "stacks_before": 2,
+                "stacks_before": next_count,
                 "stacks_after": 0,
                 "reset": True,
             },
@@ -182,6 +202,7 @@ class WindowStackGate:
             },
         )
         self._first_stack.pop(target, None)
+        self._stack_counts.pop(target, None)
         return [proc]
 
     def procs(self) -> list[WindowProc]:

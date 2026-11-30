@@ -102,9 +102,13 @@ class ManaflowLedger:
         self._owner = owner
         self._bonus_total = min(float(authored_bonus_mana), declaration.bonus_mana_max)
         self._use_count = 0
-        # The last time the flow was consulted; the stored-charge pool is
-        # evaluated at this time (init 0.0 = the first charge's bank time).
         self._last_time = 0.0
+        from .state_machines import ManaflowChargeFSM
+
+        self._charges_fsm = ManaflowChargeFSM(
+            max_charges=declaration.max_charges,
+            charge_interval=declaration.charge_interval,
+        )
 
     @property
     def owner(self) -> str:
@@ -132,13 +136,13 @@ class ManaflowLedger:
         return self.charges_available_at(self._last_time)
 
     def charges_available_at(self, time: float) -> int:
-        """Stored charges at ``time``, at most ``max_charges``.  The first
-        banks at t=0, one more every ``charge_interval`` seconds after, and
-        a time before 0 floors to 0."""
+        """Stored charges at ``time``, bounded in ``[0, max_charges]`` by token bucket."""
         if isinstance(time, bool) or not math.isfinite(float(time)):
             raise ValueError(f"time must be finite, got {time!r}")
-        banked = 1 + int(float(time) // self._declaration.charge_interval)
-        return max(0, min(self._declaration.max_charges, banked - self._use_count))
+        t = float(time)
+        if t < 0.0:
+            return 0
+        return self._charges_fsm.available_at(t)
 
     def hit(
         self,
@@ -213,7 +217,7 @@ class ManaflowLedger:
                 ),
                 None,
             )
-        if self.charges_available_at(time) <= 0:
+        if not self._charges_fsm.spend(float(time)):
             return (
                 self._receipt(
                     time=time,
@@ -228,7 +232,7 @@ class ManaflowLedger:
                 None,
             )
         delta = min(grant, room)
-        self._use_count += 1
+        self._use_count = self._charges_fsm.used
         self._bonus_total += delta
         event = ResourceEvent(
             owner=self._owner,

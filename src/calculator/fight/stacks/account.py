@@ -80,7 +80,7 @@ class _StackAccount:
         """Append one receipt, moving the count when it is accepted."""
         before = self.current
         if event.accepted and self.counting:
-            self.current += event.amount
+            self.current = min(self.maximum, max(0, self.current + event.amount))
             self.gains += 1
         self.receipts.append(
             _stack_receipt_row(

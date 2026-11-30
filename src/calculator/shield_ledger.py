@@ -100,20 +100,9 @@ def absorb(
         pools.shield_absorbed += used
         absorbed += used
 
-    armed = None
-    if pools.threshold_shield is not None or pools.threshold_health is not None:
-        armed = _arm_thresholds(
-            pools, remaining, damage_type, event_time, healing_factor=healing_factor
-        )
-        if armed.shield_pool is not None and armed.shield_pool != GENERAL:
-            # A typed Lifeline (Maw's magic shield) blocks the very hit that
-            # armed it, but its own pool was already drained above.
-            used = _drain(pools, armed.shield_pool, remaining)
-            remaining -= used
-            pools.shield_absorbed += used
-            absorbed += used
-        timed = pools.timed
-
+    # Drain existing general shields BEFORE checking Lifeline thresholds:
+    # an existing Barrier/Locket/Eclipse shield absorbs incoming damage before
+    # HP can cross the Lifeline threshold (proven in formal/ShieldLifecycle.tla).
     if timed:
         used = _drain(pools, GENERAL, remaining)
     else:
@@ -123,6 +112,19 @@ def absorb(
     remaining -= used
     pools.shield_absorbed += used
     absorbed += used
+
+    armed = None
+    if pools.threshold_shield is not None or pools.threshold_health is not None:
+        armed = _arm_thresholds(
+            pools, remaining, damage_type, event_time, healing_factor=healing_factor
+        )
+        if armed.shield_pool is not None:
+            # A newly armed Lifeline blocks the very hit that armed it.
+            used = _drain(pools, armed.shield_pool, remaining)
+            remaining -= used
+            pools.shield_absorbed += used
+            absorbed += used
+        timed = pools.timed
 
     applied_to_health, overkill = _apply_to_health(pools, remaining)
     if armed is None:

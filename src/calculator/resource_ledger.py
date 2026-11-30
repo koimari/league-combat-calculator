@@ -156,13 +156,13 @@ class ResourceAccount:
                 after_current = before_maximum
                 reason = "CAPPED"
             else:
-                after_current = raised
+                after_current = min(before_maximum, raised)
         elif operation == OP_SPEND:
             if amount > before_current + _EPS:
                 accepted = False
                 reason = "insufficient_resource"
             else:
-                after_current = before_current - amount
+                after_current = max(0.0, before_current - amount)
         else:  # OP_CLAMP
             clamped = min(before_maximum, max(0.0, before_current))
             reason = "noop" if abs(clamped - before_current) <= _EPS else "clamped"

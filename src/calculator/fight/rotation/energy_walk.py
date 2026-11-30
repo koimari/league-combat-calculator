@@ -85,7 +85,7 @@ def _apply_energy_resource_limits(state: FightState, plan: CastPlan) -> CastPlan
             admission.omit(key)
             continue
         before = remaining
-        remaining -= cost
+        remaining = max(0.0, remaining - cost)
         admission.spent += cost
         cast_maximum_bonus = float(ability_field(info, "resource_maximum_bonus"))
         if cast_maximum_bonus > 0:

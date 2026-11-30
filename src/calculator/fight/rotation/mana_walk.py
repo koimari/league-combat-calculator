@@ -451,12 +451,11 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
             # ``mark_expired`` and never refunds (the cached prose "marks
             # ... for 4 seconds", the binary DetonationTimeout 4.0, the
             # atom timing.active_duration b32849b968950b8e).
-            if (
-                cast_time - pending_marks[0]["time"]
+            while (
+                pending_marks
+                and cast_time - pending_marks[0]["time"]
                 > pending_marks[0]["window_seconds"] + _CAST_SCHEDULE_EPS
             ):
-                # The mark expired before this cast's hit — receipted, no
-                # refund, and the cast still arms its own mark below.
                 expired = pending_marks.pop(0)
                 expired["accepted"] = False
                 expired["reason"] = "mark_expired"
@@ -465,7 +464,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
                 expired["detonating_cost"] = 0.0
                 expired["refund_amount"] = 0.0
                 expired["refund_time"] = None
-            else:
+            if pending_marks:
                 consumed = pending_marks.pop(0)
                 refund_amount = consumed["flat"] + cost
                 consumed["accepted"] = True

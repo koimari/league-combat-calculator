@@ -167,7 +167,6 @@ def immunity_holder(
         if shield.source == holder_source:
             if shield.amount > _EPS and shield.expires_at > event_time + _EPS:
                 return shield
-            return None
     return None
 
 

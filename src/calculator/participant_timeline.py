@@ -2754,6 +2754,7 @@ def _simulate_survival(
                         "source_key": f"deferred_{row_source_key(event)}",
                         "source": f"{event.get('source', row_source_key(event))} (deferred)",
                         "_event_id": f"{event.get('_event_id', '')}:deferred:{tick}",
+                        "_trigger_event_id": event.get("_event_id"),
                         "_deferred": True,
                         "_deferred_from": event.get("_event_id"),
                         "_deferred_batch_id": batch_id,

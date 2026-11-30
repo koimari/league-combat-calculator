@@ -658,11 +658,16 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
             dtype for dtype, amount in ability_by_type.items() if amount > 0
         }
         if damage_type == "mixed" or len(active_damage_types) > 1:
-            # Exact composition for the physical/magic/true split. This also
-            # covers an empowered magic on-hit whose forced basic-attack swing
-            # adds a physical part to the same visible row (Shen Q).
+            # Scale each type by the actual effective amp ratio applied to ability_total
+            # so sum(damage_by_type) == ability_total even when Actualizer expires mid-fight.
+            base_type_sum = sum(
+                amount for amount in ability_by_type.values() if amount > 0
+            )
+            eff_amp = (
+                ability_total / base_type_sum if base_type_sum > 0.0 else state.ability_amp
+            )
             breakdown[ability_key]["damage_by_type"] = {
-                dtype: amount * state.ability_amp
+                dtype: amount * eff_amp
                 for dtype, amount in ability_by_type.items()
                 if amount > 0
             }
@@ -683,7 +688,16 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
             landed_ledger.extend(
                 (
                     float(event["time"]),
-                    float(event["damage"]) * ability_amp,
+                    float(event["damage"])
+                    * (
+                        ability_amp
+                        if (
+                            state.actualizer_active_until <= 0.0
+                            or float(event["time"])
+                            < state.actualizer_active_until - _CAST_SCHEDULE_EPS
+                        )
+                        else 1.0
+                    ),
                 )
                 for event in ability_events
             )

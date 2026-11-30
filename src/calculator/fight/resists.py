@@ -131,7 +131,13 @@ class Resists:
         """The stat sheet's pen with Terminus' max-stack share replaced by the ramp's mean."""
         if not self.has_terminus:
             return stat_pen
-        stripped = max(0.0, stat_pen - self.terminus_stat_pen)
+        # Undo multiplicative Terminus max-stack composition from stats.py, then apply ramp mean.
+        if self.terminus_stat_pen >= 1.0:
+            stripped = 0.0
+        else:
+            stripped = max(
+                0.0, 1.0 - (1.0 - stat_pen) / (1.0 - self.terminus_stat_pen)
+            )
         if self.terminus_avg_pen <= 0:
             return stripped
         return 1.0 - (1.0 - stripped) * (1.0 - self.terminus_avg_pen)
@@ -163,24 +169,23 @@ class Resists:
         self.reduced_armor = reduce_resistance(
             self.target_armor, self.bc_reduction * 100.0
         )
+        # Proportional bonus armor after reduction (per League Wiki Armor_penetration).
+        scaled_bonus = self.target_bonus_armor
+        if scaled_bonus is not None and self.opening_armor > 0.0 and self.reduced_armor > 0.0:
+            scaled_bonus = scaled_bonus * (self.reduced_armor / self.opening_armor)
         self.effective_armor = apply_armor_penetration(
             self.reduced_armor,
             self.flat_armor_pen,
             self.effective_armor_pen_percent,
             self.armor_pen_bonus_percent,
-            bonus_armor=self.target_bonus_armor,
+            bonus_armor=scaled_bonus,
         )
 
     def _resolve_mr_from_target(self) -> None:
         """Re-derive reduced/effective MR from the target's base MR."""
-        # Malignance's Hatefog is a flat reduction. Its historical floor
-        # at 0 is kept for a positive-MR target, but it must never LIFT
-        # an MR that a shred already drove negative.
-        self.reduced_mr = max(
-            reduce_resistance(
-                self.base_mr, reduction_flat=self.malignance_mr_reduction
-            ),
-            min(0.0, self.base_mr),
+        # Flat MR reduction (Malignance Hatefog) can reduce MR below 0 per League Wiki.
+        self.reduced_mr = reduce_resistance(
+            self.base_mr, reduction_flat=self.malignance_mr_reduction
         )
         self.effective_mr_pre_ult = apply_magic_penetration(
             self.base_mr, self.magic_pen_flat, self.effective_magic_pen_percent

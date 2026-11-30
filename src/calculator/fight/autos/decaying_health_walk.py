@@ -102,8 +102,8 @@ class DecayingTarget:
         )
 
     def take_proc(self, mitigated: float) -> None:
-        """A proc lands: the next proc on this same auto prices below it."""
-        self.current_health -= mitigated
+        """A proc lands: the next proc on this same auto prices below it (floored at 0)."""
+        self.current_health = max(0.0, self.current_health - mitigated)
 
     def settle_auto(self, mitigated: float) -> None:
         """The auto and its siblings land and the walk settles at zero."""

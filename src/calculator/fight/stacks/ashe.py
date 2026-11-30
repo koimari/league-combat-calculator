@@ -42,7 +42,7 @@ def _feed_ashe_focus_stack(
     receipt list, the accepted-gain count and the activation count.
     """
     receipts: list[dict[str, Any]] = []
-    current = 0
+    current = stack.stacks
     gains = 0
     consumes = 0
     sequence = 0

@@ -861,6 +861,10 @@ def apply_ichorshield(
     """Convert explicit lifesteal excess into Bloodthirster's shield."""
     if str(action.healing_category) != "vamp":
         return 0.0
+    # Sync ichorshield_current against live general shield so absorbed shield can recharge.
+    state["ichorshield_current"] = min(
+        state["ichorshield_current"], max(0.0, state["pools"].general_shield)
+    )
     capacity = max(0.0, state["ichorshield_cap"] - state["ichorshield_current"])
     converted = min(max(0.0, float(excess)), capacity)
     if converted <= 0.0:
@@ -884,21 +888,14 @@ def apply_overheal_shield(
     *,
     event_time: float,
 ) -> float:
-    """Convert sourced overheal into a timed shield (Aphelios Severum).
-
-    Severum's wiki passive converts healing in excess of Aphelios'
-    maximum health into a shield capped at the sourced per-level
-    amount (10 : 160 by level + 6% maximum health) that lingers for
-    up to 30 seconds.  The healing rule stamps its Severum heal
-    events with ``overheal_to_shield``, ``overheal_shield_cap`` and
-    ``overheal_shield_duration``; the kernel converts the excess (up to
-    the cap) into a timed general shield at the heal's timestamp.
-    """
+    """Convert sourced overheal into a timed shield (Aphelios Severum), capped cumulatively."""
     if not action.overheal_to_shield:
         return 0.0
     if action.overheal_shield_cap <= 0.0 or action.overheal_shield_duration <= 0.0:
         return 0.0
-    converted = min(max(0.0, float(excess)), action.overheal_shield_cap)
+    live_general = max(0.0, state["pools"].general_shield)
+    room = max(0.0, action.overheal_shield_cap - live_general)
+    converted = min(max(0.0, float(excess)), room)
     if converted <= 0.0:
         return 0.0
     shield_pools.grant(
@@ -1071,9 +1068,18 @@ def schedule_regeneration_recovery(
         return
     trigger_id = EVENT_SLOTS.text(action.event_slot)
     ticks = max(1, round(duration_value / tick))
-    for tick_index in range(1, ticks + 1):
+    from ..state_machines import RegenWindowFSM
+
+    regen_fsm = state.get("_dorans_regen_fsm")
+    if regen_fsm is None:
+        regen_fsm = RegenWindowFSM()
+        state["_dorans_regen_fsm"] = regen_fsm
+    scheduled_times = regen_fsm.schedule_ticks(
+        action.time, duration_value, tick, float(ctx.duration) + duration_value
+    )
+    for tick_index, tick_time in enumerate(scheduled_times, 1):
         heal_event = {
-            "time": round(action.time + tick * tick_index, 6),
+            "time": round(tick_time, 6),
             # Enduring Focus is based on current missing health, not the
             # health state at the triggering hit.  Re-evaluate the
             # diminishing-return formula at every sourced tick.
@@ -1198,7 +1204,7 @@ def schedule_maw_omnivamp_heal(
         not holder_state["maw_lifeline_omnivamp_active"]
         or action.reactive
         or action.deferred
-        or action.damage_type not in {"physical", "magic"}
+        or action.damage_type not in {"physical", "magic", "true"}
         or event_damage <= 0.0
     ):
         return
@@ -2583,27 +2589,30 @@ def _apply_live_packet_chain(
         and attacker != action.subject
         and not action.reactive
         and action.damage_type in {"physical", "magic", "true"}
-        and action.time < state["incoming_damage_until"]
     ):
-        reduction = state["incoming_damage_multiplier"]
-        original_incoming = max(0.0, amount)
-        amount = original_incoming * reduction
-        if ctx.records_annotations:
-            ctx.ledger.annotate(
-                action,
-                incoming_damage_multiplier=round(reduction, 6),
-                incoming_damage_source=state["incoming_damage_source"],
-                incoming_damage_reduction=round(original_incoming - amount, 6),
+        from ..state_machines import CelestialOppositionFSM
+
+        celestial = state.get("_celestial_fsm")
+        if celestial is None:
+            celestial = CelestialOppositionFSM(
+                multiplier=float(state["incoming_damage_multiplier"]),
+                linger=float(state["incoming_damage_linger"]),
+                cooldown=float(state["incoming_damage_cooldown"]),
             )
-        if state["incoming_damage_linger"] > 0.0:
-            state["incoming_damage_until"] = (
-                action.time + state["incoming_damage_linger"]
-            )
-        if state["incoming_damage_cooldown"] > 0.0:
-            state["incoming_damage_cooldown_until"] = max(
-                state["incoming_damage_cooldown_until"],
-                action.time + state["incoming_damage_cooldown"],
-            )
+            state["_celestial_fsm"] = celestial
+        reduction = celestial.on_damage_received(float(action.time))
+        if reduction < 1.0:
+            original_incoming = max(0.0, amount)
+            amount = original_incoming * reduction
+            state["incoming_damage_until"] = celestial.linger_until
+            state["incoming_damage_cooldown_until"] = celestial.ready_at
+            if ctx.records_annotations:
+                ctx.ledger.annotate(
+                    action,
+                    incoming_damage_multiplier=round(reduction, 6),
+                    incoming_damage_source=state["incoming_damage_source"],
+                    incoming_damage_reduction=round(original_incoming - amount, 6),
+                )
     if action.live_amp is not None and action.kind in DamageAction.kinds:
         amount = _apply_live_amp(ctx, action, state, amount)
     return amount
@@ -2987,11 +2996,15 @@ def _apply_crowd_control_resist(
     level = 1
     if 0 <= action.subject < len(ctx.combatants):
         level = max(1, int(getattr(ctx.combatants[action.subject], "level", 1) or 1))
-    cooldown_seconds = (
-        _MUNDO_P_COOLDOWN_ROW[level - 1]
-        if 0 <= level - 1 < len(_MUNDO_P_COOLDOWN_ROW)
-        else _MUNDO_P_COOLDOWN_ROW[-1]
-    )
+    # Mundo P cooldown steps down 60 -> 15 linearly across levels 1..18.
+    clamped_lvl = max(1, min(18, level))
+    if len(_MUNDO_P_COOLDOWN_ROW) == 2:
+        lo, hi = _MUNDO_P_COOLDOWN_ROW
+        cooldown_seconds = lo + (hi - lo) * ((clamped_lvl - 1) / 17.0)
+    elif 0 <= clamped_lvl - 1 < len(_MUNDO_P_COOLDOWN_ROW):
+        cooldown_seconds = _MUNDO_P_COOLDOWN_ROW[clamped_lvl - 1]
+    else:
+        cooldown_seconds = _MUNDO_P_COOLDOWN_ROW[-1]
     state["mundo_p_resist"] = {
         "armed": True,
         "activated": False,
@@ -3147,10 +3160,17 @@ def _apply_crowd_control(
     resist = state.get("mundo_p_resist")
     if (
         resist
-        and resist.get("armed")
         and profile.hard
         and not profile.unknown
         and _hostile(ctx, action)
+        and (
+            resist.get("armed")
+            or (
+                resist.get("last_ability_instance") is not None
+                and resist.get("last_ability_instance")
+                == (action.attacker, action.source_key, round(float(action.time), 6))
+            )
+        )
     ):
         _apply_mundo_p_resist(ctx, action, state, profile)
         ctx.ledger.mark_applied(action)
@@ -3407,7 +3427,20 @@ def _apply_cross_participant_modifiers(
         else:
             current_res = baseline
             for modifier, reduction_key, flat_val in flat_shreds:
-                reduced = reduce_resistance(current_res, 0.0, flat_val)
+                # Guard against lethality/flat-pen driving effective resistance negative:
+                # flat shred can only take effective resistance below 0 if raw target
+                # resistance itself would drop below 0 (proven in formal/ResistanceOrder.tla).
+                raw_target_res = (
+                    float(ctx.combatants[action.subject].stats.get("armor", baseline))
+                    if action.damage_type == "physical"
+                    else float(
+                        ctx.combatants[action.subject].stats.get(
+                            "magic_resistance", baseline
+                        )
+                    )
+                ) if 0 <= action.subject < len(ctx.combatants) else baseline
+                min_allowed = min(0.0, raw_target_res - flat_val)
+                reduced = max(min_allowed, reduce_resistance(current_res, 0.0, flat_val))
                 step_factor = rescale_mitigated(1.0, current_res, reduced)
                 amount = rescale_mitigated(max(0.0, amount), current_res, reduced)
                 if action.event is not None:
@@ -3452,10 +3485,8 @@ def _apply_cross_participant_modifiers(
             if modifier.get("next_event_only"):
                 active_modifiers.remove(modifier)
         else:
-            # A zero multiplier is an unset one, the same reading
-            # `survival/compile.unrepresentable_modifier_receipt` takes.
             declared = _armed_field(modifier, "multiplier")
-            factor = max(0.0, float(declared or 1.0))
+            factor = max(0.0, float(1.0 if declared is None else declared))
             before = max(0.0, amount)
             amount = before * factor
             ctx.ledger.write(
@@ -3465,6 +3496,8 @@ def _apply_cross_participant_modifiers(
                     "multiplier": round(factor, 6),
                 },
             )
+            if modifier.get("next_event_only"):
+                active_modifiers.remove(modifier)
     return amount
 
 
@@ -3597,21 +3630,39 @@ def _apply_damage(
             pair_damage=round(original_amount, 6),
             live_damage=round(amount, 6),
         )
-    # Serpent's Fang venom rides every damaging hit: it applies before
-    # any shield the same hit grants (threshold lifeline, reactive
-    # barriers) and refreshes the window on each successive hit.
+    # Serpent's Fang Shield Reaver (https://wiki.leagueoflegends.com/en-us/Serpent%27s_Fang):
+    # - Does NOT refresh duration while active.
+    # - Reduces existing active non-magic shields before the triggering damage lands.
     venom_profiles = ctx.venom_profiles
     venom_profile = (
         venom_profiles[action.attacker]
         if venom_profiles is not None and 0 <= action.attacker < len(venom_profiles)
         else None
     )
+    from ..state_machines import VenomWindowFSM
+
+    venom_fsm = state.get("_venom_fsm")
+    if venom_fsm is not None:
+        pools.venom_factor = venom_fsm.factor_at(float(event_time))
     if venom_profile is not None and amount > 0.0:
         venom_keep, venom_duration = venom_profile
-        state["venom_until"] = max(
-            state["venom_until"], float(event_time) + venom_duration
+        if venom_fsm is None:
+            venom_fsm = VenomWindowFSM()
+            state["_venom_fsm"] = venom_fsm
+        newly_applied, active_keep = venom_fsm.on_hit(
+            float(event_time), venom_keep, venom_duration
         )
-        pools.venom_factor = min(pools.venom_factor, venom_keep)
+        state["venom_until"] = venom_fsm.active_until
+        pools.venom_factor = active_keep
+        if newly_applied and active_keep < 1.0:
+            # Reduce already-active non-magic shields before absorbing this hit.
+            if pools.general_shield > 0.0:
+                pools.general_shield *= active_keep
+            if pools.physical_shield > 0.0:
+                pools.physical_shield *= active_keep
+            for entry in pools.timed:
+                if entry.pool != shield_pools.MAGIC:
+                    entry.amount *= active_keep
         state["venom_events"].append(
             {
                 "time": round(float(event_time), 3),
@@ -3719,7 +3770,11 @@ def _apply_damage(
         and pools.health > 0.0
         and pools.health <= pools.max_health * action.execute_threshold_ratio
     ):
+        # Book executed HP into health_damage & damage_taken (HealthConservation).
+        executed_hp = pools.health
         pools.health = 0.0
+        pools.health_damage += executed_hp
+        pools.damage_taken += executed_hp
         state["execute_time"] = float(event_time)
         state["execute_source"] = str(action.execute_source)
         state["death_time"] = min(float(ctx.duration), float(event_time))
@@ -4344,8 +4399,6 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
                 )
                 ledger.skip(action, defense.kind, damage_phase=True)
                 continue
-            if composition is not None and composition.full_block.mode != "none":
-                _prepare_full_block(ctx, action, state)
         if (
             phase >= TransitionRank.DAMAGE
             and state.get("spell_shield_eligibility") is not None
@@ -4480,8 +4533,17 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
         # it covers the crowd-control disjunct only, so an attacker in
         # stasis, invulnerable or untargetable still blocks every packet it
         # authored -- those describe who is being hit, not who is acting.
+        # Item burns/auras (burn_*, periodic_*, aura_*) keep ticking while the
+        # attacker is crowd-controlled (already applied to the target).
+        is_ongoing_item_dot = (
+            action.cast_time is None
+            and action.source_key.startswith(("burn_", "periodic_", "aura_"))
+        )
         control_exempt = (
-            heal_carry_exempt or bool(action.cast_while_disabled) or made_while_free
+            heal_carry_exempt
+            or bool(action.cast_while_disabled)
+            or made_while_free
+            or is_ongoing_item_dot
         )
         if (
             phase >= TransitionRank.DAMAGE
@@ -4521,6 +4583,15 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
             # still takes the thorns with it).
             ledger.skip(action, "attacker_dead", damage_phase=True)
             continue
+        # Prepare Braum full-block AFTER attacker-state & attacker-dead gates
+        # so a dead/CC'd attacker's skipped packet never consumes a block use.
+        if (
+            phase >= TransitionRank.DAMAGE
+            and state.get("projectile_defense_eligibility") is not None
+        ):
+            _proj_comp = state.get("projectile_defense_composition")
+            if _proj_comp is not None and _proj_comp.full_block.mode != "none":
+                _prepare_full_block(ctx, action, state)
         if kind is ActionKind.CROWD_CONTROL:
             if (
                 stable_event_key(action)

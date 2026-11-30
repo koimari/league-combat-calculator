@@ -154,10 +154,12 @@ def truncate_intervals(
             # Historical downtime: remains counted.
             kept.append(row)
             continue
+        if start > activation + _EPS:
+            # Future control landing after cleanse: untouched (cleanse grants no immunity).
+            kept.append(row)
+            continue
         if start >= activation - _EPS:
-            # Same-timestamp control (already applied by the walk's total
-            # order): removed entirely.  A control landing later is not in
-            # this list yet and stays untouched.
+            # Same-timestamp control (already applied by the walk's total order): removed.
             removed.append({**row, "start": start, "end": end})
             continue
         # Active interval: ends at activation; the future tail is removed.

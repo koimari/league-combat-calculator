@@ -182,7 +182,6 @@ def _add_omnivamp_events(
         if (
             effectiveness is None
             or effectiveness <= 0.0
-            or damage_type == "true"
             or damage is None
             or damage <= 0.0
             or event_time is None

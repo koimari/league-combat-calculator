@@ -313,8 +313,9 @@ class TimedStackState:
             return out
 
         if self.rule.refresh == "replace":
+            clamped = min(amount, self.rule.max_stacks)
             self._entries = [
-                _StackEntry(time, kind or "trigger") for _ in range(amount)
+                _StackEntry(time, kind or "trigger") for _ in range(clamped)
             ]
             self._shared_deadline = time + self.rule.duration_seconds
             self._decay_steps_applied = 0
@@ -322,7 +323,10 @@ class TimedStackState:
             expires_at = self._shared_deadline
             transition_kind: TransitionKind = "replace"
         elif self.rule.per_stack_timers:
-            self._entries.append(_StackEntry(time, kind or "trigger"))
+            room = max(0, self.rule.max_stacks - before)
+            add_count = min(amount, room)
+            for _ in range(add_count):
+                self._entries.append(_StackEntry(time, kind or "trigger"))
             after = self.stacks
             expires_at = time + self.rule.duration_seconds
             transition_kind = "gain"
@@ -336,9 +340,11 @@ class TimedStackState:
             else:  # refresh
                 self._shared_deadline = time + self.rule.duration_seconds
                 transition_kind = "refresh" if before > 0 else "gain"
+            room = max(0, self.rule.max_stacks - before)
+            add_count = min(amount, room)
             self._entries = [
                 *self._entries,
-                *[_StackEntry(time, kind or "trigger") for _ in range(amount)],
+                *[_StackEntry(time, kind or "trigger") for _ in range(add_count)],
             ]
             after = self.stacks
             expires_at = self._shared_deadline
@@ -462,6 +468,10 @@ class TimedStackState:
         if self.stacks == to and reason != "reset":
             return None
         before = self._wipe()
+        if to > 0:
+            self._entries = [_StackEntry(time, "reset") for _ in range(to)]
+            if not self.rule.per_stack_timers:
+                self._shared_deadline = time + self.rule.duration_seconds
         if before == to:
             return None
         return self._timeline.record(
