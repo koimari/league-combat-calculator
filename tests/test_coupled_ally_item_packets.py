@@ -188,8 +188,8 @@ class TestCommandAmpsTheMainChampionFromAnAlly:
         assert after["Comet Spear"] == pytest.approx(
             before["Comet Spear"] * (1.0 + amp), rel=1e-3
         )
-        assert after["Comet Spear"] == pytest.approx(209.1)
-        assert before["Comet Spear"] == pytest.approx(195.5)
+        assert after["Comet Spear"] == pytest.approx(250.1)
+        assert before["Comet Spear"] == pytest.approx(233.7)
         # Every other row is bit-identical: the window is a window, not a
         # fight-wide multiplier.
         assert {

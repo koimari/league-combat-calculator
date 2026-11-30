@@ -535,6 +535,8 @@ def _shred_fan_out(scan: _EdgeScan, s: str) -> None:
 
 def _buff_fan_out(scan: _EdgeScan, s: str) -> None:
     """A damage-amplifying stat buff comes before every castable damaging slot."""
+    if scan.infos[s].get("innate_grant") and scan.infos[s].get("total_raw"):
+        return
     amp_keys = [a for a in scan.apply_atoms[s] if a.startswith("stat_buff(")]
     if not amp_keys:
         return
