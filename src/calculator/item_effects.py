@@ -2778,30 +2778,28 @@ _REFERENCE_ITEM_EFFECTS: dict[str, dict[str, Any]] = {
         # Scales linearly: 0% at 0 bonus HP, 15% at 1500+ bonus HP
         "max_amp": 0.15,
         "bonus_hp_cap": 1500.0,
-        "armor_penetration_bonus_only": True,
+        "armor_penetration_bonus_only": False,
     },
     # ── Percent armour penetration: which armour it reaches ───────────────
     # The percentage itself is a cached stat (``stats.armorPenetration``);
-    # what the cache does not say is *which* armour it applies to.  The Last
-    # Whisper line reaches BONUS armour only (Wiki Armor penetration §4.1;
-    # the cache's stats panel displays these as ordinary total penetration —
-    # see the K'Sante R footnote "incorrectly displayed as normal percentage
-    # armor penetration on the stats panel HUD"), while Serylda's Grudge is
-    # ordinary total penetration.  It is a structural flag rather than a
-    # parsed value because no branch of the cached page carries it.
+    # what the cache does not say is *which* armour it applies to.  Every
+    # Summoner's Rift percentage armor-penetration item (Last Whisper, Lord
+    # Dominik's Regards, Mortal Reminder, Serylda's Grudge) penetrates TOTAL
+    # armor (bonus-armor penetration lives only on champion kits such as
+    # K'Sante R).  It is a structural flag rather than a parsed value because
+    # no branch of the cached page carries it.
     #
-    # Every cached item carrying the stat is here, not only the exceptional
-    # three: an undeclared channel is a stop in
-    # ``interpreters.stat_derivation``, so the two items no ordinary
+    # Every cached item carrying the stat is here: an undeclared channel is a
+    # stop in ``interpreters.stat_derivation``, so the two items no ordinary
     # Summoner's Rift build can hold, Perplexity (Arena-only) and Ohmwrecker
-    # (a Turret Item), say "total" rather than being routed there by silence.
+    # (a Turret Item), also declare their channel explicitly.
     "Last Whisper": {
         "type": "armor_penetration_channel",
-        "armor_penetration_bonus_only": True,
+        "armor_penetration_bonus_only": False,
     },
     "Mortal Reminder": {
         "type": "armor_penetration_channel",
-        "armor_penetration_bonus_only": True,
+        "armor_penetration_bonus_only": False,
     },
     "Serylda's Grudge": {
         "type": "armor_penetration_channel",

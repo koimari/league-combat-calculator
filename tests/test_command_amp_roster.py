@@ -60,9 +60,9 @@ COMMAND_ITEM = "Imperial Mandate"
 # delta is re-derived exactly below and the holder's is re-derived from the
 # pair engine's own amplification row.
 EXPECTED_HOLDER_TOTAL = 1334.7
-EXPECTED_ALLY_TOTAL = 838.3
+EXPECTED_ALLY_TOTAL = 920.3
 NO_COMMAND_HOLDER_TOTAL = 956.9
-NO_COMMAND_ALLY_TOTAL = 824.6
+NO_COMMAND_ALLY_TOTAL = 904.0
 
 # The pair engine's amplification row for the holder's own fight.
 COMMAND_ROW = f"damage_amp_{COMMAND_ITEM}"

@@ -106,6 +106,7 @@ class TestTheRequiredSetIsMeasured:
         assert universal - set(FIGHT_RESULT_REQUIRED_FIELDS) == {
             "auto_attack_policy",
             "auto_attack_schedule",
+            "champion_shred_windows",
             "champion_stats",
             "effective_armor",
             "effective_mr",

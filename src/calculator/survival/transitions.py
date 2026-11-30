@@ -2048,6 +2048,8 @@ def _apply_damage_modifier(
         "all_sources": action.all_sources,
         "armor_reduction_percent": action.armor_reduction_percent,
         "mr_reduction_percent": action.mr_reduction_percent,
+        "armor_reduction_flat": action.armor_reduction_flat,
+        "mr_reduction_flat": action.mr_reduction_flat,
         "resistance_type": action.resistance_type,
         "holder": action.holder,
         "armed_by": action.attacker,
@@ -3271,6 +3273,19 @@ def _modifier_applies(
     return attack_class_of(action) in modifier["attack_classes"]
 
 
+# Unique target debuffs whose effect is shared across the whole team rather
+# than multiplied per holder (e.g., two Black Cleavers build one 30% Carve
+# debuff faster rather than stacking 30% twice; two Bloodsongs keep one
+# Expose Weakness window rather than multiplying 1.08 squared).
+_UNIQUE_SHRED_SOURCES = frozenset(
+    {
+        "Black Cleaver — Carve",
+        "Bloodletter's Curse — Vile Decay",
+    }
+)
+_UNIQUE_MULTIPLIER_SOURCES = frozenset({"Bloodsong — Expose Weakness"})
+
+
 def _apply_cross_participant_modifiers(
     ctx: TransitionContext,
     action: SurvivalAction,
@@ -3294,52 +3309,133 @@ def _apply_cross_participant_modifiers(
         and 0 <= action.attacker < len(ctx.combatants)
         else ""
     )
+    # Unique SPLIT shreds held by the attacker itself were already priced in
+    # the attacker's own pair fight, so another ally's copy of the same
+    # unique debuff must not double-apply to that holder.
+    attacker_unique_shreds = {
+        modifier["source"]
+        for modifier in active_modifiers
+        if modifier["source"] in _UNIQUE_SHRED_SOURCES
+        and modifier["holder"] >= 0
+        and modifier["holder"] == action.attacker
+    }
+
+    applicable: list[dict[str, Any]] = []
+    unique_shred_best: dict[str, dict[str, Any]] = {}
+    unique_mult_best: dict[str, dict[str, Any]] = {}
     for modifier in list(active_modifiers):
         if not _modifier_applies(modifier, action, source_id):
             continue
-        resistance_key = str(_armed_field(modifier, "resistance_type"))
-        reduction_key = (
-            "armor_reduction_percent"
-            if resistance_key == "armor"
-            else (
-                "mr_reduction_percent"
-                if resistance_key in {"mr", "magic_resistance"}
-                else ""
-            )
-        )
-        if reduction_key:
-            # Which resistance the reduction touches is a separate fact from
-            # the modifier's declared damage classes: a packet may restrict
-            # itself to two classes and still reduce only one resistance.
-            relevant_type = "physical" if reduction_key.startswith("armor") else "magic"
-            if action.damage_type != relevant_type:
+        mod_source = modifier["source"]
+        if mod_source in _UNIQUE_SHRED_SOURCES:
+            if mod_source in attacker_unique_shreds:
                 continue
-            baseline = (
-                action.baseline_effective_armor
-                if reduction_key.startswith("armor")
-                else action.baseline_effective_mr
+            prev = unique_shred_best.get(mod_source)
+            cur_mag = max(
+                float(modifier.get("armor_reduction_percent", 0.0) or 0.0),
+                float(modifier.get("mr_reduction_percent", 0.0) or 0.0),
             )
-            if baseline is None or not math.isfinite(baseline):
-                ctx.ledger.write(
-                    action, support_resistance_reduction_unavailable=reduction_key
+            prev_mag = (
+                -1.0
+                if prev is None
+                else max(
+                    float(prev.get("armor_reduction_percent", 0.0) or 0.0),
+                    float(prev.get("mr_reduction_percent", 0.0) or 0.0),
                 )
-                continue
-            percentage = max(
-                0.0,
-                min(1.0, float(modifier.get(reduction_key, 0.0) or 0.0)),
             )
-            reduced = reduce_resistance(baseline, percentage * 100.0)
-            amount = rescale_mitigated(max(0.0, amount), baseline, reduced)
-            if action.event is not None:
-                action.event.setdefault("support_resistance_reduction", []).append(
-                    {
-                        "source": modifier["source"],
-                        "type": reduction_key,
-                        "fraction": round(percentage, 6),
-                        "factor": round(rescale_mitigated(1.0, baseline, reduced), 6),
-                    }
-                )
+            if cur_mag > prev_mag:
+                unique_shred_best[mod_source] = modifier
             continue
+        if mod_source in _UNIQUE_MULTIPLIER_SOURCES:
+            prev = unique_mult_best.get(mod_source)
+            cur_mult = float(_armed_field(modifier, "multiplier") or 1.0)
+            prev_mult = (
+                -1.0 if prev is None else float(_armed_field(prev, "multiplier") or 1.0)
+            )
+            if cur_mult > prev_mult:
+                unique_mult_best[mod_source] = modifier
+            continue
+        applicable.append(modifier)
+    applicable.extend(unique_shred_best.values())
+    applicable.extend(unique_mult_best.values())
+
+    # Separate resistance reductions so they chain in League's exact order:
+    # flat reduction first, then multiplicative percent reduction, updating
+    # the live resistance after each shred instead of rescaling from the
+    # unshredded baseline twice.
+    flat_shreds: list[tuple[dict[str, Any], str, float]] = []
+    pct_shreds: list[tuple[dict[str, Any], str, float]] = []
+    other_modifiers: list[dict[str, Any]] = []
+    for modifier in applicable:
+        resistance_key = str(_armed_field(modifier, "resistance_type"))
+        if resistance_key == "armor":
+            if action.damage_type != "physical":
+                continue
+            flat_val = max(0.0, float(modifier.get("armor_reduction_flat", 0.0) or 0.0))
+            pct_val = max(
+                0.0,
+                min(1.0, float(modifier.get("armor_reduction_percent", 0.0) or 0.0)),
+            )
+            if flat_val > 0.0:
+                flat_shreds.append((modifier, "armor_reduction_flat", flat_val))
+            if pct_val > 0.0 or flat_val == 0.0:
+                pct_shreds.append((modifier, "armor_reduction_percent", pct_val))
+        elif resistance_key in {"mr", "magic_resistance"}:
+            if action.damage_type != "magic":
+                continue
+            flat_val = max(0.0, float(modifier.get("mr_reduction_flat", 0.0) or 0.0))
+            pct_val = max(
+                0.0,
+                min(1.0, float(modifier.get("mr_reduction_percent", 0.0) or 0.0)),
+            )
+            if flat_val > 0.0:
+                flat_shreds.append((modifier, "mr_reduction_flat", flat_val))
+            if pct_val > 0.0 or flat_val == 0.0:
+                pct_shreds.append((modifier, "mr_reduction_percent", pct_val))
+        else:
+            other_modifiers.append(modifier)
+
+    if flat_shreds or pct_shreds:
+        baseline = (
+            action.baseline_effective_armor
+            if action.damage_type == "physical"
+            else action.baseline_effective_mr
+        )
+        if baseline is None or not math.isfinite(baseline):
+            first_key = (flat_shreds or pct_shreds)[0][1]
+            ctx.ledger.write(action, support_resistance_reduction_unavailable=first_key)
+        else:
+            current_res = baseline
+            for modifier, reduction_key, flat_val in flat_shreds:
+                reduced = reduce_resistance(current_res, 0.0, flat_val)
+                step_factor = rescale_mitigated(1.0, current_res, reduced)
+                amount = rescale_mitigated(max(0.0, amount), current_res, reduced)
+                if action.event is not None:
+                    action.event.setdefault("support_resistance_reduction", []).append(
+                        {
+                            "source": modifier["source"],
+                            "type": reduction_key,
+                            "flat": round(flat_val, 6),
+                            "factor": round(step_factor, 6),
+                        }
+                    )
+                current_res = reduced
+            for modifier, reduction_key, percentage in pct_shreds:
+                reduced = reduce_resistance(current_res, percentage * 100.0)
+                step_factor = rescale_mitigated(1.0, current_res, reduced)
+                amount = rescale_mitigated(max(0.0, amount), current_res, reduced)
+                if action.event is not None:
+                    action.event.setdefault("support_resistance_reduction", []).append(
+                        {
+                            "source": modifier["source"],
+                            "type": reduction_key,
+                            "fraction": round(percentage, 6),
+                            "factor": round(step_factor, 6),
+                        }
+                    )
+                current_res = reduced
+
+    for modifier in other_modifiers:
         if modifier.get("damage_reduction"):
             before = max(0.0, amount)
             reduction = min(

@@ -252,6 +252,8 @@ class SurvivalAction:
     all_sources: bool = False
     armor_reduction_percent: float = 0.0
     mr_reduction_percent: float = 0.0
+    armor_reduction_flat: float = 0.0
+    mr_reduction_flat: float = 0.0
     resistance_type: str = ""
     # Which roster slot armed this modifier — the field the owner skip reads
     # (``Authority.SPLIT``'s machine-checked handshake).  A roster *index*,

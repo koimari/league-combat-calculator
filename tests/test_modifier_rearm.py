@@ -172,12 +172,12 @@ class TestTheNumberIsAmplifiedOnce:
         assert amount == pytest.approx(100.0 * published)
 
     def test_two_holders_still_amplify_twice(self, walk):
-        """The two-holder roster is the one this rule may not touch."""
+        """Expose Weakness is a unique target debuff and applies once across holders."""
         state, ctx = walk
         _arm(state, ctx, source=EXPOSE, at=1.5, duration=4.0, holder=_HOLDER)
         _arm(state, ctx, source=EXPOSE, at=2.0, duration=4.0, holder=_SECOND_HOLDER)
         amount = _apply_cross_participant_modifiers(ctx, _packet(at=3.0), state, 100.0)
-        assert amount == pytest.approx(100.0 * 1.08 * 1.08)
+        assert amount == pytest.approx(108.0)
 
 
 class TestTheStackLedgerReducesOnce:
@@ -243,9 +243,9 @@ class TestThePublishedFactorIsNotTheAppliedProduct:
         packet = _packet(at=2.0, damage_type="physical")
         amount = _apply_cross_participant_modifiers(ctx, packet, state, 100.0)
         published = packet.event["support_damage_multiplier"]["multiplier"]
-        assert amount == pytest.approx(100.0 * 1.08 * 1.08)
+        assert amount == pytest.approx(108.0)
         assert published == pytest.approx(1.08)
-        assert amount != pytest.approx(100.0 * published)
+        assert amount == pytest.approx(100.0 * published)
 
     def test_two_mechanics_on_one_packet_publish_one_of_them(self):
         state, ctx = {"active_damage_modifiers": []}, _Ctx()

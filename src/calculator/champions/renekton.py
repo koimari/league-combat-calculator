@@ -19,12 +19,38 @@ from ..healing_helpers import (
     parsed_rank,
 )
 from .contract_vocabulary import coverage
+from .engine import DEBUFF, SlotCtx
 from .healing_contract import SelfHealCtx, self_healing_rule
 from .packet_module import build_packet_module
-from .slot_extract import extract_named
+from .slot_extract import extract_named, extract_value
 from .slotlib import with_item_on_hits
 
 PACKET_SHA256 = "d331bfbe1255392c5667aa32b6403badc5674e16c7196822d0a8bee5a94a4f3f"
+# Cached E prose: "inflicts armor reduction to enemies hit for 4 seconds".
+_E_SHRED_DURATION = 4.0
+
+
+def _with_empowered_e_armor_shred(parser: Any) -> Any:
+    """Attach Dice's sourced empowered armor reduction to Renekton E."""
+
+    def parse(ctx: SlotCtx) -> dict[str, Any] | None:
+        entry = parser(ctx)
+        if entry is None:
+            return None
+        ability = ctx.ability()
+        rank = int(entry["rank"])
+        if ability is not None and rank > 0:
+            shred = extract_value(ability, "Armor Reduction", rank)
+            if shred > 0:
+                entry["target_debuff"] = {
+                    "armor_reduction_percent": shred,
+                    "duration": _E_SHRED_DURATION,
+                }
+        return entry
+
+    parse.phase = DEBUFF
+    return parse
+
 
 # Cached kit review.  Q "deal[s] physical damage to nearby enemies and
 # heal[s] himself"; E's dash "deal[s] physical damage to enemies he passes
@@ -43,6 +69,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
         "W": partial(
             with_item_on_hits, effectiveness=1.0, hits=2, triggers=("on_hit",)
         ),
+        "E": _with_empowered_e_armor_shred,
     },
     cc_kinds=MODULE_CC,
     # Cull the Meek cleaves once around Renekton and E's dash damages

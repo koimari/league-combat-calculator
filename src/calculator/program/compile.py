@@ -649,6 +649,8 @@ _FROM_EVENT: Mapping[str, _Reader] = {
     "all_sources": _flag("all_sources"),
     "armor_reduction_percent": _number("armor_reduction_percent"),
     "mr_reduction_percent": _number("mr_reduction_percent"),
+    "armor_reduction_flat": _number("armor_reduction_flat"),
+    "mr_reduction_flat": _number("mr_reduction_flat"),
     "resistance_type": _text("resistance_type"),
     "holder": lambda event, index_of: index_of.get(str(event.get("owner", "")), -1),
     "damage_classes": _classes("damage_classes", DamageClass),
@@ -1762,6 +1764,12 @@ class WalkCompiler:
                 ),
                 mr_reduction_percent=(
                     optional_field(template, "mr_reduction_percent", float) or 0.0
+                ),
+                armor_reduction_flat=(
+                    optional_field(template, "armor_reduction_flat", float) or 0.0
+                ),
+                mr_reduction_flat=(
+                    optional_field(template, "mr_reduction_flat", float) or 0.0
                 ),
                 resistance_type=optional_field(template, "resistance_type", str) or "",
                 # The packet names its holder as a participant id because

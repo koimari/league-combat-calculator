@@ -234,6 +234,8 @@ class ModifierAction(
                 "all_sources",
                 "armor_reduction_percent",
                 "mr_reduction_percent",
+                "armor_reduction_flat",
+                "mr_reduction_flat",
                 "resistance_type",
                 "holder",
                 "damage_classes",

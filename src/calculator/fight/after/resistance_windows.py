@@ -437,6 +437,51 @@ def _apply_resistance_windows(state: FightState) -> None:
     _publish_lethality_receipts(state, lethality)
 
 
+def serialize_shred_windows(state: FightState) -> list[dict[str, Any]]:
+    """Serialize timed champion ``target_debuff`` shred windows for roster walks.
+
+    Each entry carries the exact scaled percent (0..1 fraction) and flat
+    reduction active when that window opens, matching the pair engine's own
+    :func:`_shred_windows` schedule (including threshold and ramping shreds).
+    """
+    out: list[dict[str, Any]] = []
+    for shred in _shred_windows(state):
+        debuff = shred.debuff
+        armor_pct = float(
+            ability_field(debuff, "armor_reduction_percent", form="target_debuff")
+        )
+        armor_flat = float(
+            ability_field(debuff, "armor_reduction_flat", form="target_debuff")
+        )
+        mr_pct = float(
+            ability_field(debuff, "mr_reduction_percent", form="target_debuff")
+        )
+        mr_flat = float(
+            ability_field(debuff, "mr_reduction_flat", form="target_debuff")
+        )
+        if not (armor_pct or armor_flat or mr_pct or mr_flat):
+            continue
+        for window in shred.windows:
+            frac = float(window.fraction)
+            if frac <= 0.0:
+                continue
+            persistent = not math.isfinite(window.end)
+            duration = 0.0 if persistent else max(0.0, float(window.end - window.start))
+            out.append(
+                {
+                    "source_key": shred.source_key,
+                    "time": float(window.start),
+                    "duration": duration,
+                    "persistent": persistent,
+                    "armor_reduction_percent": (armor_pct * frac) / 100.0,
+                    "armor_reduction_flat": armor_flat * frac,
+                    "mr_reduction_percent": (mr_pct * frac) / 100.0,
+                    "mr_reduction_flat": mr_flat * frac,
+                }
+            )
+    return out
+
+
 def _reduces(debuff: Mapping[str, Any], resistance: str) -> bool:
     """Whether a debuff states any reduction of *resistance* (``armor``/``mr``)."""
     return bool(

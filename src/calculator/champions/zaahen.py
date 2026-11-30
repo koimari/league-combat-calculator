@@ -35,6 +35,7 @@ from .slot_extract import (
     ability_name,
     extract_cooldown,
     extract_named,
+    extract_value,
     find_named_leveling,
     sum_modifiers,
 )
@@ -197,6 +198,26 @@ def _dreaded_return(ctx: SlotCtx) -> dict[str, Any] | None:
 # damage part.
 MODULE_CC = {"Q": CC_PER_PART, "W": "stun", "E": "none", "R": "none", "P": "none"}
 
+
+def _with_r_armor_pen(parser: Any) -> Any:
+    """Attach Grim Deliverance's sourced passive armor penetration to Zaahen R."""
+
+    def parse(ctx: SlotCtx) -> dict[str, Any] | None:
+        entry = parser(ctx)
+        if entry is None:
+            return None
+        ability = ctx.ability()
+        rank = int(entry["rank"])
+        if ability is not None and rank > 0:
+            pen = extract_value(ability, "Armor Penetration", rank)
+            if pen > 0:
+                entry["stat_buff"] = {"armor_penetration_percent": pen}
+                entry["innate_grant"] = True
+        return entry
+
+    return parse
+
+
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Zaahen",
     PACKET_SHA256,
@@ -225,6 +246,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
         "Q": partial(
             with_item_on_hits, effectiveness=1.0, hits=1, triggers=("on_hit",)
         ),
+        "R": _with_r_armor_pen,
     },
     cc_kinds=MODULE_CC,
 )

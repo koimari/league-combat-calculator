@@ -77,6 +77,8 @@ _SUPPORT_QUANTITY_KEYS = (
     "beam_delay",
     "armor_reduction_percent",
     "mr_reduction_percent",
+    "armor_reduction_flat",
+    "mr_reduction_flat",
     "stack_count",
     "current_mana",
     "mana_threshold",

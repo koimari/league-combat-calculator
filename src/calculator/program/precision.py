@@ -211,6 +211,8 @@ _SUPPORT_EVENTS_ROUNDING: dict[str, int] = {
     "support_events.beam_delay": 6,
     "support_events.armor_reduction_percent": 6,
     "support_events.mr_reduction_percent": 6,
+    "support_events.armor_reduction_flat": 6,
+    "support_events.mr_reduction_flat": 6,
     "support_events.stack_count": 6,
     "support_events.current_mana": 6,
     "support_events.mana_threshold": 6,
