@@ -238,16 +238,56 @@ class CcReading(NamedTuple):
     kind: str
     reviewed: bool
 
+_CC_UNREVIEWED = CcReading(CcClass.UNREVIEWED, "", False)
+_CC_NONE_REV = CcReading(CcClass.NONE, "none", True)
+_CC_SLOW_REV = CcReading(CcClass.SLOW, "slow", True)
+_CC_SLOW_FLAG = CcReading(CcClass.SLOW, "", False)
+_CC_IMMOB_FLAG = CcReading(CcClass.IMMOBILIZE, "", False)
+_CC_UNCLASS = CcReading(CcClass.UNCLASSIFIED_CONTROL, "", False)
+_CC_BY_KIND: dict[str, CcReading] = {
+    k: CcReading(
+        CcClass.IMMOBILIZE if k in IMMOBILIZING_CC_KINDS else (CcClass.SLOW if k == "slow" else CcClass.NONE),
+        k,
+        True,
+    )
+    for k in CC_KIND_VOCABULARY
+}
+
+
 def _classify_cc(row: Mapping[str, Any]) -> CcReading:
-    kind = str(row.get("cc_kind") or "").lower().strip()
+    get = row.get
+    raw_kind = get("cc_kind")
+    if not raw_kind:
+        if get("immobilized") or get("hard_cc"):
+            return CcReading(CcClass.IMMOBILIZE, "", True) if get("cc_reviewed") else _CC_IMMOB_FLAG
+        if get("slowed") or get("slow"):
+            return CcReading(CcClass.SLOW, "", True) if get("cc_reviewed") else _CC_SLOW_FLAG
+        if get("crowd_control"):
+            return CcReading(CcClass.UNCLASSIFIED_CONTROL, "", True) if get("cc_reviewed") else _CC_UNCLASS
+        return CcReading(CcClass.UNREVIEWED, "", True) if get("cc_reviewed") else _CC_UNREVIEWED
+    if type(raw_kind) is str:
+        fast = _CC_BY_KIND.get(raw_kind)
+        if fast is not None:
+            if fast.cc_class is CcClass.IMMOBILIZE:
+                return fast
+            if get("immobilized") or get("hard_cc"):
+                return CcReading(CcClass.IMMOBILIZE, raw_kind, True)
+            if fast.cc_class is CcClass.SLOW:
+                return fast
+            if get("slowed") or get("slow"):
+                return CcReading(CcClass.SLOW, raw_kind, True)
+            if get("crowd_control"):
+                return CcReading(CcClass.UNCLASSIFIED_CONTROL, raw_kind, True)
+            return fast
+    kind = str(raw_kind).lower().strip()
     if kind and kind not in CC_KIND_VOCABULARY:
         raise ValueError(f"cc_kind {kind!r} is not in CC_KIND_VOCABULARY")
-    reviewed = bool(kind) or bool(row.get("cc_reviewed"))
-    if kind in IMMOBILIZING_CC_KINDS or row.get("immobilized") or row.get("hard_cc"):
+    reviewed = bool(kind) or bool(get("cc_reviewed"))
+    if kind in IMMOBILIZING_CC_KINDS or get("immobilized") or get("hard_cc"):
         return CcReading(CcClass.IMMOBILIZE, kind, reviewed)
-    if kind == "slow" or row.get("slowed") or row.get("slow"):
+    if kind == "slow" or get("slowed") or get("slow"):
         return CcReading(CcClass.SLOW, kind, reviewed)
-    if row.get("crowd_control"):
+    if get("crowd_control"):
         return CcReading(CcClass.UNCLASSIFIED_CONTROL, kind, reviewed)
     return CcReading(CcClass.NONE if kind else CcClass.UNREVIEWED, kind, reviewed)
 

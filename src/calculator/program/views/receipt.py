@@ -6,13 +6,14 @@ from typing import Any
 from ...capabilities import PRE_COMBAT_STATS
 from ...survival.outcome_state import outcome_quantity
 from ..build import Program
-from ..precision import round_field
+from ..precision import ROUNDING, round_field
 from ..sums import sum_plan
 from ..walk import WalkResult
 from .breakdown import breakdown_leaves
-from .leaf import LeafBlock, LeafWriter
+from .leaf import _MEASURED_ENTRY_BY_TAG, LeafBlock, LeafWriter
 from .survival import participant_paths, survival_leaves
 from .tdd import tdd_leaves
+from .view_tag import ViewTag
 
 __all__ = ["receipt"]
 
@@ -118,172 +119,239 @@ def _event_row(writer: LeafWriter, prefix: str, index: int, event: Mapping[str, 
     leaf.raw("attacker", event.get("attacker"))
     return row, leaf, _refusal(event)
 
+_EV_TIME_D = ROUNDING["events.time"]
+_EV_DMG_D = ROUNDING["events.damage"]
+_EV_RAW_D = ROUNDING["events.raw_damage"]
+_EV_PAIR_D = ROUNDING["events.pair_damage"]
+_EV_OVER_D = ROUNDING["events.overkill"]
+_EV_OPT_KEYS = frozenset({
+    "cc_kind", "cc_duration", "cc_magnitude", "control_source_atoms", "damage_over_time",
+    "skillshot", "area_damage", "_event_id", "_trigger_event_id", "sequence", "_reactive",
+    "spell_shield_source", "threshold_shield_triggered", "reactive_shield_triggered",
+    "maw_lifeline_omnivamp_activated", "threshold_shield_expires_at", "threshold_health_triggered",
+    "live_amp_source", "execute_triggered", "_redirected_amount", "_redirected_from",
+    "_redirect_fraction", "redirect_source", "redirect_pre_mitigation", "redirect_attributed_to",
+    "redirect_range_units", "redirect_skipped_reason", "incoming_damage_multiplier",
+    "incoming_damage_source", "incoming_damage_reduction", "support_damage_multiplier",
+    "support_damage_reduction", "support_resistance_reduction", "support_on_hit_magic",
+    "crowd_control", "crowd_control_blocked", "projectile_defense", "targeting", "_deferred_from",
+    "_wound_source", "grievous_duration", "healing_reduction", "venom", "skipped_reason",
+    "grey_health_stored",
+})
+
+
 def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, prefix: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    records = writer.records
+    entries = writer._entries
+    measured_entry = _MEASURED_ENTRY_BY_TAG[ViewTag.APPLIED]
     for index, event in enumerate(events):
-        row, leaf, refusal = _event_row(writer, prefix, index, event, family="events")
-        leaf.raw("target", event.get("target"))
-        leaf.raw("source", str(event["source_key"]))
-        leaf.raw("damage_type", str(event["damage_type"]))
-        _outcome(leaf, "damage", round_field("events.damage", float(event["damage"])), refusal,)
-        leaf.measured("raw_damage", round_field("events.raw_damage", float(event.get("raw_damage", event["damage"])),),)
-        leaf.measured("pair_damage", round_field("events.pair_damage", float(event.get("pair_damage", event["damage"])),),)
-        _outcome(leaf, "overkill", round_field("events.overkill", float(event.get("overkill", 0.0))), refusal,)
-        leaf.raw("event_precision", event.get("event_precision", "exact"))
-        if event.get("cc_kind") is not None:
-            leaf.raw("cc_kind", str(event["cc_kind"]))
-        if event.get("cc_duration") is not None:
-            leaf.measured("cc_duration", round_field("events.cc_duration", float(event["cc_duration"])),)
-        if event.get("cc_magnitude"):
-            leaf.measured("cc_magnitude", round_field("events.cc_magnitude", float(event["cc_magnitude"])),)
-        if event.get("control_source_atoms"):
-            leaf.structure("control_source_atoms", [dict(atom) for atom in event["control_source_atoms"]],)
-        if event.get("damage_over_time"):
-            leaf.raw("damage_over_time", True)
-        if event.get("skillshot"):
-            leaf.raw("skillshot", True)
-        if event.get("area_damage"):
-            leaf.raw("area_damage", True)
-        if event.get("_event_id") is not None:
-            leaf.raw("event_id", str(event["_event_id"]))
-        if event.get("_trigger_event_id") is not None:
-            leaf.raw("trigger_event_id", str(event["_trigger_event_id"]))
-        if event.get("sequence") is not None:
-            leaf.raw("sequence", int(event["sequence"]))
-        if event.get("_reactive"):
-            leaf.raw("reactive", True)
-        if event.get("spell_shield_source"):
-            leaf.raw("spell_shield_source", str(event["spell_shield_source"]))
-        if event.get("threshold_shield_triggered"):
-            leaf.raw("threshold_shield_triggered", True)
-        if event.get("reactive_shield_triggered"):
-            leaf.structure("reactive_shield_triggered", dict(event["reactive_shield_triggered"]))
-        if event.get("maw_lifeline_omnivamp_activated") is not None:
-            leaf.measured(
-                "maw_lifeline_omnivamp_activated",
-                round_field("events.maw_lifeline_omnivamp_activated", float(event["maw_lifeline_omnivamp_activated"]),),
-            )
-        if event.get("threshold_shield_expires_at") is not None:
-            leaf.measured(
-                "threshold_shield_expires_at",
-                round_field("events.threshold_shield_expires_at", float(event["threshold_shield_expires_at"]),),
-            )
-        if event.get("threshold_health_triggered"):
-            leaf.raw("threshold_health_triggered", True)
-        if event.get("live_amp_source"):
-            amp: dict[str, Any] = {}
-            leaf.raw("live_amp", amp)
-            inner = leaf.nested(amp, "live_amp")
-            inner.raw("mechanic", str(event["live_amp_source"]))
-            inner.measured("bonus", round_field("events.live_amp_bonus", float(event["live_amp_bonus"])),)
-        if event.get("execute_triggered"):
-            leaf.raw("execute_triggered", True)
-        if event.get("_redirected_amount") is not None:
-            leaf.measured("redirected_amount", round_field("events.redirected_amount", float(event["_redirected_amount"])),)
-        if event.get("_redirected_from"):
-            leaf.raw("redirected_from", str(event["_redirected_from"]))
-        if event.get("_redirect_fraction") is not None:
-            leaf.measured("redirect_fraction", round_field("events.redirect_fraction", float(event["_redirect_fraction"])),)
-        if event.get("redirect_source"):
-            leaf.raw("redirect_source", str(event["redirect_source"]))
-        if event.get("redirect_pre_mitigation"):
-            leaf.raw("redirect_pre_mitigation", True)
-        if event.get("redirect_attributed_to"):
-            leaf.raw("redirect_attributed_to", str(event["redirect_attributed_to"]))
-        if event.get("redirect_range_units") is not None:
-            leaf.raw("redirect_range_units", int(event["redirect_range_units"]))
-        if event.get("redirect_skipped_reason"):
-            leaf.raw("redirect_skipped_reason", str(event["redirect_skipped_reason"]))
-        if event.get("incoming_damage_multiplier") is not None:
-            leaf.measured(
-                "incoming_damage_multiplier",
-                round_field("events.incoming_damage_multiplier", float(event["incoming_damage_multiplier"]),),
-            )
-        if event.get("incoming_damage_source"):
-            leaf.raw("incoming_damage_source", str(event["incoming_damage_source"]))
-        if event.get("incoming_damage_reduction") is not None:
-            leaf.measured(
-                "incoming_damage_reduction",
-                round_field("events.incoming_damage_reduction", float(event["incoming_damage_reduction"]),),
-            )
-        if event.get("support_damage_multiplier"):
-            leaf.structure("support_damage_multiplier", dict(event["support_damage_multiplier"]))
-        if event.get("support_damage_reduction"):
-            leaf.structure("support_damage_reduction", dict(event["support_damage_reduction"]))
-        if event.get("support_resistance_reduction"):
-            leaf.structure("support_resistance_reduction", list(event["support_resistance_reduction"]),)
-        if event.get("support_on_hit_magic"):
-            leaf.structure("support_on_hit_magic", list(event["support_on_hit_magic"]))
-        if event.get("crowd_control"):
-            leaf.structure("crowd_control", dict(event["crowd_control"]))
-        if event.get("crowd_control_blocked"):
-            leaf.structure("crowd_control_blocked", dict(event["crowd_control_blocked"]))
-        if event.get("projectile_defense"):
-            leaf.structure("projectile_defense", dict(event["projectile_defense"]))
-        if isinstance(event.get("targeting"), Mapping):
-            leaf.structure("targeting", dict(event["targeting"]))
-        if event.get("_deferred_from"):
-            leaf.raw("deferred_from", str(event["_deferred_from"]))
-        if event.get("_wound_source"):
-            leaf.raw("wound_source", str(event["_wound_source"]))
-        if event.get("grievous_duration") is not None:
-            leaf.measured("wound_duration", round_field("events.wound_duration", float(event["grievous_duration"])),)
-            leaf.measured("wound_until", round_field("events.wound_until", float(event["_wound_until"])),)
-        if event.get("healing_reduction"):
-            leaf.structure("healing_reduction", dict(event["healing_reduction"]))
-        if event.get("venom") is not None:
-            leaf.structure("venom", dict(event["venom"]))
-        if event.get("skipped_reason"):
-            leaf.raw("skipped_reason", str(event["skipped_reason"]))
-        if event.get("grey_health_stored") is not None:
-            leaf.measured("grey_health_stored", round_field("events.grey_health_stored", float(event["grey_health_stored"])),)
+        get = event.get
+        dmg_f = float(event["damage"])
+        refusal = _refusal(event)
+        p = f"{prefix}[{index}]"
+        row: dict[str, Any] = {
+            "time": round(float(event["time"]), _EV_TIME_D),
+            "attacker": get("attacker"),
+            "target": get("target"),
+            "source": str(event["source_key"]),
+            "damage_type": str(event["damage_type"]),
+            "raw_damage": round(float(get("raw_damage", dmg_f)), _EV_RAW_D),
+            "pair_damage": round(float(get("pair_damage", dmg_f)), _EV_PAIR_D),
+            "event_precision": get("event_precision", "exact"),
+        }
+        if records:
+            entries[f"{p}.time"] = measured_entry
+            entries[f"{p}.raw_damage"] = measured_entry
+            entries[f"{p}.pair_damage"] = measured_entry
+        dmg_r = round(dmg_f, _EV_DMG_D)
+        over_r = round(float(get("overkill", 0.0)), _EV_OVER_D)
+        if refusal is None:
+            row["damage"] = dmg_r
+            row["overkill"] = over_r
+            if records:
+                entries[f"{p}.damage"] = measured_entry
+                entries[f"{p}.overkill"] = measured_entry
+        else:
+            leaf = writer.block(row, p)
+            _outcome(leaf, "damage", dmg_r, refusal)
+            _outcome(leaf, "overkill", over_r, refusal)
+
+        # Fast-path common optional keys
+        v = get("_event_id")
+        if v is not None:
+            row["event_id"] = str(v)
+        v = get("sequence")
+        if v is not None:
+            row["sequence"] = int(v)
+        v = get("cc_kind")
+        if v is not None:
+            row["cc_kind"] = str(v)
+
+        # Only inspect rare optional keys if present
+        extra_present = event.keys() & _EV_OPT_KEYS
+        if len(extra_present) > (("_event_id" in extra_present) + ("sequence" in extra_present) + ("cc_kind" in extra_present)):
+            leaf = writer.block(row, p)
+            if get("cc_duration") is not None:
+                leaf.measured("cc_duration", round_field("events.cc_duration", float(event["cc_duration"])))
+            if get("cc_magnitude"):
+                leaf.measured("cc_magnitude", round_field("events.cc_magnitude", float(event["cc_magnitude"])))
+            if get("control_source_atoms"):
+                leaf.structure("control_source_atoms", [dict(atom) for atom in event["control_source_atoms"]])
+            if get("damage_over_time"):
+                row["damage_over_time"] = True
+            if get("skillshot"):
+                row["skillshot"] = True
+            if get("area_damage"):
+                row["area_damage"] = True
+            if get("_trigger_event_id") is not None:
+                row["trigger_event_id"] = str(event["_trigger_event_id"])
+            if get("_reactive"):
+                row["reactive"] = True
+            if get("spell_shield_source"):
+                row["spell_shield_source"] = str(event["spell_shield_source"])
+            if get("threshold_shield_triggered"):
+                row["threshold_shield_triggered"] = True
+            if get("reactive_shield_triggered"):
+                leaf.structure("reactive_shield_triggered", dict(event["reactive_shield_triggered"]))
+            if get("maw_lifeline_omnivamp_activated") is not None:
+                leaf.measured("maw_lifeline_omnivamp_activated", round_field("events.maw_lifeline_omnivamp_activated", float(event["maw_lifeline_omnivamp_activated"])))
+            if get("threshold_shield_expires_at") is not None:
+                leaf.measured("threshold_shield_expires_at", round_field("events.threshold_shield_expires_at", float(event["threshold_shield_expires_at"])))
+            if get("threshold_health_triggered"):
+                row["threshold_health_triggered"] = True
+            if get("live_amp_source"):
+                amp: dict[str, Any] = {"mechanic": str(event["live_amp_source"])}
+                row["live_amp"] = amp
+                leaf.nested(amp, "live_amp").measured("bonus", round_field("events.live_amp_bonus", float(event["live_amp_bonus"])))
+            if get("execute_triggered"):
+                row["execute_triggered"] = True
+            if get("_redirected_amount") is not None:
+                leaf.measured("redirected_amount", round_field("events.redirected_amount", float(event["_redirected_amount"])))
+            if get("_redirected_from"):
+                row["redirected_from"] = str(event["_redirected_from"])
+            if get("_redirect_fraction") is not None:
+                leaf.measured("redirect_fraction", round_field("events.redirect_fraction", float(event["_redirect_fraction"])))
+            if get("redirect_source"):
+                row["redirect_source"] = str(event["redirect_source"])
+            if get("redirect_pre_mitigation"):
+                row["redirect_pre_mitigation"] = True
+            if get("redirect_attributed_to"):
+                row["redirect_attributed_to"] = str(event["redirect_attributed_to"])
+            if get("redirect_range_units") is not None:
+                row["redirect_range_units"] = int(event["redirect_range_units"])
+            if get("redirect_skipped_reason"):
+                row["redirect_skipped_reason"] = str(event["redirect_skipped_reason"])
+            if get("incoming_damage_multiplier") is not None:
+                leaf.measured("incoming_damage_multiplier", round_field("events.incoming_damage_multiplier", float(event["incoming_damage_multiplier"])))
+            if get("incoming_damage_source"):
+                row["incoming_damage_source"] = str(event["incoming_damage_source"])
+            if get("incoming_damage_reduction") is not None:
+                leaf.measured("incoming_damage_reduction", round_field("events.incoming_damage_reduction", float(event["incoming_damage_reduction"])))
+            if get("support_damage_multiplier"):
+                leaf.structure("support_damage_multiplier", dict(event["support_damage_multiplier"]))
+            if get("support_damage_reduction"):
+                leaf.structure("support_damage_reduction", dict(event["support_damage_reduction"]))
+            if get("support_resistance_reduction"):
+                leaf.structure("support_resistance_reduction", list(event["support_resistance_reduction"]))
+            if get("support_on_hit_magic"):
+                leaf.structure("support_on_hit_magic", list(event["support_on_hit_magic"]))
+            if get("crowd_control"):
+                leaf.structure("crowd_control", dict(event["crowd_control"]))
+            if get("crowd_control_blocked"):
+                leaf.structure("crowd_control_blocked", dict(event["crowd_control_blocked"]))
+            if get("projectile_defense"):
+                leaf.structure("projectile_defense", dict(event["projectile_defense"]))
+            if isinstance(get("targeting"), Mapping):
+                leaf.structure("targeting", dict(event["targeting"]))
+            if get("_deferred_from"):
+                row["deferred_from"] = str(event["_deferred_from"])
+            if get("_wound_source"):
+                row["wound_source"] = str(event["_wound_source"])
+            if get("grievous_duration") is not None:
+                leaf.measured("wound_duration", round_field("events.wound_duration", float(event["grievous_duration"])))
+                leaf.measured("wound_until", round_field("events.wound_until", float(event["_wound_until"])))
+            if get("healing_reduction"):
+                leaf.structure("healing_reduction", dict(event["healing_reduction"]))
+            if get("venom") is not None:
+                leaf.structure("venom", dict(event["venom"]))
+            if get("skipped_reason"):
+                row["skipped_reason"] = str(event["skipped_reason"])
+            if get("grey_health_stored") is not None:
+                leaf.measured("grey_health_stored", round_field("events.grey_health_stored", float(event["grey_health_stored"])))
         rows.append(row)
     return rows
 
+_HEAL_TIME_D = ROUNDING["healing_events.time"]
+_HEAL_AMT_D = ROUNDING["healing_events.amount"]
+_HEAL_RAW_D = ROUNDING["healing_events.raw_amount"]
+_HEAL_APP_D = ROUNDING["healing_events.applied_amount"]
+_HEAL_OVR_D = ROUNDING["healing_events.overheal"]
+_HEAL_TMP_D = ROUNDING["healing_events.temporary_health"]
+_HEAL_RED_D = ROUNDING["healing_events.reduced_amount"]
+_HEAL_FAC_D = ROUNDING["healing_events.healing_reduction_factor"]
+
+
 def _healing_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, prefix: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
+    records = writer.records
+    entries = writer._entries
+    measured_entry = _MEASURED_ENTRY_BY_TAG[ViewTag.APPLIED]
     for index, event in enumerate(events):
-        row, leaf, refusal = _event_row(writer, prefix, index, event, family="healing_events")
-        leaf.raw("source", str(event["source"]))
-        if event.get("_event_id") is not None:
-            leaf.raw("event_id", str(event["_event_id"]))
-        if event.get("_trigger_event_id") is not None:
-            leaf.raw("trigger_event_id", str(event["_trigger_event_id"]))
-        if event.get("trigger_target") is not None:
-            leaf.raw("trigger_target", str(event["trigger_target"]))
-        leaf.measured("amount", round_field("healing_events.amount", float(event["amount"])),)
-        leaf.measured("raw_amount", round_field("healing_events.raw_amount", float(event.get("raw_amount", event["amount"])),),)
-        _outcome(
-            leaf,
-            "applied_amount",
-            round_field("healing_events.applied_amount", float(event.get("applied_amount", event["amount"])),),
-            refusal,
-        )
-        leaf.measured("overheal", round_field("healing_events.overheal", float(event["overheal"])),)
-        leaf.measured("temporary_health", round_field("healing_events.temporary_health", float(event.get("temporary_health", 0.0)),),)
-        if event.get("temporary_health_expires_at") is not None:
-            leaf.measured(
-                "temporary_health_expires_at",
-                round_field("healing_events.temporary_health_expires_at", float(event["temporary_health_expires_at"]),),
-            )
-        leaf.measured("reduced_amount", round_field("healing_events.reduced_amount", float(event.get("reduced_amount", event["amount"])),),)
-        leaf.measured(
-            "healing_reduction_factor",
-            round_field("healing_events.healing_reduction_factor", float(event.get("healing_reduction_factor", 1.0)),),
-        )
-        if event.get("skipped_reason"):
-            leaf.raw("skipped_reason", str(event["skipped_reason"]))
-        if event.get("_grey_health"):
-            leaf.raw("grey_health", True)
-        if event.get("charges") is not None:
-            leaf.raw("charges", int(event["charges"]))
-        if event.get("ichorshield_generated") is not None:
-            leaf.measured(
-                "ichorshield_generated",
-                round_field("healing_events.ichorshield_generated", float(event["ichorshield_generated"]),),
-            )
-        if event.get("ichorshield_total") is not None:
-            leaf.measured("ichorshield_total", round_field("healing_events.ichorshield_total", float(event["ichorshield_total"]),),)
+        get = event.get
+        amt_f = float(event["amount"])
+        refusal = _refusal(event)
+        p = f"{prefix}[{index}]"
+        row: dict[str, Any] = {
+            "time": round(float(event["time"]), _HEAL_TIME_D),
+            "attacker": get("attacker"),
+            "source": str(event["source"]),
+            "amount": round(amt_f, _HEAL_AMT_D),
+            "raw_amount": round(float(get("raw_amount", amt_f)), _HEAL_RAW_D),
+            "overheal": round(float(event["overheal"]), _HEAL_OVR_D),
+            "temporary_health": round(float(get("temporary_health", 0.0)), _HEAL_TMP_D),
+            "reduced_amount": round(float(get("reduced_amount", amt_f)), _HEAL_RED_D),
+            "healing_reduction_factor": round(float(get("healing_reduction_factor", 1.0)), _HEAL_FAC_D),
+        }
+        if records:
+            entries[f"{p}.time"] = measured_entry
+            entries[f"{p}.amount"] = measured_entry
+            entries[f"{p}.raw_amount"] = measured_entry
+            entries[f"{p}.overheal"] = measured_entry
+            entries[f"{p}.temporary_health"] = measured_entry
+            entries[f"{p}.reduced_amount"] = measured_entry
+            entries[f"{p}.healing_reduction_factor"] = measured_entry
+        app_r = round(float(get("applied_amount", amt_f)), _HEAL_APP_D)
+        if refusal is None:
+            row["applied_amount"] = app_r
+            if records:
+                entries[f"{p}.applied_amount"] = measured_entry
+        else:
+            _outcome(writer.block(row, p), "applied_amount", app_r, refusal)
+        if (v := get("_event_id")) is not None:
+            row["event_id"] = str(v)
+        if (v := get("_trigger_event_id")) is not None:
+            row["trigger_event_id"] = str(v)
+        if (v := get("trigger_target")) is not None:
+            row["trigger_target"] = str(v)
+        if (v := get("temporary_health_expires_at")) is not None:
+            row["temporary_health_expires_at"] = round_field("healing_events.temporary_health_expires_at", float(v))
+            if records:
+                entries[f"{p}.temporary_health_expires_at"] = measured_entry
+        if (v := get("skipped_reason")):
+            row["skipped_reason"] = str(v)
+        if get("_grey_health"):
+            row["grey_health"] = True
+        if (v := get("charges")) is not None:
+            row["charges"] = int(v)
+        if (v := get("ichorshield_generated")) is not None:
+            row["ichorshield_generated"] = round_field("healing_events.ichorshield_generated", float(v))
+            if records:
+                entries[f"{p}.ichorshield_generated"] = measured_entry
+        if (v := get("ichorshield_total")) is not None:
+            row["ichorshield_total"] = round_field("healing_events.ichorshield_total", float(v))
+            if records:
+                entries[f"{p}.ichorshield_total"] = measured_entry
         rows.append(row)
     return rows
 

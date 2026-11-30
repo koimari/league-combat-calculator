@@ -3,7 +3,7 @@ import time
 from dataclasses import replace
 from typing import Any
 
-from . import build_evaluation, build_receipts, item_coverage, optimizer_candidates
+from . import build_evaluation, build_receipts, fast_eval, item_coverage, optimizer_candidates
 from .application_errors import NoCompleteEventOrder
 from .build_evaluation import _build_receipt_key
 from .build_search import _greedy_fill, _hill_climb, _score_with_swap
@@ -138,6 +138,18 @@ def optimize_build(
             else fight_params.role_quest_complete
         ),
     )
+    if (
+        not coupled_objective
+        and not isinstance(fight_params, tuple)
+        and objective == "total_damage"
+        and not require_complete_timeline
+    ):
+        eval_pool = [*all_legendaries, *all_boots, *resolved_locked]
+        if resolved_locked_boots is not None:
+            eval_pool.append(resolved_locked_boots)
+        eval_kwargs["fast_evaluator"] = fast_eval.compile_one_rot_evaluator(
+            champion_data, level, fight_params, eval_pool
+        )
     locked_gold = _build_gold(
         ([resolved_locked_boots] if resolved_locked_boots else []) + resolved_locked
     )

@@ -981,13 +981,21 @@ def _registered[KeyT, ValueT](table: Mapping[KeyT, ValueT] | None, what: str) ->
         raise ValueError(f"No {what} are registered; src.calculator.rune_paths publishes " "them through register_rune_compilers")
     return table
 
+def _ensure_compilers() -> None:
+    if _COMPILERS is None:
+        from .rune_paths import publish_rune_compilers
+        publish_rune_compilers()
+
 def _compilers() -> Mapping[str, Callable[[Mapping[str, Any]], RuneEffect]]:
+    _ensure_compilers()
     return _registered(_COMPILERS, "rune compilers")
 
 def _shard_compilers() -> Mapping[tuple[int, str], Callable[[Mapping], RuneEffect]]:
+    _ensure_compilers()
     return _registered(_SHARD_COMPILERS, "stat-shard compilers")
 
 def _declared_options() -> Mapping[str, tuple[RuneOption, ...]]:
+    _ensure_compilers()
     return _registered(_DECLARED_OPTIONS, "rune options")
 
 def resolve_rune(name: str) -> RuneEffect | None:

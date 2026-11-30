@@ -374,47 +374,138 @@ def action_from_event(
     get = event.get
     execute_ratio_raw = get("execute_threshold_ratio")
     redirected_raw = get("_redirected")
+    deferred_raw = get("_deferred")
+    raw_formula = get("raw_formula")
+    raw_damage_val = float(get("raw_damage", 0.0) or 0.0)
+    grievous_dur = float(get("grievous_duration", 0.0) or 0.0)
+    kind_str = str(get("kind", ""))
     kind = classify_prefetched(
         event,
         phase,
-        str(get("kind", "")),
+        kind_str,
         execute_ratio_raw,
-        deferred_raw=get("_deferred"),
+        deferred_raw=deferred_raw,
         redirected_raw=redirected_raw,
-        raw_formula=get("raw_formula"),
-        raw_damage=float(get("raw_damage", 0.0) or 0.0),
-        grievous_duration=float(get("grievous_duration", 0.0) or 0.0),
+        raw_formula=raw_formula,
+        raw_damage=raw_damage_val,
+        grievous_duration=grievous_dur,
     )
     attacker_id = get("attacker")
     event_id = get("_event_id")
     time_value = float(get("time", 0.0))
     if not math.isfinite(time_value):
-        raise ValueError(
-            f"action_from_event: event time must be finite, got "
-            f"{time_value!r} (event_id={event_id!r}); a non-finite "
-            f"timestamp cannot establish a stable total order"
-        )
+        raise ValueError(f"action_from_event: non-finite time {time_value!r} (event_id={event_id!r})")
     trigger_id = get("_trigger_event_id")
+    sk = get("_sk") or action_key(time_value, phase, subject_id or str(get("target", "") or ""), event)
+    att_idx = index_of.get(str(attacker_id), -1) if attacker_id else -1
+    trig_slot = EVENT_SLOTS.slot(str(trigger_id)) if trigger_id else NO_SLOT
+    ev_slot = EVENT_SLOTS.slot(str(event_id)) if event_id is not None else NO_SLOT
+    src_key = str(get("source_key", ""))
+    src_val = str(get("source", src_key))
+    seq_val = get("sequence")
+    amt_val = max(0.0, float(get("damage", get("amount", 0.0)) or 0.0))
+    redir_flag = bool(redirected_raw)
     family = FAMILY_OF[kind]
+    if family is DamageAction:
+        batch_id = get("_deferred_batch_id")
+        ct = get("_cast_time")
+        ba = get("_baseline_effective_armor")
+        bm = get("_baseline_effective_mr")
+        dts = get("_defy_trigger_slot")
+        return DamageAction(
+            sk, time_value, phase, kind, subject_index, att_idx, aidx, -1, trig_slot, event, ev_slot,
+            src_key, src_val, seq_val, amt_val, redir_flag,
+            bool(get("_rebind_on_ability_hit")),
+            str(get("damage_type", "")),
+            get("_declared"),
+            raw_formula,
+            raw_damage_val,
+            None,
+            (grievous_dur, str(get("_wound_source", "Grievous Wounds"))) if grievous_dur > 0.0 else None,
+            bool(get("_reactive")),
+            get("_live_amp"),
+            max(0.0, float(execute_ratio_raw or 0.0)),
+            str(get("execute_source", "")),
+            bool(deferred_raw),
+            EVENT_SLOTS.slot(str(batch_id)) if batch_id else NO_SLOT,
+            max(0.0, float(get("redirect_holder_health_ratio", 0.0) or 0.0)),
+            max(0.0, float(get("_redirect_original_damage", 0.0) or 0.0)),
+            bool(get("is_ability")),
+            bool(get("basic_attack")),
+            get("ability_instance"),
+            float(ct) if ct is not None else None,
+            is_immobilizing_event(event) or bool(get("crowd_control")),
+            str(get("cc_kind", "")),
+            max(0.0, float(get("cc_duration", 0.0) or 0.0)),
+            bool(get("skillshot")),
+            bool(get("area_damage")),
+            bool(get("damage_over_time")),
+            float(ba) if ba is not None else None,
+            float(bm) if bm is not None else None,
+            bool(get("cast_while_disabled")),
+            bool(get("cast_blocked_by_attacker_control")),
+            str(get("cleanse_group") or ""),
+            int(dts) if dts is not None else NO_SLOT,
+            bool(get("cleanse")),
+            str(get("cleanse_item") or ""),
+        )
+    if family is HealAction:
+        batch_id = get("_deferred_batch_id")
+        ct = get("_cast_time")
+        ba = get("_baseline_effective_armor")
+        bm = get("_baseline_effective_mr")
+        dts = get("_defy_trigger_slot")
+        hcat = str(get("healing_category", ""))
+        sg_tgt = get("shield_gate_target")
+        if sg_tgt == "attacker":
+            sg_tgt = attacker_id
+        sgt = get("shield_gate_time")
+        return HealAction(
+            sk, time_value, phase, kind, subject_index, att_idx, aidx, -1, trig_slot, event, ev_slot,
+            src_key, src_val, seq_val, amt_val, redir_flag,
+            bool(get("_rebind_on_ability_hit")),
+            str(get("damage_type", "")),
+            get("_declared"),
+            bool(get("_reactive")),
+            get("_live_amp"),
+            bool(deferred_raw),
+            EVENT_SLOTS.slot(str(batch_id)) if batch_id else NO_SLOT,
+            bool(get("is_ability")),
+            bool(get("basic_attack")),
+            get("ability_instance"),
+            float(ct) if ct is not None else None,
+            is_immobilizing_event(event) or bool(get("crowd_control")),
+            str(get("cc_kind", "")),
+            bool(get("skillshot")),
+            bool(get("area_damage")),
+            bool(get("damage_over_time")),
+            float(ba) if ba is not None else None,
+            float(bm) if bm is not None else None,
+            hcat,
+            amplifies_recovery(kind_str, hcat),
+            get("amount_formula"),
+            bool(get("requires_existing_shield")),
+            bool(get("cast_while_disabled")),
+            bool(get("cast_blocked_by_attacker_control")),
+            str(get("cleanse_group") or ""),
+            bool(get("requires_maw_lifeline_omnivamp")),
+            index_of.get(str(sg_tgt), -1) if sg_tgt is not None else -1,
+            float(sgt) if sgt is not None else None,
+            max(0.0, float(get("requires_holder_health_ratio", 0.0) or 0.0)),
+            max(0.0, float(get("requires_damage_free_seconds", 0.0) or 0.0)),
+            bool(get("overheal_to_temporary_health")),
+            max(0.0, float(get("temporary_health_duration", 0.0) or 0.0)),
+            bool(get("overheal_to_shield")),
+            max(0.0, float(get("overheal_shield_cap", 0.0) or 0.0)),
+            max(0.0, float(get("overheal_shield_duration", 0.0) or 0.0)),
+            int(dts) if dts is not None else NO_SLOT,
+            bool(get("cleanse")),
+            str(get("cleanse_item") or ""),
+        )
     return family._make(
         (
-            get("_sk")
-            or action_key(time_value, phase, subject_id or str(get("target", "") or ""), event,),
-            time_value,
-            phase,
-            kind,
-            subject_index,
-            index_of.get(str(attacker_id), -1) if attacker_id else -1,
-            aidx,
-            -1,
-            EVENT_SLOTS.slot(str(trigger_id)) if trigger_id else NO_SLOT,
-            event,
-            EVENT_SLOTS.slot(str(event_id)) if event_id is not None else NO_SLOT,
-            str(get("source_key", "")),
-            str(get("source", get("source_key", ""))),
-            get("sequence"),
-            max(0.0, float(get("damage", get("amount", 0.0)) or 0.0)),
-            bool(redirected_raw),
+            sk, time_value, phase, kind, subject_index, att_idx, aidx, -1, trig_slot, event, ev_slot,
+            src_key, src_val, seq_val, amt_val, redir_flag,
             *[read(event, index_of) for read in _EVENT_READERS[family]],
         )
     )

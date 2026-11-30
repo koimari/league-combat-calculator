@@ -1428,16 +1428,21 @@ def grouped_sustain_stat_percent(items: Iterable[dict[str, Any]], stat_key: str)
 
 def resolved_item_name(item: Mapping[str, Any]) -> str:
     name = item.get("name")
-    if not isinstance(name, str) or not name:
-        raise KeyError(
-            f"cached item row id={item.get('id')!r} carries no string "
-            f"'name' (got {name!r}) — a resolved build row is keyed by "
-            "the name its cached entry declares"
-        )
-    return name
+    if type(name) is str and name:
+        return name
+    if isinstance(name, str) and name:
+        return name
+    raise KeyError(f"cached item row id={item.get('id')!r} carries no string 'name' (got {name!r})")
 
 def _item_names(items: Iterable[dict[str, Any]]) -> set[str]:
-    return {resolved_item_name(item) for item in items}
+    out: set[str] = set()
+    for item in items:
+        name = item.get("name")
+        if type(name) is str and name:
+            out.add(name)
+        else:
+            out.add(resolved_item_name(item))
+    return out
 
 def has_item(items: Iterable[dict[str, Any]], item_name: str) -> bool:
     return any(resolved_item_name(item) == item_name for item in items)

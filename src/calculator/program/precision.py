@@ -215,4 +215,7 @@ def digits_for(field: str) -> int:
         ) from None
 
 def round_field(field: str, value: float) -> float:
-    return round(float(value), digits_for(field))
+    d = _FLAT.get(field)
+    if d is None:
+        return round(float(value), digits_for(field))
+    return round(float(value), d)

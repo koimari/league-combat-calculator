@@ -492,3 +492,99 @@ def test_formal_tla_invariants_and_broken_counterexamples(spec: str) -> None:
         check=False,
     )
     assert broken.returncode == 12, broken.stdout + broken.stderr
+
+
+def test_everystate_live_trace_conformance(tmp_path: Path) -> None:
+    """Verify real Python FSM execution traces conform to formal/*.tla via everystate conform."""
+    npx = shutil.which("npx")
+    if npx is None:
+        pytest.skip("npx not available")
+
+    # 1. ManaflowCharges live trace (matches ManaflowCharges.cfg: MaxCharges=2, ChargeInterval=2, MaxTime=6)
+    fsm = ManaflowChargeFSM(charge_interval=2.0, max_charges=2)
+    obs = [{"state": {"t": 0, "charges": fsm.available_at(0.0), "used": 0}}]
+    assert fsm.spend(0.0)
+    obs.append({"action": "SpendCharge", "state": {"t": 0, "charges": fsm.available_at(0.0), "used": 1}})
+    obs.append({"action": "AdvanceTime", "state": {"t": 4, "charges": fsm.available_at(4.0), "used": 1}})
+    assert fsm.spend(4.0)
+    obs.append({"action": "SpendCharge", "state": {"t": 4, "charges": fsm.available_at(4.0), "used": 2}})
+    assert fsm.spend(4.0)
+    obs.append({"action": "SpendCharge", "state": {"t": 4, "charges": fsm.available_at(4.0), "used": 3}})
+    mf_trace = tmp_path / "manaflow.jsonl"
+    mf_trace.write_text("\n".join(json.dumps(r) for r in obs) + "\n", encoding="utf-8")
+    res = subprocess.run(
+        [npx, "--yes", "everystate", "conform", "-json", str(REPO_ROOT / "formal" / "ManaflowCharges.tla"), str(mf_trace)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res.returncode == 0, res.stdout + res.stderr
+
+    # 2. ShieldLifecycle live trace (matches ShieldLifecycle.cfg: InitHP=10, Threshold=3, LifelineAmt=4)
+    pools = ShieldPools(
+        health=10.0,
+        max_health=10.0,
+        general_shield=4.0,
+        magic_shield=2.0,
+        threshold_shield=ThresholdShield(amount=4.0, health_threshold=3.0, duration=3.0, damage_type="all"),
+    )
+    def snap() -> dict[str, object]:
+        ts = pools.threshold_shield
+        return {
+            "hp": int(round(pools.health)),
+            "genShield": int(round(pools.general_shield)),
+            "magicShield": int(round(pools.magic_shield)),
+            "lifelineArmed": bool(ts is not None and not ts.triggered),
+            "lifelineTriggered": bool(ts is not None and ts.triggered),
+            "healthDamage": int(round(pools.health_damage)),
+            "shieldAbsorbed": int(round(pools.shield_absorbed)),
+            "overkill": int(round(pools.overkill)),
+            "damageTaken": int(round(pools.damage_taken)),
+        }
+    s_obs = [{"state": snap()}]
+    absorb(pools, 8.0, "physical", 0.5)
+    s_obs.append({"action": "AbsorbDamage", "state": snap()})
+    absorb(pools, 5.0, "physical", 1.0)
+    s_obs.append({"action": "AbsorbDamage", "state": snap()})
+    sh_trace = tmp_path / "shield.jsonl"
+    sh_trace.write_text("\n".join(json.dumps(r) for r in s_obs) + "\n", encoding="utf-8")
+    res2 = subprocess.run(
+        [npx, "--yes", "everystate", "conform", "-json", str(REPO_ROOT / "formal" / "ShieldLifecycle.tla"), str(sh_trace)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res2.returncode == 0, res2.stdout + res2.stderr
+
+
+def test_fast_c_kernel_exact_parity() -> None:
+    """Verify native C OneRotEvaluator matches Python run_fight to < 1e-3 across all 123 items & winning build."""
+    from src.calculator import item_coverage, optimizer_candidates
+    from src.calculator.data_fetcher import get_champion, get_item_by_name
+    from src.calculator.fast_eval import compile_one_rot_evaluator
+    from src.calculator.fight_params import FightParams
+    from src.calculator.pipeline import run_fight
+
+    champ = get_champion("Ahri")
+    fp = FightParams.from_request({"target_health": 2000, "target_armor": 50, "target_mr": 40}, deterministic=True)
+    pool = (
+        item_coverage.optimizer_supported_items(optimizer_candidates.get_eligible_legendaries())
+        + item_coverage.optimizer_supported_items(optimizer_candidates.get_eligible_boots(tier=2))
+    )
+    ev = compile_one_rot_evaluator(champ, 18, fp, pool)
+    assert ev is not None
+    assert len(ev.compilable_names) == len(pool)
+
+    for it in pool:
+        c_val = ev.eval_items([it])
+        py_val = float(run_fight(champ, 18, [it], fp, score_only=True)["total_damage"])
+        assert c_val is not None and abs(c_val - py_val) <= 1e-3, (it["name"], py_val, c_val)
+
+    win_items = [
+        get_item_by_name(n)
+        for n in ("Malignance", "Shadowflame", "Stormsurge", "Rabadon's Deathcap", "Actualizer", "Sorcerer's Shoes")
+    ]
+    c_win = ev.eval_items(win_items)
+    py_win = float(run_fight(champ, 18, win_items, fp, score_only=True)["total_damage"])
+    assert c_win is not None and abs(c_win - py_win) <= 1e-3
+

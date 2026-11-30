@@ -12,11 +12,18 @@ from .breakdown import source_casts, source_damage_type, source_total_damage
 def _row_time(row: Mapping[str, Any]) -> float:
     return float(row["time"])
 
+_isfinite = math.isfinite
+
 def _finite_numeric_receipt(value: Any) -> float | None:
+    t = type(value)
+    if t is float:
+        return value if _isfinite(value) else None
+    if t is int:
+        return float(value)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
     parsed = float(value)
-    return parsed if math.isfinite(parsed) else None
+    return parsed if _isfinite(parsed) else None
 
 def _damage_type_fields(by_type: dict[str, float]) -> dict[str, Any]:
     if len(by_type) == 1:

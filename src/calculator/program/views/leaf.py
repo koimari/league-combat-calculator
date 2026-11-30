@@ -7,6 +7,11 @@ from typing import Any
 from ...quantity import Measured, Quantity, StructuralZero, Withheld
 from .view_tag import UnrankableNumber, ViewTag
 
+try:
+    from ..._fast_kernel import stamp_dispositions as _c_stamp_dispositions
+except ImportError:
+    _c_stamp_dispositions = None
+
 _MEASURED_ENTRY_BY_TAG: dict[ViewTag, dict[str, object]] = {tag: {"disposition": "MEASURED", "view_tag": tag.value} for tag in ViewTag}
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +33,11 @@ def serialize_leaf(path: str, quantity: Quantity, tag: ViewTag) -> LeafOut:
     return LeafOut(path=path, value=quantity.read(), entry=entry, present=True)
 
 def _walk_stamp(value: Any, path: str, entries: dict[str, dict[str, object]], measured_entry: dict[str, object],) -> None:
+    if _c_stamp_dispositions is not None:
+        t = type(value)
+        if t is float or t is dict or t is list or t is tuple:
+            _c_stamp_dispositions(value, None, measured_entry, entries, path)
+            return
     t = type(value)
     if t is float:
         entries[path] = measured_entry
@@ -164,6 +174,10 @@ def name_every_number(
         return {}
     entries = writer._entries
     measured = _MEASURED_ENTRY_BY_TAG[ViewTag.APPLIED]
+    if _c_stamp_dispositions is not None and type(payload) is dict:
+        skip_arg = skip if isinstance(skip, (set, frozenset)) else (frozenset(skip) if skip else None)
+        _c_stamp_dispositions(payload, skip_arg, measured, entries)
+        return dict(entries)
     for key, value in payload.items():
         if key not in skip:
             _walk_stamp(value, str(key), entries, measured)

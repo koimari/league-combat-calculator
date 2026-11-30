@@ -2434,6 +2434,7 @@ class Composition:
     reuse_main_stats: bool
     search_context: CoupledSearchContext | None
     published: bool
+    precomputed_main_fights: Mapping[str, tuple[FightParams, dict[str, Any]]] | None = None
 
     @property
     def work_counters(self) -> WorkCounterSink | None:
@@ -2455,6 +2456,7 @@ def build_participant_timeline(
     reuse_main_stats: bool = False,
     search_context: CoupledSearchContext | None = None,
     published: bool = True,
+    precomputed_main_fights: Mapping[str, tuple[FightParams, dict[str, Any]]] | None = None,
 ) -> dict[str, Any]:
     request = Composition(
         champion_data=champion_data,
@@ -2471,6 +2473,7 @@ def build_participant_timeline(
         reuse_main_stats=reuse_main_stats,
         search_context=search_context,
         published=published,
+        precomputed_main_fights=precomputed_main_fights,
     )
 
     def compose(pass_index: int, patch: ParamPatch | None) -> Any:
@@ -2657,12 +2660,22 @@ def _compose_pair_fights(
             continue
         if attacker.participant_id in ctx.support_attached:
             continue
-        fallback = _pair_run_fight(
-            request.work_counters,
-            attacker.champion_data,
-            attacker.level,
-            list(attacker.items),
-            params=actor_params_with_resource_restores(params, attacker, restores),
+        fb_params = actor_params_with_resource_restores(params, attacker, restores)
+        fb_pre = (
+            request.precomputed_main_fights.get("__fallback__")
+            if attacker.participant_id == "main" and request.precomputed_main_fights
+            else None
+        )
+        fallback = (
+            fb_pre[1]
+            if fb_pre is not None and fb_pre[0] == fb_params
+            else _pair_run_fight(
+                request.work_counters,
+                attacker.champion_data,
+                attacker.level,
+                list(attacker.items),
+                params=fb_params,
+            )
         )
         _attach_support_effects(
             attacker,
@@ -2688,13 +2701,19 @@ def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
     cached = cache.get(cache_key) if cache is not None else None
     if cached is not None:
         return cached
+    wanted_params = target_params(pair_params, pair.defender)
+    pre_fight: dict[str, Any] | None = None
+    if pair.attacker.participant_id == "main" and request.precomputed_main_fights:
+        pre_entry = request.precomputed_main_fights.get(pair.defender.participant_id)
+        if pre_entry is not None and pre_entry[0] == wanted_params:
+            pre_fight = pre_entry[1]
     view = pair_view(
-        _pair_run_fight(
+        pre_fight if pre_fight is not None else _pair_run_fight(
             request.work_counters,
             pair.attacker.champion_data,
             pair.attacker.level,
             list(pair.attacker.items),
-            params=target_params(pair_params, pair.defender),
+            params=wanted_params,
             precomputed_stats=(pair.attacker.stats if request.reuse_main_stats and pair.attacker.participant_id == "main" else None),
         ),
         pair.attacker.participant_id,

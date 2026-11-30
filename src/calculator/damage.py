@@ -248,7 +248,7 @@ def calculate_fight_damage(
         **shield_outcome,
         "phantom_hit_autos": on_hits.phantom_hit_autos,
         "phantom_hit_count": on_hits.phantom_hit_count,
-        "item_state_receipts": item_effects.item_state_receipts(
+        "item_state_receipts": [] if score_only else item_effects.item_state_receipts(
             items,
             item_options,
             fight_duration_seconds=config.fight_duration_seconds,

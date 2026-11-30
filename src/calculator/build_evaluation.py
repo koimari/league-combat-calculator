@@ -22,9 +22,26 @@ def evaluate_build(
     require_complete_timeline: bool = False,
     combat_context: dict[str, Any] | None = None,
     work_counters: WorkCounterSink | None = None,
+    fast_evaluator: Any = None,
 ) -> float:
     if work_counters is not None:
         work_counters.measured_proposals += 1
+    if (
+        fast_evaluator is not None
+        and combat_context is None
+        and objective == "total_damage"
+        and not require_complete_timeline
+    ):
+        if gold_budget is not None and _build_gold(items) > gold_budget:
+            return float("-inf")
+        fast_score = fast_evaluator.eval_items(items)
+        if fast_score is not None:
+            if work_counters is not None:
+                work_counters.score_memo_misses += 1
+            if timeline_audit is not None:
+                timeline_audit["evaluations"] += 1
+                timeline_audit["exact_sources"].update(fast_evaluator.exact_sources_base)
+            return fast_score
     score_memo = combat_context.get("score_memo") if combat_context else None
     if score_memo is None:
         return _evaluate_build_uncached(
@@ -207,7 +224,7 @@ def _evaluate_build_uncached(
         return primary_score
     results: list[dict[str, Any]] = []
     for target_params in targets:
-        result = run_fight(champion_data, level, items, target_params)
+        result = run_fight(champion_data, level, items, target_params, score_only=True)
         results.append(result)
     coverage = aggregate_timeline_coverage(results)
     excluded_sources = (applicability_exclusion_sources(coverage) if require_complete_timeline else [])

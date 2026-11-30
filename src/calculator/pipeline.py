@@ -159,8 +159,9 @@ def run_fight(
         one_rotation=params.one_rotation,
     )
     if params.auto_attack_uptime_mode == AUTO_ATTACK_UPTIME_MODE_CALCULATED:
+        prev_uptime = params.auto_attack_uptime
         params = replace(params, auto_attack_uptime=resolved_uptime)
-        if not params.one_rotation:
+        if not params.one_rotation and not params.auto_attacks_only and resolved_uptime != prev_uptime:
             champion_options["fight_duration_seconds"] = params.fight_duration_seconds
             champion_options["auto_attack_uptime"] = resolved_uptime
             ability_damages = parse_champion_abilities(
@@ -233,14 +234,15 @@ def run_fight(
         keystone_state_events.extend(conqueror_row["stack_events"])
     result["keystone_state_events"] = keystone_state_events
     result["champion_stats"] = fight_stats
-    result["rotation"] = build_rotation_receipt(
-        cast_order=list(params.cast_order or []),
-        cast_timeline=list(result_cast_timeline(result)),
-        rule=resolved_rotation_rule,
-        certified_order=(resolved_certified_order if resolved_rotation_rule is None else None),
-        user_order=resolved_user_order,
-    )
-    _attach_engine_receipts(result, params, items, fight_stats, auto_attack_policy=auto_attack_policy)
+    if not score_only:
+        result["rotation"] = build_rotation_receipt(
+            cast_order=list(params.cast_order or []),
+            cast_timeline=list(result_cast_timeline(result)),
+            rule=resolved_rotation_rule,
+            certified_order=(resolved_certified_order if resolved_rotation_rule is None else None),
+            user_order=resolved_user_order,
+        )
+        _attach_engine_receipts(result, params, items, fight_stats, auto_attack_policy=auto_attack_policy)
     if tuple_ledger:
         result["damage_events_tuple"] = True
         result["self_healing_events"] = []

@@ -63,13 +63,9 @@ from tests.resource_gate import (
 
 @pytest.fixture(autouse=True, scope="session")
 def _testing_flag():
-    """``TESTING`` is on for the whole session, borrowed rather than assigned.
-
-    ``src.app.app`` is a module-level singleton, so the flag is process-global
-    and a per-test assignment of it leaks into every later file.  One session
-    answer replaces those; a test needing it off borrows ``app_config`` too,
-    which is why the rate-limit tests can still turn it off and get it back.
-    """
+    """``TESTING`` is on for the whole session, borrowed rather than assigned."""
+    from src.calculator.rune_paths import publish_rune_compilers
+    publish_rune_compilers()
     with app_config(TESTING=True):
         yield
 

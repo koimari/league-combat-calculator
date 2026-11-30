@@ -9,6 +9,7 @@ from typing import Any
 _BIN_DIR = Path(__file__).resolve().parents[2] / "data" / "bin" / "characters"
 _NONALNUM = re.compile(r"[^a-z0-9]")
 
+@cache
 def champion_key(name: str) -> str:
     return _NONALNUM.sub("", str(name).lower())
 
@@ -42,6 +43,7 @@ def character_bin(champion_name: str) -> dict[str, Any]:
         raise RuntimeError(f"character binary is not an object: {path}")
     return payload
 
+@cache
 def spell_object(champion_name: str, script_name: str) -> dict[str, Any]:
     wanted = script_name.lower()
     for obj in character_bin(champion_name).values():
@@ -52,6 +54,7 @@ def spell_object(champion_name: str, script_name: str) -> dict[str, Any]:
             return obj
     raise RuntimeError(f"{champion_name}: spell object {script_name!r} not found in its binary")
 
+@cache
 def character_record_root(champion_name: str) -> dict[str, Any]:
     payload = character_bin(champion_name)
     wanted = f"{champion_key(champion_name)}/characterrecords/root"
@@ -60,6 +63,7 @@ def character_record_root(champion_name: str) -> dict[str, Any]:
             return value
     raise RuntimeError(f"{champion_name}: CharacterRecords/Root not found in its binary")
 
+@cache
 def basic_attack_value(champion_name: str, field: str) -> float | None:
     attack = character_record_root(champion_name).get("basicAttack")
     if not isinstance(attack, Mapping):
