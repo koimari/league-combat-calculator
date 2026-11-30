@@ -69,27 +69,13 @@ TESTS_SCOPE = "tests"
 CHAMPIONS_SCOPE = "src/calculator/champions/"
 MODULE_DOCSTRING_CAP = 20
 ASSUMPTION_CAP = 120
-FAILING = (
-    "long_docstring",
-    "long_comment",
-    "history",
-    "dead_banner",
-    "long_module_docstring",
-    "long_assumption",
-    "pointer",
-)
+FAILING = ("long_docstring", "long_comment", "history", "dead_banner", "long_module_docstring", "long_assumption", "pointer")
 REPORTING = ("unsourced_constant",)
 SCOPES = (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
 FUNCS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
-EVIDENCE = re.compile(
-    r"https?://|wiki|\.bin\.json|CommunityDragon|game file|\batoms?\b|binar",
-    re.IGNORECASE,
-)
-HISTORY = re.compile(
-    r"\bretired\b|\bused to\b|\bpreviously\b|\b(?-i:legacy)\b|\bno longer\b",
-    re.IGNORECASE,
-)
+EVIDENCE = re.compile(r"https?://|wiki|\.bin\.json|CommunityDragon|game file|\batoms?\b|binar", re.IGNORECASE)
+HISTORY = re.compile(r"\bretired\b|\bused to\b|\bpreviously\b|\b(?-i:legacy)\b|\bno longer\b", re.IGNORECASE)
 POINTER = re.compile(
     r"\bAmendment\b|\bRuling\b|\b[DR]-\d{1,3}\b|\bD\d{1,2}\b|\bCP\d"
     r"|\bPhase \d|\bwave \d|\bslice\b|\bcampaign\b"
@@ -126,9 +112,7 @@ def _span(nodes: list[ast.stmt]) -> int:
 def _docstring(node: ast.AST) -> ast.Constant | None:
     body = node.body if isinstance(node, SCOPES) else []
     head = body[0].value if body and isinstance(body[0], ast.Expr) else None
-    return (
-        head if isinstance(head, ast.Constant) and isinstance(head.value, str) else None
-    )
+    return head if isinstance(head, ast.Constant) and isinstance(head.value, str) else None
 
 
 def _comment_blocks(source: str) -> list[tuple[int, list[str]]]:
@@ -181,9 +165,7 @@ def _assignment_runs(tree: ast.Module) -> dict[int, int]:
     return heads
 
 
-def _unsourced_constants(
-    source: str, tree: ast.Module, blocks: Iterable[tuple[int, list[str]]], where: str
-) -> list[str]:
+def _unsourced_constants(source: str, tree: ast.Module, blocks: Iterable[tuple[int, list[str]]], where: str) -> list[str]:
     """Module-level numbers whose provenance no comment beside them states."""
     trailing = _trailing_comments(source)
     over = {line + len(block): " ".join(block) for line, block in blocks}
@@ -212,9 +194,7 @@ def _assumption_values(tree: ast.Module) -> Iterable[ast.expr]:
         if isinstance(node, (ast.Assign, ast.AnnAssign, ast.AugAssign)):
             bound = node.targets if isinstance(node, ast.Assign) else [node.target]
             names = (n for t in bound for n in ast.walk(t) if isinstance(n, ast.Name))
-            if node.value is not None and any(
-                map(_publishes_assumptions, (n.id for n in names))
-            ):
+            if node.value is not None and any(map(_publishes_assumptions, (n.id for n in names))):
                 yield node.value
         elif isinstance(node, ast.Expr) and isinstance(node.value, ast.Call):
             func = node.value.func
@@ -250,12 +230,7 @@ def _assumption_elements(value: ast.expr) -> Iterable[ast.expr]:
         if isinstance(value.func, ast.Name) and value.func.id in ("list", "tuple"):
             yield from (e for arg in value.args for e in _assumption_elements(arg))
         else:
-            yield from (
-                e
-                for word in value.keywords
-                if word.arg and "assumption" in word.arg
-                for e in _assumption_elements(word.value)
-            )
+            yield from (e for word in value.keywords if word.arg and "assumption" in word.arg for e in _assumption_elements(word.value))
     elif not (isinstance(value, ast.Name) and _publishes_assumptions(value.id)):
         yield value
 
@@ -269,10 +244,7 @@ def _long_assumptions(tree: ast.Module, where: str) -> list[str]:
             if not isinstance(text, str):
                 found.append(f"{where}:{element.lineno}: {ast.unparse(element)[:60]}")
             elif len(text) > ASSUMPTION_CAP:
-                found.append(
-                    f"{where}:{element.lineno}: "
-                    f"{len(text)} characters over {ASSUMPTION_CAP}"
-                )
+                found.append(f"{where}:{element.lineno}: " f"{len(text)} characters over {ASSUMPTION_CAP}")
     return found
 
 
@@ -294,9 +266,7 @@ def _definition_spans(funcs: list[ast.stmt]) -> dict[int, int]:
     return heads
 
 
-def _comment_bound(
-    line: int, block: list[str], funcs: list[ast.stmt], heads: Mapping[int, int]
-) -> int | None:
+def _comment_bound(line: int, block: list[str], funcs: list[ast.stmt], heads: Mapping[int, int]) -> int | None:
     """How many lines this run may hold, or ``None`` if it heads a section."""
     holders = [f for f in funcs if f.lineno <= line <= f.end_lineno]
     if holders:
@@ -304,9 +274,7 @@ def _comment_bound(
     return heads.get(line + len(block))
 
 
-def _dead_banners(
-    blocks: Iterable[tuple[int, list[str]]], tree: ast.Module
-) -> list[int]:
+def _dead_banners(blocks: Iterable[tuple[int, list[str]]], tree: ast.Module) -> list[int]:
     """The first line of every section banner with no statement beneath it.
 
     A banner runs to the next banner, so its section is empty when no top-level
@@ -314,19 +282,12 @@ def _dead_banners(
     """
     starts = [node.lineno for node in tree.body]
     banners = [
-        (line, line + len(block) - 1)
-        for line, block in blocks
-        if BANNER.match(block[0].strip()) and BANNER.match(block[-1].strip())
+        (line, line + len(block) - 1) for line, block in blocks if BANNER.match(block[0].strip()) and BANNER.match(block[-1].strip())
     ]
     return [
         line
         for index, (line, end) in enumerate(banners)
-        if not any(
-            end
-            < start
-            < (banners[index + 1][0] if index + 1 < len(banners) else 1 << 30)
-            for start in starts
-        )
+        if not any(end < start < (banners[index + 1][0] if index + 1 < len(banners) else 1 << 30) for start in starts)
     ]
 
 
@@ -350,11 +311,7 @@ def _stated_strings(tree: ast.Module) -> Iterable[ast.Constant]:
         if isinstance(node, ast.Expr) and _is_prose(node.value):
             yield node.value
         elif isinstance(node, ast.Call):
-            yield from (
-                word.value
-                for word in node.keywords
-                if word.arg in DOC_KEYWORDS and _is_prose(word.value)
-            )
+            yield from (word.value for word in node.keywords if word.arg in DOC_KEYWORDS and _is_prose(word.value))
     for value in _assumption_values(tree):
         yield from (e for e in _assumption_elements(value) if _is_prose(e))
 
@@ -364,20 +321,11 @@ def _resolves(raw: str, root: Path, cited: str) -> bool:
 
     A path that is not the thing cited answers for nothing.
     """
-    return any(
-        ".." not in match and cited.lower() in match.lower() and (root / match).exists()
-        for match in REPO_PATH.findall(raw)
-    )
+    return any(".." not in match and cited.lower() in match.lower() and (root / match).exists() for match in REPO_PATH.findall(raw))
 
 
 def _cite(
-    found: Mapping[str, list],
-    where: str,
-    line: int,
-    text: str,
-    *,
-    rules: tuple[tuple[str, re.Pattern[str]], ...],
-    root: Path,
+    found: Mapping[str, list], where: str, line: int, text: str, *, rules: tuple[tuple[str, re.Pattern[str]], ...], root: Path
 ) -> None:
     for offset, raw in enumerate(text.splitlines()):
         for kind, pattern in rules:
@@ -403,9 +351,7 @@ def scan(root: Path = ROOT, exclude: tuple[str, ...] = ()) -> dict[str, list[str
     """
     found: dict[str, list[str]] = {key: [] for key in (*FAILING, *REPORTING)}
     scopes = (*TARGETS, TESTS_SCOPE)
-    paths = (
-        p for t in scopes for p in (root / t).rglob("*.py") if p.name not in exclude
-    )
+    paths = (p for t in scopes for p in (root / t).rglob("*.py") if p.name not in exclude)
     for path in sorted(paths, key=lambda p: p.as_posix()):
         where = path.relative_to(root).as_posix()
         source = path.read_text(encoding="utf-8")
@@ -434,9 +380,7 @@ def scan(root: Path = ROOT, exclude: tuple[str, ...] = ()) -> dict[str, list[str
         for line in _dead_banners(blocks, tree):
             found["dead_banner"].append(f"{where}:{line}: banner over nothing")
         if where.startswith(CHAMPIONS_SCOPE):
-            found["unsourced_constant"] += _unsourced_constants(
-                source, tree, blocks, where
-            )
+            found["unsourced_constant"] += _unsourced_constants(source, tree, blocks, where)
             found["long_module_docstring"] += _overlong_module_docstring(tree, where)
             found["long_assumption"] += _long_assumptions(tree, where)
     return found

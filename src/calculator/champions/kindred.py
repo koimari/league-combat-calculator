@@ -1,23 +1,3 @@
-"""Kindred: the Mark and the three-stack Mounting Dread systems.
-
-P (Mark of the Kindred) is a ``no_damage`` row: marks are the state the other
-slots read, granting attack range, +5% attack speed per mark on Q, and +0.5%
-per mark on E's missing-health term.  ``marks`` is the explicit pre-stack
-state.
-E (Mounting Dread) marks the target on the active, and basic attacks against
-it apply stacks to a cap of three.  The third directs Wolf to pounce, spending
-every stack for the cached "Additional Physical Damage" plus its per-Mark
-missing-health term, increased by up to 50% on critical strike chance, which
-the wiki states in prose.  ``e_stacks`` is explicit and the pounce is priced
-at three.
-W (Wolf's Frenzy) is the summon row: Wolf's frenzy attacks price the cached
-"Magic Damage" with its per-Mark current-health term over ``w_attacks``
-attacks, default 3, because Wolf swings at 25% of Kindred's bonus attack speed
-and the count is the player's to assert.
-R (Lamb's Respite) is ``no_damage``: the minimum-health zone is state and its
-end heal is paid by ``derive_self_healing``, not as enemy damage.
-"""
-
 from __future__ import annotations
 
 import re
@@ -31,30 +11,20 @@ from ..damage_event_row import event_time as _row_time
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import champion_stat, int_option
+from .inputs import champion_stat
 from .module_helpers import ability_slot, no_damage, ranked_slot, typed_damage
 from .shared_mechanics import capped_option
 from .slot_control import park_control_interval
 from .slot_entries import damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
-from .source_receipts import load_champion_sources
+from .slot_extract import ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers
 
 
 def _dance_of_arrows(ctx: SlotCtx) -> dict[str, Any] | None:
     result = typed_damage(ctx, "Physical Damage", "physical")
     if result:
-        # One arrow per nearby enemy, fired at the cast: the boundary claim
-        # that carries MODULE_CC's answer for Q into the event ledger.
         result["event_order_certified"] = "single_hit"
         result["detail"] = (
-            f"Dance of Arrows; {int(ctx.option('marks'))} Mark of "
-            "the Kindred stacks grant the sourced attack-speed state."
+            f"Dance of Arrows; {int(ctx.option('marks'))} Mark of " "the Kindred stacks grant the sourced attack-speed state."
         )
     return result
 
@@ -62,33 +32,18 @@ def _dance_of_arrows(ctx: SlotCtx) -> dict[str, Any] | None:
 _BASE_SLOTS = {
     "Q": _dance_of_arrows,
     "R": lambda ctx: no_damage(
-        ctx,
-        name="Lamb's Respite",
-        reason=(
-            "The minimum-health zone and end heal are defensive/utility "
-            "state, not enemy damage."
-        ),
+        ctx, name="Lamb's Respite", reason=("The minimum-health zone and end heal are defensive/utility " "state, not enemy damage.")
     ),
 }
 _MARK_MAX = 25
-_E_STACK_MAX = 3  # cached E: "The third stack directs Wolf to pounce"
+_E_STACK_MAX = 3
 
-# ROOTED IN THE BINARY (KindredEWrapper): how long Mounting Dread's mark
-# stands, which every marked attack refreshes, and the slow the shot itself
-# applies.  The sibling StacksToProc reads 4 against the cached prose's
-# "stacking up to 3 times", because the binary counts the mark itself as
-# the first stack; the module keeps the prose's three ATTACKS.
-_E_MARK_SECONDS = data_value(
-    spell_object("Kindred", "KindredEWrapper"), "TotalDuration"
-)
+_E_MARK_SECONDS = data_value(spell_object("Kindred", "KindredEWrapper"), "TotalDuration")
 _E_SLOW_SECONDS = data_value(spell_object("Kindred", "KindredEWrapper"), "SlowDuration")
 _E_SLOW_PERCENT = data_value(spell_object("Kindred", "KindredEWrapper"), "SlowAmount")
 
 _VIGOR = CachedSentence(
-    re.compile(
-        r"(?P<per_attack>\d+) stacks on-attack, up to a maximum of "
-        r"(?P<maximum>\d+) stacks"
-    ),
+    re.compile(r"(?P<per_attack>\d+) stacks on-attack, up to a maximum of " r"(?P<maximum>\d+) stacks"),
     missing=(
         "Kindred W: the cached passive no longer states Hunter's Vigor's "
         "on-attack gain and cap ('N stacks on-attack, up to a maximum of N "
@@ -98,40 +53,23 @@ _VIGOR = CachedSentence(
 
 
 def _vigor_stack_terms(ability: dict[str, Any]) -> tuple[int, int]:
-    """Hunter's Vigor's cached on-attack gain and its cap."""
     per_attack, maximum = _VIGOR.match(ability).group("per_attack", "maximum")
     return int(per_attack), int(maximum)
 
 
 def _vigor_attacks_to_fill(ability: dict[str, Any]) -> int:
-    """How many of Lamb's attacks fill the bar, counting nothing else."""
-    # Movement fills it too, at one stack per 27 units, and this engine has
-    # no movement to walk. Counting only the attacks can delay a heal and
-    # can never invent one.
     per_attack, maximum = _vigor_stack_terms(ability)
     return -(-maximum // per_attack)
 
 
-# HARDCODED: verify on patch updates — wiki prose, not in the JSON.
-# Mounting Dread's third-stack pounce "increased by 0% : 50% (+ 0% :
-# 15%) (based on critical strike chance)" (the Akshan-R / Caitlyn-R
-# crit_effectiveness precedent).
-# ROOTED IN THE BINARY (KindredEWrapper.CritMod); the wiki prose
-# ("+ 0% : 15% (based on critical strike chance)") corroborates the
-# crit_effectiveness semantics (the Akshan-R / Caitlyn-R precedent).
-_E_POUNCE_CRIT_EFFECTIVENESS = data_value(
-    spell_object("Kindred", "KindredEWrapper"), "CritMod"
-)
+_E_POUNCE_CRIT_EFFECTIVENESS = data_value(spell_object("Kindred", "KindredEWrapper"), "CritMod")
 
 
 def _marks(ctx: SlotCtx) -> int:
     return capped_option(ctx, "marks", _MARK_MAX)
 
 
-def _mark_scaled_override(
-    ctx: SlotCtx, marks: int, unit_phrase: str, per_mark: float, *, target_stat: str
-):
-    """A modifier override: the unit naming *unit_phrase* grows *per_mark* per Mark."""
+def _mark_scaled_override(ctx: SlotCtx, marks: int, unit_phrase: str, per_mark: float, *, target_stat: str):
 
     def override(unit: str, value: float) -> float | None:
         if unit_phrase not in unit:
@@ -143,10 +81,7 @@ def _mark_scaled_override(
 
 
 @ability_slot()
-def _mark_of_the_kindred(
-    ctx: SlotCtx, ability: dict[str, Any]
-) -> dict[str, Any] | None:
-    """P: Mark state row (bonus range, Q AS, E missing-health scaling)."""
+def _mark_of_the_kindred(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     marks = _marks(ctx)
     return no_damage(
         ctx,
@@ -161,47 +96,24 @@ def _mark_of_the_kindred(
 
 
 def _pounce_damage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> float | None:
-    """The sourced pounce packet, or ``None`` when its row is missing."""
     leveling = find_named_leveling(ability, "Additional Physical Damage")
     if leveling is None:
         return None
-    # E's missing-health modifier: 5% (+ 0.5% per Mark).
     return sum_modifiers(
         leveling,
         rank,
         ctx.stats,
         ctx.target,
-        modifier_override=_mark_scaled_override(
-            ctx,
-            _marks(ctx),
-            "of target's missing health",
-            0.5,
-            target_stat="target_missing_health",
-        ),
+        modifier_override=_mark_scaled_override(ctx, _marks(ctx), "of target's missing health", 0.5, target_stat="target_missing_health"),
     )
 
 
 def _pounce_part(damage: float) -> DamagePart:
-    """The pounce's one part, crit-scaled by the binary's CritMod."""
-    return DamagePart(
-        "physical",
-        damage,
-        crit_effectiveness=_E_POUNCE_CRIT_EFFECTIVENESS,
-    )
+    return DamagePart("physical", damage, crit_effectiveness=_E_POUNCE_CRIT_EFFECTIVENESS)
 
 
 @ranked_slot
-def _mounting_dread(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: Mounting Dread — the shot, and the pounce a STATED level prices.
-
-    Unset, the shot only marks and slows: the pounce is its own row
-    (``E_pounce``), because it lands on the third marked attack rather than
-    at the cast. The slow then has no damage event to ride, so the row parks
-    it as a typed control interval (Veigar E's cage precedent), which the
-    rotation replays per cast whatever the row prices.
-    """
+def _mounting_dread(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     requested = ctx.options.get("e_stacks")
     if requested is None:
         entry = no_damage(
@@ -216,9 +128,7 @@ def _mounting_dread(
             ),
         )
         if entry is not None:
-            park_control_interval(
-                entry, _E_SLOW_SECONDS, magnitude=_E_SLOW_PERCENT / 100.0
-            )
+            park_control_interval(entry, _E_SLOW_SECONDS, magnitude=_E_SLOW_PERCENT / 100.0)
         return entry
     stacks = min(max(int(requested), 1), _E_STACK_MAX)
     if stacks < _E_STACK_MAX:
@@ -235,13 +145,7 @@ def _mounting_dread(
     damage = _pounce_damage(ctx, ability, rank)
     if damage is None:
         return None
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        damage,
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical")
     entry["parts"] = (_pounce_part(damage),)
     entry["target_max_health_sensitive"] = True
     entry["event_order_certified"] = "single_hit"
@@ -255,12 +159,6 @@ def _mounting_dread(
 
 
 def _wolf_pounce(ctx: SlotCtx) -> dict[str, Any] | None:
-    """E_pounce: the pounce itself, on the attack that completes the count.
-
-    Only the DERIVED reading emits it. A stated level prices the pounce at
-    the cast, on the E row, which is where it has always been.  The row
-    reads E's own ability and rank: it is E's damage, landing later.
-    """
     if ctx.options.get("e_stacks") is not None:
         return None
     ranked = ctx.ranked("E")
@@ -270,21 +168,10 @@ def _wolf_pounce(ctx: SlotCtx) -> dict[str, Any] | None:
     damage = _pounce_damage(ctx, ability, rank)
     if damage is None:
         return None
-    entry = damage_entry(
-        "Mounting Dread (Wolf pounce)",
-        rank,
-        0.0,
-        damage,
-        "physical",
-    )
+    entry = damage_entry("Mounting Dread (Wolf pounce)", rank, 0.0, damage, "physical")
     entry["parts"] = (_pounce_part(damage),)
     entry["target_max_health_sensitive"] = True
     entry["proc_count"] = 1
-    # "Her basic attacks against the marked target each apply a stack,
-    # refreshing the duration and stacking up to 3 times. The third stack
-    # directs Wolf to pounce, consuming all stacks." The cast marks and the
-    # attacks count, so the fight walks how many pounces the marks afford
-    # and a fight that lands no third marked attack affords none.
     entry["armed_procs"] = {
         "arming_slots": ("E",),
         "max_stacks": _E_STACK_MAX,
@@ -305,16 +192,6 @@ def _wolf_pounce(ctx: SlotCtx) -> dict[str, Any] | None:
 
 @ability_slot("W")
 def _hunters_vigor(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """W passive: Hunter's Vigor — the at-100-stacks next-auto heal.
-
-    Cached W prose: "Lamb generates ... 5 stacks on-attack, up to a
-    maximum of 100 stacks. At maximum stacks, her next basic attack
-    heals her for 0% : 100% (based on Kindred's missing health) of
-    47 : 81 (based on level)."  The module emits the receipt only when
-    the ``w_hunters_vigor_stacks`` option reaches the sourced 100-stack
-    cap; healing.py pays the missing-health-scaled heal on the first
-    basic-attack damage event (the deterministic next auto).
-    """
     requested = ctx.options.get("w_hunters_vigor_stacks")
     per_attack, maximum = _vigor_stack_terms(ability)
     if requested is None:
@@ -335,12 +212,7 @@ def _hunters_vigor(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
             ),
         )
         if entry is not None:
-            entry["heal_requires_stacks"] = {
-                "per_hit": per_attack,
-                "max_stacks": maximum,
-                "attacks_to_fill": attacks,
-                "repeats": True,
-            }
+            entry["heal_requires_stacks"] = {"per_hit": per_attack, "max_stacks": maximum, "attacks_to_fill": attacks, "repeats": True}
         return entry
     stacks = min(max(int(requested), 0), maximum)
     if stacks < maximum:
@@ -367,64 +239,27 @@ def _hunters_vigor(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         ),
     )
     if entry is not None:
-        # A bar stated full heals on the very next attack. The key is what
-        # derive_self_healing reads, and a row below the cap carries none,
-        # which is what stops a stated ZERO from healing: the row is emitted
-        # either way, so its presence alone never meant the heal happened.
-        # A stated level is a snapshot of one instant, not a bar the fight
-        # keeps refilling, so it pays once the way it always has.
-        entry["heal_requires_stacks"] = {
-            "per_hit": per_attack,
-            "max_stacks": maximum,
-            "attacks_to_fill": 1,
-            "repeats": False,
-        }
+        entry["heal_requires_stacks"] = {"per_hit": per_attack, "max_stacks": maximum, "attacks_to_fill": 1, "repeats": False}
     return entry
 
 
 @ranked_slot
-def _wolfs_frenzy(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: Wolf's Frenzy — Wolf basic attacks over the fight window.
-
-    Wolf's attacks are magic and the rate scales with 25% of Kindred's
-    bonus attack speed (wiki prose); the zone lasts 8.5 seconds.  The
-    attack COUNT is the player-controlled ``w_attacks`` option (default
-    3).  The per-Mark current-health term (1.5% + 1% per Mark) resolves
-    through the same modifier override Mounting Dread uses, so the
-    sourced formula prices exactly.
-    """
+def _wolfs_frenzy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     attacks = min(max(int(ctx.option("w_attacks")), 1), 8)
     marks = _marks(ctx)
     leveling = find_named_leveling(ability, "Magic Damage")
     if leveling is None:
         return None
 
-    # Wolf's current-health modifier: 1.5% (+ 1% per Mark).
     per = sum_modifiers(
         leveling,
         rank,
         ctx.stats,
         ctx.target,
-        modifier_override=_mark_scaled_override(
-            ctx,
-            marks,
-            "of target's current health",
-            1.0,
-            target_stat="target_current_health",
-        ),
+        modifier_override=_mark_scaled_override(ctx, marks, "of target's current health", 1.0, target_stat="target_current_health"),
     )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        0.0,
-        per * attacks,
-        "magic",
-    )
-    entry["parts"] = (
-        DamagePart("magic", per, count=attacks, time_offset=0.5, hit_interval=1.0),
-    )
+    entry = damage_entry(ability_name(ability), rank, 0.0, per * attacks, "magic")
+    entry["parts"] = (DamagePart("magic", per, count=attacks, time_offset=0.5, hit_interval=1.0),)
     entry["target_max_health_sensitive"] = True
     entry["detail"] = (
         f"Wolf attacks {attacks} time(s) for {per:.2f} magic each (25 : 45 by "
@@ -445,104 +280,25 @@ SLOTS = {
     "R": _BASE_SLOTS["R"],
 }
 
-# Cached kit review: E's active "slows them by 30% (+ 5% per 100 AP) for 1
-# second" on the target its pounce then damages; Q's arrows apply no
-# control, and Wolf's frenzy attacks slow only "against monsters", never
-# the champion this pair fight damages.  P, W_vigor and R deal no damage.
 MODULE_CC = {"Q": "none", "W": "none", "E": "slow", "P": "none", "R": "none"}
 
 parse_abilities = build_parser(SLOTS, "Kindred", cc_kinds=MODULE_CC)
 
-OPTIONS = [
-    int_option(
-        "marks",
-        0,
-        minimum=0,
-        maximum=25,
-        label="Mark of the Kindred stacks",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    int_option(
-        "w_attacks",
-        3,
-        minimum=1,
-        maximum=8,
-        label="Wolf attacks (W)",
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    int_option(
-        "w_hunters_vigor_stacks",
-        100,
-        minimum=0,
-        maximum=100,
-        label=(
-            "Hunter's Vigor stacks (100 = the next basic attack heals); unset "
-            "walks the attacks that fill the bar"
-        ),
-        derives=True,
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    int_option(
-        "e_stacks",
-        3,
-        minimum=1,
-        maximum=3,
-        label=(
-            "Mounting Dread stacks (3 = pounce); unset walks the marked "
-            "attacks and pounces wherever the third one lands"
-        ),
-        derives=True,
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Mark stacks (0 to 25) grant 75 to 250 range, +5% Q attack speed, +0.5% E missing "
-    "health; collection is state.",
-    "Mounting Dread marks for 4s and stacks on basic attacks, cap 3, the third firing "
-    "the Wolf pounce.",
-    "e_stacks is the pre-stack state, and 3 prices the pounce.",
-    "The pounce is the sourced Additional Physical Damage + 100% bonus AD + a "
-    "missing-health term.",
-    "Crit chance amplifies it up to 50%, crit_effectiveness 0.5 from wiki prose.",
-    "W (Wolf's Frenzy) prices the sourced Magic Damage over w_attacks Wolf attacks, "
-    "with 1.5% + 1% per Mark.",
-    "The zone duration and 25%-of-bonus-AS rate are state; the attack count is the "
-    "player-controlled option.",
-    "W's Hunter's Vigor heals at 100 stacks (w_hunters_vigor_stacks, default 100) on "
-    "the next basic attack.",
-    "The heal is the missing-health share of the sourced 47 to 81 by level, and never "
-    "fires at full health.",
-    "R (Lamb's Respite) is a reviewed no-damage packet: the minimum-health zone and "
-    "end heal are state.",
-    "Q (Dance of Arrows) is the reviewed physical-damage packet: the slot prices real "
-    "damage.",
-]
-
-SOURCES = load_champion_sources("Kindred")
 MODULE_COVERAGE = coverage(no_damage="PR")
 
 
-def _vigor_heal_events(
-    counter: dict[str, Any] | None, damage_events: list[dict[str, Any]]
-) -> list[dict[str, Any]]:
-    """Which of Lamb's attacks carry the Hunter's Vigor heal."""
+def _vigor_heal_events(counter: dict[str, Any] | None, damage_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if counter is None:
         return []
     every = int(counter["attacks_to_fill"])
     if every < 1:
         return []
-    autos = list(
-        _healing.attributed_events(
-            damage_events, lambda source, _event: source == "auto_attacks"
-        )
-    )
+    autos = list(_healing.attributed_events(damage_events, lambda source, _event: source == "auto_attacks"))
     carried = [autos[index] for index in range(every - 1, len(autos), every)]
     return carried if counter["repeats"] else carried[:1]
 
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Kindred self-healing events from its authored packet."""
     healing = []
     r = _healing.ability_json(ctx.champion_data, "R")
     r_rank = _healing.parsed_rank(ctx.ability_damages, "R")
@@ -552,37 +308,10 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         heal_time = cast_time + 4.0
         if heal_time > duration + 1e-9:
             continue
-        healing.append(
-            {
-                "time": heal_time,
-                "amount": r_heal,
-                "source": "Lamb's Respite",
-                "kind": "champion_ability",
-                "actor_wide": True,
-            }
-        )
-    # W passive Hunter's Vigor: at 100 stacks the next basic attack
-    # heals Kindred for 0% : 100% (based on her missing health) of the
-    # sourced per-level heal (47 : 81, data/champions.json W "Heal"
-    # per-level row).  The module emits the W_vigor receipt only at
-    # 100 stacks; the heal pays on the first basic-attack damage event
-    # (the deterministic next auto) and is naturally zero at full
-    # health (the wiki says it is not triggered there).
+        healing.append({"time": heal_time, "amount": r_heal, "source": "Lamb's Respite", "kind": "champion_ability", "actor_wide": True})
     if "W_vigor" in ctx.ability_damages:
         level = int(champion_stat(ctx.champion_stats, "level"))
-        heal = extract_named(
-            _healing.ability_json(ctx.champion_data, "W"),
-            "Heal",
-            level,
-            ctx.champion_stats,
-            {},
-        )
-        # A stated level at the cap says the bar is full right now, so the
-        # first auto heals once. A derived one has to FILL it: the cached
-        # gain and cap say how many attacks that takes, the healing attack
-        # spends them, and the bar refills behind it. A stated level below
-        # the cap carries no counter at all and heals nothing, which is the
-        # reading the row's presence alone never gave.
+        heal = extract_named(_healing.ability_json(ctx.champion_data, "W"), "Heal", level, ctx.champion_stats, {})
         counter = ctx.ability_damages["W_vigor"].get("heal_requires_stacks")
         for event in _vigor_heal_events(counter, ctx.damage_events):
             healing.append(

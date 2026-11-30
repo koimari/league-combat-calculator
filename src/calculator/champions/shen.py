@@ -1,24 +1,3 @@
-"""Shen: sourced empowered-attack and energy timeline.
-
-Q (Twilight Assault) is not cast damage: it modifies up to three later basic
-attacks with level-, rank-, AP- and target-max-health-scaled magic, emitted as
-a three-hit typed part carrying the authored swing schedule and declaring the
-consumed attacks through ``empowers_next_auto``, so a timed fight caps Q casts
-at the ambient swings that consume them.
-E (Shadow Dash) is authored at the selected travel distance, and its cooldown
-begins after the dash, so travel time is added to the cached post-effect
-cooldown.  E also carries P (Ki Barrier): a shield-only slot has no channel and
-a passive is never cast, so the sourced self-shield rides the E cast as a
-``self_shield_events`` payload.  Ki Barrier's own 11-second cooldown ignores
-ability haste and outlasts a one-rotation fight, so Q's later completion does
-not pay it twice.
-R (Stand United) is a zero-damage cast whose ally shield the support scanner
-prices at the cached "Minimum Shield Strength" floor; the missing-health
-increase to it is a live condition no scan establishes.
-W (Spirit's Refuge) is ``no_damage``, its cached leveling empty, and the
-engine's attack-block convention lives on the defender side only.
-"""
-
 from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
@@ -28,44 +7,20 @@ from ..binary_roots import data_value, spell_object
 from ..stat_formulas import calculate_attack_speed
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .inputs import bool_option, float_option, int_option
 from .module_helpers import no_damage_slot, ranked_slot
 from .scaling import is_flat_unit, resolve_scaling
 from .slot_entries import attach_self_shield, damage_entry, support_cast
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    find_named_leveling,
-)
-from .source_receipts import load_champion_sources
+from .slot_extract import ability_name, extract_cooldown, extract_named, find_named_leveling
 
 _SHEN_Q_SPELL = spell_object("Shen", "ShenQ")
 _SHEN_E_SPELL = spell_object("Shen", "ShenE")
 _Q_ATTACKS = int(data_value(_SHEN_Q_SPELL, "NumEnhancedAttacks"))
 _Q_ENHANCED_BONUS_ATTACK_SPEED = data_value(_SHEN_Q_SPELL, "SteroidAS")
 _E_BASE_SPEED = data_value(_SHEN_E_SPELL, "DashBonusSpeed")
-# HARDCODED: verify on patch updates — Ki Barrier's duration is prose
-# ("grants himself a shield for 47 : 128.59 (based on level) (+ 13% bonus
-# health) for 2.5 seconds"); the amount itself is the cached P "Shield" row.
-_P_SHIELD_DURATION_SECONDS = data_value(
-    spell_object("Shen", "ShenPassive"), "ShieldDuration"
-)
+_P_SHIELD_DURATION_SECONDS = data_value(spell_object("Shen", "ShenPassive"), "ShieldDuration")
 
 
-def _named_level_rank_damage(
-    ctx: SlotCtx,
-    ability: Mapping[str, Any],
-    attribute: str,
-    rank: int,
-) -> float:
-    """Resolve a leveling row mixing per-level flat and per-rank scaling.
-
-    Twilight Assault stores its flat damage as 18 champion-level values in
-    the same row as five rank values for the max-health ratio. The shared
-    rank-only extractor cannot distinguish those axes, so this resolver makes
-    the source's two dimensions explicit.
-    """
+def _named_level_rank_damage(ctx: SlotCtx, ability: Mapping[str, Any], attribute: str, rank: int) -> float:
     for effect in ability.get("effects", []):
         for leveling in effect.get("leveling", []):
             if leveling.get("attribute") != attribute:
@@ -80,33 +35,18 @@ def _named_level_rank_damage(
                 index = min(max(index, 0), len(values) - 1)
                 value = float(values[index])
                 unit = units[index] if index < len(units) else ""
-                total += (
-                    value
-                    if is_flat_unit(unit)
-                    else resolve_scaling(unit, value, ctx.stats, ctx.target)
-                )
+                total += value if is_flat_unit(unit) else resolve_scaling(unit, value, ctx.stats, ctx.target)
             return total
     raise ValueError(f"Shen Q attribute {attribute!r} is unavailable")
 
 
 def _ki_barrier_shield_amount(ctx: SlotCtx) -> float:
-    """P: the sourced self-shield amount at the current champion level.
-
-    Ki Barrier's cached "Shield" leveling row mixes a 20-value per-LEVEL
-    flat base (level-indexed, matching Twilight Assault's own mixed rows)
-    with a flat 13% bonus health modifier that is the same at every level
-    (a length-1 values array). Ki Barrier has no rank of its own (Innate),
-    so every modifier here is read by champion level only.
-    """
     ability = ctx.ability("P")
     if ability is None:
         raise ValueError("Shen P (Ki Barrier) ability data is unavailable")
     leveling = find_named_leveling(ability, "Shield")
     if leveling is None:
-        raise ValueError(
-            "Shen P (Ki Barrier): the cached P entry has no 'Shield' "
-            "leveling row for its self-shield amount"
-        )
+        raise ValueError("Shen P (Ki Barrier): the cached P entry has no 'Shield' " "leveling row for its self-shield amount")
     total = 0.0
     for modifier in leveling.get("modifiers", []):
         values = modifier.get("values", [])
@@ -116,16 +56,11 @@ def _ki_barrier_shield_amount(ctx: SlotCtx) -> float:
         index = min(max(ctx.level - 1, 0), len(values) - 1)
         value = float(values[index])
         unit = units[index] if index < len(units) else ""
-        total += (
-            value
-            if is_flat_unit(unit)
-            else resolve_scaling(unit, value, ctx.stats, ctx.target)
-        )
+        total += value if is_flat_unit(unit) else resolve_scaling(unit, value, ctx.stats, ctx.target)
     return total
 
 
 def _energy_restore(level: int) -> float:
-    """Current Shadow Dash passive thresholds: levels 1, 4, and 12."""
     if level >= 12:
         return 50.0
     if level >= 4:
@@ -134,74 +69,37 @@ def _energy_restore(level: int) -> float:
 
 
 @ranked_slot
-def _twilight_assault(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: selected normal/enhanced attacks, including their base swings."""
+def _twilight_assault(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    hits = min(
-        _Q_ATTACKS,
-        max(0, int(ctx.options.get("q_attacks_landed", _Q_ATTACKS))),
-    )
+    hits = min(_Q_ATTACKS, max(0, int(ctx.options.get("q_attacks_landed", _Q_ATTACKS))))
     enhanced = bool(ctx.option("q_spirit_blade_hit"))
     attribute = "Increased Bonus Damage" if enhanced else "Bonus Magic Damage"
     per_hit = _named_level_rank_damage(ctx, ability, attribute, rank)
     baseline_target_health = float(ctx.target_stat("target_max_health"))
     if baseline_target_health > 0.0:
-        flat_ctx = replace(
-            ctx,
-            target={**ctx.target, "target_max_health": 0.0},
-        )
+        flat_ctx = replace(ctx, target={**ctx.target, "target_max_health": 0.0})
         flat_component = _named_level_rank_damage(flat_ctx, ability, attribute, rank)
-        target_health_ratio = max(
-            0.0, (per_hit - flat_component) / baseline_target_health
-        )
+        target_health_ratio = max(0.0, (per_hit - flat_component) / baseline_target_health)
     else:
         flat_component = per_hit
         target_health_ratio = 0.0
 
-    def target_health_damage(
-        _missing_ratio: float,
-        live_target_max_health: float | None = None,
-    ) -> float:
-        live_max = (
-            baseline_target_health
-            if live_target_max_health is None
-            else live_target_max_health
-        )
+    def target_health_damage(_missing_ratio: float, live_target_max_health: float | None = None) -> float:
+        live_max = baseline_target_health if live_target_max_health is None else live_target_max_health
         return flat_component + live_max * target_health_ratio
 
     cooldown = extract_cooldown(ability, rank)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        cooldown,
-        per_hit * hits,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, cooldown, per_hit * hits, "magic")
     entry["parts"] = ()
     entry["target_max_health_sensitive"] = True
     entry["resource_restore"] = _energy_restore(ctx.level) * hits
-    entry["detail"] = (
-        f"{hits} {'enhanced' if enhanced else 'normal'} empowered attack"
-        f"{'' if hits == 1 else 's'}"
-    )
+    entry["detail"] = f"{hits} {'enhanced' if enhanced else 'normal'} empowered attack" f"{'' if hits == 1 else 's'}"
     if hits:
         attack_speed = ctx.stat("attack_speed")
         if enhanced:
-            attack_speed = calculate_attack_speed(
-                attack_speed,
-                ctx.stat("attack_speed_ratio"),
-                _Q_ENHANCED_BONUS_ATTACK_SPEED,
-            )
+            attack_speed = calculate_attack_speed(attack_speed, ctx.stat("attack_speed_ratio"), _Q_ENHANCED_BONUS_ATTACK_SPEED)
         first_delay = float(ctx.option("q_first_attack_delay"))
         interval = 1.0 / attack_speed if attack_speed > 0 else 0.0
-        # The bonus part carries the authored swing schedule, so every
-        # bonus instance prices an exact event at its consuming swing
-        # (first hit after the selected delay, then the enhanced cadence)
-        # instead of an uncertified cast-boundary lump.  The engine caps
-        # timed casts at the ambient swings that consume them and forces
-        # the swings itself when no stream exists.
         entry["parts"] = (
             DamagePart(
                 "magic",
@@ -212,51 +110,21 @@ def _twilight_assault(
                 hit_interval=interval if hits > 1 else None,
             ),
         )
-        entry["empowers_next_auto"] = {
-            "hits": hits,
-            "authored_timing": {
-                "first_attack_delay": first_delay,
-                "attack_interval": interval,
-            },
-        }
+        entry["empowers_next_auto"] = {"hits": hits, "authored_timing": {"first_attack_delay": first_delay, "attack_interval": interval}}
     return entry
 
 
 @ranked_slot
-def _shadow_dash(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: one champion hit at the selected dash travel time, plus Ki
-    Barrier's self-shield (P), which the cached notes name as one of the
-    dash's own completion triggers.
-
-    Ki Barrier deals no damage of its own, so it cannot host
-    ``self_shield_events`` on a standalone entry (the payload requires a
-    damage-emitting host). E is the first ability to complete in this
-    module's certified E-then-Q order, and Ki Barrier's 11s flat cooldown
-    outlasts a whole one-rotation fight, so attaching the shield here
-    prices exactly the one grant a real fight would produce and Q's own
-    later completion is not double-counted.
-    """
+def _shadow_dash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     distance = min(600.0, max(300.0, float(ctx.option("e_dash_distance"))))
     speed = _E_BASE_SPEED + ctx.stat("move_speed")
     travel = distance / speed if speed > 0 else 0.0
     total = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank) + travel,
-        total,
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank) + travel, total, "physical")
     entry["parts"] = (DamagePart("physical", total, time_offset=travel),)
     entry["resource_restore"] = _energy_restore(ctx.level)
     entry["detail"] = f"champion hit after {travel:.2f}s dash"
-    # Ki Barrier fires "after completing an ability's effects", and E is the
-    # module's first cast (CAST_ORDER), so the sourced self-shield rides it.
-    # A shield-only slot has no channel of its own — ``attach_self_shield``
-    # needs a damage event to ride (slotlib) and a passive is never cast.
     shield = _ki_barrier_shield_amount(ctx)
     return attach_self_shield(
         entry,
@@ -272,13 +140,6 @@ def _shadow_dash(
     )
 
 
-# W: attack-block zone — documented zero-damage row (no_damage).
-#
-# The cached ability carries an empty ``leveling`` list — no damage,
-# heal, or shield attribute at all, only a rank-scaled cost/cooldown.
-# The zone blocks incoming basic attacks (and basic-damage abilities)
-# rather than dealing or granting any HP number, so there is nothing for
-# this champion's own outgoing SLOTS map to price.
 _spirits_refuge = no_damage_slot(
     "Spirit's Refuge primes a protective zone that blocks all "
     "non-turret basic attacks (and basic-damage abilities) hitting "
@@ -293,83 +154,11 @@ _spirits_refuge = no_damage_slot(
     "zero-HP-number state rather than left silently absent."
 )
 
-
-OPTIONS = [
-    bool_option(
-        "q_spirit_blade_hit",
-        True,
-        label="Q blade passes through a champion",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-    int_option(
-        "q_attacks_landed",
-        3,
-        minimum=0,
-        maximum=3,
-        label="Q empowered attacks landed",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    float_option(
-        "q_first_attack_delay",
-        0.5,
-        minimum=0.0,
-        maximum=2.0,
-        label="Delay to first Q attack (seconds)",
-        step=0.1,
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    float_option(
-        "e_dash_distance",
-        600.0,
-        minimum=300.0,
-        maximum=600.0,
-        label="E dash distance",
-        step=50.0,
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "The standard damage order is E, then Q empowered attacks.",
-    "Q attack count and first-attack delay are selected explicitly.",
-    "Enhanced Q uses its sourced 50% bonus attack speed for spacing.",
-    "Each landed Q attack and E champion hit restores the sourced level-based "
-    "energy amount.",
-    "Timed fights cap Q casts at the ambient swings that consume them.",
-    "Each bonus instance is an authored event on the module's swing schedule.",
-    "That schedule is the selected first-attack delay, then the enhanced cadence.",
-    "The consumed swings show on the Q row at the auto stream's per-hit damage.",
-    "Ki Barrier (P) has no cast of its own; its sourced per-level base + 13% bonus "
-    "health shield rides E.",
-    "E (Shadow Dash) is the first ability to complete in the certified E-then-Q "
-    "order.",
-    "Its 11s flat cooldown allows only one grant per one-rotation fight.",
-    "Spirit's Refuge (W) is a pure attack-block zone with no damage, heal or shield "
-    "attribute cached.",
-    "It emits an explicit zero-damage state row rather than staying silently absent.",
-    "The engine's attack-block convention lives on the defender side of an "
-    "interaction.",
-    "Stand United (R) deals no damage; the scanner prices its sourced shield floor.",
-    "That floor is Minimum Shield Strength + 135% AP + 15% of his bonus health.",
-    "The 0 to 60% missing-health ramp to the Maximum row is a live-health condition "
-    "the scan cannot set.",
-    "R's 3-second channel teleport is not modeled.",
-]
-
-SOURCES = load_champion_sources("Shen")
-
 CAST_ORDER = ["E", "Q", "R"]
 SLOTS = {
     "E": _shadow_dash,
     "Q": _twilight_assault,
     "W": _spirits_refuge,
-    # Stand United shields the target ally ("granting the target allied
-    # champion a shield for 5 seconds at the time of cast").  The slot
-    # exists so the rotation casts it and the support scanner can price the
-    # shield; the sourced floor ("Minimum Shield Strength" 120/220/320 +
-    # 135% AP + 15% of his bonus health) is what is priced, because the
-    # "increased by 0% : 60% (based on target's missing health)" that
-    # separates it from the maximum is a live-health condition.
     "R": support_cast(
         default_name="Stand United",
         detail="Ally shield (sourced by the support scanner) at its "
@@ -378,21 +167,9 @@ SLOTS = {
     ),
 }
 
-# Reviewed crowd control, read from the cached kit.  Q (Twilight Assault):
-# "Enemy champions hit by the Spirit Blade along its path are slowed for
-# the next 2 seconds while moving away from Shen" — the blade recall
-# applies the slow, and the empowered attacks this row prices land on that
-# same target.  E (Shadow Dash): "dealing physical damage to enemy
-# champions and monsters he passes through and taunting them for 1.5
-# seconds".  Both rows already carry their authored swing/dash timing, so
-# the declaration rides an event the ledger can see.
 MODULE_CC = {"E": "taunt", "Q": "slow", "W": "none", "R": "none"}
 
 parse_abilities = build_parser(SLOTS, "Shen", cc_kinds=MODULE_CC)
 
-# P emits no cast row of its own; the Ki Barrier shield E carries is what
-# the engine prices.  W emits an explicit zero-damage state row: its cached
-# entry carries no HP number at all, and the attack block it does apply lives
-# on the defender side of an interaction, not in this outgoing slot map.
 MODULE_COVERAGE = coverage(no_damage="W")
 COVERAGE_CHANNELS = {"P": ("self_shield_events",)}

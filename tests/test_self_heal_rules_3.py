@@ -51,15 +51,7 @@ def _fight(
         "fight_duration": duration,
         "include_auto_attacks": True,
         "champion_options": options or {},
-        "enemies": [
-            {
-                "champion": enemy,
-                "level": 18,
-                "items": enemy_items or [],
-                "role": "mid",
-                "ability_ranks": dict(_ENEMY_RANKS),
-            }
-        ],
+        "enemies": [{"champion": enemy, "level": 18, "items": enemy_items or [], "role": "mid", "ability_ranks": dict(_ENEMY_RANKS)}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_json()
@@ -89,12 +81,7 @@ def test_alistar_triumphant_roar_heals_five_percent_max_health_per_seven_stacks(
     Q/W event fires the heal.  Galio is the durable-but-soft enemy that
     keeps Alistar alive through the 7-stack window; Sion's corrected
     Decimating Smash (E5-1) out-damages that window."""
-    combat = _fight(
-        "Alistar",
-        items=["Frozen Heart"],
-        duration=30,
-        enemy="Galio",
-    )
+    combat = _fight("Alistar", items=["Frozen Heart"], duration=30, enemy="Galio")
     heals = [e for e in _main_heals(combat) if e["source"] == "Triumphant Roar"]
     assert heals, "Triumphant Roar heal missing"
     # Alistar level 18 base health 2725 (no HP on Frozen Heart); the wiki
@@ -150,9 +137,7 @@ def test_gangplank_remove_scurvy_heals_flat_ap_and_missing_health():
     assert heal["time"] == pytest.approx(0.25)
     # Enemy damage applied before the W cast at 0.25s (all enemy events
     # through that timestamp in walk order).
-    taken_before = sum(
-        e["damage"] for e in _enemy_events(combat) if float(e["time"]) <= 0.25
-    )
+    taken_before = sum(e["damage"] for e in _enemy_events(combat) if float(e["time"]) <= 0.25)
     assert taken_before > 0.0
     expected = 145.0 + 0.13 * taken_before
     assert heal["raw_amount"] == pytest.approx(expected, abs=0.2)
@@ -165,12 +150,8 @@ def test_gangplank_remove_scurvy_heal_scales_with_ap():
     heals = [e for e in _main_heals(combat) if e["source"] == "Remove Scurvy"]
     assert heals
     ap = float(combat["participants"][0]["stats"]["ability_power"])
-    taken_before = sum(
-        e["damage"] for e in _enemy_events(combat) if float(e["time"]) <= 0.25
-    )
-    assert heals[0]["raw_amount"] == pytest.approx(
-        145.0 + 0.9 * ap + 0.13 * taken_before, abs=0.2
-    )
+    taken_before = sum(e["damage"] for e in _enemy_events(combat) if float(e["time"]) <= 0.25)
+    assert heals[0]["raw_amount"] == pytest.approx(145.0 + 0.9 * ap + 0.13 * taken_before, abs=0.2)
 
 
 def test_garen_perseverance_regen_is_lost_while_taking_champion_damage():
@@ -208,11 +189,7 @@ def test_gwen_a_thousand_cuts_heals_two_thirds_post_mitigation_damage_capped():
     combat = _fight("Gwen")
     heals = [e for e in _main_heals(combat) if e["source"] == "A Thousand Cuts"]
     assert heals
-    events_by_time = {
-        float(e["time"]): e
-        for e in _main_events(combat)
-        if e["source"] == "on_hit_ability_passive"
-    }
+    events_by_time = {float(e["time"]): e for e in _main_events(combat) if e["source"] == "on_hit_ability_passive"}
     for heal in heals:
         event = events_by_time.get(round(float(heal["time"]), 3))
         assert event is not None, f"no passive event at {heal['time']}"
@@ -229,9 +206,7 @@ def test_yorick_last_rites_heals_flat_plus_missing_health_against_champion():
     assert heals
     heal = heals[0]
     assert heal["time"] == pytest.approx(0.0)
-    taken_at_zero = sum(
-        e["damage"] for e in _enemy_events(combat) if float(e["time"]) == 0.0
-    )
+    taken_at_zero = sum(e["damage"] for e in _enemy_events(combat) if float(e["time"]) == 0.0)
     assert taken_at_zero > 0.0
     expected = 78.0 + 0.10 * taken_at_zero
     assert heal["raw_amount"] == pytest.approx(expected, abs=0.2)

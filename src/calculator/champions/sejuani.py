@@ -1,12 +1,3 @@
-"""Sejuani: full-entry-reviewed packet module.
-
-W (Winter's Wrath) is a double flail swing, so the module prices BOTH cached
-"Physical Damage" rows rather than the first alone, and their sum matches the
-cached Total Physical Damage row at every rank.  Each row's "% of her maximum
-health" term resolves against Sejuani's own live maximum health through a
-modifier override, that unit not being a generic scaling unit.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
@@ -15,28 +6,13 @@ from .module_helpers import ranked_slot
 from .packet_module import build_packet_module
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import ability_name, extract_cooldown, find_named_leveling, sum_modifiers
 
 PACKET_SHA256 = "ea21bda8a36a602ed96aad725ac6f585d0e3db982035f7c61a78ebc50db90152"
 
 
 @ranked_slot
-def _winters_wrath(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: both flail swings (first + second "Physical Damage" rows).
-
-    Each swing carries a "% of her maximum health" modifier that the
-    generic scaling core does not recognize (it is Sejuani's OWN max
-    health, not a target stat), so both rows are summed with an explicit
-    override that prices the percentage against the fight's live health —
-    matching the cached Total Physical Damage row at every rank.
-    """
+def _winters_wrath(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     def sejuani_max_health(unit: str, value: float) -> float | None:
         if unit == "% of her maximum health":
@@ -45,28 +21,9 @@ def _winters_wrath(
 
     first = find_named_leveling(ability, "Physical Damage", 0)
     second = find_named_leveling(ability, "Physical Damage", 1)
-    swing_one = (
-        sum_modifiers(first, rank, ctx.stats, ctx.target, sejuani_max_health)
-        if first is not None
-        else 0.0
-    )
-    swing_two = (
-        sum_modifiers(second, rank, ctx.stats, ctx.target, sejuani_max_health)
-        if second is not None
-        else 0.0
-    )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        swing_one + swing_two,
-        "physical",
-    )
-    # The two swings apply different control, so each says so itself
-    # instead of MODULE_CC answering for both: the cone "knocks back
-    # minions and monsters hit" and therefore nothing to a champion, while
-    # the lash that follows is "dealing physical damage to enemies hit and
-    # slowing them by 75% for 0.25 seconds".
+    swing_one = sum_modifiers(first, rank, ctx.stats, ctx.target, sejuani_max_health) if first is not None else 0.0
+    swing_two = sum_modifiers(second, rank, ctx.stats, ctx.target, sejuani_max_health) if second is not None else 0.0
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), swing_one + swing_two, "physical")
     entry["parts"] = (
         DamagePart("physical", swing_one, time_offset=0.0, cc_kind="none"),
         DamagePart("physical", swing_two, time_offset=0.0, cc_kind="slow"),
@@ -79,45 +36,8 @@ def _winters_wrath(
     return entry
 
 
-# Cached kit review.  Q's dash deals magic damage while "knocking them up
-# for 0.5 seconds".  E's trap "deals magic damage, displaces slightly, and
-# stuns them for 1 second" — two immobilize kinds from one cast, which is
-# what the un-narrowed "immobilize" states.  R's bola deals magic damage
-# "and stun[s] them for 1 second"; its frost storm slows the enemies around
-# the detonation, and the cached text says outright that "the enemy hit by
-# the bola is unaffected by the storm's effects", so the stun is the whole
-# answer for the target this row prices.  W answers per swing
-# (``_winters_wrath``).  P is absent: Icebreaker's bonus rides Sejuani's
-# next attack or ability rather than emitting an ability event of its own.
-MODULE_CC = {
-    "Q": "knockup",
-    "W": CC_PER_PART,
-    "E": "immobilize",
-    "R": "stun",
-    "P": "none",
-}
+MODULE_CC = {"Q": "knockup", "W": CC_PER_PART, "E": "immobilize", "R": "stun", "P": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
-    "Sejuani",
-    PACKET_SHA256,
-    # Bristle's dash damages what it passes through once, Permafrost's
-    # trap hits its one marked target and the ice bola stops on the first
-    # champion — the boundary claim that carries MODULE_CC's reviewed
-    # answers into the event ledger.
-    single_hit_slots=frozenset({"Q", "E", "R"}),
-    slot_parsers={
-        "W": _winters_wrath,
-    },
-    cc_kinds=MODULE_CC,
+    "Sejuani", PACKET_SHA256, single_hit_slots=frozenset({"Q", "E", "R"}), slot_parsers={"W": _winters_wrath}, cc_kinds=MODULE_CC
 )
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "W (Winter's Wrath) prices both flail swings: the two Physical Damage rows sum to "
-    "the cached Total row.",
-    "That is 10 to 130 + 90% AP + 12% of Sejuani's maximum health at every rank.",
-    "The '% of her maximum health' terms price against Sejuani's live maximum health, "
-    "not the target's.",
-    "The second swing's exact in-cast delay is not cached; both swings "
-    "are priced at the cast boundary.",
-]

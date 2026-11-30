@@ -37,11 +37,7 @@ PER_CAST: dict = {}
 #: The timed fight window ``pipeline`` injects when ``one_rotation`` is
 #: off.  The three keys are reserved and pipeline-owned, so a module reads
 #: them from its options exactly as it does in a real request.
-TIMED = {
-    "fight_duration_seconds": 30.0,
-    "auto_attack_uptime": 1.0,
-    "auto_attacks_only": False,
-}
+TIMED = {"fight_duration_seconds": 30.0, "auto_attack_uptime": 1.0, "auto_attacks_only": False}
 
 #: ``row_review.STATS`` carries no attack speed, because a row review
 #: prices one cast and never a swing stream.  Both vantages here supply
@@ -49,12 +45,7 @@ TIMED = {
 #: itself absent for a reason that is the vantage's rather than the
 #: module's, and a kit reading the ratio (Ashe's Frost Shot) cannot be read
 #: at all.
-SWING_STATS = {
-    "attack_speed": 1.0,
-    "attack_speed_ratio": 0.625,
-    "base_attack_speed": 0.625,
-    "ability_haste": 0.0,
-}
+SWING_STATS = {"attack_speed": 1.0, "attack_speed_ratio": 0.625, "base_attack_speed": 0.625, "ability_haste": 0.0}
 
 
 def parse(champion, *, vantage=None, **options):
@@ -84,12 +75,7 @@ def emitted(champion, *, vantage=None, **options):
         entry = slot_entry(parsed, slot)
         if entry is None:
             answers[slot] = ABSENT
-        elif (
-            float(entry.get("total_raw") or 0.0) > 0.0
-            or entry.get("on_hit")
-            or entry.get("stat_buff")
-            or entry.get("target_debuff")
-        ):
+        elif float(entry.get("total_raw") or 0.0) > 0.0 or entry.get("on_hit") or entry.get("stat_buff") or entry.get("target_debuff"):
             answers[slot] = PRICED
         else:
             answers[slot] = ZERO

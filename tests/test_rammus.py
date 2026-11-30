@@ -8,11 +8,7 @@ from tests import cc_review
 
 def _w_part(autos):
     abilities = parse_champion_abilities(
-        get_champion("Rammus"),
-        18,
-        0.0,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        champion_options={"w_thorns_autos": autos},
+        get_champion("Rammus"), 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"w_thorns_autos": autos}
     )
     (part,) = abilities["W"]["parts"]
     return part
@@ -28,13 +24,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Rammus")
         # A cc-only slot states its kind in MODULE_CC like any other and
         # publishes the sourced interval as a ControlEvent (CF8).
-        assert rammus.MODULE_CC == {
-            "Q": "immobilize",
-            "W": CC_PER_PART,
-            "E": "taunt",
-            "R": "slow",
-            "P": "none",
-        }
+        assert rammus.MODULE_CC == {"Q": "immobilize", "W": CC_PER_PART, "E": "taunt", "R": "slow", "P": "none"}
         # Q applies two immobilize kinds in one cast, which is what the
         # un-narrowed "immobilize" states.
         q_text = cc_review.slot_text(data, "Q")
@@ -48,9 +38,7 @@ class TestReviewedCrowdControl:
         # E taunts, and its only damage row is against monsters, so the
         # taunt rides the entry as a sourced ControlEvent rather than on
         # a part; P is a stat innate.
-        assert "monsters are additionally dealt magic damage" in cc_review.slot_text(
-            data, "E"
-        )
+        assert "monsters are additionally dealt magic damage" in cc_review.slot_text(data, "E")
         assert rammus.MODULE_CC["P"] == "none"
 
     def test_the_thorns_row_answers_only_where_the_ledger_can_hear_it(self):
@@ -58,10 +46,7 @@ class TestReviewedCrowdControl:
         # reactive hit, because nothing sources the arrival times of the
         # enemy autos a longer row aggregates.
         assert rammus.MODULE_CC["W"] == CC_PER_PART
-        assert (
-            cc_review.control_words(cc_review.slot_text(cc_review.kit("Rammus"), "W"))
-            == []
-        )
+        assert cc_review.control_words(cc_review.slot_text(cc_review.kit("Rammus"), "W")) == []
         assert _w_part(0).cc_kind == "none"
         assert _w_part(1).cc_kind == "none"
         assert _w_part(5).cc_kind is None

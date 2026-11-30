@@ -114,12 +114,7 @@ def test_index_renders_the_analyst_view_surface():
     analyst = soup.select_one("#analystView")
     assert analyst is not None
     assert analyst.get("hidden") is None
-    for required_id in (
-        "championPicker",
-        "roleSelect",
-        "levelInput",
-        "duelA",
-    ):
+    for required_id in ("championPicker", "roleSelect", "levelInput", "duelA"):
         assert soup.select_one(f"#{required_id}") is not None, required_id
 
 
@@ -148,35 +143,14 @@ def test_quick_flow_baseline_and_next_slot_deltas_are_computable():
     baseline = client.post("/api/calculate", json=_quick_payload(items=[]))
     assert baseline.status_code == 200
     base = baseline.get_json()
-    main = next(
-        (
-            row
-            for row in base["combat"]["participants"]
-            if row["participant_id"] == "main"
-        ),
-        None,
-    )
-    main_breakdown = next(
-        (row for row in base["combat"]["breakdown"] if row["participant_id"] == "main"),
-        None,
-    )
-    base_tdd = (
-        main_breakdown["total_damage"] if main_breakdown else base["total_damage"]
-    )
+    main = next((row for row in base["combat"]["participants"] if row["participant_id"] == "main"), None)
+    main_breakdown = next((row for row in base["combat"]["breakdown"] if row["participant_id"] == "main"), None)
+    base_tdd = main_breakdown["total_damage"] if main_breakdown else base["total_damage"]
     base_ehp = main["survival"]["effective_health"] if main else 0
     assert base_tdd > 0
     assert base_ehp > 0
 
-    bis = client.post(
-        "/api/bis",
-        json=_quick_payload(
-            items=[],
-            slot_index=0,
-            slot_kind="item",
-            subject_team="main",
-            objective="overall",
-        ),
-    )
+    bis = client.post("/api/bis", json=_quick_payload(items=[], slot_index=0, slot_kind="item", subject_team="main", objective="overall"))
     assert bis.status_code == 200
     data = bis.get_json()
     certified = data.get("candidates") or []
@@ -194,29 +168,14 @@ def test_quick_flow_baseline_and_next_slot_deltas_are_computable():
 def test_quick_flow_boots_slot_when_five_items_owned():
     """With five legendaries the UI recommends the boots slot (slot_kind
     boots, slot_index 0), mirroring the analyst six-slot contract."""
-    items = [
-        "Liandry's Torment",
-        "Rabadon's Deathcap",
-        "Zhonya's Hourglass",
-        "Void Staff",
-        "Morellonomicon",
-    ]
-    payload = _quick_payload(
-        items=items,
-        slot_index=0,
-        slot_kind="boots",
-        subject_team="main",
-        objective="overall",
-    )
+    items = ["Liandry's Torment", "Rabadon's Deathcap", "Zhonya's Hourglass", "Void Staff", "Morellonomicon"]
+    payload = _quick_payload(items=items, slot_index=0, slot_kind="boots", subject_team="main", objective="overall")
     response = _client().post("/api/bis", json=payload)
     assert response.status_code == 200, response.get_json()
     data = response.get_json()
     candidates = data.get("candidates") or data.get("partial_candidates") or []
     assert candidates
-    assert all(
-        candidate["timeline_coverage"].get("complete")
-        for candidate in data.get("candidates") or []
-    )
+    assert all(candidate["timeline_coverage"].get("complete") for candidate in data.get("candidates") or [])
 
 
 def test_optimize_accepts_the_quick_payload_shape():
@@ -280,9 +239,7 @@ def test_shared_payload_recalculates_after_client_sanitize(sqlite_database):
     and restores null for level-derived transform kits before recalculating."""
     for champion in ("Ahri", "Jayce"):
         client = _client()
-        _, share = _save_and_share(
-            client, _quick_payload(champion=champion), slug=f"{champion.lower()}-build"
-        )
+        _, share = _save_and_share(client, _quick_payload(champion=champion), slug=f"{champion.lower()}-build")
         request = client.get(f"/api/share/{share['token']}").get_json()["request"]
         assert request["ability_ranks"] == {}
         if champion in LEVEL_DERIVED_KITS:
@@ -297,11 +254,7 @@ def test_analyst_share_payload_mirrors_calculate(sqlite_database):
     same keys and survive the save/share round trip."""
     payload = _quick_payload(items=["Liandry's Torment", "Shadowflame"])
     payload.update(
-        boots="Sorcerer's Shoes",
-        include_boots=True,
-        keystone="",
-        item_options={},
-        ability_ranks={"Q": 5, "W": 3, "E": 3, "R": 2},
+        boots="Sorcerer's Shoes", include_boots=True, keystone="", item_options={}, ability_ranks={"Q": 5, "W": 3, "E": 3, "R": 2}
     )
     client = _client()
     _, share = _save_and_share(client, payload, slug="analyst-build")
@@ -333,11 +286,5 @@ def test_node_check_passes_for_app_js():
     node = shutil.which("node")
     if node is None:
         pytest.skip("node is not installed on this machine")
-    result = subprocess.run(
-        [node, "--check", str(APP_JS)],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-        check=False,
-    )
+    result = subprocess.run([node, "--check", str(APP_JS)], capture_output=True, text=True, cwd=ROOT, check=False)
     assert result.returncode == 0, result.stderr

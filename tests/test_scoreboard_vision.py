@@ -28,16 +28,9 @@ EXTRA_CEILING = 0.0
 
 def test_sprite_matches_the_caches() -> None:
     """The committed sprite covers every cached champion and item."""
-    champions = json.loads(
-        (ROOT / "data" / "champions.json").read_text(encoding="utf-8")
-    )
+    champions = json.loads((ROOT / "data" / "champions.json").read_text(encoding="utf-8"))
     items = json.loads((ROOT / "data" / "items.json").read_text(encoding="utf-8"))
-    reason = sprite_check(
-        ROOT / "static" / "icon-sprite.json",
-        ROOT / "static" / "icon-sprite.webp",
-        champions,
-        items,
-    )
+    reason = sprite_check(ROOT / "static" / "icon-sprite.json", ROOT / "static" / "icon-sprite.webp", champions, items)
     assert reason is None, reason
 
 
@@ -51,12 +44,8 @@ def test_no_script_points_an_image_at_an_object_url_the_csp_blocks() -> None:
     img_src = next(d for d in policy.split("; ") if d.startswith("img-src "))
     if "blob:" in img_src:
         return
-    sources = {
-        p.name: p.read_text("utf-8") for p in (ROOT / "static" / "js").glob("*.js")
-    }
-    offenders = [
-        n for n, s in sources.items() if "createObjectURL" in s and "new Image(" in s
-    ]
+    sources = {p.name: p.read_text("utf-8") for p in (ROOT / "static" / "js").glob("*.js")}
+    offenders = [n for n, s in sources.items() if "createObjectURL" in s and "new Image(" in s]
     assert offenders == []
 
 
@@ -69,15 +58,7 @@ def test_a_pasted_file_is_refused_by_size_before_it_decodes() -> None:
     harness = ROOT / "tests" / "js" / "scoreboard_paste_harness.mjs"
     cases = CORPUS / "paste_cases.json"
     result = subprocess.run(
-        [
-            "node",
-            str(harness),
-            str(ROOT / "static" / "js" / "scoreboard.js"),
-            str(cases),
-        ],
-        capture_output=True,
-        text=True,
-        check=True,
+        ["node", str(harness), str(ROOT / "static" / "js" / "scoreboard.js"), str(cases)], capture_output=True, text=True, check=True
     )
     status = json.loads(result.stdout)
     assert status["oversized"] == "That file is 26 MB; a screenshot is under 25 MB."
@@ -104,10 +85,7 @@ def test_every_labeled_champion_is_read(readings: dict) -> None:
     misses = []
     for name, label in readings["labels"].items():
         want = [[p["champion"] for p in row] for row in label["rows"]]
-        got = [
-            [p["champion"]["key"] for p in row]
-            for row in readings["read"][name]["rows"]
-        ]
+        got = [[p["champion"]["key"] for p in row] for row in readings["read"][name]["rows"]]
         if want != got:
             misses.append(f"{name}: wanted {want}, read {got}")
     assert not misses, "\n".join(misses)
@@ -126,25 +104,18 @@ def test_items_clear_the_corpus_floor(readings: dict) -> None:
             want_ids = [i for i in wanted["items"] if i and i != "?"]
             unscored = wanted["items"].count("?")
             read_ids = [hit["key"] for hit in read["items"] if hit]
-            matched = sum(
-                min(want_ids.count(i), read_ids.count(i)) for i in set(want_ids)
-            )
+            matched = sum(min(want_ids.count(i), read_ids.count(i)) for i in set(want_ids))
             frame_correct += matched
             frame_labeled += len(want_ids)
             frame_extra += max(0, len(read_ids) - matched - unscored)
         correct += frame_correct
         labeled += frame_labeled
         extra += frame_extra
-        report.append(
-            f"{name}: {frame_correct}/{frame_labeled} items, {frame_extra} extra, "
-            f"{readings['read'][name]['ms']} ms"
-        )
+        report.append(f"{name}: {frame_correct}/{frame_labeled} items, {frame_extra} extra, " f"{readings['read'][name]['ms']} ms")
     summary = "\n".join(report)
     assert labeled, "the corpus has no labeled items"
     assert correct / labeled >= ITEM_FLOOR, f"{correct}/{labeled} items read\n{summary}"
-    assert (
-        extra / labeled <= EXTRA_CEILING
-    ), f"{extra} items read that were not there\n{summary}"
+    assert extra / labeled <= EXTRA_CEILING, f"{extra} items read that were not there\n{summary}"
 
 
 ZOOMED_FRAME = "lck-2026-crop-clipped.jpg"
@@ -160,14 +131,7 @@ def test_a_zoomed_crop_reads_the_same_champions(readings: dict, tmp_path: Path) 
 
     zoomed = tmp_path / ZOOMED_FRAME
     with Image.open(CORPUS / ZOOMED_FRAME) as frame:
-        frame.resize((frame.width * ZOOM, frame.height * ZOOM), Image.BILINEAR).save(
-            zoomed
-        )
-    want = [
-        [p["champion"] for p in row] for row in readings["labels"][ZOOMED_FRAME]["rows"]
-    ]
-    got = [
-        [p["champion"]["key"] for p in row]
-        for row in read_frames([zoomed])[ZOOMED_FRAME]["rows"]
-    ]
+        frame.resize((frame.width * ZOOM, frame.height * ZOOM), Image.BILINEAR).save(zoomed)
+    want = [[p["champion"] for p in row] for row in readings["labels"][ZOOMED_FRAME]["rows"]]
+    got = [[p["champion"]["key"] for p in row] for row in read_frames([zoomed])[ZOOMED_FRAME]["rows"]]
     assert got == want

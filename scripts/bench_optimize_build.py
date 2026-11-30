@@ -59,11 +59,7 @@ from typing import Any, NamedTuple
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from src.calculator import (
-    item_behavior_catalog,
-    item_effects,
-    pipeline,
-)
+from src.calculator import item_behavior_catalog, item_effects, pipeline
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.fight.ledger import event_ledger
 from src.calculator.fight_params import FightParams
@@ -190,10 +186,7 @@ class Term(NamedTuple):
     key: tuple[str, str]
 
 
-CAPTURED = (
-    (pipeline, "parse_champion_abilities"),
-    (event_ledger, "_damage_event_row"),
-)
+CAPTURED = ((pipeline, "parse_champion_abilities"), (event_ledger, "_damage_event_row"))
 
 
 def _capture_calls(champion: dict, items: list[dict], params: FightParams) -> dict:
@@ -229,9 +222,7 @@ def _capture_calls(champion: dict, items: list[dict], params: FightParams) -> di
 def _captured_term(label: str, calls: list, key: tuple[str, str]) -> Term:
     """One term timed by replaying its captured calls, against an empty replay."""
     floor = [partial(_noop, None)] * len(calls)
-    return Term(
-        label, partial(_replay, calls), len(calls), partial(_replay, floor), key
-    )
+    return Term(label, partial(_replay, calls), len(calls), partial(_replay, floor), key)
 
 
 def _profile_totals() -> tuple[dict, float]:
@@ -245,17 +236,11 @@ def _profile_totals() -> tuple[dict, float]:
     return totals, stats.total_tt
 
 
-def _budget_terms(
-    champion: dict, params: FightParams, items: list[dict], captured: Mapping
-) -> list[Term]:
+def _budget_terms(champion: dict, params: FightParams, items: list[dict], captured: Mapping) -> list[Term]:
     """The terms `benchmarks.md` prices, called the way an evaluation calls them."""
     owners = [item_effects.resolved_item_name(item) for item in items]
     return [
-        _captured_term(
-            "champions.engine.parse_abilities",
-            captured["parse_champion_abilities"],
-            ("engine.py", "parse_abilities"),
-        ),
+        _captured_term("champions.engine.parse_abilities", captured["parse_champion_abilities"], ("engine.py", "parse_abilities")),
         Term(
             "FightParams.pre_combat_stats",
             partial(params.pre_combat_stats, champion, LEVEL, items),
@@ -263,11 +248,7 @@ def _budget_terms(
             None,
             ("pipeline.py", "pre_combat_stats"),
         ),
-        _captured_term(
-            "fight.ledger.event_rows._damage_event_row",
-            captured["_damage_event_row"],
-            ("event_rows.py", "_damage_event_row"),
-        ),
+        _captured_term("fight.ledger.event_rows._damage_event_row", captured["_damage_event_row"], ("event_rows.py", "_damage_event_row")),
         Term(
             "item_behavior_catalog.behavior_rules",
             partial(_fold, item_behavior_catalog.behavior_rules, owners),
@@ -282,13 +263,7 @@ def _budget_terms(
             partial(_fold, _noop, items),
             ("item_effects.py", "resolved_item_name"),
         ),
-        Term(
-            "item_effects._item_names",
-            partial(item_effects._item_names, items),
-            1,
-            None,
-            ("item_effects.py", "_item_names"),
-        ),
+        Term("item_effects._item_names", partial(item_effects._item_names, items), 1, None, ("item_effects.py", "_item_names")),
     ]
 
 
@@ -299,9 +274,7 @@ def budget(repeats: int = REPEATS) -> dict[str, Any]:
     params = FightParams.from_request(TARGET, deterministic=True)
     items = _elected_build(warmup)
     evaluations = int(warmup["evaluations"])
-    evaluation_us = _best_us(
-        partial(run_fight, champion, LEVEL, items, params), repeats
-    )
+    evaluation_us = _best_us(partial(run_fight, champion, LEVEL, items, params), repeats)
     captured = _capture_calls(champion, items, params)
     totals, profile_tt = _profile_totals()
     rows = []
@@ -309,9 +282,7 @@ def budget(repeats: int = REPEATS) -> dict[str, Any]:
         floor = _best_us(term.floor, repeats) if term.floor is not None else 0.0
         per_call = (_best_us(term.call, repeats) - floor) / term.calls
         if term.key not in totals:
-            raise RuntimeError(
-                f"{term.label} profiles as {term.key}, which the search never called"
-            )
+            raise RuntimeError(f"{term.label} profiles as {term.key}, which the search never called")
         counted, cumulative = totals[term.key]
         per_evaluation = per_call * counted / evaluations
         rows.append(
@@ -371,14 +342,7 @@ def build_size_sample(size: int, names: list[str]) -> float:
 def _run_sample(tree: Path, size: int, names: list[str]) -> float:
     """One cold subprocess, running *tree*'s own copy of this script."""
     completed = subprocess.run(
-        [
-            sys.executable,
-            str(tree / "scripts" / "bench_optimize_build.py"),
-            "--build-size-sample",
-            str(size),
-            "--build",
-            json.dumps(names),
-        ],
+        [sys.executable, str(tree / "scripts" / "bench_optimize_build.py"), "--build-size-sample", str(size), "--build", json.dumps(names)],
         capture_output=True,
         text=True,
         check=True,
@@ -401,11 +365,7 @@ def by_build_size(rounds: int = ROUNDS, against: str | None = None) -> dict[str,
         "rounds": rounds,
         "build": names,
         "trees": {
-            tree: {
-                str(size): round(statistics.median(readings), 1)
-                for size, readings in sizes.items()
-            }
-            for tree, sizes in samples.items()
+            tree: {str(size): round(statistics.median(readings), 1) for size, readings in sizes.items()} for tree, sizes in samples.items()
         },
     }
 
@@ -428,9 +388,7 @@ def main() -> None:
     parser.add_argument("--json", action="store_true", help="emit JSON")
     parser.add_argument("--profile", action="store_true", help="cProfile one search")
     parser.add_argument("--budget", action="store_true", help="per-term budget table")
-    parser.add_argument(
-        "--by-build-size", action="store_true", help="per-evaluation us by items held"
-    )
+    parser.add_argument("--by-build-size", action="store_true", help="per-evaluation us by items held")
     parser.add_argument("--rounds", type=int, default=ROUNDS, help="--by-build-size")
     parser.add_argument("--against", help="a second checkout to alternate with")
     parser.add_argument("--build-size-sample", type=int, help=argparse.SUPPRESS)
@@ -450,11 +408,7 @@ def main() -> None:
         return
     if args.by_build_size:
         report = by_build_size(rounds=args.rounds, against=args.against)
-        (
-            print(json.dumps(report, indent=2))
-            if args.json
-            else _print_by_build_size(report)
-        )
+        (print(json.dumps(report, indent=2)) if args.json else _print_by_build_size(report))
         return
 
     report = measure(repeats=args.repeats)

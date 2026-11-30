@@ -12,22 +12,9 @@ import dataclasses
 import pytest
 
 from src.calculator import item_behavior_catalog, rune_effects, rune_paths
-from src.calculator.item_behavior import (
-    AmpChainSlot,
-    Comparison,
-    Probe,
-    chain_rank,
-)
+from src.calculator.item_behavior import AmpChainSlot, Comparison, Probe, chain_rank
 from src.calculator.item_behavior_catalog import behavior_rules
-from src.calculator.rune_paths import (
-    domination,
-    inspiration,
-    keystones,
-    precision,
-    resolve,
-    shards,
-    sorcery,
-)
+from src.calculator.rune_paths import domination, inspiration, keystones, precision, resolve, shards, sorcery
 from src.calculator.value_ref import ValueSource
 from src.calculator.value_ref import resolve as resolve_ref
 
@@ -102,9 +89,7 @@ class TestCoupDeGrace:
 
     def test_its_numbers_are_the_chain_declarations_and_not_the_effects(self):
         (rule,) = behavior_rules("Coup de Grace")
-        assert rule.payload.lane_chain_rank == chain_rank(
-            AmpChainSlot.TARGET_HEALTH_GATE
-        )
+        assert rule.payload.lane_chain_rank == chain_rank(AmpChainSlot.TARGET_HEALTH_GATE)
         assert rule.payload.activation.probe is Probe.TARGET_HEALTH_FRACTION
         assert rule.payload.activation.cmp is Comparison.LT
         assert resolve_ref(rule.payload.activation.threshold) == pytest.approx(0.40)
@@ -117,22 +102,14 @@ class TestCoupDeGrace:
 
     def test_a_reordered_description_fails_closed(self, monkeypatch):
         """An unknown gate spelling is refused, never priced as one we know."""
-        monkeypatch.setitem(
-            rune_effects.RUNE_EFFECTS["Coup de Grace"]["effects"],
-            "damage_amp_health_gate",
-            "target_sideways",
-        )
+        monkeypatch.setitem(rune_effects.RUNE_EFFECTS["Coup de Grace"]["effects"], "damage_amp_health_gate", "target_sideways")
         source = ValueSource("RUNE_EFFECTS", "Coup de Grace")
         with pytest.raises(RuntimeError, match="not one of"):
             item_behavior_catalog._target_health_gate_rule(source)
 
     def test_a_description_naming_the_other_side_fails_closed(self, monkeypatch):
         """The two sources are checked against each other, neither one wins."""
-        monkeypatch.setitem(
-            rune_effects.RUNE_EFFECTS["Coup de Grace"]["effects"],
-            "damage_amp_health_gate",
-            "target_above",
-        )
+        monkeypatch.setitem(rune_effects.RUNE_EFFECTS["Coup de Grace"]["effects"], "damage_amp_health_gate", "target_above")
         source = ValueSource("RUNE_EFFECTS", "Coup de Grace")
         with pytest.raises(RuntimeError, match="description reordered"):
             item_behavior_catalog._target_health_gate_rule(source)
@@ -150,9 +127,7 @@ class TestAbsoluteFocus:
 
     def test_the_gate_is_an_option_with_a_disclosed_default(self):
         effect = rune_effects.resolve_rune("Absolute Focus")
-        off = _context(
-            level=18, options={"Absolute Focus": {"above_health_threshold": 0}}
-        )
+        off = _context(level=18, options={"Absolute Focus": {"above_health_threshold": 0}})
         assert effect.amount(off) == 0.0
         assert "70% of maximum health" in effect.disclosures[0]
         assert "above_health_threshold" in effect.disclosures[0]
@@ -187,10 +162,7 @@ class TestAdaptiveForceSplit:
         assert ad == (pytest.approx(18.0), 0.0)
 
     def test_a_tie_takes_the_adaptive_type(self):
-        assert self.split(30.0, 0.0, 0.0, "PHYSICAL_DAMAGE") == (
-            pytest.approx(18.0),
-            0.0,
-        )
+        assert self.split(30.0, 0.0, 0.0, "PHYSICAL_DAMAGE") == (pytest.approx(18.0), 0.0)
         assert self.split(30.0, 0.0, 0.0, "MAGIC_DAMAGE") == (0.0, 30.0)
 
     def test_a_tie_with_no_adaptive_type_is_refused(self):
@@ -223,18 +195,11 @@ class TestCosmicInsight:
         assert isinstance(effect, rune_effects.RuneStatGrantEffect)
         assert effect.stat is rune_effects.RuneStat.ITEM_HASTE
         assert any("10 item haste" in receipt for receipt in effect.disclosures)
-        assert any(
-            "summoner-spell haste is withheld" in receipt
-            for receipt in effect.disclosures
-        )
+        assert any("summoner-spell haste is withheld" in receipt for receipt in effect.disclosures)
 
 
 def _context(*, level, options=None):
-    return rune_effects.RuneStatContext(
-        level=level,
-        is_melee=False,
-        options=options or {},
-    )
+    return rune_effects.RuneStatContext(level=level, is_melee=False, options=options or {})
 
 
 def _inputs(*, level):

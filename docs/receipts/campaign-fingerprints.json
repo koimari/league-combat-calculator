@@ -59,16 +59,16 @@
  "coupled_golden": {
   "sections": "coupled_scenarios",
   "entries": 28,
-  "leaves": 134662,
+  "leaves": 134743,
   "numeric_leaves": 43605,
-  "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
+  "src_tree_sha": "a7340cca1ecef9e0db920df3528a0f24e915fd68"
  },
  "coupled_golden_exact": {
   "sections": "coupled_scenarios",
   "entries": 32,
   "leaves": 234,
   "numeric_leaves": 0,
-  "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
+  "src_tree_sha": "250f55f0d1d4f8f0384733011840dc9994359f01"
  },
  "bench": {
   "cassiopeia_3champ": {
@@ -793,7 +793,7 @@
   }
  ],
  "coupled_golden_exact_values": {
-  "sha256": "3b4fc852320e289b90c6aea7713e9ec74cbd067f498bd5e994e877d9d0a44b8d",
+  "sha256": "a97faea6216bf318841365dad5945a449e8d4f899f590a15396d9827ea8794ab",
   "over": "scripts/golden_coupled_exact.json coupled_scenarios",
   "rule": "scripts/golden_snapshot.exact_values_digest: sha256 over json.dumps({scenario: dict(sorted(totals))} sorted by scenario, sort_keys=True, separators=(',', ':')). The RULE is now code and a test recomputes it, so this field cannot go stale again.",
   "gate": "tests/test_golden_snapshot.py::TestFingerprintsReceipt::test_the_exact_values_digest_is_recomputable",

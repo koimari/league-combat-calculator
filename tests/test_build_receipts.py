@@ -42,16 +42,9 @@ def _items_payload(objects: dict, domain: str = "items") -> dict:
 def tmp_tree(tmp_path: Path):
     """A small data tree: one champion, three items, unified item atoms."""
     champs = {"Aatrox": {"name": "Aatrox", "abilities": {}}}
-    items = {
-        "1001": {"name": "Boots"},
-        "1004": {"name": "Faerie Charm"},
-        "1006": {"name": "Rejuvenation Bead"},
-    }
+    items = {"1001": {"name": "Boots"}, "1004": {"name": "Faerie Charm"}, "1006": {"name": "Rejuvenation Bead"}}
     atoms = {
-        "1001": [
-            _atom("economy.total"),
-            _atom("stat.movespeed"),
-        ],
+        "1001": [_atom("economy.total"), _atom("stat.movespeed")],
         "1004": [_atom("stat.mana_regen")],
         # 1006 deliberately absent -> zero-atom receipt
     }
@@ -60,29 +53,13 @@ def tmp_tree(tmp_path: Path):
     (tmp_path / "data" / "champion-audit").mkdir(parents=True)
     (tmp_path / "data").joinpath("champions.json").write_text(json.dumps(champs))
     (tmp_path / "data").joinpath("items.json").write_text(json.dumps(items))
-    (tmp_path / "data" / "atoms").joinpath("items.json").write_text(
-        json.dumps(_items_payload(atoms))
-    )
+    (tmp_path / "data" / "atoms").joinpath("items.json").write_text(json.dumps(_items_payload(atoms)))
     (tmp_path / "data" / "atoms").joinpath("aatrox.atoms.json").write_text(
         json.dumps([{"atom_id": "damage.basic-attack", "family": "damage"}])
     )
-    (tmp_path / "data" / "champion-audit").joinpath("batch-0.json").write_text(
-        json.dumps(audit)
-    )
+    (tmp_path / "data" / "champion-audit").joinpath("batch-0.json").write_text(json.dumps(audit))
     (tmp_path / "data" / "atoms").joinpath("manifest.json").write_text(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "domains": {
-                    "items": {
-                        "domain": "items",
-                        "object_count": 3,
-                        "atom_count": 3,
-                        "sha256": "x",
-                    }
-                },
-            }
-        )
+        json.dumps({"schema_version": 1, "domains": {"items": {"domain": "items", "object_count": 3, "atom_count": 3, "sha256": "x"}}})
     )
     return tmp_path
 
@@ -92,12 +69,8 @@ def patched(tmp_tree: Path, monkeypatch):
     monkeypatch.setattr(br, "CHAMPS_JSON", tmp_tree / "data" / "champions.json")
     monkeypatch.setattr(br, "ITEMS_JSON", tmp_tree / "data" / "items.json")
     monkeypatch.setattr(br, "ATOMS_DIR", tmp_tree / "data" / "atoms")
-    monkeypatch.setattr(
-        br, "ITEM_ATOMS_FILE", tmp_tree / "data" / "atoms" / "items.json"
-    )
-    monkeypatch.setattr(
-        br, "MANIFEST_FILE", tmp_tree / "data" / "atoms" / "manifest.json"
-    )
+    monkeypatch.setattr(br, "ITEM_ATOMS_FILE", tmp_tree / "data" / "atoms" / "items.json")
+    monkeypatch.setattr(br, "MANIFEST_FILE", tmp_tree / "data" / "atoms" / "manifest.json")
     monkeypatch.setattr(br, "AUDIT_DIR", tmp_tree / "data" / "champion-audit")
     monkeypatch.setattr(br, "OUT", tmp_tree / "docs" / "receipts")
     return tmp_tree
@@ -135,9 +108,7 @@ def test_load_item_atoms_validates_objects_mapping(tmp_path):
 
 def test_load_item_atoms_validates_atom_row_shape(tmp_path):
     path = tmp_path / "items.json"
-    path.write_text(
-        json.dumps(_items_payload({"1001": [{"behavior": "stat", "source": "x"}]}))
-    )
+    path.write_text(json.dumps(_items_payload({"1001": [{"behavior": "stat", "source": "x"}]})))
     with pytest.raises(br.ItemAtomError, match="string atom_id"):
         br.load_item_atoms(path)
 
@@ -156,12 +127,10 @@ def test_item_receipt_reads_current_unified_atoms():
     assert receipt["atoms"]["ids"] == [a["atom_id"] for a in objects["1001"]]
     assert "stat.movespeed" in receipt["atoms"]["ids"]
     # families are the atom_id namespaces; stats are not effects
-    assert receipt["atoms"]["families"] == sorted(
-        {a["atom_id"].split(".", 1)[0] for a in objects["1001"]}
-    )
-    assert all(f != "stat" for f in receipt["atoms"]["families"]) or receipt["atoms"][
-        "effects"
-    ] == [a for a in receipt["atoms"]["ids"] if not a.startswith("stat.")]
+    assert receipt["atoms"]["families"] == sorted({a["atom_id"].split(".", 1)[0] for a in objects["1001"]})
+    assert all(f != "stat" for f in receipt["atoms"]["families"]) or receipt["atoms"]["effects"] == [
+        a for a in receipt["atoms"]["ids"] if not a.startswith("stat.")
+    ]
 
 
 def test_item_receipt_zero_atoms_for_absent_id():
@@ -171,11 +140,7 @@ def test_item_receipt_zero_atoms_for_absent_id():
 
 
 def test_item_receipt_effects_exclude_stats():
-    atoms = [
-        _atom("stat.attack_damage"),
-        _atom("damage.physical"),
-        _atom("economy.total"),
-    ]
+    atoms = [_atom("stat.attack_damage"), _atom("damage.physical"), _atom("economy.total")]
     receipt = br.item_receipt("42", {"name": "Fixture"}, atoms=atoms)
     assert receipt["atoms"]["effects"] == ["damage.physical", "economy.total"]
 
@@ -194,10 +159,7 @@ def test_main_builds_the_receipt_trees(patched):
     assert summary["items"]["Faerie Charm"]["atoms"] == 1
     assert summary["items"]["Rejuvenation Bead"]["atoms"] == 0
     # published tree
-    assert (
-        json.loads((out / "champions" / "aatrox.json").read_text())["atoms"]["count"]
-        == 1
-    )
+    assert json.loads((out / "champions" / "aatrox.json").read_text())["atoms"]["count"] == 1
     assert json.loads((out / "items" / "1001.json").read_text())["atoms"]["count"] == 2
     # The summary is the run's printed report, not a tracked artefact: its
     # champion atom counts come from the gitignored corpus.
@@ -206,18 +168,7 @@ def test_main_builds_the_receipt_trees(patched):
 
 def test_main_fails_closed_on_manifest_mismatch(patched):
     manifest = patched / "data" / "atoms" / "manifest.json"
-    manifest.write_text(
-        json.dumps(
-            {
-                "domains": {
-                    "items": {
-                        "object_count": 99,
-                        "atom_count": 3,
-                    }
-                }
-            }
-        )
-    )
+    manifest.write_text(json.dumps({"domains": {"items": {"object_count": 99, "atom_count": 3}}}))
     with pytest.raises(br.ItemAtomError, match="object_count"):
         br.build()
 
@@ -279,15 +230,6 @@ receipt = namespace["champion_receipt"]("Aatrox", {"abilities": {}}, {})
 assert receipt["champion"] == "Aatrox"
 """
     result = subprocess.run(
-        [
-            sys.executable,
-            "-c",
-            probe,
-            str(Path(br.__file__).resolve()),
-        ],
-        cwd=tmp_path,
-        capture_output=True,
-        text=True,
-        check=False,
+        [sys.executable, "-c", probe, str(Path(br.__file__).resolve())], cwd=tmp_path, capture_output=True, text=True, check=False
     )
     assert result.returncode == 0, result.stderr

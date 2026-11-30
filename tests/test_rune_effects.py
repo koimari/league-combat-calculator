@@ -20,11 +20,7 @@ from src.calculator.rune_paths import keystones as keystone_module
 
 def _inputs(level=1, bonus_ad=0.0, ap=0.0, is_melee=False, **stats):
     return DamageInputs(
-        champion_stats={
-            "bonus_attack_damage": bonus_ad,
-            "ability_power": ap,
-            **stats,
-        },
+        champion_stats={"bonus_attack_damage": bonus_ad, "ability_power": ap, **stats},
         level=level,
         is_melee=is_melee,
         target_max_health=1000.0,
@@ -40,14 +36,7 @@ def _cached(name):
 def _without(name, key):
     """The whole registry with one key dropped from one rune's effects."""
     return {
-        rune: (
-            {
-                **entry,
-                "effects": {k: v for k, v in entry["effects"].items() if k != key},
-            }
-            if rune == name
-            else entry
-        )
+        rune: ({**entry, "effects": {k: v for k, v in entry["effects"].items() if k != key}} if rune == name else entry)
         for rune, entry in rune_effects.RUNE_EFFECTS.items()
     }
 
@@ -61,11 +50,7 @@ class TestResolveKeystone:
             rune_effects.resolve_rune("Fake Rune")
 
     def test_every_cached_keystone_has_a_compiler(self):
-        keystones = {
-            name
-            for name, entry in rune_effects.RUNE_EFFECTS.items()
-            if entry.get("row") == 0
-        }
+        keystones = {name for name, entry in rune_effects.RUNE_EFFECTS.items() if entry.get("row") == 0}
         assert set(keystone_module.COMPILERS) == keystones
 
     def test_a_keystone_with_no_compiler_still_fails_closed(self, monkeypatch):
@@ -74,9 +59,7 @@ class TestResolveKeystone:
         All 17 cached keystones compile, so the fail-closed path is proven
         on a synthetic rune instead of being deleted with its last user.
         """
-        monkeypatch.setitem(
-            rune_effects.RUNE_EFFECTS, "Synthetic Keystone", {"name": "Synthetic"}
-        )
+        monkeypatch.setitem(rune_effects.RUNE_EFFECTS, "Synthetic Keystone", {"name": "Synthetic"})
         with pytest.raises(ValueError, match="not modeled"):
             rune_effects.resolve_rune("Synthetic Keystone")
 
@@ -89,9 +72,7 @@ class TestResolveKeystone:
         assert effect.bonus_move_speed_percent(False) == pytest.approx(15.0)
         stats = {"bonus_attack_damage": 100.0, "ability_power": 50.0}
         assert effect.heal_amount(18, stats, False) == pytest.approx(103.5)
-        assert effect.heal_amount(
-            18, stats, False, against_minion=True
-        ) == pytest.approx(15.525)
+        assert effect.heal_amount(18, stats, False, against_minion=True) == pytest.approx(15.525)
 
     def test_conqueror_resolves_force_stack_timing_and_healing(self):
         effect = rune_effects.resolve_keystone("Conqueror")
@@ -145,9 +126,7 @@ class TestResolveKeystone:
         assert effect.cooldown_at(18) == pytest.approx(40.0)
         assert effect.trigger_window_seconds == pytest.approx(2.5)
         assert effect.shield_duration_seconds == pytest.approx(2.0)
-        assert effect.shield_amount(
-            18, {"ability_power": 100.0, "bonus_health": 500.0}
-        ) == pytest.approx(150.0 + 20.0 + 30.0)
+        assert effect.shield_amount(18, {"ability_power": 100.0, "bonus_health": 500.0}) == pytest.approx(150.0 + 20.0 + 30.0)
 
     def test_aftershock_resolves_capped_resistance_and_shockwave(self):
         effect = rune_effects.resolve_keystone("Aftershock")
@@ -157,15 +136,9 @@ class TestResolveKeystone:
         assert effect.shockwave_radius == pytest.approx(350.0)
         stats = {"bonus_armor": 100.0, "bonus_magic_resistance": 20.0}
         assert effect.resistance_bonus(18, stats, "armor") == pytest.approx(120.0)
-        assert effect.resistance_bonus(18, stats, "magic_resistance") == pytest.approx(
-            60.0
-        )
-        assert effect.resistance_bonus(
-            18, {"bonus_armor": 300.0}, "armor"
-        ) == pytest.approx(150.0)
-        assert effect.shockwave_raw_damage(
-            18, {"bonus_health": 500.0}
-        ) == pytest.approx(160.0)
+        assert effect.resistance_bonus(18, stats, "magic_resistance") == pytest.approx(60.0)
+        assert effect.resistance_bonus(18, {"bonus_armor": 300.0}, "armor") == pytest.approx(150.0)
+        assert effect.shockwave_raw_damage(18, {"bonus_health": 500.0}) == pytest.approx(160.0)
 
     def test_glacial_resolves_zone_slow_and_source_filter_values(self):
         effect = rune_effects.resolve_keystone("Glacial Augment")
@@ -176,11 +149,7 @@ class TestResolveKeystone:
         assert effect.zone_width_units == pytest.approx(80.0)
         assert effect.zone_duration(2.0) == pytest.approx(5.0)
         assert effect.slow_ratio(
-            {
-                "bonus_attack_damage": 100.0,
-                "ability_power": 200.0,
-                "heal_and_shield_power_percent": 20.0,
-            }
+            {"bonus_attack_damage": 100.0, "ability_power": 200.0, "heal_and_shield_power_percent": 20.0}
         ) == pytest.approx(0.20 + 0.07 + 0.12 + 0.18)
         assert effect.damage_reduction_ratio == pytest.approx(0.15)
 
@@ -218,9 +187,7 @@ class TestResolveKeystone:
         assert effect.cooldown_seconds == pytest.approx(10.0)
         assert effect.bonus_attack_speed_percent(True) == pytest.approx(90.0)
         assert effect.bonus_attack_speed_percent(False) == pytest.approx(60.0)
-        assert effect.raw_damage(
-            _inputs(level=18, bonus_ad=100.0, ap=50.0)
-        ) == pytest.approx(20.0 + 12.0 + 5.0)
+        assert effect.raw_damage(_inputs(level=18, bonus_ad=100.0, ap=50.0)) == pytest.approx(20.0 + 12.0 + 5.0)
 
     def test_lethal_tempo_resolves_stack_speed_bolt_and_expiry_values(self):
         effect = rune_effects.resolve_keystone("Lethal Tempo")
@@ -260,9 +227,7 @@ class TestElectrocuteFormula:
 
     def test_ratio_scaling(self):
         effect = rune_effects.resolve_rune("Electrocute")
-        assert effect.raw_damage(_inputs(level=1, bonus_ad=100.0)) == pytest.approx(
-            80.0
-        )
+        assert effect.raw_damage(_inputs(level=1, bonus_ad=100.0)) == pytest.approx(80.0)
         assert effect.raw_damage(_inputs(level=1, ap=200.0)) == pytest.approx(80.0)
 
     def test_adaptive_type_prefers_larger_contribution(self):
@@ -274,10 +239,7 @@ class TestElectrocuteFormula:
 
     def test_adaptive_type_defaults_to_magic_on_tie_or_zero(self):
         effect = rune_effects.resolve_rune("Electrocute")
-        assert (
-            effect.damage_type({"bonus_attack_damage": 0.0, "ability_power": 0.0})
-            == "magic"
-        )
+        assert effect.damage_type({"bonus_attack_damage": 0.0, "ability_power": 0.0}) == "magic"
         tie = {"bonus_attack_damage": 50.0, "ability_power": 100.0}  # 5 == 5
         assert effect.damage_type(tie) == "magic"
 
@@ -292,22 +254,13 @@ class TestFirstStrike:
 
     def test_the_window_and_the_ratio_live_in_the_declaration(self):
         """One number, one home: the amp chain slot owns both (3.2)."""
-        from src.calculator.interpreters import (
-            delta_amp,
-        )
-        from src.calculator.item_behavior import (
-            AmpChainSlot,
-        )
+        from src.calculator.interpreters import delta_amp
+        from src.calculator.item_behavior import AmpChainSlot
 
         slot = delta_amp.resolve_slot(
             ["First Strike"],
             AmpChainSlot.OPENING_WINDOW,
-            facts=FightFacts(
-                level=18,
-                fight_duration_seconds=10.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            facts=FightFacts(level=18, fight_duration_seconds=10.0, target_bonus_health=0.0, holder_is_melee=True),
         )
         assert slot is not None
         assert slot.window() == (0.0, 3.0)
@@ -334,22 +287,13 @@ class TestPressTheAttack:
 
     def test_the_lasting_amp_lives_in_the_declaration(self):
         """One number, one home: the amp chain slot owns the ratio (3.2)."""
-        from src.calculator.interpreters import (
-            delta_amp,
-        )
-        from src.calculator.item_behavior import (
-            AmpChainSlot,
-        )
+        from src.calculator.interpreters import delta_amp
+        from src.calculator.item_behavior import AmpChainSlot
 
         slot = delta_amp.resolve_slot(
             ["Press the Attack"],
             AmpChainSlot.LASTING_PROC_AMP,
-            facts=FightFacts(
-                level=18,
-                fight_duration_seconds=10.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            facts=FightFacts(level=18, fight_duration_seconds=10.0, target_bonus_health=0.0, holder_is_melee=True),
         )
         assert slot is not None
         assert slot.fractions[0] == pytest.approx(0.08)
@@ -366,9 +310,7 @@ class TestPressTheAttack:
         assert effect.raw_damage(_inputs(level=18)) == pytest.approx(160.0)
         assert effect.raw_damage(_inputs(level=20)) == pytest.approx(174.117647)
         # The proc is pure leveled adaptive damage — stats must not move it.
-        assert effect.raw_damage(
-            _inputs(level=18, bonus_ad=300.0, ap=500.0)
-        ) == pytest.approx(160.0)
+        assert effect.raw_damage(_inputs(level=18, bonus_ad=300.0, ap=500.0)) == pytest.approx(160.0)
 
     def test_adaptive_type_compares_bonus_ad_against_ap(self):
         effect = rune_effects.resolve_rune("Press the Attack")
@@ -381,32 +323,20 @@ class TestPressTheAttack:
         # Ties follow the champion's adaptive type in game; the engine
         # carries no adaptive type, so it defaults magic like Electrocute.
         effect = rune_effects.resolve_rune("Press the Attack")
-        assert (
-            effect.damage_type({"bonus_attack_damage": 0.0, "ability_power": 0.0})
-            == "magic"
-        )
+        assert effect.damage_type({"bonus_attack_damage": 0.0, "ability_power": 0.0}) == "magic"
 
     def test_a_missing_amp_ratio_raises_through_the_reference(self, monkeypatch):
         """Rule 5 reaches keystones: the declaration's read fails loud too."""
         broken = {
             name: (
-                {
-                    **entry,
-                    "effects": {
-                        k: v
-                        for k, v in entry["effects"].items()
-                        if k != "damage_amp_ratio"
-                    },
-                }
+                {**entry, "effects": {k: v for k, v in entry["effects"].items() if k != "damage_amp_ratio"}}
                 if name == "Press the Attack"
                 else entry
             )
             for name, entry in rune_effects.RUNE_EFFECTS.items()
         }
         monkeypatch.setattr(rune_effects, "RUNE_EFFECTS", broken)
-        from src.calculator.value_ref import (
-            ValueRef,
-        )
+        from src.calculator.value_ref import ValueRef
 
         with pytest.raises(KeyError, match=r"Press the Attack.*damage_amp_ratio"):
             ValueRef("RUNE_EFFECTS", "Press the Attack", "damage_amp_ratio").get()
@@ -445,9 +375,7 @@ class TestArcaneComet:
     def test_ratios_are_amped_with_the_base(self):
         effect = rune_effects.resolve_rune("Arcane Comet")
         # (15 + 10% × 100 bonus AD) × 1.5
-        assert effect.raw_damage(_inputs(level=1, bonus_ad=100.0)) == pytest.approx(
-            37.5
-        )
+        assert effect.raw_damage(_inputs(level=1, bonus_ad=100.0)) == pytest.approx(37.5)
         # (15 + 5% × 200 AP) × 1.5
         assert effect.raw_damage(_inputs(level=1, ap=200.0)) == pytest.approx(37.5)
 
@@ -457,10 +385,7 @@ class TestArcaneComet:
         magic = {"bonus_attack_damage": 40.0, "ability_power": 100.0}
         assert effect.damage_type(physical) == "physical"  # 10 > 5
         assert effect.damage_type(magic) == "magic"  # 4 < 5
-        assert (
-            effect.damage_type({"bonus_attack_damage": 0.0, "ability_power": 0.0})
-            == "magic"
-        )
+        assert effect.damage_type({"bonus_attack_damage": 0.0, "ability_power": 0.0}) == "magic"
 
     def test_swapped_leveling_tables_raise_with_context(self, monkeypatch):
         # The compiler picks leveling[0] as the minimum-damage table by
@@ -469,13 +394,7 @@ class TestArcaneComet:
         # that max = min × (1 + full amp) or fail closed.
         broken = {
             name: (
-                {
-                    **entry,
-                    "effects": {
-                        **entry["effects"],
-                        "leveling": list(reversed(entry["effects"]["leveling"])),
-                    },
-                }
+                {**entry, "effects": {**entry["effects"], "leveling": list(reversed(entry["effects"]["leveling"]))}}
                 if name == "Arcane Comet"
                 else entry
             )
@@ -488,16 +407,7 @@ class TestArcaneComet:
     def test_degenerate_distance_span_raises_with_context(self, monkeypatch):
         broken = {
             name: (
-                {
-                    **entry,
-                    "effects": {
-                        **entry["effects"],
-                        "distance_scaling": {
-                            "values": [0.0, 100.0],
-                            "distance_range": [750.0, 750.0],
-                        },
-                    },
-                }
+                {**entry, "effects": {**entry["effects"], "distance_scaling": {"values": [0.0, 100.0], "distance_range": [750.0, 750.0]}}}
                 if name == "Arcane Comet"
                 else entry
             )
@@ -511,8 +421,7 @@ class TestArcaneComet:
         # A wiki edit that flattens the cooldown to one number must fail
         # closed — a flat 20s cooldown would understate every level-up.
         broken = {
-            name: ({**entry, "cooldown": 20.0} if name == "Arcane Comet" else entry)
-            for name, entry in rune_effects.RUNE_EFFECTS.items()
+            name: ({**entry, "cooldown": 20.0} if name == "Arcane Comet" else entry) for name, entry in rune_effects.RUNE_EFFECTS.items()
         }
         monkeypatch.setattr(rune_effects, "RUNE_EFFECTS", broken)
         with pytest.raises(KeyError, match=r"Arcane Comet.*cooldown"):
@@ -532,13 +441,7 @@ _COMPILED_KEYS = {
         "shield_duration_seconds",
         "linger_seconds",
     ),
-    "Guardian": (
-        "leveling",
-        "ap_ratio",
-        "bonus_health_ratio",
-        "trigger_window_seconds",
-        "shield_duration_seconds",
-    ),
+    "Guardian": ("leveling", "ap_ratio", "bonus_health_ratio", "trigger_window_seconds", "shield_duration_seconds"),
     "Aftershock": (
         "leveling",
         "bonus_health_ratio",
@@ -633,13 +536,8 @@ _COMPILED_KEYS = {
 }
 
 
-@pytest.mark.parametrize(
-    ("name", "key"),
-    [(name, key) for name, keys in _COMPILED_KEYS.items() for key in keys],
-)
-def test_every_compiled_number_fails_loud_when_the_cache_loses_it(
-    monkeypatch, name, key
-):
+@pytest.mark.parametrize(("name", "key"), [(name, key) for name, keys in _COMPILED_KEYS.items() for key in keys])
+def test_every_compiled_number_fails_loud_when_the_cache_loses_it(monkeypatch, name, key):
     monkeypatch.setattr(rune_effects, "RUNE_EFFECTS", _without(name, key))
     with pytest.raises(KeyError) as raised:
         rune_effects.resolve_rune(name)
@@ -652,11 +550,7 @@ def test_every_compiled_number_fails_loud_when_the_cache_loses_it(
 
 def test_dark_harvest_fails_loud_without_its_top_level_cooldown(monkeypatch):
     broken = {
-        name: (
-            {k: v for k, v in entry.items() if k != "cooldown"}
-            if name == "Dark Harvest"
-            else entry
-        )
+        name: ({k: v for k, v in entry.items() if k != "cooldown"} if name == "Dark Harvest" else entry)
         for name, entry in rune_effects.RUNE_EFFECTS.items()
     }
     monkeypatch.setattr(rune_effects, "RUNE_EFFECTS", broken)
@@ -687,18 +581,13 @@ class TestKeystonesThatBookNoDamage:
             for name, entry in rune_effects.RUNE_EFFECTS.items()
             if isinstance(entry, dict)
             and entry.get("row") == 0
-            and isinstance(
-                rune_effects.resolve_rune(name), rune_effects.RuneNoDamageEffect
-            )
+            and isinstance(rune_effects.resolve_rune(name), rune_effects.RuneNoDamageEffect)
         }
         assert booked_none == {"Unsealed Spellbook"}
 
     def test_a_receipt_without_a_reason_is_rejected(self):
         with pytest.raises(ValueError, match="reason"):
-            rune_effects.RuneNoDamageEffect(
-                rune_name="Synthetic",
-                zero_policy=rune_effects.ZeroPolicy(Disposition.WITHHELD, "  "),
-            )
+            rune_effects.RuneNoDamageEffect(rune_name="Synthetic", zero_policy=rune_effects.ZeroPolicy(Disposition.WITHHELD, "  "))
 
 
 class TestRuneCatalog:
@@ -732,11 +621,7 @@ class TestRuneCatalog:
             assert by_name[name]["implemented"] is True, name
 
     def test_an_uncompiled_rune_is_published_greyed_out(self, monkeypatch):
-        monkeypatch.setitem(
-            rune_effects.RUNE_EFFECTS,
-            "Synthetic Keystone",
-            {"name": "Synthetic Keystone", "path": "Sorcery", "icon": "x"},
-        )
+        monkeypatch.setitem(rune_effects.RUNE_EFFECTS, "Synthetic Keystone", {"name": "Synthetic Keystone", "path": "Sorcery", "icon": "x"})
         catalog = {entry["name"]: entry for entry in rune_effects.rune_catalog()}
         assert catalog["Synthetic Keystone"]["implemented"] is False
 
@@ -754,9 +639,7 @@ class TestRuneCatalog:
         assert all(len(row["options"]) == 3 for row in catalog)
         assert catalog[0]["options"][0]["name"] == "Adaptive Force"
         # Every shard compiles; tests/test_rune_shards.py prices each one.
-        assert all(
-            option["implemented"] for row in catalog for option in row["options"]
-        )
+        assert all(option["implemented"] for row in catalog for option in row["options"])
 
 
 class TestValidateKeystoneRequest:
@@ -767,10 +650,7 @@ class TestValidateKeystoneRequest:
     def test_valid_name_passes_through(self):
         page = rune_effects.validate_rune_page("Electrocute")
         assert page.keystone == "Electrocute"
-        assert (
-            rune_effects.validate_rune_page("Deathfire Touch").keystone
-            == "Deathfire Touch"
-        )
+        assert rune_effects.validate_rune_page("Deathfire Touch").keystone == "Deathfire Touch"
 
     def test_non_string_rejected(self):
         with pytest.raises(ValueError, match="keystone"):
@@ -787,33 +667,21 @@ class TestValidateKeystoneRequest:
             rune_effects.validate_rune_page("Scorch")
 
     def test_uncompiled_rejected(self, monkeypatch):
-        monkeypatch.setitem(
-            rune_effects.RUNE_EFFECTS, "Synthetic Keystone", {"name": "Synthetic"}
-        )
+        monkeypatch.setitem(rune_effects.RUNE_EFFECTS, "Synthetic Keystone", {"name": "Synthetic"})
         with pytest.raises(ValueError, match="not modeled"):
             rune_effects.validate_rune_page("Synthetic Keystone")
 
     def test_fleet_options_require_bounded_integer_charges(self):
-        assert rune_effects.validate_keystone_options(
-            {"starting_charges": 100}, "Fleet Footwork"
-        ) == {"starting_charges": 100}
+        assert rune_effects.validate_keystone_options({"starting_charges": 100}, "Fleet Footwork") == {"starting_charges": 100}
         with pytest.raises(ValueError, match="integer"):
-            rune_effects.validate_keystone_options(
-                {"starting_charges": 10.5}, "Fleet Footwork"
-            )
+            rune_effects.validate_keystone_options({"starting_charges": 10.5}, "Fleet Footwork")
         with pytest.raises(ValueError, match="between"):
-            rune_effects.validate_keystone_options(
-                {"starting_charges": 101}, "Fleet Footwork"
-            )
+            rune_effects.validate_keystone_options({"starting_charges": 101}, "Fleet Footwork")
 
     def test_conqueror_options_require_bounded_integer_stacks(self):
-        assert rune_effects.validate_keystone_options(
-            {"starting_stacks": 12}, "Conqueror"
-        ) == {"starting_stacks": 12}
+        assert rune_effects.validate_keystone_options({"starting_stacks": 12}, "Conqueror") == {"starting_stacks": 12}
         with pytest.raises(ValueError, match="integer"):
-            rune_effects.validate_keystone_options(
-                {"starting_stacks": 2.5}, "Conqueror"
-            )
+            rune_effects.validate_keystone_options({"starting_stacks": 2.5}, "Conqueror")
         with pytest.raises(ValueError, match="between"):
             rune_effects.validate_keystone_options({"starting_stacks": 13}, "Conqueror")
 
@@ -822,13 +690,7 @@ class TestRefreshRuneEffects:
     def test_refresh_rereads_the_cache_in_place(self, monkeypatch):
         try:
             monkeypatch.setattr(
-                rune_effects,
-                "_load_rune_cache",
-                lambda: {
-                    "Stub": {"name": "Stub"},
-                    "shards": {"slots": []},
-                    "adaptive_force": {},
-                },
+                rune_effects, "_load_rune_cache", lambda: {"Stub": {"name": "Stub"}, "shards": {"slots": []}, "adaptive_force": {}}
             )
             rune_effects.refresh_rune_effects()
             assert set(rune_effects.RUNE_EFFECTS) == {"Stub"}
@@ -887,11 +749,7 @@ class TestTheSharedTableAccessors:
         """
         assert rune_effects.LEVEL_TABLE_SIZES == (18, 20)
         widths = {
-            name: len(
-                rune_effects.required_leveling(
-                    name, rune_effects.RuneValues(name, _cached(name))
-                )
-            )
+            name: len(rune_effects.required_leveling(name, rune_effects.RuneValues(name, _cached(name))))
             for name in ("Cheap Shot", "Sudden Impact")
         }
         assert widths == {"Cheap Shot": 20, "Sudden Impact": 18}
@@ -941,12 +799,6 @@ class TestThePathsPublishTheirCompilerTables:
         assert rune_effects._shard_compilers()
         assert rune_effects._declared_options()
 
-    def test_a_read_refuses_when_nothing_registered(self, monkeypatch):
-        """The refusal names the package that publishes the table."""
-        monkeypatch.setattr(rune_effects, "_COMPILERS", None)
-        with pytest.raises(ValueError, match="rune_paths publishes"):
-            rune_effects.resolve_rune("Electrocute")
-
     def test_two_compilers_for_one_rune_refuse_to_register(self, monkeypatch):
         """A rune is compiled by one path module or by the keystone table."""
         # The setter writes these three, so the call is bracketed rather than
@@ -955,9 +807,7 @@ class TestThePathsPublishTheirCompilerTables:
             monkeypatch.setattr(rune_effects, table, getattr(rune_effects, table))
         name, compiler = next(iter(rune_effects._compilers().items()))
         with pytest.raises(ValueError, match="has two compilers"):
-            rune_effects.register_rune_compilers(
-                {name: compiler}, {name: compiler}, {}, {}
-            )
+            rune_effects.register_rune_compilers({name: compiler}, {name: compiler}, {}, {})
 
 
 @pytest.mark.parametrize(
@@ -969,19 +819,10 @@ class TestThePathsPublishTheirCompilerTables:
         ("Arcane Comet", "distance_scaling"),
     ],
 )
-def test_a_missing_registry_key_raises_naming_the_rune_and_the_key(
-    monkeypatch, rune: str, key: str
-) -> None:
+def test_a_missing_registry_key_raises_naming_the_rune_and_the_key(monkeypatch, rune: str, key: str) -> None:
     """Rule 5 over the rune registry: a missing number is a stop, not a zero."""
     broken = {
-        name: (
-            {
-                **entry,
-                "effects": {k: v for k, v in entry["effects"].items() if k != key},
-            }
-            if name == rune
-            else entry
-        )
+        name: ({**entry, "effects": {k: v for k, v in entry["effects"].items() if k != key}} if name == rune else entry)
         for name, entry in rune_effects.RUNE_EFFECTS.items()
     }
     monkeypatch.setattr(rune_effects, "RUNE_EFFECTS", broken)

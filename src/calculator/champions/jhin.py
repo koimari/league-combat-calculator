@@ -1,5 +1,3 @@
-"""Jhin's Every Moment Matters AD, bouncing grenade and four-shot curtain."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -7,37 +5,22 @@ from typing import Any
 from ..ability_spec import DamagePart
 from .charge_cadence import ChargeRule
 from .engine import BUFF, SlotCtx, build_parser
-from .inputs import bool_option, float_option, int_option
 from .module_helpers import ability_slot, at_level, no_damage, ranked_slot
 from .slot_control import with_control
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# HARDCODED: verify on patch updates — wiki prose, not in the JSON.
-# Whisper's final round "always critically strikes ... and deals bonus
-# physical damage equal to 15% / 20% / 25% (based on level) of the
-# target's missing health" (level brackets 1 / 6 / 11, the wiki's
-# standard three-breakpoint pattern).
 _FOURTH_SHOT_MISSING_RATIOS = ((11, 0.25), (6, 0.20), (1, 0.15))
 
 
 def _final_round_active(ctx: SlotCtx) -> bool:
-    """The next auto is Whisper's final round (4th shot of the clip)."""
     if bool(ctx.option("p_final_shot")):
         return True
     return int(ctx.option("p_shot_number")) >= 4
 
 
 def _final_round_count(ctx: SlotCtx) -> int:
-    """Final rounds in the fight window (auto stream determines stack rate).
-
-    Timed fights with an auto stream: the pre-stacked clip state
-    (``p_shot_number``) plus the fight's auto count decides how many land,
-    at autos congruent to ``(5 - p_shot_number) mod 4``.  Other fights
-    price exactly the one pre-stacked final round.
-    """
     duration = ctx.options.get("fight_duration_seconds")
     if duration is not None:
         num_autos = len(ctx.ambient_swings(float(duration)))
@@ -57,10 +40,7 @@ def _whisper(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     entry = no_damage(
         ctx,
         name=ability_name(ability),
-        reason=(
-            f"Every Moment Matters adds {percent:.2f}% AD; the fourth-shot "
-            "missing-health branch is priced by the final_round row."
-        ),
+        reason=(f"Every Moment Matters adds {percent:.2f}% AD; the fourth-shot " "missing-health branch is priced by the final_round row."),
     )
     if entry is not None:
         entry["stat_buff"] = {"bonus_attack_damage": bonus_ad}
@@ -70,17 +50,12 @@ def _whisper(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
                 DamagePart(
                     "physical",
                     0.0,
-                    hp_scaled_damage=lambda ratio: missing
-                    * float(ctx.target_stat("target_max_health") or 0.0)
-                    * ratio,
+                    hp_scaled_damage=lambda ratio: missing * float(ctx.target_stat("target_max_health") or 0.0) * ratio,
                     crit_effectiveness=1.0,
                 ),
             )
             entry["total_raw"] = 0.0
-            entry["detail"] += (
-                f" Final round (always crits) adds {missing:.0%} of target "
-                "missing health per 4th shot."
-            )
+            entry["detail"] += f" Final round (always crits) adds {missing:.0%} of target " "missing health per 4th shot."
     return entry
 
 
@@ -88,14 +63,6 @@ _whisper.phase = BUFF
 
 
 def _final_round(ctx: SlotCtx) -> dict[str, Any] | None:
-    """P: Whisper's final round — the 4th shot of the 4-round clip.
-
-    The final round always critically strikes and adds the sourced
-    missing-health bonus.  The fight engine cannot price a per-auto
-    guaranteed-crit swing, so this row prices the sourced bonus at the
-    user-declared missing-health ratio (``p_missing_health``): the
-    expected contribution of the pre-stacked completion(s).
-    """
     if not _final_round_active(ctx):
         return None
     ability = ctx.ability("P")
@@ -103,9 +70,7 @@ def _final_round(ctx: SlotCtx) -> dict[str, Any] | None:
         return None
     target_max = float(ctx.target_stat("target_max_health") or 0.0)
     missing_ratio = min(max(float(ctx.option("p_missing_health")), 0.0), 1.0)
-    per_round = (
-        at_level(_FOURTH_SHOT_MISSING_RATIOS, ctx.level) * target_max * missing_ratio
-    )
+    per_round = at_level(_FOURTH_SHOT_MISSING_RATIOS, ctx.level) * target_max * missing_ratio
     if per_round <= 0.0:
         return None
     count = _final_round_count(ctx)
@@ -126,62 +91,27 @@ def _final_round(ctx: SlotCtx) -> dict[str, Any] | None:
 
 
 @ranked_slot
-def _dancing_grenade(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _dancing_grenade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     bounces = min(max(int(ctx.option("q_bounces")), 1), 4)
     deaths = min(max(int(ctx.option("q_target_deaths")), 0), 3)
-    value = extract_named(
-        ability, "Physical Damage", rank, ctx.stats, ctx.target
-    ) + deaths * extract_named(
+    value = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target) + deaths * extract_named(
         ability, "Bonus Damage per Target Death", rank, ctx.stats, ctx.target
     )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        value * bounces,
-        "physical",
-    )
-    entry["parts"] = (
-        DamagePart("physical", value, count=bounces, time_offset=0.2, hit_interval=0.4),
-    )
-    entry["detail"] = (
-        f"{bounces} bounce(s), {deaths} authored target death(s) before the next bounce."
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value * bounces, "physical")
+    entry["parts"] = (DamagePart("physical", value, count=bounces, time_offset=0.2, hit_interval=0.4),)
+    entry["detail"] = f"{bounces} bounce(s), {deaths} authored target death(s) before the next bounce."
     return entry
 
 
 @ranked_slot
-def _captive_audience(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: the summoned Lotus Trap's detonation damage.
-
-    One trap detonates for the full "Magic Damage" row (20-260 + 120%
-    AD + 100% AP by rank) and slows 35% for 2 seconds (utility).  The
-    wiki notes a champion struck by ANOTHER Lotus Trap within the last
-    1 second takes 65% damage ("Reduced Damage" row), so ``e_traps``
-    (default 1, max 2 — the charge cap) prices the first trap full and
-    each further trap at the reduced row.
-    """
+def _captive_audience(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     traps = min(max(int(ctx.option("e_traps")), 1), 2)
     full = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     reduced = extract_named(ability, "Reduced Damage", rank, ctx.stats, ctx.target)
     parts = [DamagePart("magic", full, time_offset=0.0)]
     if traps > 1:
-        parts.append(
-            DamagePart(
-                "magic", reduced, count=traps - 1, time_offset=1.0, hit_interval=0.0
-            )
-        )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        full + reduced * (traps - 1),
-        "magic",
-    )
+        parts.append(DamagePart("magic", reduced, count=traps - 1, time_offset=1.0, hit_interval=0.0))
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), full + reduced * (traps - 1), "magic")
     entry["parts"] = tuple(parts)
     entry["detail"] = (
         f"{traps} Lotus Trap detonation(s): the first full, each further "
@@ -192,16 +122,10 @@ def _captive_audience(
 
 
 @ranked_slot
-def _curtain_call(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _curtain_call(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     shots = min(max(int(ctx.option("r_shots")), 1), 4)
-    minimum = extract_named(
-        ability, "Minimum Physical Damage per Bullet", rank, ctx.stats, ctx.target
-    )
-    maximum = extract_named(
-        ability, "Maximum Physical Damage per Bullet", rank, ctx.stats, ctx.target
-    )
+    minimum = extract_named(ability, "Minimum Physical Damage per Bullet", rank, ctx.stats, ctx.target)
+    maximum = extract_named(ability, "Maximum Physical Damage per Bullet", rank, ctx.stats, ctx.target)
     normal = min(shots, 3)
     parts = [
         DamagePart(
@@ -215,30 +139,19 @@ def _curtain_call(
     ]
     total = maximum * normal
     if shots == 4:
-        fourth_min = extract_named(
-            ability, "Minimum Fourth Shot Damage", rank, ctx.stats, ctx.target
-        )
-        fourth_max = extract_named(
-            ability, "Maximum Fourth Shot Damage", rank, ctx.stats, ctx.target
-        )
+        fourth_min = extract_named(ability, "Minimum Fourth Shot Damage", rank, ctx.stats, ctx.target)
+        fourth_max = extract_named(ability, "Maximum Fourth Shot Damage", rank, ctx.stats, ctx.target)
         parts.append(
             DamagePart(
                 "physical",
                 fourth_min,
-                hp_scaled_damage=lambda ratio: fourth_min
-                + (fourth_max - fourth_min) * ratio,
+                hp_scaled_damage=lambda ratio: fourth_min + (fourth_max - fourth_min) * ratio,
                 crit_effectiveness=1.0,
                 time_offset=3.2,
             )
         )
         total += fourth_max
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     entry["parts"] = tuple(parts)
     entry["event_order_certified"] = "up to four authored bullets"
     return entry
@@ -249,29 +162,14 @@ SLOTS = {
     "final_round": _final_round,
     "Q": _dancing_grenade,
     "W": with_control(
-        simple_damage(
-            attr="Physical Damage",
-            dmg_type="physical",
-            event_order_certified="single_hit",
-        ),
-        duration_attr="Root Duration",
+        simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"), duration_attr="Root Duration"
     ),
     "E": _captive_audience,
     "R": _curtain_call,
 }
 
-# Q's grenade only damages and bounces.  W "roots them" on a marked
-# champion, and Whisper marks every champion "damaged by Jhin" for 4
-# seconds — the module's rotation always lands Q's grenade (+0.2s) before
-# W's shot, in every fight mode, so the mark is up when W arrives.  E's
-# trap "slow[s] enemies within the area by 35% for 2 seconds before
-# exploding" and each R bullet stops on a champion, "slowing them by 80%".
-# P and its final-round proc row author no cast the ledger reads as an
-# ability event.
 MODULE_CC = {"Q": "none", "W": "root", "E": "slow", "R": "slow", "P": "none"}
 
-
-# What this module says about its charge slot (charge_cadence.py).
 CHARGE_RULES = {
     "E": ChargeRule(
         why=(
@@ -283,83 +181,4 @@ CHARGE_RULES = {
         charges=1,
     )
 }
-parse_abilities = build_parser(
-    SLOTS, "Jhin", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES
-)
-OPTIONS = [
-    bool_option(
-        "p_final_shot",
-        False,
-        label="Whisper fourth shot",
-        rotation={"role": "irrelevant", "slot": "P"},
-    ),
-    int_option(
-        "p_shot_number",
-        1,
-        minimum=1,
-        maximum=4,
-        label="Shots into the 4-round clip",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    float_option(
-        "p_missing_health",
-        0.0,
-        minimum=0.0,
-        maximum=1.0,
-        label="Target missing-health ratio on the final round",
-        step=0.05,
-        rotation={"role": "irrelevant", "slot": "P"},
-    ),
-    int_option(
-        "q_bounces",
-        1,
-        minimum=1,
-        maximum=4,
-        label="Dancing Grenade bounces",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    int_option(
-        "q_target_deaths",
-        0,
-        minimum=0,
-        maximum=3,
-        label="Deaths after grenade hit",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    int_option(
-        "e_traps",
-        1,
-        minimum=1,
-        maximum=2,
-        label="Lotus Trap detonations",
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-    int_option(
-        "r_shots",
-        4,
-        minimum=1,
-        maximum=4,
-        label="Curtain Call bullets",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-]
-ASSUMPTIONS = [
-    "Every Moment Matters uses the cached level scaling with explicit crit and "
-    "bonus-AS inputs.",
-    "Its AD grant applies before later damage.",
-    "Whisper's 4th shot of the clip always crits and adds 15/20/25% at levels 1/6/11 "
-    "of target missing health.",
-    "p_shot_number is the pre-stack, shots into the clip, and p_missing_health prices "
-    "the bonus.",
-    "The per-auto missing-health curve is outside the proc model, so the contribution "
-    "is priced flat.",
-    "Dancing Grenade exposes bounce state; Deadly Flourish and Lotus Trap use their "
-    "typed source damage once.",
-    "e_traps (max 2, the charge cap) prices the second trap at the 65% reduced row, "
-    "within 1s of the first.",
-    "Lotus Trap's 35% 2s slow and its reveal are utility; arm time and placement are "
-    "state.",
-    "Curtain Call interpolates each bullet's missing-health range, the fourth "
-    "bullet's crit packet apart.",
-]
-SOURCES = load_champion_sources("Jhin")
+parse_abilities = build_parser(SLOTS, "Jhin", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES)

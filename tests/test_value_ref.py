@@ -29,19 +29,14 @@ from src.calculator.value_source_receipt import SourceReceipt
 
 def test_the_registry_union_is_three_members() -> None:
     """Three registries own runtime numbers; the evidence union has a fourth."""
-    assert (
-        frozenset({"ITEM_EFFECTS", "ALLY_ITEM_EFFECTS", "RUNE_EFFECTS"})
-        == VALUE_REGISTRIES
-    )
+    assert frozenset({"ITEM_EFFECTS", "ALLY_ITEM_EFFECTS", "RUNE_EFFECTS"}) == VALUE_REGISTRIES
     assert "ITEM_INPUT_OPTIONS" not in VALUE_REGISTRIES
 
 
 def test_an_item_reference_reads_the_live_registry() -> None:
     """The number comes from the registry, not from the declaration."""
     reference = ValueRef("ITEM_EFFECTS", "Black Cleaver", "reduction_per_stack")
-    assert reference.get() == float(
-        item_effects.required_effect_value("Black Cleaver", "reduction_per_stack")
-    )
+    assert reference.get() == float(item_effects.required_effect_value("Black Cleaver", "reduction_per_stack"))
 
 
 def test_a_missing_key_raises_naming_the_owner_and_key() -> None:
@@ -53,17 +48,13 @@ def test_a_missing_key_raises_naming_the_owner_and_key() -> None:
 def test_an_ally_reference_routes_through_the_ally_accessor() -> None:
     """The ally registry has its own accessor and the reference uses it."""
     reference = ValueRef("ALLY_ITEM_EFFECTS", "Abyssal Mask", "magic_damage_amp")
-    assert reference.get() == item_effects.ally_item_effect_value(
-        "Abyssal Mask", "magic_damage_amp"
-    )
+    assert reference.get() == item_effects.ally_item_effect_value("Abyssal Mask", "magic_damage_amp")
 
 
 def test_a_rune_reference_routes_through_the_rune_accessor() -> None:
     """Keystones are runtime damage producers, so rule 5 reaches them too."""
     reference = ValueRef("RUNE_EFFECTS", "Press the Attack", "cooldown")
-    assert reference.get() == rune_effects.rune_effect_value(
-        "Press the Attack", "cooldown"
-    )
+    assert reference.get() == rune_effects.rune_effect_value("Press the Attack", "cooldown")
 
 
 def test_a_reference_into_an_unknown_registry_is_refused() -> None:
@@ -100,18 +91,8 @@ def test_a_structural_constant_may_not_be_a_magnitude() -> None:
 
 def test_a_level_ramp_interpolates_between_two_live_keys() -> None:
     """The ends come from the registry; only the interpolation is declared."""
-    reference = LevelValueRef(
-        "ALLY_ITEM_EFFECTS",
-        "Locket of the Iron Solari",
-        "shield_min",
-        "shield_max",
-        "registry_start",
-    )
-    assert reference.get(1) == pytest.approx(
-        item_effects.ally_item_level_value(
-            "Locket of the Iron Solari", "shield_min", "shield_max", 1
-        )
-    )
+    reference = LevelValueRef("ALLY_ITEM_EFFECTS", "Locket of the Iron Solari", "shield_min", "shield_max", "registry_start")
+    assert reference.get(1) == pytest.approx(item_effects.ally_item_level_value("Locket of the Iron Solari", "shield_min", "shield_max", 1))
     assert reference.get(18) >= reference.get(1)
 
 
@@ -155,13 +136,7 @@ def test_resolve_rejects_a_bare_number() -> None:
 
 def test_a_level_scaled_reference_needs_a_level() -> None:
     """A ramp with no level is a question the reference cannot answer."""
-    ramp = LevelValueRef(
-        "ALLY_ITEM_EFFECTS",
-        "Locket of the Iron Solari",
-        "shield_min",
-        "shield_max",
-        "registry_start",
-    )
+    ramp = LevelValueRef("ALLY_ITEM_EFFECTS", "Locket of the Iron Solari", "shield_min", "shield_max", "registry_start")
     with pytest.raises(ValueRefError, match="level-scaled"):
         resolve(ramp)
 
@@ -180,15 +155,11 @@ def test_a_receipt_must_cite_something_checkable() -> None:
 
 def test_a_zero_revision_is_the_explicit_cache_backed_marker() -> None:
     """The precedent defensive_effects already sets: cache-backed, spelled."""
-    receipt = SourceReceipt(
-        "https://example.test/Item", 0, "cached data/items.json (patch 16.15)"
-    )
+    receipt = SourceReceipt("https://example.test/Item", 0, "cached data/items.json (patch 16.15)")
     assert receipt.revision_id == 0
 
 
-def test_receipt_for_reads_the_entry_when_the_citation_is_complete(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_receipt_for_reads_the_entry_when_the_citation_is_complete(monkeypatch: pytest.MonkeyPatch) -> None:
     """The first rung: the owner's own entry cites url, revision and stamp."""
     entry = dict(item_effects.ITEM_EFFECTS["Black Cleaver"])
     entry.update(
@@ -211,14 +182,8 @@ def test_a_partial_citation_is_not_silently_completed() -> None:
 
 def test_the_declared_constant_is_the_second_rung() -> None:
     """A family may supply the receipt its registry entry does not carry."""
-    declared = SourceReceipt(
-        "https://wiki.leagueoflegends.com/en-us/Abyssal_Mask",
-        3984960,
-        "2026-01-17T15:12:22Z",
-    )
-    assert (
-        receipt_for("ALLY_ITEM_EFFECTS", "Abyssal Mask", declared=declared) is declared
-    )
+    declared = SourceReceipt("https://wiki.leagueoflegends.com/en-us/Abyssal_Mask", 3984960, "2026-01-17T15:12:22Z")
+    assert receipt_for("ALLY_ITEM_EFFECTS", "Abyssal Mask", declared=declared) is declared
 
 
 def test_an_unsourced_owner_raises_rather_than_returning_a_blank_receipt() -> None:
@@ -237,9 +202,7 @@ def test_resolve_flat_reads_level_independent_references() -> None:
         ]
     ) == (
         item_effects.numeric_effect_value("Warmog's Armor", "heart_tick_interval"),
-        item_effects.numeric_effect_value(
-            "Warmog's Armor", "heart_bonus_health_threshold"
-        ),
+        item_effects.numeric_effect_value("Warmog's Armor", "heart_bonus_health_threshold"),
     )
 
 
@@ -251,13 +214,7 @@ class TestDeclaredNumbers:
     """
 
     _VALUE = ValueRef("ITEM_EFFECTS", "Warmog's Armor", "heart_bonus_health_threshold")
-    _RAMP = LevelValueRef(
-        "ITEM_EFFECTS",
-        "Warmog's Armor",
-        "heart_tick_interval",
-        "heart_tick_interval",
-        "linear_1_18",
-    )
+    _RAMP = LevelValueRef("ITEM_EFFECTS", "Warmog's Armor", "heart_tick_interval", "heart_tick_interval", "linear_1_18")
     _LATE = LateLevelValueRef(
         "ITEM_EFFECTS",
         "Bloodthirster",
@@ -279,16 +236,13 @@ class TestDeclaredNumbers:
     def test_a_ramp_is_named_by_its_low_key_and_read_at_the_level(self) -> None:
         """A ramp is one number with two ends, so one key names it."""
         declared = self._declared(self._LATE)
-        assert declared.late_ramp("ichorshield_min", 1) <= declared.late_ramp(
-            "ichorshield_min", 18
-        )
+        assert declared.late_ramp("ichorshield_min", 1) <= declared.late_ramp("ichorshield_min", 18)
 
     def test_an_undeclared_value_is_refused_naming_the_reader(self) -> None:
         with pytest.raises(ValueRefError) as raised:
             self._declared(self._VALUE).value("never_declared")
         assert str(raised.value) == (
-            "Mechanic.ID declares no 'never_declared' value; a producer reads "
-            "the numbers its declaration names and no others"
+            "Mechanic.ID declares no 'never_declared' value; a producer reads " "the numbers its declaration names and no others"
         )
 
     def test_the_noun_is_the_readers_own_word(self) -> None:
@@ -327,14 +281,4 @@ def test_resolve_flat_refuses_a_reference_that_needs_a_level() -> None:
     level-independent" one fact with one home.
     """
     with pytest.raises(ValueRefError, match="fight fact"):
-        resolve_flat(
-            [
-                LevelValueRef(
-                    "ITEM_EFFECTS",
-                    "Warmog's Armor",
-                    "heart_tick_interval",
-                    "heart_tick_interval",
-                    "linear_1_18",
-                )
-            ]
-        )
+        resolve_flat([LevelValueRef("ITEM_EFFECTS", "Warmog's Armor", "heart_tick_interval", "heart_tick_interval", "linear_1_18")])

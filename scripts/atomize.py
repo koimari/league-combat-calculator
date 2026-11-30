@@ -27,12 +27,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from src.calculator.atomizer import Atom, write_atoms, write_manifest
 from src.calculator.atomizer_abilities import atomize_abilities
-from src.calculator.atomizer_domains import (
-    atomize_economics,
-    atomize_item_catalog,
-    atomize_rune_catalog,
-    atomize_stats,
-)
+from src.calculator.atomizer_domains import atomize_economics, atomize_item_catalog, atomize_rune_catalog, atomize_stats
 
 DOMAINS = ("champions", "items", "abilities", "runes", "economics", "stats")
 
@@ -71,13 +66,8 @@ def atomize_champions(champions: Mapping[str, Any]) -> dict[str, list[dict[str, 
             ]
         }
     bin_dir = REPO_ROOT / "data" / "bin" / "characters"
-    bin_paths = {
-        module.champion_key(path.name[: -len(".bin.json")]): path
-        for path in bin_dir.glob("*.bin.json")
-    }
-    missing = [
-        name for name in sorted(champions) if module.champion_key(name) not in bin_paths
-    ]
+    bin_paths = {module.champion_key(path.name[: -len(".bin.json")]): path for path in bin_dir.glob("*.bin.json")}
+    missing = [name for name in sorted(champions) if module.champion_key(name) not in bin_paths]
     if missing:
         raise RuntimeError(
             "champion atomization needs CommunityDragon character bins; "
@@ -87,9 +77,7 @@ def atomize_champions(champions: Mapping[str, Any]) -> dict[str, list[dict[str, 
     selected_paths = [bin_paths[module.champion_key(name)] for name in champions]
     vocab = module.load_vocab()
     generic_tokens = module.compute_generic_tokens(selected_paths)
-    keyword_index = module.build_keyword_index(
-        vocab, generic_tokens, module.champion_name_tokens()
-    )
+    keyword_index = module.build_keyword_index(vocab, generic_tokens, module.champion_name_tokens())
     passive_map = module.load_passive_map()
     tag_map = module.load_tag_map()
     wiki_types = module.load_wiki_damage_types()
@@ -103,16 +91,8 @@ def atomize_champions(champions: Mapping[str, Any]) -> dict[str, list[dict[str, 
         receipt = provenance.get("evidence")
         if isinstance(receipt, str) and receipt and receipt != "unknown":
             evidence.append(receipt)
-        evidence.extend(
-            f"wiki:{wiki_page}"
-            for wiki_page in provenance.get("wiki", [])
-            if str(wiki_page).strip()
-        )
-        evidence.extend(
-            f"binary:{binary_name}"
-            for binary_name in provenance.get("binary", [])
-            if str(binary_name).strip()
-        )
+        evidence.extend(f"wiki:{wiki_page}" for wiki_page in provenance.get("wiki", []) if str(wiki_page).strip())
+        evidence.extend(f"binary:{binary_name}" for binary_name in provenance.get("binary", []) if str(binary_name).strip())
         if provenance.get("source"):
             evidence.append(f"source:{provenance['source']}")
         if provenance.get("inherited_from"):
@@ -150,11 +130,7 @@ def atomize_champions(champions: Mapping[str, Any]) -> dict[str, list[dict[str, 
             if isinstance(value, str):
                 evidence.append(f"parameter:{key}={value}")
         behavior = str(atom.get("behavior") or atom.get("atom_id") or "unknown")
-        source = str(
-            (provenance.get("binary") or [None])[0]
-            or provenance.get("source")
-            or f"{champion_name}.wiki-map"
-        )
+        source = str((provenance.get("binary") or [None])[0] or provenance.get("source") or f"{champion_name}.wiki-map")
         return Atom(
             atom_id=str(atom.get("atom_id", "")),
             behavior=behavior,
@@ -169,14 +145,7 @@ def atomize_champions(champions: Mapping[str, Any]) -> dict[str, list[dict[str, 
     for name in sorted(champions):
         path = bin_paths[module.champion_key(name)]
         result = module.extract_champion(
-            name,
-            path,
-            keyword_index,
-            vocab,
-            passive_map=passive_map,
-            tag_map=tag_map,
-            wiki_types=wiki_types,
-            atom_relations=atom_relations,
+            name, path, keyword_index, vocab, passive_map=passive_map, tag_map=tag_map, wiki_types=wiki_types, atom_relations=atom_relations
         )
         results[name] = [normalize(name, atom) for atom in result["atoms"]]
     return results
@@ -190,9 +159,7 @@ def _source_ref(path: Path) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "domains", nargs="*", help="one of {} or 'all'".format("|".join(DOMAINS))
-    )
+    parser.add_argument("domains", nargs="*", help="one of {} or 'all'".format("|".join(DOMAINS)))
     parser.add_argument("--list", action="store_true", help="list domains and exit")
     parser.add_argument("--out", default=str(REPO_ROOT / "data" / "atoms"))
     args = parser.parse_args(argv)
@@ -206,72 +173,44 @@ def main(argv: list[str] | None = None) -> int:
         wanted = set(DOMAINS)
     unknown = wanted - set(DOMAINS)
     if unknown:
-        print(
-            f"unknown domain(s): {sorted(unknown)}; use one of {DOMAINS} or 'all'",
-            file=sys.stderr,
-        )
+        print(f"unknown domain(s): {sorted(unknown)}; use one of {DOMAINS} or 'all'", file=sys.stderr)
         return 2
     if not wanted:
         parser.print_help()
         return 2
 
     data_paths = _load_data()
-    data = {
-        key: json.loads(path.read_text(encoding="utf-8"))
-        for key, path in data_paths.items()
-    }
+    data = {key: json.loads(path.read_text(encoding="utf-8")) for key, path in data_paths.items()}
     out_root = Path(args.out)
     manifest = {}
 
     if "items" in wanted:
         objects = atomize_item_catalog(data["items.json"])
         manifest["items"] = write_atoms(
-            out_root / "items.json",
-            domain="items",
-            objects=objects,
-            source_ref=_source_ref(data_paths["items.json"]),
+            out_root / "items.json", domain="items", objects=objects, source_ref=_source_ref(data_paths["items.json"])
         )
     if "abilities" in wanted:
         objects = {
-            name: [
-                atom
-                for slot_atoms in atomize_abilities(name, champion).values()
-                for atom in slot_atoms
-            ]
+            name: [atom for slot_atoms in atomize_abilities(name, champion).values() for atom in slot_atoms]
             for name, champion in sorted(data["champions.json"].items())
         }
         manifest["abilities"] = write_atoms(
-            out_root / "abilities.json",
-            domain="abilities",
-            objects=objects,
-            source_ref=_source_ref(data_paths["champions.json"]),
+            out_root / "abilities.json", domain="abilities", objects=objects, source_ref=_source_ref(data_paths["champions.json"])
         )
     if "runes" in wanted:
         objects = atomize_rune_catalog(data["runes.json"])
         manifest["runes"] = write_atoms(
-            out_root / "runes.json",
-            domain="runes",
-            objects=objects,
-            source_ref=_source_ref(data_paths["runes.json"]),
+            out_root / "runes.json", domain="runes", objects=objects, source_ref=_source_ref(data_paths["runes.json"])
         )
     if "economics" in wanted:
         objects = atomize_economics(data["economics-sourced.json"])
         manifest["economics"] = write_atoms(
-            out_root / "economics.json",
-            domain="economics",
-            objects=objects,
-            source_ref=_source_ref(data_paths["economics-sourced.json"]),
+            out_root / "economics.json", domain="economics", objects=objects, source_ref=_source_ref(data_paths["economics-sourced.json"])
         )
     if "stats" in wanted:
-        objects = {
-            name: atomize_stats(champion)
-            for name, champion in sorted(data["champions.json"].items())
-        }
+        objects = {name: atomize_stats(champion) for name, champion in sorted(data["champions.json"].items())}
         manifest["stats"] = write_atoms(
-            out_root / "stats.json",
-            domain="stats",
-            objects=objects,
-            source_ref=_source_ref(data_paths["champions.json"]),
+            out_root / "stats.json", domain="stats", objects=objects, source_ref=_source_ref(data_paths["champions.json"])
         )
     if "champions" in wanted:
         objects = atomize_champions(data["champions.json"])
@@ -279,14 +218,10 @@ def main(argv: list[str] | None = None) -> int:
             out_root / "champions.json",
             domain="champions",
             objects=objects,
-            source_ref=_source_ref(data_paths["champions.json"])
-            + ";data/bin/characters",
+            source_ref=_source_ref(data_paths["champions.json"]) + ";data/bin/characters",
         )
 
-    write_manifest(
-        out_root / "manifest.json",
-        {"schema_version": 1, "domains": manifest},
-    )
+    write_manifest(out_root / "manifest.json", {"schema_version": 1, "domains": manifest})
     print(f"atomized {sorted(wanted)} -> {out_root}")
     return 0
 

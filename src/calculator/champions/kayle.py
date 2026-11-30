@@ -1,30 +1,13 @@
-"""Kayle: full-entry reviewed module.
-
-Option keys consumed by the shared parser: "p_exalted", "e_empowered".
-W (Celestial Blessing) heals the selected teammate.  The event is authored by
-the engine's ally-support scanner from the cached W leveling at the W cast time,
-and W is declared in SLOTS so the fight rotation casts it.
-"""
-
 from typing import Any
 
 from ..healing_helpers import ability_json, cast_slot_times, parsed_rank
 from .engine import SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import bool_option
-from .module_helpers import (
-    REVIEWED_MODULE_ASSUMPTIONS,
-    ability_slot,
-    no_damage,
-    ranked_slot,
-    typed_damage,
-    with_item_on_hit_specs,
-)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_slot, no_damage, ranked_slot, typed_damage, with_item_on_hit_specs
 from .shared_mechanics import empowered_auto_entry
 from .slot_entries import on_hit_entry
 from .slot_extract import extract_cooldown, extract_named
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
 
 @ability_slot()
@@ -33,18 +16,11 @@ def _kayle_passive(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         return no_damage(
             ctx,
             name="Divine Ascent",
-            reason=(
-                "Before level 11 or without Exalted, Kayle's fire wave is "
-                "not available; attack range and Zeal remain state."
-            ),
+            reason=("Before level 11 or without Exalted, Kayle's fire wave is " "not available; attack range and Zeal remain state."),
         )
-    value = extract_named(
-        ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target
-    )
+    value = extract_named(ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target)
     result = on_hit_entry("Divine Ascent (Aflame wave)", value, "magic")
-    result["detail"] = (
-        "Level 11 Aflame wave on every Exalted basic attack; range and Zeal are state."
-    )
+    result["detail"] = "Level 11 Aflame wave on every Exalted basic attack; range and Zeal are state."
     return result
 
 
@@ -58,95 +34,41 @@ def _kayle_e(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
         "magic",
         active,
         cooldown=extract_cooldown(ability, rank),
-        on_hit={
-            "name": "Starfire passive",
-            "damage_per_hit": passive,
-            "damage_type": "magic",
-        },
+        on_hit={"name": "Starfire passive", "damage_per_hit": passive, "damage_type": "magic"},
         target_max_health_sensitive=True,
-        detail=(
-            "Passive on-hit plus one empowered attack; the active rider scales "
-            "with target missing health and AP."
-        ),
+        detail=("Passive on-hit plus one empowered attack; the active rider scales " "with target missing health and AP."),
     )
 
 
 def _kayle_r(ctx: SlotCtx) -> dict[str, Any] | None:
     result = typed_damage(ctx, "Magic Damage", "magic", time_offset=2.5)
     if result:
-        result["detail"] = (
-            "Divine Judgment damage resolves after the sourced 2.5-second "
-            "invulnerability window."
-        )
+        result["detail"] = "Divine Judgment damage resolves after the sourced 2.5-second " "invulnerability window."
     return result
 
 
 SLOTS = {
     "P": _kayle_passive,
-    # The sword's expansion damages every target it strikes once, at the
-    # cast: the boundary claim that carries Q's reviewed slow into the
-    # event ledger.
-    "Q": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
-    "W": lambda ctx: no_damage(
-        ctx,
-        name="Celestial Blessing",
-        reason="Heal, ally targeting and movement speed are support/utility state.",
-    ),
+    "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
+    "W": lambda ctx: no_damage(ctx, name="Celestial Blessing", reason="Heal, ally targeting and movement speed are support/utility state."),
     "E": _kayle_e,
     "R": _kayle_r,
 }
-OPTIONS = [
-    bool_option(
-        "p_exalted",
-        True,
-        label="Exalted Aflame wave",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    bool_option(
-        "e_empowered",
-        True,
-        label="Starfire empowered attack",
-        rotation={"role": "irrelevant", "slot": "E"},
-    ),
-]
-ASSUMPTIONS = list(REVIEWED_MODULE_ASSUMPTIONS)
-SOURCES = load_champion_sources("Kayle")
 
-# Cached kit review: Q's struck targets are "slowed for 2 seconds"; R
-# rains swords with no control, and the Aflame wave, W's heal and E's
-# empowered attack apply none either.
 MODULE_CC = {"Q": "slow", "E": "none", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities = build_parser(SLOTS, "Kayle", cc_kinds=MODULE_CC)
 
-_ON_HIT_SPECS: dict[str, dict] = {
-    "E": {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)},
-}
+_ON_HIT_SPECS: dict[str, dict] = {"E": {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}}
 
 parse_abilities = with_item_on_hit_specs(parse_abilities, _ON_HIT_SPECS)
 
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Price Celestial Blessing's heal: one sourced Heal row per W cast.
-
-    "Kayle blesses herself and the target allied champion, healing them"
-    — the heal is paid on the cast, not on damage, so it rides the cast
-    timeline and carries ``actor_wide`` for the ally copy.
-    """
     w_rank = parsed_rank(ctx.ability_damages, "W")
-    w_heal = extract_named(
-        ability_json(ctx.champion_data, "W"), "Heal", w_rank, ctx.champion_stats
-    )
+    w_heal = extract_named(ability_json(ctx.champion_data, "W"), "Heal", w_rank, ctx.champion_stats)
     return [
-        {
-            "time": cast_time,
-            "amount": w_heal,
-            "source": "Celestial Blessing",
-            "kind": "champion_ability",
-            "actor_wide": True,
-        }
+        {"time": cast_time, "amount": w_heal, "source": "Celestial Blessing", "kind": "champion_ability", "actor_wide": True}
         for cast_time in cast_slot_times(ctx.cast_timeline, "W")
     ]
 

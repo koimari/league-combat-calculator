@@ -12,13 +12,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Nami")
-        assert nami.MODULE_CC == {
-            "Q": "airborne",
-            "W": "none",
-            "E": "slow",
-            "R": "knockup",
-            "P": "none",
-        }
+        assert nami.MODULE_CC == {"Q": "airborne", "W": "none", "E": "slow", "R": "knockup", "P": "none"}
         assert "suspending them for 1.5 seconds" in cc_review.slot_text(data, "Q")
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         assert "slow enemies for 1 second" in cc_review.slot_text(data, "E")

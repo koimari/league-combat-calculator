@@ -23,12 +23,7 @@ ROOT = Path(__file__).resolve().parents[1]
 #: A ``reviewed_packet_report`` verdict with nothing to report.
 _CLEAN_PACKETS = {"clean": True, "problems": []}
 
-PATCH_DAY_SCRIPTS = (
-    "build_reviewed_modules.py",
-    "full_entry_audit.py",
-    "patch_regression.py",
-    "patch_update.py",
-)
+PATCH_DAY_SCRIPTS = ("build_reviewed_modules.py", "full_entry_audit.py", "patch_regression.py", "patch_update.py")
 
 
 # ---------------------------------------------------------------------------
@@ -39,11 +34,7 @@ PATCH_DAY_SCRIPTS = (
 def _write_axword(tmp_path: Path) -> Path:
     path = tmp_path / "merakiAbilityKits.ts"
     path.write_text(
-        "export const MERAKI_ABILITY_KITS = {\n"
-        '  "Fixture": {"abilities": []}\n'
-        "}\n"
-        "\n"
-        "export const MERAKI_ABILITY_KIT_IDS = {}\n",
+        "export const MERAKI_ABILITY_KITS = {\n" '  "Fixture": {"abilities": []}\n' "}\n" "\n" "export const MERAKI_ABILITY_KIT_IDS = {}\n",
         encoding="utf-8",
     )
     return path
@@ -61,32 +52,22 @@ def _write_wiki_db(tmp_path: Path, receipts=None, name="wiki.sqlite3") -> Path:
     db = tmp_path / name
     conn = sqlite3.connect(db)
     conn.execute("DROP TABLE IF EXISTS pages")
-    conn.execute(
-        "CREATE TABLE pages ("
-        "title TEXT, revision_id INTEGER, revision_timestamp TEXT, namespace INTEGER)"
-    )
+    conn.execute("CREATE TABLE pages (" "title TEXT, revision_id INTEGER, revision_timestamp TEXT, namespace INTEGER)")
     for title, revision in (receipts or {}).items():
-        conn.execute(
-            "INSERT INTO pages VALUES (?, ?, '2026-01-01T00:00:00Z', 0)",
-            (title, revision),
-        )
+        conn.execute("INSERT INTO pages VALUES (?, ?, '2026-01-01T00:00:00Z', 0)", (title, revision))
     conn.commit()
     conn.close()
     return db
 
 
-def _asset_with_receipts(
-    champions_path: Path, axword_path: Path, revisions: dict
-) -> dict:
+def _asset_with_receipts(champions_path: Path, axword_path: Path, revisions: dict) -> dict:
     """A packet asset that correctly embeds receipts for the given sources."""
     return {
         "schema_version": 1,
         "patch": "26.16",
         "source_receipts": {
             "champions.json": source_receipt(champions_path, kind="tracked wiki cache"),
-            "axword_source": source_receipt(
-                axword_path, kind="Axword Meraki ability kits"
-            ),
+            "axword_source": source_receipt(axword_path, kind="Axword Meraki ability kits"),
         },
         "champions": {
             name: {
@@ -172,12 +153,7 @@ def test_build_missing_axword_source_is_one_actionable_failure(tmp_path):
     db = _write_wiki_db(tmp_path, {"Fixture": 123})
     output = tmp_path / "reviewed-packets.json"
     with pytest.raises(RuntimeError, match=r"axword|LCC_AXWORD_SOURCE"):
-        brm.build(
-            champions,
-            tmp_path / "absent-merakiAbilityKits.ts",
-            output,
-            wiki_db=db,
-        )
+        brm.build(champions, tmp_path / "absent-merakiAbilityKits.ts", output, wiki_db=db)
     assert not output.exists()
 
 
@@ -216,21 +192,11 @@ def test_resolve_patch_without_cdtb_raises_actionable_error():
 
 def test_patch_regression_main_exits_2_when_cdtb_missing(monkeypatch, tmp_path):
     def boom(*_args, **_kwargs):
-        raise RuntimeError(
-            "cdtb not found — install it and set CDTB_BIN, or pin with --patch <version>"
-        )
+        raise RuntimeError("cdtb not found — install it and set CDTB_BIN, or pin with --patch <version>")
 
     monkeypatch.setattr(patch_regression, "resolve_patch", boom)
     rc = patch_regression.main(
-        [
-            "check",
-            "--cache-dir",
-            str(tmp_path),
-            "--data-dir",
-            str(tmp_path),
-            "--out",
-            str(tmp_path / "staleness.json"),
-        ]
+        ["check", "--cache-dir", str(tmp_path), "--data-dir", str(tmp_path), "--out", str(tmp_path / "staleness.json")]
     )
     assert rc == 2
 
@@ -248,11 +214,7 @@ def _receipt_half(asset_path, champions, axword, wiki_db) -> list[str]:
     and say nothing about the receipts under test.
     """
     return patch_update.reviewed_packet_report(
-        asset_path=asset_path,
-        champions_source=champions,
-        axword_source=axword,
-        wiki_db=wiki_db,
-        rebuild=False,
+        asset_path=asset_path, champions_source=champions, axword_source=axword, wiki_db=wiki_db, rebuild=False
     )["receipt_problems"]
 
 
@@ -261,10 +223,7 @@ def _fresh_sources(tmp_path):
     axword = _write_axword(tmp_path)
     db = _write_wiki_db(tmp_path, {"Fixture": 123})
     asset_path = tmp_path / "reviewed-packets.json"
-    asset_path.write_text(
-        json.dumps(_asset_with_receipts(champions, axword, {"Fixture": 123})),
-        encoding="utf-8",
-    )
+    asset_path.write_text(json.dumps(_asset_with_receipts(champions, axword, {"Fixture": 123})), encoding="utf-8")
     return asset_path, champions, axword, db
 
 
@@ -279,9 +238,7 @@ def test_packet_freshness_gate_detects_changed_champion_data(tmp_path):
     asset_path, champions, axword, db = _fresh_sources(tmp_path)
     mutated = tmp_path / "champions-mutated.json"
     payload = json.loads(champions.read_text(encoding="utf-8"))
-    payload["fixture"]["abilities"] = {
-        "Q": [{"name": "Pulse", "effects": []}]
-    }  # the patch moved a number
+    payload["fixture"]["abilities"] = {"Q": [{"name": "Pulse", "effects": []}]}  # the patch moved a number
     mutated.write_text(json.dumps(payload), encoding="utf-8")
 
     problems = _receipt_half(asset_path, mutated, axword, db)
@@ -343,12 +300,7 @@ def test_patch_update_run_aborts_before_capture_on_stale_packet(monkeypatch):
     monkeypatch.setattr(
         patch_update,
         "reviewed_packet_report",
-        lambda **kwargs: {
-            "clean": False,
-            "problems": [
-                "data/champions.json changed since the packet asset was reviewed"
-            ],
-        },
+        lambda **kwargs: {"clean": False, "problems": ["data/champions.json changed since the packet asset was reviewed"]},
     )
 
     def run_gates():
@@ -370,9 +322,7 @@ def test_patch_update_run_aborts_before_capture_on_review_pending(monkeypatch):
     monkeypatch.setattr(patch_update, "refresh_economics", lambda: 0)
     monkeypatch.setattr(patch_update, "print_audit", lambda: True)
     monkeypatch.setattr(patch_update, "rebuild_static_artifacts", lambda patch=None: 0)
-    monkeypatch.setattr(
-        patch_update, "reviewed_packet_report", lambda **kw: _CLEAN_PACKETS
-    )
+    monkeypatch.setattr(patch_update, "reviewed_packet_report", lambda **kw: _CLEAN_PACKETS)
     monkeypatch.setattr(patch_update, "run_full_entry_audit", lambda output=None: 1)
 
     def run_gates():
@@ -386,9 +336,7 @@ def test_patch_update_run_aborts_before_capture_on_review_pending(monkeypatch):
     assert gate_calls == []
 
 
-def test_patch_update_run_aborts_before_audit_on_failed_economics_refresh(
-    monkeypatch,
-):
+def test_patch_update_run_aborts_before_audit_on_failed_economics_refresh(monkeypatch):
     """The economy engine must never price the new patch from the old table:
     a refresh that did not land stops the run before the audit even prints."""
     calls = []
@@ -396,9 +344,7 @@ def test_patch_update_run_aborts_before_audit_on_failed_economics_refresh(
     monkeypatch.setattr(patch_update, "clear_wiki_caches", lambda: None)
     monkeypatch.setattr(patch_update, "run_pull", lambda: "26.16")
     monkeypatch.setattr(patch_update, "refresh_economics", lambda: 1)
-    monkeypatch.setattr(
-        patch_update, "print_audit", lambda: calls.append("audit") or True
-    )
+    monkeypatch.setattr(patch_update, "print_audit", lambda: calls.append("audit") or True)
     monkeypatch.setattr(patch_update, "run_gates", lambda: calls.append("capture") or 0)
 
     assert patch_update.run_full() == 1
@@ -413,20 +359,12 @@ def test_patch_update_run_aborts_before_capture_on_census_frontier(monkeypatch):
     monkeypatch.setattr(patch_update, "refresh_economics", lambda: 0)
     monkeypatch.setattr(patch_update, "print_audit", lambda: True)
     monkeypatch.setattr(patch_update, "rebuild_static_artifacts", lambda patch=None: 0)
-    monkeypatch.setattr(
-        patch_update, "reviewed_packet_report", lambda **kw: _CLEAN_PACKETS
-    )
+    monkeypatch.setattr(patch_update, "reviewed_packet_report", lambda **kw: _CLEAN_PACKETS)
     monkeypatch.setattr(patch_update, "run_full_entry_audit", lambda output=None: 0)
-    monkeypatch.setattr(
-        patch_update, "run_gamefile_refresh", lambda patch, force=False: 0
-    )
-    monkeypatch.setattr(
-        patch_update, "run_staleness_gate", lambda out=None, patch=None: 0
-    )
+    monkeypatch.setattr(patch_update, "run_gamefile_refresh", lambda patch, force=False: 0)
+    monkeypatch.setattr(patch_update, "run_staleness_gate", lambda out=None, patch=None: 0)
     monkeypatch.setattr(patch_update, "run_coverage_census", lambda output=None: 1)
-    monkeypatch.setattr(
-        patch_update, "run_gates", lambda: gate_calls.append("run_gates") or 0
-    )
+    monkeypatch.setattr(patch_update, "run_gates", lambda: gate_calls.append("run_gates") or 0)
 
     assert patch_update.run_full() == 1
     assert gate_calls == []
@@ -437,51 +375,16 @@ def test_patch_update_run_green_path_invokes_all_gates_then_capture(monkeypatch)
 
     monkeypatch.setattr(patch_update, "clear_wiki_caches", lambda: None)
     monkeypatch.setattr(patch_update, "run_pull", lambda: "26.16")
-    monkeypatch.setattr(
-        patch_update, "refresh_economics", lambda: order.append("economics") or 0
-    )
+    monkeypatch.setattr(patch_update, "refresh_economics", lambda: order.append("economics") or 0)
     monkeypatch.setattr(patch_update, "print_audit", lambda: True)
-    monkeypatch.setattr(
-        patch_update,
-        "rebuild_static_artifacts",
-        lambda patch=None: order.append("rebuild") or 0,
-    )
-    monkeypatch.setattr(
-        patch_update,
-        "reviewed_packet_report",
-        lambda **kwargs: order.append("packets") or _CLEAN_PACKETS,
-    )
-    monkeypatch.setattr(
-        patch_update,
-        "run_full_entry_audit",
-        lambda output=None: order.append("audit") or 0,
-    )
-    monkeypatch.setattr(
-        patch_update,
-        "run_gamefile_refresh",
-        lambda patch, force=False: order.append("gamefiles") or 0,
-    )
-    monkeypatch.setattr(
-        patch_update,
-        "run_staleness_gate",
-        lambda out=None, patch=None: order.append("staleness") or 0,
-    )
-    monkeypatch.setattr(
-        patch_update,
-        "run_coverage_census",
-        lambda output=None: order.append("census") or 0,
-    )
+    monkeypatch.setattr(patch_update, "rebuild_static_artifacts", lambda patch=None: order.append("rebuild") or 0)
+    monkeypatch.setattr(patch_update, "reviewed_packet_report", lambda **kwargs: order.append("packets") or _CLEAN_PACKETS)
+    monkeypatch.setattr(patch_update, "run_full_entry_audit", lambda output=None: order.append("audit") or 0)
+    monkeypatch.setattr(patch_update, "run_gamefile_refresh", lambda patch, force=False: order.append("gamefiles") or 0)
+    monkeypatch.setattr(patch_update, "run_staleness_gate", lambda out=None, patch=None: order.append("staleness") or 0)
+    monkeypatch.setattr(patch_update, "run_coverage_census", lambda output=None: order.append("census") or 0)
     monkeypatch.setattr(patch_update, "run_gates", lambda: order.append("capture") or 0)
 
     rc = patch_update.run_full(patch="26.16")
     assert rc == 0
-    assert order == [
-        "economics",
-        "rebuild",
-        "packets",
-        "audit",
-        "gamefiles",
-        "staleness",
-        "census",
-        "capture",
-    ]
+    assert order == ["economics", "rebuild", "packets", "audit", "gamefiles", "staleness", "census", "capture"]

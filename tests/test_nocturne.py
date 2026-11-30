@@ -12,13 +12,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Nocturne")
-        assert nocturne.MODULE_CC == {
-            "Q": "none",
-            "E": "fear",
-            "R": "none",
-            "P": "none",
-            "W": "none",
-        }
+        assert nocturne.MODULE_CC == {"Q": "none", "E": "fear", "R": "none", "P": "none", "W": "none"}
         # Q's only control word is the dusk trail "slowly disappear[ing]",
         # which is the trail expiring rather than a slow applied to anyone.
         q_text = cc_review.slot_text(data, "Q")

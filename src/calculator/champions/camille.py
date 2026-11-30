@@ -1,24 +1,3 @@
-"""Camille: slot map for the archetype engine.
-
-Q (Precision Protocol) is two empowered basic attacks per cycle under one cached
-entry typed OTHER_DAMAGE.  Q1 rides the next auto; Q2 is always the delayed
-recast, a doubled bonus plus 36% + 4% per level, 100% from level 16, of the
-WHOLE attack, base swing and spellblade proc included, converted to true damage.
-Neither Q attack can crit, so both author their own non-crit forced swing
-through ``empowers_next_auto`` rather than the engine's expected-crit swing.
-W (Tactical Sweep) adds the outer-cone sweet spot as a percent of the target's
-maximum health; its "% per 100 bonus AD" unit would otherwise read as flat
-damage, and its ``effects[2]`` holds monster-only values.
-E (Hookshot) splits across two cached entries: the damage and the 40 to 60%
-attack-speed steroid on E[1], the cooldown on E[0].  The steroid is modeled as
-active for the whole fight.
-R (The Hextech Ultimatum) deals nothing upfront.  Each basic attack on the
-trapped target deals 4/6/8% of its CURRENT health as bonus magic, emitted as an
-``on_hit`` with a ``proc_window``, so it shows zero when no autos land.
-P (Adaptive Defenses) has no cast, so it is absent from the slot map; W's
-``with_self_shield`` hangs the sourced shield on W's damage event.
-"""
-
 from typing import Any
 
 from .. import healing_helpers as _healing
@@ -28,48 +7,29 @@ from ..damage_event_row import event_damage as _row_damage
 from .contract_vocabulary import coverage
 from .engine import BUFF, SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import bool_option
 from .module_helpers import ranked_slot
 from .ranked_slots import ranked_at
 from .shared_mechanics import with_self_shield
 from .slot_control import with_control
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
-from .source_receipts import load_champion_sources
 
 
-def _true_split_parts(
-    amount: float,
-    true_ratio: float,
-    basic_damage: bool = False,
-) -> tuple[DamagePart, ...]:
-    """Split *amount* into a true part and a physical remainder.
-
-    Q attacks cannot crit, so every part stays at the default
-    ``crit_effectiveness=0``. Zero-sized portions are dropped.
-    """
+def _true_split_parts(amount: float, true_ratio: float, basic_damage: bool = False) -> tuple[DamagePart, ...]:
     parts = []
     if true_ratio > 0:
         parts.append(DamagePart("true", amount * true_ratio, basic_damage=basic_damage))
     if true_ratio < 1:
-        parts.append(
-            DamagePart(
-                "physical", amount * (1.0 - true_ratio), basic_damage=basic_damage
-            )
-        )
+        parts.append(DamagePart("physical", amount * (1.0 - true_ratio), basic_damage=basic_damage))
     return tuple(parts)
 
 
 def _q_true_ratio(ability: dict[str, Any], level: int) -> float:
-    """Q2's true-damage conversion (0..1); the 16-entry table caps at level 16."""
     return min(extract_value(ability, "Bonus True Damage", level), 100.0) / 100.0
 
 
 @ranked_slot
-def _precision_protocol(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q1: next basic attack deals +20-40% total AD physical, no crit."""
+def _precision_protocol(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     bonus = extract_named(ability, "Bonus Physical Damage", rank, ctx.stats, ctx.target)
     total_ad = ctx.stat("attack_damage")
     return {
@@ -79,26 +39,14 @@ def _precision_protocol(
         "damage_type": "physical",
         "total_raw": bonus,
         "parts": (DamagePart("physical", bonus),),
-        # One empowered swing's worth of bonus damage, landing with that
-        # swing: the certified boundary MODULE_CC's answer rides.
         "event_order_certified": "single_hit",
-        # Rides the auto stream when one exists; with no autos the fight
-        # engine appends these module-authored swing parts instead of
-        # its default expected-crit swing (Q attacks cannot crit).
-        "empowers_next_auto": {
-            "swing_parts": (DamagePart("physical", total_ad, basic_damage=True),)
-        },
+        "empowers_next_auto": {"swing_parts": (DamagePart("physical", total_ad, basic_damage=True),)},
     }
 
 
 @ranked_at("Q")
-def _precision_protocol_recast(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q2 (always delayed): doubled bonus, whole attack true-converted."""
-    bonus = extract_named(
-        ability, "Increased Mixed Damage", rank, ctx.stats, ctx.target
-    )
+def _precision_protocol_recast(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    bonus = extract_named(ability, "Increased Mixed Damage", rank, ctx.stats, ctx.target)
     ratio = _q_true_ratio(ability, ctx.level)
     total_ad = ctx.stat("attack_damage")
     return {
@@ -108,49 +56,25 @@ def _precision_protocol_recast(
         "damage_type": "true" if ratio >= 1.0 else "mixed",
         "total_raw": bonus,
         "parts": _true_split_parts(bonus, ratio),
-        # One empowered swing, whose bonus below level 16 is split into a
-        # true and a physical half: one landing in two damage types, which
-        # is what the shared-instant certification states.
         "event_order_certified": "single_hit",
-        "empowers_next_auto": {
-            "swing_parts": _true_split_parts(total_ad, ratio, basic_damage=True)
-        },
+        "empowers_next_auto": {"swing_parts": _true_split_parts(total_ad, ratio, basic_damage=True)},
         "recast_of": "Q",
-        # The spellblade proc Q2 consumes is part of the attack and
-        # converts with it (game-verified); other on-hit effects keep
-        # their own damage types.
         "spellblade_true_ratio": ratio,
     }
 
 
 @ranked_slot
-def _tactical_sweep(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: inner cone physical + optional outer-cone % max HP sweet spot."""
+def _tactical_sweep(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     total = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     if ctx.option("w_outer_cone"):
-        # Modifier 0: base % of target max health; modifier 1: extra %
-        # per 100 bonus AD (of max health too — not a flat scaling).
         percent = extract_value(ability, "Outer Cone Additional Damage", rank, 0)
-        percent += (
-            extract_value(ability, "Outer Cone Additional Damage", rank, 1)
-            * ctx.stat("bonus_attack_damage")
-            / 100.0
-        )
+        percent += extract_value(ability, "Outer Cone Additional Damage", rank, 1) * ctx.stat("bonus_attack_damage") / 100.0
         total += percent / 100.0 * ctx.target_stat("target_max_health")
 
-    return damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "physical",
-    )
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
 
 
 def _hookshot(ctx: SlotCtx) -> dict[str, Any] | None:
-    """E: Wall Dive damage + always-on bonus-AS steroid (cooldown on E[0])."""
     ranked = ctx.ranked_sub("E")
     if ranked is None:
         return None
@@ -158,14 +82,7 @@ def _hookshot(ctx: SlotCtx) -> dict[str, Any] | None:
 
     damage = extract_named(wall_dive, "Physical Damage", rank, ctx.stats, ctx.target)
     entry = damage_entry(
-        ability_name(hookshot),
-        rank,
-        extract_cooldown(hookshot, rank),
-        damage,
-        "physical",
-        # Wall Dive damages "enemies near the landing location" once, on
-        # arrival; the cached text gives the dash no duration to author.
-        event_order_certified="single_hit",
+        ability_name(hookshot), rank, extract_cooldown(hookshot, rank), damage, "physical", event_order_certified="single_hit"
     )
     bonus_as = extract_value(wall_dive, "Bonus Attack Speed", rank)
     if bonus_as > 0:
@@ -177,10 +94,7 @@ _hookshot.phase = BUFF
 
 
 @ranked_slot
-def _hextech_ultimatum(
-    _ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: zero upfront damage; current-health magic rider on zone autos."""
+def _hextech_ultimatum(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     percent = extract_value(ability, "Bonus Magic Damage", rank)
     window = extract_value(ability, "Zone Duration", rank)
     name = ability_name(ability)
@@ -196,68 +110,22 @@ def _hextech_ultimatum(
             f"the trapped target deals {percent:g}% of current health as "
             f"bonus magic damage for {window:g}s"
         ),
-        "on_hit": {
-            "name": f"{name} (rider)",
-            "damage_type": "magic",
-            "current_health_percent": percent,
-            "proc_window": window,
-        },
+        "on_hit": {"name": f"{name} (rider)", "damage_type": "magic", "current_health_percent": percent, "proc_window": window},
     }
 
 
-OPTIONS: list[dict[str, Any]] = [
-    bool_option(
-        "w_outer_cone",
-        True,
-        label="W Outer cone (sweet spot)",
-        rotation={"role": "irrelevant", "slot": "W"},
-    ),
-]
-
-# Adaptive Defenses' shield ratio and duration are binary CamillePassive
-# values: ShieldAmount is max health times a level-breakpoint ratio (10%,
-# +5% at levels 7, 13 and 19), and ShieldDuration is a DataValue.  The
-# cached prose states the 10% / 15% / 20% bands and the 2 seconds; the
-# physical-or-magic adaptation is prose-only.
 _CAMILLE_P_SPELL = spell_object("Camille", "CamillePassive")
 ADAPTIVE_DEFENSES_DURATION_SECONDS = data_value(_CAMILLE_P_SPELL, "ShieldDuration")
 
 
 def adaptive_defenses_ratio(level: int) -> float:
-    """Adaptive Defenses' share of maximum health at champion *level*."""
     return calculation_breakpoint_value(_CAMILLE_P_SPELL, "ShieldAmount", level)
 
-
-ASSUMPTIONS = [
-    "Q2 is always the delayed recast: doubled bonus damage, true conversion 36% + 4% "
-    "per level, 100% at 16.",
-    "Neither Q attack can crit; with autos the consumed auto is modeled inside the "
-    "regular auto stream.",
-    "Spellblade procs on both Q casts, and Q2's proc converts to true damage with the "
-    "attack (game verified).",
-    "Other on-hit effects keep their own damage types.",
-    "W models the outer-cone sweet spot by default; W's self-heal and "
-    "slow are not modeled",
-    "E's 40 to 60% attack speed holds for the whole fight, where the game gives 5s "
-    "per cast.",
-    "E's sourced 0.75s stun counts as action downtime.",
-    "P (Adaptive Defenses) is granted pre-fight: 10-25% of maximum health by level "
-    "for 2s riding the first W cast.",
-    "P's next-auto trigger and its physical or magic split are documented boundaries; "
-    "the W shield absorbs both.",
-    "R deals damage only through basic attacks on the trapped target, so its row is 0 "
-    "with autos disabled.",
-    "Rider procs cap at the zone duration and use decaying current health from "
-    "maximum.",
-]
 
 SLOTS = {
     "E": _hookshot,
     "Q": _precision_protocol,
     "Q2": _precision_protocol_recast,
-    # Adaptive Defenses triggers on Camille's next auto against a champion
-    # and has no cast, so its shield rides the first W damage event; the
-    # ledger's payload absorbs both damage types the passive adapts between.
     "W": with_self_shield(
         _tactical_sweep,
         shield=lambda ctx: adaptive_defenses_ratio(ctx.level) * ctx.stat("health"),
@@ -273,52 +141,20 @@ SLOTS = {
     "R": _hextech_ultimatum,
 }
 
-SLOTS["E"] = with_control(
-    SLOTS["E"],
-    # Two immobilizes land together and only one of them is given a number:
-    # the un-narrowed kind states both, and the 0.75-second "Stun Duration"
-    # row is the sourced interval Camille's target cannot act for.
-    duration_attr="Stun Duration",
-    source=("E", 1),
-    effect_index=1,
-)
-# Cached kit review.  Q and Q2 are empowered basic attacks that only add
-# damage and self movement speed.  W's modeled hit is the outer-cone half,
-# whose enemies "are slowed by 80% decaying over 2 seconds".  E's Wall Dive
-# stops on the champion it hits, "knocking back all nearby enemy champions
-# ... as well as stunning them for 0.75 seconds" — two immobilizes at once,
-# which is what the un-narrowed kind states.  R deals its damage through
-# basic attacks inside the zone and has no ability damage row of its own.
-# Q2 is control-free by the same text: it "mimics the first cast's
-# effects", adding doubled bonus damage and a true conversion.
-MODULE_CC = {
-    "Q": "none",
-    "Q2": "none",
-    "W": "slow",
-    "E": "immobilize",
-    "R": "knockback",
-}
+SLOTS["E"] = with_control(SLOTS["E"], duration_attr="Stun Duration", source=("E", 1), effect_index=1)
+MODULE_CC = {"Q": "none", "Q2": "none", "W": "slow", "E": "immobilize", "R": "knockback"}
 
 parse_abilities = build_parser(SLOTS, "Camille", cc_kinds=MODULE_CC)
 
-
-SOURCES = load_champion_sources("Camille")
-
-# P emits no cast row, so the derivation would call it out_of_scope; the
-# shield W carries is what the engine prices (466.6 for 2s at level 18
-# with no items, 20% of max health).
 MODULE_COVERAGE = coverage()
 COVERAGE_CHANNELS = {"P": ("self_shield_events",)}
 
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Camille self-healing events from its authored packet."""
     healing = []
     w_ability = _healing.ability_json(ctx.champion_data, "W")
     w_rank = _healing.parsed_rank(ctx.ability_damages, "W")
-    base_raw = extract_named(
-        w_ability, "Physical Damage", w_rank, ctx.champion_stats, {}
-    )
+    base_raw = extract_named(w_ability, "Physical Damage", w_rank, ctx.champion_stats, {})
     for payment in ctx.payments(_healing.HealAnchor.CAST, "W"):
         event = payment.event
         raw = _healing.ledger_pre_mitigation_damage(event)

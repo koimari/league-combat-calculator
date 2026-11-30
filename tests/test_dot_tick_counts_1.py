@@ -36,21 +36,9 @@ import pytest
 from src import app as app_module
 from src.calculator.healing_helpers import modifier_at_rank
 
-_DATA = json.loads(
-    Path(__file__)
-    .resolve()
-    .parents[1]
-    .joinpath("data", "champions.json")
-    .read_text(encoding="utf-8")
-)
+_DATA = json.loads(Path(__file__).resolve().parents[1].joinpath("data", "champions.json").read_text(encoding="utf-8"))
 
-_ENEMY = {
-    "champion": "Ahri",
-    "level": 18,
-    "items": [],
-    "role": "mid",
-    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-}
+_ENEMY = {"champion": "Ahri", "level": 18, "items": [], "role": "mid", "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}
 _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 
@@ -81,13 +69,7 @@ def _fight(
     return response.get_json()["combat"]
 
 
-def _value(
-    champion: str,
-    slot: str,
-    attribute: str,
-    rank: int,
-    modifier_index: int = 0,
-) -> float:
+def _value(champion: str, slot: str, attribute: str, rank: int, modifier_index: int = 0) -> float:
     """Read one modifier's raw value at rank from data/champions.json."""
     ability = _DATA[champion]["abilities"][slot][0]
     for effect in ability.get("effects", []):
@@ -103,9 +85,7 @@ def _tick_events(combat: dict, slot: str, per_tick: float) -> list[dict]:
     return [
         event
         for event in combat.get("events", [])
-        if event.get("attacker") == "main"
-        and event.get("source") == slot
-        and abs(float(event.get("raw_damage", 0.0)) - per_tick) < 0.06
+        if event.get("attacker") == "main" and event.get("source") == slot and abs(float(event.get("raw_damage", 0.0)) - per_tick) < 0.06
     ]
 
 
@@ -142,25 +122,19 @@ def test_aurelion_sol_breath_of_light_beam_is_twenty_six_ticks():
     combat = _fight("AurelionSol")
     per_second = _value("AurelionSol", "Q", "Magic Damage per Second", 5)
     per_tick = _value("AurelionSol", "Q", "Magic Damage per Tick", 5)
-    channel_seconds = _value(
-        "AurelionSol", "Q", "Total Maximum Magic Damage", 4
-    ) / _value("AurelionSol", "Q", "Magic Damage per Second", 4)
+    channel_seconds = _value("AurelionSol", "Q", "Total Maximum Magic Damage", 4) / _value("AurelionSol", "Q", "Magic Damage per Second", 4)
     assert channel_seconds == pytest.approx(3.25)
     ticks = round(channel_seconds / (per_tick / per_second))
     assert ticks == 26
     assert per_second * channel_seconds == pytest.approx(per_tick * ticks)
     events = _tick_events(combat, "Q", per_tick)
     assert len(events) == ticks
-    assert sum(e["raw_damage"] for e in events) == pytest.approx(
-        per_second * channel_seconds, abs=1.0
-    )
+    assert sum(e["raw_damage"] for e in events) == pytest.approx(per_second * channel_seconds, abs=1.0)
     # The three per-second bursts are separate sourced events.
     bursts = [
         event
         for event in combat.get("events", [])
-        if event.get("attacker") == "main"
-        and event.get("source") == "Q"
-        and abs(float(event.get("raw_damage", 0.0)) - 100.0) < 0.06
+        if event.get("attacker") == "main" and event.get("source") == "Q" and abs(float(event.get("raw_damage", 0.0)) - 100.0) < 0.06
     ]
     assert len(bursts) == 3
 
@@ -251,16 +225,12 @@ def test_dr_mundo_heart_zapper_prices_the_game_file_twelve_ticks():
     assert stale_total == pytest.approx(per_tick * 16)
     events = _tick_events(combat, "W", per_tick)
     assert len(events) == ticks
-    assert sum(e["raw_damage"] for e in events) == pytest.approx(
-        per_tick * ticks, abs=1.0
-    )
+    assert sum(e["raw_damage"] for e in events) == pytest.approx(per_tick * ticks, abs=1.0)
     # The automatic detonation is one separate sourced event.
     detonations = [
         event
         for event in combat.get("events", [])
-        if event.get("attacker") == "main"
-        and event.get("source") == "W"
-        and abs(float(event.get("raw_damage", 0.0)) - 80.0) < 0.06
+        if event.get("attacker") == "main" and event.get("source") == "W" and abs(float(event.get("raw_damage", 0.0)) - 80.0) < 0.06
     ]
     assert len(detonations) == 1
 
@@ -356,9 +326,7 @@ def test_hwei_spiraling_despair_prices_all_twelve_ticks():
     explosions = [
         event
         for event in combat.get("events", [])
-        if event.get("attacker") == "main"
-        and event.get("source") == "R"
-        and abs(float(event.get("raw_damage", 0.0)) - 450.0) < 0.06
+        if event.get("attacker") == "main" and event.get("source") == "R" and abs(float(event.get("raw_damage", 0.0)) - 450.0) < 0.06
     ]
     assert len(explosions) == 1
 
@@ -374,11 +342,7 @@ def test_janna_monsoon_heals_in_twelve_sourced_ticks():
     total = _value("Janna", "R", "Total Heal", 3)
     ticks = 12
     assert total == pytest.approx(per_tick * ticks)
-    heals = [
-        event
-        for event in combat.get("healing_events", [])
-        if event.get("attacker") == "main" and event.get("source") == "Monsoon"
-    ]
+    heals = [event for event in combat.get("healing_events", []) if event.get("attacker") == "main" and event.get("source") == "Monsoon"]
     assert len(heals) == ticks
     assert sum(e["raw_amount"] for e in heals) == pytest.approx(total, abs=1.0)
     assert all(e["raw_amount"] == pytest.approx(per_tick, abs=0.06) for e in heals)

@@ -12,13 +12,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Ryze")
-        assert ryze.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert ryze.MODULE_CC == {"Q": "none", "W": "slow", "E": "none", "R": "none", "P": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
         # W's Flux bonus roots instead of slowing, but that empowerment has

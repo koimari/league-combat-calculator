@@ -46,12 +46,7 @@ def fight_result(**overrides: Any) -> dict[str, Any]:
         "resource_spent": 0.0,
         "resource_remaining": 0.0,
         "resource_ledger": {},
-        "timeline_coverage": {
-            "complete": True,
-            "certification": "event_order_certified",
-            "exact_sources": [],
-            "coarse_sources": [],
-        },
+        "timeline_coverage": {"complete": True, "certification": "event_order_certified", "exact_sources": [], "coarse_sources": []},
         "auto_attack_policy": {},
         "auto_attack_schedule": {},
         "damage_events": [],

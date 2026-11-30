@@ -89,12 +89,7 @@ class TestActualizerFightDamage:
 
         return get_item_by_name("Actualizer")
 
-    def test_ahri_q_with_actualizer_active(
-        self,
-        ahri_data: dict,
-        actualizer: dict,
-        parse_at,
-    ) -> None:
+    def test_ahri_q_with_actualizer_active(self, ahri_data: dict, actualizer: dict, parse_at) -> None:
         """Ahri level 18, only Actualizer, Q vs 1000 HP / 100 MR / 100 Armor.
 
         JSON (16.13.1): Q rank 5 per pass = 135 + 0.5 * 90 AP = 180.
@@ -103,12 +98,7 @@ class TestActualizerFightDamage:
         270 * 1.165 = 314.55 total Q damage.
         """
         items = [actualizer]
-        stats, abilities = parse_at(
-            ahri_data,
-            18,
-            items=items,
-            ability_ranks={"Q": 5},
-        )
+        stats, abilities = parse_at(ahri_data, 18, items=items, ability_ranks={"Q": 5})
         fight = calculate_fight_damage(
             stats,
             abilities,
@@ -133,13 +123,7 @@ class TestCharmIsTheKitsOneReviewedControl:
     def test_the_charm_is_declared_once_in_module_cc(self) -> None:
         from src.calculator.champions import ahri
 
-        assert ahri.MODULE_CC == {
-            "E": "immobilize",
-            "Q": "none",
-            "P": "none",
-            "W": "none",
-            "R": "none",
-        }
+        assert ahri.MODULE_CC == {"E": "immobilize", "Q": "none", "P": "none", "W": "none", "R": "none"}
 
     def test_the_declaration_lands_on_the_part(self, ahri_data, parse_at) -> None:
         _, abilities = parse_at(ahri_data, 18, ap=100)
@@ -147,27 +131,21 @@ class TestCharmIsTheKitsOneReviewedControl:
         assert part.cc_kind == "immobilize"
         assert abilities["E"]["event_order_certified"] == "single_hit"
 
-    def test_the_orb_is_one_landing_and_the_rest_is_a_schedule(
-        self, ahri_data, parse_at
-    ) -> None:
+    def test_the_orb_is_one_landing_and_the_rest_is_a_schedule(self, ahri_data, parse_at) -> None:
         """Q is the mixed magic+true pair — one landing per enemy, so it
         certifies.  W is two flame tiers and R three dashes: repeated parts
         with no sourced cadence, which certification refuses.  The
         declaration is total either way, so every part carries its kind."""
         _, abilities = parse_at(ahri_data, 18, ap=100)
-        unreviewed = {
-            slot
-            for slot, entry in abilities.items()
-            if any(part.cc_kind is None for part in entry.get("parts", ()))
-        }
+        unreviewed = {slot for slot, entry in abilities.items() if any(part.cc_kind is None for part in entry.get("parts", ()))}
         assert unreviewed == set()
         assert abilities["Q"]["event_order_certified"] == "single_hit"
         assert abilities["W"].get("event_order_certified") is None
         assert abilities["R"].get("event_order_certified") is None
-        assert [
-            (part.damage_type, part.cc_kind, part.time_offset)
-            for part in abilities["Q"]["parts"]
-        ] == [("magic", "none", 0.0), ("true", "none", 0.0)]
+        assert [(part.damage_type, part.cc_kind, part.time_offset) for part in abilities["Q"]["parts"]] == [
+            ("magic", "none", 0.0),
+            ("true", "none", 0.0),
+        ]
 
     def test_a_timed_fimbulwinter_fight_certifies(self) -> None:
         """Every ability row names a reviewed kind, so the control-armed
@@ -185,13 +163,7 @@ class TestReviewedCrowdControl:
     """
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert ahri.MODULE_CC == {
-            "E": "immobilize",
-            "Q": "none",
-            "P": "none",
-            "W": "none",
-            "R": "none",
-        }
+        assert ahri.MODULE_CC == {"E": "immobilize", "Q": "none", "P": "none", "W": "none", "R": "none"}
 
     def test_the_declared_kind_is_the_one_the_cached_kit_gives(self):
         """Charm knocks down, charms and slows one target, so the reviewed

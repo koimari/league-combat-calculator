@@ -22,22 +22,12 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions.slot_extract import (
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
+from src.calculator.champions.slot_extract import extract_named, find_named_leveling, sum_modifiers
 
 _ENEMY_NAMES = ["Ahri", "Annie", "Orianna"]
 _ENEMY_RANKS = {"Q": 5, "W": 5, "E": 0, "R": 3}
 
-_DATA = json.loads(
-    Path(__file__)
-    .resolve()
-    .parents[1]
-    .joinpath("data", "champions.json")
-    .read_text(encoding="utf-8")
-)
+_DATA = json.loads(Path(__file__).resolve().parents[1].joinpath("data", "champions.json").read_text(encoding="utf-8"))
 
 
 def _fight(
@@ -65,15 +55,7 @@ def _fight(
         "fight_duration": 10,
         "include_auto_attacks": True,
         "champion_options": champion_options or {},
-        "enemies": [
-            {
-                "champion": _ENEMY_NAMES[0],
-                "level": 18,
-                "items": [],
-                "role": "mid",
-                "ability_ranks": _ENEMY_RANKS,
-            }
-        ],
+        "enemies": [{"champion": _ENEMY_NAMES[0], "level": 18, "items": [], "role": "mid", "ability_ranks": _ENEMY_RANKS}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200
@@ -81,19 +63,11 @@ def _fight(
 
 
 def _main_heals(data: dict, source: str) -> list[dict]:
-    return [
-        event
-        for event in data["combat"]["healing_events"]
-        if event.get("attacker") == "main" and event.get("source") == source
-    ]
+    return [event for event in data["combat"]["healing_events"] if event.get("attacker") == "main" and event.get("source") == source]
 
 
 def _main_events(data: dict) -> dict[str, dict]:
-    return {
-        event["event_id"]: event
-        for event in data["combat"]["events"]
-        if event.get("attacker") == "main"
-    }
+    return {event["event_id"]: event for event in data["combat"]["events"] if event.get("attacker") == "main"}
 
 
 def test_aphelios_severum_heals_sourced_percent_of_post_mitigation_damage():
@@ -101,33 +75,15 @@ def test_aphelios_severum_heals_sourced_percent_of_post_mitigation_damage():
     # Severum's attacks heal a per-level percent of the POST-mitigation
     # damage dealt (data P[2]: "2% : 7.1% (based on level) ... increased to
     # 5% : 17.75% (based on level) for attacks from abilities").
-    data = _fight(
-        "Aphelios",
-        role="mid",
-        champion_options={"aphelios_main_weapon": "severum"},
-    )
+    data = _fight("Aphelios", role="mid", champion_options={"aphelios_main_weapon": "severum"})
     heals = _main_heals(data, "Severum")
     assert heals, "Severum heal missing"
     events = _main_events(data)
 
-    severum = next(
-        entry
-        for entry in _DATA["Aphelios"]["abilities"]["P"]
-        if entry.get("name") == "Severum"
-    )
+    severum = next(entry for entry in _DATA["Aphelios"]["abilities"]["P"] if entry.get("name") == "Severum")
     level = 18
-    basic_ratio = (
-        sum_modifiers(
-            find_named_leveling(severum, "Per-Level Scaling", 0), level, {}, {}
-        )
-        / 100.0
-    )
-    ability_ratio = (
-        sum_modifiers(
-            find_named_leveling(severum, "Per-Level Scaling", 1), level, {}, {}
-        )
-        / 100.0
-    )
+    basic_ratio = sum_modifiers(find_named_leveling(severum, "Per-Level Scaling", 0), level, {}, {}) / 100.0
+    ability_ratio = sum_modifiers(find_named_leveling(severum, "Per-Level Scaling", 1), level, {}, {}) / 100.0
     assert basic_ratio == pytest.approx(0.071)
     assert ability_ratio == pytest.approx(0.1775)
     # Every heal the walk applied is its own attack's share.  A heal whose
@@ -146,11 +102,7 @@ def test_aphelios_severum_heals_sourced_percent_of_post_mitigation_damage():
             assert float(heal["applied_amount"]) == 0.0
             assert events[heal["trigger_event_id"]]["skipped_reason"]
     # The heal is weapon-gated: a non-Severum main weapon heals nothing.
-    calibrum = _fight(
-        "Aphelios",
-        role="mid",
-        champion_options={"aphelios_main_weapon": "calibrum"},
-    )
+    calibrum = _fight("Aphelios", role="mid", champion_options={"aphelios_main_weapon": "calibrum"})
     assert not _main_heals(calibrum, "Severum")
 
 
@@ -188,9 +140,7 @@ def test_camille_tactical_sweep_heals_outer_cone_additional_damage():
     for heal in heals:
         event = events[heal["trigger_event_id"]]
         assert event["source"] == "W"
-        expected = (
-            (event["raw_damage"] - base_raw) * event["damage"] / event["raw_damage"]
-        )
+        expected = (event["raw_damage"] - base_raw) * event["damage"] / event["raw_damage"]
         assert heal["amount"] == pytest.approx(expected, abs=0.11)
 
 
@@ -226,10 +176,7 @@ def test_swain_demonic_ascension_heals_flat_per_tick():
     heals = _main_heals(data, "Demonic Ascension")
     assert heals, "Demonic Ascension heal missing"
     r_ability = _DATA["Swain"]["abilities"]["R"][0]
-    stats = {
-        "ability_power": data["champion_stats"]["ability_power"],
-        "bonus_health": data["champion_stats"].get("bonus_health", 0.0),
-    }
+    stats = {"ability_power": data["champion_stats"]["ability_power"], "bonus_health": data["champion_stats"].get("bonus_health", 0.0)}
     heal_leveling = find_named_leveling(r_ability, "Heal per Tick")
 
     def swain_bonus_health(unit: str, value: float) -> float | None:
@@ -237,9 +184,7 @@ def test_swain_demonic_ascension_heals_flat_per_tick():
             return value / 100.0 * stats.get("bonus_health", 0.0)
         return None
 
-    expected = sum_modifiers(
-        heal_leveling, 3, stats, {}, modifier_override=swain_bonus_health
-    )
+    expected = sum_modifiers(heal_leveling, 3, stats, {}, modifier_override=swain_bonus_health)
     assert expected > 22.5, "AP ratio must raise the rank-3 heal"
     for heal in heals:
         assert heal["amount"] == pytest.approx(expected, abs=0.11)
@@ -276,9 +221,7 @@ def test_xin_zhao_wind_becomes_lightning_heals_third_of_lifesteal():
     for heal in heals:
         event = events[heal["trigger_event_id"]]
         assert event["source"] == "W"
-        assert heal["amount"] == pytest.approx(
-            0.333 * event["damage"] * lifesteal / 100.0, abs=0.11
-        )
+        assert heal["amount"] == pytest.approx(0.333 * event["damage"] * lifesteal / 100.0, abs=0.11)
     # Without a lifesteal source the W heal is zero and must not emit.
     plain = _fight("XinZhao")
     assert not _main_heals(plain, "Wind Becomes Lightning")
@@ -292,8 +235,4 @@ def test_belveth_void_coral_heal_is_out_of_scope():
     # (The Ahri enemy's Essence Theft passive heal is a separate E9-2
     # receipt and is filtered out here.)
     data = _fight("Belveth")
-    assert not [
-        event
-        for event in data["combat"]["healing_events"]
-        if event.get("attacker") == "main"
-    ]
+    assert not [event for event in data["combat"]["healing_events"] if event.get("attacker") == "main"]

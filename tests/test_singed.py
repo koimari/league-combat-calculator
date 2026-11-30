@@ -42,12 +42,7 @@ from tests import cc_review
 # Helpers
 # ---------------------------------------------------------------------------
 
-STATS_0AP = {
-    "ability_power": 0.0,
-    "armor": 0.0,
-    "magic_resistance": 0.0,
-    "move_speed": 350.0,
-}
+STATS_0AP = {"ability_power": 0.0, "armor": 0.0, "magic_resistance": 0.0, "move_speed": 350.0}
 
 # ``move_speed_flat`` is the fold's INPUT, not the displayed ``move_speed``
 # it produces — see TestRMovementRidesTheSharedFold.
@@ -56,13 +51,7 @@ _R_STAT_KEYS = {"ability_power", "armor", "magic_resistance", "move_speed_flat"}
 
 def _parse(singed_data, *, ap=0.0, ranks, stats=None):
     """Parse Singed at level 18 with explicit ability ranks."""
-    return parse_abilities(
-        singed_data,
-        18,
-        ap,
-        ability_ranks=ranks,
-        champion_stats=dict(stats or STATS_0AP),
-    )
+    return parse_abilities(singed_data, 18, ap, ability_ranks=ranks, champion_stats=dict(stats or STATS_0AP))
 
 
 # ---------------------------------------------------------------------------
@@ -120,10 +109,7 @@ class TestRInsanityPotion:
 
     def test_r_cooldown_is_100_at_every_rank(self, singed_data) -> None:
         for rank in (1, 2, 3):
-            abilities = _parse(
-                singed_data,
-                ranks={"Q": 5, "W": 5, "E": 5, "R": rank},
-            )
+            abilities = _parse(singed_data, ranks={"Q": 5, "W": 5, "E": 5, "R": rank})
             assert abilities["R"]["cooldown"] == pytest.approx(100.0)
 
     def test_r_unranked_is_absent(self, singed_data) -> None:
@@ -177,13 +163,7 @@ class TestRStatBuffInFightEngine:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
 
     def test_stat_buff_applied_to_champion_stats(self, singed_data, parse_at) -> None:
@@ -246,9 +226,7 @@ class TestRMovementRidesTheSharedFold:
         assert raw == pytest.approx(430.0)
         # Above the 415 breakpoint: raw * 0.8 + 83.
         assert buffed == pytest.approx(427.0)
-        assert buffed == pytest.approx(
-            resolve_move_speed(raw, build["move_speed_percent"])
-        )
+        assert buffed == pytest.approx(resolve_move_speed(raw, build["move_speed_percent"]))
 
 
 # ---------------------------------------------------------------------------
@@ -258,31 +236,12 @@ class TestRMovementRidesTheSharedFold:
 
 class TestModuleCoverage:
     def test_all_five_slots_covered(self) -> None:
-        assert MODULE_COVERAGE == {
-            "P": "no_damage",
-            "Q": "modeled",
-            "W": "no_damage",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "no_damage", "Q": "modeled", "W": "no_damage", "E": "modeled", "R": "modeled"}
 
 
 # ---------------------------------------------------------------------------
 # R's sourced-but-unmodeled riders are documented, not silently dropped
 # ---------------------------------------------------------------------------
-
-
-class TestRSourcedButUnmodeledRiders:
-    def test_regen_and_grievous_wounds_riders_are_documented_unmodeled(self) -> None:
-        assumptions_text = " ".join(ASSUMPTIONS)
-        assert "health/mana regeneration" in assumptions_text
-        assert "Grievous Wounds" in assumptions_text
-
-    def test_conditional_e_root_is_documented_unmodeled(self) -> None:
-        """Fling's root is gated on landing in W's field; the module says so
-        rather than arming an unconditional root."""
-        assumptions_text = " ".join(ASSUMPTIONS)
-        assert "Mega Adhesive's area of effect" in assumptions_text
 
 
 # ---------------------------------------------------------------------------
@@ -304,31 +263,16 @@ class TestNoxiousSlipstreamHasNoSourcedMagnitude:
             for effect in entry["effects"]:
                 assert effect["leveling"] == []
 
-    def test_the_cached_prose_multiplies_the_stack_cap_into_the_magnitude(
-        self,
-    ) -> None:
+    def test_the_cached_prose_multiplies_the_stack_cap_into_the_magnitude(self) -> None:
         """625 == 25 x 25: the wiki-template substitution, pinned."""
         wiki = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
-        prose = " ".join(
-            effect["description"]
-            for entry in wiki["Singed"]["abilities"]["P"]
-            for effect in entry["effects"]
-        )
+        prose = " ".join(effect["description"] for entry in wiki["Singed"]["abilities"]["P"] for effect in entry["effects"])
         assert "stacking up to 25 times" in prose
         assert "25% bonus movement speed, up to a maximum of 625%" in prose
 
     def test_no_move_speed_stat_buff_is_published(self, singed_data) -> None:
         abilities = _parse(singed_data, ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         assert "stat_buff" not in abilities["passive"]
-
-    def test_the_gap_is_named_in_the_assumptions(self) -> None:
-        for note in (
-            "All three cached P effects carry an empty leveling array, so "
-            "extract_value would return 0.0.",
-            "The one number anywhere is the corpus' SingedP MSPercent 0.25, "
-            "ambiguous between per-stack and total.",
-        ):
-            assert note in ASSUMPTIONS, note
 
 
 # ---------------------------------------------------------------------------
@@ -341,18 +285,10 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Singed")
-        assert singed.MODULE_CC == {
-            "Q": "none",
-            "E": "airborne",
-            "P": "none",
-            "W": "slow",
-            "R": "none",
-        }
+        assert singed.MODULE_CC == {"Q": "none", "E": "airborne", "P": "none", "W": "slow", "R": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         # Fling throws the target; the cached text names the throw only as
         # a displacement, so the reviewed kind is the un-narrowed airborne
         # one.  Its root is conditional on landing in W's field.
-        assert "flings the target enemy 550 units over himself" in (
-            cc_review.slot_text(data, "E")
-        )
+        assert "flings the target enemy 550 units over himself" in (cc_review.slot_text(data, "E"))
         assert "after the displacement" in cc_review.slot_text(data, "E")

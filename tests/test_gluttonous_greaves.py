@@ -100,13 +100,8 @@ from src.calculator.item_effects import (
     slay_takedown_omnivamp,
     validate_item_input_options,
 )
-from src.calculator.item_support_effects import (
-    derive_item_support_effects,
-)
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.item_support_effects import derive_item_support_effects
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 from src.calculator.stats import calculate_total_stats
 
@@ -117,11 +112,7 @@ from src.calculator.stats import calculate_total_stats
 from src.calculator.trigger_stream import Stream, streams_for, tuple_incapable_items
 from tests import item_probe
 
-TAKEDOWN_SCAN_SUPPORT_ITEMS = frozenset(
-    name
-    for name in tuple_incapable_items()
-    if Stream.TAKEDOWN in streams_for(frozenset({name}))
-)
+TAKEDOWN_SCAN_SUPPORT_ITEMS = frozenset(name for name in tuple_incapable_items() if Stream.TAKEDOWN in streams_for(frozenset({name})))
 
 
 def has_event_view_support_items(items):
@@ -134,9 +125,7 @@ has_event_scan_support_items = has_event_view_support_items
 
 def has_takedown_scan_support_items(items):
     """Whether any held item reads the takedown stream."""
-    return bool(
-        {str(item.get("name", "")) for item in items} & TAKEDOWN_SCAN_SUPPORT_ITEMS
-    )
+    return bool({str(item.get("name", "")) for item in items} & TAKEDOWN_SCAN_SUPPORT_ITEMS)
 
 
 GLUTTONOUS = "Gluttonous Greaves"
@@ -162,27 +151,14 @@ def _calculate(payload: dict) -> dict:
 
 
 def _ally(name: str, level: int = 1) -> dict:
-    return {
-        "champion": name,
-        "level": level,
-        "items": [],
-        "ally_effects_enabled": True,
-        "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-    }
+    return {"champion": name, "level": level, "items": [], "ally_effects_enabled": True, "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}
 
 
 def _enemy(name: str, level: int = 1) -> dict:
-    return {
-        "champion": name,
-        "level": level,
-        "items": [],
-        "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-    }
+    return {"champion": name, "level": level, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}
 
 
-def _main_payload(
-    *, allies: list[dict] | None = None, enemies: list[dict] | None = None
-) -> dict:
+def _main_payload(*, allies: list[dict] | None = None, enemies: list[dict] | None = None) -> dict:
     """A deterministic kill-fight request: Lux R + autos vs a level-1 enemy."""
     return {
         "champion": "Lux",
@@ -204,9 +180,7 @@ def _combat(payload: dict) -> dict:
 
 
 def _main_row(combat: dict) -> dict:
-    return next(
-        row for row in combat["participants"] if row["participant_id"] == "main"
-    )
+    return next(row for row in combat["participants"] if row["participant_id"] == "main")
 
 
 # ---------------------------------------------------------------------------
@@ -214,16 +188,8 @@ def _main_row(combat: dict) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _roster(
-    champion: str, level: int = 18, *, role: str = "mid", items=(), boots: str = ""
-) -> ChampionLoadout:
-    return ChampionLoadout(
-        champion=champion,
-        level=level,
-        role=role,
-        items=items,
-        boots=boots,
-    ).resolve()
+def _roster(champion: str, level: int = 18, *, role: str = "mid", items=(), boots: str = "") -> ChampionLoadout:
+    return ChampionLoadout(champion=champion, level=level, role=role, items=items, boots=boots).resolve()
 
 
 def _timeline(
@@ -250,9 +216,7 @@ def _timeline(
     champion = get_champion("Lux")
     item = get_item_by_name(GLUTTONOUS)
     stats = calculate_total_stats(champion, 18, [item], role="mid")
-    defenses = resolve_starting_defenses(
-        "Lux", 18, stats, [item], item_options=params.item_options
-    )
+    defenses = resolve_starting_defenses("Lux", 18, stats, [item], item_options=params.item_options)
     return build_participant_timeline(
         champion,
         18,
@@ -260,12 +224,8 @@ def _timeline(
         params,
         main_stats=stats,
         main_defenses=defenses,
-        enemies=[
-            _roster(e["champion"], level=e["level"], items=e["items"]) for e in enemies
-        ],
-        allies=[
-            _roster(a["champion"], level=a["level"], role="support") for a in allies
-        ],
+        enemies=[_roster(e["champion"], level=e["level"], items=e["items"]) for e in enemies],
+        allies=[_roster(a["champion"], level=a["level"], role="support") for a in allies],
         include_receipt=include_receipt,
         pair_result_cache=pair_result_cache or {},
         search_context=search_context,
@@ -294,25 +254,13 @@ def _run_fight(score_only: bool = False) -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _actor(
-    participant_id: str,
-    team: str,
-    item_names: tuple[str, ...],
-    *,
-    health: float = 1000.0,
-):
+def _actor(participant_id: str, team: str, item_names: tuple[str, ...], *, health: float = 1000.0):
     return SimpleNamespace(
         participant_id=participant_id,
         team=team,
         level=18,
         items=tuple({"name": name} for name in item_names),
-        stats={
-            "health": health,
-            "ability_power": 0.0,
-            "max_mana": 1000.0,
-            "mana": 1000.0,
-            "is_melee": False,
-        },
+        stats={"health": health, "ability_power": 0.0, "max_mana": 1000.0, "mana": 1000.0, "is_melee": False},
         request=SimpleNamespace(item_options={}, ally_effects_enabled=True),
     )
 
@@ -333,27 +281,19 @@ def _slay_stack_count(packets: list[dict]) -> int:
     precedent) or the aggregate receipt shape (one packet with a
     ``slay_stacks`` field).  Missing markers count 0.
     """
-    slay = [
-        packet
-        for packet in packets
-        if "Slay" in str(packet.get("source", "")) or "slay_stacks" in packet
-    ]
+    slay = [packet for packet in packets if "Slay" in str(packet.get("source", "")) or "slay_stacks" in packet]
     if not slay:
         return 0
     counts = [
         int(packet.get("stack_count", packet.get("slay_stacks", 0)))
         for packet in slay
-        if packet.get("stack_count") is not None
-        or packet.get("slay_stacks") is not None
+        if packet.get("stack_count") is not None or packet.get("slay_stacks") is not None
     ]
     return int(max(counts)) if counts else len(slay)
 
 
 def _valid_takedowns(count: int) -> list[dict]:
-    return [
-        {"time": float(3 + index), "target": f"enemy:Victim{index}"}
-        for index in range(count)
-    ]
+    return [{"time": float(3 + index), "target": f"enemy:Victim{index}"} for index in range(count)]
 
 
 # ---------------------------------------------------------------------------
@@ -396,10 +336,7 @@ def test_slay_typed_values_and_registry_revision():
     assert effect["slay_max_omnivamp"] == MAX_OMNIVAMP
     options_meta = ITEM_INPUT_OPTIONS.get(GLUTTONOUS, {})
     assert effect.get("source_url", options_meta.get("source_url")) == SOURCE_URL
-    assert (
-        effect.get("source_revision_id", options_meta.get("source_revision_id"))
-        == REVISION_ID
-    )
+    assert effect.get("source_revision_id", options_meta.get("source_revision_id")) == REVISION_ID
 
 
 # ---------------------------------------------------------------------------
@@ -417,13 +354,7 @@ def test_slay_stacks_option_now_exists_and_is_schema_managed():
         validate_item_input_options({GLUTTONOUS: {"slay_stacks": 11}})
     assert "must be between 0 and 10" in str(excinfo.value)
 
-    response = app.test_client().post(
-        "/api/calculate",
-        json={
-            **_main_payload(),
-            "item_options": {GLUTTONOUS: {"slay_stacks": 11}},
-        },
-    )
+    response = app.test_client().post("/api/calculate", json={**_main_payload(), "item_options": {GLUTTONOUS: {"slay_stacks": 11}}})
     assert response.status_code == 400
     assert "must be between 0 and 10" in response.get_json()["error"]
 
@@ -465,9 +396,7 @@ def test_slay_stacks_option_schema_mirrors_immortal_path():
     assert config["source_revision_id"] == REVISION_ID
 
     for stacks in (0, 5, MAX_STACKS):
-        assert validate_item_input_options({GLUTTONOUS: {"slay_stacks": stacks}}) == {
-            GLUTTONOUS: {"slay_stacks": stacks}
-        }
+        assert validate_item_input_options({GLUTTONOUS: {"slay_stacks": stacks}}) == {GLUTTONOUS: {"slay_stacks": stacks}}
     for stacks in (MAX_STACKS + 1, -1):
         with pytest.raises(ValueError, match="must be between 0 and 10"):
             validate_item_input_options({GLUTTONOUS: {"slay_stacks": stacks}})
@@ -485,21 +414,13 @@ def test_kill_fight_authors_no_slay_support_packets():
     state beyond the authored option; the omnivamp stays at the boot's
     base 4.0 when no stacks are authored."""
     combat = _combat(_main_payload())
-    enemy = next(
-        row for row in combat["participants"] if row["participant_id"] == "enemy:Aatrox"
-    )
+    enemy = next(row for row in combat["participants"] if row["participant_id"] == "enemy:Aatrox")
     # The kill lands on the opening exchange: Jinx's first impact, one
     # windup after t=0.
-    jinx_opening = min(
-        float(event["time"])
-        for event in combat["events"]
-        if event.get("attacker") == "ally:Jinx"
-    )
+    jinx_opening = min(float(event["time"]) for event in combat["events"] if event.get("attacker") == "ally:Jinx")
     assert enemy["survival"]["death_time"] == pytest.approx(jinx_opening)
     assert combat.get("support_events", []) == []
-    assert _calculate(_main_payload())["champion_stats"]["omnivamp_percent"] == (
-        BASE_OMNIVAMP
-    )
+    assert _calculate(_main_payload())["champion_stats"]["omnivamp_percent"] == (BASE_OMNIVAMP)
 
 
 def test_gluttonous_stays_out_of_the_takedown_scan_registry():
@@ -517,23 +438,12 @@ def test_ten_authored_stacks_reach_max_omnivamp():
     to exactly the typed slay_max_omnivamp (6.0) through the accessor —
     per_takedown * max_stacks == max_omnivamp, no literal at the call
     site."""
-    stacks = input_option_value(
-        [get_item_by_name(GLUTTONOUS)],
-        {GLUTTONOUS: {"slay_stacks": MAX_STACKS}},
-        GLUTTONOUS,
-        "slay_stacks",
-    )
+    stacks = input_option_value([get_item_by_name(GLUTTONOUS)], {GLUTTONOUS: {"slay_stacks": MAX_STACKS}}, GLUTTONOUS, "slay_stacks")
     assert stacks == MAX_STACKS
-    resolved = slay_takedown_omnivamp(
-        [get_item_by_name(GLUTTONOUS)],
-        {GLUTTONOUS: {"slay_stacks": MAX_STACKS}},
-        GLUTTONOUS,
-    )
+    resolved = slay_takedown_omnivamp([get_item_by_name(GLUTTONOUS)], {GLUTTONOUS: {"slay_stacks": MAX_STACKS}}, GLUTTONOUS)
     per_takedown = required_effect_value(GLUTTONOUS, "slay_omnivamp_per_takedown")
     assert resolved == pytest.approx(per_takedown * MAX_STACKS)
-    assert resolved == pytest.approx(
-        required_effect_value(GLUTTONOUS, "slay_max_omnivamp")
-    )
+    assert resolved == pytest.approx(required_effect_value(GLUTTONOUS, "slay_max_omnivamp"))
 
 
 # 4. Invalid boundaries: non-champion / non-takedown / malformed /
@@ -546,19 +456,13 @@ def test_non_takedown_fight_authors_no_stacks():
     no receipts, no support events, omnivamp stays 4.0."""
     body = _calculate(_main_payload(enemies=[_enemy("Ahri", level=18)]))
     combat = body["combat"]
-    ahri = next(
-        row for row in combat["participants"] if row["participant_id"] == "enemy:Ahri"
-    )
+    ahri = next(row for row in combat["participants"] if row["participant_id"] == "enemy:Ahri")
     assert ahri["survival"]["death_time"] is None
     assert combat.get("support_events", []) == []
     assert body["champion_stats"]["omnivamp_percent"] == BASE_OMNIVAMP
     # No authored stacks -> the Slay receipt row carries zero stacks.
     receipts = _run_fight()["item_state_receipts"]
-    slay = [
-        row
-        for row in receipts
-        if row.get("item") == GLUTTONOUS and row.get("state") == "slay_stacks"
-    ]
+    slay = [row for row in receipts if row.get("item") == GLUTTONOUS and row.get("state") == "slay_stacks"]
     assert slay
     assert slay[0]["slay_stacks"] == 0
     assert slay[0]["omnivamp"] == pytest.approx(0.0)
@@ -589,9 +493,7 @@ def test_dead_owner_takedown_adds_no_stacks():
     the P3-3L branch must gate on the holder's live state (the Slay grant
     is the holder's own takedown — unlike Cryptbloom's team nova)."""
     holder = _actor("main:Lux", "main", (GLUTTONOUS,), health=0.0)
-    packets = derive_item_support_effects(
-        holder, {"takedown_events": _valid_takedowns(1)}, [holder]
-    )
+    packets = derive_item_support_effects(holder, {"takedown_events": _valid_takedowns(1)}, [holder])
     assert _slay_stack_count(packets) == 0
 
 
@@ -600,9 +502,7 @@ def test_duplicate_takedown_events_add_no_extra_stacks():
     (the stream dedupes the accepted set).  Vacuous today."""
     holder = _actor("main:Lux", "main", (GLUTTONOUS,))
     event = {"time": 3.0, "target": "enemy:Aatrox"}
-    packets = derive_item_support_effects(
-        holder, {"takedown_events": [event, event]}, [holder]
-    )
+    packets = derive_item_support_effects(holder, {"takedown_events": [event, event]}, [holder])
     assert _slay_stack_count(packets) <= 1
 
 
@@ -645,22 +545,9 @@ def test_stat_projection_folds_slay_into_omnivamp_percent():
     PLUS the authored Slay bonus (0.6 per stack) to the stat bundle, and
     the public item_state_receipts carries the Slay row."""
     item = get_item_by_name(GLUTTONOUS)
-    stats = calculate_total_stats(
-        get_champion("Jinx"),
-        12,
-        [item],
-        role="bottom",
-        item_options={GLUTTONOUS: {"slay_stacks": 5}},
-    )
+    stats = calculate_total_stats(get_champion("Jinx"), 12, [item], role="bottom", item_options={GLUTTONOUS: {"slay_stacks": 5}})
     assert stats["omnivamp_percent"] == pytest.approx(BASE_OMNIVAMP + 3.0)
-    receipts = _gg_receipts(
-        item_state_receipts(
-            [item],
-            {GLUTTONOUS: {"slay_stacks": 5}},
-            fight_duration_seconds=10.0,
-            is_melee=False,
-        )
-    )
+    receipts = _gg_receipts(item_state_receipts([item], {GLUTTONOUS: {"slay_stacks": 5}}, fight_duration_seconds=10.0, is_melee=False))
     assert receipts
     assert receipts[0]["omnivamp"] == pytest.approx(3.0)
 
@@ -672,9 +559,7 @@ def test_projection_reads_typed_accessor_not_literal(monkeypatch):
     effect = ITEM_EFFECTS.get(GLUTTONOUS) or ALLY_ITEM_EFFECTS.get(GLUTTONOUS)
     assert effect
     registry = ITEM_EFFECTS if GLUTTONOUS in ITEM_EFFECTS else ALLY_ITEM_EFFECTS
-    monkeypatch.setitem(
-        registry, GLUTTONOUS, {**effect, "slay_omnivamp_per_takedown": 0.5}
-    )
+    monkeypatch.setitem(registry, GLUTTONOUS, {**effect, "slay_omnivamp_per_takedown": 0.5})
     bonuses = resolve_stat_effects(
         [_item(GLUTTONOUS)],
         bonus_mana=0.0,
@@ -694,12 +579,7 @@ def test_slay_receipt_carries_stacks_and_omnivamp_percent():
     state with the Immortal Path receipt shape — item, state
     "slay_stacks", slay_stacks (negative clamped to 0), max_stacks,
     omnivamp (stacks -> percent), and the wiki source url/revision."""
-    receipts = item_state_receipts(
-        [_item(GLUTTONOUS)],
-        {GLUTTONOUS: {"slay_stacks": 5}},
-        fight_duration_seconds=10.0,
-        is_melee=False,
-    )
+    receipts = item_state_receipts([_item(GLUTTONOUS)], {GLUTTONOUS: {"slay_stacks": 5}}, fight_duration_seconds=10.0, is_melee=False)
     (receipt,) = _gg_receipts(receipts)
     assert receipt["state"] == "slay_stacks"
     assert receipt["slay_stacks"] == 5
@@ -709,12 +589,7 @@ def test_slay_receipt_carries_stacks_and_omnivamp_percent():
     assert receipt["source_revision_id"] == REVISION_ID
 
     clamped = _gg_receipts(
-        item_state_receipts(
-            [_item(GLUTTONOUS)],
-            {GLUTTONOUS: {"slay_stacks": -2}},
-            fight_duration_seconds=10.0,
-            is_melee=False,
-        )
+        item_state_receipts([_item(GLUTTONOUS)], {GLUTTONOUS: {"slay_stacks": -2}}, fight_duration_seconds=10.0, is_melee=False)
     )
     assert clamped[0]["slay_stacks"] == 0  # Immortal Path max(0, stacks) mirror
 
@@ -836,22 +711,11 @@ def test_existing_app_gluttonous_regression_pins_stay_green():
         "enemies": [{"champion": "Galio", "level": 12, "role": "mid"}],
     }
     no_boots = client.post("/api/calculate", json=base).get_json()
-    attack_speed_boots = client.post(
-        "/api/calculate", json={**base, "boots": "Berserker's Greaves"}
-    ).get_json()
-    omnivamp_boots = client.post(
-        "/api/calculate", json={**base, "boots": GLUTTONOUS}
-    ).get_json()
+    attack_speed_boots = client.post("/api/calculate", json={**base, "boots": "Berserker's Greaves"}).get_json()
+    omnivamp_boots = client.post("/api/calculate", json={**base, "boots": GLUTTONOUS}).get_json()
 
     assert attack_speed_boots["total_damage"] > no_boots["total_damage"]
-    assert (
-        attack_speed_boots["champion_stats"]["attack_speed"]
-        > no_boots["champion_stats"]["attack_speed"]
-    )
+    assert attack_speed_boots["champion_stats"]["attack_speed"] > no_boots["champion_stats"]["attack_speed"]
     assert omnivamp_boots["champion_stats"]["omnivamp_percent"] == BASE_OMNIVAMP
-    main = next(
-        row
-        for row in omnivamp_boots["combat"]["participants"]
-        if row["participant_id"] == "main"
-    )
+    main = next(row for row in omnivamp_boots["combat"]["participants"] if row["participant_id"] == "main")
     assert main["survival"]["healing_received"] > 0

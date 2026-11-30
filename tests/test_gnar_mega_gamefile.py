@@ -105,15 +105,10 @@ import pytest
 from src import app as app_module
 from src.calculator.attack_cadence import champion_windup
 from src.calculator.atomizer import hash_domain_file
-from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
-from src.calculator.champions.gnar import (
-    MEGA_ATTACK_SPEED_LOSS,
-    MEGA_BONUS_AD,
-    MEGA_BONUS_ARMOR,
-    MEGA_BONUS_HEALTH,
-    MEGA_BONUS_MR,
-    SOURCES,
-)
+from src.calculator.champions import get_champion_module_meta, get_champion_options_meta, parse_champion_abilities
+from src.calculator.champions.gnar import MEGA_ATTACK_SPEED_LOSS, MEGA_BONUS_AD, MEGA_BONUS_ARMOR, MEGA_BONUS_HEALTH, MEGA_BONUS_MR
+
+SOURCES = get_champion_module_meta("Gnar")["sources"]
 from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.fight_params import FightParams
 from src.calculator.pipeline import run_fight
@@ -126,25 +121,13 @@ from tests.committed_bytes import sha256_as_committed
 
 _GNAR_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))["Gnar"]
 _GNAR_BIN_PATH = Path("data/bin/characters/gnar.bin.json")
-_GNAR_BIN = (
-    json.loads(_GNAR_BIN_PATH.read_text(encoding="utf-8"))
-    if _GNAR_BIN_PATH.exists()
-    else None
-)
-_GNAR_ROOT = (
-    _GNAR_BIN["Characters/Gnar/CharacterRecords/Root"]
-    if _GNAR_BIN is not None
-    else None
-)
+_GNAR_BIN = json.loads(_GNAR_BIN_PATH.read_text(encoding="utf-8")) if _GNAR_BIN_PATH.exists() else None
+_GNAR_ROOT = _GNAR_BIN["Characters/Gnar/CharacterRecords/Root"] if _GNAR_BIN is not None else None
 _GNARBIG_PATH = Path("data/bin/characters/gnarbig.bin.json")
 _ATOMS = {
     "stats": json.loads(Path("data/atoms/stats.json").read_text(encoding="utf-8")),
-    "abilities": json.loads(
-        Path("data/atoms/abilities.json").read_text(encoding="utf-8")
-    ),
-    "champions": json.loads(
-        Path("data/atoms/champions.json").read_text(encoding="utf-8")
-    ),
+    "abilities": json.loads(Path("data/atoms/abilities.json").read_text(encoding="utf-8")),
+    "champions": json.loads(Path("data/atoms/champions.json").read_text(encoding="utf-8")),
 }
 _MANIFEST = json.loads(Path("data/atoms/manifest.json").read_text(encoding="utf-8"))
 
@@ -168,11 +151,7 @@ def _root_value(root: dict | None, key: str) -> float:
 def _atom(domain: str, atom_id: str, name: str | None = None) -> dict:
     """The unique Gnar atom for (atom_id[, name]) in one atom domain."""
     atoms = _ATOMS[domain]["objects"]["Gnar"]
-    matches = [
-        a
-        for a in atoms
-        if a["atom_id"] == atom_id and (name is None or a.get("name") == name)
-    ]
+    matches = [a for a in atoms if a["atom_id"] == atom_id and (name is None or a.get("name") == name)]
     assert len(matches) == 1, f"{domain} atom {atom_id!r} name={name!r}: {len(matches)}"
     return matches[0]
 
@@ -185,12 +164,7 @@ def _parse(level: int, mega: bool, options: dict | None = None, stats=None):
     """Parse one form at one level against pipeline-shaped stats."""
     stats = dict(stats if stats is not None else _stats(level))
     return stats, parse_champion_abilities(
-        _GNAR_DATA,
-        level,
-        0.0,
-        ability_ranks=_RANKS[level],
-        champion_stats=stats,
-        champion_options={"mega": mega, **(options or {})},
+        _GNAR_DATA, level, 0.0, ability_ranks=_RANKS[level], champion_stats=stats, champion_options={"mega": mega, **(options or {})}
     )
 
 
@@ -210,13 +184,7 @@ def _fight(level: int, mega: bool, items: list | None = None, **extra) -> dict:
 
 def _timed(level: int, mega: bool) -> dict:
     return _fight(
-        level,
-        mega,
-        target_health=10000,
-        fight_mode="time_based",
-        fight_duration=5,
-        include_auto_attacks=True,
-        auto_attack_uptime=1.0,
+        level, mega, target_health=10000, fight_mode="time_based", fight_duration=5, include_auto_attacks=True, auto_attack_uptime=1.0
     )
 
 
@@ -237,12 +205,8 @@ class TestSourceEvidence:
         assert _root_value(_GNAR_ROOT, "armorPerLevelModifiable") == pytest.approx(3.7)
         assert _root_value(_GNAR_ROOT, "baseMR") == pytest.approx(30.0)
         assert _root_value(_GNAR_ROOT, "attackSpeedModifiable") == pytest.approx(0.625)
-        assert _root_value(_GNAR_ROOT, "attackSpeedRatioModifiable") == pytest.approx(
-            0.625
-        )
-        assert _root_value(
-            _GNAR_ROOT, "attackSpeedPerLevelModifiable"
-        ) == pytest.approx(6.0)
+        assert _root_value(_GNAR_ROOT, "attackSpeedRatioModifiable") == pytest.approx(0.625)
+        assert _root_value(_GNAR_ROOT, "attackSpeedPerLevelModifiable") == pytest.approx(6.0)
 
     def test_gnar_root_matches_the_cached_cdn_stats(self) -> None:
         # The tracked cache (data/champions.json) agrees with the binary.
@@ -258,9 +222,7 @@ class TestSourceEvidence:
         assert stats["attackSpeed"]["perLevel"] == 6
         assert stats["attackSpeedRatio"]["flat"] == 0.625
 
-    def test_constants_equal_the_documented_gnarbig_minus_gnar_receipts(
-        self,
-    ) -> None:
+    def test_constants_equal_the_documented_gnarbig_minus_gnar_receipts(self) -> None:
         # The receipts quoted in gnar.py: each constant is exactly the
         # (GnarBig base, GnarBig growth) minus (Gnar base, Gnar growth).
         for constant, (big_base, big_growth), (mini_base, mini_growth) in (
@@ -269,9 +231,7 @@ class TestSourceEvidence:
             (MEGA_BONUS_ARMOR, (36.0, 6.7), (32.0, 3.7)),
             (MEGA_BONUS_MR, (33.0, 4.8), (30.0, 1.3)),
         ):
-            assert constant == pytest.approx(
-                (big_base - mini_base, big_growth - mini_growth)
-            )
+            assert constant == pytest.approx((big_base - mini_base, big_growth - mini_growth))
         # The AS constant is the LOSS magnitude: Mini's 6.0%/lvl growth
         # minus Mega's 0.5%/lvl (the buff applies it as -bonus AS).
         assert pytest.approx((0.0, 6.0 - 0.5)) == MEGA_ATTACK_SPEED_LOSS
@@ -298,11 +258,7 @@ class TestSourceEvidence:
         atom = _atom("abilities", "timing.active_duration", "Rage Gene")
         assert atom["values"] == [2.0]
         assert atom["hash"] == "d9ad5f46b46d840e"
-        rage_gene_atoms = [
-            a
-            for a in _ATOMS["abilities"]["objects"]["Gnar"]
-            if a.get("name") == "Rage Gene"
-        ]
+        rage_gene_atoms = [a for a in _ATOMS["abilities"]["objects"]["Gnar"] if a.get("name") == "Rage Gene"]
         assert [a["atom_id"] for a in rage_gene_atoms] == ["timing.active_duration"]
 
 
@@ -337,16 +293,8 @@ class TestLevelEndpoints:
 
     def test_level1_deltas_are_the_base_constants(self) -> None:
         # growth_stat at level 1 = base exactly (growth term is zero).
-        for constant in (
-            MEGA_BONUS_HEALTH,
-            MEGA_BONUS_AD,
-            MEGA_BONUS_ARMOR,
-            MEGA_BONUS_MR,
-            MEGA_ATTACK_SPEED_LOSS,
-        ):
-            assert growth_stat(constant[0], constant[1], 1) == pytest.approx(
-                constant[0]
-            )
+        for constant in (MEGA_BONUS_HEALTH, MEGA_BONUS_AD, MEGA_BONUS_ARMOR, MEGA_BONUS_MR, MEGA_ATTACK_SPEED_LOSS):
+            assert growth_stat(constant[0], constant[1], 1) == pytest.approx(constant[0])
 
 
 # ---------------------------------------------------------------------------
@@ -355,39 +303,17 @@ class TestLevelEndpoints:
 
 
 class TestBaseVsBonusAD:
-    @pytest.mark.parametrize(
-        ("level", "base_health", "base_ad"),
-        [
-            (1, 100.0, 6.0),
-            (18, 831.0, 45.1),
-            (20, 945.595, 51.2295),
-        ],
-    )
+    @pytest.mark.parametrize(("level", "base_health", "base_ad"), [(1, 100.0, 6.0), (18, 831.0, 45.1), (20, 945.595, 51.2295)])
     def test_stat_buff_is_base_only(self, level, base_health, base_ad) -> None:
         _, abilities = _parse(level, True)
         buff = abilities["passive"]["stat_buff"]
         assert buff["base_health"] == pytest.approx(base_health)
         assert buff["base_attack_damage"] == pytest.approx(base_ad)
         # Base-stat deltas only: never bonus AD, never total health.
-        assert set(buff) == {
-            "base_health",
-            "base_attack_damage",
-            "armor",
-            "magic_resistance",
-            "bonus_attack_speed",
-        }
+        assert set(buff) == {"base_health", "base_attack_damage", "armor", "magic_resistance", "bonus_attack_speed"}
 
-    @pytest.mark.parametrize(
-        ("level", "mini_base_ad", "mega_base_ad"),
-        [
-            (1, 60.0, 66.0),
-            (18, 114.0, 159.1),
-            (20, 123.0, 174.2295),
-        ],
-    )
-    def test_panel_bonus_ad_is_zero_without_items(
-        self, level, mini_base_ad, mega_base_ad
-    ) -> None:
+    @pytest.mark.parametrize(("level", "mini_base_ad", "mega_base_ad"), [(1, 60.0, 66.0), (18, 114.0, 159.1), (20, 123.0, 174.2295)])
+    def test_panel_bonus_ad_is_zero_without_items(self, level, mini_base_ad, mega_base_ad) -> None:
         # The Mega grant raises base_attack_damage only; bonus AD stays
         # 0 in BOTH forms at every level (R's %bonus-AD reads 0).
         mini = _fight(level, False)["champion_stats"]
@@ -408,9 +334,7 @@ class TestBaseVsBonusAD:
         _, abilities = _parse(18, True, stats=stats)
         assert abilities["R"]["total_raw"] == pytest.approx(675.0)
 
-    def test_fight_with_item_bonus_ad_scales_r_and_keeps_panel_split(
-        self,
-    ) -> None:
+    def test_fight_with_item_bonus_ad_scales_r_and_keeps_panel_split(self) -> None:
         # Bloodthirster +80 bonus AD: R wall = 600 + 0.75 x 80 = 660 raw
         # (330 mitigated at 100 armor); bonus AD is identical in both
         # forms while base AD differs by the Mega grant.
@@ -431,15 +355,10 @@ class TestBaseVsBonusAD:
 
 
 class TestAttackSpeedLoss:
-    @pytest.mark.parametrize(
-        ("level", "loss"),
-        [(1, 0.0), (18, 93.5), (20, 108.1575)],
-    )
+    @pytest.mark.parametrize(("level", "loss"), [(1, 0.0), (18, 93.5), (20, 108.1575)])
     def test_stat_buff_loss_value(self, level, loss) -> None:
         _, abilities = _parse(level, True)
-        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            -loss
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(-loss)
         _, mini = _parse(level, False)
         assert "passive" not in mini  # Mini emits no Rage Gene entry
 
@@ -449,14 +368,9 @@ class TestAttackSpeedLoss:
         for level in (1, 18, 20):
             _, abilities = _parse(level, True)
             loss = -abilities["passive"]["stat_buff"]["bonus_attack_speed"]
-            assert growth_stat(0, 6.0, level) - loss == pytest.approx(
-                growth_stat(0, 0.5, level)
-            )
+            assert growth_stat(0, 6.0, level) - loss == pytest.approx(growth_stat(0, 0.5, level))
 
-    @pytest.mark.parametrize(
-        ("level", "mega_as"),
-        [(1, 0.625), (18, 0.678125), (20, 0.686453125)],
-    )
+    @pytest.mark.parametrize(("level", "mega_as"), [(1, 0.625), (18, 0.678125), (20, 0.686453125)])
     def test_engine_mega_as_math(self, level, mega_as) -> None:
         # Engine semantics: state.attack_speed += AS_ratio x bonus/100,
         # so Mega AS == base_AS + ratio x growth_stat(0, 0.5, L).  The
@@ -466,24 +380,13 @@ class TestAttackSpeedLoss:
         expected = 0.625 + 0.625 * growth_stat(0, 0.5, level) / 100.0
         assert stats["attack_speed"] == pytest.approx(expected)
 
-    @pytest.mark.parametrize(
-        ("level", "mini_as", "mega_as"),
-        [
-            (1, 0.625, 0.625),
-            (18, 1.6375, 0.678125),
-            (20, 1.7374375, 0.686453125),
-        ],
-    )
+    @pytest.mark.parametrize(("level", "mini_as", "mega_as"), [(1, 0.625, 0.625), (18, 1.6375, 0.678125), (20, 1.7374375, 0.686453125)])
     def test_panel_as_both_forms(self, level, mini_as, mega_as) -> None:
         # The Mini panel ALSO includes Hop's +60% bonus-AS buff (the
         # engine applies every stat_buff fight-wide); Mega has no Hop
         # buff, so its panel isolates the Rage Gene loss.
-        assert _fight(level, False)["champion_stats"]["attack_speed"] == pytest.approx(
-            mini_as
-        )
-        assert _fight(level, True)["champion_stats"]["attack_speed"] == pytest.approx(
-            mega_as
-        )
+        assert _fight(level, False)["champion_stats"]["attack_speed"] == pytest.approx(mini_as)
+        assert _fight(level, True)["champion_stats"]["attack_speed"] == pytest.approx(mega_as)
 
     def test_loss_changes_the_auto_count(self) -> None:
         # 5 s at 100% uptime, level 18, impact k landing at k + phase
@@ -509,30 +412,14 @@ class TestStatPanel:
         [
             # (health, ad, base_ad, bonus_ad, armor, mr, attack_speed)
             (1, (540, 60, 60, 0, 32, 30, 0.625), (640, 66, 66, 0, 36, 33, 0.625)),
-            (
-                18,
-                (1883, 114, 114, 0, 95, 52, 1.6375),
-                (2714, 159.1, 159.1, 0, 150, 114.5, 0.678125),
-            ),
-            (
-                20,
-                (2094, 123, 123, 0, 105, 56, 1.7374375),
-                (3039.595, 174.2295, 174.2295, 0, 167.995, 127.8275, 0.686453125),
-            ),
+            (18, (1883, 114, 114, 0, 95, 52, 1.6375), (2714, 159.1, 159.1, 0, 150, 114.5, 0.678125)),
+            (20, (2094, 123, 123, 0, 105, 56, 1.7374375), (3039.595, 174.2295, 174.2295, 0, 167.995, 127.8275, 0.686453125)),
         ],
     )
     def test_panel_both_forms(self, level, mini, mega) -> None:
         for mega_on, expected in ((False, mini), (True, mega)):
             stats = _fight(level, mega_on)["champion_stats"]
-            (
-                health,
-                ad,
-                base_ad,
-                bonus_ad,
-                armor,
-                mr,
-                attack_speed,
-            ) = expected
+            health, ad, base_ad, bonus_ad, armor, mr, attack_speed = expected
             assert stats["health"] == pytest.approx(health)
             assert stats["attack_damage"] == pytest.approx(ad)
             assert stats["base_attack_damage"] == pytest.approx(base_ad)
@@ -556,13 +443,8 @@ class TestStatPanel:
             panel = _fight(level, True)["champion_stats"]
             assert panel["health"] == pytest.approx(mega_hp)
             assert panel["base_health"] == pytest.approx(mega_hp)
-            assert panel["armor"] == pytest.approx(
-                round(growth_stat(32, 3.7, level))
-                + growth_stat(*MEGA_BONUS_ARMOR, level)
-            )
-            assert panel["magic_resistance"] == pytest.approx(
-                round(growth_stat(30, 1.3, level)) + growth_stat(*MEGA_BONUS_MR, level)
-            )
+            assert panel["armor"] == pytest.approx(round(growth_stat(32, 3.7, level)) + growth_stat(*MEGA_BONUS_ARMOR, level))
+            assert panel["magic_resistance"] == pytest.approx(round(growth_stat(30, 1.3, level)) + growth_stat(*MEGA_BONUS_MR, level))
 
 
 # ---------------------------------------------------------------------------
@@ -580,14 +462,9 @@ class TestEConsumers:
 
     @pytest.mark.parametrize(
         ("level", "mini_raw", "mega_raw"),
-        [
-            (18, 302.98, 382.84),  # 190+6%x1883 / 220+6%x2714
-            (20, 315.64, 402.3757),  # 190+6%x2094 / 220+6%x3039.595
-        ],
+        [(18, 302.98, 382.84), (20, 315.64, 402.3757)],  # 190+6%x1883 / 220+6%x2714  # 190+6%x2094 / 220+6%x3039.595
     )
-    def test_e_prices_own_max_health_against_buffed_stats(
-        self, level, mini_raw, mega_raw
-    ) -> None:
+    def test_e_prices_own_max_health_against_buffed_stats(self, level, mini_raw, mega_raw) -> None:
         # The BUFF phase lands before the damage slots parse: Crunch
         # reads health AFTER the +831/+945.595 grant.
         _, mini = _parse(level, False)
@@ -611,11 +488,7 @@ class TestRConsumers:
         assert "R" not in mega1
 
     @pytest.mark.parametrize(
-        ("level", "wall_raw", "no_wall_raw"),
-        [
-            (18, 600.0, 400.0),  # rank 3: 600+0.75x0 / 400+0.5x0
-            (20, 600.0, 400.0),
-        ],
+        ("level", "wall_raw", "no_wall_raw"), [(18, 600.0, 400.0), (20, 600.0, 400.0)]  # rank 3: 600+0.75x0 / 400+0.5x0
     )
     def test_r_flat_base_with_zero_bonus_ad(self, level, wall_raw, no_wall_raw) -> None:
         # No items -> bonus AD 0 -> R prices its flat base exactly; the
@@ -651,9 +524,7 @@ class TestGnarBigRootAuthority:
         if _GNAR_BIN is None:
             pytest.skip("local Gnar game-file evidence is unavailable")
         assert "Characters/GnarBig/CharacterRecords/Root" not in _GNAR_BIN
-        assert any(
-            "GnarBig" in key for key in _GNAR_BIN
-        ), "expected the GnarBig spell nodes to coexist in gnar.bin.json"
+        assert any("GnarBig" in key for key in _GNAR_BIN), "expected the GnarBig spell nodes to coexist in gnar.bin.json"
 
     @pytest.mark.needs_game_files
     def test_gnar_root_is_present(self) -> None:
@@ -669,9 +540,7 @@ class TestGnarBigRootAuthority:
         # receipts must hold exactly.
         if not _GNARBIG_PATH.exists():
             raise AssertionError("GnarBig root absent: " + str(_GNARBIG_PATH))
-        big_root = json.loads(_GNARBIG_PATH.read_text(encoding="utf-8"))[
-            "Characters/GnarBig/CharacterRecords/Root"
-        ]
+        big_root = json.loads(_GNARBIG_PATH.read_text(encoding="utf-8"))["Characters/GnarBig/CharacterRecords/Root"]
         # HP/AD/armor are GAINS (GnarBig > Gnar): base/growth deltas read
         # big-minus-mini directly. The AS constant instead stores a LOSS
         # magnitude (Mini's 6.0%/lvl growth is larger than Mega's
@@ -685,26 +554,20 @@ class TestGnarBigRootAuthority:
             (MEGA_BONUS_MR, "baseMR", None),
         ]
         for constant, base_key, growth_key in gain_pairs:
-            delta_base = _root_value(big_root, base_key) - _root_value(
-                _GNAR_ROOT, base_key
-            )
+            delta_base = _root_value(big_root, base_key) - _root_value(_GNAR_ROOT, base_key)
             assert constant[0] == pytest.approx(delta_base)
             if growth_key is not None:
-                delta_growth = _root_value(big_root, growth_key) - _root_value(
-                    _GNAR_ROOT, growth_key
-                )
+                delta_growth = _root_value(big_root, growth_key) - _root_value(_GNAR_ROOT, growth_key)
                 assert constant[1] == pytest.approx(delta_growth)
         # AS base is unchanged (0.625 both forms): a plain big-minus-mini
         # delta of 0.0 holds regardless of direction.
         assert MEGA_ATTACK_SPEED_LOSS[0] == pytest.approx(
-            _root_value(big_root, "attackSpeedModifiable")
-            - _root_value(_GNAR_ROOT, "attackSpeedModifiable")
+            _root_value(big_root, "attackSpeedModifiable") - _root_value(_GNAR_ROOT, "attackSpeedModifiable")
         )
         # The AS loss is the per-level growth delta (6.0 - 0.5): Mini
         # minus GnarBig, the loss-magnitude convention.
         assert MEGA_ATTACK_SPEED_LOSS[1] == pytest.approx(
-            _root_value(_GNAR_ROOT, "attackSpeedPerLevelModifiable")
-            - _root_value(big_root, "attackSpeedPerLevelModifiable")
+            _root_value(_GNAR_ROOT, "attackSpeedPerLevelModifiable") - _root_value(big_root, "attackSpeedPerLevelModifiable")
         )
 
 
@@ -728,16 +591,8 @@ class TestSourceAndAtomReceipts:
 
     def test_meta_declares_the_mega_option_and_base_stat_assumption(self) -> None:
         meta = get_champion_options_meta("Gnar")
-        assert {o["key"] for o in meta["options"]} == {
-            "mega",
-            "q_pickup",
-            "r_wall",
-            "q_secondary_targets",
-        }
-        assert any(
-            "base-stat increases" in text and "bonus AD is unchanged" in text
-            for text in meta["assumptions"]
-        )
+        assert {o["key"] for o in meta["options"]} == {"mega", "q_pickup", "r_wall", "q_secondary_targets"}
+        assert any("base-stat increases" in text and "bonus AD is unchanged" in text for text in meta["assumptions"])
 
     def test_stats_domain_atoms_pin_the_gnar_root(self) -> None:
         # The Mini-side evidence atomized from data/champions.json:
@@ -749,44 +604,26 @@ class TestSourceAndAtomReceipts:
             ("stat.attack_damage.per_level", "attackDamage", [3.2], "97526ad421b28161"),
             ("stat.armor.flat", "armor", [32.0], "6413dadcb1387f2e"),
             ("stat.armor.per_level", "armor", [3.7], "1c951c6fe6829dd7"),
-            (
-                "stat.magic_resistance.flat",
-                "magicResistance",
-                [30.0],
-                "38beb199608e646b",
-            ),
+            ("stat.magic_resistance.flat", "magicResistance", [30.0], "38beb199608e646b"),
             ("stat.attack_speed.flat", "attackSpeed", [0.625], "facba49dba016280"),
             ("stat.attack_speed.per_level", "attackSpeed", [6.0], "da30b434b803f21b"),
-            (
-                "stat.attack_speed_ratio.flat",
-                "attackSpeedRatio",
-                [0.625],
-                "5732b78551e01f8b",
-            ),
+            ("stat.attack_speed_ratio.flat", "attackSpeedRatio", [0.625], "5732b78551e01f8b"),
         ]
         for atom_id, name, values, hash_ in pins:
             atom = _atom("stats", atom_id, name)
             assert atom["values"] == pytest.approx(values)
             assert atom["hash"] == hash_
 
-    def test_champions_domain_atoms_attest_gnarbig_spells_but_no_stats(
-        self,
-    ) -> None:
+    def test_champions_domain_atoms_attest_gnarbig_spells_but_no_stats(self) -> None:
         # The binary walk knew the GnarBig SPELL nodes (the atoms' source
         # paths), but none of them carries a stat value — the stat
         # authority is the absent CharacterRecords root.
         gnar_atoms = _ATOMS["champions"]["objects"]["Gnar"]
         spell_atoms = [a for a in gnar_atoms if "GnarBig" in a.get("source", "")]
         assert len(spell_atoms) >= 3
-        assert _atom("champions", "damage.damage-instance", "GnarBigQ")["hash"] == (
-            "3467dbfd9ccd0fc6"
-        )
-        assert _atom("champions", "damage.damage-instance", "GnarBigW")["hash"] == (
-            "b88c5bc5973773c7"
-        )
-        assert not any(
-            a["atom_id"].startswith("stat.") for a in spell_atoms
-        ), "a GnarBig stat atom exists: re-derive the constants from it"
+        assert _atom("champions", "damage.damage-instance", "GnarBigQ")["hash"] == ("3467dbfd9ccd0fc6")
+        assert _atom("champions", "damage.damage-instance", "GnarBigW")["hash"] == ("b88c5bc5973773c7")
+        assert not any(a["atom_id"].startswith("stat.") for a in spell_atoms), "a GnarBig stat atom exists: re-derive the constants from it"
 
     def test_manifest_receipts_verify_the_on_disk_files(self) -> None:
         # The atoms manifest digests: champions domain pins both caches
@@ -800,13 +637,9 @@ class TestSourceAndAtomReceipts:
         domains = _MANIFEST["domains"]
         assert domains["champions"]["object_count"] == 173
         for domain in ("champions", "stats", "abilities"):
-            assert domains[domain]["sha256"] == hash_domain_file(
-                Path(f"data/atoms/{domain}.json")
-            )
+            assert domains[domain]["sha256"] == hash_domain_file(Path(f"data/atoms/{domain}.json"))
         actual = sha256_as_committed("data/champions.json")
-        assert domains["champions"]["source_ref"].endswith(
-            f"data/champions.json@sha256:{actual[:16]};data/bin/characters"
-        )
+        assert domains["champions"]["source_ref"].endswith(f"data/champions.json@sha256:{actual[:16]};data/bin/characters")
 
 
 # ---------------------------------------------------------------------------
@@ -859,9 +692,7 @@ class TestApiFightOutput:
         mega = _api(18, True)
         assert mega["champion_stats_state"] == "fight_effective"
         assert mega["combat"]["participants"][0]["stats_state"] == "pre_combat"
-        assert mega["champion_stats"]["health"] != (
-            mega["combat"]["participants"][0]["stats"]["health"]
-        )
+        assert mega["champion_stats"]["health"] != (mega["combat"]["participants"][0]["stats"]["health"])
 
     def test_api_breakdown_rows_both_forms(self) -> None:
         mega = _api(18, True)
@@ -910,22 +741,12 @@ class TestApiFightOutput:
         for level, mega_rows, mini_rows in (
             (
                 18,
-                {
-                    "Q": (447.74, 223.87),
-                    "W": (324.1, 162.05),
-                    "E": (382.84, 191.42),
-                    "R": (600.0, 300.0),
-                },
+                {"Q": (447.74, 223.87), "W": (324.1, 162.05), "E": (382.84, 191.42), "R": (600.0, 300.0)},
                 {"Q": (307.5, 153.75), "E": (302.98, 151.49)},
             ),
             (
                 20,
-                {
-                    "Q": (468.9213, 234.46065),
-                    "W": (339.2295, 169.61475),
-                    "E": (402.3757, 201.18785),
-                    "R": (600.0, 300.0),
-                },
+                {"Q": (468.9213, 234.46065), "W": (339.2295, 169.61475), "E": (402.3757, 201.18785), "R": (600.0, 300.0)},
                 {"Q": (318.75, 159.375), "E": (315.64, 157.82)},
             ),
         ):
@@ -968,21 +789,14 @@ class TestRegressionSurface:
         # the "Ragnarok" substring.  Growing the set trips this pin.
         import subprocess
 
-        result = subprocess.run(
-            ["grep", "-ril", "gnar", "tests/", "--include=*.py"],
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        result = subprocess.run(["grep", "-ril", "gnar", "tests/", "--include=*.py"], capture_output=True, text=True, check=True)
         files = {Path(line).name for line in result.stdout.splitlines()}
         assert files == {
             "conftest.py",
             "test_briar.py",
             "test_camille.py",
             "test_chogath.py",
-            # MERGE: ours-side files that name Gnar in prose -- the coverage
-            # claim census, the UI-panel rule and the wave-2 stat-buff suite.
-            "test_coverage_claims.py",
+            # MERGE: ours-side files that name Gnar in prose.
             "test_damage.py",
             "test_diana.py",
             "test_dr_mundo.py",

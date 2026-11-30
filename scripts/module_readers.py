@@ -58,11 +58,7 @@ class Reader(NamedTuple):
 def reader_files(plan: Plan, repo: Path) -> list[Path]:
     """Every repo-relative reader file that is not itself part of the move."""
     skip = {plan.source.path.as_posix()} | {module.key for module in plan.modules}
-    found = (
-        p.relative_to(repo)
-        for r in READER_ROOTS
-        for p in sorted((repo / r).rglob("*.py"))
-    )
+    found = (p.relative_to(repo) for r in READER_ROOTS for p in sorted((repo / r).rglob("*.py")))
     return [p for p in found if p.as_posix() not in skip and ".claude" not in p.parts]
 
 
@@ -72,9 +68,7 @@ def slice_span(lines: Sequence[str], edit: Edit) -> str:
     if edit.line == edit.end_line:
         return head[: edit.end_col - edit.col].decode("utf-8")
     tail = lines[edit.end_line - 1].encode("utf-8")[: edit.end_col].decode("utf-8")
-    return "\n".join(
-        [head.decode("utf-8"), *lines[edit.line : edit.end_line - 1], tail]
-    )
+    return "\n".join([head.decode("utf-8"), *lines[edit.line : edit.end_line - 1], tail])
 
 
 def apply_edits(lines: list[str], edits: list[Edit]) -> list[str]:
@@ -87,17 +81,13 @@ def apply_edits(lines: list[str], edits: list[Edit]) -> list[str]:
     return out
 
 
-def source_aliases(
-    tree: ast.Module, pkg: tuple[str, ...], target: str
-) -> tuple[set[str], bool]:
+def source_aliases(tree: ast.Module, pkg: tuple[str, ...], target: str) -> tuple[set[str], bool]:
     """Names bound to the source module here, and whether one came in relative."""
     aliases: set[str] = set()
     levels: list[int] = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
-            aliases.update(
-                a.asname for a in node.names if a.name == target and a.asname
-            )
+            aliases.update(a.asname for a in node.names if a.name == target and a.asname)
         elif isinstance(node, ast.ImportFrom):
             package = ".".join(read_parts(node, pkg))
             hits = [a for a in node.names if f"{package}.{a.name}" == target]
@@ -114,10 +104,7 @@ def regroup_import(node: ast.ImportFrom, reader: Reader, line: str) -> Edit:
     for alias in node.names:
         home = plan.home[alias.name].parts if alias.name in plan.moved else stay
         by_home.setdefault(home, []).append(alias)
-    statements = [
-        relative_import(home, reader.pkg, _piece(group), relative=node.level > 0)
-        for home, group in by_home.items()
-    ]
+    statements = [relative_import(home, reader.pkg, _piece(group), relative=node.level > 0) for home, group in by_home.items()]
     text = ("\n" + " " * node.col_offset).join(sorted(statements, key=import_sort_key))
     end = node.end_lineno or node.lineno
     return Edit(node.lineno, node.col_offset, end, len(line.encode("utf-8")), text)
@@ -130,9 +117,7 @@ def string_edits(reader: Reader) -> Iterator[Edit]:
         if not (isinstance(node, ast.Constant) and isinstance(node.value, str)):
             continue
         name = node.value.removeprefix(f"{plan.source.dotted}.")
-        span = Edit(
-            node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, ""
-        )
+        span = Edit(node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, "")
         literal = slice_span(reader.lines, span)
         if name != node.value and name in plan.moved and literal[:1] in "\"'":
             home = ".".join(plan.home[name].parts)
@@ -152,9 +137,7 @@ def import_edits(reader: Reader) -> Iterator[Edit]:
             yield regroup_import(node, reader, reader.lines[end - 1])
 
 
-def quoted_attributes(
-    node: ast.Constant, aliases: Collection[str]
-) -> list[ast.Attribute]:
+def quoted_attributes(node: ast.Constant, aliases: Collection[str]) -> list[ast.Attribute]:
     """Every ``<alias>.<name>`` the expression this string spells reads."""
     if not any(alias in node.value for alias in aliases):
         return []
@@ -163,11 +146,7 @@ def quoted_attributes(
     except SyntaxError:
         return []
     return [
-        sub
-        for sub in ast.walk(inner)
-        if isinstance(sub, ast.Attribute)
-        and isinstance(sub.value, ast.Name)
-        and sub.value.id in aliases
+        sub for sub in ast.walk(inner) if isinstance(sub, ast.Attribute) and isinstance(sub.value, ast.Name) and sub.value.id in aliases
     ]
 
 
@@ -185,18 +164,12 @@ def quoted_edits(reader: Reader) -> Iterator[tuple[Edit, tuple[str, ...]]]:
         moved = [a for a in quoted_attributes(node, aliases) if a.attr in plan.moved]
         if not moved:
             continue
-        span = Edit(
-            node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, ""
-        )
+        span = Edit(node.lineno, node.col_offset, node.end_lineno, node.end_col_offset, "")
         text, needed = slice_span(reader.lines, span), []
         for sub in moved:
             home = plan.home[sub.attr]
-            text = text.replace(
-                f"{sub.value.id}.{sub.attr}", f"{home.path.stem}.{sub.attr}"
-            )
-            needed.append(
-                relative_import(home.pkg, pkg, home.path.stem, relative=is_relative)
-            )
+            text = text.replace(f"{sub.value.id}.{sub.attr}", f"{home.path.stem}.{sub.attr}")
+            needed.append(relative_import(home.pkg, pkg, home.path.stem, relative=is_relative))
         yield span._replace(text=text), tuple(needed)
 
 
@@ -212,14 +185,10 @@ def alias_edits(reader: Reader) -> Iterator[tuple[Edit, str]]:
         home, value = plan.home[node.attr], node.value
         stem = home.path.stem
         span = (value.lineno, value.col_offset, value.end_lineno, value.end_col_offset)
-        yield Edit(*span, stem), relative_import(
-            home.pkg, pkg, stem, relative=is_relative
-        )
+        yield Edit(*span, stem), relative_import(home.pkg, pkg, stem, relative=is_relative)
 
 
-def scoped_imports(
-    scope: ast.AST, body: ast.AST | None = None
-) -> Iterator[ImportScope]:
+def scoped_imports(scope: ast.AST, body: ast.AST | None = None) -> Iterator[ImportScope]:
     """Each import with the definition whose body its names are bound in."""
     for child in ast.iter_child_nodes(body if body is not None else scope):
         if isinstance(child, (ast.Import, ast.ImportFrom)):
@@ -230,19 +199,12 @@ def scoped_imports(
             yield from scoped_imports(scope, child)
 
 
-def _live_aliases(
-    scope: ast.AST,
-    aliases: set[str],
-    repointed: Collection[tuple[int, int]],
-    moved: Collection[str],
-) -> set[str]:
+def _live_aliases(scope: ast.AST, aliases: set[str], repointed: Collection[tuple[int, int]], moved: Collection[str]) -> set[str]:
     """The aliases still read inside one scope, a quoted annotation counted."""
     read = {
         node.id
         for node in ast.walk(scope)
-        if isinstance(node, ast.Name)
-        and node.id in aliases
-        and (node.lineno, node.col_offset) not in repointed
+        if isinstance(node, ast.Name) and node.id in aliases and (node.lineno, node.col_offset) not in repointed
     }
     return read | {
         sub.value.id
@@ -253,9 +215,7 @@ def _live_aliases(
     }
 
 
-def stale_alias_edits(
-    reader: Reader, *, repointed: Collection[tuple[int, int]]
-) -> Iterator[Edit]:
+def stale_alias_edits(reader: Reader, *, repointed: Collection[tuple[int, int]]) -> Iterator[Edit]:
     """Drop an import of the source module no read is left for.
 
     A name is still read where the repointing did not take it, so an alias a
@@ -309,18 +269,10 @@ def rewrite_reader(relative: Path, plan: Plan, repo: Path) -> list[str]:
         if statement not in text:
             line = _import_anchor(reader.tree, statement)
             by_anchor.setdefault(line, []).append(statement)
-    edits += [
-        Edit(line, 0, line, 0, "".join(s + "\n" for s in group))
-        for line, group in by_anchor.items()
-    ]
-    report = [
-        f"{e.line}  {slice_span(lines, e)!r} -> {e.text!r}"
-        for e in sorted(edits, key=lambda e: (e.line, e.col))
-    ]
+    edits += [Edit(line, 0, line, 0, "".join(s + "\n" for s in group)) for line, group in by_anchor.items()]
+    report = [f"{e.line}  {slice_span(lines, e)!r} -> {e.text!r}" for e in sorted(edits, key=lambda e: (e.line, e.col))]
     if plan.write:
-        (repo / relative).write_bytes(
-            newline.join(apply_edits(lines, edits)).encode("utf-8")
-        )
+        (repo / relative).write_bytes(newline.join(apply_edits(lines, edits)).encode("utf-8"))
     return report
 
 

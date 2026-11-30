@@ -44,9 +44,7 @@ CONSTRUCTOR_HOME = "calculator/program/compile.py"
 RECORDS = tuple(
     name
     for name, value in vars(action_families).items()
-    if isinstance(value, type)
-    and issubclass(value, SurvivalAction)
-    and value is not SurvivalAction
+    if isinstance(value, type) and issubclass(value, SurvivalAction) and value is not SurvivalAction
 )
 
 
@@ -75,11 +73,7 @@ def _construction_sites(*callees: str) -> dict[str, int]:
     tally: dict[str, int] = {}
     for path in sorted(SRC.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        count = sum(
-            1
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call) and _called_name(node) in callees
-        )
+        count = sum(1 for node in ast.walk(tree) if isinstance(node, ast.Call) and _called_name(node) in callees)
         if count:
             tally[_repo_path(path)] = count
     return tally
@@ -113,9 +107,7 @@ class TestOneConstructor:
     def test_every_construction_expression_is_in_the_one_home(self) -> None:
         """Expressions, not text: ``grep`` also matches the class and a docstring."""
         sites = _construction_sites(*RECORDS)
-        outside = {
-            path: count for path, count in sites.items() if path != CONSTRUCTOR_HOME
-        }
+        outside = {path: count for path, count in sites.items() if path != CONSTRUCTOR_HOME}
         assert outside == {}
 
     def test_the_home_actually_constructs(self) -> None:
@@ -131,16 +123,10 @@ class TestOneDirection:
         for path in sorted(SURVIVAL.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
-                if isinstance(node, ast.ImportFrom) and "program" in (
-                    node.module or ""
-                ):
+                if isinstance(node, ast.ImportFrom) and "program" in (node.module or ""):
                     offenders.append((_repo_path(path), node.module or ""))
                 if isinstance(node, ast.Import):
-                    offenders.extend(
-                        (_repo_path(path), alias.name)
-                        for alias in node.names
-                        if "program" in alias.name
-                    )
+                    offenders.extend((_repo_path(path), alias.name) for alias in node.names if "program" in alias.name)
         assert offenders == []
 
     def test_the_walk_authored_builder_arrives_as_a_parameter(self) -> None:
@@ -179,9 +165,7 @@ class TestTheAllocationBudget:
         """
         from scripts.bench_coupled_optimizer import allocation_probe
 
-        recorded = json.loads(FINGERPRINTS.read_text(encoding="utf-8"))["alloc"][
-            "cassiopeia_3champ"
-        ]
+        recorded = json.loads(FINGERPRINTS.read_text(encoding="utf-8"))["alloc"]["cassiopeia_3champ"]
         ceiling = recorded["peak_bytes"] * (1 + recorded["margin"])
         # The probe puts the app in benchmark mode; a test gives that back.
         with app_config():
@@ -206,9 +190,7 @@ class TestViewPurity:
         sites = impurities()
         assert not sites, "arithmetic reachable from a view:\n" + report(sites)
 
-    def test_the_walk_reaches_the_writer_the_registry_and_all_five_views(
-        self,
-    ) -> None:
+    def test_the_walk_reaches_the_writer_the_registry_and_all_five_views(self) -> None:
         """A purity check over an empty call graph is not a check."""
         from tests.view_purity import call_graph
 
@@ -237,8 +219,7 @@ class TestViewPurity:
 
         doctored = (SRC / "program" / "views" / "tdd.py").read_text(encoding="utf-8")
         doctored = doctored.replace(
-            "    fold = result.objective",
-            "    fold = result.objective\n    _leaked = 1.0 + float(result.duration)",
+            "    fold = result.objective", "    fold = result.objective\n    _leaked = 1.0 + float(result.duration)"
         )
         sites = impurities({"program.views.tdd": doctored})
         assert [site.what for site in sites] == ["Add"]
@@ -249,21 +230,13 @@ class TestViewPurity:
         from tests.view_purity import impurities
 
         doctored = (SRC / "program" / "precision.py").read_text(encoding="utf-8")
+        doctored = doctored.replace("def round_field(", "def _view_math(a, b):\n    return a * b\n\n\ndef round_field(")
+        assert not impurities({"program.precision": doctored}), "an unreachable helper is not in the call graph"
         doctored = doctored.replace(
-            "def round_field(",
-            "def _view_math(a, b):\n    return a * b\n\n\ndef round_field(",
-        )
-        assert not impurities(
-            {"program.precision": doctored}
-        ), "an unreachable helper is not in the call graph"
-        doctored = doctored.replace(
-            "    return round(float(value), digits_for(field))",
-            "    return round(_view_math(float(value), 1.0), digits_for(field))",
+            "    return round(float(value), digits_for(field))", "    return round(_view_math(float(value), 1.0), digits_for(field))"
         )
         sites = impurities({"program.precision": doctored})
-        assert [(site.module, site.what) for site in sites] == [
-            ("program.precision", "Mult")
-        ]
+        assert [(site.module, site.what) for site in sites] == [("program.precision", "Mult")]
 
 
 class TestEveryViewTakesTheWalkAndNothingElse:
@@ -297,9 +270,7 @@ class TestEveryViewTakesTheWalkAndNothingElse:
         imported = importlib.import_module(path)
         return getattr(imported, name)
 
-    def test_each_view_takes_a_program_and_a_walk_result_and_no_third_thing(
-        self,
-    ) -> None:
+    def test_each_view_takes_a_program_and_a_walk_result_and_no_third_thing(self) -> None:
         import inspect
         import typing
 
@@ -310,9 +281,7 @@ class TestEveryViewTakesTheWalkAndNothingElse:
             view = self._front_door(spec)
             parameters = list(inspect.signature(view).parameters.values())
             assert [p.name for p in parameters] == ["program", "result"], spec
-            assert all(
-                p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD for p in parameters
-            ), spec
+            assert all(p.kind is inspect.Parameter.POSITIONAL_OR_KEYWORD for p in parameters), spec
             hints = typing.get_type_hints(view)
             assert hints["program"] is Program, spec
             assert hints["result"] is WalkResult, spec

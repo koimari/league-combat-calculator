@@ -36,23 +36,11 @@ from src import app as app_module
 from src.calculator.healing_helpers import modifier_at_rank
 
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
-_ENEMY = {
-    "champion": "Ahri",
-    "level": 18,
-    "items": [],
-    "role": "mid",
-    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-}
+_ENEMY = {"champion": "Ahri", "level": 18, "items": [], "role": "mid", "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}
 _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 
-def _fight(
-    champion: str,
-    *,
-    ap_item: str | None = None,
-    ranks: dict | None = None,
-    duration: int = 10,
-) -> dict:
+def _fight(champion: str, *, ap_item: str | None = None, ranks: dict | None = None, duration: int = 10) -> dict:
     payload = {
         "champion": champion,
         "level": 18,
@@ -70,25 +58,15 @@ def _fight(
 
 
 def _main_heals(combat: dict) -> list[dict]:
-    return [
-        event
-        for event in combat.get("healing_events", [])
-        if event.get("attacker") == "main"
-    ]
+    return [event for event in combat.get("healing_events", []) if event.get("attacker") == "main"]
 
 
 def _main_ap(combat: dict) -> float:
-    row = next(
-        participant
-        for participant in combat["participants"]
-        if participant["participant_id"] == "main"
-    )
+    row = next(participant for participant in combat["participants"] if participant["participant_id"] == "main")
     return float(row["stats"]["ability_power"])
 
 
-def _leveling_modifier(
-    champion: str, slot: str, attribute: str, rank: int, modifier_index: int
-) -> float:
+def _leveling_modifier(champion: str, slot: str, attribute: str, rank: int, modifier_index: int) -> float:
     """Read one modifier's raw value at rank from data/champions.json."""
     ability = _CHAMPION_DATA[champion]["abilities"][slot][0]
     for effect in ability.get("effects", []):
@@ -116,19 +94,13 @@ def test_rakan_gleaming_quill_heals_per_level_plus_ap():
     40 : 230 (+ 55% AP) at level 18 -> 210 (+ 55% AP).
     """
     # Keep the Q heal timing isolated from Rakan's separate R charm.
-    combat = _fight(
-        "Rakan",
-        ap_item="Rabadon's Deathcap",
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-    )
+    combat = _fight("Rakan", ap_item="Rabadon's Deathcap", ranks={"Q": 5, "W": 5, "E": 5, "R": 0})
     ap = _main_ap(combat)
     flat = _flat_value("Rakan", "Q", "Heal", 18)
     ratio = _ap_ratio_percent("Rakan", "Q", "Heal", 18)
     assert flat == pytest.approx(210.0)
     assert ratio == pytest.approx(55.0)
-    heals = [
-        event for event in _main_heals(combat) if event["source"] == "Gleaming Quill"
-    ]
+    heals = [event for event in _main_heals(combat) if event["source"] == "Gleaming Quill"]
     assert heals, "Gleaming Quill heal missing"
     # The heal fires 3 seconds after the Q hit (no ally enters the radius
     # in a 1v1) and is inside the 10s window.
@@ -147,11 +119,7 @@ def test_sona_aria_of_perseverance_heals_on_w_cast():
     ratio = _ap_ratio_percent("Sona", "W", "Heal", 5)
     assert flat == pytest.approx(90.0)
     assert ratio == pytest.approx(30.0)
-    heals = [
-        event
-        for event in _main_heals(combat)
-        if event["source"] == "Aria of Perseverance"
-    ]
+    heals = [event for event in _main_heals(combat) if event["source"] == "Aria of Perseverance"]
     assert heals, "Aria of Perseverance heal missing"
     expected = flat + ratio / 100.0 * ap
     assert heals[0]["amount"] == pytest.approx(expected, abs=0.06)
@@ -171,12 +139,8 @@ def test_janna_monsoon_heals_in_sourced_ticks_on_r_channel():
     assert heals, "Monsoon heal missing"
     assert len(heals) == 12
     expected_per_tick = per_tick + ratio / 100.0 * ap
-    assert all(
-        event["amount"] == pytest.approx(expected_per_tick, abs=0.06) for event in heals
-    )
-    assert sum(event["amount"] for event in heals) == pytest.approx(
-        total_flat + 150.0 / 100.0 * ap, abs=0.6
-    )
+    assert all(event["amount"] == pytest.approx(expected_per_tick, abs=0.06) for event in heals)
+    assert sum(event["amount"] for event in heals) == pytest.approx(total_flat + 150.0 / 100.0 * ap, abs=0.6)
 
 
 def test_milio_breath_of_life_heals_on_r_cast():
@@ -187,9 +151,7 @@ def test_milio_breath_of_life_heals_on_r_cast():
     ratio = _ap_ratio_percent("Milio", "R", "Heal", 3)
     assert flat == pytest.approx(350.0)
     assert ratio == pytest.approx(50.0)
-    heals = [
-        event for event in _main_heals(combat) if event["source"] == "Breath of Life"
-    ]
+    heals = [event for event in _main_heals(combat) if event["source"] == "Breath of Life"]
     assert heals, "Breath of Life heal missing"
     expected = flat + ratio / 100.0 * ap
     assert heals[0]["amount"] == pytest.approx(expected, abs=0.06)
@@ -203,22 +165,14 @@ def test_taric_starlights_touch_heals_per_stocked_charge():
     description text in data/champions.json.
     """
     combat = _fight("Taric", ap_item="Rabadon's Deathcap")
-    row = next(
-        participant
-        for participant in combat["participants"]
-        if participant["participant_id"] == "main"
-    )
+    row = next(participant for participant in combat["participants"] if participant["participant_id"] == "main")
     ap = float(row["stats"]["ability_power"])
     max_health = float(row["stats"]["health"])
     charges = _flat_value("Taric", "Q", "Maximum Charges", 5)
     assert charges == pytest.approx(5.0)
-    descriptions = " ".join(
-        effect.get("description", "")
-        for effect in _CHAMPION_DATA["Taric"]["abilities"]["Q"][0].get("effects", [])
-    )
+    descriptions = " ".join(effect.get("description", "") for effect in _CHAMPION_DATA["Taric"]["abilities"]["Q"][0].get("effects", []))
     per_charge_match = re.search(
-        r"for\s+(\d+(?:\.\d+)?)\s*\(\+\s*(\d+(?:\.\d+)?)%\s*AP\)"
-        r"\s*\(\+\s*(\d+(?:\.\d+)?)%\s*of his maximum health\)\s*per charge",
+        r"for\s+(\d+(?:\.\d+)?)\s*\(\+\s*(\d+(?:\.\d+)?)%\s*AP\)" r"\s*\(\+\s*(\d+(?:\.\d+)?)%\s*of his maximum health\)\s*per charge",
         descriptions,
         flags=re.IGNORECASE,
     )
@@ -228,9 +182,7 @@ def test_taric_starlights_touch_heals_per_stocked_charge():
         + ap * float(per_charge_match.group(2)) / 100.0
         + max_health * float(per_charge_match.group(3)) / 100.0
     )
-    heals = [
-        event for event in _main_heals(combat) if event["source"] == "Starlight's Touch"
-    ]
+    heals = [event for event in _main_heals(combat) if event["source"] == "Starlight's Touch"]
     assert heals, "Starlight's Touch heal missing"
     assert heals[0]["amount"] == pytest.approx(charges * per_charge, abs=0.06)
 
@@ -242,11 +194,7 @@ def test_bard_caretakers_shrine_has_no_sourced_fight_trigger():
     heal; asserting absence pins that the rule is not fabricated.
     """
     combat = _fight("Bard")
-    assert not [
-        event
-        for event in _main_heals(combat)
-        if "Shrine" in event["source"] or event["source"] == "Caretaker's Shrine"
-    ]
+    assert not [event for event in _main_heals(combat) if "Shrine" in event["source"] or event["source"] == "Caretaker's Shrine"]
 
 
 def test_yuumi_feline_friendship_pays_the_level_row_on_a_damaging_hit():
@@ -262,14 +210,9 @@ def test_yuumi_feline_friendship_pays_the_level_row_on_a_damaging_hit():
     level 18 -> 110 (+ 30% AP).
     """
     combat = _fight("Yuumi", ap_item="Rabadon's Deathcap")
-    heals = [
-        event for event in _main_heals(combat) if event["source"] == "Feline Friendship"
-    ]
+    heals = [event for event in _main_heals(combat) if event["source"] == "Feline Friendship"]
     assert heals, "Feline Friendship heal missing"
-    expected = (
-        _flat_value("Yuumi", "P", "Heal", 18)
-        + _main_ap(combat) * _ap_ratio_percent("Yuumi", "P", "Heal", 18) / 100.0
-    )
+    expected = _flat_value("Yuumi", "P", "Heal", 18) + _main_ap(combat) * _ap_ratio_percent("Yuumi", "P", "Heal", 18) / 100.0
     assert heals[0]["time"] == pytest.approx(0.0)
     assert heals[0]["amount"] == pytest.approx(expected, abs=0.06)
 
@@ -286,16 +229,9 @@ def test_yuumi_feline_friendship_is_gated_by_its_own_recharge_row():
     recharge = float(cooldown["modifiers"][0]["values"][17])
 
     combat = _fight("Yuumi", duration=30)
-    times = [
-        float(event["time"])
-        for event in _main_heals(combat)
-        if event["source"] == "Feline Friendship"
-    ]
+    times = [float(event["time"]) for event in _main_heals(combat) if event["source"] == "Feline Friendship"]
     assert len(times) >= 2, "a 30s fight should re-arm the gate at least once"
-    assert all(
-        later - earlier >= recharge - 1e-6
-        for earlier, later in itertools.pairwise(times)
-    )
+    assert all(later - earlier >= recharge - 1e-6 for earlier, later in itertools.pairwise(times))
 
 
 def test_zilean_chronoshift_has_no_sourced_fight_trigger():
@@ -305,6 +241,4 @@ def test_zilean_chronoshift_has_no_sourced_fight_trigger():
     casting R is not itself a heal, so no sourced self-heal is authored.
     """
     combat = _fight("Zilean")
-    assert not [
-        event for event in _main_heals(combat) if event["source"] == "Chronoshift"
-    ]
+    assert not [event for event in _main_heals(combat) if event["source"] == "Chronoshift"]

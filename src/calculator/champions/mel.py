@@ -1,93 +1,30 @@
-"""Mel: full-entry-reviewed packet module.
-
-P (Searing Brilliance) is priced as a cast-armed empower window: each ability
-cast generates three stacks and the next basic attack consumes them to fire an
-equal number of projectiles, 8 to 30 by level (+ 4% AP) each, to a sourced
-maximum of nine.
-R (Golden Eclipse) prices the flat "Magic Damage" row plus its third modifier,
-a per-Overwhelm-stack term, times the explicit ``r_overwhelm_stacks``, default
-3, the stacks a one-rotation combo banks before the blast.
-W (Rebuttal) is ``no_damage``.  Its "Replicated Projectile Magic Damage
-Modifier" is a percentage of the ORIGINAL enemy projectile's damage, and this
-calculator models no enemy projectile source, so the shield and the
-conditional reflection are state.
-Overwhelm's stored-damage execute, which fires when the stored total exceeds
-the target's current health, is a kill boundary rather than damage: it is
-documented and deliberately off the ``execute_threshold_ratio`` seam.
-"""
-
 import re
 from typing import Any
 
 from ..ability_prose import CachedSentence
 from ..ability_spec import DamagePart
-from ..binary_roots import (
-    calculation_coefficient,
-    calculation_interpolation,
-    data_value,
-    spell_object,
-)
+from ..binary_roots import calculation_coefficient, calculation_interpolation, data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import ONHIT, SlotCtx
-from .inputs import int_option
 from .module_helpers import ability_slot, no_damage_slot, ranked_slot
 from .packet_module import build_packet_module
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry, on_hit_entry
-from .slot_extract import (
-    PER_LEVEL_SCALING,
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    extract_value,
-    find_named_leveling,
-)
+from .slot_extract import PER_LEVEL_SCALING, ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling
 
 PACKET_SHA256 = "4729cb0ee938dd410196bc3e6ea901bac4caf07fbe25859ce9532c9bf6648aea"
 
-
-# Default Overwhelm stacks the blast detonates in a one-rotation combo.
-# P prose: "Mel's basic attacks and abilities apply a stack of Overwhelm
-# for each instance of damage they deal"; Q alone fires 10 bolts, so a
-# modest 3-stack default is conservative and user-tunable.
 _R_DEFAULT_OVERWHELM_STACKS = 3
-# The per-stack term's fixed AP ratio: " (+ 4% AP) per Overwhelm stack".
 _R_PER_STACK_AP_RATIO = 0.04
 
-# ---------------------------------------------------------------------------
-# P (Searing Brilliance) — game-file rule declaration.
-# Verify on patch updates against "MelPassive" {64e86cf4} in the game file
-# data/bin/characters/mel.bin.json:
-#   mSpell.DataValues       PassiveBonusMissiles      3.0 (every rank)
-#                           MaxPassiveBonusMissiles   9.0 (every rank)
-#                           BonusAttackDuration       5.0 (every rank)
-#   mSpell.mSpellCalculations.PassiveBonusMissileDamage
-#       ByCharLevelInterpolationCalculationPart  8.0 -> 30.0
-#     + StatByCoefficientCalculationPart         0.04  (ability power)
-# Every one of those five numbers is cross-checked against the cached
-# wiki entry below (3 stacks per cast / 9 maximum / 5 seconds in the P
-# prose; the 8 : 30 ramp and the 9x maximum as the two "Per-Level
-# Scaling" rows), so a patch that moves either source fails loudly.
-# ---------------------------------------------------------------------------
 _MEL_P_SPELL = spell_object("Mel", "MelPassive")
 _P_MISSILES_PER_CAST = int(data_value(_MEL_P_SPELL, "PassiveBonusMissiles"))
 _P_MAX_MISSILES = int(data_value(_MEL_P_SPELL, "MaxPassiveBonusMissiles"))
 _P_WINDOW_DURATION = data_value(_MEL_P_SPELL, "BonusAttackDuration")
 _P_MISSILE_AP_RATIO = calculation_coefficient(_MEL_P_SPELL, "PassiveBonusMissileDamage")
-_P_MISSILE_LEVEL_1, _P_MISSILE_LEVEL_18 = calculation_interpolation(
-    _MEL_P_SPELL, "PassiveBonusMissileDamage"
-)
-# The cached wiki rows the game-file ladder must reproduce.  Occurrence 0
-# is the per-projectile ramp ("8 : 30 (based on level)"); occurrence 1 is
-# the all-9-projectiles total ("72 : 270"), which corroborates the
-# 9-missile cap independently of the binary.
-# Rounding headroom: the cached rows are stored to 2 decimals, so the
-# per-projectile check allows +/- 0.01 and the 9x total check allows the
-# same error amplified nine-fold (worst observed 0.0047 and 0.04).
+_P_MISSILE_LEVEL_1, _P_MISSILE_LEVEL_18 = calculation_interpolation(_MEL_P_SPELL, "PassiveBonusMissileDamage")
 _P_PER_MISSILE_TOLERANCE = 0.01
 _P_TOTAL_TOLERANCE = 0.06
-# Every slot whose cast generates Searing Brilliance stacks: "Mel's
-# ability casts each generate 3 stacks" — all four ability slots.
 _P_ARMED_BY = ("Q", "W", "E", "R")
 
 _OVERWHELM_EXECUTE_BOUNDARY = (
@@ -110,16 +47,6 @@ _OVERWHELM_EXECUTE_BOUNDARY = (
 
 
 def _searing_brilliance_per_missile(ctx: SlotCtx, ability: dict[str, Any]) -> float:
-    """One blazing projectile's damage at ``ctx.level``, cross-checked.
-
-    The magnitude comes from the cached wiki row (the level ramp the
-    calculator can index at any level up to MAX_LEVEL); the game file's
-    ``PassiveBonusMissileDamage`` interpolation (8.0 -> 30.0 by champion
-    level, + 0.04 AP) is asserted against it here, and the second cached
-    row (the all-9-projectile total) is asserted to be exactly nine
-    times the first.  A patch that moves either source raises instead of
-    silently pricing a stale projectile.
-    """
     leveling = find_named_leveling(ability, PER_LEVEL_SCALING, occurrence=0)
     modifiers = (leveling or {}).get("modifiers") or []
     values = list(modifiers[0].get("values") or []) if modifiers else []
@@ -131,9 +58,7 @@ def _searing_brilliance_per_missile(ctx: SlotCtx, ability: dict[str, Any]) -> fl
         )
     index = min(max(int(ctx.level), 1), len(values)) - 1
     cached = float(values[index])
-    interpolated = _P_MISSILE_LEVEL_1 + (_P_MISSILE_LEVEL_18 - _P_MISSILE_LEVEL_1) * (
-        index / 17.0
-    )
+    interpolated = _P_MISSILE_LEVEL_1 + (_P_MISSILE_LEVEL_18 - _P_MISSILE_LEVEL_1) * (index / 17.0)
     if abs(cached - interpolated) > _P_PER_MISSILE_TOLERANCE:
         raise ValueError(
             "Mel P (Searing Brilliance) projectile damage drifted: the game "
@@ -143,9 +68,7 @@ def _searing_brilliance_per_missile(ctx: SlotCtx, ability: dict[str, Any]) -> fl
 
     total_leveling = find_named_leveling(ability, PER_LEVEL_SCALING, occurrence=1)
     total_modifiers = (total_leveling or {}).get("modifiers") or []
-    total_values = (
-        list(total_modifiers[0].get("values") or []) if total_modifiers else []
-    )
+    total_values = list(total_modifiers[0].get("values") or []) if total_modifiers else []
     if not total_values:
         raise ValueError(
             "Mel P (Searing Brilliance) is missing its cached maximum-stack "
@@ -165,26 +88,6 @@ def _searing_brilliance_per_missile(ctx: SlotCtx, ability: dict[str, Any]) -> fl
 
 @ability_slot("P")
 def _searing_brilliance(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: the stack-consuming empowered attack — a cast-armed on-hit.
-
-    Every ability cast generates 3 Searing Brilliance stacks for 5
-    seconds (capped at 9) and Mel's next basic attack consumes them all
-    to fire one blazing projectile per stack.  That is the engine's
-    cast-armed empower window (Taric's Bravado primitive): one arming
-    cast, one empowered swing, no flat multiplication by cast count.
-
-    ``charges_per_arm`` and ``max_charges`` are 1 because the kit grants
-    ONE empowered attack, not one per stack — the stacks are the
-    projectile COUNT inside that single swing, priced by
-    ``p_searing_brilliance_missiles`` (default 3, one cast's worth;
-    the sourced maximum 9 is the option's ceiling).  Consequence, a
-    deliberate understatement in the same direction as Miss Fortune's
-    Love Tap: when several casts stack before one swing the live game
-    detonates up to 9 projectiles on that swing while this row prices
-    the option's count on each consumed charge.  ``refresh_on_consume``
-    is deliberately absent — no cached source says consuming the buff
-    restarts its 5 seconds.
-    """
     per_missile = _searing_brilliance_per_missile(ctx, ability)
     missiles = int(ctx.option("p_searing_brilliance_missiles"))
     missiles = max(0, min(missiles, _P_MAX_MISSILES))
@@ -209,19 +112,13 @@ def _searing_brilliance(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]
         f"{missiles} blazing projectile(s) of {per_missile:.6g} magic damage "
         f"on the empowered attack (level {ctx.level}); an ability cast arms "
         f"one empowered attack for {_P_WINDOW_DURATION:g}s, stacking "
-        f"{_P_MISSILES_PER_CAST} projectiles per cast up to {_P_MAX_MISSILES}. "
-        + _OVERWHELM_EXECUTE_BOUNDARY
+        f"{_P_MISSILES_PER_CAST} projectiles per cast up to {_P_MAX_MISSILES}. " + _OVERWHELM_EXECUTE_BOUNDARY
     )
     return entry
 
 
 _searing_brilliance.phase = ONHIT
 
-
-# Every source (the wiki rows, MelW's mSpellCalculations, the atom catalog)
-# states a shield and a "% of the original damage" reflection, never a damage
-# amount, and the multiplicand is structurally absent: this calculator models
-# one attacker against a target that never casts.
 _rebuttal = no_damage_slot(
     "Rebuttal shields Mel (80-200 + 70% AP) and reflects enemy "
     "projectiles at 40-60% (+ 5% per 100 AP) of their original "
@@ -231,21 +128,14 @@ _rebuttal = no_damage_slot(
     "damage.* atom exists for MelW."
 )
 
-
 _OVERWHELM_STACK_LIFE = CachedSentence(
     re.compile(r"apply a stack of Overwhelm[^.]*?for (?P<value>\d+(?:\.\d+)?) seconds"),
-    missing=(
-        "Mel P: the cached innate no longer states Overwhelm's stack life "
-        "('apply a stack of Overwhelm ... for N seconds')"
-    ),
+    missing=("Mel P: the cached innate no longer states Overwhelm's stack life " "('apply a stack of Overwhelm ... for N seconds')"),
 )
-# "stacking infinitely" — the cache states no cap, so the rail the option
-# already declared is the bound, and it is a declared one, not a sourced.
 _R_MAX_OVERWHELM_STACKS = 50
 
 
 def _overwhelm_window(ctx: SlotCtx) -> dict[str, Any]:
-    """The cached life of an Overwhelm stack, and what applies one."""
     return {
         "arming_slots": (),
         "max_stacks": _R_MAX_OVERWHELM_STACKS,
@@ -259,14 +149,7 @@ def _overwhelm_window(ctx: SlotCtx) -> dict[str, Any]:
 
 
 @ranked_slot
-def _golden_eclipse(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: flat Magic Damage row + (4/7/10 + 4% AP) per Overwhelm stack."""
-    # The wiki's "Magic Damage" row: flat + 30% AP + per-stack term.  The
-    # per-stack unit (" (+ 4% AP) per Overwhelm stack on the target") is
-    # not a generic scaling unit, so the flat+AP share comes from the row
-    # and the per-stack share is priced explicitly below.
+def _golden_eclipse(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     flat_share = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     per_stack = extract_value(ability, "Magic Damage", rank, modifier_index=2)
     per_stack += _R_PER_STACK_AP_RATIO * float(ctx.stat("ability_power") or 0.0)
@@ -274,29 +157,10 @@ def _golden_eclipse(
     stacks = int(requested if requested is not None else _R_DEFAULT_OVERWHELM_STACKS)
     stacks = max(0, min(stacks, _R_MAX_OVERWHELM_STACKS))
     total = flat_share + per_stack * stacks
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-        # One radiant blast on the marked target, so one part and one hit —
-        # the certification that carries R's reviewed "no control" into the
-        # event ledger.
-        event_order_certified="single_hit",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit")
     if requested is None:
-        # Every damage instance Mel lands applies a stack, so the level the
-        # blast reads is what her swings and ability hits put on the target
-        # inside the cached window (champions/armed_procs.py).
         window = _overwhelm_window(ctx)
-        entry["parts"] = (
-            DamagePart(
-                "magic",
-                total,
-                stack_scaled_damage=lambda level: flat_share + per_stack * level,
-            ),
-        )
+        entry["parts"] = (DamagePart("magic", total, stack_scaled_damage=lambda level: flat_share + per_stack * level),)
         entry["stack_window"] = window
         entry["detail"] = (
             f"{flat_share:g} flat + {per_stack:g} per Overwhelm stack; the "
@@ -304,208 +168,48 @@ def _golden_eclipse(
             f"their {window['stack_seconds']:g}s window"
         )
     else:
-        entry["detail"] = (
-            f"{flat_share:g} flat + {per_stack:g} per Overwhelm stack x "
-            f"{stacks} stack(s)"
-        )
+        entry["detail"] = f"{flat_share:g} flat + {per_stack:g} per Overwhelm stack x " f"{stacks} stack(s)"
     return entry
 
 
 @ranked_slot
-def _radiant_volley(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: the full 6-10 bolt volley — Initial Explosion + subsequent bolts.
-
-    The reviewed packet priced only the "Initial Explosion Magic Damage"
-    row.  The wiki's "Total Magic Damage" row equals the initial
-    explosion plus (Number of Bolts - 1) subsequent explosions (160 + 9 x
-    13 == 277 at rank 5, and the AP shares 55 + 9 x 5 == 100), so one
-    cast against the primary target prices every bolt that lands in the
-    target area.  The volley launches over the sourced 0.5 seconds, with
-    the bolts distributing evenly.
-    """
-    initial = extract_named(
-        ability, "Initial Explosion Magic Damage", rank, ctx.stats, ctx.target
-    )
-    subsequent = extract_named(
-        ability, "Magic Damage per Subsequent Explosion", rank, ctx.stats, ctx.target
-    )
+def _radiant_volley(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    initial = extract_named(ability, "Initial Explosion Magic Damage", rank, ctx.stats, ctx.target)
+    subsequent = extract_named(ability, "Magic Damage per Subsequent Explosion", rank, ctx.stats, ctx.target)
     bolts = max(1, int(extract_value(ability, "Number of Bolts", rank)))
     total = initial + subsequent * (bolts - 1)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     interval = 0.5 / bolts
     entry["parts"] = (
         DamagePart("magic", amount=initial, time_offset=0.0),
-        DamagePart(
-            "magic",
-            amount=subsequent,
-            count=bolts - 1,
-            time_offset=interval,
-            hit_interval=interval,
-        ),
+        DamagePart("magic", amount=subsequent, count=bolts - 1, time_offset=interval, hit_interval=interval),
     )
-    entry["detail"] = (
-        f"{bolts} bolts: initial explosion {initial:g} + {bolts - 1} x "
-        f"subsequent {subsequent:g} over the 0.5s volley"
-    )
+    entry["detail"] = f"{bolts} bolts: initial explosion {initial:g} + {bolts - 1} x " f"subsequent {subsequent:g} over the 0.5s volley"
     return entry
 
 
 @ranked_slot
-def _solar_snare(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: orb hit + the solar-field DoT (game-file-sourced 0.5s window).
-
-    The reviewed packet priced only the orb.  The orb also emanates a
-    field that deals "Field Magic Damage per Tick" every 0.125 seconds;
-    the game files (mel.bin.json MelE DataValues) source the field's
-    DoTDuration as 0.5s at AreaTicksPerSecond 8, so a target inside the
-    field takes 4 ticks (2 / 3.5 / 5 / 6.5 / 8 + 1% AP each), matching
-    the wiki's per-second row (8 x per-tick == Field Magic Damage per
-    Second) over the 0.5s window.  The field expands after the sourced
-    0.5-second delay, so the first tick lands at 0.5s.
-    """
+def _solar_snare(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     orb = extract_named(ability, "Orb Magic Damage", rank, ctx.stats, ctx.target)
-    per_tick = extract_named(
-        ability, "Field Magic Damage per Tick", rank, ctx.stats, ctx.target
-    )
+    per_tick = extract_named(ability, "Field Magic Damage per Tick", rank, ctx.stats, ctx.target)
     total = orb + per_tick * 4
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-    )
-    # The two halves of Solar Snare do not control alike — "enemies hit by
-    # the orb are dealt magic damage and rooted for 1.5 seconds", while
-    # "enemies within the field are dealt magic damage and slowed by 30%
-    # every 0.125 seconds" — so the reviewed kind is authored per part
-    # rather than declared once for the slot.
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (
         DamagePart("magic", amount=orb, time_offset=0.0, cc_kind="root"),
-        DamagePart(
-            "magic",
-            amount=per_tick,
-            count=4,
-            time_offset=0.5,
-            hit_interval=0.125,
-            cc_kind="slow",
-        ),
+        DamagePart("magic", amount=per_tick, count=4, time_offset=0.5, hit_interval=0.125, cc_kind="slow"),
     )
     entry["dot_duration"] = 0.5
-    entry["detail"] = (
-        f"orb {orb:g} + 4 field ticks of {per_tick:g} (0.5s DoT at "
-        "8 ticks/s, game-file MelE DoTDuration)"
-    )
+    entry["detail"] = f"orb {orb:g} + 4 field ticks of {per_tick:g} (0.5s DoT at " "8 ticks/s, game-file MelE DoTDuration)"
     return entry
 
 
-# Reviewed crowd control, read from the cached kit.  Q (Radiant Volley)
-# is bolts that "explode[] upon landing to deal magic damage to nearby
-# enemies" with no control clause, and R (Golden Eclipse) "deal[s] magic
-# damage to each of them" and reveals, which is not control.  E's orb and
-# field answer differently and are authored per part (see
-# ``_solar_snare``).  P's Searing Brilliance projectiles "fire ... at the
-# target" and do nothing else, so the slot answers "none" for the
-# empowered swing it arms; W authors no damage part of its own.
 MODULE_CC = {"P": "none", "Q": "none", "E": CC_PER_PART, "R": "none", "W": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Mel",
     PACKET_SHA256,
-    slot_parsers={
-        "P": _searing_brilliance,
-        "W": _rebuttal,
-        "Q": _radiant_volley,
-        "E": _solar_snare,
-        "R": _golden_eclipse,
-    },
+    slot_parsers={"P": _searing_brilliance, "W": _rebuttal, "Q": _radiant_volley, "E": _solar_snare, "R": _golden_eclipse},
     cc_kinds=MODULE_CC,
 )
 
-OPTIONS = [
-    *list(OPTIONS),
-    int_option(
-        "r_overwhelm_stacks",
-        _R_DEFAULT_OVERWHELM_STACKS,
-        minimum=0,
-        maximum=50,
-        label=(
-            "Overwhelm stacks at detonation; unset derives them from the "
-            "damage instances that applied them inside their window"
-        ),
-        derives=True,
-        rotation={
-            "role": "consume",
-            "slot": "R",
-            "condition": "overwhelm",
-            "kind": "stack_consume",
-        },
-    ),
-    int_option(
-        "p_searing_brilliance_missiles",
-        _P_MISSILES_PER_CAST,
-        minimum=0,
-        maximum=_P_MAX_MISSILES,
-        label="Searing Brilliance projectiles consumed per empowered attack",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-]
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "P (Searing Brilliance) arms one empowered basic attack for 5s per ability cast.",
-    "The swing fires 8 to 30 by level + 4% AP per stack (data/champions.json P, "
-    "'Per-Level Scaling' 0).",
-    "mel.bin.json MelPassive interpolates 8.0 to 30.0 at 0.04 AP, with "
-    "BonusAttackDuration 5.0.",
-    "p_searing_brilliance_missiles (default 3, one cast's stacks) has ceiling 9, the "
-    "sourced cap.",
-    "A swing consuming several casts' stacks is therefore understated, never "
-    "overstated.",
-    "Both cached Per-Level Scaling rows are asserted against the game-file ladder, so "
-    "drift raises.",
-    "Overwhelm (P mechanic 2) is a kill boundary: documented, not priced.",
-    "It stores 50/60/70/80 + 10% AP, then 2/3/4/5 + 0.75% AP per stack.",
-    "It detonates when the stored post-mitigation damage exceeds health and shields.",
-    "The engine's execute seam takes a share of the target's MAXIMUM health.",
-    "Mel's threshold is a DAMAGE quantity, sized by the target's MR and Mel's pen.",
-    "An unmitigated ratio would be strictly larger than the real one: invented kills.",
-    "W (Rebuttal) prices no damage: the target never casts, so the multiplicand is "
-    "structurally absent.",
-    "Its modifiers are percentages of the enemy projectile's damage, 40-60% + 5% per "
-    "100 AP magic.",
-    "The physical twin is 28-42% + 3.5% per 100 AP.",
-    "data/bin/characters/mel.bin.json MelW owns DamagePercent and ShieldAmount.",
-    "The atom corpus emits no damage atom for MelW, only cc-immunity, shield and "
-    "projectile-destruction.",
-    "Q (Radiant Volley) prices Initial Explosion + (Bolts - 1) x Subsequent "
-    "Explosion, the Total row.",
-    "All bolts land on the primary target over the sourced 0.5s volley.",
-    "E (Solar Snare) prices the orb hit plus 4 ticks of the cached Field Magic Damage "
-    "per Tick at 0.125s.",
-    "MelE's DataValues source DoTDuration 0.5s at 8 ticks per second, after the 0.5s "
-    "expansion delay.",
-    "R (Golden Eclipse) prices the cached 125/200/275 + 30% AP plus 4/7/10 + 4% AP "
-    "per Overwhelm stack.",
-    "The stack count is r_overwhelm_stacks (default 3).",
-    "KNOWN CACHE LAG: W's cached cooldown row is [38, 35, 32, 29, 26] and the game "
-    "files say 33 at rank 3.",
-    "Bin MelWAbility/MelW cooldownTime and ddragon cooldownBurn read 33, verified on "
-    "16.16.1.",
-    "The module reads the cooldown through extract_cooldown, so the flag traces to "
-    "data/champions.json.",
-    "No test asserts W's cooldown value, so this module's behavior is unaffected.",
-    "Clearing patch_regression's ability_rows_stale flag needs a cache re-pull, which "
-    "is patch-day work.",
-]
 MODULE_COVERAGE = coverage(no_damage="W")

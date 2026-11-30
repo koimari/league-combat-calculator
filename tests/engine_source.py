@@ -13,9 +13,7 @@ def engine_source() -> str:
     sliced out of this text is bounded by whatever file sorts next.
     """
     steps = sorted((ENGINE / "fight").rglob("*.py"), key=lambda path: path.as_posix())
-    return "\n".join(
-        path.read_text(encoding="utf-8") for path in [ENGINE / "damage.py", *steps]
-    )
+    return "\n".join(path.read_text(encoding="utf-8") for path in [ENGINE / "damage.py", *steps])
 
 
 def step_source(relative: str) -> str:

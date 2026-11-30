@@ -1,5 +1,3 @@
-"""K'Sante's marked attack, charge-scaled W and All Out mixed damage."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -9,32 +7,22 @@ from typing import Any, NamedTuple
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .engine import ONHIT, SlotCtx, build_parser
-from .inputs import bool_option, float_option, int_option
 from .module_helpers import ability_slot, no_damage, ranked_slot, require_named_leveling
 from .shared_option_keys import KSANTE_ALL_OUT, KSANTE_PATH_MAKER_CHARGE
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources, state_receipt
+from .source_receipts import state_receipt
 
-# Rooted in KSanteR.Omnivamp; the cached R prose corroborates the 20% value.
-_ALLOUT_OMNIVAMP_PERCENT = (
-    data_value(spell_object("K'Sante", "KSanteR"), "Omnivamp") * 100.0
-)
+_ALLOUT_OMNIVAMP_PERCENT = data_value(spell_object("K'Sante", "KSanteR"), "Omnivamp") * 100.0
 
 
 def _marked_attack(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     base = extract_value(ability, "Bonus Damage", ctx.level)
     ratio = extract_value(ability, "Max Health Damage", ctx.level) / 100.0
     all_out = bool(ctx.option(KSANTE_ALL_OUT))
-    extra = (
-        0.01
-        + 0.01 * ctx.stat("bonus_armor") / 100.0
-        + 0.01 * ctx.stat("bonus_magic_resistance") / 100.0
-        if all_out
-        else 0.0
-    )
+    extra = 0.01 + 0.01 * ctx.stat("bonus_armor") / 100.0 + 0.01 * ctx.stat("bonus_magic_resistance") / 100.0 if all_out else 0.0
     return base + (ratio + extra) * float(ctx.target_stat("target_max_health") or 0.0)
 
 
@@ -48,31 +36,13 @@ def _dauntless(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         "name": ability_name(ability),
         "damage_type": "physical",
         "total_raw": value * count,
-        "parts": (
-            DamagePart(
-                "physical",
-                value,
-                count=count,
-                basic_damage=True,
-                time_offset=0.0,
-                hit_interval=0.5,
-            ),
-        ),
+        "parts": (DamagePart("physical", value, count=count, basic_damage=True, time_offset=0.0, hit_interval=0.5),),
         "proc_count": count,
         "event_phase": "effect",
         "damage_events": [
-            {
-                "time": i * 0.5,
-                "damage_type": "physical",
-                "damage": value,
-                "event_precision": "phase_order",
-            }
-            for i in range(count)
+            {"time": i * 0.5, "damage_type": "physical", "damage": value, "event_precision": "phase_order"} for i in range(count)
         ],
-        "detail": (
-            f"{count} marked attack consumption(s); All Out bonus is "
-            f"{bool(ctx.option('all_out'))}."
-        ),
+        "detail": (f"{count} marked attack consumption(s); All Out bonus is " f"{bool(ctx.option('all_out'))}."),
     }
 
 
@@ -80,47 +50,15 @@ _dauntless.phase = ONHIT
 
 
 def _ntofo(ctx: SlotCtx) -> dict[str, Any] | None:
-    return simple_damage(
-        attr="Physical Damage",
-        dmg_type="physical",
-        # "deals physical damage to enemies hit and slows them by 80% for
-        # 0.5 seconds" — the empowered two-stack recast's pull and stun are
-        # a branch this module does not price.
-        event_order_certified="single_hit",
-    )(ctx)
+    return simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit")(ctx)
 
 
-# W bonus-resistance ratios (P3 package 4A — typed declaration with
-# receipts).  The wiki's W rows carry the ratios ONLY inside the degraded
-# units text ("(+ 2% per 100 bonus armor) (+ 2% per 100 bonus magic
-# resistance) of target's maximum health"); the game file prices them as
-# MaxHealthDamageResistRatio 0.0002 per 1 bonus armor/MR (= 2% per 100)
-# and the All Out true-damage fraction RDamageIncreaseMin 0.1 /
-# RDamageIncreaseMax 0.8 of the physical formula — the wiki min/max true
-# rows are exactly those fractions (0.8% = 0.1 x 8%, 0.2% = 0.1 x 2%,
-# 6.4% = 0.8 x 8%, 1.6% = 0.8 x 2%).  The resist terms MUST use the
-# caster's BONUS armor/magic resistance (the game's mStat 1/6) — the
-# generic compound-unit resolver misattributes them to TOTAL stats.
 _W_PHYS_RESIST_PCT_PER_100 = 2.0
 _W_TRUE_MIN_RESIST_PCT_PER_100 = 0.2
 _W_TRUE_MAX_RESIST_PCT_PER_100 = 1.6
 
 
 class _PathMakerRule(NamedTuple):
-    """The typed Path Maker declaration.
-
-    W prices one physical packet: the cached flat row + the % max-health
-    term (base 8%, plus 2% per 100 BONUS armor and 2% per 100 BONUS
-    magic resistance, the game MaxHealthDamageResistRatio 0.0002,
-    wiki-fossilized in the degraded units).  In All Out the true-damage
-    range interpolates between the Minimum/Maximum Bonus True Damage
-    rows (the game's 10%..80% fractions of the physical formula) by the
-    w_charge fraction.  The bonus-resist terms are priced with the
-    caster's bonus stats (never the target's or the totals); the R
-    armor/MR-to-AD conversion and the 65% health threshold remain
-    named state.
-    """
-
     physical_row_attribute: str
     min_true_row_attribute: str
     max_true_row_attribute: str
@@ -135,7 +73,6 @@ class _PathMakerRule(NamedTuple):
     source: Mapping[str, Any]
 
     def public_receipt(self) -> dict[str, Any]:
-        """The published Path Maker declaration."""
         return state_receipt("K'Sante — Path Maker (W)", self)
 
 
@@ -170,42 +107,27 @@ KSANTE_PATH_MAKER_RULE = _PathMakerRule(
 
 
 @ranked_slot
-def _path_maker(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _path_maker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     charge = min(max(float(ctx.option(KSANTE_PATH_MAKER_CHARGE)), 0.0), 1.0)
-    for attribute in (
-        "Physical Damage",
-        "Minimum Bonus True Damage",
-        "Maximum Bonus True Damage",
-    ):
+    for attribute in ("Physical Damage", "Minimum Bonus True Damage", "Maximum Bonus True Damage"):
         require_named_leveling("K'Sante", ability, attribute)
     flat = extract_value(ability, "Physical Damage", rank, 0)
     base_pct = extract_value(ability, "Physical Damage", rank, 1)
     bonus_armor = ctx.stat("bonus_armor")
     bonus_mr = ctx.stat("bonus_magic_resistance")
     max_health = float(ctx.target_stat("target_max_health") or 0.0)
-    resist_pct = _W_PHYS_RESIST_PCT_PER_100 * (bonus_armor / 100.0) + (
-        _W_PHYS_RESIST_PCT_PER_100 * (bonus_mr / 100.0)
-    )
+    resist_pct = _W_PHYS_RESIST_PCT_PER_100 * (bonus_armor / 100.0) + (_W_PHYS_RESIST_PCT_PER_100 * (bonus_mr / 100.0))
     physical = flat + (base_pct + resist_pct) / 100.0 * max_health
     if bool(ctx.option(KSANTE_ALL_OUT)):
         min_flat = extract_value(ability, "Minimum Bonus True Damage", rank, 0)
         min_pct = extract_value(ability, "Minimum Bonus True Damage", rank, 1)
         max_flat = extract_value(ability, "Maximum Bonus True Damage", rank, 0)
         max_pct = extract_value(ability, "Maximum Bonus True Damage", rank, 1)
-        min_resist_pct = _W_TRUE_MIN_RESIST_PCT_PER_100 * (bonus_armor / 100.0) + (
-            _W_TRUE_MIN_RESIST_PCT_PER_100 * (bonus_mr / 100.0)
-        )
-        max_resist_pct = _W_TRUE_MAX_RESIST_PCT_PER_100 * (bonus_armor / 100.0) + (
-            _W_TRUE_MAX_RESIST_PCT_PER_100 * (bonus_mr / 100.0)
-        )
+        min_resist_pct = _W_TRUE_MIN_RESIST_PCT_PER_100 * (bonus_armor / 100.0) + (_W_TRUE_MIN_RESIST_PCT_PER_100 * (bonus_mr / 100.0))
+        max_resist_pct = _W_TRUE_MAX_RESIST_PCT_PER_100 * (bonus_armor / 100.0) + (_W_TRUE_MAX_RESIST_PCT_PER_100 * (bonus_mr / 100.0))
         low = min_flat + (min_pct + min_resist_pct) / 100.0 * max_health
         high = max_flat + (max_pct + max_resist_pct) / 100.0 * max_health
         true_value = low + (high - low) * charge
-        # Both packets are the one dash, so the physical half lands at the
-        # same authored instant as the true half.  All Out's Path Maker
-        # applies no knock back and no stun.
         parts = (
             DamagePart("physical", physical, time_offset=charge, cc_kind="none"),
             DamagePart("true", true_value, time_offset=charge, cc_kind="none"),
@@ -214,17 +136,9 @@ def _path_maker(
     else:
         parts = (DamagePart("physical", physical, time_offset=charge, cc_kind="stun"),)
         total = physical
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     entry["parts"] = parts
-    entry["detail"] = (
-        f"{charge:.2f} charge; All Out true damage is {bool(ctx.option('all_out'))}."
-    )
+    entry["detail"] = f"{charge:.2f} charge; All Out true damage is {bool(ctx.option('all_out'))}."
     return entry
 
 
@@ -232,24 +146,13 @@ def _path_maker(
 def _all_out(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     value = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     if bool(ctx.option("r_terrain")):
-        strike = extract_named(
-            ability, "Strike Physical Damage", rank, ctx.stats, ctx.target
-        )
-        parts = (
-            DamagePart("physical", value, time_offset=0.3),
-            DamagePart("physical", strike, time_offset=0.432),
-        )
+        strike = extract_named(ability, "Strike Physical Damage", rank, ctx.stats, ctx.target)
+        parts = (DamagePart("physical", value, time_offset=0.3), DamagePart("physical", strike, time_offset=0.432))
         total = value + strike
     else:
         parts = (DamagePart("physical", value, time_offset=0.3),)
         total = value
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     entry["parts"] = parts
     entry["detail"] = (
         "Terrain strike is explicit; the 65% health threshold and resist "
@@ -260,13 +163,6 @@ def _all_out(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
         entry["stat_buff"] = {
             "bonus_attack_speed": extract_value(ability, "Bonus Attack Speed", rank),
             "armor_penetration_bonus_percent": 50.0,
-            # "he gains bonus attack speed, 50% bonus-armor penetration, and
-            # 20% omnivamp" (cached R fourth effect).  The fight engine's
-            # omnivamp channel prices 20% of the post-mitigation damage of
-            # explicitly single-target attack/on-hit packets (its
-            # full-effectiveness certification scope); the remaining
-            # ability-damage omnivamp stays a documented boundary, matching
-            # the engine's conservative omnivamp contract.
             "omnivamp_percent": _ALLOUT_OMNIVAMP_PERCENT,
         }
     return entry
@@ -276,62 +172,9 @@ SLOTS = {
     "P": _dauntless,
     "Q": _ntofo,
     "W": _path_maker,
-    "E": lambda ctx: no_damage(
-        ctx,
-        name="Footwork",
-        reason="Dash and self/ally shield are defensive/ally utility.",
-    ),
+    "E": lambda ctx: no_damage(ctx, name="Footwork", reason="Dash and self/ally shield are defensive/ally utility."),
     "R": _all_out,
 }
-# R's target "is stunned for 0.3 seconds once [the displacement] ends" —
-# and 0.5 seconds after the airborne on the terrain branch — so both of its
-# packets land with a stun.  W's kind depends on the All Out branch and
-# rides its parts.  E authors no damage part, and P's mark-consumption row
-# is an effect-phase proc with a module-built event list the marker would
-# not reach.
 MODULE_CC = {"Q": "slow", "W": CC_PER_PART, "R": "stun", "P": "none", "E": "none"}
 
 parse_abilities = build_parser(SLOTS, "K'Sante", cc_kinds=MODULE_CC)
-OPTIONS = [
-    int_option(
-        "p_marks",
-        1,
-        minimum=0,
-        maximum=8,
-        label="Dauntless Instinct marked attacks",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    float_option(
-        KSANTE_PATH_MAKER_CHARGE,
-        1.0,
-        minimum=0.0,
-        maximum=1.0,
-        label="Path Maker charge fraction",
-        step=0.25,
-        state=KSANTE_PATH_MAKER_RULE.public_receipt(),
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    bool_option(
-        "r_terrain",
-        False,
-        label="All Out terrain strike",
-        rotation={"role": "irrelevant", "slot": "R"},
-    ),
-    bool_option(
-        KSANTE_ALL_OUT,
-        False,
-        label="All Out state",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-]
-ASSUMPTIONS = [
-    "Dauntless Instinct is an explicit marked-attack proc, not an assumed proc on every auto.",
-    "Path Maker uses its physical packet and optionally the authored All Out "
-    "true-damage range; charge duration is explicit.",
-    "All Out terrain routing, the health threshold and the resistance conversion stay "
-    "visible state.",
-    "The 20% omnivamp is priced on the single-target attack and on-hit packets, at "
-    "full effectiveness.",
-    "The remaining ability-damage omnivamp is a documented boundary.",
-]
-SOURCES = load_champion_sources("K'Sante")

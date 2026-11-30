@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import illaoi
 
-        assert illaoi.MODULE_CC == {
-            "W": "none",
-            "R": "none",
-            "P": "none",
-            "Q": "none",
-            "E": "slow",
-        }
+        assert illaoi.MODULE_CC == {"W": "none", "R": "none", "P": "none", "Q": "none", "E": "slow"}
 
     def test_control_free_slots_name_every_word_their_text_contains(self):
         for slot, expected in [["W", []], ["R", []]]:

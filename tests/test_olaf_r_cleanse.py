@@ -44,16 +44,10 @@ import pytest
 
 from src import app as app_module
 from src.calculator.champion_cleanses import CHAMPION_CLEANSE_DECLARATIONS
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_named
 from src.calculator.cleanse_declarations import resolve_cleanse_item
-from src.calculator.cleanse_eligibility import (
-    CAST_BLOCKING_CONTROL_KINDS,
-    CleanseEligibility,
-)
+from src.calculator.cleanse_eligibility import CAST_BLOCKING_CONTROL_KINDS, CleanseEligibility
 from src.calculator.control_intervals import truncate_intervals
 from src.calculator.crowd_control_eligibility import KNOWN_CONTROL_KINDS
 from src.calculator.damage import calculate_fight_damage
@@ -204,13 +198,7 @@ def _testing_client():
         yield app_module.app.test_client()
 
 
-def _app_combat(
-    *,
-    enemy: str = "Garen",
-    duration: float = 8.0,
-    ranks: dict | None = None,
-    champion_options: dict | None = None,
-) -> dict:
+def _app_combat(*, enemy: str = "Garen", duration: float = 8.0, ranks: dict | None = None, champion_options: dict | None = None) -> dict:
     """The app-level combat payload (full pipeline + survival walk).
 
     Garen (no crowd control) keeps the R-absence surface observable;
@@ -233,14 +221,7 @@ def _app_combat(
                 "target_armor": 50,
                 "target_mr": 40,
                 "champion_options": champion_options or {},
-                "enemies": [
-                    {
-                        "champion": enemy,
-                        "level": _LEVEL,
-                        "items": [],
-                        "ability_ranks": _RANKS,
-                    }
-                ],
+                "enemies": [{"champion": enemy, "level": _LEVEL, "items": [], "ability_ranks": _RANKS}],
             },
         )
     assert response.status_code == 200, response.get_data(as_text=True)[:500]
@@ -274,20 +255,11 @@ def _r_activation_time(combat: dict) -> float:
 
 def _r_option_keys(meta: dict) -> list[str]:
     """Any champion option that would make the R cast a toggle."""
-    return [
-        row["key"]
-        for row in meta["options"]
-        if row["key"] == "r" or row["key"].startswith("r_")
-    ]
+    return [row["key"] for row in meta["options"] if row["key"] == "r" or row["key"].startswith("r_")]
 
 
 def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -299,9 +271,7 @@ def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
     )
 
 
-def _control_packet(
-    time: float, kind: str, duration: float, *, source: str = "E"
-) -> dict:
+def _control_packet(time: float, kind: str, duration: float, *, source: str = "E") -> dict:
     return {
         "time": time,
         "damage": 0.0,
@@ -320,24 +290,12 @@ def _control_packet(
 
 
 def _kernel_survival(
-    controls: list[dict] | None = None,
-    *,
-    support: list[dict] | None = None,
-    duration: float = 10.0,
-    main_health: float = 3000.0,
+    controls: list[dict] | None = None, *, support: list[dict] | None = None, duration: float = 10.0, main_health: float = 3000.0
 ) -> dict:
     """Kernel-level survival run (the evidence path)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("main", "main", health=main_health),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main", health=main_health)]
     return simulate_survival(
-        combatants,
-        {"main": list(controls or [])},
-        {"main": []},
-        {"main": list(support or [])},
-        duration,
-        annotate=False,
+        combatants, {"main": list(controls or [])}, {"main": []}, {"main": list(support or [])}, duration, annotate=False
     )
 
 
@@ -354,24 +312,15 @@ def _r_ability() -> dict:
 
 def _r_game_data_value(name: str) -> list[float]:
     """One OlafRagnarok mSpell DataValues row (ranks 1..3)."""
-    spell = _game_file()["Characters/Olaf/Spells/OlafRagnarokAbility/OlafRagnarok"][
-        "mSpell"
-    ]
+    spell = _game_file()["Characters/Olaf/Spells/OlafRagnarokAbility/OlafRagnarok"]["mSpell"]
     for entry in spell["DataValues"]:
         if entry.get("name") == name:
-            return [
-                float(value)
-                for value in entry["values"][
-                    _GAME_RANK_OFFSET : _GAME_RANK_OFFSET + _GAME_RANK_COUNT
-                ]
-            ]
+            return [float(value) for value in entry["values"][_GAME_RANK_OFFSET : _GAME_RANK_OFFSET + _GAME_RANK_COUNT]]
     raise AssertionError(f"no game DataValue {name!r}")
 
 
 def _r_game_spell() -> dict:
-    return _game_file()["Characters/Olaf/Spells/OlafRagnarokAbility/OlafRagnarok"][
-        "mSpell"
-    ]
+    return _game_file()["Characters/Olaf/Spells/OlafRagnarokAbility/OlafRagnarok"]["mSpell"]
 
 
 def _leveling(attribute: str) -> dict:
@@ -517,10 +466,7 @@ class TestSourceAndTypedValues:
         assert "up to 2.5 seconds" in extension["description"]
         assert "Reckless Swing" in extension["description"]
         assert extension["leveling"] == []
-        assert (
-            _r_game_data_value("DurationExtension")
-            == [_R_GAME_EXTENSION] * _GAME_RANK_COUNT
-        )
+        assert _r_game_data_value("DurationExtension") == [_R_GAME_EXTENSION] * _GAME_RANK_COUNT
 
     def test_r_notes_pinned(self):
         # The notes (the brief's contract #1): the airborne
@@ -581,15 +527,9 @@ class TestSourceAndTypedValues:
         # resolver (the K'Sante/Gangplank convention — the percentage
         # scaling is a typed row the declaration must publish).
         for rank in range(1, 4):
-            assert extract_named(
-                _r_ability(), "Bonus Resistances", rank, {}, {}
-            ) == pytest.approx(float(_R_RESISTANCES[rank - 1]))
-            assert extract_named(
-                _r_ability(), "Bonus Attack Damage", rank, {}, {}
-            ) == pytest.approx(float(_R_AD_FLAT[rank - 1]))
-            assert extract_named(
-                _r_ability(), "Bonus Movement Speed", rank, {}, {}
-            ) == pytest.approx(float(_R_MS[rank - 1]))
+            assert extract_named(_r_ability(), "Bonus Resistances", rank, {}, {}) == pytest.approx(float(_R_RESISTANCES[rank - 1]))
+            assert extract_named(_r_ability(), "Bonus Attack Damage", rank, {}, {}) == pytest.approx(float(_R_AD_FLAT[rank - 1]))
+            assert extract_named(_r_ability(), "Bonus Movement Speed", rank, {}, {}) == pytest.approx(float(_R_MS[rank - 1]))
 
     def test_r_public_receipt_present_in_parse(self):
         # MERGE: the R public receipt is the priced steroid row now, not a
@@ -611,14 +551,10 @@ class TestSourceAndTypedValues:
         assert r["total_raw"] == 0.0
         assert [part.amount for part in r["parts"]] == [0.0]
         assert r["stat_buff"]["armor"] == pytest.approx(float(_R_RESISTANCES[2]))
-        assert r["stat_buff"]["magic_resistance"] == pytest.approx(
-            float(_R_RESISTANCES[2])
-        )
+        assert r["stat_buff"]["magic_resistance"] == pytest.approx(float(_R_RESISTANCES[2]))
         # 30 flat + the sourced 25% total-AD amplification of the 100 AD
         # reference build.
-        assert r["stat_buff"]["bonus_attack_damage"] == pytest.approx(
-            float(_R_AD_FLAT[2]) + _R_AD_PERCENT / 100.0 * 100.0
-        )
+        assert r["stat_buff"]["bonus_attack_damage"] == pytest.approx(float(_R_AD_FLAT[2]) + _R_AD_PERCENT / 100.0 * 100.0)
         assert "crowd-control immunity" in r["detail"]
 
     def test_r_no_outgoing_damage_pin(self):
@@ -639,9 +575,7 @@ class TestSourceAndTypedValues:
 
     def test_r_source_receipts_pin_wiki_revision(self):
         # Source receipts pin the wiki revisions the cached rows came from.
-        sources = {
-            row["label"]: row for row in get_champion_options_meta("Olaf")["sources"]
-        }
+        sources = {row["label"]: row for row in get_champion_options_meta("Olaf")["sources"]}
         assert sources["Olaf parent entry"]["url"].endswith("/en-us/Olaf")
         assert sources["Olaf parent entry"]["revision_id"] == 3952811
         assert sources["Olaf R ability entry"]["revision_id"] == 2864579
@@ -678,11 +612,7 @@ class TestSourceAndTypedValues:
         assert set(declaration["excluded_control_kinds"]) == set(_R_EXCLUDED_KINDS)
         assert declaration["heal"] is None
         assert declaration["movement"] is None
-        wording = " ".join(
-            row.get("wording", "")
-            for row in declaration["source_receipts"]
-            if row.get("wording")
-        )
+        wording = " ".join(row.get("wording", "") for row in declaration["source_receipts"] if row.get("wording"))
         assert "cleansing himself of all crowd control" in wording
 
 
@@ -702,11 +632,7 @@ class TestNoR:
             assert survival["cleanse_use"]["uses_after"] == 0
             assert survival["ragnarok_immunity"]["source"] == _R_CLEANSE_SOURCE
             assert _cleanse_event_count(combat) == 1
-            assert [
-                e
-                for e in combat.get("support_events", [])
-                if e.get("source") == _R_CLEANSE_SOURCE
-            ]
+            assert [e for e in combat.get("support_events", []) if e.get("source") == _R_CLEANSE_SOURCE]
 
     def test_r_rank0_no_cast_no_receipts(self):
         # P2-9 contract (the brief's contract #2): R rank 0 -> no cast ->
@@ -727,9 +653,7 @@ class TestNoR:
         # cast is not optional), and the API rejects every r_* champion
         # option with a named 400.
         meta = get_champion_options_meta("Olaf")
-        assert [row["key"] for row in meta["options"]] == [
-            "olaf_missing_health_percent"
-        ]
+        assert [row["key"] for row in meta["options"]] == ["olaf_missing_health_percent"]
         assert not _r_option_keys(meta)
         with _testing_client() as client:
             for key in ("r", "r_time", "r_use", "r_activate"):
@@ -748,13 +672,7 @@ class TestNoR:
                         "target_armor": 50,
                         "target_mr": 40,
                         "champion_options": {key: 1.0},
-                        "enemies": [
-                            {
-                                "champion": "Garen",
-                                "level": _LEVEL,
-                                "items": [],
-                            }
-                        ],
+                        "enemies": [{"champion": "Garen", "level": _LEVEL, "items": []}],
                     },
                 )
                 assert response.status_code == 400
@@ -779,9 +697,7 @@ class TestNoR:
         assert not _r_option_keys(meta)
         combat = _app_combat()
         survival = survival_of(combat)
-        assert survival["cleanse"]["activation_time"] == pytest.approx(
-            _r_activation_time(combat)
-        )
+        assert survival["cleanse"]["activation_time"] == pytest.approx(_r_activation_time(combat))
         assert survival["cleanse"]["use_consumed"] is True
         assert _cleanse_event_count(combat) == 1
 
@@ -826,9 +742,7 @@ class TestRTiming:
         activation = _r_activation_time(combat)
         assert survival["cleanse"]["activation_time"] == pytest.approx(activation)
         assert survival["ragnarok_immunity"]["start"] == pytest.approx(activation)
-        assert survival["ragnarok_immunity"]["until"] == pytest.approx(
-            activation + _R_DURATION
-        )
+        assert survival["ragnarok_immunity"]["until"] == pytest.approx(activation + _R_DURATION)
         assert survival["cleanse"]["decision"]["reason"] == "control_not_active"
         assert survival["cleanse"]["use_consumed"] is True
         assert _cleanse_event_count(combat) == 1
@@ -873,9 +787,7 @@ class TestCleanseOfActiveControls:
         # never truncated (fail-closed) — truncate_intervals keeps it and
         # the eligibility decide() names unknown_control.
         kept, removed = truncate_intervals(
-            [{"kind": "mystery", "start": 0.0, "end": 2.0, "source": "E"}],
-            1.0,
-            frozenset(KNOWN_CONTROL_KINDS),
+            [{"kind": "mystery", "start": 0.0, "end": 2.0, "source": "E"}], 1.0, frozenset(KNOWN_CONTROL_KINDS)
         )
         assert removed == []
         assert kept[0]["kind"] == "mystery"
@@ -887,9 +799,7 @@ class TestCleanseOfActiveControls:
                 event_id="r:1",
                 target="main",
                 holder="main",
-                active_controls=[
-                    {"kind": "mystery", "start": 0.0, "end": 2.0, "source": "E"}
-                ],
+                active_controls=[{"kind": "mystery", "start": 0.0, "end": 2.0, "source": "E"}],
             ),
             holder={"uses_remaining": 1, "item_held": True},
         )
@@ -924,23 +834,9 @@ class TestCleanseOfActiveControls:
             {"control_kind": "immobilize", "source": "E", "start": 0.0, "end": 1.8},
             {"control_kind": "airborne", "source": "R", "start": 0.0, "end": 2.0},
         ]
-        assert decision.removed_controls == [
-            {
-                "control_kind": "immobilize",
-                "source": "E",
-                "start": 1.0,
-                "end": 1.8,
-                "reason": "",
-            }
-        ]
+        assert decision.removed_controls == [{"control_kind": "immobilize", "source": "E", "start": 1.0, "end": 1.8, "reason": ""}]
         assert decision.rejected_controls == [
-            {
-                "control_kind": "airborne",
-                "source": "R",
-                "start": 0.0,
-                "end": 2.0,
-                "reason": "excluded_control_kind",
-            }
+            {"control_kind": "airborne", "source": "R", "start": 0.0, "end": 2.0, "reason": "excluded_control_kind"}
         ]
         after = {entry["control_kind"]: entry for entry in decision.intervals_after}
         assert after["immobilize"]["end"] == pytest.approx(1.0)
@@ -966,9 +862,7 @@ class TestCleanseOfActiveControls:
         assert survival["crowd_control_intervals"] == []
         assert survival["crowd_control_until"] == pytest.approx(0.0)
         assert survival["action_downtime"] == pytest.approx(0.0)
-        assert survival["ragnarok_immunity"]["blocked"] == [
-            {"time": 0.0, "source_key": "E", "control_kind": "immobilize"}
-        ]
+        assert survival["ragnarok_immunity"]["blocked"] == [{"time": 0.0, "source_key": "E", "control_kind": "immobilize"}]
         assert survival["ragnarok_immunity"]["start"] == pytest.approx(activation)
         assert survival["cleanse"]["item"] == _R_CLEANSE_ITEM
         assert _cleanse_event_count(combat) == 1
@@ -1006,9 +900,7 @@ class TestCleanseOfActiveControls:
         # rides the kernel with the candidate exclusion set.
         combat = _app_combat(enemy="Ahri")
         survival = survival_of(combat)
-        assert set(
-            CHAMPION_CLEANSE_DECLARATIONS[_R_CLEANSE_ITEM]["excluded_control_kinds"]
-        ) == set(_R_EXCLUDED_KINDS)
+        assert set(CHAMPION_CLEANSE_DECLARATIONS[_R_CLEANSE_ITEM]["excluded_control_kinds"]) == set(_R_EXCLUDED_KINDS)
         assert survival["cleanse"]["rejected_controls"] == []
 
 
@@ -1043,14 +935,7 @@ class TestImmunityWindow:
                 "_event_id": "main:shield:0",
             }
         ]
-        result = _kernel_survival(
-            [
-                _control_packet(2.0, "stun", 1.0),
-                _control_packet(5.0, "stun", 1.0),
-            ],
-            support=support,
-            duration=8.0,
-        )
+        result = _kernel_survival([_control_packet(2.0, "stun", 1.0), _control_packet(5.0, "stun", 1.0)], support=support, duration=8.0)
         survival = result["main"]
         immunity = survival["crowd_control_immunity"]
         assert immunity["window"]["start"] == pytest.approx(1.0)
@@ -1068,15 +953,7 @@ class TestImmunityWindow:
                 "event_key": "E:2.0:0",
             }
         ]
-        assert survival["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "stun",
-                "start": 5.0,
-                "end": 6.0,
-                "source": "E",
-            }
-        ]
+        assert survival["crowd_control_intervals"] == [{"recipient": "main", "kind": "stun", "start": 5.0, "end": 6.0, "source": "E"}]
         assert survival["action_downtime"] == pytest.approx(1.0)
         reasons = [d["reason"] for d in immunity["decisions"]]
         assert reasons == ["", "outside_window"]
@@ -1102,19 +979,9 @@ class TestImmunityWindow:
                 "_event_id": "main:shield:0",
             }
         ]
-        result = _kernel_survival(
-            [_control_packet(4.0, "stun", 1.0)], support=support, duration=8.0
-        )
+        result = _kernel_survival([_control_packet(4.0, "stun", 1.0)], support=support, duration=8.0)
         survival = result["main"]
-        assert survival["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "stun",
-                "start": 4.0,
-                "end": 5.0,
-                "source": "E",
-            }
-        ]
+        assert survival["crowd_control_intervals"] == [{"recipient": "main", "kind": "stun", "start": 4.0, "end": 5.0, "source": "E"}]
         assert survival["crowd_control_immunity"]["blocked"] == []
 
     def test_slice3_zero_amount_shield_arms_nothing(self):
@@ -1141,20 +1008,10 @@ class TestImmunityWindow:
                 "_event_id": "main:ragnarok:immunity:0",
             }
         ]
-        result = _kernel_survival(
-            [_control_packet(2.0, "stun", 1.0)], support=support, duration=8.0
-        )
+        result = _kernel_survival([_control_packet(2.0, "stun", 1.0)], support=support, duration=8.0)
         survival = result["main"]
         assert "crowd_control_immunity" not in survival
-        assert survival["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "stun",
-                "start": 2.0,
-                "end": 3.0,
-                "source": "E",
-            }
-        ]
+        assert survival["crowd_control_intervals"] == [{"recipient": "main", "kind": "stun", "start": 2.0, "end": 3.0, "source": "E"}]
 
     def test_r_immunity_blocks_controls_inside_the_3s_window(self):
         # P2-9 contract (the brief's contract #7): a hostile control
@@ -1163,15 +1020,8 @@ class TestImmunityWindow:
         # R source + the active_until; a control landing AFTER the
         # window applies normally (the outside_window decision receipt).
         result = _kernel_survival(
-            [
-                _control_packet(2.0, "stun", 1.0),
-                _control_packet(5.0, "stun", 1.0),
-            ],
-            support=[
-                _ragnarok_cleanse_packet(1.0),
-                _ragnarok_immunity_packet(1.0),
-                _ragnarok_stat_buff_packet(1.0),
-            ],
+            [_control_packet(2.0, "stun", 1.0), _control_packet(5.0, "stun", 1.0)],
+            support=[_ragnarok_cleanse_packet(1.0), _ragnarok_immunity_packet(1.0), _ragnarok_stat_buff_packet(1.0)],
             duration=8.0,
         )
         survival = result["main"]
@@ -1180,15 +1030,7 @@ class TestImmunityWindow:
         assert immunity["window"]["start"] == pytest.approx(1.0)
         assert immunity["window"]["until"] == pytest.approx(4.0)
         assert [b["control_kind"] for b in immunity["blocked"]] == ["stun"]
-        assert survival["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "stun",
-                "start": 5.0,
-                "end": 6.0,
-                "source": "E",
-            }
-        ]
+        assert survival["crowd_control_intervals"] == [{"recipient": "main", "kind": "stun", "start": 5.0, "end": 6.0, "source": "E"}]
 
     def test_r_immunity_surface_in_app_fight(self):
         # P2-9 contract: the app fight's survival row carries the
@@ -1241,9 +1083,7 @@ class TestCastability:
                 event_id="r:1",
                 target="main",
                 holder="main",
-                active_controls=[
-                    {"kind": "suppression", "start": 0.0, "end": 2.0, "source": "R"}
-                ],
+                active_controls=[{"kind": "suppression", "start": 0.0, "end": 2.0, "source": "R"}],
             ),
             holder={"uses_remaining": 1, "item_held": True},
         )
@@ -1252,13 +1092,7 @@ class TestCastability:
         assert decision.use_consumed is False
         assert decision.removed_controls == []
         assert decision.rejected_controls == [
-            {
-                "control_kind": "suppression",
-                "source": "R",
-                "start": 0.0,
-                "end": 2.0,
-                "reason": "caster_control_blocks_cleanse",
-            }
+            {"control_kind": "suppression", "source": "R", "start": 0.0, "end": 2.0, "reason": "caster_control_blocks_cleanse"}
         ]
 
     def test_kernel_suppression_not_blocking_cleanse_denial_for_other_kinds(self):
@@ -1274,9 +1108,7 @@ class TestCastability:
                 event_id="r:1",
                 target="main",
                 holder="main",
-                active_controls=[
-                    {"kind": "immobilize", "start": 0.0, "end": 1.8, "source": "E"}
-                ],
+                active_controls=[{"kind": "immobilize", "start": 0.0, "end": 1.8, "source": "E"}],
             ),
             holder={"uses_remaining": 1, "item_held": True},
         )
@@ -1292,11 +1124,7 @@ class TestCastability:
         combat = _app_combat(enemy="Ahri")
         # The E8c W shield still lands at 0.25 while main is charmed
         # until 1.8 (support-before-gate evidence for the R packets).
-        shield_rows = [
-            e
-            for e in combat.get("support_events", [])
-            if e.get("attacker") == "main" and e.get("kind") == "shield"
-        ]
+        shield_rows = [e for e in combat.get("support_events", []) if e.get("attacker") == "main" and e.get("kind") == "shield"]
         assert shield_rows, "Tough It Out shield missing"
         assert shield_rows[0]["time"] == pytest.approx(0.25)
         assert survival_of(combat)["support_shield_received"] == pytest.approx(130.0)
@@ -1316,26 +1144,14 @@ class TestCastability:
         # charm is active [0, 1.8) and the R packets arrive at 0.5.
         result = _kernel_survival(
             [_control_packet(0.0, "immobilize", 1.8, source="E")],
-            support=[
-                _ragnarok_cleanse_packet(0.5),
-                _ragnarok_immunity_packet(0.5),
-                _ragnarok_stat_buff_packet(0.5),
-            ],
+            support=[_ragnarok_cleanse_packet(0.5), _ragnarok_immunity_packet(0.5), _ragnarok_stat_buff_packet(0.5)],
             duration=8.0,
         )
         survival = result["main"]
         assert survival["cleanse"]["activation_time"] == pytest.approx(0.5)
         assert survival["cleanse"]["eligible"] is True
         assert survival["cleanse_use"]["fired_while_crowd_controlled"] is True
-        assert survival["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "immobilize",
-                "start": 0.0,
-                "end": 0.5,
-                "source": "E",
-            }
-        ]
+        assert survival["crowd_control_intervals"] == [{"recipient": "main", "kind": "immobilize", "start": 0.0, "end": 0.5, "source": "E"}]
         assert survival["action_downtime"] == pytest.approx(0.5)
 
     def test_r_denied_under_suppression(self):
@@ -1348,30 +1164,16 @@ class TestCastability:
         # truncated by a denied cleanse; the immunity window only gates
         # NEW controls).
         result = _kernel_survival(
-            [
-                _control_packet(0.0, "suppression", 2.0, source="R"),
-            ],
-            support=[
-                _ragnarok_cleanse_packet(0.5),
-                _ragnarok_immunity_packet(0.5),
-                _ragnarok_stat_buff_packet(0.5),
-            ],
+            [_control_packet(0.0, "suppression", 2.0, source="R")],
+            support=[_ragnarok_cleanse_packet(0.5), _ragnarok_immunity_packet(0.5), _ragnarok_stat_buff_packet(0.5)],
             duration=8.0,
         )
         survival = result["main"]
-        assert survival["cleanse"]["decision"]["reason"] == (
-            "caster_control_blocks_cleanse"
-        )
+        assert survival["cleanse"]["decision"]["reason"] == ("caster_control_blocks_cleanse")
         assert survival["cleanse"]["decision"]["use_consumed"] is False
         assert survival["cleanse_use"]["uses_after"] == 1
         assert survival["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "suppression",
-                "start": 0.0,
-                "end": 2.0,
-                "source": "R",
-            }
+            {"recipient": "main", "kind": "suppression", "start": 0.0, "end": 2.0, "source": "R"}
         ]
 
     @pytest.mark.needs_game_files
@@ -1389,15 +1191,7 @@ class TestCastability:
         # cleanse under stasis: the contract is a named denial receipt
         # (eligible False with a reason) or an authored stasis gate that
         # skips the packet — never an eligible True cleanse.
-        result = _kernel_survival(
-            support=[
-                {
-                    **_ragnarok_cleanse_packet(1.0),
-                    SUPPORT_RANK_KEY: TransitionRank.STATE_GRANT,
-                }
-            ],
-            duration=8.0,
-        )
+        result = _kernel_survival(support=[{**_ragnarok_cleanse_packet(1.0), SUPPORT_RANK_KEY: TransitionRank.STATE_GRANT}], duration=8.0)
         cleanse = result["main"].get("cleanse") or {}
         assert cleanse.get("eligible", False) is not True
 
@@ -1444,16 +1238,10 @@ class TestBonusStateReceipts:
         # The R cast authors the armor stat-buff row and the movement
         # row beside the E8c W shield.
         combat = _app_combat()
-        rows = [
-            e for e in combat.get("support_events", []) if e.get("attacker") == "main"
-        ]
+        rows = [e for e in combat.get("support_events", []) if e.get("attacker") == "main"]
         # P2-9: the R cast authors the stat-buff + movement rows beside
         # the E8c W shield.
-        stat_rows = [
-            e
-            for e in rows
-            if e.get("kind") == "stat_buff" and e.get("source") == _R_CLEANSE_SOURCE
-        ]
+        stat_rows = [e for e in rows if e.get("kind") == "stat_buff" and e.get("source") == _R_CLEANSE_SOURCE]
         assert stat_rows
         assert stat_rows[0]["bonus_armor"] == pytest.approx(20.0)
         movement = combat["utility_outcomes"]["participants"]["main"]["movement"]
@@ -1517,11 +1305,7 @@ class TestBonusStateReceipts:
         # fight booked, and the window still runs 3 seconds from it.
         combat = _app_combat()
         activation = _r_activation_time(combat)
-        rows = [
-            e
-            for e in combat.get("support_events", [])
-            if e.get("attacker") == "main" and e.get("kind") == "stat_buff"
-        ]
+        rows = [e for e in combat.get("support_events", []) if e.get("attacker") == "main" and e.get("kind") == "stat_buff"]
         assert rows, "R stat-buff row missing"
         buff = rows[0]
         assert buff["source"] == _R_CLEANSE_SOURCE
@@ -1545,11 +1329,7 @@ class TestBonusStateReceipts:
         assert movement["speed_percent_seconds"] == pytest.approx(70.0)
         # The AD + size rows live in the declaration's source receipts.
         declaration = CHAMPION_CLEANSE_DECLARATIONS[_R_CLEANSE_ITEM]
-        assert any(
-            "25% attack damage" in row.get("wording", "")
-            for row in declaration["source_receipts"]
-            if row.get("wording")
-        )
+        assert any("25% attack damage" in row.get("wording", "") for row in declaration["source_receipts"] if row.get("wording"))
 
     def test_r_duration_extension_receipted_never_applied(self):
         # P2-9 contract (the brief's contract #9 tail): the duration
@@ -1558,20 +1338,14 @@ class TestBonusStateReceipts:
         # dynamic-duration machinery and the 3s window stays fixed; the
         # receipt names the 2.5s row as a named-unsupported timing.
         declaration = CHAMPION_CLEANSE_DECLARATIONS[_R_CLEANSE_ITEM]
-        assert any(
-            "2.5 seconds" in row.get("wording", "")
-            for row in declaration["source_receipts"]
-            if row.get("wording")
-        )
+        assert any("2.5 seconds" in row.get("wording", "") for row in declaration["source_receipts"] if row.get("wording"))
         combat = _app_combat(enemy="Ahri")
         # MERGE: the fixed-window claim is the point, so it is asserted as
         # a LENGTH — the window is the sourced 3 seconds from the cast,
         # never 3 + 2.5 — rather than as a pinned end instant.
         immunity = survival_of(combat)["ragnarok_immunity"]
         assert immunity["until"] - immunity["start"] == pytest.approx(_R_DURATION)
-        assert immunity["until"] == pytest.approx(
-            _r_activation_time(combat) + _R_DURATION
-        )
+        assert immunity["until"] == pytest.approx(_r_activation_time(combat) + _R_DURATION)
 
 
 # ---------------------------------------------------------------------------
@@ -1595,9 +1369,7 @@ class TestOneUseAndCooldown:
                 event_id="r:1",
                 target="main",
                 holder="main",
-                active_controls=[
-                    {"kind": "stun", "start": 1.0, "end": 3.0, "source": "E"}
-                ],
+                active_controls=[{"kind": "stun", "start": 1.0, "end": 3.0, "source": "E"}],
             ),
             holder={"uses_remaining": 0, "item_held": True},
         )
@@ -1612,13 +1384,7 @@ class TestOneUseAndCooldown:
         # reason use_spent and never touches the intervals.
         decision = CleanseEligibility(declaration=_candidate_declaration()).decide(
             SimpleNamespace(
-                time=5.0,
-                source_key=_R_CLEANSE_ITEM,
-                sequence=0,
-                event_id="r:2",
-                target="main",
-                holder="main",
-                active_controls=[],
+                time=5.0, source_key=_R_CLEANSE_ITEM, sequence=0, event_id="r:2", target="main", holder="main", active_controls=[]
             ),
             holder={"uses_remaining": 0, "item_held": True},
         )
@@ -1661,9 +1427,7 @@ class TestOneUseAndCooldown:
         long_casts = [c for c in long_fight["cast_timeline"] if c["slot"] == "R"]
         assert len(long_casts) == 1
         assert long_casts[0]["time"] == pytest.approx(0.5)
-        assert (
-            len([c for c in long_fight["cast_timeline"] if c["slot"] == "Q"]) > 1
-        ), "the other slots do repeat, so one R is R's own rule"
+        assert len([c for c in long_fight["cast_timeline"] if c["slot"] == "Q"]) > 1, "the other slots do repeat, so one R is R's own rule"
 
     def test_r_second_cast_fails_closed_use_spent(self):
         # P2-9 contract (the brief's contract #8): the per-fight one-use
@@ -1672,13 +1436,7 @@ class TestOneUseAndCooldown:
         # single-cast rule makes this unreachable in practice, but the
         # latch must hold for authored casts); the repeated-cast
         # semantics are "first cast consumes, later casts denied".
-        result = _kernel_survival(
-            support=[
-                _ragnarok_cleanse_packet(1.0),
-                _ragnarok_cleanse_packet(6.0),
-            ],
-            duration=8.0,
-        )
+        result = _kernel_survival(support=[_ragnarok_cleanse_packet(1.0), _ragnarok_cleanse_packet(6.0)], duration=8.0)
         survival = result["main"]
         assert survival["cleanse"]["use_consumed"] is True
         assert survival["cleanse_use"]["uses_after"] == 0
@@ -1755,9 +1513,7 @@ class TestSameTimeOrdering:
         # order — the shield row proves the support band executes at the
         # cast time.
         assert any(
-            e.get("attacker") == "main"
-            and e.get("kind") == "shield"
-            and e.get("time") == pytest.approx(0.25)
+            e.get("attacker") == "main" and e.get("kind") == "shield" and e.get("time") == pytest.approx(0.25)
             for e in combat.get("support_events", [])
         )
 
@@ -1776,11 +1532,7 @@ class TestSameTimeOrdering:
         activation = _r_activation_time(combat)
         assert survival["cleanse"]["activation_time"] == pytest.approx(activation)
         assert survival["ragnarok_immunity"]["start"] == pytest.approx(activation)
-        buffs = [
-            e
-            for e in combat.get("support_events", [])
-            if e.get("attacker") == "main" and e.get("kind") == "stat_buff"
-        ]
+        buffs = [e for e in combat.get("support_events", []) if e.get("attacker") == "main" and e.get("kind") == "stat_buff"]
         assert buffs[0]["time"] == pytest.approx(activation)
 
 
@@ -1818,10 +1570,7 @@ class TestMissingIdentityAndRows:
         # parser drops (the duration-extension row has EMPTY leveling).
         from src.calculator.champions.module_helpers import require_named_leveling
 
-        fake = {
-            "name": "Ragnarok",
-            "effects": [{"leveling": []}],
-        }
+        fake = {"name": "Ragnarok", "effects": [{"leveling": []}]}
         with pytest.raises(KeyError) as excinfo:
             require_named_leveling("K'Sante", fake, "Bonus Resistances")
         assert "Ragnarok" in str(excinfo.value)
@@ -1837,22 +1586,10 @@ class TestMissingIdentityAndRows:
         # raises the named KeyError instead of guessing).
         # P2-9: the declared R packet now applies; an UNDECLARED packet
         # still fails closed in the walk (never silently truncates).
-        result = _kernel_survival(
-            support=[_ragnarok_cleanse_packet(1.0)],
-            duration=8.0,
-        )
+        result = _kernel_survival(support=[_ragnarok_cleanse_packet(1.0)], duration=8.0)
         assert result["main"]["cleanse"]["item"] == _R_CLEANSE_ITEM
         with pytest.raises(KeyError) as excinfo:
-            _kernel_survival(
-                support=[
-                    {
-                        **_ragnarok_cleanse_packet(1.0),
-                        "cleanse_item": "Bogus R",
-                        "source_key": "Bogus R",
-                    }
-                ],
-                duration=8.0,
-            )
+            _kernel_survival(support=[{**_ragnarok_cleanse_packet(1.0), "cleanse_item": "Bogus R", "source_key": "Bogus R"}], duration=8.0)
         assert "Bogus R" in str(excinfo.value)
 
 
@@ -1883,42 +1620,17 @@ class TestScoreFailClosed:
             "_event_id": "main:cleanse:R:0",
         }
         assert unrepresentable_template_receipt(template) is None
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "stat_buff", "amount": 0.0, "bonus_armor": 20.0}
-            )
-            == "support_kind=stat_buff"
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "movement", "amount": 70.0})
-            == "support_kind=movement"
-        )
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "heal", "amount": 100.0, "cleanse": True}
-            )
-            is None
-        )
+        assert unrepresentable_template_receipt({"kind": "stat_buff", "amount": 0.0, "bonus_armor": 20.0}) == "support_kind=stat_buff"
+        assert unrepresentable_template_receipt({"kind": "movement", "amount": 70.0}) == "support_kind=movement"
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0, "cleanse": True}) is None
         # The resist arm is representable (it only arms state).
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "crowd_control_resist", "amount": 0.0}
-            )
-            is None
-        )
+        assert unrepresentable_template_receipt({"kind": "crowd_control_resist", "amount": 0.0}) is None
 
     def test_score_gate_never_reprices_a_cleanse_carrying_heal(self):
         # PASS: both packets compile, and the marker is what tells them
         # apart on the compiled action — a staged cleanse that arrived
         # without it would be the silent re-price as a plain heal.
-        heal_template = {
-            "kind": "heal",
-            "amount": 100.0,
-            "attacker": "main",
-            "target": "main",
-            "source": _R_CLEANSE_SOURCE,
-            "time": 0.5,
-        }
+        heal_template = {"kind": "heal", "amount": 100.0, "attacker": "main", "target": "main", "source": _R_CLEANSE_SOURCE, "time": 0.5}
         marked = {**heal_template, "cleanse": True, "cleanse_item": _R_CLEANSE_ITEM}
         assert unrepresentable_template_receipt(heal_template) is None
         assert unrepresentable_template_receipt(marked) is None
@@ -1965,14 +1677,7 @@ def test_ragnarok_resists_follow_the_skill_order_when_the_request_names_no_ranks
         "fight_mode": "time_based",
         "fight_duration": 8,
         "include_auto_attacks": False,
-        "enemies": [
-            {
-                "champion": "Garen",
-                "level": 18,
-                "items": [],
-                "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            }
-        ],
+        "enemies": [{"champion": "Garen", "level": 18, "items": [], "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}],
     }
     with _testing_client() as client:
         response = client.post("/api/calculate", json=payload)

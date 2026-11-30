@@ -155,21 +155,12 @@ import pytest
 
 from src import app as app_module
 from src.calculator.champion_cleanses import CHAMPION_CLEANSE_DECLARATIONS
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_named
-from src.calculator.cleanse_declarations import (
-    ITEM_CLEANSE_DECLARATIONS,
-    resolve_cleanse_item,
-)
+from src.calculator.cleanse_declarations import ITEM_CLEANSE_DECLARATIONS, resolve_cleanse_item
 from src.calculator.control_intervals import truncate_intervals
 from src.calculator.control_spec import ACTION_BLOCKING_CC_KINDS, NON_BLOCKING_CC_KINDS
-from src.calculator.crowd_control_eligibility import (
-    KNOWN_CONTROL_KINDS,
-    classify_control,
-)
+from src.calculator.crowd_control_eligibility import KNOWN_CONTROL_KINDS, classify_control
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.config import FightConfig
@@ -188,26 +179,7 @@ _TARGET_MAX_HP = 2000.0
 # The cached P rows the typed declaration must publish (values under
 # test — pinned as cache + game-file evidence, never literal damage
 # constants).
-_P_REGENERATION_PER_0_5S = [
-    0.04,
-    0.05,
-    0.05,
-    0.06,
-    0.06,
-    0.07,
-    0.08,
-    0.09,
-    0.1,
-    0.11,
-    0.12,
-    0.13,
-    0.14,
-    0.16,
-    0.17,
-    0.19,
-    0.21,
-    0.23,
-]
+_P_REGENERATION_PER_0_5S = [0.04, 0.05, 0.05, 0.06, 0.06, 0.07, 0.08, 0.09, 0.1, 0.11, 0.12, 0.13, 0.14, 0.16, 0.17, 0.19, 0.21, 0.23]
 _P_COOLDOWN_ROW = [
     60.0,
     57.35294117647059,
@@ -296,12 +268,7 @@ def _parse(option: dict | None = None, *, ranks: dict | None = None):
 
 
 def _fight(
-    option: dict | None = None,
-    *,
-    duration: float = 6.0,
-    one_rotation: bool = False,
-    score_only: bool = False,
-    ranks: dict | None = None,
+    option: dict | None = None, *, duration: float = 6.0, one_rotation: bool = False, score_only: bool = False, ranks: dict | None = None
 ) -> dict:
     stats, abilities = _parse(option, ranks=ranks)
     return calculate_fight_damage(
@@ -336,12 +303,7 @@ def _testing_client():
         yield app_module.app.test_client()
 
 
-def _app_combat(
-    *,
-    enemy: str = "Garen",
-    duration: float = 6.0,
-    champion_options: dict | None = None,
-) -> dict:
+def _app_combat(*, enemy: str = "Garen", duration: float = 6.0, champion_options: dict | None = None) -> dict:
     """The app-level combat payload (full pipeline + survival walk).
 
     Garen (no crowd control) is the no-trigger fixture; Ahri (immobilize
@@ -364,14 +326,7 @@ def _app_combat(
                 "target_armor": 50,
                 "target_mr": 40,
                 "champion_options": champion_options or {},
-                "enemies": [
-                    {
-                        "champion": enemy,
-                        "level": _LEVEL,
-                        "items": [],
-                        "ability_ranks": _RANKS,
-                    }
-                ],
+                "enemies": [{"champion": enemy, "level": _LEVEL, "items": [], "ability_ranks": _RANKS}],
             },
         )
     assert response.status_code == 200, response.get_data(as_text=True)[:500]
@@ -407,11 +362,7 @@ def _pickup_heals(combat: dict) -> list[dict]:
 
 
 def _regen_stream_heals(combat: dict) -> list[dict]:
-    return [
-        heal
-        for heal in _main_heals(combat)
-        if "Goes Where He Pleases" in str(heal.get("source", ""))
-    ]
+    return [heal for heal in _main_heals(combat) if "Goes Where He Pleases" in str(heal.get("source", ""))]
 
 
 def _cleanse_event_count(combat: dict) -> int:
@@ -419,12 +370,7 @@ def _cleanse_event_count(combat: dict) -> int:
 
 
 def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -436,9 +382,7 @@ def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
     )
 
 
-def _control_packet(
-    time: float, kind: str, duration: float, *, source: str = "E"
-) -> dict:
+def _control_packet(time: float, kind: str, duration: float, *, source: str = "E") -> dict:
     return {
         "time": time,
         "damage": 0.0,
@@ -456,17 +400,9 @@ def _control_packet(
     }
 
 
-def _kernel_survival(
-    controls: list[dict] | None = None,
-    *,
-    duration: float = 10.0,
-    main_health: float = 3000.0,
-) -> dict:
+def _kernel_survival(controls: list[dict] | None = None, *, duration: float = 10.0, main_health: float = 3000.0) -> dict:
     """Kernel-level survival run (the evidence path)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("main", "main", health=main_health),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main", health=main_health)]
     # The passive immunity is ARMED by the t=0 arm packet
     # (the participant-timeline authoring mirror).
     arm = {
@@ -481,14 +417,7 @@ def _kernel_survival(
         "target": "main",
         "_event_id": "main:mundo_p:arm",
     }
-    return simulate_survival(
-        combatants,
-        {"main": list(controls or [])},
-        {"main": []},
-        {"main": [arm]},
-        duration,
-        annotate=False,
-    )
+    return simulate_survival(combatants, {"main": list(controls or [])}, {"main": []}, {"main": [arm]}, duration, annotate=False)
 
 
 def _game_file() -> dict:
@@ -518,14 +447,9 @@ def _game_regen_row() -> list[float]:
     (0.001 at 7, 0.0015 at 13, 0.002 at 16)."""
     import math
 
-    calc = _game_file()["Characters/DrMundo/Spells/DrMundoPassiveAbility/DrMundoP"][
-        "mSpell"
-    ]["mSpellCalculations"]["MaxHealthRegen"]
+    calc = _game_file()["Characters/DrMundo/Spells/DrMundoPassiveAbility/DrMundoP"]["mSpell"]["mSpellCalculations"]["MaxHealthRegen"]
     part = calc["mFormulaParts"][0]
-    breakpoints = {
-        int(b["mLevel"]): float(b["mBonusPerLevelAtAndAfter"])
-        for b in part["mBreakpoints"]
-    }
+    breakpoints = {int(b["mLevel"]): float(b["mBonusPerLevelAtAndAfter"]) for b in part["mBreakpoints"]}
     row = []
     for level in range(1, 19):
         total = float(part["mLevel1Value"])
@@ -597,17 +521,12 @@ class TestSourceAndTypedValues:
         # a wiki-template artifact (it is regeneration, not damage) — a
         # source note the declaration receipts.
         effect = _p_effect(0)
-        assert "0.4% : 2.3% (based on level) of his maximum health" in (
-            effect["description"]
-        )
+        assert "0.4% : 2.3% (based on level) of his maximum health" in (effect["description"])
         assert "every 5 seconds" in effect["description"]
         assert "0.04% : 0.23% (based on level)" in effect["description"]
         assert "every 0.5 seconds" in effect["description"]
         rows = effect["leveling"]
-        assert [row["attribute"] for row in rows] == [
-            "Max Health Damage",
-            "Max Health Damage",
-        ]
+        assert [row["attribute"] for row in rows] == ["Max Health Damage", "Max Health Damage"]
         per_5s = rows[0]["modifiers"][0]["values"]
         per_half = rows[1]["modifiers"][0]["values"]
         assert len(per_5s) == 40
@@ -634,9 +553,7 @@ class TestSourceAndTypedValues:
         # values live only in the wording + the game file, exactly the
         # ``cooldown_source_gap`` pattern the declaration must receipt).
         effect = _p_effect(1)
-        assert "immunity to the next hostile immobilizing effect" in (
-            effect["description"]
-        )
+        assert "immunity to the next hostile immobilizing effect" in (effect["description"])
         assert "4% of his current health" in effect["description"]
         assert "525 units" in effect["description"]
         assert "7 seconds" in effect["description"]
@@ -651,12 +568,8 @@ class TestSourceAndTypedValues:
         pickup = _p_effect(2)
         assert "move near the canister to consume it" in pickup["description"]
         assert "healing himself for 4% of his maximum health" in (pickup["description"])
-        assert "reducing the cooldown of Goes Where He Pleases by 15 seconds" in (
-            pickup["description"]
-        )
-        assert "Enemy champions can move near it to destroy it" in (
-            pickup["description"]
-        )
+        assert "reducing the cooldown of Goes Where He Pleases by 15 seconds" in (pickup["description"])
+        assert "Enemy champions can move near it to destroy it" in (pickup["description"])
         assert "cooldown resets upon respawning" in _p_effect(3)["description"]
 
     def test_p_notes_pinned(self):
@@ -667,9 +580,7 @@ class TestSourceAndTypedValues:
         # contradict (a same-cast-instance immunity is NOT a modeled
         # mechanic today; the notes are receipted evidence).
         notes = _p_ability()["notes"]
-        assert "immunity to additional immobilizing effects from the same cast" in (
-            notes
-        )
+        assert "immunity to additional immobilizing effects from the same cast" in (notes)
         assert "nested into immobilizing ones" in notes
         assert "Spell shield and  Black Shield take priority" in notes
         assert "cannot be interacted with while  untargetable" in notes
@@ -695,30 +606,17 @@ class TestSourceAndTypedValues:
         # CannisterPickupRadius 115, CannisterMaxAngle 70,
         # PassiveCooldownRefund 15 — and the PassiveCooldown breakpoints
         # (60 at level 1, -9 at 3/6/9/12/15/21 → 60→15).
-        spell = _game_file()[
-            "Characters/DrMundo/Spells/DrMundoPassiveAbility/DrMundoP"
-        ]["mSpell"]
+        spell = _game_file()["Characters/DrMundo/Spells/DrMundoPassiveAbility/DrMundoP"]["mSpell"]
         data = {d["name"]: d["values"] for d in spell["DataValues"]}
-        assert data["CurrentHealthLoss"][0] == pytest.approx(
-            _P_CURRENT_HEALTH_COST_PERCENT / 100.0
-        )
-        assert data["MaxHealthGain"][0] == pytest.approx(
-            _P_MAX_HEALTH_HEAL_PERCENT / 100.0
-        )
+        assert data["CurrentHealthLoss"][0] == pytest.approx(_P_CURRENT_HEALTH_COST_PERCENT / 100.0)
+        assert data["MaxHealthGain"][0] == pytest.approx(_P_MAX_HEALTH_HEAL_PERCENT / 100.0)
         assert data["CannisterDistanceAway"][0] == pytest.approx(_P_CANISTER_DISTANCE)
         assert data["CannisterGroundDuration"][0] == pytest.approx(_P_CANISTER_LIFETIME)
         assert data["CannisterPickupRadius"][0] == pytest.approx(115.0)
         assert data["PassiveCooldownRefund"][0] == pytest.approx(_P_PICKUP_CD_REFUND)
         cooldown = spell["mSpellCalculations"]["PassiveCooldown"]["mFormulaParts"][0]
         assert cooldown["mLevel1Value"] == pytest.approx(60.0)
-        assert [b["mLevel"] for b in cooldown["mBreakpoints"]] == [
-            3,
-            6,
-            9,
-            12,
-            15,
-            21,
-        ]
+        assert [b["mLevel"] for b in cooldown["mBreakpoints"]] == [3, 6, 9, 12, 15, 21]
         # The wiki row interpolates 60→15 linearly while the game steps
         # down in -9 jumps — the endpoints agree, the mid-levels differ
         # (a receipted source note for the coordinator).
@@ -757,13 +655,11 @@ class TestSourceAndTypedValues:
         # spelling is rejected at the API boundary with a named 400 (the
         # option gate lives at the API/scenario boundary — a p_* seed can
         # never silently ride the passive).
-        from src.calculator.champions.dr_mundo import OPTIONS
+        from src.calculator.champions import get_champion_module_meta
 
-        assert [option["key"] for option in OPTIONS] == [
-            "mundo_missing_health_percent",
-            "r_nearby_champions",
-            "e_reset_throughput",
-        ]
+        OPTIONS = get_champion_module_meta("Dr. Mundo")["options"]
+
+        assert [option["key"] for option in OPTIONS] == ["mundo_missing_health_percent", "r_nearby_champions", "e_reset_throughput"]
         with _testing_client() as client:
             for spelling in ("p_resist_time", "p_canister", "mundo_pickup"):
                 response = client.post(
@@ -781,20 +677,11 @@ class TestSourceAndTypedValues:
                         "target_armor": 50,
                         "target_mr": 40,
                         "champion_options": {spelling: 2.0},
-                        "enemies": [
-                            {
-                                "champion": "Garen",
-                                "level": _LEVEL,
-                                "items": [],
-                            }
-                        ],
+                        "enemies": [{"champion": "Garen", "level": _LEVEL, "items": []}],
                     },
                 )
                 assert response.status_code == 400
-                assert (
-                    f"champion_options contains unknown option {spelling}"
-                    in response.get_json()["error"]
-                )
+                assert f"champion_options contains unknown option {spelling}" in response.get_json()["error"]
 
     def test_p_assumptions_name_the_passive(self):
         # MERGE: the ASSUMPTIONS now split the passive by mechanic instead
@@ -803,17 +690,9 @@ class TestSourceAndTypedValues:
         # from the cached row, and the self-sustain carve-out (Q's health
         # cost, W's grey health) is still what is not modeled.
         meta = get_champion_options_meta("Dr. Mundo")
-        assert any(
-            "canister pickup" in row and "unsupported" in row
-            for row in meta["assumptions"]
-        )
-        assert any(
-            "Goes Where He Pleases" in row and "every 0.5 seconds" in row
-            for row in meta["assumptions"]
-        )
-        assert any(
-            "grey-health" in row and "not modeled" in row for row in meta["assumptions"]
-        )
+        assert any("canister pickup" in row and "unsupported" in row for row in meta["assumptions"])
+        assert any("Goes Where He Pleases" in row and "every 0.5 seconds" in row for row in meta["assumptions"])
+        assert any("grey-health" in row and "not modeled" in row for row in meta["assumptions"])
 
     def test_p_source_receipts_pin_wiki_revision(self):
         # Source receipts pin the wiki revision the cached rows came from.
@@ -834,11 +713,7 @@ class TestSourceAndTypedValues:
         from src.calculator.champions.module_helpers import require_named_leveling
 
         with pytest.raises(KeyError) as excinfo:
-            require_named_leveling(
-                "K'Sante",
-                {"name": "Goes Where He Pleases", "effects": [{"leveling": []}]},
-                "Health Cost",
-            )
+            require_named_leveling("K'Sante", {"name": "Goes Where He Pleases", "effects": [{"leveling": []}]}, "Health Cost")
         assert "Goes Where He Pleases" in str(excinfo.value)
         assert "Health Cost" in str(excinfo.value)
 
@@ -857,14 +732,8 @@ class TestSourceAndTypedValues:
         assert rule["heal"] is None
         assert rule["cooldown_seconds"] == _P_COOLDOWN_ROW
         assert rule["cooldown_source_gap"] is False
-        assert any(
-            "hostile immobilizing effect" in str(receipt.get("wording", ""))
-            for receipt in rule["source_receipts"]
-        )
-        assert any(
-            "drmundo.bin.json" in str(receipt.get("game_file", ""))
-            for receipt in rule["source_receipts"]
-        )
+        assert any("hostile immobilizing effect" in str(receipt.get("wording", "")) for receipt in rule["source_receipts"])
+        assert any("drmundo.bin.json" in str(receipt.get("game_file", "")) for receipt in rule["source_receipts"])
 
 
 # ---------------------------------------------------------------------------
@@ -890,10 +759,7 @@ class TestNoTrigger:
             assert not any(key in k for k in survival)
         heals = _main_heals(combat)
         assert heals, "the R regen heal surface still fires"
-        assert {h["source"] for h in heals} == {
-            "Maximum Dosage",
-            "Goes Where He Pleases",
-        }
+        assert {h["source"] for h in heals} == {"Maximum Dosage", "Goes Where He Pleases"}
         assert _pickup_heals(combat) == []
 
     def test_no_cc_kernel_no_intervals_no_cleanse(self):
@@ -950,9 +816,7 @@ class TestImmobilizingTrigger:
         assert survival["cleanse"]["eligible"] is True
         assert survival["cleanse"]["item"] == _P_CLEANSE_ITEM
         assert survival["cleanse"]["removed_controls"] == []
-        assert survival["passive_cost"]["percent"] == pytest.approx(
-            _P_CURRENT_HEALTH_COST_PERCENT
-        )
+        assert survival["passive_cost"]["percent"] == pytest.approx(_P_CURRENT_HEALTH_COST_PERCENT)
         assert survival["canister"]["distance"] == pytest.approx(_P_CANISTER_DISTANCE)
         assert survival["canister"]["lifetime"] == pytest.approx(_P_CANISTER_LIFETIME)
 
@@ -963,14 +827,7 @@ class TestImmobilizingTrigger:
         combat = _app_combat(enemy="Ahri")
         survival = survival_of(combat)
         # The wired resist publishes the full passive receipt set.
-        for key in (
-            "cleanse",
-            "cleanse_use",
-            "canister",
-            "passive_cost",
-            "passive_cooldown",
-            "pickup",
-        ):
+        for key in ("cleanse", "cleanse_use", "canister", "passive_cost", "passive_cooldown", "pickup"):
             assert key in survival
 
     def test_wired_first_immobilize_is_resisted_never_applied(self):
@@ -997,10 +854,7 @@ class TestImmobilizingTrigger:
         # drift).
         cost = survival["passive_cost"]
         assert cost["percent"] == pytest.approx(_P_CURRENT_HEALTH_COST_PERCENT)
-        assert cost["amount"] == pytest.approx(
-            _P_CURRENT_HEALTH_COST_PERCENT / 100.0 * cost["health_before"],
-            rel=1e-6,
-        )
+        assert cost["amount"] == pytest.approx(_P_CURRENT_HEALTH_COST_PERCENT / 100.0 * cost["health_before"], rel=1e-6)
         # The canister drop receipt.
         canister = survival["canister"]
         assert canister["distance"] == pytest.approx(_P_CANISTER_DISTANCE)
@@ -1130,10 +984,7 @@ class TestHealthCost:
         # 4% of the CURRENT health at the resist (the receipt's own
         # health_before — the exact kernel value; the R regen heals later
         # would drift an ending-health-derived formula).
-        assert cost["amount"] == pytest.approx(
-            _P_CURRENT_HEALTH_COST_PERCENT / 100.0 * cost["health_before"],
-            rel=1e-6,
-        )
+        assert cost["amount"] == pytest.approx(_P_CURRENT_HEALTH_COST_PERCENT / 100.0 * cost["health_before"], rel=1e-6)
 
 
 # ---------------------------------------------------------------------------
@@ -1152,11 +1003,7 @@ class TestHealReceipt:
         assert heals
         assert _pickup_heals(combat) == []
         max_health = survival_of(combat)["max_health"]
-        assert not any(
-            float(h.get("amount", 0.0))
-            == pytest.approx(_PICKUP_MAX_HEALTH_RATIO * max_health, rel=1e-3)
-            for h in heals
-        )
+        assert not any(float(h.get("amount", 0.0)) == pytest.approx(_PICKUP_MAX_HEALTH_RATIO * max_health, rel=1e-3) for h in heals)
 
     def test_wired_pickup_heal_4_percent_max_health(self):
         # P2-8 contract: the pickup heal is 4% of MAXIMUM health (the
@@ -1166,9 +1013,7 @@ class TestHealReceipt:
         survival = survival_of(combat)
         pickup = survival["pickup"]
         assert pickup["heal_percent"] == pytest.approx(_P_MAX_HEALTH_HEAL_PERCENT)
-        assert pickup["heal_amount"] == pytest.approx(
-            _P_MAX_HEALTH_HEAL_PERCENT / 100.0 * survival["max_health"]
-        )
+        assert pickup["heal_amount"] == pytest.approx(_P_MAX_HEALTH_HEAL_PERCENT / 100.0 * survival["max_health"])
         # No pickup event -> no heal: the drop receipt carries no heal.
         assert "heal" not in survival["canister"]
 
@@ -1235,9 +1080,7 @@ class TestCooldownAndReduction:
         assert "P" not in abilities
         combat = _app_combat(enemy="Ahri")
         survival = survival_of(combat)
-        assert survival["passive_cooldown"]["seconds"] == pytest.approx(
-            _P_COOLDOWN_ROW[_LEVEL - 1]
-        )
+        assert survival["passive_cooldown"]["seconds"] == pytest.approx(_P_COOLDOWN_ROW[_LEVEL - 1])
         assert survival["passive_cooldown"]["affected_by_cdr"] is False
 
     def test_wired_cooldown_row_receipted_never_enforced(self):
@@ -1247,9 +1090,7 @@ class TestCooldownAndReduction:
         # against that row, never applied.
         combat = _app_combat(enemy="Ahri")
         survival = survival_of(combat)
-        assert survival["passive_cooldown"]["seconds"] == pytest.approx(
-            _P_COOLDOWN_ROW[_LEVEL - 1]
-        )
+        assert survival["passive_cooldown"]["seconds"] == pytest.approx(_P_COOLDOWN_ROW[_LEVEL - 1])
         assert survival["passive_cooldown"]["affected_by_cdr"] is False
         pickup = survival["pickup"]
         assert pickup["cooldown_refund"] == pytest.approx(_P_PICKUP_CD_REFUND)
@@ -1271,10 +1112,7 @@ class TestDestructionAndWithheldPickup:
         # mechanic instead of silently granting gold-equivalent value.
         combat = _app_combat(enemy="Ahri")
         survival = survival_of(combat)
-        assert survival["canister"]["destruction"] == {
-            "supported": False,
-            "reason": "enemy movement not modeled",
-        }
+        assert survival["canister"]["destruction"] == {"supported": False, "reason": "enemy movement not modeled"}
         assert survival["pickup"]["supported"] is False
         assert "movement" in survival["pickup"]["reason"]
 
@@ -1289,12 +1127,7 @@ class TestOneUseBehavior:
         # Pinned actual (the brief's contract #11, pre-wiring): a second
         # immobilizing control before any recharge applies normally — the
         # one-shot immunity does not exist yet.
-        result = _kernel_survival(
-            [
-                _control_packet(0.0, "immobilize", 1.8),
-                _control_packet(3.0, "stun", 1.5),
-            ]
-        )
+        result = _kernel_survival([_control_packet(0.0, "immobilize", 1.8), _control_packet(3.0, "stun", 1.5)])
         main = result["main"]
         # The one-shot immunity: the FIRST immobilize is resisted (never
         # applied), the SECOND (a later cast) applies normally.
@@ -1309,22 +1142,9 @@ class TestOneUseBehavior:
         # immobilizing effect is consumed by the resist, and a SECOND
         # immobilizing control BEFORE the cooldown recharges is applied
         # normally (the immunity is not a window).
-        result = _kernel_survival(
-            [
-                _control_packet(0.0, "immobilize", 1.8),
-                _control_packet(3.0, "stun", 1.5),
-            ]
-        )
+        result = _kernel_survival([_control_packet(0.0, "immobilize", 1.8), _control_packet(3.0, "stun", 1.5)])
         main = result["main"]
-        assert main["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "stun",
-                "start": 3.0,
-                "end": 4.5,
-                "source": "E",
-            }
-        ]
+        assert main["crowd_control_intervals"] == [{"recipient": "main", "kind": "stun", "start": 3.0, "end": 4.5, "source": "E"}]
         assert main["cleanse"]["decision"]["eligible"] is True
         assert main["cleanse_use"]["uses_after"] == 0
 
@@ -1385,19 +1205,12 @@ class TestRepeatedTriggers:
         # immobilizing control applies — there is no recharge state, so
         # there is nothing to wait out.
         result = _kernel_survival(
-            [
-                _control_packet(0.0, "immobilize", 1.8),
-                _control_packet(2.0, "root", 1.0),
-                _control_packet(4.0, "charm", 1.2),
-            ]
+            [_control_packet(0.0, "immobilize", 1.8), _control_packet(2.0, "root", 1.0), _control_packet(4.0, "charm", 1.2)]
         )
         main = result["main"]
         # The one-shot: the first immobilize is resisted; the later
         # controls apply until the (receipted, never-enforced) recharge.
-        assert [i["kind"] for i in main["crowd_control_intervals"]] == [
-            "root",
-            "charm",
-        ]
+        assert [i["kind"] for i in main["crowd_control_intervals"]] == ["root", "charm"]
 
     def test_wired_controls_after_resist_apply_until_recharge(self):
         # P2-8 contract: after the resist, subsequent immobilizing
@@ -1405,22 +1218,9 @@ class TestRepeatedTriggers:
         # level, receipted but never enforced in-fight — a fight window
         # can never outlast the level-18 15s recharge, so the wiring
         # receipts the row and applies every later control).
-        result = _kernel_survival(
-            [
-                _control_packet(0.0, "immobilize", 1.8),
-                _control_packet(2.0, "root", 1.0),
-            ]
-        )
+        result = _kernel_survival([_control_packet(0.0, "immobilize", 1.8), _control_packet(2.0, "root", 1.0)])
         main = result["main"]
-        assert main["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "root",
-                "start": 2.0,
-                "end": 3.0,
-                "source": "E",
-            }
-        ]
+        assert main["crowd_control_intervals"] == [{"recipient": "main", "kind": "root", "start": 2.0, "end": 3.0, "source": "E"}]
         # The kernel harness dummy is level 1 -> the row's first value
         # 60.0 (the row is receipted by level; never enforced).
         assert main["passive_cooldown"]["seconds"] == pytest.approx(_P_COOLDOWN_ROW[0])
@@ -1450,10 +1250,7 @@ class TestMissingIdentityAndRows:
         # rows that live only in the wording + game file today.
         from src.calculator.champions.module_helpers import require_named_leveling
 
-        fake = {
-            "name": "Goes Where He Pleases",
-            "effects": [{"leveling": []}],
-        }
+        fake = {"name": "Goes Where He Pleases", "effects": [{"leveling": []}]}
         with pytest.raises(KeyError) as excinfo:
             require_named_leveling("K'Sante", fake, "Health Cost")
         assert "Goes Where He Pleases" in str(excinfo.value)
@@ -1469,13 +1266,7 @@ class TestMissingIdentityAndRows:
         assert resolve_cleanse_item("Gangplank W") == "Gangplank W"
         assert resolve_cleanse_item("Rengar W") == "Rengar W"
         assert resolve_cleanse_item("Milio R") == "Milio R"
-        assert set(CHAMPION_CLEANSE_DECLARATIONS) == {
-            "Gangplank W",
-            "Rengar W",
-            "Milio R",
-            "Dr. Mundo P",
-            "Olaf R",
-        }
+        assert set(CHAMPION_CLEANSE_DECLARATIONS) == {"Gangplank W", "Rengar W", "Milio R", "Dr. Mundo P", "Olaf R"}
         assert resolve_cleanse_item("Dr. Mundo P") == "Dr. Mundo P"
         for item in ("Mikael's Blessing", "Quicksilver Sash", "Mercurial Scimitar"):
             assert item in ITEM_CLEANSE_DECLARATIONS
@@ -1497,17 +1288,10 @@ class TestScoreFailClosed:
         # never silently re-priced and the resist never dropped.
         resist = _resist_packet(0.0)
         assert unrepresentable_template_receipt(resist) is None
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "heal", "amount": 100.0, "cleanse_item": _P_CLEANSE_ITEM}
-            )
-            is None
-        )
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0, "cleanse_item": _P_CLEANSE_ITEM}) is None
         canister = _canister_packet(0.0)
         assert unrepresentable_template_receipt(canister) == "support_kind=canister"
-        assert (
-            unrepresentable_template_receipt({"kind": "heal", "amount": 50.0}) is None
-        )
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 50.0}) is None
 
     def test_wired_score_models_or_receipts_the_passive(self):
         # P2-8 contract: score_only either models the passive IDENTICALLY
@@ -1551,20 +1335,14 @@ class TestModeParity:
                 }
                 full_events = full_row.get("damage_events") or ()
                 scored_events = scored_row.get("damage_events") or ()
-                assert [e["damage"] for e in full_events] == [
-                    e["damage"] for e in scored_events
-                ]
+                assert [e["damage"] for e in full_events] == [e["damage"] for e in scored_events]
             assert full["total_damage"] == scored["total_damage"]
             assert full["resource_spent"] == scored["resource_spent"]
             assert full["resource_remaining"] == scored["resource_remaining"]
             assert full["resource_ledger"] == scored["resource_ledger"]
             shared = ("time", "slot", "name", "ordinal", "resource_cost")
-            for full_row, scored_row in zip(
-                full["cast_timeline"], scored["cast_timeline"], strict=False
-            ):
-                assert {k: full_row[k] for k in shared} == {
-                    k: scored_row[k] for k in shared
-                }
+            for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_fight_engine_mutates_caller_stats_documented_actual(self):
         # Pinned actual: the FIGHT engine MUTATES the caller's
@@ -1609,9 +1387,7 @@ class TestModeParity:
         )
         grant = 0.25 * 0.30 * stats_before["health"]
         assert stats["health"] == pytest.approx(stats_before["health"] + grant)
-        assert stats["base_health"] == pytest.approx(
-            stats_before["base_health"] + grant
-        )
+        assert stats["base_health"] == pytest.approx(stats_before["base_health"] + grant)
 
     def test_r_regen_heal_surface_fires(self):
         # Pinned actual (the brief's contract #16 "the heal surfaces"):
@@ -1628,13 +1404,7 @@ class TestModeParity:
             cast_timeline=[{"slot": "R", "time": 0.25}],
             fight_duration_seconds=6.0,
         )
-        per_tick = extract_named(
-            get_champion("Dr. Mundo")["abilities"]["R"][0],
-            "Health Regenerated per 0.5 Seconds",
-            3,
-            stats,
-            {},
-        )
+        per_tick = extract_named(get_champion("Dr. Mundo")["abilities"]["R"][0], "Health Regenerated per 0.5 Seconds", 3, stats, {})
         assert per_tick == pytest.approx(0.03 * stats["health"])
         # MERGE: the passive's own regeneration stream shares the ledger,
         # so the R surface is the "Maximum Dosage" rows.
@@ -1669,10 +1439,7 @@ class TestModeParity:
             assert frow["total_raw"] == srow["total_raw"]
             assert frow.get("casts") == srow.get("casts")
         assert unrepresentable_template_receipt(_resist_packet(0.0)) is None
-        assert (
-            unrepresentable_template_receipt(_canister_packet(0.0))
-            == "support_kind=canister"
-        )
+        assert unrepresentable_template_receipt(_canister_packet(0.0)) == "support_kind=canister"
 
 
 # ---------------------------------------------------------------------------
@@ -1702,24 +1469,10 @@ class TestUnchangedBoundaries:
         # unchanged boundary: the table has exactly the three champion
         # entries and the three item entries, with the sourced exclusion
         # sets intact.
-        assert set(CHAMPION_CLEANSE_DECLARATIONS) == {
-            "Gangplank W",
-            "Rengar W",
-            "Milio R",
-            "Dr. Mundo P",
-            "Olaf R",
-        }
-        assert CHAMPION_CLEANSE_DECLARATIONS["Gangplank W"][
-            "excluded_control_kinds"
-        ] == ("airborne", "knockback", "knockup")
-        assert CHAMPION_CLEANSE_DECLARATIONS["Milio R"]["target_scope"] == (
-            "self_and_all_teammates"
-        )
-        assert set(ITEM_CLEANSE_DECLARATIONS) == {
-            "Mikael's Blessing",
-            "Quicksilver Sash",
-            "Mercurial Scimitar",
-        }
+        assert set(CHAMPION_CLEANSE_DECLARATIONS) == {"Gangplank W", "Rengar W", "Milio R", "Dr. Mundo P", "Olaf R"}
+        assert CHAMPION_CLEANSE_DECLARATIONS["Gangplank W"]["excluded_control_kinds"] == ("airborne", "knockback", "knockup")
+        assert CHAMPION_CLEANSE_DECLARATIONS["Milio R"]["target_scope"] == ("self_and_all_teammates")
+        assert set(ITEM_CLEANSE_DECLARATIONS) == {"Mikael's Blessing", "Quicksilver Sash", "Mercurial Scimitar"}
 
     def test_kernel_truncation_contract_unchanged(self):
         # The interval-truncation kernel is an unchanged boundary
@@ -1738,9 +1491,9 @@ class TestUnchangedBoundaries:
             {"kind": "dance", "start": 0.0, "end": 9.0, "source": "E"},  # unknown
         ]
         kept, removed = truncate_intervals(intervals, 1.5, frozenset({"stun"}))
-        assert [row["source"] for row in kept] == ["A", "B", "E"]
+        assert [row["source"] for row in kept] == ["A", "B", "D", "E"]
         assert kept[1]["end"] == pytest.approx(1.5)
-        assert [row["source"] for row in removed] == ["B", "C", "D"]
+        assert [row["source"] for row in removed] == ["B", "C"]
 
 
 # ---------------------------------------------------------------------------

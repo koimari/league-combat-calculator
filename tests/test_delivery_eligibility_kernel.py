@@ -13,13 +13,7 @@ uses, first-valid-hit, destruction, later-hit reduction).
 
 import pytest
 
-from src.calculator import (
-    defense_composition,
-    delivery_classes,
-    delivery_facts,
-    spell_shield_eligibility,
-    spell_shield_rearm,
-)
+from src.calculator import defense_composition, delivery_classes, delivery_facts, spell_shield_eligibility, spell_shield_rearm
 from src.calculator import delivery_eligibility as de
 
 
@@ -68,34 +62,16 @@ class _Attacker:
 
 class TestDeliveryDeclarations:
     def test_six_declared_classes_with_receipts(self) -> None:
-        assert delivery_classes.DELIVERY_CLASSES == (
-            "projectile",
-            "hitscan",
-            "area",
-            "targeted",
-            "basic_attack",
-            "damage_over_time",
-        )
+        assert delivery_classes.DELIVERY_CLASSES == ("projectile", "hitscan", "area", "targeted", "basic_attack", "damage_over_time")
         receipt = delivery_classes.delivery_declarations_receipt()
-        assert [row["delivery"] for row in receipt] == list(
-            delivery_classes.DELIVERY_CLASSES
-        )
+        assert [row["delivery"] for row in receipt] == list(delivery_classes.DELIVERY_CLASSES)
         for row in receipt:
             assert row["description"]
             assert row["source"]["url"].startswith("https://")
-            assert row["marker"] in {
-                "skillshot",
-                "area_damage",
-                "basic_attack",
-                "damage_over_time",
-                "",
-            }
+            assert row["marker"] in {"skillshot", "area_damage", "basic_attack", "damage_over_time", ""}
 
     def test_markers_are_the_engine_typed_stamps(self) -> None:
-        by_delivery = {
-            row["delivery"]: row
-            for row in delivery_classes.delivery_declarations_receipt()
-        }
+        by_delivery = {row["delivery"]: row for row in delivery_classes.delivery_declarations_receipt()}
         assert by_delivery["projectile"]["marker"] == "skillshot"
         assert by_delivery["area"]["marker"] == "area_damage"
         assert by_delivery["basic_attack"]["marker"] == "basic_attack"
@@ -115,15 +91,11 @@ class TestClassifyDelivery:
         assert "projectile" in profile.classes
 
     def test_area_and_projectile_combine(self) -> None:
-        profile = delivery_classes.classify_delivery(
-            _Action(skillshot=True, area_damage=True)
-        )
+        profile = delivery_classes.classify_delivery(_Action(skillshot=True, area_damage=True))
         assert profile.classes == frozenset({"projectile", "area"})
 
     def test_basic_attack_is_its_own_class(self) -> None:
-        profile = delivery_classes.classify_delivery(
-            _Action(basic_attack=True, is_ability=False)
-        )
+        profile = delivery_classes.classify_delivery(_Action(basic_attack=True, is_ability=False))
         assert profile.classes == frozenset({"basic_attack"})
 
     def test_damage_over_time_is_its_own_class(self) -> None:
@@ -143,14 +115,8 @@ class TestClassifyDelivery:
         assert profile.public_receipt()["unknown"] is True
 
     def test_public_receipt_is_json_safe(self) -> None:
-        receipt = delivery_classes.classify_delivery(
-            _Action(skillshot=True, area_damage=True)
-        ).public_receipt()
-        assert receipt == {
-            "classes": ["area", "projectile"],
-            "unknown": False,
-            "unknown_markers": [],
-        }
+        receipt = delivery_classes.classify_delivery(_Action(skillshot=True, area_damage=True)).public_receipt()
+        assert receipt == {"classes": ["area", "projectile"], "unknown": False, "unknown_markers": []}
 
 
 # ---------------------------------------------------------------------------
@@ -168,9 +134,7 @@ class TestDefenseWindow:
         assert window.active_at(0.249) is False
 
     def test_receipt_rounds_and_keeps_atoms(self) -> None:
-        window = delivery_facts.DefenseWindow(
-            start=0.0, until=4.0, source_atoms=({"atom_id": "x"},)
-        )
+        window = delivery_facts.DefenseWindow(start=0.0, until=4.0, source_atoms=({"atom_id": "x"},))
         receipt = window.public_receipt()
         assert receipt["start"] == 0.0
         assert receipt["until"] == 4.0
@@ -180,60 +144,36 @@ class TestDefenseWindow:
 class TestSourceSelection:
     def test_empty_selection_selects_everything(self) -> None:
         selection = de.SourceSelection()
-        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (
-            True,
-            "",
-        )
+        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (True, "")
 
     def test_source_slot_matches_casefolded_candidates(self) -> None:
         selection = de.SourceSelection(blocked_sources=("q",))
-        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (
-            True,
-            "",
-        )
+        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (True, "")
         # Attacker-prefixed spellings match too.
         selection = de.SourceSelection(blocked_sources=("Ezreal:Q", "Ezreal Q"))
-        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (
-            True,
-            "",
-        )
+        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (True, "")
         # Unselected source is denied with the named reason.
         selection = de.SourceSelection(blocked_sources=("W",))
-        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (
+        assert selection.selects(_Action(source_key="Q"), _Attacker("Ezreal")) == (False, "source_not_selected")
+
+    def test_event_id_selection_is_exact(self) -> None:
+        selection = de.SourceSelection(blocked_event_ids=("main:enemy:Braum:4",))
+        assert selection.selects(_Action(source_key="Q", event_id="main:enemy:Braum:4"), _Attacker("Ezreal")) == (True, "")
+        assert selection.selects(_Action(source_key="Q", event_id="main:enemy:Braum:1"), _Attacker("Ezreal")) == (
             False,
             "source_not_selected",
         )
 
-    def test_event_id_selection_is_exact(self) -> None:
-        selection = de.SourceSelection(blocked_event_ids=("main:enemy:Braum:4",))
-        assert selection.selects(
-            _Action(source_key="Q", event_id="main:enemy:Braum:4"), _Attacker("Ezreal")
-        ) == (True, "")
-        assert selection.selects(
-            _Action(source_key="Q", event_id="main:enemy:Braum:1"), _Attacker("Ezreal")
-        ) == (False, "source_not_selected")
-
     def test_slot_and_event_id_selection_union(self) -> None:
-        selection = de.SourceSelection(
-            blocked_sources=("Q",), blocked_event_ids=("main:enemy:Braum:4",)
-        )
+        selection = de.SourceSelection(blocked_sources=("Q",), blocked_event_ids=("main:enemy:Braum:4",))
         # Matched by slot.
-        assert selection.selects(
-            _Action(source_key="Q", event_id="main:enemy:Braum:0"), _Attacker("Ezreal")
-        ) == (True, "")
+        assert selection.selects(_Action(source_key="Q", event_id="main:enemy:Braum:0"), _Attacker("Ezreal")) == (True, "")
         # Matched by event id even when the slot differs.
-        assert selection.selects(
-            _Action(source_key="W", event_id="main:enemy:Braum:4"), _Attacker("Ezreal")
-        ) == (True, "")
+        assert selection.selects(_Action(source_key="W", event_id="main:enemy:Braum:4"), _Attacker("Ezreal")) == (True, "")
 
     def test_receipt_shows_both_lists(self) -> None:
-        selection = de.SourceSelection(
-            blocked_sources=("Q",), blocked_event_ids=("main:enemy:Braum:1",)
-        )
-        assert selection.public_receipt() == {
-            "blocked_sources": ["Q"],
-            "blocked_event_ids": ["main:enemy:Braum:1"],
-        }
+        selection = de.SourceSelection(blocked_sources=("Q",), blocked_event_ids=("main:enemy:Braum:1",))
+        assert selection.public_receipt() == {"blocked_sources": ["Q"], "blocked_event_ids": ["main:enemy:Braum:1"]}
 
 
 # ---------------------------------------------------------------------------
@@ -245,58 +185,32 @@ class TestDeliveryAcceptance:
     def test_skillshot_only_defense(self) -> None:
         rule = de.DeliveryAcceptance(requires_skillshot=True)
         assert rule.accepts_deliveries() == ("projectile",)
-        assert rule.accepts(
-            _Action(skillshot=True),
-            delivery_classes.classify_delivery(_Action(skillshot=True)),
-        ) == (True, "")
+        assert rule.accepts(_Action(skillshot=True), delivery_classes.classify_delivery(_Action(skillshot=True))) == (True, "")
         denied, reason = rule.accepts(
-            _Action(skillshot=False, is_ability=True),
-            delivery_classes.classify_delivery(
-                _Action(skillshot=False, is_ability=True)
-            ),
+            _Action(skillshot=False, is_ability=True), delivery_classes.classify_delivery(_Action(skillshot=False, is_ability=True))
         )
         assert (denied, reason) == (False, "delivery_not_accepted")
 
     def test_basic_and_area_only_defense_jax(self) -> None:
-        rule = de.DeliveryAcceptance(
-            requires_skillshot=False,
-            blocks_basic_attacks=True,
-            area_damage_reduction=0.25,
-        )
+        rule = de.DeliveryAcceptance(requires_skillshot=False, blocks_basic_attacks=True, area_damage_reduction=0.25)
         assert rule.accepts_deliveries() == ("basic_attack", "area")
         basic = _Action(basic_attack=True, is_ability=False)
-        assert rule.accepts(basic, delivery_classes.classify_delivery(basic)) == (
-            True,
-            "",
-        )
+        assert rule.accepts(basic, delivery_classes.classify_delivery(basic)) == (True, "")
         area = _Action(area_damage=True)
-        assert rule.accepts(area, delivery_classes.classify_delivery(area)) == (
-            True,
-            "",
-        )
+        assert rule.accepts(area, delivery_classes.classify_delivery(area)) == (True, "")
         skillshot = _Action(skillshot=True)
-        assert rule.accepts(
-            skillshot, delivery_classes.classify_delivery(skillshot)
-        ) == (
-            False,
-            "delivery_not_accepted",
-        )
+        assert rule.accepts(skillshot, delivery_classes.classify_delivery(skillshot)) == (False, "delivery_not_accepted")
 
     def test_fiora_full_block_accepts_unknown_by_declaration(self) -> None:
         rule = de.DeliveryAcceptance(requires_skillshot=False, accepts_unknown=True)
         assert rule.accepts_deliveries() == delivery_classes.DELIVERY_CLASSES
         packet = _Action(is_ability=False)
-        assert rule.accepts(packet, delivery_classes.classify_delivery(packet)) == (
-            True,
-            "",
-        )
+        assert rule.accepts(packet, delivery_classes.classify_delivery(packet)) == (True, "")
 
     def test_unknown_delivery_fails_closed_with_named_reason(self) -> None:
         rule = de.DeliveryAcceptance()
         packet = _Action(is_ability=False)
-        denied, reason = rule.accepts(
-            packet, delivery_classes.classify_delivery(packet)
-        )
+        denied, reason = rule.accepts(packet, delivery_classes.classify_delivery(packet))
         assert (denied, reason) == (False, "unknown_delivery")
 
 
@@ -314,9 +228,7 @@ class TestEligibilityDecide:
         )
 
     def test_eligible_projectile_in_window(self) -> None:
-        decision = self._braum_like().decide(
-            _Action(time=0.25, skillshot=True, source_key="Q"), _Attacker("Ezreal")
-        )
+        decision = self._braum_like().decide(_Action(time=0.25, skillshot=True, source_key="Q"), _Attacker("Ezreal"))
         assert decision.eligible
         assert decision.reason == ""
         assert decision.delivery.classes == frozenset({"projectile"})
@@ -325,9 +237,7 @@ class TestEligibilityDecide:
         assert receipt["delivery"]["classes"] == ["projectile"]
 
     def test_outside_window_is_named_denial(self) -> None:
-        decision = self._braum_like().decide(
-            _Action(time=4.0, skillshot=True, source_key="Q"), _Attacker("Ezreal")
-        )
+        decision = self._braum_like().decide(_Action(time=4.0, skillshot=True, source_key="Q"), _Attacker("Ezreal"))
         assert (decision.eligible, decision.reason) == (False, "outside_window")
 
     def test_source_not_selected_is_named_denial(self) -> None:
@@ -337,55 +247,30 @@ class TestEligibilityDecide:
             selection=de.SourceSelection(blocked_sources=("Q",)),
             acceptance=de.DeliveryAcceptance(requires_skillshot=True),
         )
-        decision = eligibility.decide(
-            _Action(time=0.25, skillshot=True, source_key="W", source="W"),
-            _Attacker("Ezreal"),
-        )
-        assert (decision.eligible, decision.reason) == (
-            False,
-            "source_not_selected",
-        )
+        decision = eligibility.decide(_Action(time=0.25, skillshot=True, source_key="W", source="W"), _Attacker("Ezreal"))
+        assert (decision.eligible, decision.reason) == (False, "source_not_selected")
 
     def test_targeted_delivery_denied_by_skillshot_rule(self) -> None:
-        decision = self._braum_like().decide(
-            _Action(time=0.25, is_ability=True), _Attacker("Ezreal")
-        )
-        assert (decision.eligible, decision.reason) == (
-            False,
-            "delivery_not_accepted",
-        )
+        decision = self._braum_like().decide(_Action(time=0.25, is_ability=True), _Attacker("Ezreal"))
+        assert (decision.eligible, decision.reason) == (False, "delivery_not_accepted")
         assert decision.delivery.classes == frozenset({"targeted"})
 
     def test_unknown_delivery_fails_closed(self) -> None:
-        decision = self._braum_like().decide(
-            _Action(time=0.25, is_ability=False), _Attacker("Ezreal")
-        )
+        decision = self._braum_like().decide(_Action(time=0.25, is_ability=False), _Attacker("Ezreal"))
         assert (decision.eligible, decision.reason) == (False, "unknown_delivery")
 
     def test_event_key_is_stable_and_deterministic(self) -> None:
         first = _Action(time=0.25, sequence=2, source_key="Q")
         second = _Action(time=0.25, sequence=2, source_key="Q")
-        assert (
-            delivery_facts.stable_event_key(first)
-            == delivery_facts.stable_event_key(second)
-            == "Q:0.25:2"
-        )
-        assert delivery_facts.stable_event_key(
-            _Action(time=0.25, sequence=3, source_key="Q")
-        ) == ("Q:0.25:3")
+        assert delivery_facts.stable_event_key(first) == delivery_facts.stable_event_key(second) == "Q:0.25:2"
+        assert delivery_facts.stable_event_key(_Action(time=0.25, sequence=3, source_key="Q")) == ("Q:0.25:3")
 
     def test_public_receipt_is_json_safe(self) -> None:
-        decision = self._braum_like().decide(
-            _Action(time=4.0, skillshot=True, source_key="Q"), _Attacker("Ezreal")
-        )
+        decision = self._braum_like().decide(_Action(time=4.0, skillshot=True, source_key="Q"), _Attacker("Ezreal"))
         assert decision.public_receipt() == {
             "eligible": False,
             "reason": "outside_window",
-            "delivery": {
-                "classes": ["projectile"],
-                "unknown": False,
-                "unknown_markers": [],
-            },
+            "delivery": {"classes": ["projectile"], "unknown": False, "unknown_markers": []},
             "event_key": "Q:4.0:0",
         }
 
@@ -398,12 +283,8 @@ class TestEligibilityDecide:
 class TestComposition:
     def test_braum_composition_first_block_one_use(self) -> None:
         composition = defense_composition.DefenseComposition(
-            full_block=defense_composition.FullBlockRule(
-                mode="first", blocks_true_damage=False
-            ),
-            full_block_uses=defense_composition.UseBudget(
-                action_mode="full_block", uses=1, consume="first_eligible"
-            ),
+            full_block=defense_composition.FullBlockRule(mode="first", blocks_true_damage=False),
+            full_block_uses=defense_composition.UseBudget(action_mode="full_block", uses=1, consume="first_eligible"),
             reduction=defense_composition.ReductionRule(later_hit_reduction=0.55),
         )
         assert defense_composition.initial_full_block_uses(composition) == 1
@@ -413,35 +294,23 @@ class TestComposition:
         assert composition.reduction.reduction_for(_Action(area_damage=True)) == 0.55
 
     def test_yasuo_composition_unlimited_destruction(self) -> None:
-        composition = defense_composition.DefenseComposition(
-            destroy=defense_composition.DestructionRule(enabled=True)
-        )
+        composition = defense_composition.DefenseComposition(destroy=defense_composition.DestructionRule(enabled=True))
         assert defense_composition.initial_full_block_uses(composition) is None
         assert composition.destroy.enabled is True
         assert composition.full_block.mode == "none"
 
     def test_jax_area_reduction_uses_the_declared_area_rule(self) -> None:
         composition = defense_composition.DefenseComposition(
-            full_block=defense_composition.FullBlockRule(
-                mode="all", blocks_true_damage=True
-            ),
-            reduction=defense_composition.ReductionRule(
-                later_hit_reduction=0.0,
-                area_damage_reduction=0.25,
-                applies_to_true_damage=True,
-            ),
+            full_block=defense_composition.FullBlockRule(mode="all", blocks_true_damage=True),
+            reduction=defense_composition.ReductionRule(later_hit_reduction=0.0, area_damage_reduction=0.25, applies_to_true_damage=True),
         )
         assert composition.reduction.reduction_for(_Action(area_damage=True)) == 0.25
         assert composition.reduction.reduction_for(_Action()) == 0.0
 
     def test_public_receipts_are_json_safe(self) -> None:
         composition = defense_composition.DefenseComposition(
-            full_block=defense_composition.FullBlockRule(
-                mode="first", blocks_true_damage=False
-            ),
-            full_block_uses=defense_composition.UseBudget(
-                action_mode="full_block", uses=1, consume="first_eligible"
-            ),
+            full_block=defense_composition.FullBlockRule(mode="first", blocks_true_damage=False),
+            full_block_uses=defense_composition.UseBudget(action_mode="full_block", uses=1, consume="first_eligible"),
             destroy=defense_composition.DestructionRule(enabled=False),
             reduction=defense_composition.ReductionRule(later_hit_reduction=0.55),
         )
@@ -461,24 +330,14 @@ class TestComposition:
 # ---------------------------------------------------------------------------
 
 
-_BANSHEES_ATOM = {
-    "key": "timing.cooldown",
-    "values": [40.0],
-    "hash": "c020562aebacbe01",
-}
+_BANSHEES_ATOM = {"key": "timing.cooldown", "values": [40.0], "hash": "c020562aebacbe01"}
 _VERDANT_ATOM = {"key": "timing.cooldown", "values": [60.0], "hash": "2a40799f92fb6749"}
 
 
-def _clock(
-    cooldown: float, *, restarts: bool = True
-) -> spell_shield_rearm.SpellShieldRearmClock:
+def _clock(cooldown: float, *, restarts: bool = True) -> spell_shield_rearm.SpellShieldRearmClock:
     """A clock at one of the two sourced cooldowns, with its atom."""
     atom = _BANSHEES_ATOM if cooldown == 40.0 else _VERDANT_ATOM
-    return spell_shield_rearm.SpellShieldRearmClock(
-        cooldown=cooldown,
-        restarts_on_champion_damage=restarts,
-        source_atom=atom,
-    )
+    return spell_shield_rearm.SpellShieldRearmClock(cooldown=cooldown, restarts_on_champion_damage=restarts, source_atom=atom)
 
 
 class TestSpellShieldRearmClock:
@@ -503,9 +362,7 @@ class TestSpellShieldRearmClock:
         with pytest.raises(ValueError, match="catalog atom"):
             spell_shield_rearm.SpellShieldRearmClock(cooldown=40.0)
         with pytest.raises(ValueError, match="cooldown"):
-            spell_shield_rearm.SpellShieldRearmClock(
-                cooldown=-1.0, source_atom=_BANSHEES_ATOM
-            )
+            spell_shield_rearm.SpellShieldRearmClock(cooldown=-1.0, source_atom=_BANSHEES_ATOM)
 
     def test_sourced_cooldowns_are_pinned_at_their_endpoints(self) -> None:
         """The two sourced cooldowns, each pinned start-inclusive.
@@ -576,39 +433,33 @@ class TestSpellShieldRearmClock:
         clock = _clock(40.0)
         spent = ("Q:1",)
         # Everything present and elapsed: rearmed.
-        assert spell_shield_eligibility.spell_shield_block_decision(
-            True, spent, "Q:2", rearm=clock, event_time=50.0, consumed_at=1.0
-        ) == (True, "rearmed")
+        assert spell_shield_eligibility.spell_shield_block_decision(True, spent, "Q:2", rearm=clock, event_time=50.0, consumed_at=1.0) == (
+            True,
+            "rearmed",
+        )
         # No clock / no event time / no consumption instant: denied.
-        assert spell_shield_eligibility.spell_shield_block_decision(
-            True, spent, "Q:2"
-        ) == (
+        assert spell_shield_eligibility.spell_shield_block_decision(True, spent, "Q:2") == (False, "use_consumed")
+        assert spell_shield_eligibility.spell_shield_block_decision(True, spent, "Q:2", rearm=clock, consumed_at=1.0) == (
             False,
             "use_consumed",
         )
-        assert spell_shield_eligibility.spell_shield_block_decision(
-            True, spent, "Q:2", rearm=clock, consumed_at=1.0
-        ) == (False, "use_consumed")
-        assert spell_shield_eligibility.spell_shield_block_decision(
-            True, spent, "Q:2", rearm=clock, event_time=50.0
-        ) == (False, "use_consumed")
+        assert spell_shield_eligibility.spell_shield_block_decision(True, spent, "Q:2", rearm=clock, event_time=50.0) == (
+            False,
+            "use_consumed",
+        )
         # Unsourced clock with both instants: still denied.
         assert spell_shield_eligibility.spell_shield_block_decision(
-            True,
-            spent,
-            "Q:2",
-            rearm=spell_shield_rearm.SpellShieldRearmClock(),
-            event_time=1e9,
-            consumed_at=1.0,
+            True, spent, "Q:2", rearm=spell_shield_rearm.SpellShieldRearmClock(), event_time=1e9, consumed_at=1.0
         ) == (False, "use_consumed")
 
     def test_block_decision_precedence_unused_then_same_cast_then_rearm(self) -> None:
         """An unspent shield and a same-cast packet answer before the clock
         is ever read, so a rearm never masks either."""
         clock = _clock(40.0)
-        assert spell_shield_eligibility.spell_shield_block_decision(
-            False, None, "Q:1", rearm=clock, event_time=0.0, consumed_at=None
-        ) == (True, "")
+        assert spell_shield_eligibility.spell_shield_block_decision(False, None, "Q:1", rearm=clock, event_time=0.0, consumed_at=None) == (
+            True,
+            "",
+        )
         assert spell_shield_eligibility.spell_shield_block_decision(
             ("Q:1",), ("Q:1",), "Q:1", rearm=clock, event_time=2.0, consumed_at=1.0
         ) == (True, "same_cast")

@@ -16,10 +16,7 @@ import itertools
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_module_contract,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_module_contract, parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_value
 from src.calculator.data_fetcher import get_champion
 
@@ -28,9 +25,7 @@ _ENEMY = {"champion": "Ahri", "level": 18, "items": [], "role": "mid"}
 _VEIL = "Banshee's Veil"
 
 
-def _fight(
-    champion, *, options=None, duration=10, autos=True, enemy_ranks=None, enemy_items=()
-):
+def _fight(champion, *, options=None, duration=10, autos=True, enemy_ranks=None, enemy_items=()):
     """One level-18 ``/api/calculate`` fight, returned whole."""
     payload = {
         "champion": champion,
@@ -41,13 +36,7 @@ def _fight(
         "fight_duration": duration,
         "include_auto_attacks": autos,
         "ability_ranks": dict(_RANKS),
-        "enemies": [
-            dict(
-                _ENEMY,
-                ability_ranks=enemy_ranks or dict(_RANKS),
-                items=list(enemy_items),
-            )
-        ],
+        "enemies": [dict(_ENEMY, ability_ranks=enemy_ranks or dict(_RANKS), items=list(enemy_items))],
     }
     if options is not None:
         payload["champion_options"] = options
@@ -57,9 +46,7 @@ def _fight(
 
 
 def _heals(payload, source):
-    return [
-        event for event in payload["self_healing_events"] if event["source"] == source
-    ]
+    return [event for event in payload["self_healing_events"] if event["source"] == source]
 
 
 def _grey_shields(payload):
@@ -72,11 +59,7 @@ def _grey_shields(payload):
 
 
 def _main_survival(payload):
-    return next(
-        participant["survival"]
-        for participant in payload["combat"]["participants"]
-        if participant["participant_id"] == "main"
-    )
+    return next(participant["survival"] for participant in payload["combat"]["participants"] if participant["participant_id"] == "main")
 
 
 # ---------------------------------------------------------------------------
@@ -91,9 +74,7 @@ class TestDrMundoGoesWhereHePleases:
         """The cache states the same stream twice and mislabels both."""
         ability = get_champion("Dr. Mundo")["abilities"]["P"][0]
         per_five = extract_value(ability, "Max Health Damage", 18, level=18)
-        per_half = extract_value(
-            ability, "Max Health Damage", 18, level=18, occurrence=1
-        )
+        per_half = extract_value(ability, "Max Health Damage", 18, level=18, occurrence=1)
         assert per_five == pytest.approx(2.3)
         assert per_half == pytest.approx(0.23)
         assert per_half * 10 == pytest.approx(per_five, rel=1e-9)
@@ -104,12 +85,8 @@ class TestDrMundoGoesWhereHePleases:
         heals = _heals(payload, "Goes Where He Pleases")
         buffed_health = payload["champion_stats"]["health"]
         per_tick = 0.0023 * buffed_health
-        assert [round(heal["time"], 2) for heal in heals] == [
-            round(0.5 * step, 2) for step in range(1, 21)
-        ]
-        assert all(
-            heal["amount"] == pytest.approx(per_tick, abs=0.05) for heal in heals
-        )
+        assert [round(heal["time"], 2) for heal in heals] == [round(0.5 * step, 2) for step in range(1, 21)]
+        assert all(heal["amount"] == pytest.approx(per_tick, abs=0.05) for heal in heals)
         assert per_tick == pytest.approx(5.911, abs=0.01)
 
     def test_the_slot_declares_the_channel_that_pays_it(self):
@@ -147,13 +124,9 @@ class TestMordekaiserRealmOfDeath:
         payload = _fight("Mordekaiser")
         (heal,) = _heals(payload, "Realm of Death")
         enemy_health = next(
-            participant["stats"]["health"]
-            for participant in payload["combat"]["participants"]
-            if participant["participant_id"] != "main"
+            participant["stats"]["health"] for participant in payload["combat"]["participants"] if participant["participant_id"] != "main"
         )
-        r_cast = next(
-            cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "R"
-        )
+        r_cast = next(cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "R")
         assert heal["amount"] == pytest.approx(0.10 * enemy_health, abs=0.05)
         assert heal["amount"] == pytest.approx(235.8, abs=0.1)
         assert heal["time"] == pytest.approx(r_cast)
@@ -169,20 +142,14 @@ class TestChogathCarnivore:
         ability = get_champion("Cho'Gath")["abilities"]["P"][0]
         per_kill = extract_value(ability, "Heal", 18, level=18)
         assert per_kill == pytest.approx(52.0)
-        heals = _heals(
-            _fight("Cho'Gath", options={"p_carnivore_kills": 3}), "Carnivore"
-        )
+        heals = _heals(_fight("Cho'Gath", options={"p_carnivore_kills": 3}), "Carnivore")
         assert len(heals) == 3
-        assert all(
-            heal["amount"] == pytest.approx(per_kill, abs=0.05) for heal in heals
-        )
+        assert all(heal["amount"] == pytest.approx(per_kill, abs=0.05) for heal in heals)
 
     def test_the_kills_ride_the_fights_own_hits(self):
         """No kill is simulated, so the count is declared and the times measured."""
         payload = _fight("Cho'Gath", options={"p_carnivore_kills": 3})
-        hit_times = sorted(
-            event["time"] for event in payload["damage_events"] if event["damage"] > 0.0
-        )
+        hit_times = sorted(event["time"] for event in payload["damage_events"] if event["damage"] > 0.0)
         assert [heal["time"] for heal in _heals(payload, "Carnivore")] == hit_times[:3]
 
 
@@ -199,15 +166,10 @@ class TestTrundleKingsTribute:
         payload = _fight("Trundle", options={"p_nearby_deaths": 3})
         heals = _heals(payload, "King's Tribute")
         enemy_health = next(
-            participant["stats"]["health"]
-            for participant in payload["combat"]["participants"]
-            if participant["participant_id"] != "main"
+            participant["stats"]["health"] for participant in payload["combat"]["participants"] if participant["participant_id"] != "main"
         )
         assert len(heals) == 3
-        assert all(
-            heal["amount"] == pytest.approx(percent / 100.0 * enemy_health, abs=0.05)
-            for heal in heals
-        )
+        assert all(heal["amount"] == pytest.approx(percent / 100.0 * enemy_health, abs=0.05) for heal in heals)
         assert heals[0]["amount"] == pytest.approx(129.7, abs=0.1)
 
 
@@ -224,21 +186,15 @@ class TestReksaiFuryOfTheXersai:
         payload = _fight("Rek'Sai", options={"p_burrow_fury": 100})
         (heal,) = _heals(payload, "Fury of the Xer'Sai")
         max_health = payload["champion_stats"]["health"]
-        first_w = min(
-            cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "W"
-        )
+        first_w = min(cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "W")
         assert heal["amount"] == pytest.approx(percent / 100.0 * max_health, abs=0.05)
         assert heal["amount"] == pytest.approx(456.6, abs=0.1)
         assert heal["time"] == pytest.approx(first_w)
 
     def test_half_fury_pays_half_the_row(self):
         """ "0% : 100% (based on Fury)" is linear in the Fury spent."""
-        (full,) = _heals(
-            _fight("Rek'Sai", options={"p_burrow_fury": 100}), "Fury of the Xer'Sai"
-        )
-        (half,) = _heals(
-            _fight("Rek'Sai", options={"p_burrow_fury": 50}), "Fury of the Xer'Sai"
-        )
+        (full,) = _heals(_fight("Rek'Sai", options={"p_burrow_fury": 100}), "Fury of the Xer'Sai")
+        (half,) = _heals(_fight("Rek'Sai", options={"p_burrow_fury": 50}), "Fury of the Xer'Sai")
         assert half["amount"] == pytest.approx(full["amount"] / 2.0, abs=0.05)
 
 
@@ -253,9 +209,7 @@ class TestAlistarTriumphantRoar:
         payload = _fight("Alistar", options={"p_triumph_stacks": 6})
         (heal,) = _heals(payload, "Triumphant Roar")
         max_health = payload["champion_stats"]["health"]
-        q_cast = min(
-            cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "Q"
-        )
+        q_cast = min(cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "Q")
         assert heal["amount"] == pytest.approx(0.05 * max_health, abs=0.06)
         assert heal["amount"] == pytest.approx(136.2, abs=0.1)
         assert heal["time"] == pytest.approx(q_cast)
@@ -263,9 +217,7 @@ class TestAlistarTriumphantRoar:
     def test_five_carried_stacks_wait_for_the_w_cast(self):
         payload = _fight("Alistar", options={"p_triumph_stacks": 5})
         (heal,) = _heals(payload, "Triumphant Roar")
-        w_cast = min(
-            cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "W"
-        )
+        w_cast = min(cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "W")
         assert heal["time"] == pytest.approx(w_cast)
 
 
@@ -300,9 +252,7 @@ class TestViBlastShield:
     def test_the_ledger_grants_the_cached_percentage_of_maximum_health(self):
         payload = _fight("Vi")
         shields = [
-            event
-            for event in payload["combat"]["support_events"]
-            if event["target"] == "main" and event["source"] == "Blast Shield"
+            event for event in payload["combat"]["support_events"] if event["target"] == "main" and event["source"] == "Blast Shield"
         ]
         max_health = _main_survival(payload)["max_health"]
         (shield,) = shields
@@ -334,11 +284,7 @@ class TestViBlastShield:
         """
         payload = _fight("Vi", enemy_items=(_VEIL,))
         survival = _main_survival(payload)
-        (rider,) = [
-            event
-            for event in payload["combat"]["support_events"]
-            if event["source"] == "Blast Shield"
-        ]
+        (rider,) = [event for event in payload["combat"]["support_events"] if event["source"] == "Blast Shield"]
         assert rider["amount"] == pytest.approx(0.12 * survival["max_health"], abs=0.05)
         assert rider["time"] == pytest.approx(2.324)
         assert rider["expires_at"] == pytest.approx(5.324)
@@ -346,11 +292,7 @@ class TestViBlastShield:
         assert rider.get("skipped_reason") is None
         # The carrier it moved to is the E packet, not the Q it was authored
         # on, and that packet really did land.
-        (carrier,) = [
-            event
-            for event in payload["combat"]["events"]
-            if event["event_id"] == rider["trigger_event_id"]
-        ]
+        (carrier,) = [event for event in payload["combat"]["events"] if event["event_id"] == rider["trigger_event_id"]]
         assert carrier["source"] == "E"
         assert carrier["time"] == pytest.approx(2.324)
         assert not carrier.get("skipped_reason")
@@ -369,11 +311,7 @@ class TestViBlastShield:
         """
         payload = _fight("Vi", duration=2, enemy_items=(_VEIL,))
         survival = _main_survival(payload)
-        (rider,) = [
-            event
-            for event in payload["combat"]["support_events"]
-            if event["source"] == "Blast Shield"
-        ]
+        (rider,) = [event for event in payload["combat"]["support_events"] if event["source"] == "Blast Shield"]
         (denial,) = payload["combat"]["item_denial_receipts"]
         assert rider["applied_amount"] == pytest.approx(0.0)
         assert rider["skipped_reason"] == "trigger_event_skipped"
@@ -393,11 +331,7 @@ class TestViBlastShield:
             "last_candidate_skipped_reason": "attacker_state_blocked",
             "withheld_amount": pytest.approx(292.8),
         }
-        assert all(
-            event.get("skipped_reason")
-            for event in payload["combat"]["events"]
-            if event["attacker"] == "main"
-        )
+        assert all(event.get("skipped_reason") for event in payload["combat"]["events"] if event["attacker"] == "main")
 
     def test_the_slot_declares_the_channel_that_pays_it(self):
         contract = get_champion_module_contract("Vi")
@@ -417,22 +351,11 @@ class TestTheTwoShieldOnlySlotChannels:
     """
 
     @pytest.mark.parametrize(
-        ("champion", "source"),
-        [
-            ("Shen", "Ki Barrier"),
-            ("Rakan", "Fey Feathers"),
-            ("Jarvan IV", "Golden Aegis · Shield Strength"),
-        ],
+        ("champion", "source"), [("Shen", "Ki Barrier"), ("Rakan", "Fey Feathers"), ("Jarvan IV", "Golden Aegis · Shield Strength")]
     )
-    def test_the_slot_publishes_exactly_one_shield_per_activation(
-        self, champion, source
-    ):
+    def test_the_slot_publishes_exactly_one_shield_per_activation(self, champion, source):
         payload = _fight(champion, duration=6)
-        shields = [
-            event
-            for event in payload["combat"]["support_events"]
-            if event["target"] == "main" and event["source"] == source
-        ]
+        shields = [event for event in payload["combat"]["support_events"] if event["target"] == "main" and event["source"] == source]
         (shield,) = shields
         assert shield["amount"] > 0.0
         assert shield["duration"] > 0.0
@@ -447,17 +370,12 @@ class TestMordekaiserIndestructible:
         heals = [
             event
             for event in payload["combat"]["healing_events"]
-            if event["attacker"] == "main"
-            and event["source"] == "Indestructible (grey health)"
+            if event["attacker"] == "main" and event["source"] == "Indestructible (grey health)"
         ]
         (heal,) = heals
-        first_w = min(
-            cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "W"
-        )
+        first_w = min(cast["time"] for cast in payload["cast_timeline"] if cast["slot"] == "W")
         assert survival["grey_health_stored"] > 0.0
-        assert heal["amount"] == pytest.approx(
-            survival["grey_health_consumed"], abs=0.05
-        )
+        assert heal["amount"] == pytest.approx(survival["grey_health_consumed"], abs=0.05)
         assert heal["time"] == pytest.approx(first_w + 0.5)
 
     def test_the_map_calls_w_modeled_without_a_channel(self):
@@ -477,28 +395,11 @@ class TestTahmKenchThickSkin:
 
     def test_the_out_of_combat_consume_pays_the_level_row(self):
         """A fight that leaves four quiet seconds pays 100% of the pool at 18."""
-        payload = _fight(
-            "Tahm Kench",
-            duration=14,
-            autos=False,
-            enemy_ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
-        )
+        payload = _fight("Tahm Kench", duration=14, autos=False, enemy_ranks={"Q": 0, "W": 0, "E": 0, "R": 3})
         survival = _main_survival(payload)
-        taken = sum(
-            event["damage"]
-            for event in payload["combat"]["events"]
-            if event.get("target") == "main"
-        )
-        last_hit = max(
-            event["time"]
-            for event in payload["combat"]["events"]
-            if event.get("target") == "main"
-        )
-        heals = [
-            event
-            for event in payload["combat"]["healing_events"]
-            if event["source"] == "Thick Skin (grey health)"
-        ]
+        taken = sum(event["damage"] for event in payload["combat"]["events"] if event.get("target") == "main")
+        last_hit = max(event["time"] for event in payload["combat"]["events"] if event.get("target") == "main")
+        heals = [event for event in payload["combat"]["healing_events"] if event["source"] == "Thick Skin (grey health)"]
         (heal,) = heals
         # E rank 5 stores 47% of post-mitigation damage taken; at level 18
         # the consume restores 100% of the pool, four seconds after the
@@ -528,15 +429,10 @@ class TestTahmKenchThickSkin:
         # haste is carried, so the presses are exactly three apart.
         times = [shield["time"] for shield in shields]
         assert times == sorted(times)
-        assert all(
-            later - earlier == pytest.approx(3.0)
-            for earlier, later in itertools.pairwise(times)
-        )
+        assert all(later - earlier == pytest.approx(3.0) for earlier, later in itertools.pairwise(times))
         # The whole pool is consumed by the presses, and the shields absorb.
         survival = _main_survival(payload)
-        assert sum(shield["amount"] for shield in shields) == pytest.approx(
-            survival["grey_health_consumed"], rel=1e-3
-        )
+        assert sum(shield["amount"] for shield in shields) == pytest.approx(survival["grey_health_consumed"], rel=1e-3)
         assert survival["shield_absorbed"] > 0.0
 
 
@@ -573,12 +469,8 @@ class TestTrundleFrozenDomain:
     """W: the cached attack-speed row now reaches the auto stream."""
 
     def test_the_slot_buffs_the_rank_rows_attack_speed(self):
-        parsed = parse_champion_abilities(
-            get_champion("Trundle"), 18, 0.0, ability_ranks=dict(_RANKS)
-        )
-        percent = extract_value(
-            get_champion("Trundle")["abilities"]["W"][0], "Bonus Attack Speed", 5
-        )
+        parsed = parse_champion_abilities(get_champion("Trundle"), 18, 0.0, ability_ranks=dict(_RANKS))
+        percent = extract_value(get_champion("Trundle")["abilities"]["W"][0], "Bonus Attack Speed", 5)
         assert percent == pytest.approx(90.0)
         assert parsed["W"]["stat_buff"] == {"bonus_attack_speed": percent}
 
@@ -590,6 +482,4 @@ class TestTrundleFrozenDomain:
         unbuffed = calculate_total_stats(champion, 18, [])
         ratio = champion["stats"]["attackSpeedRatio"]["flat"]
         expected = unbuffed["attack_speed"] + ratio * 0.90
-        assert _fight("Trundle")["champion_stats"]["attack_speed"] == pytest.approx(
-            expected, rel=1e-3
-        )
+        assert _fight("Trundle")["champion_stats"]["attack_speed"] == pytest.approx(expected, rel=1e-3)

@@ -20,11 +20,7 @@ import copy
 
 import pytest
 
-from src.calculator.champions import (
-    aurelion_sol,
-    get_champion_module_contract,
-    get_champion_options_meta,
-)
+from src.calculator.champions import aurelion_sol, get_champion_module_contract, get_champion_options_meta
 from src.calculator.champions.aurelion_sol import _Q_CHANNEL_SECONDS
 from src.calculator.champions.slot_cc import CC_PER_PART
 from src.calculator.champions.slot_extract import extract_value
@@ -61,9 +57,7 @@ class TestQBreathOfLight:
 
     def test_q_rank5_100ap(self, aurelion_sol_data, parse_at) -> None:
         """100 AP adds 55% x 3.25 = 178.75 (beam) + 3 x 30 = 90 (bursts)."""
-        _, abilities = parse_at(
-            aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS)
         assert abilities["Q"]["total_raw"] == pytest.approx(910.0)
 
     def test_q_w_active_beam_only_modifier(self, aurelion_sol_data, parse_at) -> None:
@@ -71,36 +65,18 @@ class TestQBreathOfLight:
 
         341.25 x 1.12 + 300 = 682.20 (wiki: 'non-burst flat damage').
         """
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"w_active": True},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"w_active": True})
         assert abilities["Q"]["total_raw"] == pytest.approx(682.20)
 
-    def test_q_w_active_ap_portion_unmodified(
-        self, aurelion_sol_data, parse_at
-    ) -> None:
+    def test_q_w_active_ap_portion_unmodified(self, aurelion_sol_data, parse_at) -> None:
         """AP portions are never W-modified: 682.20 + 178.75 + 90 = 950.95."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=100.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"w_active": True},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS, champion_options={"w_active": True})
         assert abilities["Q"]["total_raw"] == pytest.approx(950.95)
 
     def test_q_w_active_without_w_learned(self, aurelion_sol_data, parse_at) -> None:
         """w_active with W at rank 0 applies no modifier."""
         _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks={"Q": 5, "W": 0, "E": 5, "R": 3},
-            champion_options={"w_active": True},
+            aurelion_sol_data, 18, ap=0.0, ability_ranks={"Q": 5, "W": 0, "E": 5, "R": 3}, champion_options={"w_active": True}
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(641.25)
 
@@ -110,24 +86,13 @@ class TestQBreathOfLight:
         641.25 + 3 x 31 = 734.25.
         """
         _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"stardust_stacks": 100},
-            target_stats=TARGET_1000,
+            aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"stardust_stacks": 100}, target_stats=TARGET_1000
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(734.25)
 
     def test_q_stardust_needs_target(self, aurelion_sol_data, parse_at) -> None:
         """Without target stats the %maxHP component contributes nothing."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"stardust_stacks": 100},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"stardust_stacks": 100})
         assert abilities["Q"]["total_raw"] == pytest.approx(641.25)
 
     def test_q_w_modifier_rename_raises(self, aurelion_sol_data, parse_at) -> None:
@@ -136,12 +101,7 @@ class TestQBreathOfLight:
         leveling = data["abilities"]["W"][0]["effects"][0]["leveling"][0]
         leveling["attribute"] = "Renamed By Patch"
         with pytest.raises(ValueError, match="Breath of Light Flat Damage"):
-            parse_at(
-                data,
-                18,
-                ability_ranks=MAX_RANKS,
-                champion_options={"w_active": True},
-            )
+            parse_at(data, 18, ability_ranks=MAX_RANKS, champion_options={"w_active": True})
 
     def test_q_channel_seconds_matches_json(self, aurelion_sol_data) -> None:
         """The 3.25s channel is derivable from the JSON at ranks 1-4:
@@ -150,18 +110,13 @@ class TestQBreathOfLight:
         the constant instead of reading the truncated attribute)."""
         q_ability = aurelion_sol_data["abilities"]["Q"][0]
         for rank in range(1, 5):
-            channel_total = extract_value(
-                q_ability, "Total Maximum Magic Damage", rank, 0
-            )
+            channel_total = extract_value(q_ability, "Total Maximum Magic Damage", rank, 0)
             per_second = extract_value(q_ability, "Magic Damage per Second", rank, 0)
             assert channel_total / per_second == pytest.approx(_Q_CHANNEL_SECONDS)
 
     def test_q_parts_match_total_raw(self, aurelion_sol_data, parse_at) -> None:
         _, abilities = parse_at(aurelion_sol_data, 9)
-        assert (
-            parts_raw_total(abilities["Q"]["parts"], "magic")
-            == abilities["Q"]["total_raw"]
-        )
+        assert parts_raw_total(abilities["Q"]["parts"], "magic") == abilities["Q"]["total_raw"]
 
 
 class TestQContinuousFightMode:
@@ -169,55 +124,28 @@ class TestQContinuousFightMode:
 
     def test_q_10s_fight(self, aurelion_sol_data, parse_at) -> None:
         """10s: beam 105 x 10 = 1050 + 10 bursts x 100 = 2050."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"fight_duration_seconds": 10.0},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"fight_duration_seconds": 10.0})
         assert abilities["Q"]["total_raw"] == pytest.approx(2050.0)
 
     def test_q_continuous_never_recasts(self, aurelion_sol_data, parse_at) -> None:
         """The whole fight is one channel — cooldown pinned so it casts once."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ability_ranks=MAX_RANKS,
-            champion_options={"fight_duration_seconds": 10.0},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ability_ranks=MAX_RANKS, champion_options={"fight_duration_seconds": 10.0})
         assert abilities["Q"]["cooldown"] >= 999.0
 
     def test_q_fractional_duration(self, aurelion_sol_data, parse_at) -> None:
         """8.5s: beam 105 x 8.5 = 892.5; bursts only per FULL second (8)."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"fight_duration_seconds": 8.5},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"fight_duration_seconds": 8.5})
         assert abilities["Q"]["total_raw"] == pytest.approx(892.5 + 800.0)
 
     def test_q_10s_fight_100ap(self, aurelion_sol_data, parse_at) -> None:
         """(105 + 55) x 10 + (100 + 30) x 10 = 2900."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=100.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"fight_duration_seconds": 10.0},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS, champion_options={"fight_duration_seconds": 10.0})
         assert abilities["Q"]["total_raw"] == pytest.approx(2900.0)
 
     def test_q_10s_fight_w_active(self, aurelion_sol_data, parse_at) -> None:
         """Beam base x 1.12 for 10s: 117.6 x 10 + 1000 = 2176."""
         _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"fight_duration_seconds": 10.0, "w_active": True},
+            aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"fight_duration_seconds": 10.0, "w_active": True}
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(2176.0)
 
@@ -228,10 +156,7 @@ class TestQContinuousFightMode:
             18,
             ap=0.0,
             ability_ranks=MAX_RANKS,
-            champion_options={
-                "fight_duration_seconds": 10.0,
-                "stardust_stacks": 100,
-            },
+            champion_options={"fight_duration_seconds": 10.0, "stardust_stacks": 100},
             target_stats=TARGET_1000,
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(2360.0)
@@ -257,11 +182,7 @@ class TestWAstralFlight:
 
     def test_w_absent_when_unlearned(self, aurelion_sol_data, parse_at) -> None:
         """The state row is rank-gated like every other slot."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ability_ranks={"Q": 5, "W": 0, "E": 5, "R": 3},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ability_ranks={"Q": 5, "W": 0, "E": 5, "R": 3})
         assert "W" not in abilities
 
 
@@ -288,45 +209,29 @@ class TestESingularity:
 
     def test_e_rank5_100ap(self, aurelion_sol_data, parse_at) -> None:
         """Rank 5, 100 AP: 150 + 60 = 210."""
-        _, abilities = parse_at(
-            aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS)
         assert abilities["E"]["total_raw"] == pytest.approx(210.0)
 
     def test_e_execute_display_no_stardust(self, aurelion_sol_data, parse_at) -> None:
         """0 Stardust vs 1000 max HP: executes below 5% (50 HP)."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ability_ranks=MAX_RANKS,
-            target_stats=TARGET_1000,
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ability_ranks=MAX_RANKS, target_stats=TARGET_1000)
         assert abilities["E"]["detail"] == "Executes below 5.0% max HP (50 HP)"
 
     def test_e_execute_display_100_stardust(self, aurelion_sol_data, parse_at) -> None:
         """100 Stardust: 5 + 2.6 = 7.6% (76 HP of 1000)."""
         _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ability_ranks=MAX_RANKS,
-            champion_options={"stardust_stacks": 100},
-            target_stats=TARGET_1000,
+            aurelion_sol_data, 18, ability_ranks=MAX_RANKS, champion_options={"stardust_stacks": 100}, target_stats=TARGET_1000
         )
         assert abilities["E"]["detail"] == "Executes below 7.6% max HP (76 HP)"
 
-    def test_e_execute_display_without_target(
-        self, aurelion_sol_data, parse_at
-    ) -> None:
+    def test_e_execute_display_without_target(self, aurelion_sol_data, parse_at) -> None:
         """No target max HP in context: percent-only threshold."""
         _, abilities = parse_at(aurelion_sol_data, 18, ability_ranks=MAX_RANKS)
         assert abilities["E"]["detail"] == "Executes below 5.0% max HP"
 
     def test_e_parts_match_total_raw(self, aurelion_sol_data, parse_at) -> None:
         _, abilities = parse_at(aurelion_sol_data, 9)
-        assert (
-            parts_raw_total(abilities["E"]["parts"], "magic")
-            == abilities["E"]["total_raw"]
-        )
+        assert parts_raw_total(abilities["E"]["parts"], "magic") == abilities["E"]["total_raw"]
 
 
 # ---------------------------------------------------------------------------
@@ -349,9 +254,7 @@ class TestRFallingStar:
 
     def test_r_base_rank3_100ap(self, aurelion_sol_data, parse_at) -> None:
         """Falling Star rank 3, 100 AP: 350 + 75 = 425."""
-        _, abilities = parse_at(
-            aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS)
         assert abilities["R"]["total_raw"] == pytest.approx(425.0)
 
     def test_r_empowered_rank3_no_ap(self, aurelion_sol_data, parse_at) -> None:
@@ -360,48 +263,23 @@ class TestRFallingStar:
         (Star + shockwave would be 752.5; a star-struck target is immune
         to the shockwave, so only 437.5 is correct.)
         """
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"r_empowered": True},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"r_empowered": True})
         assert abilities["R"]["total_raw"] == pytest.approx(437.5)
         assert abilities["R"]["name"] == "The Skies Descend"
 
     def test_r_empowered_rank3_100ap(self, aurelion_sol_data, parse_at) -> None:
         """The Skies Descend rank 3, 100 AP: 437.5 + 93.75 = 531.25."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=100.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"r_empowered": True},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS, champion_options={"r_empowered": True})
         assert abilities["R"]["total_raw"] == pytest.approx(531.25)
 
-    def test_r_empowered_is_125_percent_of_base(
-        self, aurelion_sol_data, parse_at
-    ) -> None:
+    def test_r_empowered_is_125_percent_of_base(self, aurelion_sol_data, parse_at) -> None:
         _, base = parse_at(aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS)
-        _, emp = parse_at(
-            aurelion_sol_data,
-            18,
-            ap=0.0,
-            ability_ranks=MAX_RANKS,
-            champion_options={"r_empowered": True},
-        )
+        _, emp = parse_at(aurelion_sol_data, 18, ap=0.0, ability_ranks=MAX_RANKS, champion_options={"r_empowered": True})
         assert emp["R"]["total_raw"] == pytest.approx(base["R"]["total_raw"] * 1.25)
 
     def test_r_empowered_uses_base_cooldown(self, aurelion_sol_data, parse_at) -> None:
         """R[1] has no cooldown data — the empowered form reads R[0]'s."""
-        _, abilities = parse_at(
-            aurelion_sol_data,
-            18,
-            ability_ranks=MAX_RANKS,
-            champion_options={"r_empowered": True},
-        )
+        _, abilities = parse_at(aurelion_sol_data, 18, ability_ranks=MAX_RANKS, champion_options={"r_empowered": True})
         assert abilities["R"]["cooldown"] == pytest.approx(100.0)
 
 
@@ -413,9 +291,7 @@ class TestRFallingStar:
 class TestPassiveCosmicCreator:
     """The passive is the Stardust stack mechanic — no damage of its own."""
 
-    def test_passive_is_explicit_zero_damage_row(
-        self, aurelion_sol_data, parse_at
-    ) -> None:
+    def test_passive_is_explicit_zero_damage_row(self, aurelion_sol_data, parse_at) -> None:
         """P feeds Q/E's Stardust math but prices nothing itself —
         documented zero-damage row (module_helpers.no_damage), not a
         silent absence."""
@@ -443,12 +319,7 @@ class TestOptionsMeta:
         # the formula reads it, so it belongs among the rows the frontend
         # renders rather than being a parse-only key with a call-site
         # default.
-        assert set(keys) == {
-            "stardust_stacks",
-            "w_active",
-            "r_empowered",
-            "q_secondary_targets",
-        }
+        assert set(keys) == {"stardust_stacks", "w_active", "r_empowered", "q_secondary_targets"}
         assert keys["stardust_stacks"]["default"] == 0
         assert keys["stardust_stacks"]["max"] == 999
         assert keys["w_active"]["default"] is False
@@ -459,9 +330,7 @@ class TestOptionsMeta:
     def test_assumptions_present(self) -> None:
         meta = get_champion_options_meta("Aurelion Sol")
         assert any("3.25" in text for text in meta["assumptions"])
-        assert any(
-            "channels the whole duration" in text for text in meta["assumptions"]
-        )
+        assert any("channels the whole duration" in text for text in meta["assumptions"])
 
 
 # ---------------------------------------------------------------------------
@@ -470,11 +339,7 @@ class TestOptionsMeta:
 
 
 def _fight_params(**overrides) -> FightParams:
-    request = {
-        "target_health": 1000.0,
-        "target_armor": 0.0,
-        "target_mr": 0.0,
-    }
+    request = {"target_health": 1000.0, "target_armor": 0.0, "target_mr": 0.0}
     request.update(overrides)
     return FightParams.from_request(request, deterministic=True)
 
@@ -502,30 +367,19 @@ class TestFightIntegration:
     def test_e_execute_detail_reaches_breakdown(self, aurelion_sol_data) -> None:
         params = _fight_params(fight_mode="one_rotation")
         result = run_fight(aurelion_sol_data, 18, [], params)
-        assert (
-            result["breakdown"]["E"]["detail"] == "Executes below 5.0% max HP (50 HP)"
-        )
+        assert result["breakdown"]["E"]["detail"] == "Executes below 5.0% max HP (50 HP)"
 
-    def test_one_rotation_strips_smuggled_duration_option(
-        self, aurelion_sol_data
-    ) -> None:
+    def test_one_rotation_strips_smuggled_duration_option(self, aurelion_sol_data) -> None:
         """Reserved keys are pipeline-owned: a caller-supplied duration in
         one-rotation mode is stripped, keeping the per-cast Q model."""
-        params = _fight_params(
-            fight_mode="one_rotation",
-            champion_options={"fight_duration_seconds": 60.0},
-        )
+        params = _fight_params(fight_mode="one_rotation", champion_options={"fight_duration_seconds": 60.0})
         result = run_fight(aurelion_sol_data, 18, [], params)
         assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(641.25)
 
     def test_timed_fight_with_stardust_option(self, aurelion_sol_data) -> None:
         """Champion options ride along with the injected duration:
         Q = 2050 + 10 bursts x 31 = 2360."""
-        params = _fight_params(
-            fight_mode="timed",
-            fight_duration=10.0,
-            champion_options={"stardust_stacks": 100},
-        )
+        params = _fight_params(fight_mode="timed", fight_duration=10.0, champion_options={"stardust_stacks": 100})
         result = run_fight(aurelion_sol_data, 18, [], params)
         assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(2360.0)
 
@@ -540,40 +394,20 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Aurelion Sol")
-        assert aurelion_sol.MODULE_CC == {
-            "Q": "none",
-            "E": "none",
-            "R": CC_PER_PART,
-            "P": "none",
-            "W": "none",
-        }
+        assert aurelion_sol.MODULE_CC == {"Q": "none", "E": "none", "R": CC_PER_PART, "P": "none", "W": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
 
-    def test_each_r_branch_authors_its_own_delay_and_kind(
-        self, aurelion_sol_data, parse_at
-    ):
+    def test_each_r_branch_authors_its_own_delay_and_kind(self, aurelion_sol_data, parse_at):
         """R is absent from MODULE_CC because its two branches disagree."""
         assert aurelion_sol.MODULE_CC["R"] == CC_PER_PART
         entries = aurelion_sol_data["abilities"]["R"]
-        assert "strikes the target location after 1.25 seconds" in (
-            entries[0]["effects"][0]["description"]
-        )
+        assert "strikes the target location after 1.25 seconds" in (entries[0]["effects"][0]["description"])
         assert "stunning them for 1 second" in entries[0]["effects"][0]["description"]
-        assert "strikes the target location after 2 seconds" in (
-            entries[1]["effects"][0]["description"]
-        )
-        assert "knocking up enemies hit for 1 second" in (
-            entries[1]["effects"][0]["description"]
-        )
+        assert "strikes the target location after 2 seconds" in (entries[1]["effects"][0]["description"])
+        assert "knocking up enemies hit for 1 second" in (entries[1]["effects"][0]["description"])
         for empowered, delay, kind in ((False, 1.25, "stun"), (True, 2.0, "knockup")):
-            _, abilities = parse_at(
-                aurelion_sol_data,
-                18,
-                ap=100.0,
-                ability_ranks=MAX_RANKS,
-                champion_options={"r_empowered": empowered},
-            )
+            _, abilities = parse_at(aurelion_sol_data, 18, ap=100.0, ability_ranks=MAX_RANKS, champion_options={"r_empowered": empowered})
             (part,) = abilities["R"]["parts"]
             assert (part.time_offset, part.cc_kind) == (delay, kind)
 

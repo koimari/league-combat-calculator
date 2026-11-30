@@ -50,28 +50,14 @@ def cache_patch(champions: Mapping[str, Any] | None = None) -> str:
     """
     if champions is None:
         champions = json.loads(CHAMPIONS_CACHE.read_text(encoding="utf-8"))
-    patches = {
-        str(record.get("patchLastChanged") or "")
-        for record in champions.values()
-        if isinstance(record, Mapping)
-    }
+    patches = {str(record.get("patchLastChanged") or "") for record in champions.values() if isinstance(record, Mapping)}
     patches.discard("")
     if not patches:
-        raise ValueError(
-            "no champion in the cached table carries patchLastChanged — "
-            "cannot derive the patch the cache pins"
-        )
-    return max(
-        patches,
-        key=lambda patch: [
-            int(part) if part.isdigit() else -1 for part in patch.split(".")
-        ],
-    )
+        raise ValueError("no champion in the cached table carries patchLastChanged — " "cannot derive the patch the cache pins")
+    return max(patches, key=lambda patch: [int(part) if part.isdigit() else -1 for part in patch.split(".")])
 
 
-def catalog_arguments(
-    description: str, *, source: str, output: str
-) -> argparse.Namespace:
+def catalog_arguments(description: str, *, source: str, output: str) -> argparse.Namespace:
     """The ``--source``/``--output``/``--patch`` arguments every catalog builder takes.
 
     ``source`` is a cache file under ``data/``, ``output`` a file under

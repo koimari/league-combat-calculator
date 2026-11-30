@@ -47,26 +47,18 @@ class TestQConqueringSands:
 
     def test_q_rank5_100ap(self, azir_data, parse_at) -> None:
         """Q rank 5 with 100 AP: 155 + 55% * 100 = 210."""
-        _, abilities = parse_at(
-            azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        _, abilities = parse_at(azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         assert abilities["Q"]["total_raw"] == pytest.approx(210.0)
 
     def test_q_cooldown_rank5(self, azir_data, parse_at) -> None:
-        _, abilities = parse_at(
-            azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        _, abilities = parse_at(azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         assert abilities["Q"]["cooldown"] == pytest.approx(6.0)
 
     def test_q_not_multiplied_by_soldier_count(self, azir_data, parse_at) -> None:
         """In-game rule: multiple soldiers hitting one target deal one Q
         instance. soldier_count must never scale Q."""
-        _, one = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_count": 1}
-        )
-        _, three = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_count": 3}
-        )
+        _, one = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_count": 1})
+        _, three = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_count": 3})
         assert three["Q"]["total_raw"] == one["Q"]["total_raw"]
 
 
@@ -108,20 +100,12 @@ class TestWArise:
 
     def test_three_soldiers_multiply_by_1_5(self, azir_data, parse_at) -> None:
         """N soldiers: full damage * (1 + 0.25 * (N - 1))."""
-        _, one = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_count": 1}
-        )
-        _, three = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_count": 3}
-        )
-        assert three["W"]["auto_attack_override"]["replace_raw"] == pytest.approx(
-            1.5 * one["W"]["auto_attack_override"]["replace_raw"]
-        )
+        _, one = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_count": 1})
+        _, three = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_count": 3})
+        assert three["W"]["auto_attack_override"]["replace_raw"] == pytest.approx(1.5 * one["W"]["auto_attack_override"]["replace_raw"])
 
     def test_soldier_autos_off_drops_w(self, azir_data, parse_at) -> None:
-        _, abilities = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_autos": False}
-        )
+        _, abilities = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_autos": False})
         assert "W" not in abilities
 
     def test_no_attack_speed_buff(self, azir_data, parse_at) -> None:
@@ -139,9 +123,7 @@ class TestEShiftingSands:
 
     def test_e_rank5_100ap(self, azir_data, parse_at) -> None:
         """E rank 5 with 100 AP: 230 + 60% * 100 = 290."""
-        _, abilities = parse_at(
-            azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        _, abilities = parse_at(azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         assert abilities["E"]["total_raw"] == pytest.approx(290.0)
         assert abilities["E"]["cooldown"] == pytest.approx(16.0)
 
@@ -160,9 +142,7 @@ class TestREmperorsDivide:
 
     def test_r_rank3_100ap(self, azir_data, parse_at) -> None:
         """R rank 3 with 100 AP: 600 + 75% * 100 = 675."""
-        _, abilities = parse_at(
-            azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        _, abilities = parse_at(azir_data, 18, ap=100.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         assert abilities["R"]["total_raw"] == pytest.approx(675.0)
         assert abilities["R"]["cooldown"] == pytest.approx(90.0)
 
@@ -176,9 +156,7 @@ class TestFightEngineIntegration:
     """Soldier autos through the fight engine: replacement, no crit,
     halved on-hit items, normal physical autos when toggled off."""
 
-    def test_soldier_autos_are_magic_and_mitigated_by_mr(
-        self, azir_data, parse_at
-    ) -> None:
+    def test_soldier_autos_are_magic_and_mitigated_by_mr(self, azir_data, parse_at) -> None:
         """217.35 raw vs 100 MR -> ~108.7 per attack; row renamed."""
         stats, abilities = parse_at(azir_data, 11, ap=100.0)
         result = _auto_fight(stats, abilities)
@@ -193,17 +171,15 @@ class TestFightEngineIntegration:
         no_crit = _auto_fight(dict(stats), abilities)
         stats["critical_strike_chance"] = 100.0
         full_crit = _auto_fight(stats, abilities)
-        assert full_crit["breakdown"]["auto_attacks"][
-            "damage_per_hit"
-        ] == pytest.approx(no_crit["breakdown"]["auto_attacks"]["damage_per_hit"])
+        assert full_crit["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
+            no_crit["breakdown"]["auto_attacks"]["damage_per_hit"]
+        )
 
     def test_on_hit_items_halved(self, azir_data, parse_at) -> None:
         """Nashor's on-hit deals exactly half with soldier autos on vs off."""
         nashors = get_item_by_name("Nashor's Tooth")
         stats, soldier_abilities = parse_at(azir_data, 11, ap=100.0)
-        _, normal_abilities = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_autos": False}
-        )
+        _, normal_abilities = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_autos": False})
         with_soldiers = _auto_fight(dict(stats), soldier_abilities, [nashors])
         without = _auto_fight(dict(stats), normal_abilities, [nashors])
 
@@ -213,28 +189,20 @@ class TestFightEngineIntegration:
                     return entry["total_damage"]
             raise AssertionError("Nashor's on-hit row missing from breakdown")
 
-        assert nashors_total(with_soldiers) == pytest.approx(
-            0.5 * nashors_total(without)
-        )
+        assert nashors_total(with_soldiers) == pytest.approx(0.5 * nashors_total(without))
 
     def test_extra_soldiers_do_not_add_on_hit(self, azir_data, parse_at) -> None:
         """soldier_count=3 scales soldier damage 1.5x but on-hit items still
         apply once at 50% — identical on-hit totals for 1 vs 3 soldiers."""
         nashors = get_item_by_name("Nashor's Tooth")
-        stats, one = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_count": 1}
-        )
-        _, three = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_count": 3}
-        )
+        stats, one = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_count": 1})
+        _, three = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_count": 3})
         result_one = _auto_fight(dict(stats), one, [nashors])
         result_three = _auto_fight(dict(stats), three, [nashors])
 
         autos_one = result_one["breakdown"]["auto_attacks"]
         autos_three = result_three["breakdown"]["auto_attacks"]
-        assert autos_three["damage_per_hit"] == pytest.approx(
-            1.5 * autos_one["damage_per_hit"]
-        )
+        assert autos_three["damage_per_hit"] == pytest.approx(1.5 * autos_one["damage_per_hit"])
 
         def nashors_total(result):
             for entry in result["breakdown"].values():
@@ -246,23 +214,17 @@ class TestFightEngineIntegration:
 
     def test_soldier_autos_off_normal_physical(self, azir_data, parse_at) -> None:
         """soldier_autos off: plain physical autos at Azir's AD, normal crit."""
-        stats, abilities = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_autos": False}
-        )
+        stats, abilities = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_autos": False})
         result = _auto_fight(dict(stats), abilities)
         auto = result["breakdown"]["auto_attacks"]
         assert auto["name"] == "Auto Attacks"
         assert auto["damage_type"] == "physical"
         # AD mitigated by 100 armor (deterministic, 0% crit) -> AD * 0.5
-        assert auto["damage_per_hit"] == pytest.approx(
-            stats["attack_damage"] * 0.5, rel=0.001
-        )
+        assert auto["damage_per_hit"] == pytest.approx(stats["attack_damage"] * 0.5, rel=0.001)
         # Crits work normally: 100% crit doubles the per-hit damage.
         stats["critical_strike_chance"] = 100.0
         crit_result = _auto_fight(stats, abilities)
-        assert crit_result["breakdown"]["auto_attacks"][
-            "damage_per_hit"
-        ] == pytest.approx(2.0 * auto["damage_per_hit"], rel=0.001)
+        assert crit_result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(2.0 * auto["damage_per_hit"], rel=0.001)
 
     def test_w_cast_row_adds_no_damage(self, azir_data, parse_at) -> None:
         """The W breakdown row exists but contributes zero (no double count)."""
@@ -298,30 +260,22 @@ class TestProcItemEffects:
         """Spellblade procs on soldier attacks at 50% damage per proc."""
         lich_bane = get_item_by_name("Lich Bane")
         stats, soldier_abilities = parse_at(azir_data, 11, ap=100.0)
-        _, normal_abilities = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_autos": False}
-        )
+        _, normal_abilities = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_autos": False})
         config = {"auto_attacks_only": False}  # spellblade needs ability casts
-        with_soldiers = _auto_fight(
-            dict(stats), soldier_abilities, [lich_bane], **config
-        )
+        with_soldiers = _auto_fight(dict(stats), soldier_abilities, [lich_bane], **config)
         without = _auto_fight(dict(stats), normal_abilities, [lich_bane], **config)
 
         row_on = self._row_total(with_soldiers, "Lich Bane")
         row_off = self._row_total(without, "Lich Bane")
         assert row_on is not None
         assert row_on["count"] > 0
-        assert row_on["damage_per_hit"] == pytest.approx(
-            0.5 * row_off["damage_per_hit"]
-        )
+        assert row_on["damage_per_hit"] == pytest.approx(0.5 * row_off["damage_per_hit"])
 
     def test_energized_shiv_consumed_and_halved(self, azir_data, parse_at) -> None:
         """Energized (Statikk Shiv) is consumed by soldier attacks at 50%."""
         shiv = get_item_by_name("Statikk Shiv")
         stats, soldier_abilities = parse_at(azir_data, 11, ap=100.0)
-        _, normal_abilities = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_autos": False}
-        )
+        _, normal_abilities = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_autos": False})
         with_soldiers = _auto_fight(dict(stats), soldier_abilities, [shiv])
         without = _auto_fight(dict(stats), normal_abilities, [shiv])
 
@@ -339,9 +293,7 @@ class TestProcItemEffects:
         """
         kraken = get_item_by_name("Kraken Slayer")
         stats, soldier_abilities = parse_at(azir_data, 11, ap=100.0)
-        _, normal_abilities = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_autos": False}
-        )
+        _, normal_abilities = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_autos": False})
         config = {"target_health": 100000.0, "fight_duration_seconds": 10.0}
         with_soldiers = _auto_fight(dict(stats), soldier_abilities, [kraken], **config)
         without = _auto_fight(dict(stats), normal_abilities, [kraken], **config)
@@ -351,9 +303,7 @@ class TestProcItemEffects:
         assert row_on is not None
         assert row_on["count"] > 0
         assert row_on["count"] == row_off["count"]
-        assert row_on["total_damage"] == pytest.approx(
-            0.5 * row_off["total_damage"], rel=0.01
-        )
+        assert row_on["total_damage"] == pytest.approx(0.5 * row_off["total_damage"], rel=0.01)
 
     def test_sundered_sky_not_applied(self, azir_data, parse_at) -> None:
         """Sundered Sky is not consumed by soldier attacks at all: no
@@ -369,9 +319,7 @@ class TestProcItemEffects:
         )
 
         # Sanity: with normal autos the item still registers its row.
-        _, normal_abilities = parse_at(
-            azir_data, 11, ap=100.0, champion_options={"soldier_autos": False}
-        )
+        _, normal_abilities = parse_at(azir_data, 11, ap=100.0, champion_options={"soldier_autos": False})
         normal = _auto_fight(dict(stats), normal_abilities, [sundered])
         assert "sundered_sky" in normal["breakdown"]
 
@@ -392,14 +340,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Azir")
-        assert azir.MODULE_CC == {
-            "Q": "slow",
-            "E": "none",
-            "R": "knockback",
-            "W": "none",
-        }
+        assert azir.MODULE_CC == {"Q": "slow", "E": "none", "R": "knockback", "W": "none"}
         assert "slowing them by 25%" in " ".join(cc_review.slot_text(data, "Q").split())
-        assert "knocked away over 1 second" in " ".join(
-            cc_review.slot_text(data, "R").split()
-        )
+        assert "knocked away over 1 second" in " ".join(cc_review.slot_text(data, "R").split())
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []

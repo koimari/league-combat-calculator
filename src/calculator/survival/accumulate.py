@@ -1,12 +1,3 @@
-"""The optimizer receipt's parallel-array sums.
-
-Float addition is not associative, so the order here is part of the number:
-pair fights in defender order, then thorns in strike order, with a rounded
-death-time cutoff on each attacker's outgoing total.  Nothing here recomputes
-survival numbers; it sums the ordered ``applied`` slots the score ledger
-recorded.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -22,18 +13,10 @@ def accumulate_support_values(
     *,
     count: int,
 ) -> tuple[list[float], list[float]]:
-    """Per-attacker support value and healing output.
-
-    Attach order (main, then allies, then enemies) decides target-key
-    insertion and per-target list order.  The sums themselves are
-    order-independent.
-    """
     support_value = [0.0] * count
     healing_output = [0.0] * count
     by_target: dict[str, list[tuple[int, int, bool]]] = {}
-    for target_id, attacker_i, aidx, is_heal in chain(
-        fresh_entries, base_entries, sig_entries
-    ):
+    for target_id, attacker_i, aidx, is_heal in chain(fresh_entries, base_entries, sig_entries):
         by_target.setdefault(target_id, []).append((attacker_i, aidx, is_heal))
     for entries in by_target.values():
         for attacker_i, aidx, is_heal in entries:
@@ -55,16 +38,6 @@ def accumulate_damage_totals(
     base_thorns_order: Mapping[int, Sequence[tuple[int, float]]],
     count: int,
 ) -> list[float]:
-    """Per-attacker outgoing totals, in the float-addition order that fixes them.
-
-    Pair fights come in defender order (enemies hit the main first, then
-    allies), then thorns in strike order (fresh strikes precede the roster's).
-    One running total over the ordered parts holds that sequence without
-    building a concat list.  A dead attacker's cutoff compares against its
-    ROUNDED death time: the walk applies an attacker's own event at the exact
-    death instant, and this sum drops it whenever the true death time rounds
-    down past it.
-    """
     totals: list[float] = []
     for index in range(count):
         death_cutoff = survival_rows[index].get("death_time")

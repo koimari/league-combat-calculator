@@ -26,19 +26,11 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import jinx
 
-        assert jinx.MODULE_CC == {
-            "W": "slow",
-            "E": "root",
-            "R": "none",
-            "P": "none",
-            "Q": "none",
-        }
+        assert jinx.MODULE_CC == {"W": "slow", "E": "root", "R": "none", "P": "none", "Q": "none"}
 
     def test_the_declared_kinds_are_the_ones_the_text_gives(self):
         assert "reveals and slows them for 2 seconds" in _CC.slot_text("W")
-        assert "knocking them down and rooting them for 1.5 seconds" in _CC.slot_text(
-            "E"
-        )
+        assert "knocking them down and rooting them for 1.5 seconds" in _CC.slot_text("E")
 
     def test_control_free_slots_name_every_word_their_text_contains(self):
         for slot, expected in [["R", []]]:
@@ -46,12 +38,7 @@ class TestReviewedCrowdControl:
 
     def test_every_reviewed_part_carries_its_kind(self):
         """P is a takedown-stack buff row with no part to carry its "none"."""
-        assert _CC.kinds() == {
-            "Q": ["none"],
-            "W": ["slow"],
-            "E": ["root"],
-            "R": ["none"],
-        }
+        assert _CC.kinds() == {"Q": ["none"], "W": ["slow"], "E": ["root"], "R": ["none"]}
 
     def test_flame_chompers_land_on_their_sourced_arming_time(self):
         """The Chomper cannot explode before it arms, 0.5 s after the cast."""
@@ -59,9 +46,7 @@ class TestReviewedCrowdControl:
         from src.calculator.data_fetcher import get_champion
 
         assert "arming after 0.5 seconds" in _CC.slot_text("E")
-        parsed = parse_champion_abilities(
-            get_champion(_CC_CHAMPION), 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        parsed = parse_champion_abilities(get_champion(_CC_CHAMPION), 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (part,) = parsed["E"]["parts"]
         assert part.time_offset == jinx._E_ARMING_SECONDS == 0.5
 

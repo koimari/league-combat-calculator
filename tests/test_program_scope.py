@@ -17,21 +17,12 @@ from src.calculator.program import route, scope
 
 class TestTheVocabularyIsClosed:
     def test_every_member_of_the_union_is_in_the_registry(self):
-        assert set(scope.CC_SCOPES) == {
-            scope.SingleTarget,
-            scope.MultiTarget,
-            scope.Unreviewed,
-        }
+        assert set(scope.CC_SCOPES) == {scope.SingleTarget, scope.MultiTarget, scope.Unreviewed}
 
     def test_scope_policy_is_total_over_the_registry(self):
         """Every reviewed member resolves; the unreviewed one raises."""
-        assert (
-            scope.scope_policy(scope.SingleTarget()) == route.RouteScope.PAIR_DEFENDER
-        )
-        assert (
-            scope.scope_policy(scope.MultiTarget(cap=3))
-            == route.RouteScope.ALL_OPPONENTS
-        )
+        assert scope.scope_policy(scope.SingleTarget()) == route.RouteScope.PAIR_DEFENDER
+        assert scope.scope_policy(scope.MultiTarget(cap=3)) == route.RouteScope.ALL_OPPONENTS
         with pytest.raises(ValueError, match="unreviewed crowd-control scope"):
             scope.scope_policy(scope.Unreviewed(ability="Syndra E"))
 
@@ -70,12 +61,8 @@ class TestTheShippedDefault:
         assert isinstance(disclosures[0], route.RouteAnnotation)
         assert not hasattr(disclosures[0], "targets")
 
-    @pytest.mark.parametrize(
-        "reviewed", [scope.SingleTarget(), scope.MultiTarget(cap=2)]
-    )
-    def test_a_scope_somebody_read_is_returned_unchanged_and_undisclosed(
-        self, reviewed
-    ):
+    @pytest.mark.parametrize("reviewed", [scope.SingleTarget(), scope.MultiTarget(cap=2)])
+    def test_a_scope_somebody_read_is_returned_unchanged_and_undisclosed(self, reviewed):
         assert scope.reviewed_scope(reviewed) == (reviewed, ())
 
 
@@ -83,42 +70,28 @@ class TestTheMarkRidesTheTrigger:
     """Criterion 9's third clause, at the resolver rather than at a call site."""
 
     def _context(self, defender: int, opponents: tuple[int, ...]):
-        return route.RouteContext(
-            author=0, holder=0, pair_defender=defender, opponents=opponents
-        )
+        return route.RouteContext(author=0, holder=0, pair_defender=defender, opponents=opponents)
 
     def test_a_single_target_scope_reaches_one_and_the_mark_reaches_that_one(self):
         reviewed, _ = scope.reviewed_scope(scope.Unreviewed(ability="Syndra E"))
         context = self._context(defender=2, opponents=(2, 3))
-        reached = route.resolve_route(
-            scope.scope_policy(reviewed), context, roster_size=4
-        )
+        reached = route.resolve_route(scope.scope_policy(reviewed), context, roster_size=4)
         assert reached == (2,)
         marked = route.resolve_route(
-            route.RouteScope.TRIGGER_TARGET,
-            route.RouteContext(author=0, holder=0, trigger_subjects=reached),
-            roster_size=4,
+            route.RouteScope.TRIGGER_TARGET, route.RouteContext(author=0, holder=0, trigger_subjects=reached), roster_size=4
         )
         assert marked == (2,)
 
     def test_a_multi_target_scope_reaches_two_and_the_mark_reaches_both(self):
         """The property roster order could never have produced."""
         context = self._context(defender=2, opponents=(2, 3))
-        reached = route.resolve_route(
-            scope.scope_policy(scope.MultiTarget(cap=2)), context, roster_size=4
-        )
+        reached = route.resolve_route(scope.scope_policy(scope.MultiTarget(cap=2)), context, roster_size=4)
         assert reached == (2, 3)
         marked = route.resolve_route(
-            route.RouteScope.TRIGGER_TARGET,
-            route.RouteContext(author=0, holder=0, trigger_subjects=reached),
-            roster_size=4,
+            route.RouteScope.TRIGGER_TARGET, route.RouteContext(author=0, holder=0, trigger_subjects=reached), roster_size=4
         )
         assert marked == (2, 3)
 
     def test_a_mark_whose_trigger_reached_nobody_routes_to_nobody(self):
         with pytest.raises(ValueError, match="cannot be resolved"):
-            route.resolve_route(
-                route.RouteScope.TRIGGER_TARGET,
-                route.RouteContext(author=0, holder=0, trigger_subjects=()),
-                roster_size=4,
-            )
+            route.resolve_route(route.RouteScope.TRIGGER_TARGET, route.RouteContext(author=0, holder=0, trigger_subjects=()), roster_size=4)

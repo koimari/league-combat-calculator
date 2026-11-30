@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import jhin
 
-        assert jhin.MODULE_CC == {
-            "Q": "none",
-            "W": "root",
-            "E": "slow",
-            "R": "slow",
-            "P": "none",
-        }
+        assert jhin.MODULE_CC == {"Q": "none", "W": "root", "E": "slow", "R": "slow", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["W", "root"], ["E", "slow"], ["R", "slow"]]:
@@ -43,9 +37,4 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "Q": ["none"],
-            "W": ["root"],
-            "E": ["slow"],
-            "R": ["slow"],
-        }
+        assert _CC.kinds() == {"Q": ["none"], "W": ["root"], "E": ["slow"], "R": ["slow"]}

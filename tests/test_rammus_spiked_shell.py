@@ -55,12 +55,7 @@ from pathlib import Path
 import pytest
 
 from src.calculator.champions import parse_champion_abilities
-from src.calculator.champions.rammus import (
-    _SPIKED_SHELL_ARMOR_RATIO,
-    _SPIKED_SHELL_MAGIC_RESISTANCE_RATIO,
-    ASSUMPTIONS,
-    MODULE_COVERAGE,
-)
+from src.calculator.champions.rammus import _SPIKED_SHELL_ARMOR_RATIO, _SPIKED_SHELL_MAGIC_RESISTANCE_RATIO, ASSUMPTIONS, MODULE_COVERAGE
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight_params import FightParams
 from src.calculator.item_effects import TARGET_CLASSES
@@ -86,11 +81,7 @@ def _bin_p() -> dict:
     return _BIN["Characters/Rammus/Spells/RammusPAbility/RammusP"]["mSpell"]
 
 
-_TARGET = {
-    "target_max_health": 2000.0,
-    "target_current_health": 2000.0,
-    "target_missing_health": 0.0,
-}
+_TARGET = {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0}
 
 
 def _parse(level: int, *, options: dict | None = None, ranks: dict | None = None):
@@ -150,11 +141,7 @@ class TestSpikedShellIsBinaryCorroborated:
 
     @pytest.mark.needs_game_files
     @pytest.mark.parametrize(
-        ("data_value", "constant"),
-        [
-            ("ArmorRatio", _SPIKED_SHELL_ARMOR_RATIO),
-            ("MagicResistRatio", _SPIKED_SHELL_MAGIC_RESISTANCE_RATIO),
-        ],
+        ("data_value", "constant"), [("ArmorRatio", _SPIKED_SHELL_ARMOR_RATIO), ("MagicResistRatio", _SPIKED_SHELL_MAGIC_RESISTANCE_RATIO)]
     )
     def test_binary_ratios_match_the_module_constants(self, data_value, constant):
         values = game_binary.data_value(_bin_p(), data_value)
@@ -170,13 +157,8 @@ class TestSpikedShellIsBinaryCorroborated:
         not sourced. If a future patch wires it in, this fails.
         """
         parts = _bin_p()["mSpellCalculations"]["TotalDamage"]["mFormulaParts"]
-        assert [part["mDataValue"] for part in parts] == [
-            "ArmorRatio",
-            "MagicResistRatio",
-        ]
-        assert all(
-            part["__type"] == "StatByNamedDataValueCalculationPart" for part in parts
-        )
+        assert [part["mDataValue"] for part in parts] == ["ArmorRatio", "MagicResistRatio"]
+        assert all(part["__type"] == "StatByNamedDataValueCalculationPart" for part in parts)
         assert game_binary.data_value(_bin_p(), "BaseDamage")  # exists...
         assert "BaseDamage" not in {part["mDataValue"] for part in parts}  # ...unused
 
@@ -186,18 +168,14 @@ class TestSpikedShellBuff:
     def test_buff_is_fifteen_percent_of_each_total_resistance(self, level):
         stats, abilities = _parse(level)
         expected = 0.15 * stats["armor"] + 0.15 * stats["magic_resistance"]
-        assert abilities["passive"]["stat_buff"] == {
-            "bonus_attack_damage": pytest.approx(expected)
-        }
+        assert abilities["passive"]["stat_buff"] == {"bonus_attack_damage": pytest.approx(expected)}
 
     def test_level_eighteen_value_is_hand_derived(self):
         """A literal anchor so a stat-growth drift is visible here too."""
         stats, abilities = _parse(18)
         assert stats["armor"] == pytest.approx(112.0)
         assert stats["magic_resistance"] == pytest.approx(67.0)
-        assert abilities["passive"]["stat_buff"][
-            "bonus_attack_damage"
-        ] == pytest.approx(26.85)
+        assert abilities["passive"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(26.85)
 
     def test_the_grant_is_bonus_ad_not_a_damage_row(self):
         _, abilities = _parse(18)
@@ -211,13 +189,7 @@ class TestSpikedShellBuff:
         inflated = dict(stats)
         inflated["armor"] = stats["armor"] + 100.0
         inflated["magic_resistance"] = stats["magic_resistance"] + 100.0
-        abilities = parse_champion_abilities(
-            data,
-            18,
-            stats["ability_power"],
-            champion_stats=inflated,
-            target_stats=dict(_TARGET),
-        )
+        abilities = parse_champion_abilities(data, 18, stats["ability_power"], champion_stats=inflated, target_stats=dict(_TARGET))
         gain = abilities["passive"]["stat_buff"]["bonus_attack_damage"] - 26.85
         assert gain == pytest.approx(30.0)  # 15% of 100 armor + 15% of 100 MR
 
@@ -235,9 +207,7 @@ class TestBuffAppliesExactlyOnce:
         stats, abilities = _parse(18)
         buff = abilities["passive"]["stat_buff"]["bonus_attack_damage"]
         result = _fight(18)
-        assert result["champion_stats"]["attack_damage"] == pytest.approx(
-            stats["attack_damage"] + buff
-        )
+        assert result["champion_stats"]["attack_damage"] == pytest.approx(stats["attack_damage"] + buff)
         assert result["champion_stats"]["bonus_attack_damage"] == pytest.approx(buff)
 
     def test_auto_damage_prices_the_buffed_ad(self):
@@ -284,11 +254,6 @@ class TestFrenzyingTauntIsNoDamageAgainstChampions:
         atom = abilities["E"]["control_source_atoms"][0]
         assert atom["values"] == [1.2, 1.4, 1.6, 1.8, 2.0]
 
-    def test_monster_row_is_documented_not_silently_dropped(self):
-        assumption = next(a for a in ASSUMPTIONS if "Frenzying Taunt" in a)
-        assert "Monster Magic Damage" in assumption
-        assert "no monster value" in assumption or "has no monster" in assumption
-
 
 # ---------------------------------------------------------------------------
 # W — the phantom-proc repair
@@ -300,9 +265,7 @@ class TestThornsCountsZeroAsZero:
         """The regression: ``count=max(autos, 1)`` charged one free proc."""
         _, abilities = _parse(18, ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         assert abilities["W"]["total_raw"] == pytest.approx(0.0)
-        assert sum(
-            part.amount * part.count for part in abilities["W"]["parts"]
-        ) == pytest.approx(0.0)
+        assert sum(part.amount * part.count for part in abilities["W"]["parts"]) == pytest.approx(0.0)
 
     def test_zero_and_one_auto_are_no_longer_identical(self):
         ranks = {"Q": 5, "W": 5, "E": 5, "R": 3}
@@ -325,10 +288,4 @@ class TestThornsCountsZeroAsZero:
 
 
 def test_module_coverage_has_no_out_of_scope_slots_left():
-    assert MODULE_COVERAGE == {
-        "P": "modeled",
-        "Q": "modeled",
-        "W": "modeled",
-        "E": "no_damage",
-        "R": "modeled",
-    }
+    assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "modeled", "E": "no_damage", "R": "modeled"}

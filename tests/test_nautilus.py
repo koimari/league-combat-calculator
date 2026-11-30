@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Nautilus")
-        assert nautilus.MODULE_CC == {
-            "Q": "immobilize",
-            "W": "none",
-            "E": "slow",
-            "R": "immobilize",
-            "P": "root",
-        }
+        assert nautilus.MODULE_CC == {"Q": "immobilize", "W": "none", "E": "slow", "R": "immobilize", "P": "root"}
         # Q and R each apply two immobilize kinds in one cast, which is
         # what the un-narrowed "immobilize" states.
         q_text = cc_review.slot_text(data, "Q")

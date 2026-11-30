@@ -26,9 +26,7 @@ Champion/item data fixtures (ahri_data, liandrys, malignance, rylais,
 sorc_shoes, void_staff, rabadons) come from tests/conftest.py.
 """
 
-from src.calculator.champions import (
-    parse_champion_abilities as parse_ahri_abilities,
-)
+from src.calculator.champions import parse_champion_abilities as parse_ahri_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
 from src.calculator.stats import calculate_total_stats
@@ -47,9 +45,7 @@ _VALIDATED = ("health", "attack_damage", "ability_power", "armor", "magic_resist
 class TestCase1Stats:
     """Test Case 1: Ahri Level 6 with Liandry's Torment - Stats."""
 
-    def test_the_hand_validated_stats_reproduce(
-        self, ahri_data: dict, liandrys: dict
-    ) -> None:
+    def test_the_hand_validated_stats_reproduce(self, ahri_data: dict, liandrys: dict) -> None:
         stats = calculate_total_stats(ahri_data, 6, [liandrys])
         assert {key: stats[key] for key in _VALIDATED} == {
             "health": 1301,
@@ -63,9 +59,7 @@ class TestCase1Stats:
 class TestCase1Damage:
     """Test Case 1: Ahri Level 6 - Total fight damage within 5%."""
 
-    def test_total_damage_within_tolerance(
-        self, ahri_data: dict, liandrys: dict
-    ) -> None:
+    def test_total_damage_within_tolerance(self, ahri_data: dict, liandrys: dict) -> None:
         items = [liandrys]
         stats = calculate_total_stats(ahri_data, 6, items)
         # Hand-validated scenario ran at exactly 0 ability haste (see module
@@ -89,8 +83,7 @@ class TestCase1Damage:
         actual = fight["total_damage"]
         tolerance = expected * 0.05
         assert abs(actual - expected) <= tolerance, (
-            f"Total damage {actual:.1f} not within 5% of {expected} "
-            f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
+            f"Total damage {actual:.1f} not within 5% of {expected} " f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
         )
 
 
@@ -106,9 +99,7 @@ class TestCase1Damage:
 class TestCase2Stats:
     """Test Case 2: Ahri Level 11 with 3 items - Stats."""
 
-    def test_the_hand_validated_stats_reproduce(
-        self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict
-    ) -> None:
+    def test_the_hand_validated_stats_reproduce(self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict) -> None:
         stats = calculate_total_stats(ahri_data, 11, [liandrys, malignance, rylais])
         assert {key: stats[key] for key in _VALIDATED} == {
             "health": 2203,
@@ -122,9 +113,7 @@ class TestCase2Stats:
 class TestCase2Damage:
     """Test Case 2: Ahri Level 11 - Total fight damage within 5%."""
 
-    def test_total_damage_within_tolerance(
-        self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict
-    ) -> None:
+    def test_total_damage_within_tolerance(self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict) -> None:
         items = [liandrys, malignance, rylais]
         stats = calculate_total_stats(ahri_data, 11, items)
         # Hand-validated scenario ran at exactly 15 ability haste (see module
@@ -148,8 +137,7 @@ class TestCase2Damage:
         actual = fight["total_damage"]
         tolerance = expected * 0.05
         assert abs(actual - expected) <= tolerance, (
-            f"Total damage {actual:.1f} not within 5% of {expected} "
-            f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
+            f"Total damage {actual:.1f} not within 5% of {expected} " f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
         )
 
 
@@ -170,14 +158,7 @@ class TestCase3Stats:
     """
 
     def test_the_hand_validated_stats_reproduce(
-        self,
-        ahri_data: dict,
-        liandrys: dict,
-        malignance: dict,
-        rylais: dict,
-        sorc_shoes: dict,
-        void_staff: dict,
-        rabadons: dict,
+        self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict, sorc_shoes: dict, void_staff: dict, rabadons: dict
     ) -> None:
         items = [liandrys, malignance, rylais, sorc_shoes, void_staff, rabadons]
         stats = calculate_total_stats(ahri_data, 18, items)
@@ -195,14 +176,7 @@ class TestCase3Damage:
     """Test Case 3: Ahri Level 18 - Total fight damage within 5%."""
 
     def test_total_damage_within_tolerance(
-        self,
-        ahri_data: dict,
-        liandrys: dict,
-        malignance: dict,
-        rylais: dict,
-        sorc_shoes: dict,
-        void_staff: dict,
-        rabadons: dict,
+        self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict, sorc_shoes: dict, void_staff: dict, rabadons: dict
     ) -> None:
         items = [liandrys, malignance, rylais, sorc_shoes, void_staff, rabadons]
         stats = calculate_total_stats(ahri_data, 18, items)
@@ -227,6 +201,5 @@ class TestCase3Damage:
         actual = fight["total_damage"]
         tolerance = expected * 0.05
         assert abs(actual - expected) <= tolerance, (
-            f"Total damage {actual:.1f} not within 5% of {expected} "
-            f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
+            f"Total damage {actual:.1f} not within 5% of {expected} " f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
         )

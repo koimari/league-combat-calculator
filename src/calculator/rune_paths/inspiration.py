@@ -1,19 +1,3 @@
-"""Inspiration's minor runes.
-
-Inspiration is the path whose runes buy things the fight model has no axis
-for — biscuits, boots, elixirs, summoner-spell swaps, gold back. Four of
-the nine compile to the same shape Hextech Flashtraption showed: selectable,
-and receipted as a refusal rather than a silent zero. The other five grant a
-stat: Jack Of All Trades, whose stacks are the build's own item stat types
-and whose two channels are granted together, Approach Velocity, whose
-movement speed reaches damage through Swiftmarch's conversion behind a
-switch for the position the request does not carry, Magical Footwear,
-whose flat boots grant rides the same conversion with no gate to ask for,
-Cosmic Insight, whose item haste shortens the empowered-auto stream's own
-cooldown, and Biscuit Delivery, whose permanent maximum health is kept per
-biscuit the request says was consumed.
-"""
-
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -32,34 +16,24 @@ from ..rune_effects import (
     threshold_gates,
 )
 
-#: Biscuit Delivery's biscuits are drunk between fights, so how many the
-#: holder has kept the health of is banked progress the request states.
 _BISCUITS_CONSUMED = "biscuits_consumed"
 
 
 def _biscuit_count() -> float:
-    """How many biscuits the rune hands out, from its own cached count."""
     return cached_effects("Biscuit Delivery").number("consumable_deliveries")
 
 
-#: Approach Velocity's gate is where the holder is standing and what the
-#: enemy is suffering, and the request carries neither, so it is a switch
-#: with a disclosed default the way Waterwalking's river is.
 _NEAR_IMPAIRED = "near_impaired_enemy"
 
-#: The Inspiration runes that book no damage: disposition, the reason that
-#: becomes the receipt, and any further half this engine refuses.
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     "Hextech Flashtraption": (
         Disposition.STRUCTURAL_ZERO,
-        "it replaces Flash with a charged blink while Flash is on cooldown, "
-        "and no source states a combat number for it",
+        "it replaces Flash with a charged blink while Flash is on cooldown, " "and no source states a combat number for it",
         (),
     ),
     "Cash Back": (
         Disposition.STRUCTURAL_ZERO,
-        "it refunds a share of every legendary item's gold cost, and gold "
-        "never joins the fight's damage total",
+        "it refunds a share of every legendary item's gold cost, and gold " "never joins the fight's damage total",
         (),
     ),
     "Time Warp Tonic": (
@@ -79,14 +53,6 @@ _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
 
 
 def _compile_approach_velocity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Approach Velocity: movement speed near an impaired enemy.
-
-    Movement speed is a stat the build publishes and Swiftmarch converts into
-    adaptive force, so the grant reaches damage the way Celerity's does. The
-    gate is the part the request cannot answer: whether a visible enemy
-    champion is impaired within the rune's range, and whether the holder is
-    facing them.
-    """
     name = "Approach Velocity"
     effects = RuneValues(name, entry.get("effects", {}))
     percent = effects.number("move_speed_percent")
@@ -113,22 +79,12 @@ def _compile_approach_velocity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
 
 
 def _compile_magical_footwear(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Magical Footwear: flat bonus movement speed on boots.
-
-    The rune's two halves split the way Conditioning's did: the free boots
-    on a clock stay withheld — the engine buys no item on a clock, and a
-    build that means to wear boots lists them — while the flat 10 bonus
-    movement speed those boots grant rides the flat channel into the one
-    published movement speed Swiftmarch converts into adaptive force. No
-    gate is asked for: the +10 sentence carries no timing of its own, only
-    the boots do, so the grant is priced as held the way Unflinching's is.
-    """
     name = "Magical Footwear"
     effects = RuneValues(name, entry.get("effects", {}))
     flat = effects.number("flat_bonus_move_speed")
 
     def amount(context: RuneStatContext) -> float:
-        del context  # unconditional: the boots half is withheld, this half held
+        del context
         return flat
 
     return RuneStatGrantEffect(
@@ -149,24 +105,13 @@ def _compile_magical_footwear(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
 
 
 def _compile_cosmic_insight(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Cosmic Insight: item haste into the empowered-auto stream.
-
-    Its old receipt named the channel exactly — "no channel carries item
-    haste" — and named what the channel would reach: the empowered-auto
-    stream, which walks Titanic Crescent's declared cooldown and counts one
-    proc per window. The member is now in the closed stat set and both
-    numbers came out of prose the parser had no rule for, so the grant
-    lands where the stream reads it. The summoner-spell half stays
-    withheld: summoner spells are outside the damage model, the
-    Ionian-Insight shape, and no request carries one.
-    """
     name = "Cosmic Insight"
     effects = RuneValues(name, entry.get("effects", {}))
     item_haste = effects.number("item_haste")
     summoner_haste = effects.number("summoner_spell_haste")
 
     def amount(context: RuneStatContext) -> float:
-        del context  # unconditional: haste is worn, not gated
+        del context
         return item_haste
 
     return RuneStatGrantEffect(
@@ -191,16 +136,6 @@ def _compile_cosmic_insight(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
 
 
 def _compile_biscuit_delivery(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Biscuit Delivery: permanent maximum health per biscuit consumed.
-
-    Its refusal named two blockers and the first has gone: the cache carried
-    the biscuit's sale price and not the health, and the parser now reads
-    both the grant and the number of biscuits the rune hands out. The second
-    is not a blocker but a question — how many have been drunk by the time
-    the fight opens — and that is the shape every banked count on this page
-    takes. The restore itself stays withheld: it happens out of the fight,
-    on a clock the fight model has none of.
-    """
     name = "Biscuit Delivery"
     effects = RuneValues(name, entry.get("effects", {}))
     per_biscuit = effects.number("max_health_per_consumable")
@@ -229,14 +164,6 @@ def _compile_biscuit_delivery(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
 
 
 def _compile_jack_of_all_trades(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
-    """Compile Jack Of All Trades: ability haste per stack, adaptive at gates.
-
-    Its stacks are a fact about the build rather than an option: the count
-    of distinct stat types the build's items grant, which the stat context
-    carries because the request already holds the build. Both channels are
-    computed from that one count in one declaration, so the haste and the
-    adaptive force can never read different stack totals.
-    """
     name = "Jack Of All Trades"
     effects = RuneValues(name, entry.get("effects", {}))
     haste_per_stack = effects.number("ability_haste_per_stack")
@@ -247,9 +174,7 @@ def _compile_jack_of_all_trades(entry: Mapping[str, Any]) -> RuneMultiStatGrantE
         stacks = context.item_stat_types
         return {
             RuneStat.ABILITY_HASTE: haste_per_stack * stacks,
-            RuneStat.ADAPTIVE_FORCE: float(
-                sum(force for gate, force in gates if stacks >= gate)
-            ),
+            RuneStat.ADAPTIVE_FORCE: float(sum(force for gate, force in gates if stacks >= gate)),
         }
 
     return RuneMultiStatGrantEffect(
@@ -274,10 +199,7 @@ COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     "Biscuit Delivery": _compile_biscuit_delivery,
     "Cosmic Insight": _compile_cosmic_insight,
     "Jack Of All Trades": _compile_jack_of_all_trades,
-    **{
-        name: no_damage_compiler(name, *declaration)
-        for name, declaration in _NO_DAMAGE.items()
-    },
+    **{name: no_damage_compiler(name, *declaration) for name, declaration in _NO_DAMAGE.items()},
 }
 
 OPTIONS: dict[str, tuple[RuneOption, ...]] = {

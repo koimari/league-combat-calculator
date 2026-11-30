@@ -13,13 +13,8 @@ the P[0] JSON has no effects/leveling):
 
 import pytest
 
-from src.calculator.champions import (
-    bard,
-    get_champion_options_meta,
-)
-from src.calculator.champions import (
-    parse_champion_abilities as parse_abilities,
-)
+from src.calculator.champions import bard, get_champion_options_meta
+from src.calculator.champions import parse_champion_abilities as parse_abilities
 from src.calculator.champions.skill_orders import get_ability_rank
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
@@ -31,11 +26,7 @@ from tests import cc_review
 
 ALL_MAXED = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
-STATS_100AP = {
-    "attack_damage": 100.0,
-    "bonus_attack_damage": 0.0,
-    "ability_power": 100.0,
-}
+STATS_100AP = {"attack_damage": 100.0, "bonus_attack_damage": 0.0, "ability_power": 100.0}
 
 
 def _parse(bard_data, ap=100.0, options=None, ranks=None):
@@ -90,10 +81,7 @@ class TestPassiveTravelersCall:
         """The passive shell carries no castable damage."""
         assert _parse(bard_data)["passive"]["total_raw"] == 0.0
 
-    @pytest.mark.parametrize(
-        ("chimes", "expected"),
-        [(5, 36.0), (15, 48.0), (25, 60.0), (35, 72.0), (50, 90.0)],
-    )
+    @pytest.mark.parametrize(("chimes", "expected"), [(5, 36.0), (15, 48.0), (25, 60.0), (35, 72.0), (50, 90.0)])
     def test_meep_damage_reference_no_ap(self, bard_data, chimes, expected) -> None:
         """Wiki reference values at 0 AP: 30 + 6 per 5 chimes."""
         abilities = _parse(bard_data, ap=0.0, options={"chimes": chimes})
@@ -160,10 +148,7 @@ class TestPassiveTravelersCall:
     )
     def test_meep_recharge_over_fight_window(self, bard_data, chimes, expected) -> None:
         """Timed fights add floor(fight_duration / recharge) meeps."""
-        abilities = _parse(
-            bard_data,
-            options={"chimes": chimes, "fight_duration_seconds": 10.0},
-        )
+        abilities = _parse(bard_data, options={"chimes": chimes, "fight_duration_seconds": 10.0})
         assert _meep(abilities)["max_procs"] == expected
 
 
@@ -229,9 +214,7 @@ class TestNonDamageSlots:
         assert "0" in entry["detail"]
         assert "true damage" in entry["detail"]
 
-    def test_w_is_a_zero_damage_cast_the_support_scanner_prices(
-        self, bard_data
-    ) -> None:
+    def test_w_is_a_zero_damage_cast_the_support_scanner_prices(self, bard_data) -> None:
         """Caretaker's Shrine: heal 200.0 to an ally at rank 5, 0 AP.
 
         The row is the cached "Maximum Heal" (50/87.5/125/162.5/200 + 70% AP)
@@ -286,11 +269,7 @@ class TestFightEngineIntegration:
         """10 autos over 10s, 35 chimes: 3 stock + floor(10/7) = 4 meeps
         at 72 raw each -> 288 unmitigated."""
         stats = attacker_stats()
-        abilities = self._passive_only(
-            bard_data,
-            stats,
-            options={"chimes": 35, "fight_duration_seconds": 10.0},
-        )
+        abilities = self._passive_only(bard_data, stats, options={"chimes": 35, "fight_duration_seconds": 10.0})
         result = _fight(stats, abilities)
         meeps = result["breakdown"]["on_hit_ability_passive"]
         assert meeps["count"] == 4
@@ -299,11 +278,7 @@ class TestFightEngineIntegration:
     def test_meeps_capped_by_autos(self, bard_data, attacker_stats) -> None:
         """3 autos (30% uptime) with 4 meeps available -> only 3 land."""
         stats = attacker_stats()
-        abilities = self._passive_only(
-            bard_data,
-            stats,
-            options={"chimes": 35, "fight_duration_seconds": 10.0},
-        )
+        abilities = self._passive_only(bard_data, stats, options={"chimes": 35, "fight_duration_seconds": 10.0})
         result = _fight(stats, abilities, auto_attack_uptime=0.3)
         meeps = result["breakdown"]["on_hit_ability_passive"]
         assert meeps["count"] == 3
@@ -319,17 +294,11 @@ class TestFightEngineIntegration:
         assert meeps["count"] == 3
         assert meeps["total_damage"] == pytest.approx(3 * 72.0, abs=0.1)
 
-    def test_regression_10_chimes_7s_fight_two_meeps(
-        self, bard_data, attacker_stats
-    ) -> None:
+    def test_regression_10_chimes_7s_fight_two_meeps(self, bard_data, attacker_stats) -> None:
         """User repro: 10 chimes, 7s timed fight -> exactly 2 meep autos
         (stock 2 + floor(7/8) = 0 recharges), 42 raw each at 0 AP."""
         stats = attacker_stats()
-        abilities = self._passive_only(
-            bard_data,
-            stats,
-            options={"chimes": 10, "fight_duration_seconds": 7.0},
-        )
+        abilities = self._passive_only(bard_data, stats, options={"chimes": 10, "fight_duration_seconds": 7.0})
         result = _fight(stats, abilities, fight_duration_seconds=7.0)
         meeps = result["breakdown"]["on_hit_ability_passive"]
         assert meeps["count"] == 2
@@ -344,13 +313,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Bard")
-        assert bard.MODULE_CC == {
-            "Q": "slow",
-            "R": "stasis",
-            "P": "per_part",
-            "W": "none",
-            "E": "none",
-        }
+        assert bard.MODULE_CC == {"Q": "slow", "R": "stasis", "P": "per_part", "W": "none", "E": "none"}
         assert "slows them by 60%" in " ".join(cc_review.slot_text(data, "Q").split())
         # R prices no damage, so its stasis rides the entry as a sourced
         # control event off the effect's own 2.5-second window.

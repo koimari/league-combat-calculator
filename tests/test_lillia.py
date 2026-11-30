@@ -14,10 +14,7 @@ from src.calculator.data_fetcher import get_champion
 from tests import cc_review
 
 # The phrase each declared kind was read from, in that slot's cached text.
-QUOTED = {
-    "E": "slowing them by 40% for 3 seconds",
-    "R": "fall asleep for 2 seconds",
-}
+QUOTED = {"E": "slowing them by 40% for 3 seconds", "R": "fall asleep for 2 seconds"}
 
 # No reviewed-absent slot's cached text carries a control word at all.
 UNCONTROLLED_MENTIONS: dict[str, list[str]] = {}
@@ -30,13 +27,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert lillia.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "slow",
-            "R": "sleep",
-            "P": "none",
-        }
+        assert lillia.MODULE_CC == {"Q": "none", "W": "none", "E": "slow", "R": "sleep", "P": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 
@@ -53,6 +44,4 @@ def test_the_dream_dust_passive_reads_the_targets_max_health():
     """Lillia's burn is a max-health share, and the row says so."""
     from tests import row_review
 
-    assert row_review.entry("Lillia", "passive", p_ticks=6)[
-        "target_max_health_sensitive"
-    ]
+    assert row_review.entry("Lillia", "passive", p_ticks=6)["target_max_health_sensitive"]

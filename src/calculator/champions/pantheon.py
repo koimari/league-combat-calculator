@@ -1,31 +1,9 @@
-"""Pantheon: full-entry-reviewed packet module.
-
-Q (Comet Spear) prices the Hurl base plus the Mortal Will empowered term,
-because Pantheon starts fights at maximum stacks and the first basic ability is
-empowered by default.  The below-20%-health execute, the "Increased Hurl Damage"
-row, is exposed through ``q_execute``: the user states the target is under the
-threshold when Q lands.
-W (Shield Vault) prices its sourced %max-health physical row rather than reading
-that percentage as flat damage.
-R (Grand Starfall) prices the centre "Magic Damage" row by default and exposes
-the reduced edge row through ``r_edge``.
-P (Mortal Will) is a ``no_damage`` row rather than a missing axis: the empowered
-rider is priced in Q and what remains is the stack counter, which grants nothing
-the engine would price.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
-from ..binary_roots import (
-    calculation_coefficient,
-    calculation_stat_coefficient,
-    data_value,
-    spell_object,
-)
+from ..binary_roots import calculation_coefficient, calculation_stat_coefficient, data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx
-from .inputs import bool_option, float_option
 from .module_helpers import ranked_slot
 from .packet_module import build_packet_module
 from .shared_option_keys import E_BLOCKED_SKILLSHOTS, E_WINDOW
@@ -34,71 +12,38 @@ from .slot_extract import ability_name, extract_cooldown, extract_named, extract
 
 PACKET_SHA256 = "604839aed7fc6d6741cf14f1a8d6d58554dce93cd8c14bea5ac73d82215e771a"
 
-
-# The cached prose identifies these terms; the binary owns their numeric
-# coefficients. The W coefficient is stored as a fraction per health point,
-# while the module's public unit is percentage points per 100 bonus health.
 _PANTHEON_Q_SPELL = spell_object("Pantheon", "PantheonQ")
 _PANTHEON_W_SPELL = spell_object("Pantheon", "PantheonW")
-_MORTAL_WILL_BONUS_AD_RATIO = calculation_coefficient(
-    _PANTHEON_Q_SPELL, "EmpoweredDamageCalc"
-)
-_W_BONUS_HEALTH_PER_100 = (
-    calculation_stat_coefficient(_PANTHEON_W_SPELL, "MaxHealthDamageCalc", 12) * 10000.0
-)
+_MORTAL_WILL_BONUS_AD_RATIO = calculation_coefficient(_PANTHEON_Q_SPELL, "EmpoweredDamageCalc")
+_W_BONUS_HEALTH_PER_100 = calculation_stat_coefficient(_PANTHEON_W_SPELL, "MaxHealthDamageCalc", 12) * 10000.0
 _W_STUN_SECONDS = data_value(_PANTHEON_W_SPELL, "StunDuration")
 
 
 @ranked_slot
-def _comet_spear(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: Hurl base (or <20%-HP execute) + the Mortal Will empowered term."""
+def _comet_spear(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     if bool(ctx.option("q_execute")):
-        # Target below 20% of maximum health: the Increased Hurl Damage row.
-        base = extract_named(
-            ability, "Increased Hurl Damage", rank, ctx.stats, ctx.target
-        )
+        base = extract_named(ability, "Increased Hurl Damage", rank, ctx.stats, ctx.target)
         branch = "execute"
     else:
-        base = extract_named(
-            ability, "Hurl Physical Damage", rank, ctx.stats, ctx.target
-        )
+        base = extract_named(ability, "Hurl Physical Damage", rank, ctx.stats, ctx.target)
         branch = "hurl"
 
     empowered = 0.0
     if bool(ctx.option("q_mortal_will")):
         per_level = extract_value(ability, "Per-Level Scaling", ctx.level)
-        empowered = per_level + _MORTAL_WILL_BONUS_AD_RATIO * float(
-            ctx.stat("bonus_attack_damage") or 0.0
-        )
+        empowered = per_level + _MORTAL_WILL_BONUS_AD_RATIO * float(ctx.stat("bonus_attack_damage") or 0.0)
 
     value = base + empowered
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        value,
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical")
     entry["parts"] = (DamagePart("physical", value),)
-    # One spear, hurled or thrust, on the enemies in its line — one part
-    # and one hit, which carries Q's reviewed control answer into the
-    # event ledger.
     entry["event_order_certified"] = "single_hit"
-    entry["detail"] = (
-        f"{branch} row + Mortal Will empowered term "
-        f"({per_level if empowered else 0.0:g} by level + 115% bonus AD)"
-    )
+    entry["detail"] = f"{branch} row + Mortal Will empowered term " f"({per_level if empowered else 0.0:g} by level + 115% bonus AD)"
     return entry
 
 
 @ranked_slot
-def _shield_vault(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: %max-HP physical damage with the AP and bonus-health per-100 terms."""
+def _shield_vault(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     target_max = float(ctx.target_stat("target_max_health") or 0.0)
     ap = float(ctx.stat("ability_power") or 0.0)
@@ -108,177 +53,41 @@ def _shield_vault(
     percent += _W_BONUS_HEALTH_PER_100 * bonus_health / 100.0
     value = percent / 100.0 * target_max
 
-    # The stun itself is declared once in MODULE_CC; certifying the event
-    # order is the separate claim that gets the marker into the ledger —
-    # a marker outside the ledger never triggers Imperial Mandate's
-    # Command or Fimbulwinter's Everlasting.
     entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        value,
-        "physical",
-        event_order_certified="single_hit",
+        ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical", event_order_certified="single_hit"
     )
-    # HARDCODED: verify on patch updates — the cached W description states
-    # the interval in prose ("stuns them for 1 second"), with no leveling
-    # row to read it from.  The kind it belongs to is MODULE_CC's, stamped
-    # after every phase onto the part this line rebuilds.
     entry["parts"] = (DamagePart("physical", value, cc_duration=_W_STUN_SECONDS),)
     entry["target_max_health_sensitive"] = True
     entry["detail"] = (
-        f"%max-HP physical damage row: {percent:g}% of the target's "
-        "maximum health (1.5% per 100 AP + 0.4% per 100 bonus health)."
+        f"%max-HP physical damage row: {percent:g}% of the target's " "maximum health (1.5% per 100 AP + 0.4% per 100 bonus health)."
     )
     return entry
 
 
 @ranked_slot
-def _grand_starfall(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: center Magic Damage row, or the Reduced edge row when selected."""
+def _grand_starfall(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     attr = "Reduced Damage" if bool(ctx.option("r_edge")) else "Magic Damage"
     value = extract_named(ability, attr, rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        value,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic")
     entry["parts"] = (DamagePart("magic", value),)
-    # One shockwave crossing the target area — one part and one hit, which
-    # carries R's reviewed slow into the event ledger.
     entry["event_order_certified"] = "single_hit"
     pen = extract_value(ability, "Armor Penetration", rank)
     if pen > 0:
         entry["stat_buff"] = {"armor_penetration_percent": pen}
         entry["innate_grant"] = True
-    entry["detail"] = (
-        f"{'Reduced edge' if attr == 'Reduced Damage' else 'Center'} "
-        "Magic Damage row (edge hits take up to 50% less)."
-    )
+    entry["detail"] = f"{'Reduced edge' if attr == 'Reduced Damage' else 'Center'} " "Magic Damage row (edge hits take up to 50% less)."
     return entry
 
 
-# Reviewed crowd control, read from the cached kit.  Q (Comet Spear)
-# "deals physical damage to enemies hit": the only slow in its text is on
-# Pantheon himself while he "charges while being slowed by 10%".  W
-# (Shield Vault) "deals physical damage and stuns them for 1 second".  E
-# (Aegis Assault) braces, strikes and slams with no control clause.  R
-# (Grand Starfall) "deals ... physical damage to enemies near the impact
-# and slows them by 50% for 2 seconds" — the row prices the shockwave of
-# that same cast, which lands on the target the spear slowed.  P authors
-# no damage part.
 MODULE_CC = {"W": "stun", "Q": "none", "E": "none", "R": "slow", "P": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Pantheon",
     PACKET_SHA256,
-    # The row this packet prices for E is the recast slam ("Recast:
-    # Pantheon slams with his shield in a cone in front of him,
-    # dealing physical damage to enemies hit") — one part and one
-    # hit; the channel's 0.125-second strikes stay unpriced.
     single_hit_slots=frozenset({"E"}),
-    slot_parsers={
-        "Q": _comet_spear,
-        "W": _shield_vault,
-        "R": _grand_starfall,
-    },
+    slot_parsers={"Q": _comet_spear, "W": _shield_vault, "R": _grand_starfall},
     cc_kinds=MODULE_CC,
 )
 
-OPTIONS: list[dict[str, Any]] = [
-    *list(OPTIONS),
-    bool_option(
-        "q_execute",
-        False,
-        label="Q hits a target below 20% maximum health (execute row)",
-        rotation={
-            "role": "execute",
-            "slot": "Q",
-            "condition": "execute",
-            "kind": "execute",
-        },
-    ),
-    bool_option(
-        "q_mortal_will",
-        True,
-        label="Mortal Will empowered Q (first basic ability at 5 stacks)",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    bool_option(
-        "r_edge",
-        False,
-        label="R edge hit (Reduced Damage row)",
-        rotation={"role": "irrelevant", "slot": "R"},
-    ),
-    bool_option(
-        E_WINDOW.active,
-        False,
-        label="E (Aegis Assault) active against selected skillshots",
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-    float_option(
-        E_WINDOW.active_from,
-        0.0,
-        minimum=0.0,
-        maximum=120.0,
-        label="E active start time in seconds",
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-    float_option(
-        E_WINDOW.active_seconds,
-        0.0,
-        minimum=0.0,
-        maximum=1.5,
-        label="E active seconds; zero uses the sourced 1.5 second duration",
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-    {
-        "key": E_BLOCKED_SKILLSHOTS,
-        "type": "string_list",
-        "default": [],
-        "max_items": 24,
-        "label": (
-            "Front-facing skillshot slots to block; an empty list blocks all marked "
-            "skillshots"
-        ),
-        "rotation": {"role": "irrelevant", "slot": "E"},
-    },
-]
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "Q prices the Hurl Physical Damage row plus the Mortal Will term, 20 to 265.88 by "
-    "level + 115% bonus AD.",
-    "Pantheon starts at maximum Mortal Will (cached P), so Q's first cast is "
-    "empowered by default (q_mortal_will).",
-    "Q's below-20% execute is the Increased Hurl Damage row, 155 to 455 + 230% bonus "
-    "AD + 100% AP.",
-    "Q's q_execute option exposes it: the target's health threshold is player state, "
-    "not a boundary.",
-    "W (Shield Vault) deals 6 to 8% by rank of target maximum health as physical.",
-    "It adds 1.5% per 100 AP and 0.4% per 100 bonus health, the cached modifiers.",
-    "The cached '% per 100 Pantheon's bonus health' unit is pinned as '% per 100 "
-    "bonus health'.",
-    "W's champion hit stuns for one second, from the cached ability description.",
-    "R prices the center Magic Damage row by default; r_edge exposes the Reduced edge "
-    "row 150 to 350 + 50% AP.",
-    "R's passive armor penetration, 10 to 30% by rank, is a self-stat, not enemy "
-    "damage.",
-    "E (Aegis Assault) blocks selected marked skillshots during the sourced 1.5s "
-    "front-facing channel.",
-    "Direction is represented by the explicit source selection.",
-    "P (Mortal Will) has no enemy-damage formula in the pinned packet and emits the "
-    "zero-damage row.",
-    "P is already a cast slot here, and its empowered rider is priced in Q, not on P "
-    "itself.",
-]
-
-# P emits a row and there is nothing left for it to price — Mortal Will's
-# only damage is the empowered rider, which Q prices — so it is no_damage,
-# not a missing axis.  The bare stack counter is resource state.
 MODULE_COVERAGE = coverage(no_damage="P")

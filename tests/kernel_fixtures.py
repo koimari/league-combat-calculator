@@ -9,47 +9,20 @@ from src.calculator.champion_loadout import ChampionLoadout
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.stats import calculate_total_stats
 
 
-def _timeline(
-    champion_name,
-    level,
-    items,
-    params,
-    enemies,
-    allies=(),
-    *,
-    role="mid",
-    **kwargs,
-):
+def _timeline(champion_name, level, items, params, enemies, allies=(), *, role="mid", **kwargs):
     champion = get_champion(champion_name)
     stats = calculate_total_stats(champion, level, items, role=role)
     # The production seam wires item_options into the starting defenses
     # (calculate.py:_combat_receipt); the parity harness must do the same
     # or an explicit active input (Zhonya Time Stop) would be priced by
     # neither walk and the comparison would be trivially equal (P3-3F).
-    defenses = resolve_starting_defenses(
-        champion_name,
-        level,
-        stats,
-        items,
-        item_options=params.item_options,
-    )
+    defenses = resolve_starting_defenses(champion_name, level, stats, items, item_options=params.item_options)
     return build_participant_timeline(
-        champion,
-        level,
-        items,
-        params,
-        main_stats=stats,
-        main_defenses=defenses,
-        enemies=list(enemies),
-        allies=list(allies),
-        **kwargs,
+        champion, level, items, params, main_stats=stats, main_defenses=defenses, enemies=list(enemies), allies=list(allies), **kwargs
     )
 
 
@@ -59,28 +32,10 @@ def _walk_both(champion_name, items, params, enemies, allies, *, level, role):
     Both runs take the scoring subset (``include_receipt=False``) — the
     receipt walk's is the authority the score adapter must reproduce — and
     the context records which path the score adapter actually took."""
-    legacy = _timeline(
-        champion_name,
-        level,
-        items,
-        params,
-        enemies,
-        allies,
-        role=role,
-        include_receipt=False,
-    )
+    legacy = _timeline(champion_name, level, items, params, enemies, allies, role=role, include_receipt=False)
     context = CoupledSearchContext()
     fast = _timeline(
-        champion_name,
-        level,
-        items,
-        params,
-        enemies,
-        allies,
-        role=role,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=context,
+        champion_name, level, items, params, enemies, allies, role=role, include_receipt=False, pair_result_cache={}, search_context=context
     )
     return legacy, fast, context
 
@@ -92,9 +47,7 @@ def _assert_rung(name, context, *, compiled, invariant):
     Its own function because the rung is a property of every scenario,
     including one whose two walks are pinned as *disagreeing*: a divergence
     that moved to a different rung is a different divergence."""
-    assert (
-        context.uncompilable is invariant
-    ), f"{name}: expected invariant={invariant}, got {context.uncompilable}"
+    assert context.uncompilable is invariant, f"{name}: expected invariant={invariant}, got {context.uncompilable}"
     if invariant:
         # The failure poisoned the context: no panel may be reused later.
         assert not context.panels, f"{name}: expected no panels after poisoning"
@@ -107,33 +60,18 @@ def _assert_rung(name, context, *, compiled, invariant):
 
 
 def _assert_contract(
-    name,
-    champion_name,
-    items,
-    params,
-    enemies,
-    allies=(),
-    *,
-    level=18,
-    role="mid",
-    compiled=True,
-    invariant=False,
-    _kv_total_delta=False,
+    name, champion_name, items, params, enemies, allies=(), *, level=18, role="mid", compiled=True, invariant=False, _kv_total_delta=False
 ):
     """The score path must deep-equal the receipt path on the whole scoring
     receipt, and must have taken the documented path."""
-    legacy, fast, context = _walk_both(
-        champion_name, items, params, enemies, allies, level=level, role=role
-    )
+    legacy, fast, context = _walk_both(champion_name, items, params, enemies, allies, level=level, role=role)
     if _kv_total_delta:
         # P3 package 3S: the compiled total_damage is the applied-based
         # sum; the legacy total is the outgoing event ledger sum (CC-
         # blocked packets included at full event values).  The CC-blocked
         # attacker's total is the named delta; everything else stays
         # byte-equal.
-        for fast_row, legacy_row in zip(
-            fast["breakdown"], legacy["breakdown"], strict=False
-        ):
+        for fast_row, legacy_row in zip(fast["breakdown"], legacy["breakdown"], strict=False):
             assert fast_row["participant_id"] == legacy_row["participant_id"], name
             assert fast_row["health_damage"] == legacy_row["health_damage"], name
             assert fast_row["healing_received"] == legacy_row["healing_received"], name
@@ -165,12 +103,7 @@ def _roster(champion, level=18, items=(), role="mid", quest=False, ally_effects=
     and fires nothing at all.  Every ally-holder fixture below sets it, and it
     is the sole reason any ally-side packet exists to be counted."""
     return ChampionLoadout(
-        champion=champion,
-        level=level,
-        role=role,
-        items=items,
-        role_quest_complete=quest,
-        ally_effects_enabled=ally_effects,
+        champion=champion, level=level, role=role, items=items, role_quest_complete=quest, ally_effects_enabled=ally_effects
     ).resolve()
 
 
@@ -197,12 +130,7 @@ class Holder:
     def resolve(self):
         """The loadout the timeline builder consumes."""
         return _roster(
-            self.champion,
-            level=self.level,
-            items=self.items,
-            role=self.role,
-            quest=bool(self.items),
-            ally_effects=self.ally_effects,
+            self.champion, level=self.level, items=self.items, role=self.role, quest=bool(self.items), ally_effects=self.ally_effects
         )
 
 
@@ -276,21 +204,10 @@ class KernelFixture:
 # exception: Cryptbloom is an event-view holder and not a producer, so its
 # ally roster stays compilable and what it pins is a dropped packet on an
 # un-poisoned context rather than a poisoning.
-_CC_TRIGGER_BUILD = (
-    "Imperial Mandate",
-    "Bandlepipes",
-    "Solstice Sleigh",
-    "Fimbulwinter",
-)
+_CC_TRIGGER_BUILD = ("Imperial Mandate", "Bandlepipes", "Solstice Sleigh", "Fimbulwinter")
 
 
-_EVENT_SCAN_BUILD = (
-    "Black Cleaver",
-    "Bloodletter's Curse",
-    "Bloodsong",
-    "Phage",
-    "Abyssal Mask",
-)
+_EVENT_SCAN_BUILD = ("Black Cleaver", "Bloodletter's Curse", "Bloodsong", "Phage", "Abyssal Mask")
 
 
 _ENCHANTER_BUILD = ("Dream Maker", "Echoes of Helia")
@@ -345,14 +262,7 @@ REGISTRY_FIXTURES = (
         champion="Ahri",
         items=(),
         enemies=_LIVE_ENEMY,
-        allies=(
-            Holder(
-                "Pantheon",
-                items=_CC_TRIGGER_BUILD,
-                role="support",
-                ally_effects=True,
-            ),
-        ),
+        allies=(Holder("Pantheon", items=_CC_TRIGGER_BUILD, role="support", ally_effects=True),),
         compiled=False,
         invariant=True,
     ),
@@ -361,14 +271,7 @@ REGISTRY_FIXTURES = (
         champion="Ahri",
         items=(),
         enemies=_LIVE_ENEMY,
-        allies=(
-            Holder(
-                "Pantheon",
-                items=_EVENT_SCAN_BUILD,
-                role="support",
-                ally_effects=True,
-            ),
-        ),
+        allies=(Holder("Pantheon", items=_EVENT_SCAN_BUILD, role="support", ally_effects=True),),
         compiled=False,
         invariant=True,
     ),
@@ -377,9 +280,7 @@ REGISTRY_FIXTURES = (
         champion="Ahri",
         items=(),
         enemies=_LIVE_ENEMY,
-        allies=(
-            Holder("Lulu", items=_ENCHANTER_BUILD, role="support", ally_effects=True),
-        ),
+        allies=(Holder("Lulu", items=_ENCHANTER_BUILD, role="support", ally_effects=True),),
         compiled=False,
         invariant=True,
     ),
@@ -388,14 +289,7 @@ REGISTRY_FIXTURES = (
         champion="Ahri",
         items=(),
         enemies=_DOOMED_ENEMY,
-        allies=(
-            Holder(
-                "Pantheon",
-                items=_TAKEDOWN_BUILD,
-                role="support",
-                ally_effects=True,
-            ),
-        ),
+        allies=(Holder("Pantheon", items=_TAKEDOWN_BUILD, role="support", ally_effects=True),),
         duration=20.0,
         pinned_divergence=(
             "a roster ally's takedown-triggered support packets never reach "
@@ -413,11 +307,7 @@ def _differing_leaves(left: Any, right: Any, path: str = "") -> tuple[str, ...]:
     """Every leaf path at which two scoring receipts disagree."""
     if isinstance(left, Mapping) and isinstance(right, Mapping):
         return tuple(
-            leaf
-            for key in sorted(set(left) | set(right))
-            for leaf in _differing_leaves(
-                left.get(key), right.get(key), f"{path}.{key}"
-            )
+            leaf for key in sorted(set(left) | set(right)) for leaf in _differing_leaves(left.get(key), right.get(key), f"{path}.{key}")
         )
     if isinstance(left, list) and isinstance(right, list):
         if len(left) != len(right):
@@ -432,10 +322,6 @@ def _differing_leaves(left: Any, right: Any, path: str = "") -> tuple[str, ...]:
 
 def _ally_survival(result: Mapping[str, Any]) -> Mapping[str, Any]:
     """The one roster ally's survival row of a scoring receipt."""
-    allies = [
-        participant
-        for participant in result["participants"]
-        if participant["team"] == "ally"
-    ]
+    allies = [participant for participant in result["participants"] if participant["team"] == "ally"]
     assert len(allies) == 1, "the pinned fixture carries exactly one roster ally"
     return allies[0]["survival"]

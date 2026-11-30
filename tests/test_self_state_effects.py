@@ -13,11 +13,7 @@ from src.calculator.self_state_effects import derive_self_state_effects
 from src.calculator.survival.classify import SUPPORT_RANK_KEY
 from src.calculator.survival.phases import TransitionRank
 
-_CASTS = [
-    {"slot": "W", "time": 3.0},
-    {"slot": "W", "time": 1.0},
-    {"slot": "Q", "time": 0.5},
-]
+_CASTS = [{"slot": "W", "time": 3.0}, {"slot": "W", "time": 1.0}, {"slot": "Q", "time": 0.5}]
 
 
 def _entry(*events: dict[str, Any]) -> dict[str, Any]:
@@ -57,10 +53,7 @@ def test_one_packet_per_authored_atom_per_accepted_cast() -> None:
 def test_an_event_id_indexes_the_cast_timeline_not_the_sorted_output() -> None:
     """The id names the cast the packet came from, so a resort cannot renumber it."""
     events = _events(SHIELD)
-    assert [event["_event_id"] for event in events] == [
-        "self_state:W:1:0",
-        "self_state:W:0:0",
-    ]
+    assert [event["_event_id"] for event in events] == ["self_state:W:1:0", "self_state:W:0:0"]
 
 
 def test_a_packet_carries_the_typed_fields_the_kernel_reads() -> None:
@@ -88,23 +81,12 @@ def test_a_slot_with_no_cast_authors_nothing() -> None:
         ({"kind": "nope", "duration": 1.0, "source": "x"}, "not supported"),
         ({"kind": "stasis", "duration": 0.0, "source": "x"}, "must be positive"),
         ({"kind": "stasis", "duration": 1.0}, "source is required"),
-        (
-            {"kind": "stasis", "duration": 1.0, "source": "x", SUPPORT_RANK_KEY: 999},
-            "must be a TransitionRank member",
-        ),
-        (
-            {"kind": "stasis", "duration": 1.0, "source": "x", "multiplier": "no"},
-            "must be numeric",
-        ),
-        (
-            {"kind": "stasis", "duration": 1.0, "source": "x", "source_atoms": {}},
-            "must be a list",
-        ),
+        ({"kind": "stasis", "duration": 1.0, "source": "x", SUPPORT_RANK_KEY: 999}, "must be a TransitionRank member"),
+        ({"kind": "stasis", "duration": 1.0, "source": "x", "multiplier": "no"}, "must be numeric"),
+        ({"kind": "stasis", "duration": 1.0, "source": "x", "source_atoms": {}}, "must be a list"),
     ],
 )
-def test_an_unauthorable_shape_fails_closed(
-    event: dict[str, Any], message: str
-) -> None:
+def test_an_unauthorable_shape_fails_closed(event: dict[str, Any], message: str) -> None:
     """Every refusal names the slot, so a champion module's typo is locatable."""
     with pytest.raises(ValueError, match=message) as refusal:
         _events(event)

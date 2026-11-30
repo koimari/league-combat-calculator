@@ -39,13 +39,7 @@ OPTIONAL_READERS = (
     (event_cc_duration, "cc_duration", 1.25),
 )
 
-ROW = {
-    "time": 4.5,
-    "damage": 120.5,
-    "damage_type": "physical",
-    "source": "auto_attacks",
-    "raw_damage": 180.0,
-}
+ROW = {"time": 4.5, "damage": 120.5, "damage_type": "physical", "source": "auto_attacks", "raw_damage": 180.0}
 
 
 def _baseline_rows() -> list[dict]:
@@ -70,10 +64,7 @@ class TestTheRequiredSetIsMeasured:
         rows = _baseline_rows()
         for field in REQUIRED_FIELDS:
             absent = [row for row in rows if field not in row]
-            assert absent == [], (
-                f"{field} is declared required and is missing from "
-                f"{len(absent)} of {len(rows)} rows"
-            )
+            assert absent == [], f"{field} is declared required and is missing from " f"{len(absent)} of {len(rows)} rows"
 
     def test_no_other_key_is_universal(self):
         """The reverse: a key that IS universal belongs in the declared set.
@@ -91,14 +82,7 @@ class TestTheRequiredSetIsMeasured:
         to stop: they are on about two thirds of rows, not all."""
         rows = _baseline_rows()
         counts = Counter(key for row in rows for key in row)
-        for field in (
-            "raw_damage",
-            "sequence",
-            "attacker",
-            "phase",
-            "event_precision",
-            "cc_duration",
-        ):
+        for field in ("raw_damage", "sequence", "attacker", "phase", "event_precision", "cc_duration"):
             assert 0 < counts[field] < len(rows), field
 
     def test_the_execute_ratio_is_measured_where_it_survives(self):
@@ -126,34 +110,18 @@ class TestTheOptionalReadersAnswerNoneRatherThanASubstitute:
     """The optional half: a caller branches on ``None``, so a reader that
     substituted anything would hide the absence the corpus above measures."""
 
-    @pytest.mark.parametrize(
-        ("reader", "key", "stamp"),
-        OPTIONAL_READERS,
-        ids=[key for _reader, key, _stamp in OPTIONAL_READERS],
-    )
+    @pytest.mark.parametrize(("reader", "key", "stamp"), OPTIONAL_READERS, ids=[key for _reader, key, _stamp in OPTIONAL_READERS])
     def test_a_stamped_field_reads_back_as_itself(self, reader, key, stamp):
         assert reader({**ROW, key: stamp}) == stamp
 
-    @pytest.mark.parametrize(
-        ("reader", "key", "stamp"),
-        OPTIONAL_READERS,
-        ids=[key for _reader, key, _stamp in OPTIONAL_READERS],
-    )
+    @pytest.mark.parametrize(("reader", "key", "stamp"), OPTIONAL_READERS, ids=[key for _reader, key, _stamp in OPTIONAL_READERS])
     def test_an_unstamped_field_reads_as_none(self, reader, key, stamp):
-        assert (
-            reader({name: value for name, value in ROW.items() if name != key}) is None
-        )
+        assert reader({name: value for name, value in ROW.items() if name != key}) is None
 
 
 class TestTheReadersRefuseAnAbsentRequiredKey:
     @pytest.mark.parametrize(
-        ("field", "reader"),
-        [
-            ("time", event_time),
-            ("damage", event_damage),
-            ("damage_type", event_damage_type),
-            ("source", event_source),
-        ],
+        ("field", "reader"), [("time", event_time), ("damage", event_damage), ("damage_type", event_damage_type), ("source", event_source)]
     )
     def test_each_reader_raises_and_names_its_field(self, field, reader):
         row = {key: value for key, value in ROW.items() if key != field}

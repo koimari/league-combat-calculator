@@ -5,7 +5,7 @@ the production module a direct navigation point for parser changes.
 """
 
 from src.calculator.data_fetcher import fetch_item_data
-from src.calculator.passive_parser import _eval_simple_expr, parse_item_effect
+from scripts.data_pull.passive_parser import _eval_simple_expr, parse_item_effect
 
 
 def test_simple_expression_parser_accepts_numeric_operations() -> None:

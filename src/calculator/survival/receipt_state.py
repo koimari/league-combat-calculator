@@ -1,13 +1,3 @@
-"""Receipt adapter — the annotating ledger for the public timeline.
-
-Builds the canonical per-participant state dicts, drives the shared
-:func:`~survival.transitions.run_survival_walk` loop with an event-
-annotating ledger, and assembles the survival rows the serialized receipt
-returns.  The only difference from :mod:`survival.score_state` is
-representation and observation: this adapter annotates the event dicts the
-public timeline serializes and schedules walk-authored recovery packets.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -18,142 +8,52 @@ from ..delivery_facts import CombatantFacts
 from .defense_contracts import _resolved_defence_contracts
 from .transitions import participant_pools
 
-# The optimizer rebuilds every participant's state once per candidate
-# evaluation, but the construction below derives from exactly seven values:
-# the cache generation, the combatant's ``defenses`` record, the four
-# resistance stats read at the bottom of the prototype, and the compiled
-# below-half healing bonus.  Those seven are the key.
-#
-# The key is a value, so a hit needs no re-verification and no entry holds a
-# combatant alive.  The memo stays bounded because its population is defence
-# records rather than roster slots, and a long search meets many.
 _STATE_PROTO_MEMO: dict[tuple[Any, ...], tuple[dict[str, Any], list[str]]] = {}
 _STATE_PROTO_MEMO_LIMIT = 512
 
-#: The stat fields the prototype reads, in key order.  Named once: a field
-#: the construction starts reading without joining this tuple is a value the
-#: key cannot see, which is the one way a value key goes wrong.
-_STATE_KEY_STATS = (
-    "armor",
-    "magic_resistance",
-    "bonus_armor",
-    "bonus_magic_resistance",
-)
+_STATE_KEY_STATS = ("armor", "magic_resistance", "bonus_armor", "bonus_magic_resistance")
 
 
-def _state_proto_key(
-    combatant: CombatantFacts, below_half_healing_bonus: float
-) -> tuple[Any, ...]:
-    """The prototype's value key.
-
-    ``defenses`` enters whole because ``Combatant`` admits only a frozen
-    ``StartingDefenses``, which hashes and compares by field.  Hashing its
-    fifty-five fields plus four stats, once per participant per evaluation,
-    buys entries shared between combatants with identical defences.
-    """
+def _state_proto_key(combatant: CombatantFacts, below_half_healing_bonus: float) -> tuple[Any, ...]:
     stats = combatant.stats
-    return (
-        data_version(),
-        combatant.defenses,
-        below_half_healing_bonus,
-        *(stats.get(field) for field in _STATE_KEY_STATS),
-    )
+    return (data_version(), combatant.defenses, below_half_healing_bonus, *(stats.get(field) for field in _STATE_KEY_STATS))
 
 
-def build_state(
-    combatant: CombatantFacts, below_half_healing_bonus: float
-) -> dict[str, Any]:
-    """One participant's canonical survival state.
-
-    Clones the memoized prototype for this combatant's defence record: fresh
-    shield pools, fresh containers, shared scalars, field-for-field identical
-    to an uncached construction.
-
-    ``below_half_healing_bonus`` is the compiled form of this participant's
-    declared below-half healing bonus, and it is a **parameter** rather than
-    a read: ``survival`` may not reach a declaration — the dependency runs
-    ``interpreters -> survival`` and never back — so the boundary that builds
-    the walk compiles it and hands it over, the same device the regeneration
-    windows arrive by.  ``0.0`` means no holder declares one; the walk gates
-    on the bonus being positive, so an absent bonus and a declared zero are
-    the same number and the same answer.
-    """
+def build_state(combatant: CombatantFacts, below_half_healing_bonus: float) -> dict[str, Any]:
     memo_key = _state_proto_key(combatant, below_half_healing_bonus)
     memo = _STATE_PROTO_MEMO.get(memo_key)
     if memo is None:
         proto = _build_state_uncached(combatant, below_half_healing_bonus)
-        container_keys = [
-            key for key, value in proto.items() if value.__class__ in (list, set, dict)
-        ]
+        container_keys = [key for key, value in proto.items() if value.__class__ in (list, set, dict)]
         if len(_STATE_PROTO_MEMO) > _STATE_PROTO_MEMO_LIMIT:
             _STATE_PROTO_MEMO.clear()
         _STATE_PROTO_MEMO[memo_key] = (proto, container_keys)
     else:
         proto, container_keys = memo
-    # The prototype itself is never handed out: the walk mutates its state,
-    # so every caller gets a clone with its own pools and containers.  The
-    # per-call fields are filled here and nowhere else — this
-    # combatant's health, and the defence contracts resolved from inputs the
-    # memo key cannot see, neither of which the shared prototype may hold.
     pools = participant_pools(combatant)
     state = dict(proto)
     state["pools"] = pools
-    state["starting_shield"] = sum(
-        (pools.magic_shield, pools.physical_shield, pools.general_shield)
-    )
+    state["starting_shield"] = sum((pools.magic_shield, pools.physical_shield, pools.general_shield))
     state.update(_resolved_defence_contracts(combatant))
     for key in container_keys:
         state[key] = proto[key].copy()
     return state
 
 
-def _build_state_uncached(
-    combatant: CombatantFacts, below_half_healing_bonus: float
-) -> dict[str, Any]:
-    """The canonical state construction the prototype memo clones.
-
-    Every stat it reads is named in :data:`_STATE_KEY_STATS`; a read added
-    here without joining that tuple is an input the key cannot see.  That
-    sentence is why the two per-call fields below are left empty
-    rather than built: they derive from health, health is not in the key,
-    and a memoized construction that read it would be filed under inputs
-    that do not determine it — legal only because :func:`build_state`
-    happens to overwrite both, which is a fact about the caller and not
-    about the prototype.
-
-    Ported from the former authoritative walk's state initialisation, less
-    those two fields; the score adapter arms the same shape so both adapters
-    share one kernel.  Every combat-state field is inert unless an authored
-    packet or armed defense field supplies its trigger/timing — the
-    simulator never guesses an item's trigger from a name alone.
-    """
+def _build_state_uncached(combatant: CombatantFacts, below_half_healing_bonus: float) -> dict[str, Any]:
     defenses = combatant.defenses
     starting_stasis_duration = max(0.0, float(defenses.starting_stasis_duration))
     base_armor = max(0.0, float(combatant.stats.get("armor", 0.0) or 0.0))
-    base_magic_resistance = max(
-        0.0, float(combatant.stats.get("magic_resistance", 0.0) or 0.0)
-    )
+    base_magic_resistance = max(0.0, float(combatant.stats.get("magic_resistance", 0.0) or 0.0))
     return {
-        # Every shield and health transition rides shield_ledger; this is the
-        # one place this participant's absorbing state lives.
-        # Both are per-call fields: the slots are declared here so a
-        # built state's field order is this construction's, and the values
-        # are the caller's because they are derived from health.
         "pools": None,
         "starting_shield": 0.0,
-        # Combat regeneration is gated against the last sourced damage
-        # timestamp.  The fight starts in combat, so a Warmog packet at
-        # t=0 cannot immediately claim an unknown pre-fight idle window.
         "last_damage_time": 0.0,
         "healing_received": 0.0,
         "overhealing": 0.0,
         "healing_reduced": 0.0,
         "support_shield_received": 0.0,
         "support_shield_expired": 0.0,
-        # Cross-participant item packets are kept as explicit live state
-        # rather than folded into a starting stat guess.  The receipt
-        # records each activation and the damage walk consumes only the
-        # still-active entries.
         "support_buffs": [],
         "active_damage_modifiers": [],
         "active_on_hit_magic": [],
@@ -169,9 +69,6 @@ def _build_state_uncached(
         "healing_reduction_factor": 1.0,
         "healing_reduction_window_sources": set(),
         "healing_reduction_events": [],
-        # Serpent's Fang venom: shields the target gains are cut by the
-        # sourced fraction while a venom window is active.  The factor is
-        # the surviving shield share (1.0 = no venom).
         "venom_until": 0.0,
         "venom_factor": 1.0,
         "venom_events": [],
@@ -182,9 +79,7 @@ def _build_state_uncached(
                     "kind": "stasis",
                     "start": 0.0,
                     "end": starting_stasis_duration,
-                    "source": str(
-                        getattr(defenses, "starting_stasis_source", "") or ""
-                    ),
+                    "source": str(getattr(defenses, "starting_stasis_source", "") or ""),
                 }
             ]
             if starting_stasis_duration > 0.0
@@ -194,37 +89,22 @@ def _build_state_uncached(
         "crowd_control_intervals": [],
         "crowd_control_immunity_until": 0.0,
         "crowd_control_immunity_source": "",
-        # The typed crowd-control immunity ledger.  The exact Black Shield
-        # ``shield_ledger.TimedShield`` entry is the ONLY immunity holder; the
-        # projection fields above carry the pinned public rows and are
-        # re-derived from the ledger.
         "crowd_control_immunity_grants": [],
         "crowd_control_immunity_blocked": [],
         "crowd_control_immunity_decisions": [],
         "crowd_control_immunity_eligibility": None,
-        # The typed item-cleanse ledger.  ``cleanse_uses`` is
-        # the per-item one-use-per-fight latch on the HOLDER row;
-        # ``cleanse_use`` is its public receipt; ``cleanse`` is the
-        # recipient's last processed activation receipt; ``cleanse_denied``
-        # lists spent-use denials.
         "cleanse_uses": {},
         "cleanse_use": None,
         "cleanse": None,
         "cleanse_denied": [],
         "execute_time": None,
         "execute_source": "",
-        # Combat-state mechanics are event-driven.  These fields are
-        # deliberately inert unless an authored event supplies the
-        # corresponding duration/transition; the simulator never guesses
-        # an item's trigger or timing from a name alone.
         "stasis_until": starting_stasis_duration,
         "stasis_started_at": 0.0 if starting_stasis_duration > 0.0 else None,
         "stasis_source": str(defenses.starting_stasis_source),
         "invulnerable_until": 0.0,
         "untargetable_until": 0.0,
-        "spell_shield_until": (
-            float("inf") if bool(defenses.spell_shield_ready) else 0.0
-        ),
+        "spell_shield_until": (float("inf") if bool(defenses.spell_shield_ready) else 0.0),
         "spell_shield_source": str(defenses.spell_shield_source),
         "spell_shield_used": False,
         "spell_shield_blocked_cast": None,
@@ -233,12 +113,6 @@ def _build_state_uncached(
         "spell_shield_heal_source": "",
         "spell_shield_heal_triggered": False,
         "spell_shield_heal_time": None,
-        # The kernel spell-shield contract.  Annul shields
-        # resolve from the starting defenses and the held item; Sivir's timed
-        # shield is armed later by the walk's SPELL_SHIELD action.  These
-        # five and the four projectile-defence slots below are
-        # per-call fields — declared here, filled by
-        # :func:`_resolved_defence_contracts`.
         "spell_shield_eligibility": None,
         "spell_shield_composition": None,
         "spell_shield_uses_remaining": None,
@@ -246,10 +120,6 @@ def _build_state_uncached(
         "spell_shield_decisions": [],
         "spell_shield_cooldown_seconds": None,
         "spell_shield_cooldown_atom": None,
-        # The rearm clock and the two fight-relative instants it reads.
-        # ``spell_shield_consumed_at`` is ``None`` until a use is spent, and
-        # a clock with no consumption instant never rearms — the same
-        # fail-closed shape ``revive_ready_at`` uses for Rebirth.
         "spell_shield_rearm": None,
         "spell_shield_consumed_at": None,
         "spell_shield_rearm_events": [],
@@ -261,51 +131,30 @@ def _build_state_uncached(
         "projectile_defense_blocked": [],
         "projectile_defense_event_id_matches": set(),
         "physical_damage_reduction": None,
-        "ichorshield_cap": max(
-            0.0,
-            float(defenses.bloodthirster_shield_cap),
-        ),
-        "ichorshield_current": max(
-            0.0,
-            float(defenses.bloodthirster_starting_shield),
-        ),
+        "ichorshield_cap": max(0.0, float(defenses.bloodthirster_shield_cap)),
+        "ichorshield_current": max(0.0, float(defenses.bloodthirster_starting_shield)),
         "reactive_shield_amount": max(0.0, float(defenses.reactive_shield_amount)),
         "reactive_shield_damage_type": str(defenses.reactive_shield_damage_type),
         "reactive_shield_duration": max(0.0, float(defenses.reactive_shield_duration)),
         "reactive_shield_cooldown": max(0.0, float(defenses.reactive_shield_cooldown)),
         "reactive_shield_source": str(defenses.reactive_shield_source),
         "reactive_shield_cooldown_until": 0.0,
-        # Guardian is an owner-side threshold ledger.  The holder keeps the
-        # damage window and the paired shield activation so either protected
-        # participant can trigger the same sourced cooldown.
         "guardian_cooldown_until": 0.0,
         "guardian_damage_history": [],
         "guardian_pending_shields": {},
         "guardian_trigger_events": [],
-        # Aftershock snapshots its two resistance bonuses on an accepted
-        # immobilize and keeps them active for the sourced 2.5-second window.
         "aftershock_bonus_armor": 0.0,
         "aftershock_bonus_magic_resistance": 0.0,
         "aftershock_until": 0.0,
         "aftershock_trigger_events": [],
-        "incoming_damage_multiplier": max(
-            0.0, float(defenses.incoming_damage_multiplier)
-        ),
+        "incoming_damage_multiplier": max(0.0, float(defenses.incoming_damage_multiplier)),
         "incoming_damage_linger": max(0.0, float(defenses.incoming_damage_linger)),
         "incoming_damage_cooldown": max(0.0, float(defenses.incoming_damage_cooldown)),
         "incoming_damage_source": str(defenses.incoming_damage_source),
-        "incoming_damage_until": (
-            float("inf") if float(defenses.incoming_damage_multiplier) < 1.0 else 0.0
-        ),
+        "incoming_damage_until": (float("inf") if float(defenses.incoming_damage_multiplier) < 1.0 else 0.0),
         "incoming_damage_cooldown_until": 0.0,
-        "healing_received_multiplier": max(
-            1.0,
-            float(defenses.healing_received_multiplier),
-        ),
-        "maw_lifeline_omnivamp_percent": max(
-            0.0,
-            float(defenses.maw_lifeline_omnivamp_percent),
-        ),
+        "healing_received_multiplier": max(1.0, float(defenses.healing_received_multiplier)),
+        "maw_lifeline_omnivamp_percent": max(0.0, float(defenses.maw_lifeline_omnivamp_percent)),
         "maw_lifeline_omnivamp_active": False,
         "below_half_healing_bonus": below_half_healing_bonus,
         "first_death_time": None,
@@ -314,32 +163,12 @@ def _build_state_uncached(
         "revive_health_restored": 0.0,
         "revived": False,
         "revive_used": False,
-        # P3-3P (Guardian Angel Rebirth, and the champion revives that share
-        # the interface): the armed revive is carried into the kernel so the
-        # death transition can author the explicit resurrection stasis, and
-        # so the sourced cooldown — not a one-shot boolean — is the re-arm
-        # gate.  Every value comes from the resolved defenses (which read the
-        # typed item/champion registries); a zero cooldown NEVER re-arms
-        # (fail-closed: an unsourced cooldown keeps the one-use rule).
-        "revive_armed_amount": max(
-            0.0, float(getattr(defenses, "revive_health_amount", 0.0) or 0.0)
-        ),
+        "revive_armed_amount": max(0.0, float(getattr(defenses, "revive_health_amount", 0.0) or 0.0)),
         "revive_delay": max(0.0, float(getattr(defenses, "revive_delay", 0.0) or 0.0)),
-        "revive_cooldown": max(
-            0.0, float(getattr(defenses, "revive_cooldown", 0.0) or 0.0)
-        ),
+        "revive_cooldown": max(0.0, float(getattr(defenses, "revive_cooldown", 0.0) or 0.0)),
         "revive_armed_source": str(getattr(defenses, "revive_source", "") or ""),
-        # ``revive_ready_at`` is the re-arm timestamp: 0.0 while the revive
-        # has never fired, then ``revive_time + revive_cooldown`` (the wiki
-        # rule: the cooldown starts after the resurrection ends).
         "revive_ready_at": 0.0,
-        # The explicit resurrection stasis window (start/end/source), armed
-        # at the lethal packet and closed by the revive.  The public row
-        # carries it as ``rebirth_stasis`` beside the stasis_* projection.
         "revive_stasis_until": 0.0,
-        # The death timestamp whose lethal packet armed the window above.
-        # ``-inf`` means "no death has armed a resurrection": the applied
-        # revive refuses to fire for a death that never entered stasis.
         "revive_stasis_death": float("-inf"),
         "revive_stasis_windows": [],
         "terminal_phase": "alive",
@@ -352,9 +181,6 @@ def _build_state_uncached(
         "defy_trigger_time": None,
         "defy_heal_received": 0.0,
         "defy_triggered_damage_ids": set(),
-        # Force of Nature and Jak'Sho are target-side combat states. Their
-        # stack ledgers are kept per participant and begin at zero; the
-        # ordered walk adds only source-backed resistance deltas.
         "force_stacks": 0,
         "force_stacks_until": 0.0,
         "force_cast_last_times": {},
@@ -366,24 +192,11 @@ def _build_state_uncached(
         "base_armor": base_armor,
         "base_magic_resistance": base_magic_resistance,
         "bonus_armor": max(0.0, float(combatant.stats.get("bonus_armor", 0.0) or 0.0)),
-        "bonus_magic_resistance": max(
-            0.0,
-            float(combatant.stats.get("bonus_magic_resistance", 0.0) or 0.0),
-        ),
+        "bonus_magic_resistance": max(0.0, float(combatant.stats.get("bonus_magic_resistance", 0.0) or 0.0)),
     }
 
 
-def build_states(
-    combatants: Sequence[CombatantFacts], below_half_healing_bonuses: Sequence[float]
-) -> list[dict[str, Any]]:
-    """Index-aligned canonical state list for a participant roster.
-
-    ``below_half_healing_bonuses`` is participant-index-aligned and required
-    with no default, for the reason the regeneration windows are: a default
-    would make a caller that forgot to compile the declarations
-    indistinguishable from a roster declaring none, and a length mismatch
-    would hand somebody else's bonus to the wrong subject.
-    """
+def build_states(combatants: Sequence[CombatantFacts], below_half_healing_bonuses: Sequence[float]) -> list[dict[str, Any]]:
     if len(below_half_healing_bonuses) != len(combatants):
         raise ValueError(
             f"{len(below_half_healing_bonuses)} compiled below-half healing "
@@ -391,12 +204,7 @@ def build_states(
             "participant-index-aligned, so a short one would give somebody "
             "else's bonus to the wrong subject"
         )
-    return [
-        build_state(combatant, bonus)
-        for combatant, bonus in zip(
-            combatants, below_half_healing_bonuses, strict=False
-        )
-    ]
+    return [build_state(combatant, bonus) for combatant, bonus in zip(combatants, below_half_healing_bonuses, strict=False)]
 
 
 __all__ = ["build_state", "build_states"]

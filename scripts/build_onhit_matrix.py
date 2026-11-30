@@ -24,10 +24,7 @@ OUT = REPO_ROOT / "data" / "onhit-matrix.json"
 
 _APPLIES = re.compile(r"appl(?:ies|y|ying|ied).{0,60}on[- ]?hit effects", re.IGNORECASE)
 _TRIGGERS_ON_ATTACK = re.compile(r"trigger(?:s|ing).{0,40}on[- ]?attack", re.IGNORECASE)
-_NEGATED = re.compile(
-    r"(?:cannot|does not|don'?t|no longer|not).{0,50}(?:apply|trigger).{0,40}on[- ]?hit",
-    re.IGNORECASE,
-)
+_NEGATED = re.compile(r"(?:cannot|does not|don'?t|no longer|not).{0,50}(?:apply|trigger).{0,40}on[- ]?hit", re.IGNORECASE)
 _EFFECTIVENESS = re.compile(
     r"with on[- ]?hit damage reduced to (\d+)% effectiveness|"
     r"on[- ]?hit effects at (\d+)% effectiveness|"
@@ -40,18 +37,12 @@ _ONLY_ONCE = re.compile(r"apply on[- ]?hit effects only once", re.IGNORECASE)
 
 def ability_text(entry: Mapping) -> str:
     parts = [str(entry.get("name", ""))]
-    parts.extend(
-        str(effect.get("description", ""))
-        for effect in entry.get("effects") or []
-        if isinstance(effect, dict)
-    )
+    parts.extend(str(effect.get("description", "")) for effect in entry.get("effects") or [] if isinstance(effect, dict))
     return " ".join(parts)
 
 
 def build() -> dict[str, dict[str, list[dict[str, Any]]]]:
-    champions = json.loads(
-        (REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8")
-    )
+    champions = json.loads((REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8"))
     rows = {}
     for champion_name, champion in champions.items():
         for slot, entries in (champion.get("abilities") or {}).items():
@@ -85,7 +76,4 @@ if __name__ == "__main__":
     payload = build()
     OUT.write_text(json.dumps(payload, indent=1, ensure_ascii=False))
     count = sum(len(v) for v in payload["champions"].values())
-    print(
-        f"wrote {OUT}: {count} on-hit-applying abilities across "
-        f"{len(payload['champions'])} champions"
-    )
+    print(f"wrote {OUT}: {count} on-hit-applying abilities across " f"{len(payload['champions'])} champions")

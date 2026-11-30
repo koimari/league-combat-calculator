@@ -12,20 +12,10 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Sett")
-        assert sett.MODULE_CC == {
-            "W": "none",
-            "E": "pull",
-            "R": "suppression",
-            "P": "none",
-            "Q": "none",
-        }
+        assert sett.MODULE_CC == {"W": "none", "E": "pull", "R": "suppression", "P": "none", "Q": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
-        assert "pulls in enemies at his front and back" in cc_review.slot_text(
-            data, "E"
-        )
-        assert "suppresses and reveals the target enemy champion" in (
-            cc_review.slot_text(data, "R")
-        )
+        assert "pulls in enemies at his front and back" in cc_review.slot_text(data, "E")
+        assert "suppresses and reveals the target enemy champion" in (cc_review.slot_text(data, "R"))
 
     def test_q_declares_none_on_a_row_of_two_attacks_summed(self):
         """Knuckle Down "empowers his next two basic attacks", and the module
@@ -33,8 +23,7 @@ class TestReviewedCrowdControl:
         ledger can time — the reviewed "none" lands on a part nothing reads."""
         q_text = cc_review.slot_text(cc_review.kit("Sett"), "Q")
         assert (
-            "sett empowers his next two basic attacks within 5 seconds to "
-            "gain 50 bonus range and deal bonus physical damage" in q_text
+            "sett empowers his next two basic attacks within 5 seconds to " "gain 50 bonus range and deal bonus physical damage" in q_text
         )
         # A 5-second window and an attack-timer reset are the only timing
         # the entry gives: neither attack has a stated instant.

@@ -25,26 +25,15 @@ _MANDATE = [{"name": "Imperial Mandate"}]
 class TestTheSourcedValue:
     def test_the_build_carries_the_haste_the_cache_states(self):
         assert item_effects.immobilize_ability_haste(_MANDATE) == pytest.approx(20.0)
-        assert (
-            item_effects.ALLY_ITEM_EFFECTS["Imperial Mandate"][
-                item_effects.CONTROL_ABILITY_HASTE_KEY
-            ]
-            == 20.0
-        )
+        assert item_effects.ALLY_ITEM_EFFECTS["Imperial Mandate"][item_effects.CONTROL_ABILITY_HASTE_KEY] == 20.0
 
     def test_a_build_without_the_declared_key_carries_none(self):
         assert item_effects.immobilize_ability_haste([]) == 0
-        assert (
-            item_effects.immobilize_ability_haste([{"name": "Rabadon's Deathcap"}]) == 0
-        )
+        assert item_effects.immobilize_ability_haste([{"name": "Rabadon's Deathcap"}]) == 0
 
     def test_the_filter_is_the_key_and_not_an_item_name(self):
         """A second item declaring it would join without touching the engine."""
-        holders = [
-            name
-            for name, entry in item_effects.ALLY_ITEM_EFFECTS.items()
-            if item_effects.CONTROL_ABILITY_HASTE_KEY in entry
-        ]
+        holders = [name for name, entry in item_effects.ALLY_ITEM_EFFECTS.items() if item_effects.CONTROL_ABILITY_HASTE_KEY in entry]
         assert holders == ["Imperial Mandate"]
 
 
@@ -114,9 +103,7 @@ def _fight(cc_kind, items):
         "one_rotation": False,
         "deterministic": True,
     }
-    return calculate_fight_damage(
-        dict(_STATS), _abilities(cc_kind), list(items), FightConfig(**config)
-    )
+    return calculate_fight_damage(dict(_STATS), _abilities(cc_kind), list(items), FightConfig(**config))
 
 
 class TestTheCooldownPathReadsIt:
@@ -170,6 +157,4 @@ class TestThroughTheRealPipeline:
 
     def test_one_rotation_is_untouched_because_nothing_recasts(self):
         rotation = calculate_payload({**self._REQUEST, "fight_mode": "one_rotation"})
-        assert all(
-            rotation["breakdown"][slot]["casts"] == 1 for slot in ("Q", "W", "E", "R")
-        )
+        assert all(rotation["breakdown"][slot]["casts"] == 1 for slot in ("Q", "W", "E", "R"))

@@ -68,21 +68,10 @@ from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.item_coverage import target_item_model_coverage
-from src.calculator.item_effects import (
-    ALLY_ITEM_EFFECTS,
-    ITEM_EFFECTS,
-    ITEM_INPUT_OPTIONS,
-    ally_item_effect_value,
-    required_effect_value,
-)
-from src.calculator.item_support_effects import (
-    derive_item_support_effects,
-)
+from src.calculator.item_effects import ALLY_ITEM_EFFECTS, ITEM_EFFECTS, ITEM_INPUT_OPTIONS, ally_item_effect_value, required_effect_value
+from src.calculator.item_support_effects import derive_item_support_effects
 from src.calculator.optimizer_candidates import get_eligible_legendaries
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.stats import calculate_total_stats
 from src.calculator.survival.compile import unrepresentable_template_receipt
 
@@ -93,11 +82,7 @@ from src.calculator.survival.compile import unrepresentable_template_receipt
 from src.calculator.trigger_stream import Stream, streams_for, tuple_incapable_items
 from tests import item_probe
 
-TAKEDOWN_SCAN_SUPPORT_ITEMS = frozenset(
-    name
-    for name in tuple_incapable_items()
-    if Stream.TAKEDOWN in streams_for(frozenset({name}))
-)
+TAKEDOWN_SCAN_SUPPORT_ITEMS = frozenset(name for name in tuple_incapable_items() if Stream.TAKEDOWN in streams_for(frozenset({name})))
 
 
 def has_event_view_support_items(items):
@@ -110,9 +95,7 @@ has_event_scan_support_items = has_event_view_support_items
 
 def has_takedown_scan_support_items(items):
     """Whether any held item reads the takedown stream."""
-    return bool(
-        {str(item.get("name", "")) for item in items} & TAKEDOWN_SCAN_SUPPORT_ITEMS
-    )
+    return bool({str(item.get("name", "")) for item in items} & TAKEDOWN_SCAN_SUPPORT_ITEMS)
 
 
 CRYPTBLOOM = "Cryptbloom"
@@ -138,23 +121,10 @@ def _calculate(payload: dict) -> dict:
 
 
 def _ally(name: str, level: int = 1) -> dict:
-    return {
-        "champion": name,
-        "level": level,
-        "items": [],
-        "ally_effects_enabled": True,
-        "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-    }
+    return {"champion": name, "level": level, "items": [], "ally_effects_enabled": True, "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}
 
 
-def _enemy(
-    name: str,
-    level: int = 1,
-    *,
-    items: list[str] | None = None,
-    boots: str = "",
-    ranks: dict | None = None,
-) -> dict:
+def _enemy(name: str, level: int = 1, *, items: list[str] | None = None, boots: str = "", ranks: dict | None = None) -> dict:
     return {
         "champion": name,
         "level": level,
@@ -165,11 +135,7 @@ def _enemy(
 
 
 def _main_payload(
-    *,
-    enemies: list[dict] | None = None,
-    allies: list[dict] | None = None,
-    autos: bool = True,
-    duration: float = 8.0,
+    *, enemies: list[dict] | None = None, allies: list[dict] | None = None, autos: bool = True, duration: float = 8.0
 ) -> dict:
     """A deterministic kill-fight request: Lux R + autos vs a level-1 enemy."""
     return {
@@ -186,11 +152,7 @@ def _main_payload(
 
 
 def _lfd_events(combat: dict) -> list[dict]:
-    return [
-        event
-        for event in combat.get("support_events", [])
-        if event.get("source") == SOURCE
-    ]
+    return [event for event in combat.get("support_events", []) if event.get("source") == SOURCE]
 
 
 # ---------------------------------------------------------------------------
@@ -198,16 +160,8 @@ def _lfd_events(combat: dict) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def _roster(
-    champion: str, level: int = 18, *, role: str = "mid", items=(), boots: str = ""
-) -> ChampionLoadout:
-    return ChampionLoadout(
-        champion=champion,
-        level=level,
-        role=role,
-        items=items,
-        boots=boots,
-    ).resolve()
+def _roster(champion: str, level: int = 18, *, role: str = "mid", items=(), boots: str = "") -> ChampionLoadout:
+    return ChampionLoadout(champion=champion, level=level, role=role, items=items, boots=boots).resolve()
 
 
 def _timeline(
@@ -236,9 +190,7 @@ def _timeline(
     champion = get_champion("Lux")
     item = get_item_by_name(CRYPTBLOOM)
     stats = calculate_total_stats(champion, 18, [item], role="mid")
-    defenses = resolve_starting_defenses(
-        "Lux", 18, stats, [item], item_options=params.item_options
-    )
+    defenses = resolve_starting_defenses("Lux", 18, stats, [item], item_options=params.item_options)
     return build_participant_timeline(
         champion,
         18,
@@ -246,12 +198,8 @@ def _timeline(
         params,
         main_stats=stats,
         main_defenses=defenses,
-        enemies=[
-            _roster(e["champion"], level=e["level"], items=e["items"]) for e in enemies
-        ],
-        allies=[
-            _roster(a["champion"], level=a["level"], role="support") for a in allies
-        ],
+        enemies=[_roster(e["champion"], level=e["level"], items=e["items"]) for e in enemies],
+        allies=[_roster(a["champion"], level=a["level"], role="support") for a in allies],
         include_receipt=include_receipt,
         pair_result_cache=pair_result_cache or {},
         search_context=search_context,
@@ -259,11 +207,7 @@ def _timeline(
 
 
 def _timeline_heals(timeline: dict) -> list[dict]:
-    return [
-        event
-        for event in timeline.get("support_events", [])
-        if event.get("source") == SOURCE
-    ]
+    return [event for event in timeline.get("support_events", []) if event.get("source") == SOURCE]
 
 
 # ---------------------------------------------------------------------------
@@ -271,26 +215,13 @@ def _timeline_heals(timeline: dict) -> list[dict]:
 # ---------------------------------------------------------------------------
 
 
-def _actor(
-    participant_id: str,
-    team: str,
-    item_names: tuple[str, ...],
-    *,
-    ap: float = 0.0,
-    health: float = 1000.0,
-):
+def _actor(participant_id: str, team: str, item_names: tuple[str, ...], *, ap: float = 0.0, health: float = 1000.0):
     return SimpleNamespace(
         participant_id=participant_id,
         team=team,
         level=18,
         items=tuple({"name": name} for name in item_names),
-        stats={
-            "health": health,
-            "ability_power": ap,
-            "max_mana": 1000.0,
-            "mana": 1000.0,
-            "is_melee": False,
-        },
+        stats={"health": health, "ability_power": ap, "max_mana": 1000.0, "mana": 1000.0, "is_melee": False},
         request=SimpleNamespace(item_options={}, ally_effects_enabled=True),
     )
 
@@ -306,10 +237,7 @@ def test_typed_life_from_death_values_and_registry_revision():
     takedown heal is not a scenario control) and NO ITEM_EFFECTS record."""
     assert ally_item_effect_value(CRYPTBLOOM, "life_from_death_base_heal") == BASE_HEAL
     assert ally_item_effect_value(CRYPTBLOOM, "life_from_death_ap_ratio") == AP_RATIO
-    assert (
-        ally_item_effect_value(CRYPTBLOOM, "life_from_death_nova_duration")
-        == NOVA_DURATION
-    )
+    assert ally_item_effect_value(CRYPTBLOOM, "life_from_death_nova_duration") == NOVA_DURATION
     assert ally_item_effect_value(CRYPTBLOOM, "life_from_death_cooldown") == COOLDOWN
     assert ALLY_ITEM_EFFECTS[CRYPTBLOOM]["source_url"] == SOURCE_URL
     assert ALLY_ITEM_EFFECTS[CRYPTBLOOM]["source_revision_id"] == REVISION_ID
@@ -371,22 +299,10 @@ def test_kill_fight_emits_exactly_one_heal_packet_per_recipient_at_kill_time():
     assert {event["target"] for event in heals} == {"main", "ally:Jinx"}
     assert "enemy:Aatrox" not in {event["target"] for event in heals}
 
-    enemy_death = next(
-        row
-        for row in timeline["participants"]
-        if row["participant_id"] == "enemy:Aatrox"
-    )
-    main_events = [
-        event["time"]
-        for event in timeline["events"]
-        if event["attacker"] == "main" and event["target"] == "enemy:Aatrox"
-    ]
+    enemy_death = next(row for row in timeline["participants"] if row["participant_id"] == "enemy:Aatrox")
+    main_events = [event["time"] for event in timeline["events"] if event["attacker"] == "main" and event["target"] == "enemy:Aatrox"]
     assert main_events
-    opening_swing = min(
-        event["time"]
-        for event in timeline["events"]
-        if event["attacker"] == "main" and event["source"] == "auto_attacks"
-    )
+    opening_swing = min(event["time"] for event in timeline["events"] if event["attacker"] == "main" and event["source"] == "auto_attacks")
     assert enemy_death["survival"]["death_time"] == pytest.approx(opening_swing)
     kill_time = max(main_events)
     for event in heals:
@@ -405,32 +321,20 @@ def test_heal_amount_is_base_plus_ap_ratio_of_attacker_ap():
     formula on the main's resolved stats."""
     holder = _actor("ally:Lulu", "ally", (CRYPTBLOOM,), ap=0.0)
     ally = _actor("main:Ahri", "main", ())
-    packets = derive_item_support_effects(
-        holder,
-        {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]},
-        [holder, ally],
-    )
+    packets = derive_item_support_effects(holder, {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]}, [holder, ally])
     heals = [p for p in packets if p["source"] == SOURCE]
     assert all(p["amount"] == pytest.approx(100.0) for p in heals)
 
     holder = _actor("ally:Lulu", "ally", (CRYPTBLOOM,), ap=200.0)
-    packets = derive_item_support_effects(
-        holder,
-        {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]},
-        [holder, ally],
-    )
+    packets = derive_item_support_effects(holder, {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]}, [holder, ally])
     heals = [p for p in packets if p["source"] == SOURCE]
     assert all(p["amount"] == pytest.approx(140.0) for p in heals)
 
     timeline = _timeline()
     heals = _timeline_heals(timeline)
-    main = next(
-        row for row in timeline["participants"] if row["participant_id"] == "main"
-    )
+    main = next(row for row in timeline["participants"] if row["participant_id"] == "main")
     ap = main["stats"]["ability_power"]
-    assert all(
-        event["amount"] == pytest.approx(BASE_HEAL + AP_RATIO * ap) for event in heals
-    )
+    assert all(event["amount"] == pytest.approx(BASE_HEAL + AP_RATIO * ap) for event in heals)
 
 
 def test_derive_packet_shape_is_typed():
@@ -439,16 +343,8 @@ def test_derive_packet_shape_is_typed():
     selection key, and the _item_support marker."""
     holder = _actor("ally:Lulu", "ally", (CRYPTBLOOM,), ap=200.0)
     ally = _actor("main:Ahri", "main", ())
-    packets = derive_item_support_effects(
-        holder,
-        {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]},
-        [holder, ally],
-    )
-    (packet,) = [
-        p
-        for p in packets
-        if p["source"] == SOURCE and p["target"] == holder.participant_id
-    ]
+    packets = derive_item_support_effects(holder, {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]}, [holder, ally])
+    (packet,) = [p for p in packets if p["source"] == SOURCE and p["target"] == holder.participant_id]
     assert packet["kind"] == "heal"
     assert packet["source"] == SOURCE
     assert packet["source_key"] == SOURCE
@@ -473,9 +369,7 @@ def test_no_kill_fight_emits_no_packets():
     Death packets, even though the holder owns Cryptbloom."""
     timeline = _timeline(enemies=[_enemy("Ahri", level=18)])
     assert _timeline_heals(timeline) == []
-    ahri = next(
-        row for row in timeline["participants"] if row["participant_id"] == "enemy:Ahri"
-    )
+    ahri = next(row for row in timeline["participants"] if row["participant_id"] == "enemy:Ahri")
     assert ahri["survival"]["death_time"] is None
 
 
@@ -495,9 +389,7 @@ def test_absent_or_malformed_takedown_receipts_are_filtered():
         "garbage",  # non-mapping -> filtered
         {"time": 0.0, "target": "enemy:C"},  # time 0.0 is valid
     ]
-    packets = derive_item_support_effects(
-        holder, {"takedown_events": takedowns}, [holder, ally]
-    )
+    packets = derive_item_support_effects(holder, {"takedown_events": takedowns}, [holder, ally])
     heals = [p for p in packets if p["source"] == SOURCE]
     assert sorted(p["time"] for p in heals) == [0.0, 0.0, 3.0, 3.0]
 
@@ -511,32 +403,18 @@ def test_heal_still_fires_when_holder_dies_after_the_kill():
     """The holder dying at/after the kill does NOT suppress the heal: the
     packets are still emitted for the holder and teammates when the main's
     death_time (0.5) comes after the kill receipt (0.0)."""
-    ahri_damage = [
-        "Rabadon's Deathcap",
-        "Void Staff",
-        "Shadowflame",
-        "Luden's Echo",
-        "Morellonomicon",
-    ]
+    ahri_damage = ["Rabadon's Deathcap", "Void Staff", "Shadowflame", "Luden's Echo", "Morellonomicon"]
     timeline = _timeline(
         enemies=[
             _enemy("Aatrox"),
-            _enemy(
-                "Ahri",
-                level=18,
-                items=ahri_damage,
-                boots="Sorcerer's Shoes",
-                ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-            ),
+            _enemy("Ahri", level=18, items=ahri_damage, boots="Sorcerer's Shoes", ranks={"Q": 5, "W": 5, "E": 5, "R": 3}),
         ],
         autos=False,
         duration=12.0,
     )
     heals = _timeline_heals(timeline)
     assert len(heals) == 2
-    main = next(
-        row for row in timeline["participants"] if row["participant_id"] == "main"
-    )
+    main = next(row for row in timeline["participants"] if row["participant_id"] == "main")
     assert main["survival"]["death_time"] == pytest.approx(0.5)
     heal_time = heals[0]["time"]
     assert heal_time < main["survival"]["death_time"]
@@ -548,17 +426,10 @@ def test_dead_holder_still_emits_heal_packets_at_derive_level():
     health 0.0 still emits the full heal set for an authored takedown."""
     holder = _actor("ally:Lulu", "ally", (CRYPTBLOOM,), health=0.0, ap=100.0)
     ally = _actor("main:Ahri", "main", ())
-    packets = derive_item_support_effects(
-        holder,
-        {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]},
-        [holder, ally],
-    )
+    packets = derive_item_support_effects(holder, {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}]}, [holder, ally])
     heals = [p for p in packets if p["source"] == SOURCE]
     assert len(heals) == 2
-    assert {p["target"] for p in heals} == {
-        holder.participant_id,
-        ally.participant_id,
-    }
+    assert {p["target"] for p in heals} == {holder.participant_id, ally.participant_id}
     assert all(p["amount"] == pytest.approx(120.0) for p in heals)
 
 
@@ -570,10 +441,7 @@ def test_dead_holder_still_emits_heal_packets_at_derive_level():
 def test_recipients_are_attacker_and_every_ally_never_the_enemy():
     """With two teammates the heal set covers the attacker plus BOTH
     teammates; the dead enemy is never a recipient."""
-    timeline = _timeline(
-        allies=[_ally("Jinx"), _ally("Nami")],
-        autos=False,
-    )
+    timeline = _timeline(allies=[_ally("Jinx"), _ally("Nami")], autos=False)
     heals = _timeline_heals(timeline)
     assert {event["target"] for event in heals} == {"main", "ally:Jinx", "ally:Nami"}
     assert "enemy:Aatrox" not in {event["target"] for event in heals}
@@ -586,12 +454,8 @@ def test_no_allies_attacker_only_heal():
     heals = _timeline_heals(timeline)
     assert len(heals) == 1
     assert heals[0]["target"] == "main"
-    main = next(
-        row for row in timeline["participants"] if row["participant_id"] == "main"
-    )
-    assert heals[0]["amount"] == pytest.approx(
-        BASE_HEAL + AP_RATIO * main["stats"]["ability_power"]
-    )
+    main = next(row for row in timeline["participants"] if row["participant_id"] == "main")
+    assert heals[0]["amount"] == pytest.approx(BASE_HEAL + AP_RATIO * main["stats"]["ability_power"])
 
 
 # ---------------------------------------------------------------------------
@@ -608,14 +472,7 @@ def test_second_authored_takedown_fires_a_second_set_derive_level():
     holder = _actor("ally:Lulu", "ally", (CRYPTBLOOM,), ap=200.0)
     ally = _actor("main:Ahri", "main", ())
     packets = derive_item_support_effects(
-        holder,
-        {
-            "takedown_events": [
-                {"time": 3.0, "target": "enemy:Aatrox"},
-                {"time": 5.0, "target": "enemy:Darius"},
-            ]
-        },
-        [holder, ally],
+        holder, {"takedown_events": [{"time": 3.0, "target": "enemy:Aatrox"}, {"time": 5.0, "target": "enemy:Darius"}]}, [holder, ally]
     )
     heals = [p for p in packets if p["source"] == SOURCE]
     assert len(heals) == 4
@@ -630,10 +487,7 @@ def test_second_kill_in_same_fight_is_not_receipted_first_pair_only():
     on a non-first roster enemy produces NO packets at all — the takedown
     receipt of later pairs is not scanned."""
     # Both enemies die: exactly one set (main + Jinx).
-    both = _timeline(
-        enemies=[_enemy("Aatrox"), _enemy("Aatrox")],
-        autos=False,
-    )
+    both = _timeline(enemies=[_enemy("Aatrox"), _enemy("Aatrox")], autos=False)
     heals = _timeline_heals(both)
     assert len(heals) == 2
     for participant in both["participants"]:
@@ -641,13 +495,7 @@ def test_second_kill_in_same_fight_is_not_receipted_first_pair_only():
             assert participant["survival"]["death_time"] == pytest.approx(0.0)
 
     # First enemy survives, second enemy dies: no packets at all.
-    ahri_damage = [
-        "Rabadon's Deathcap",
-        "Void Staff",
-        "Shadowflame",
-        "Luden's Echo",
-        "Morellonomicon",
-    ]
+    ahri_damage = ["Rabadon's Deathcap", "Void Staff", "Shadowflame", "Luden's Echo", "Morellonomicon"]
     # A level-18 Jinx ally contributes its W to the second pair, so the
     # level-1 Aatrox dies there; the first-pair Ahri (full damage build)
     # survives.  The kill still emits NO packets: support templates attach
@@ -655,24 +503,14 @@ def test_second_kill_in_same_fight_is_not_receipted_first_pair_only():
     second_only = _timeline(
         allies=[_ally("Jinx", level=18)],
         enemies=[
-            _enemy(
-                "Ahri",
-                level=18,
-                items=ahri_damage,
-                boots="Sorcerer's Shoes",
-                ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-            ),
+            _enemy("Ahri", level=18, items=ahri_damage, boots="Sorcerer's Shoes", ranks={"Q": 5, "W": 5, "E": 5, "R": 3}),
             _enemy("Aatrox"),
         ],
         autos=False,
         duration=12.0,
     )
     assert _timeline_heals(second_only) == []
-    aatrox = next(
-        row
-        for row in second_only["participants"]
-        if row["participant_id"] == "enemy:Aatrox"
-    )
+    aatrox = next(row for row in second_only["participants"] if row["participant_id"] == "enemy:Aatrox")
     assert aatrox["survival"]["death_time"] == pytest.approx(0.0)
 
 
@@ -698,18 +536,10 @@ def test_heal_is_one_packet_applied_once_not_ticked():
     by_recipient = {event["recipient"]: event for event in heals}
     for event in heals:
         assert event["raw_amount"] == pytest.approx(event["amount"])
-        assert event["applied_amount"] + event["overheal"] == pytest.approx(
-            event["amount"]
-        )
+        assert event["applied_amount"] + event["overheal"] == pytest.approx(event["amount"])
     for participant_id in ("main", "ally:Jinx"):
-        row = next(
-            row
-            for row in timeline["participants"]
-            if row["participant_id"] == participant_id
-        )
-        assert row["survival"]["healing_received"] == pytest.approx(
-            by_recipient[participant_id]["applied_amount"], abs=0.05
-        )
+        row = next(row for row in timeline["participants"] if row["participant_id"] == participant_id)
+        assert row["survival"]["healing_received"] == pytest.approx(by_recipient[participant_id]["applied_amount"], abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -752,14 +582,8 @@ def test_public_support_events_expose_full_heal_receipt():
     combat = _calculate(_main_payload())
     heals = _lfd_events(combat)
     assert len(heals) == 2
-    main = next(
-        row for row in combat["participants"] if row["participant_id"] == "main"
-    )
-    main_events = [
-        event["time"]
-        for event in combat.get("events", [])
-        if event["attacker"] == "main" and event["target"] == "enemy:Aatrox"
-    ]
+    main = next(row for row in combat["participants"] if row["participant_id"] == "main")
+    main_events = [event["time"] for event in combat.get("events", []) if event["attacker"] == "main" and event["target"] == "enemy:Aatrox"]
     kill_time = max(main_events)
     expected_amount = BASE_HEAL + AP_RATIO * main["stats"]["ability_power"]
     for event in heals:
@@ -773,9 +597,7 @@ def test_public_support_events_expose_full_heal_receipt():
         assert event["target_scope"] == "nova_allied_champions"
         assert event["attacker"] == "main"
         assert 0.0 <= event["applied_amount"] <= event["amount"]
-        assert event["overheal"] == pytest.approx(
-            event["amount"] - event["applied_amount"], abs=0.001
-        )
+        assert event["overheal"] == pytest.approx(event["amount"] - event["applied_amount"], abs=0.001)
     assert {event["target"] for event in heals} == {"main", "ally:Jinx"}
 
 
@@ -840,22 +662,10 @@ def test_roster_support_holder_kill_receipted_identically_to_receipt_walk():
 
     main = get_champion("Ahri")
     FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 8,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 8, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
-    ChampionLoadout(
-        champion="Brand",
-        level=18,
-        role="support",
-        items=("Cryptbloom",),
-        item_options={},
-    ).resolve()
+    ChampionLoadout(champion="Brand", level=18, role="support", items=("Cryptbloom",), item_options={}).resolve()
     ChampionLoadout(champion="Yuumi", level=1, role="top", items=()).resolve()
     calculate_total_stats(main, 18, [])
     result_legacy = _timeline(
@@ -868,14 +678,7 @@ def test_roster_support_holder_kill_receipted_identically_to_receipt_walk():
                 "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
             }
         ],
-        enemies=[
-            {
-                "champion": "Yuumi",
-                "level": 1,
-                "items": [],
-                "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-            }
-        ],
+        enemies=[{"champion": "Yuumi", "level": 1, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}],
         include_receipt=False,
     )
     context = CoupledSearchContext()
@@ -889,14 +692,7 @@ def test_roster_support_holder_kill_receipted_identically_to_receipt_walk():
                 "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
             }
         ],
-        enemies=[
-            {
-                "champion": "Yuumi",
-                "level": 1,
-                "items": [],
-                "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-            }
-        ],
+        enemies=[{"champion": "Yuumi", "level": 1, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}],
         include_receipt=False,
         pair_result_cache={},
         search_context=context,

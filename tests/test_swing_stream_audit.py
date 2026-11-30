@@ -24,14 +24,10 @@ def test_the_frontier_names_its_reasons() -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        "Passive: Teemo's basic attacks are empowered to deal bonus magic damage "
-        "on-hit and inflict poison.",
-        "Innate: Mordekaiser's basic attacks are empowered to deal 40% AP bonus "
-        "magic damage on-hit.",
-        "Active: Master Yi empowers his basic attacks within the next 5 seconds "
-        "to deal bonus true damage on-hit.",
-        "Innate: Ashe's basic attacks deal bonus physical damage equal to 0% : "
-        "100% of her critical strike chance.",
+        "Passive: Teemo's basic attacks are empowered to deal bonus magic damage " "on-hit and inflict poison.",
+        "Innate: Mordekaiser's basic attacks are empowered to deal 40% AP bonus " "magic damage on-hit.",
+        "Active: Master Yi empowers his basic attacks within the next 5 seconds " "to deal bonus true damage on-hit.",
+        "Innate: Ashe's basic attacks deal bonus physical damage equal to 0% : " "100% of her critical strike chance.",
     ],
 )
 def test_per_attack_rider_text_is_a_rider(text: str) -> None:
@@ -42,8 +38,7 @@ def test_per_attack_rider_text_is_a_rider(text: str) -> None:
     "text",
     [
         "The stab deals physical damage and applies on-hit effects.",
-        "Active: Fizz empowers his next basic attack within 4 seconds to deal "
-        "bonus magic damage.",
+        "Active: Fizz empowers his next basic attack within 4 seconds to deal " "bonus magic damage.",
         "Udyr empowers his next two basic attacks on-hit to deal magic damage.",
         "Innate: Renekton's basic attacks generate 5 Fury on-hit.",
     ],
@@ -55,17 +50,11 @@ def test_one_shot_and_carrier_text_is_not_a_rider(text: str) -> None:
 def test_a_swing_key_or_an_attack_speed_grant_rides_the_swings() -> None:
     assert audit._rides_the_swings([{"on_hit": {}}], attack_speed=False)
     assert audit._rides_the_swings([{"stacking_dot": {}}], attack_speed=False)
-    assert audit._rides_the_swings(
-        [{"stat_buff": {"bonus_attack_speed": 40.0}}], attack_speed=True
-    )
+    assert audit._rides_the_swings([{"stat_buff": {"bonus_attack_speed": 40.0}}], attack_speed=True)
     # An attack-speed grant answers only an attack-speed row, and a plain
     # cast row answers neither.
-    assert not audit._rides_the_swings(
-        [{"stat_buff": {"bonus_attack_speed": 40.0}}], attack_speed=False
-    )
-    assert not audit._rides_the_swings(
-        [{"parts": (), "total_raw": 165.0}], attack_speed=True
-    )
+    assert not audit._rides_the_swings([{"stat_buff": {"bonus_attack_speed": 40.0}}], attack_speed=False)
+    assert not audit._rides_the_swings([{"parts": (), "total_raw": 165.0}], attack_speed=True)
 
 
 def test_a_slots_secondary_rows_answer_for_it() -> None:
@@ -77,6 +66,4 @@ def test_a_slots_secondary_rows_answer_for_it() -> None:
     }
     assert audit._rides_the_swings(audit._entries_for(results, "P"), attack_speed=False)
     assert audit._rides_the_swings(audit._entries_for(results, "E"), attack_speed=False)
-    assert not audit._rides_the_swings(
-        audit._entries_for(results, "Q"), attack_speed=False
-    )
+    assert not audit._rides_the_swings(audit._entries_for(results, "Q"), attack_speed=False)

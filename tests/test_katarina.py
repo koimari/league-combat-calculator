@@ -27,13 +27,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert katarina.MODULE_CC == {
-            "Q": "none",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-            "W": "none",
-        }
+        assert katarina.MODULE_CC == {"Q": "none", "E": "none", "R": "none", "P": "none", "W": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 
@@ -59,9 +53,4 @@ def test_the_dagger_ult_authors_its_order_in_the_parts_not_a_flag():
 
     entry = row_review.entry("Katarina", "R", p_daggers=2, r_daggers=15)
     assert "event_order_certified" not in entry
-    assert [
-        (part.count, part.time_offset, part.hit_interval) for part in entry["parts"]
-    ] == [
-        (15, 0.166, 2.5 / 15),
-        (15, 0.166, 2.5 / 15),
-    ]
+    assert [(part.count, part.time_offset, part.hit_interval) for part in entry["parts"]] == [(15, 0.166, 2.5 / 15), (15, 0.166, 2.5 / 15)]

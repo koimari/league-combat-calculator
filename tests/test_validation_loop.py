@@ -94,23 +94,11 @@ def test_receipt_round_trip_matched(sqlite_database):
     predicted = _predict(client, payload)
 
     created = client.post(
-        "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": {"tdd": predicted},
-            "source": "manual",
-        },
+        "/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted}, "source": "manual"}
     )
     assert created.status_code == 201
     body = created.get_json()
-    assert set(body) >= {
-        "feedback_id",
-        "matched",
-        "predicted",
-        "observed",
-        "delta",
-    }
+    assert set(body) >= {"feedback_id", "matched", "predicted", "observed", "delta"}
     assert body["matched"] is True
     assert body["predicted"]["tdd"] == predicted
     assert body["observed"]["tdd"] == predicted
@@ -132,10 +120,7 @@ def test_receipt_prediction_matches_calculate_output(sqlite_database):
     client = _client()
     payload = _payload()
     predicted = _predict(client, payload)
-    receipt = client.post(
-        "/api/receipts",
-        json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted}},
-    )
+    receipt = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted}})
     body = receipt.get_json()
     assert body["predicted"]["tdd"] == predicted
     # Per-source prediction includes ability letters and item rows.
@@ -155,9 +140,7 @@ def test_receipt_predicts_the_crit_build_total_calculate_shows(sqlite_database):
     )
     predicted = _predict(client, payload)
     for _ in range(3):
-        receipt = client.post(
-            "/api/receipts", json={"champion": "Caitlyn", "loadout": payload}
-        )
+        receipt = client.post("/api/receipts", json={"champion": "Caitlyn", "loadout": payload})
         assert receipt.status_code == 201, receipt.get_json()
         assert receipt.get_json()["predicted"]["tdd"] == predicted
 
@@ -187,9 +170,7 @@ def _ui_payload():
     )
 
 
-def test_receipt_predicts_the_total_the_ui_displays_for_a_roster_fight(
-    sqlite_database,
-):
+def test_receipt_predicts_the_total_the_ui_displays_for_a_roster_fight(sqlite_database):
     """feedback.js posts the exact payload behind the displayed result, and
     the receipt must predict the number that was on screen: in a roster
     fight app.js headlines the attacker's combat row, not the rotation
@@ -198,21 +179,14 @@ def test_receipt_predicts_the_total_the_ui_displays_for_a_roster_fight(
     client = _client()
     payload = _ui_payload()
     result = client.post("/api/calculate", json=payload).get_json()
-    main = next(
-        row for row in result["combat"]["breakdown"] if row["participant_id"] == "main"
-    )
+    main = next(row for row in result["combat"]["breakdown"] if row["participant_id"] == "main")
     assert main["total_damage"] != result["total_damage"]
 
-    receipt = client.post(
-        "/api/receipts",
-        json={"champion": "Ahri", "loadout": payload, "source": "manual"},
-    )
+    receipt = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "source": "manual"})
     assert receipt.status_code == 201, receipt.get_json()
     body = receipt.get_json()
     assert body["predicted"]["tdd"] == main["total_damage"]
-    assert body["predicted"]["sources"] == {
-        source["name"]: source["total_damage"] for source in main["sources"]
-    }
+    assert body["predicted"]["sources"] == {source["name"]: source["total_damage"] for source in main["sources"]}
     assert body["matched"] is True  # a bare receipt confirms the prediction
 
     row = client.get("/api/validation?champion=Ahri").get_json()["feedback"][0]
@@ -224,9 +198,7 @@ def test_receipt_confirmation_when_observed_omitted(sqlite_database):
     """Omitted observed = positive confirmation receipt (observed := predicted)."""
     client = _client()
     payload = _payload()
-    created = client.post(
-        "/api/receipts", json={"champion": "Ahri", "loadout": payload}
-    )
+    created = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload})
     assert created.status_code == 201
     body = created.get_json()
     assert body["matched"] is True
@@ -238,33 +210,17 @@ def test_receipt_absolute_tolerance_floor(sqlite_database):
     """Small predictions use the absolute 20-damage floor, not a 10% band."""
     client = _client()
     # Level 1, one ability, no items, the shortest window -> a small prediction.
-    payload = _payload(
-        level=1, items=[], boots="", ability_ranks={"Q": 1}, fight_duration=3
-    )
+    payload = _payload(level=1, items=[], boots="", ability_ranks={"Q": 1}, fight_duration=3)
     predicted = _predict(client, payload)
     assert predicted < 200  # sanity: this is the small-damage regime
     tolerance = max(0.10 * predicted, 20.0)
     assert tolerance == 20.0
 
-    within = client.post(
-        "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": {"tdd": predicted + 15.0},
-        },
-    ).get_json()
+    within = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted + 15.0}}).get_json()
     assert within["matched"] is True
     assert within["delta"] == 15.0
 
-    beyond = client.post(
-        "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": {"tdd": predicted + 25.0},
-        },
-    ).get_json()
+    beyond = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted + 25.0}}).get_json()
     assert beyond["matched"] is False
 
 
@@ -277,24 +233,10 @@ def test_receipt_relative_tolerance(sqlite_database):
     tolerance = max(0.10 * predicted, 20.0)
     assert tolerance == pytest.approx(0.10 * predicted)
 
-    inside = client.post(
-        "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": {"tdd": predicted * 1.095},
-        },
-    ).get_json()
+    inside = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted * 1.095}}).get_json()
     assert inside["matched"] is True
 
-    outside = client.post(
-        "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": {"tdd": predicted * 1.11},
-        },
-    ).get_json()
+    outside = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted * 1.11}}).get_json()
     assert outside["matched"] is False
 
 
@@ -303,22 +245,12 @@ def test_receipt_raw_paste_parsing(sqlite_database):
     payload = _payload()
     created = client.post(
         "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": "Q 347.2\nW: 154\nE 176\nR 320\ntotal 997",
-            "source": "combat_log",
-        },
+        json={"champion": "Ahri", "loadout": payload, "observed": "Q 347.2\nW: 154\nE 176\nR 320\ntotal 997", "source": "combat_log"},
     )
     assert created.status_code == 201
     body = created.get_json()
     assert body["observed"]["tdd"] == 997.0
-    assert body["observed"]["sources"] == {
-        "Q": 347.2,
-        "W": 154.0,
-        "E": 176.0,
-        "R": 320.0,
-    }
+    assert body["observed"]["sources"] == {"Q": 347.2, "W": 154.0, "E": 176.0, "R": 320.0}
 
 
 def test_receipt_json_paste(sqlite_database):
@@ -331,9 +263,7 @@ def test_receipt_json_paste(sqlite_database):
         json={
             "champion": "Ahri",
             "loadout": payload,
-            "observed": jsonlib.dumps(
-                {"tdd": 1000.0, "sources": {"Q": 400.0, "W": 600.0}}
-            ),
+            "observed": jsonlib.dumps({"tdd": 1000.0, "sources": {"Q": 400.0, "W": 600.0}}),
             "source": "combat_log",
         },
     )
@@ -349,12 +279,7 @@ def test_receipt_off_by_percent(sqlite_database):
     predicted = _predict(client, payload)
 
     higher = client.post(
-        "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": {"off_by_percent": 10, "direction": "higher"},
-        },
+        "/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"off_by_percent": 10, "direction": "higher"}}
     ).get_json()
     assert higher["observed"]["tdd"] == pytest.approx(predicted * 1.10)
     assert higher["delta"] == pytest.approx(0.10 * predicted)
@@ -362,12 +287,7 @@ def test_receipt_off_by_percent(sqlite_database):
     assert higher["matched"] is True
 
     lower = client.post(
-        "/api/receipts",
-        json={
-            "champion": "Ahri",
-            "loadout": payload,
-            "observed": {"off_by_percent": 30, "direction": "lower"},
-        },
+        "/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"off_by_percent": 30, "direction": "lower"}}
     ).get_json()
     assert lower["observed"]["tdd"] == pytest.approx(predicted * 0.70)
     assert lower["matched"] is False
@@ -376,69 +296,21 @@ def test_receipt_off_by_percent(sqlite_database):
 def test_receipt_validation_errors(sqlite_database):
     client = _client()
     payload = _payload()
+    assert client.post("/api/receipts", json={"champion": "Ahri", "observed": {"tdd": "x"}}).status_code == 400
+    assert client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "source": "spreadsheet"}).status_code == 400
+    assert client.post("/api/receipts", json={"loadout": payload, "observed": {"tdd": 1}}).status_code == 400
+    assert client.post("/api/receipts", json={"champion": "Ahri", "loadout": [], "observed": {"tdd": 1}}).status_code == 400
+    assert client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": -5}}).status_code == 400
+    assert (
+        client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"off_by_percent": 5000}}).status_code == 400
+    )
     assert (
         client.post(
-            "/api/receipts", json={"champion": "Ahri", "observed": {"tdd": "x"}}
+            "/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"off_by_percent": 5, "direction": "sideways"}}
         ).status_code
         == 400
     )
-    assert (
-        client.post(
-            "/api/receipts",
-            json={"champion": "Ahri", "loadout": payload, "source": "spreadsheet"},
-        ).status_code
-        == 400
-    )
-    assert (
-        client.post(
-            "/api/receipts",
-            json={"loadout": payload, "observed": {"tdd": 1}},
-        ).status_code
-        == 400
-    )
-    assert (
-        client.post(
-            "/api/receipts",
-            json={"champion": "Ahri", "loadout": [], "observed": {"tdd": 1}},
-        ).status_code
-        == 400
-    )
-    assert (
-        client.post(
-            "/api/receipts",
-            json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": -5}},
-        ).status_code
-        == 400
-    )
-    assert (
-        client.post(
-            "/api/receipts",
-            json={
-                "champion": "Ahri",
-                "loadout": payload,
-                "observed": {"off_by_percent": 5000},
-            },
-        ).status_code
-        == 400
-    )
-    assert (
-        client.post(
-            "/api/receipts",
-            json={
-                "champion": "Ahri",
-                "loadout": payload,
-                "observed": {"off_by_percent": 5, "direction": "sideways"},
-            },
-        ).status_code
-        == 400
-    )
-    assert (
-        client.post(
-            "/api/receipts",
-            json={"champion": "NotAChampion", "observed": {"tdd": 1}},
-        ).status_code
-        == 404
-    )
+    assert client.post("/api/receipts", json={"champion": "NotAChampion", "observed": {"tdd": 1}}).status_code == 404
 
 
 # ---------------------------------------------------------------------------
@@ -453,31 +325,17 @@ def test_validation_summary_flags_systematic_bias(sqlite_database):
 
     # Five receipts all ~20% high -> bias +20%, n=5 -> flagged.
     for _ in range(5):
-        response = client.post(
-            "/api/receipts",
-            json={
-                "champion": "Ahri",
-                "loadout": payload,
-                "observed": {"tdd": predicted * 1.20},
-            },
-        )
+        response = client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted * 1.20}})
         assert response.status_code == 201
     # A second champion with one accurate receipt stays unflagged.
     client.post(
-        "/api/receipts",
-        json={
-            "champion": "Darius",
-            "loadout": _payload(champion="Darius", items=[], boots=""),
-            "observed": {"tdd": 1.0},
-        },
+        "/api/receipts", json={"champion": "Darius", "loadout": _payload(champion="Darius", items=[], boots=""), "observed": {"tdd": 1.0}}
     )
 
     summary = client.get("/api/validation?champion=Ahri").get_json()
     assert summary["count"] == 5
     assert len(summary["feedback"]) == 5
-    assert all(
-        row["delta"] == pytest.approx(0.20 * predicted) for row in summary["feedback"]
-    )
+    assert all(row["delta"] == pytest.approx(0.20 * predicted) for row in summary["feedback"])
 
     ahri = next(entry for entry in summary["systematic"] if entry["champion"] == "Ahri")
     assert ahri["n"] == 5
@@ -489,9 +347,7 @@ def test_validation_summary_flags_systematic_bias(sqlite_database):
     assert ahri_entry["count"] == 5
     assert ahri_entry["receipts"] == 5
     assert ahri_entry["flagged"] is True
-    darius_entry = next(
-        entry for entry in all_champions if entry["champion"] == "Darius"
-    )
+    darius_entry = next(entry for entry in all_champions if entry["champion"] == "Darius")
     assert darius_entry["count"] == 1
     assert darius_entry["flagged"] is False
 
@@ -502,14 +358,7 @@ def test_validation_under_threshold_not_flagged(sqlite_database):
     predicted = _predict(client, payload)
     # Only 4 receipts at +20%: below the n>=5 gate.
     for _ in range(4):
-        client.post(
-            "/api/receipts",
-            json={
-                "champion": "Ahri",
-                "loadout": payload,
-                "observed": {"tdd": predicted * 1.20},
-            },
-        )
+        client.post("/api/receipts", json={"champion": "Ahri", "loadout": payload, "observed": {"tdd": predicted * 1.20}})
     summary = client.get("/api/validation?champion=Ahri").get_json()
     ahri = next(entry for entry in summary["systematic"] if entry["champion"] == "Ahri")
     assert ahri["n"] == 4
@@ -523,11 +372,7 @@ def test_validation_limit_and_filter(sqlite_database):
     for champion in ("Ahri", "Darius"):
         client.post(
             "/api/receipts",
-            json={
-                "champion": champion,
-                "loadout": _payload(champion=champion, items=[], boots=""),
-                "observed": {"tdd": predicted},
-            },
+            json={"champion": champion, "loadout": _payload(champion=champion, items=[], boots=""), "observed": {"tdd": predicted}},
         )
     listed = client.get("/api/validation?limit=1").get_json()
     assert listed["count"] == 1
@@ -541,14 +386,7 @@ def test_validation_summary_db_direct(sqlite_database):
     """The db-level aggregation counts P6-style rows without deltas too."""
     db.add_feedback(champion="Ahri", expected={}, actual={}, source="manual")
     for _ in range(5):
-        db.add_feedback(
-            champion="Ahri",
-            expected={"tdd": 100.0},
-            actual={"tdd": 120.0},
-            source="manual",
-            matched=False,
-            delta=20.0,
-        )
+        db.add_feedback(champion="Ahri", expected={"tdd": 100.0}, actual={"tdd": 120.0}, source="manual", matched=False, delta=20.0)
     summary = db.validation_summary(champion="Ahri")
     assert len(summary) == 1
     entry = summary[0]

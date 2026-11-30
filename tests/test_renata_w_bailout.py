@@ -24,11 +24,7 @@ import pytest
 
 from src import app as app_module
 from src.calculator import ability_atoms
-from src.calculator.ability_atoms import (
-    AbilityAtomQuery,
-    required_ability_atom,
-    required_ranked_attribute_atom,
-)
+from src.calculator.ability_atoms import AbilityAtomQuery, required_ability_atom, required_ranked_attribute_atom
 from src.calculator.champion_loadout import ChampionLoadout
 from src.calculator.champions import renata_bailout_authority, renata_glasc
 from src.calculator.data_fetcher import get_champion
@@ -66,11 +62,7 @@ def _w_effects(*, ap=100.0):
 
 def _bailout_effect():
     """The applied Bailout buff packet (never one of its denial receipts)."""
-    return next(
-        effect
-        for effect in _w_effects()
-        if BAILOUT in effect["source"] and effect["kind"] == "stat_buff"
-    )
+    return next(effect for effect in _w_effects() if BAILOUT in effect["source"] and effect["kind"] == "stat_buff")
 
 
 def _bailout_denials(combat, component=None):
@@ -78,8 +70,7 @@ def _bailout_denials(combat, component=None):
     return [
         row
         for row in combat.get("item_denial_receipts", [])
-        if BAILOUT in str(row.get("source", ""))
-        and (component is None or row.get("denied_component") == component)
+        if BAILOUT in str(row.get("source", "")) and (component is None or row.get("denied_component") == component)
     ]
 
 
@@ -100,13 +91,7 @@ def _lethal_payload(*, duration=4.0, items=None):
             {
                 "champion": "Caitlyn",
                 "level": 18,
-                "items": [
-                    "Infinity Edge",
-                    "The Collector",
-                    "Bloodthirster",
-                    "Phantom Dancer",
-                    "Kraken Slayer",
-                ],
+                "items": ["Infinity Edge", "The Collector", "Bloodthirster", "Phantom Dancer", "Kraken Slayer"],
                 "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 3},
             }
         ],
@@ -120,19 +105,11 @@ def _combat(payload):
 
 
 def _main_survival(combat):
-    return next(
-        row["survival"]
-        for row in combat["participants"]
-        if row["participant_id"] == "main"
-    )
+    return next(row["survival"] for row in combat["participants"] if row["participant_id"] == "main")
 
 
 def _bailout_public_events(combat):
-    return [
-        event
-        for event in combat.get("support_events", [])
-        if BAILOUT in str(event.get("source", ""))
-    ]
+    return [event for event in combat.get("support_events", []) if BAILOUT in str(event.get("source", ""))]
 
 
 def test_cached_w_source_pins_all_behavior_numbers_and_precedence():
@@ -147,10 +124,7 @@ def test_cached_w_source_pins_all_behavior_numbers_and_precedence():
     assert "10% of their maximum health every 0.264 seconds" in lethal
     assert "setting their current health to 20%" in lethal
     assert "only once per application" in lethal
-    assert (
-        "takes priority over all  resurrection and  zombie state effects"
-        in ability["notes"]
-    )
+    assert "takes priority over all  resurrection and  zombie state effects" in ability["notes"]
 
 
 def test_module_and_api_expose_the_exact_w_source_receipt():
@@ -164,37 +138,16 @@ def test_module_and_api_expose_the_exact_w_source_receipt():
     [
         ("Bonus Attack Speed", 0, 30.0, [10, 15, 20, 25, 30], "733a5a24f38dc26c"),
         ("Bonus Attack Speed", 1, 1.0, [1, 1, 1, 1, 1], "cfeff805cd148975"),
-        (
-            "Maximum Bonus Attack Speed",
-            0,
-            60.0,
-            [20, 30, 40, 50, 60],
-            "7f9f7776c16e680a",
-        ),
+        ("Maximum Bonus Attack Speed", 0, 60.0, [20, 30, 40, 50, 60], "7f9f7776c16e680a"),
         ("Maximum Bonus Attack Speed", 1, 2.0, [2, 2, 2, 2, 2], "2bdd5c756458eec6"),
         ("Bonus Movement Speed", 0, 20.0, [10, 12.5, 15, 17.5, 20], "99ba929b7fe59e56"),
         ("Bonus Movement Speed", 1, 1.0, [1, 1, 1, 1, 1], "a38082eea2c2d5bd"),
-        (
-            "Maximum Bonus Movement Speed",
-            0,
-            40.0,
-            [20, 25, 30, 35, 40],
-            "a401bc4135d356d9",
-        ),
+        ("Maximum Bonus Movement Speed", 0, 40.0, [20, 25, 30, 35, 40], "a401bc4135d356d9"),
         ("Maximum Bonus Movement Speed", 1, 2.0, [2, 2, 2, 2, 2], "941ed3f7d59fe1b9"),
     ],
 )
-def test_ranked_w_atoms_have_exact_values_and_receipts(
-    attribute, modifier, rank_value, values, atom_hash
-):
-    value, atom = required_ranked_attribute_atom(
-        ATOM_CHAMPION,
-        get_champion(CHAMPION),
-        "W",
-        attribute,
-        5,
-        modifier_index=modifier,
-    )
+def test_ranked_w_atoms_have_exact_values_and_receipts(attribute, modifier, rank_value, values, atom_hash):
+    value, atom = required_ranked_attribute_atom(ATOM_CHAMPION, get_champion(CHAMPION), "W", attribute, 5, modifier_index=modifier)
     assert value == pytest.approx(rank_value)
     assert atom["values"] == values
     assert atom["evidence"] == [f"{attribute}@effects[0]"]
@@ -206,11 +159,7 @@ def test_w_duration_atom_has_exact_source_and_hash():
         ATOM_CHAMPION,
         get_champion(CHAMPION),
         "W",
-        query=AbilityAtomQuery(
-            source="Renata.W[0].effects[0].description",
-            behavior="timing",
-            evidence_prefix="active duration@",
-        ),
+        query=AbilityAtomQuery(source="Renata.W[0].effects[0].description", behavior="timing", evidence_prefix="active duration@"),
     )
     assert atom["values"] == [5.0]
     assert atom["units"] == ["s"]
@@ -257,10 +206,7 @@ def test_game_binary_pins_the_conflicting_four_ticks_per_second():
     if not path.exists():
         pytest.skip("local Renata game-file evidence is unavailable")
     raw = path.read_bytes()
-    assert (
-        hashlib.sha256(raw).hexdigest()
-        == renata_bailout_authority.BAILOUT_AUTHORITY["gamefile_sha256"]
-    )
+    assert hashlib.sha256(raw).hexdigest() == renata_bailout_authority.BAILOUT_AUTHORITY["gamefile_sha256"]
     payload = json.loads(raw.decode("utf-8"))
     spell = payload["Characters/Renata/Spells/RenataWAbility/RenataW"]["mSpell"]
     values = {entry["name"]: entry["values"] for entry in spell["DataValues"]}
@@ -273,10 +219,7 @@ def test_game_binary_pins_the_conflicting_four_ticks_per_second():
     # sides of the withheld cadence are asserted here so the denial can never
     # outlive the disagreement that justifies it.
     binary_burn_seconds = values["TicksBeforeDeath"][0] / values["TicksPerSecond"][0]
-    wiki_burn_seconds = (
-        values["TicksBeforeDeath"][0]
-        * renata_bailout_authority.BAILOUT_AUTHORITY["wiki_burn_interval_seconds"]
-    )
+    wiki_burn_seconds = values["TicksBeforeDeath"][0] * renata_bailout_authority.BAILOUT_AUTHORITY["wiki_burn_interval_seconds"]
     assert binary_burn_seconds == pytest.approx(2.5)
     assert wiki_burn_seconds == pytest.approx(2.64)
     assert binary_burn_seconds != pytest.approx(wiki_burn_seconds)
@@ -312,26 +255,18 @@ def test_game_binary_corroborates_every_published_active_half_number():
     initial_ms = values["BonusMoveSpeed"][5] + ap_percent
     maximum = values["MaxStatMultiplier"][5]
     assert effect["bonus_attack_speed_percent"] == pytest.approx(initial_as)
-    assert effect["maximum_bonus_attack_speed_percent"] == pytest.approx(
-        initial_as * maximum
-    )
+    assert effect["maximum_bonus_attack_speed_percent"] == pytest.approx(initial_as * maximum)
     assert effect["bonus_move_speed_percent"] == pytest.approx(initial_ms)
-    assert effect["maximum_bonus_move_speed_percent"] == pytest.approx(
-        initial_ms * maximum
-    )
+    assert effect["maximum_bonus_move_speed_percent"] == pytest.approx(initial_ms * maximum)
     assert effect["duration"] == pytest.approx(values["Duration"][5])
     assert effect["takedown_window"] == pytest.approx(values["TagDuration"][5])
-    assert effect["takedown_health_ratio"] == pytest.approx(
-        values["TriumphPercent"][5] / 100.0
-    )
+    assert effect["takedown_health_ratio"] == pytest.approx(values["TriumphPercent"][5] / 100.0)
 
 
 @pytest.mark.parametrize("case", ["missing", "empty", "malformed"])
 def test_w_atom_access_fails_closed_for_missing_or_malformed_values(monkeypatch, case):
     query = AbilityAtomQuery(
-        source="Renata.W[0].effects[0].leveling[0].modifiers[0]",
-        behavior="ability",
-        evidence_prefix="Bonus Attack Speed@",
+        source="Renata.W[0].effects[0].leveling[0].modifiers[0]", behavior="ability", evidence_prefix="Bonus Attack Speed@"
     )
     if case == "missing":
         rows = {"W": ()}
@@ -366,10 +301,7 @@ def test_existing_renata_e_ally_support_packet_remains_intact():
     assert shield["target_scope"] == "all_teammates"
 
 
-@pytest.mark.parametrize(
-    "selections",
-    [[], {"buff:W:0": "0"}, {"buff:W:0": 5}],
-)
+@pytest.mark.parametrize("selections", [[], {"buff:W:0": "0"}, {"buff:W:0": 5}])
 def test_api_rejects_malformed_support_target_selections(selections):
     payload = _lethal_payload()
     payload["support_target_selections"] = selections
@@ -447,21 +379,11 @@ def test_no_burn_damage_is_published_while_the_cadence_conflict_stands():
     assert "true damage burn" in lethal
     assert "self-damage taken is considered  raw damage" in ability["notes"]
     authority = renata_bailout_authority.BAILOUT_AUTHORITY
-    assert authority["wiki_burn_interval_seconds"] != pytest.approx(
-        1.0 / authority["gamefile_ticks_per_second"]
-    )
-    assert (
-        authority["wiki_description_damage_class"]
-        != authority["wiki_notes_damage_class"]
-    )
+    assert authority["wiki_burn_interval_seconds"] != pytest.approx(1.0 / authority["gamefile_ticks_per_second"])
+    assert authority["wiki_description_damage_class"] != authority["wiki_notes_damage_class"]
 
     combat = _combat(_lethal_payload())
-    ticks = [
-        event
-        for event in combat["events"]
-        if BAILOUT in str(event.get("source", ""))
-        and float(event.get("damage", 0.0)) > 0.0
-    ]
+    ticks = [event for event in combat["events"] if BAILOUT in str(event.get("source", "")) and float(event.get("damage", 0.0)) > 0.0]
     assert ticks == []
     denials = _bailout_denials(combat, "maximum_health_burn")
     assert len(denials) == 1
@@ -489,13 +411,9 @@ def test_one_application_receipts_exactly_one_denial_set_per_cast():
     combat = _combat(_lethal_payload())
     denials = _bailout_denials(combat)
     components = [row["denied_component"] for row in denials]
-    assert sorted(components) == sorted(
-        renata_bailout_authority.BAILOUT_AUTHORITY["denied_survival_components"]
-    )
+    assert sorted(components) == sorted(renata_bailout_authority.BAILOUT_AUTHORITY["denied_survival_components"])
     assert len(components) == len(set(components))
-    assert effect["denied_survival_components"] == list(
-        renata_bailout_authority.BAILOUT_AUTHORITY["denied_survival_components"]
-    )
+    assert effect["denied_survival_components"] == list(renata_bailout_authority.BAILOUT_AUTHORITY["denied_survival_components"])
 
 
 def test_resurrection_precedence_over_guardian_angel_is_named_not_assumed():
@@ -514,14 +432,8 @@ def test_resurrection_precedence_over_guardian_angel_is_named_not_assumed():
     it never credits Bailout with a revive it cannot price.
     """
     effect = _bailout_effect()
-    assert (
-        effect["resurrection_precedence"]
-        == "over_all_resurrection_and_zombie_state_effects"
-    )
-    assert (
-        "takes priority over all  resurrection and  zombie state effects"
-        in _w_ability()["notes"]
-    )
+    assert effect["resurrection_precedence"] == "over_all_resurrection_and_zombie_state_effects"
+    assert "takes priority over all  resurrection and  zombie state effects" in _w_ability()["notes"]
 
     # 6s window: Guardian Angel's Rebirth resolves at 4.0s, so this is the
     # exact fight where an unreceipted model would publish its revive.
@@ -548,13 +460,7 @@ def test_zombie_state_precedence_is_named_for_a_supported_ally_target():
     payload["champion"] = "Sion"
     payload["ability_ranks"] = {"Q": 0, "W": 0, "E": 0, "R": 0}
     payload["allies"] = [
-        {
-            "champion": CHAMPION,
-            "level": 1,
-            "items": [],
-            "ally_effects_enabled": True,
-            "ability_ranks": {"Q": 0, "W": 1, "E": 0, "R": 0},
-        }
+        {"champion": CHAMPION, "level": 1, "items": [], "ally_effects_enabled": True, "ability_ranks": {"Q": 0, "W": 1, "E": 0, "R": 0}}
     ]
     combat = _combat(payload)
     assert any(event["target"] == "main" for event in _bailout_public_events(combat))
@@ -566,10 +472,7 @@ def test_zombie_state_precedence_is_named_for_a_supported_ally_target():
 
 
 def test_roster_loadout_accepts_a_bounded_target_current_health_input():
-    loadout = ChampionLoadout.from_request(
-        {"champion": "Caitlyn", "level": 1, "current_health": 100.0},
-        field="enemies[0]",
-    )
+    loadout = ChampionLoadout.from_request({"champion": "Caitlyn", "level": 1, "current_health": 100.0}, field="enemies[0]")
     assert loadout.current_health == pytest.approx(100.0)
 
 
@@ -608,12 +511,7 @@ def test_roster_target_current_health_above_maximum_fails_closed():
 
 
 def _current_health_probe(current_health=None):
-    enemy = {
-        "champion": "Caitlyn",
-        "level": 18,
-        "items": [],
-        "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-    }
+    enemy = {"champion": "Caitlyn", "level": 18, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}
     if current_health is not None:
         enemy["current_health"] = current_health
     return {
@@ -641,11 +539,7 @@ def test_roster_target_current_health_starts_the_fight_below_full_health():
     wounded = _combat(_current_health_probe(100.0))
 
     def enemy_row(combat):
-        return next(
-            row["survival"]
-            for row in combat["participants"]
-            if row["participant_id"] != "main"
-        )
+        return next(row["survival"] for row in combat["participants"] if row["participant_id"] != "main")
 
     full_enemy = enemy_row(full)
     wounded_enemy = enemy_row(wounded)
@@ -688,29 +582,13 @@ def test_w_score_path_matches_receipt_path_on_bailout_survival_fields():
         items=("Infinity Edge", "The Collector", "Bloodthirster"),
         ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
     ).resolve()
-    kwargs = {
-        "main_stats": stats,
-        "main_defenses": resolve_starting_defenses(CHAMPION, 1, stats, []),
-        "enemies": [enemy],
-        "allies": [],
-    }
-    receipt = build_participant_timeline(
-        champion, 1, [], params, include_receipt=True, **kwargs
-    )
-    score = build_participant_timeline(
-        champion, 1, [], params, include_receipt=False, **kwargs
-    )
+    kwargs = {"main_stats": stats, "main_defenses": resolve_starting_defenses(CHAMPION, 1, stats, []), "enemies": [enemy], "allies": []}
+    receipt = build_participant_timeline(champion, 1, [], params, include_receipt=True, **kwargs)
+    score = build_participant_timeline(champion, 1, [], params, include_receipt=False, **kwargs)
     receipt_survival = _main_survival(receipt)
     score_survival = _main_survival(score)
     assert BAILOUT not in receipt_survival["revive_source"]
-    for key in (
-        "revived",
-        "revive_health_restored",
-        "revive_source",
-        "first_death_time",
-        "death_time",
-        "terminal_phase",
-    ):
+    for key in ("revived", "revive_health_restored", "revive_source", "first_death_time", "death_time", "terminal_phase"):
         assert score_survival[key] == receipt_survival[key]
     # The denial rides the receipt section only: the score path publishes no
     # receipt sections at all, and neither path may apply a Bailout packet
@@ -719,7 +597,4 @@ def test_w_score_path_matches_receipt_path_on_bailout_survival_fields():
         renata_bailout_authority.BAILOUT_AUTHORITY["denied_survival_components"]
     )
     assert "item_denial_receipts" not in score
-    assert not any(
-        BAILOUT in str(event.get("source", ""))
-        for event in receipt.get("healing_events", [])
-    )
+    assert not any(BAILOUT in str(event.get("source", "")) for event in receipt.get("healing_events", []))

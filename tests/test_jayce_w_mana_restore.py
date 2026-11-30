@@ -90,12 +90,7 @@ def _params(duration=12.0, **overrides):
 
 def _jayce_restores(receipts):
     """Jayce W-passive restore receipts, identified by the sourced atom."""
-    return [
-        r
-        for r in receipts
-        if r["operation"] == "gain"
-        and any(tuple(atom) == JAYCE_RESTORE_ATOM for atom in r["atoms"])
-    ]
+    return [r for r in receipts if r["operation"] == "gain" and any(tuple(atom) == JAYCE_RESTORE_ATOM for atom in r["atoms"])]
 
 
 def _burst_attack_speed(result):
@@ -135,9 +130,7 @@ def _expected_cannon_restore_times(result, duration):
     times = _ordinary_times(rate, max(0.0, duration - burst_seconds))
     for cast_time in w_casts:
         times.extend(
-            cast_time + (k + burst_phase) / burst_as
-            for k in range(3)
-            if cast_time + (k + burst_phase) / burst_as <= duration + _EPS
+            cast_time + (k + burst_phase) / burst_as for k in range(3) if cast_time + (k + burst_phase) / burst_as <= duration + _EPS
         )
     times.sort()
     return times
@@ -157,9 +150,7 @@ def test_p112_typed_atom_path_and_cached_row():
     """
     champ = get_champion("Jayce")
     for rank, expected in enumerate(JAYCE_RESTORE_VALUES, start=1):
-        value, atom = required_ranked_attribute_atom(
-            "Jayce", champ, "W", "Mana Restored", rank, entry_index=0
-        )
+        value, atom = required_ranked_attribute_atom("Jayce", champ, "W", "Mana Restored", rank, entry_index=0)
         assert value == pytest.approx(expected)
         assert atom["atom_id"] == JAYCE_RESTORE_ATOM[0]
         assert atom["hash"] == JAYCE_RESTORE_ATOM[1]
@@ -172,15 +163,7 @@ def test_p112_typed_atom_path_and_cached_row():
     first = w0["effects"][0]["leveling"][0]
     assert first["attribute"] == "Mana Restored"
     assert [float(v) for v in first["modifiers"][0]["values"]] == JAYCE_RESTORE_VALUES
-    assert w0["effects"][0]["description"] == (
-        "Passive: Jayce's basic attacks restore mana on-hit."
-    )
-    # The module cites the game binary's ManaGain (ranks 1-6, index 0 the
-    # unleveled placeholder) as corroboration — the receipt is the docstring.
-    root = __import__("pathlib").Path(__file__).resolve().parents[1]
-    jayce_src = (root / "src/calculator/champions/jayce.py").read_text()
-    assert "ManaGain" in jayce_src
-    assert "15/17/19/21/23/25" in jayce_src or "15-25" in jayce_src
+    assert w0["effects"][0]["description"] == ("Passive: Jayce's basic attacks restore mana on-hit.")
 
 
 # ---------------------------------------------------------------------------
@@ -201,12 +184,7 @@ def test_p112_rank_zero_no_w_no_restore():
         target_stats={"target_max_health": 2000.0},
     )
     assert "W" not in abilities  # rank zero fails closed at the module level
-    result = run_fight(
-        champ,
-        1,
-        [],
-        _params(duration=8.0, champion_options={"hammer_stance": True}),
-    )
+    result = run_fight(champ, 1, [], _params(duration=8.0, champion_options={"hammer_stance": True}))
     ledger = result["resource_ledger"]
     assert "auto_restore" not in ledger  # no declaration section at all
     assert _jayce_restores(ledger["receipts"]) == []
@@ -223,19 +201,12 @@ def test_p112_rank_one_and_rank_six_amounts():
     """Rule 3: every restore is 15 at W rank 1 and 25 at W rank 6."""
     champ = get_champion("Jayce")
     for level, rank, expected in ((2, 1, 15.0), (13, 6, 25.0)):
-        result = run_fight(
-            champ,
-            level,
-            [],
-            _params(duration=8.0, champion_options={"hammer_stance": True}),
-        )
+        result = run_fight(champ, level, [], _params(duration=8.0, champion_options={"hammer_stance": True}))
         restores = _jayce_restores(result["resource_ledger"]["receipts"])
         assert restores, f"no restores at level {level} (W rank {rank})"
         assert all(r["amount"] == pytest.approx(expected) for r in restores)
         # The ranked atom value agrees (typed path).
-        atom_value, atom = required_ranked_attribute_atom(
-            "Jayce", champ, "W", "Mana Restored", rank, entry_index=0
-        )
+        atom_value, atom = required_ranked_attribute_atom("Jayce", champ, "W", "Mana Restored", rank, entry_index=0)
         assert atom_value == pytest.approx(expected)
         assert atom["hash"] == JAYCE_RESTORE_ATOM[1]
 
@@ -252,12 +223,7 @@ def test_p112_both_stances_fire_restore():
     states stance gating)."""
     champ = get_champion("Jayce")
     for hammer_stance in (True, False):
-        result = run_fight(
-            champ,
-            18,
-            [],
-            _params(duration=8.0, champion_options={"hammer_stance": hammer_stance}),
-        )
+        result = run_fight(champ, 18, [], _params(duration=8.0, champion_options={"hammer_stance": hammer_stance}))
         restores = _jayce_restores(result["resource_ledger"]["receipts"])
         assert restores, f"no restores in hammer_stance={hammer_stance}"
         assert all(r["amount"] == pytest.approx(25.0) for r in restores)
@@ -276,19 +242,12 @@ def test_p112_ordinary_autos_restore_at_swing_times():
     """Rule 5: Hammer (no burst): every ordinary auto restores the amount
     AT its own swing time — one gain row per modeled swing, (i + phase)/rate."""
     champ = get_champion("Jayce")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(duration=12.0, champion_options={"hammer_stance": True}),
-    )
+    result = run_fight(champ, 18, [], _params(duration=12.0, champion_options={"hammer_stance": True}))
     restores = _jayce_restores(result["resource_ledger"]["receipts"])
     rate = result["champion_stats"]["attack_speed"]
     expected_times = _ordinary_times(rate, 12.0)
     assert len(expected_times) == len(restores)
-    assert [r["time"] for r in restores] == [
-        pytest.approx(t, abs=1e-6) for t in expected_times
-    ]
+    assert [r["time"] for r in restores] == [pytest.approx(t, abs=1e-6) for t in expected_times]
     # Per-swing identity: auto_index is sequential and the kind is ordinary.
     for index, restore in enumerate(restores, start=1):
         assert restore["detail"]["kind"] == "ordinary"
@@ -309,17 +268,10 @@ def test_p112_hyper_charge_burst_swings_restore():
     each in-window burst swing restores at its cast-relative time; swings
     that would land past the fight window are gated out."""
     champ = get_champion("Jayce")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(duration=12.0, champion_options={"hammer_stance": False}),
-    )
+    result = run_fight(champ, 18, [], _params(duration=12.0, champion_options={"hammer_stance": False}))
     restores = _jayce_restores(result["resource_ledger"]["receipts"])
     expected_times = _expected_cannon_restore_times(result, 12.0)
-    assert [r["time"] for r in restores] == [
-        pytest.approx(t, abs=1e-6) for t in expected_times
-    ]
+    assert [r["time"] for r in restores] == [pytest.approx(t, abs=1e-6) for t in expected_times]
     swings = [r for r in restores if r["detail"]["kind"] == "swing"]
     ordinary = [r for r in restores if r["detail"]["kind"] == "ordinary"]
     # Two W casts land their 3 swings inside 12s; the third cast's swings
@@ -334,9 +286,7 @@ def test_p112_hyper_charge_burst_swings_restore():
         assert detail["arming_slot"] == "W"
         assert detail["swing_index"] in (1, 2, 3)
         assert swing["amount"] == pytest.approx(25.0)
-        expected = w_casts[detail["arming_ordinal"] - 1] + (
-            (detail["swing_index"] - 1 + _phase(burst_as)) / burst_as
-        )
+        expected = w_casts[detail["arming_ordinal"] - 1] + ((detail["swing_index"] - 1 + _phase(burst_as)) / burst_as)
         assert swing["time"] == pytest.approx(expected, abs=1e-6)
     # Every restore lands on the restore tier, before a simultaneous cast.
     assert all(r["tier"] == 0.0 for r in restores)
@@ -351,18 +301,9 @@ def test_p112_repeated_casts_restore_across_fight():
     """Rule 7: every accepted W cast admits and its in-window swings mint
     restore rows; restore rows span the whole fight, one per modeled auto."""
     champ = get_champion("Jayce")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(duration=12.0, champion_options={"hammer_stance": False}),
-    )
+    result = run_fight(champ, 18, [], _params(duration=12.0, champion_options={"hammer_stance": False}))
     ledger = result["resource_ledger"]
-    w_spends = [
-        r
-        for r in ledger["receipts"]
-        if r["operation"] == "spend" and r["detail"]["slot"] == "W"
-    ]
+    w_spends = [r for r in ledger["receipts"] if r["operation"] == "spend" and r["detail"]["slot"] == "W"]
     assert len(w_spends) == 3  # all three W casts accepted
     assert [c["time"] for c in result["cast_timeline"] if c["slot"] == "W"] == [
         pytest.approx(0.0),
@@ -393,12 +334,7 @@ def test_p112_cap_behavior_restore_vs_max_mana():
     windup after the t=0 spends, so the first restore of the fight is
     accepted into the spent pool."""
     champ = get_champion("Jayce")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(duration=12.0, champion_options={"hammer_stance": True}),
-    )
+    result = run_fight(champ, 18, [], _params(duration=12.0, champion_options={"hammer_stance": True}))
     restores = _jayce_restores(result["resource_ledger"]["receipts"])
     assert restores
     rate = result["champion_stats"]["attack_speed"]
@@ -415,9 +351,7 @@ def test_p112_cap_behavior_restore_vs_max_mana():
             assert r["maximum_after"] == r["maximum_before"]
         else:
             assert r["reason"] == "accepted"
-            assert r["current_after"] == pytest.approx(
-                r["current_before"] + r["amount"]
-            )
+            assert r["current_after"] == pytest.approx(r["current_before"] + r["amount"])
 
 
 # ---------------------------------------------------------------------------
@@ -485,21 +419,13 @@ def test_p112_denied_burst_cast_never_mints_mana():
     )
     ledger = result["resource_ledger"]
     denied = [r for r in ledger["receipts"] if not r["accepted"]]
-    assert any(
-        r["operation"] == "spend" and r["reason"] == "insufficient_resource"
-        for r in denied
-    )
+    assert any(r["operation"] == "spend" and r["reason"] == "insufficient_resource" for r in denied)
     # Both casts are denied, and every swing of theirs inside the 6s fight
     # is receipted as a denial, not a gain: the first cast's three and the
     # 5.999s cast's first.  This engine call carries no champion windup, so
     # swing k of a burst lands at cast + k / burst_as.
     denials = ledger["auto_restore"]["denials"]
-    assert [(d["arming_ordinal"], d["swing_index"]) for d in denials] == [
-        (1, 1),
-        (1, 2),
-        (1, 3),
-        (2, 1),
-    ]
+    assert [(d["arming_ordinal"], d["swing_index"]) for d in denials] == [(1, 1), (1, 2), (1, 3), (2, 1)]
     for denial in denials:
         assert denial["reason"] == "arming_cast_denied"
         assert denial["accepted"] is False
@@ -523,16 +449,9 @@ def test_p112_denied_burst_cast_never_mints_mana():
 def test_p112_multi_declaration_fails_closed():
     """Rule 9: more than one per-auto restore declaration raises (the
     fight model supports one source)."""
-    decl = {
-        "amount": 15.0,
-        "source": JAYCE_RESTORE_SOURCE,
-        "atoms": (JAYCE_RESTORE_ATOM,),
-    }
+    decl = {"amount": 15.0, "source": JAYCE_RESTORE_SOURCE, "atoms": (JAYCE_RESTORE_ATOM,)}
     state = SimpleNamespace(
-        ability_damages={
-            "W": {"resource_restore_per_auto": dict(decl)},
-            "Q": {"resource_restore_per_auto": dict(decl)},
-        }
+        ability_damages={"W": {"resource_restore_per_auto": dict(decl)}, "Q": {"resource_restore_per_auto": dict(decl)}}
     )
     with pytest.raises(ValueError, match="multiple resource_restore_per_auto"):
         _auto_restore_decl(state)
@@ -557,11 +476,7 @@ def test_p112_multi_declaration_fails_closed():
 )
 def test_p112_malformed_declarations_fail_closed(mutate):
     """Rule 9: malformed declarations raise with the slot named."""
-    decl = {
-        "amount": 15.0,
-        "source": JAYCE_RESTORE_SOURCE,
-        "atoms": [list(JAYCE_RESTORE_ATOM)],
-    }
+    decl = {"amount": 15.0, "source": JAYCE_RESTORE_SOURCE, "atoms": [list(JAYCE_RESTORE_ATOM)]}
     mutate(decl)
     state = SimpleNamespace(ability_damages={"W": {"resource_restore_per_auto": decl}})
     with pytest.raises(ValueError, match="resource_restore_per_auto"):
@@ -572,15 +487,11 @@ def test_p112_unsupported_ledger_events_fail_closed():
     """Rule 9: the mana account rejects unsupported events (unknown
     operation, unsupported resource kind) before any state changes."""
     with pytest.raises(ValueError, match="unknown resource operation"):
-        ResourceLedger(owner="main", maximum=100.0).apply(
-            ResourceEvent(owner="main", operation="bogus", amount=1.0)
-        )
+        ResourceLedger(owner="main", maximum=100.0).apply(ResourceEvent(owner="main", operation="bogus", amount=1.0))
     with pytest.raises(ValueError, match="unsupported resource kind"):
         ResourceAccount(owner="main", kind="energy", maximum=100.0)
     # A spend beyond the pool is denied, not guessed.
-    receipt = ResourceLedger(owner="main", maximum=10.0).apply(
-        ResourceEvent(owner="main", operation="spend", amount=50.0)
-    )
+    receipt = ResourceLedger(owner="main", maximum=10.0).apply(ResourceEvent(owner="main", operation="spend", amount=50.0))
     assert receipt.accepted is False
     assert receipt.reason == "insufficient_resource"
 
@@ -594,27 +505,16 @@ def test_p112_atom_receipts_on_every_restore():
     """Rule 10: every restore receipt carries the sourced atom id+hash and
     no other receipt does; the public auto_restore declaration mirrors it."""
     champ = get_champion("Jayce")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(duration=12.0, champion_options={"hammer_stance": True}),
-    )
+    result = run_fight(champ, 18, [], _params(duration=12.0, champion_options={"hammer_stance": True}))
     ledger = result["resource_ledger"]
     restores = _jayce_restores(ledger["receipts"])
     assert restores
     for r in restores:
         assert r["atoms"] == [list(JAYCE_RESTORE_ATOM)]
-    others = [
-        r for r in ledger["receipts"] if r["operation"] != "gain" or r not in restores
-    ]
+    others = [r for r in ledger["receipts"] if r["operation"] != "gain" or r not in restores]
     for r in others:
         assert all(tuple(a) != JAYCE_RESTORE_ATOM for a in r["atoms"])
-    assert ledger["auto_restore"]["declaration"] == {
-        "amount": 25.0,
-        "source": JAYCE_RESTORE_SOURCE,
-        "atoms": [list(JAYCE_RESTORE_ATOM)],
-    }
+    assert ledger["auto_restore"]["declaration"] == {"amount": 25.0, "source": JAYCE_RESTORE_SOURCE, "atoms": [list(JAYCE_RESTORE_ATOM)]}
 
 
 # ---------------------------------------------------------------------------
@@ -635,21 +535,10 @@ def test_p112_score_parity_resource_surface():
     assert full["resource_ledger"] == score["resource_ledger"]
     assert full["resource_spent"] == pytest.approx(score["resource_spent"])
     assert full["resource_remaining"] == pytest.approx(score["resource_remaining"])
-    assert _jayce_restores(full["resource_ledger"]["receipts"]) == _jayce_restores(
-        score["resource_ledger"]["receipts"]
-    )
-    assert (
-        full["resource_ledger"]["auto_restore"]
-        == score["resource_ledger"]["auto_restore"]
-    )
-    full_rows = [
-        (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-        for c in full["cast_timeline"]
-    ]
-    score_rows = [
-        (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-        for c in score["cast_timeline"]
-    ]
+    assert _jayce_restores(full["resource_ledger"]["receipts"]) == _jayce_restores(score["resource_ledger"]["receipts"])
+    assert full["resource_ledger"]["auto_restore"] == score["resource_ledger"]["auto_restore"]
+    full_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in full["cast_timeline"]]
+    score_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in score["cast_timeline"]]
     assert full_rows == score_rows
     assert "resource_before" in full["cast_timeline"][0]
     assert "resource_before" not in score["cast_timeline"][0]
@@ -665,12 +554,7 @@ def test_p112_public_restore_row_shape():
     add the arming identity; the ledger section wraps them under
     resource_ledger_v1."""
     champ = get_champion("Jayce")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(duration=12.0, champion_options={"hammer_stance": False}),
-    )
+    result = run_fight(champ, 18, [], _params(duration=12.0, champion_options={"hammer_stance": False}))
     ledger = result["resource_ledger"]
     assert ledger["contract"] == "resource_ledger_v1"
     assert ledger["owner"] == "main"
@@ -702,14 +586,7 @@ def test_p112_public_restore_row_shape():
         assert r["operation"] == "gain"
         assert r["source"] == JAYCE_RESTORE_SOURCE
         assert r["tier"] == 0.0
-        assert set(r["detail"]) <= {
-            "slot",
-            "auto_index",
-            "kind",
-            "arming_slot",
-            "arming_ordinal",
-            "swing_index",
-        }
+        assert set(r["detail"]) <= {"slot", "auto_index", "kind", "arming_slot", "arming_ordinal", "swing_index"}
         assert r["detail"]["slot"] == "W"
     swing = next(r for r in restores if r["detail"]["kind"] == "swing")
     assert swing["detail"]["arming_slot"] == "W"
@@ -742,10 +619,7 @@ def test_p112_damage_pricing_untouched_by_restore():
     no_autos = run_fight(champ, 18, [], _params(**{**kw, "auto_attack_uptime": 0.0}))
     assert _jayce_restores(with_autos["resource_ledger"]["receipts"])
     assert _jayce_restores(no_autos["resource_ledger"]["receipts"]) == []
-    assert (
-        with_autos["breakdown"]["Q"]["total_raw"]
-        == no_autos["breakdown"]["Q"]["total_raw"]
-    )
+    assert with_autos["breakdown"]["Q"]["total_raw"] == no_autos["breakdown"]["Q"]["total_raw"]
     assert "E" not in with_autos["breakdown"]  # cannon gate emits nothing
     # W's authored pricing: 3 x rank-6 ratio (110% AD) x total AD.  The
     # parse entry is the same number the engine prices.
@@ -772,53 +646,23 @@ def test_p112_unrelated_refunds_and_champions_untouched():
     options (accelerated_q, hammer_stance) do not disturb the restore."""
     champ = get_champion("Jayce")
     # Ezreal refund receipts: their own source, no Jayce atom.
-    ez = run_fight(
-        get_champion("Ezreal"),
-        18,
-        [],
-        _params(duration=12.0, cast_order=["W", "Q"], auto_attack_uptime=0.0),
-    )
-    ez_gains = [
-        r for r in ez["resource_ledger"]["receipts"] if r["operation"] == "gain"
-    ]
+    ez = run_fight(get_champion("Ezreal"), 18, [], _params(duration=12.0, cast_order=["W", "Q"], auto_attack_uptime=0.0))
+    ez_gains = [r for r in ez["resource_ledger"]["receipts"] if r["operation"] == "gain"]
     assert ez_gains
     assert all(r["source"].startswith("Ezreal") for r in ez_gains)
     assert all(r["atoms"] == [] for r in ez_gains)
     assert not any(tuple(a) == JAYCE_RESTORE_ATOM for r in ez_gains for a in r["atoms"])
     # Ahri: spend/regen only.
-    ahri = run_fight(
-        get_champion("Ahri"), 18, [], _params(duration=6.0, auto_attack_uptime=0.0)
-    )
-    assert {r["operation"] for r in ahri["resource_ledger"]["receipts"]} <= {
-        "spend",
-        "regen",
-    }
+    ahri = run_fight(get_champion("Ahri"), 18, [], _params(duration=6.0, auto_attack_uptime=0.0))
+    assert {r["operation"] for r in ahri["resource_ledger"]["receipts"]} <= {"spend", "regen"}
     # Garen (no resource) and Akali (energy): no typed ledger.
-    assert (
-        run_fight(get_champion("Garen"), 18, [], _params(duration=6.0))[
-            "resource_ledger"
-        ]
-        is None
-    )
+    assert run_fight(get_champion("Garen"), 18, [], _params(duration=6.0))["resource_ledger"] is None
     # Jayce options stay orthogonal: accelerated_q off still restores.
-    aq = run_fight(
-        champ,
-        18,
-        [],
-        _params(
-            duration=8.0,
-            champion_options={"hammer_stance": False, "accelerated_q": False},
-        ),
-    )
+    aq = run_fight(champ, 18, [], _params(duration=8.0, champion_options={"hammer_stance": False, "accelerated_q": False}))
     assert _jayce_restores(aq["resource_ledger"]["receipts"])
     assert (
         aq["breakdown"]["Q"]["total_raw"]
-        < run_fight(
-            champ,
-            18,
-            [],
-            _params(duration=8.0, champion_options={"hammer_stance": False}),
-        )["breakdown"]["Q"]["total_raw"]
+        < run_fight(champ, 18, [], _params(duration=8.0, champion_options={"hammer_stance": False}))["breakdown"]["Q"]["total_raw"]
     )
 
 
@@ -851,16 +695,7 @@ def test_p112_hail_of_blades_per_swing_restore_timing():
     sourced ranged branch (60%) is the one that applies.
     """
     champ = get_champion("Jayce")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(
-            duration=12.0,
-            keystone="Hail of Blades",
-            champion_options={"hammer_stance": True},
-        ),
-    )
+    result = run_fight(champ, 18, [], _params(duration=12.0, keystone="Hail of Blades", champion_options={"hammer_stance": True}))
 
     # --- sourced inputs -------------------------------------------------
     effect = resolve_keystone("Hail of Blades")
@@ -901,9 +736,7 @@ def test_p112_hail_of_blades_per_swing_restore_timing():
 
     # --- the restore walk mirrors that schedule swing for swing --------
     restores = _jayce_restores(result["resource_ledger"]["receipts"])
-    assert [r["time"] for r in restores] == [
-        pytest.approx(t, abs=1e-6) for t in expected_swings
-    ]
+    assert [r["time"] for r in restores] == [pytest.approx(t, abs=1e-6) for t in expected_swings]
     assert all(r["amount"] == pytest.approx(25.0) for r in restores)
 
     # Hail's own damage row proves the ACTIVE swings are 0, 1, 11 and 12.

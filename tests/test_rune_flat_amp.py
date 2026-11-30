@@ -25,12 +25,7 @@ from src.calculator.ability_spec import DamagePart
 from src.calculator.calculate import calculate_payload
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
-from src.calculator.item_behavior import (
-    AmpChainSlot,
-    Comparison,
-    Probe,
-    chain_rank,
-)
+from src.calculator.item_behavior import AmpChainSlot, Comparison, Probe, chain_rank
 from src.calculator.item_behavior_catalog import behavior_rules
 from src.calculator.rune_paths import precision, sorcery
 from src.calculator.value_ref import ValueSource
@@ -59,16 +54,10 @@ class TestCutDownNeedsNoNewKind:
         (rule,) = behavior_rules("Coup de Grace")
         assert rule.payload.activation.cmp is Comparison.LT
         assert resolve_ref(rule.payload.activation.threshold) == pytest.approx(0.40)
-        assert rule.payload.lane_chain_rank == chain_rank(
-            AmpChainSlot.TARGET_HEALTH_GATE
-        )
+        assert rule.payload.lane_chain_rank == chain_rank(AmpChainSlot.TARGET_HEALTH_GATE)
 
     def test_a_description_stating_the_other_side_is_refused(self, monkeypatch):
-        monkeypatch.setitem(
-            rune_effects.RUNE_EFFECTS["Cut Down"]["effects"],
-            "damage_amp_health_gate",
-            "target_below",
-        )
+        monkeypatch.setitem(rune_effects.RUNE_EFFECTS["Cut Down"]["effects"], "damage_amp_health_gate", "target_below")
         source = ValueSource("RUNE_EFFECTS", "Cut Down")
         with pytest.raises(RuntimeError, match="description reordered"):
             item_behavior_catalog._target_health_gate_rule(source)
@@ -139,20 +128,12 @@ class TestLastStandsRamp:
 
     def test_a_gate_on_the_target_is_refused(self):
         with pytest.raises(KeyError, match="states a 'target_below' gate"):
-            precision._compile_last_stand(
-                {"effects": {"damage_amp_health_gate": "target_below"}}
-            )
+            precision._compile_last_stand({"effects": {"damage_amp_health_gate": "target_below"}})
 
     def test_a_missing_escalated_end_is_refused_rather_than_flattened(self):
         with pytest.raises(KeyError, match="escalated_damage_amp_health_gate"):
             precision._compile_last_stand(
-                {
-                    "effects": {
-                        "damage_amp_health_gate": "self_below",
-                        "damage_amp_health_ratio": 0.6,
-                        "damage_amp_ratio": 0.05,
-                    }
-                }
+                {"effects": {"damage_amp_health_gate": "self_below", "damage_amp_health_ratio": 0.6, "damage_amp_ratio": 0.05}}
             )
 
 
@@ -173,11 +154,7 @@ class TestAxiomArcanistsSlotFilter:
 
     def test_the_single_target_rate_is_the_option_turned_off(self):
         effect = rune_effects.resolve_rune("Axiom Arcanist")
-        single = _amp_context(
-            None,
-            slot="R",
-            options={"Axiom Arcanist": {"area_of_effect_ultimate": 0}},
-        )
+        single = _amp_context(None, slot="R", options={"Axiom Arcanist": {"area_of_effect_ultimate": 0}})
         assert effect.amp_ratio(single) == pytest.approx(0.12)
         assert "priced at 8%, its area-of-effect rate" in effect.disclosures[1]
         assert "12% for a single-target ultimate" in effect.disclosures[1]
@@ -194,14 +171,7 @@ class TestAxiomArcanistsSlotFilter:
 
     def test_a_reduction_that_does_not_reduce_is_refused(self):
         with pytest.raises(KeyError, match="which is no reduction"):
-            sorcery._compile_axiom_arcanist(
-                {
-                    "effects": {
-                        "ultimate_damage_amp_ratio": 0.08,
-                        "ultimate_aoe_damage_amp_ratio": 0.12,
-                    }
-                }
-            )
+            sorcery._compile_axiom_arcanist({"effects": {"ultimate_damage_amp_ratio": 0.08, "ultimate_aoe_damage_amp_ratio": 0.12}})
 
 
 # ---------------------------------------------------------------------------
@@ -244,14 +214,7 @@ _STATS = {
     "ability_haste": 0.0,
 }
 _ABILITIES = {
-    "Q": {
-        "name": "Test Q",
-        "rank": 1,
-        "cooldown": 6.0,
-        "damage_type": "magic",
-        "total_raw": 300.0,
-        "parts": (DamagePart("magic", 300.0),),
-    },
+    "Q": {"name": "Test Q", "rank": 1, "cooldown": 6.0, "damage_type": "magic", "total_raw": 300.0, "parts": (DamagePart("magic", 300.0),)},
     "R": {
         "name": "Test R",
         "rank": 1,
@@ -294,49 +257,30 @@ class TestTheWalkerPricesTheFilteredSet:
         assert row["total_damage"] == pytest.approx(_R_TOTAL * 0.08)
         assert result["total_damage"] == pytest.approx(_LEDGER + 16.0)
         # One delta event, on the ultimate's own instance.
-        assert [event["damage"] for event in row["damage_events"]] == [
-            pytest.approx(16.0)
-        ]
+        assert [event["damage"] for event in row["damage_events"]] == [pytest.approx(16.0)]
 
     def test_turning_its_area_of_effect_option_off_pays_the_higher_rate(self):
-        result = _fight(
-            minor_runes=("Axiom Arcanist",),
-            rune_options={"Axiom Arcanist": {"area_of_effect_ultimate": 0}},
-        )
+        result = _fight(minor_runes=("Axiom Arcanist",), rune_options={"Axiom Arcanist": {"area_of_effect_ultimate": 0}})
         row = result["breakdown"]["rune_Axiom Arcanist"]
         assert row["multiplier"] == pytest.approx(1.12)
         assert row["total_damage"] == pytest.approx(_R_TOTAL * 0.12)
         assert result["total_damage"] == pytest.approx(_LEDGER + 24.0)
 
     def test_a_fight_with_no_ultimate_cast_says_it_amplified_nothing(self):
-        result = _fight(
-            minor_runes=("Axiom Arcanist",), cast_order=["Q"], auto_attacks_only=False
-        )
+        result = _fight(minor_runes=("Axiom Arcanist",), cast_order=["Q"], auto_attacks_only=False)
         assert "rune_Axiom Arcanist" not in result["breakdown"]
         assert result["total_damage"] == pytest.approx(_Q_TOTAL)
-        assert any(
-            note.startswith("Axiom Arcanist amplified nothing")
-            for note in result["notes"]
-        )
+        assert any(note.startswith("Axiom Arcanist amplified nothing") for note in result["notes"])
 
     def test_last_stand_at_its_default_leaves_the_fight_untouched(self):
         result = _fight(minor_runes=("Last Stand",))
         assert result["total_damage"] == pytest.approx(_LEDGER)
         assert "rune_Last Stand" not in result["breakdown"]
-        assert any(
-            note.startswith("Last Stand amplified nothing") for note in result["notes"]
-        )
+        assert any(note.startswith("Last Stand amplified nothing") for note in result["notes"])
 
-    @pytest.mark.parametrize(
-        ("health_percent", "ratio"), [(45, 0.08), (30, 0.11), (10, 0.11)]
-    )
-    def test_last_stand_amplifies_the_whole_ledger_at_its_stated_health(
-        self, health_percent, ratio
-    ):
-        result = _fight(
-            minor_runes=("Last Stand",),
-            rune_options={"Last Stand": {"self_health_percent": health_percent}},
-        )
+    @pytest.mark.parametrize(("health_percent", "ratio"), [(45, 0.08), (30, 0.11), (10, 0.11)])
+    def test_last_stand_amplifies_the_whole_ledger_at_its_stated_health(self, health_percent, ratio):
+        result = _fight(minor_runes=("Last Stand",), rune_options={"Last Stand": {"self_health_percent": health_percent}})
         row = result["breakdown"]["rune_Last Stand"]
         assert row["multiplier"] == pytest.approx(1.0 + ratio)
         assert row["total_damage"] == pytest.approx(_LEDGER * ratio)
@@ -367,16 +311,9 @@ class TestTheWalkerPricesTheFilteredSet:
         reading the chain's other shared position (``WHOLE_TOTAL``) already
         has. Neither amplifies the other's bonus.
         """
-        result = _fight(
-            minor_runes=("Last Stand", "Axiom Arcanist"),
-            rune_options={"Last Stand": {"self_health_percent": 30}},
-        )
-        assert result["breakdown"]["rune_Last Stand"]["total_damage"] == pytest.approx(
-            _LEDGER * 0.11
-        )
-        assert result["breakdown"]["rune_Axiom Arcanist"][
-            "total_damage"
-        ] == pytest.approx(_R_TOTAL * 0.08)
+        result = _fight(minor_runes=("Last Stand", "Axiom Arcanist"), rune_options={"Last Stand": {"self_health_percent": 30}})
+        assert result["breakdown"]["rune_Last Stand"]["total_damage"] == pytest.approx(_LEDGER * 0.11)
+        assert result["breakdown"]["rune_Axiom Arcanist"]["total_damage"] == pytest.approx(_R_TOTAL * 0.08)
         assert result["total_damage"] == pytest.approx(_LEDGER + 88.0 + 16.0)
 
 
@@ -403,9 +340,7 @@ class TestTheKindsOwnContract:
         with pytest.raises(ValueError, match=r"pays \[0.25, 0.5\]"):
             _fight_with(monkeypatch, effect)
 
-    def test_the_context_carries_the_facts_the_three_runes_decide_from(
-        self, monkeypatch
-    ):
+    def test_the_context_carries_the_facts_the_three_runes_decide_from(self, monkeypatch):
         seen = []
 
         def probe(context):
@@ -413,10 +348,7 @@ class TestTheKindsOwnContract:
             return 0.0
 
         effect = rune_effects.RuneFlatAmpEffect(
-            rune_name="Synthetic Probe",
-            breakdown_key="rune_Synthetic Probe",
-            display_name="Synthetic Probe (rune)",
-            amp_ratio=probe,
+            rune_name="Synthetic Probe", breakdown_key="rune_Synthetic Probe", display_name="Synthetic Probe (rune)", amp_ratio=probe
         )
         _fight_with(monkeypatch, effect)
         assert {context.slot for context in seen} == {"Q", "R"}
@@ -449,25 +381,15 @@ class TestThroughTheRealPipeline:
     def test_the_bare_request_is_the_baseline_the_rest_are_read_against(self):
         bare = calculate_payload(dict(_AHRI))
         assert bare["total_damage"] == pytest.approx(_AHRI_TOTAL, abs=0.05)
-        assert bare["breakdown"]["R"]["total_damage"] == pytest.approx(
-            _AHRI_R, abs=0.05
-        )
+        assert bare["breakdown"]["R"]["total_damage"] == pytest.approx(_AHRI_R, abs=0.05)
 
     def test_axiom_arcanist_prices_ahris_ultimate_row(self):
         result = calculate_payload({**_AHRI, "minor_runes": ["Axiom Arcanist"]})
-        assert result["breakdown"]["rune_Axiom Arcanist"][
-            "total_damage"
-        ] == pytest.approx(_AHRI_R * 0.08, abs=0.05)
+        assert result["breakdown"]["rune_Axiom Arcanist"]["total_damage"] == pytest.approx(_AHRI_R * 0.08, abs=0.05)
         assert result["total_damage"] == pytest.approx(_AHRI_TOTAL + 21.0, abs=0.05)
 
     def test_last_stand_prices_ahris_whole_fight_at_the_health_it_is_given(self):
-        result = calculate_payload(
-            {
-                **_AHRI,
-                "minor_runes": ["Last Stand"],
-                "rune_options": {"Last Stand": {"self_health_percent": 45}},
-            }
-        )
+        result = calculate_payload({**_AHRI, "minor_runes": ["Last Stand"], "rune_options": {"Last Stand": {"self_health_percent": 45}}})
         assert result["total_damage"] == pytest.approx(_AHRI_TOTAL * 1.08, abs=0.05)
         assert any("un-triggered state" in note for note in result["notes"])
 
@@ -479,16 +401,12 @@ class TestThroughTheRealPipeline:
         catalog = {entry["name"]: entry for entry in rune_effects.rune_catalog()}
         for name in ("Cut Down", "Last Stand", "Axiom Arcanist"):
             assert catalog[name]["implemented"] is True, name
-        assert [option["key"] for option in catalog["Last Stand"]["options"]] == [
-            "self_health_percent"
-        ]
+        assert [option["key"] for option in catalog["Last Stand"]["options"]] == ["self_health_percent"]
         assert catalog["Axiom Arcanist"]["options"][0]["default"] == 1.0
 
     def test_an_option_the_rune_does_not_declare_is_refused(self):
         with pytest.raises(ValueError, match="declares no option 'health'"):
-            rune_effects.validate_rune_page(
-                "", ["Last Stand"], None, {"Last Stand": {"health": 30}}
-            )
+            rune_effects.validate_rune_page("", ["Last Stand"], None, {"Last Stand": {"health": 30}})
 
 
 class TestOverHttp:
@@ -498,49 +416,29 @@ class TestOverHttp:
         client = app_module.app.test_client()
         response = client.post(
             "/api/calculate",
-            json={
-                **_AHRI,
-                "minor_runes": ["Last Stand", "Axiom Arcanist"],
-                "rune_options": {"Last Stand": {"self_health_percent": 30}},
-            },
+            json={**_AHRI, "minor_runes": ["Last Stand", "Axiom Arcanist"], "rune_options": {"Last Stand": {"self_health_percent": 30}}},
         )
         assert response.status_code == 200
         breakdown = response.get_json()["breakdown"]
-        assert breakdown["rune_Last Stand"]["total_damage"] == pytest.approx(
-            _AHRI_TOTAL * 0.11, abs=0.05
-        )
-        assert breakdown["rune_Axiom Arcanist"]["total_damage"] == pytest.approx(
-            _AHRI_R * 0.08, abs=0.05
-        )
+        assert breakdown["rune_Last Stand"]["total_damage"] == pytest.approx(_AHRI_TOTAL * 0.11, abs=0.05)
+        assert breakdown["rune_Axiom Arcanist"]["total_damage"] == pytest.approx(_AHRI_R * 0.08, abs=0.05)
 
     def test_cut_down_answers_over_the_wire_too(self):
         client = app_module.app.test_client()
-        response = client.post(
-            "/api/calculate", json={**_AHRI, "minor_runes": ["Cut Down"]}
-        )
+        response = client.post("/api/calculate", json={**_AHRI, "minor_runes": ["Cut Down"]})
         assert response.status_code == 200
-        assert response.get_json()["breakdown"]["rune_Cut Down"][
-            "total_damage"
-        ] == pytest.approx(_AHRI_TOTAL * 0.08, abs=0.05)
+        assert response.get_json()["breakdown"]["rune_Cut Down"]["total_damage"] == pytest.approx(_AHRI_TOTAL * 0.08, abs=0.05)
 
     def test_last_stand_and_cut_down_share_a_row_and_the_page_says_so(self):
         client = app_module.app.test_client()
-        response = client.post(
-            "/api/calculate",
-            json={**_AHRI, "minor_runes": ["Cut Down", "Last Stand"]},
-        )
+        response = client.post("/api/calculate", json={**_AHRI, "minor_runes": ["Cut Down", "Last Stand"]})
         assert response.status_code == 400
         assert "one rune per row" in response.get_json()["error"]
 
     def test_an_out_of_range_health_option_is_refused_by_name(self):
         client = app_module.app.test_client()
         response = client.post(
-            "/api/calculate",
-            json={
-                **_AHRI,
-                "minor_runes": ["Last Stand"],
-                "rune_options": {"Last Stand": {"self_health_percent": 140}},
-            },
+            "/api/calculate", json={**_AHRI, "minor_runes": ["Last Stand"], "rune_options": {"Last Stand": {"self_health_percent": 140}}}
         )
         assert response.status_code == 400
         assert "self_health_percent" in response.get_json()["error"]
@@ -549,11 +447,7 @@ class TestOverHttp:
 def _amp_context(health_percent, *, slot="", options=None):
     """One amp context, with Last Stand's option set unless it is ``None``."""
     if options is None:
-        options = (
-            {}
-            if health_percent is None
-            else {"Last Stand": {"self_health_percent": health_percent}}
-        )
+        options = {} if health_percent is None else {"Last Stand": {"self_health_percent": health_percent}}
     return rune_effects.RuneAmpContext(
         level=18,
         is_melee=False,

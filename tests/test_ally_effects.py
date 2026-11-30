@@ -6,11 +6,7 @@ from copy import deepcopy
 import pytest
 
 from src.calculator import item_effects
-from src.calculator.ally_effects import (
-    AllyStatEffect,
-    ally_stat_disclosures,
-    resolve_ally_stat_effects,
-)
+from src.calculator.ally_effects import AllyStatEffect, ally_stat_disclosures, resolve_ally_stat_effects
 from src.calculator.data_fetcher import get_item_by_name
 
 
@@ -31,8 +27,7 @@ def test_the_disclosure_names_its_source_and_the_premise_it_assumed():
     effects = resolve_ally_stat_effects((_staff(),))
 
     assert ally_stat_disclosures(effects) == (
-        "Staff of Flowing Water — Rapids: The ally healed or shielded the "
-        "attacker immediately before combat.",
+        "Staff of Flowing Water — Rapids: The ally healed or shielded the " "attacker immediately before combat.",
     )
 
 
@@ -42,13 +37,7 @@ def test_an_effect_with_no_assumption_is_a_named_stop():
         ally_stat_disclosures((AllyStatEffect(source="Nothing — Rapids"),))
 
 
-@pytest.mark.parametrize(
-    ("field", "message"),
-    [
-        ("abilityPower", "abilityPower.flat"),
-        ("abilityHaste", "abilityHaste.flat"),
-    ],
-)
+@pytest.mark.parametrize(("field", "message"), [("abilityPower", "abilityPower.flat"), ("abilityHaste", "abilityHaste.flat")])
 def test_staff_rapids_missing_stat_fails_closed(field: str, message: str):
     item = _staff()
     item["passives"][0]["stats"].pop(field)
@@ -61,17 +50,13 @@ def test_staff_rapids_non_numeric_stat_fails_closed():
     item = _staff()
     item["passives"][0]["stats"]["abilityHaste"]["flat"] = "unknown"
 
-    with pytest.raises(
-        ValueError, match=re.escape("abilityHaste.flat must be numeric")
-    ):
+    with pytest.raises(ValueError, match=re.escape("abilityHaste.flat must be numeric")):
         resolve_ally_stat_effects((item,))
 
 
 def test_staff_rapids_missing_duration_fails_closed():
     item = _staff()
-    item["passives"][0]["branches"] = [
-        "Healing or shielding an ally grants ability power."
-    ]
+    item["passives"][0]["branches"] = ["Healing or shielding an ally grants ability power."]
 
     with pytest.raises(ValueError, match="missing numeric duration"):
         resolve_ally_stat_effects((item,))
@@ -79,9 +64,7 @@ def test_staff_rapids_missing_duration_fails_closed():
 
 def test_staff_rapids_non_numeric_duration_fails_closed():
     item = _staff()
-    item["passives"][0]["branches"] = [
-        "Healing or shielding an ally grants ability power for unknown seconds."
-    ]
+    item["passives"][0]["branches"] = ["Healing or shielding an ally grants ability power for unknown seconds."]
 
     with pytest.raises(ValueError, match="missing numeric duration"):
         resolve_ally_stat_effects((item,))
@@ -107,9 +90,7 @@ def test_staff_rapids_missing_declared_value_fails_closed(monkeypatch):
     """
     broken = dict(item_effects.ALLY_ITEM_EFFECTS["Staff of Flowing Water"])
     broken.pop("bonus_ability_power")
-    monkeypatch.setitem(
-        item_effects.ALLY_ITEM_EFFECTS, "Staff of Flowing Water", broken
-    )
+    monkeypatch.setitem(item_effects.ALLY_ITEM_EFFECTS, "Staff of Flowing Water", broken)
 
     with pytest.raises(ValueError, match="no rapids producer is declared"):
         resolve_ally_stat_effects((_staff(),))

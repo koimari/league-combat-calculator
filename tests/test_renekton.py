@@ -12,13 +12,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Renekton")
-        assert renekton.MODULE_CC == {
-            "Q": "none",
-            "W": "stun",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert renekton.MODULE_CC == {"Q": "none", "W": "stun", "E": "none", "R": "none", "P": "none"}
         for slot in ("Q", "E", "R"):
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == []
         assert "stunning them for 0.75 seconds" in cc_review.slot_text(data, "W")

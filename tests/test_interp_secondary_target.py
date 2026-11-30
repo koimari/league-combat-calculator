@@ -22,23 +22,13 @@ HOLDER = "Runaan's Hurricane"
 def _slot(*owners: str) -> "secondary_target.SecondaryTargetSlot | None":
     """The secondary-target strike a build declares."""
     return secondary_target.resolve_slot(
-        owners,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=False,
-        ),
+        owners, facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=False)
     )
 
 
 def test_the_holder_declares_exactly_one_secondary_target_rule() -> None:
     """Counter 3's half: the entry is one rule, not engine code plus accessors."""
-    rules = [
-        rule
-        for rule in behavior_rules(HOLDER)
-        if rule.family is RuleFamily.SECONDARY_TARGET
-    ]
+    rules = [rule for rule in behavior_rules(HOLDER) if rule.family is RuleFamily.SECONDARY_TARGET]
     assert len(rules) == 1
     assert isinstance(rules[0].payload, SecondaryTargetRule)
 
@@ -74,9 +64,7 @@ def test_a_build_with_no_holder_resolves_to_none_not_to_zero() -> None:
     assert _slot("Sheen") is None
 
 
-def test_a_missing_share_fails_loud_naming_the_item_and_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_missing_share_fails_loud_naming_the_item_and_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """Rule 5's no-stale-literal discipline, reached through the declaration."""
     broken = dict(ITEM_EFFECTS[HOLDER])
     broken.pop("secondary_ad_ratio")

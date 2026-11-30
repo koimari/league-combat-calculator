@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import hecarim
 
-        assert hecarim.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "knockback",
-            "R": "fear",
-            "P": "none",
-        }
+        assert hecarim.MODULE_CC == {"Q": "none", "W": "none", "E": "knockback", "R": "fear", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["E", "knock"], ["R", "fear"]]:
@@ -43,10 +37,4 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["knockback"],
-            "R": ["fear"],
-            "passive": ["none"],
-        }
+        assert _CC.kinds() == {"Q": ["none"], "W": ["none"], "E": ["knockback"], "R": ["fear"], "passive": ["none"]}

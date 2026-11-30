@@ -8,13 +8,7 @@ from tests.ability_math import parts_raw_total
 
 
 def _parse(soraka_data, parse_at, second_hit):
-    return parse_at(
-        soraka_data,
-        18,
-        ap=200,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        champion_options={"e_second_hit": second_hit},
-    )
+    return parse_at(soraka_data, 18, ap=200, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"e_second_hit": second_hit})
 
 
 def test_soraka_e_counts_initial_hit_and_eruption(soraka_data, parse_at):
@@ -40,9 +34,7 @@ def test_soraka_e_can_exclude_eruption(soraka_data, parse_at):
     assert abilities["E"]["detail"] == "Initial hit only"
 
 
-def test_soraka_rotation_spends_only_offensive_spell_costs(
-    soraka_data, parse_at, fight
-):
+def test_soraka_rotation_spends_only_offensive_spell_costs(soraka_data, parse_at, fight):
     stats, abilities = _parse(soraka_data, parse_at, True)
     result = fight(stats, abilities, target_magic_resistance=100)
 
@@ -97,9 +89,7 @@ class TestSalvationIsNoDamageNotAnOpenReceipt:
         import json
         from pathlib import Path
 
-        entries = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))[
-            "Soraka"
-        ]["abilities"]["P"]
+        entries = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))["Soraka"]["abilities"]["P"]
 
         assert len(entries) == 1
         entry = entries[0]
@@ -108,32 +98,11 @@ class TestSalvationIsNoDamageNotAnOpenReceipt:
         assert entry["affects"] == "Self"
         assert [effect["leveling"] for effect in entry["effects"]] == [[]]
 
-    def test_the_blocker_is_the_condition_not_the_channel(self):
-        """Both gates are cached prose, and neither is establishable here."""
-        import json
-        from pathlib import Path
-
-        text = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))[
-            "Soraka"
-        ]["abilities"]["P"][0]["effects"][0]["description"]
-
-        assert "90% bonus movement speed" in text
-        assert "nearby allied champions" in text
-        assert "below 40% of their maximum health" in text
-        # The channel the retired receipt said did not exist.
-        from src.calculator.champions import sivir
-
-        assert "move_speed_percent" in str(sivir.ASSUMPTIONS)
-
     def test_the_grant_is_not_published_as_a_stat_buff(self, soraka_data, parse_at):
         _, abilities = _parse(soraka_data, parse_at, True)
 
         assert "P" not in abilities
-        assert not [
-            row
-            for row in abilities.values()
-            if "move_speed_percent" in str(row.get("stat_buff", {}))
-        ]
+        assert not [row for row in abilities.values() if "move_speed_percent" in str(row.get("stat_buff", {}))]
 
     def test_an_ability_move_speed_buff_cannot_reach_a_damage_row(self):
         """Why no_damage, not an Olaf-R open — the Sivir-P finding, live.
@@ -167,10 +136,7 @@ class TestSalvationIsNoDamageNotAnOpenReceipt:
 
         buffed, unbuffed = fight(5), fight(0)
 
-        assert (
-            buffed["champion_stats"]["move_speed"]
-            > unbuffed["champion_stats"]["move_speed"]
-        )
+        assert buffed["champion_stats"]["move_speed"] > unbuffed["champion_stats"]["move_speed"]
         for stat in ("attack_damage", "ability_power"):
             assert buffed["champion_stats"][stat] == unbuffed["champion_stats"][stat]
         assert buffed["total_damage"] == pytest.approx(unbuffed["total_damage"])

@@ -9,11 +9,7 @@ from tests.fight_result_stub import fight_result
 
 
 def _result(*, damage_events=(), self_healing_events=(), breakdown=None):
-    return fight_result(
-        breakdown=breakdown or {},
-        damage_events=list(damage_events),
-        self_healing_events=list(self_healing_events),
-    )
+    return fight_result(breakdown=breakdown or {}, damage_events=list(damage_events), self_healing_events=list(self_healing_events))
 
 
 def test_serializer_preserves_non_damage_amount_receipts():
@@ -56,11 +52,7 @@ def test_serializer_withholds_malformed_damage_event_times(bad_time):
     malformed = {"source_key": "bad", "damage": 10}
     if bad_time is not None:
         malformed["time"] = bad_time
-    response = serialize_fight_result(
-        _result(
-            damage_events=[malformed, {"time": 1.0, "source_key": "good", "damage": 5}]
-        )
-    )
+    response = serialize_fight_result(_result(damage_events=[malformed, {"time": 1.0, "source_key": "good", "damage": 5}]))
 
     assert [event["source"] for event in response["damage_events"]] == ["good"]
 
@@ -70,13 +62,6 @@ def test_serializer_withholds_malformed_self_healing_event_times(bad_time):
     malformed = {"source": "bad", "amount": 10}
     if bad_time is not None:
         malformed["time"] = bad_time
-    response = serialize_fight_result(
-        _result(
-            self_healing_events=[
-                malformed,
-                {"time": 2.0, "source": "good", "amount": 5},
-            ]
-        )
-    )
+    response = serialize_fight_result(_result(self_healing_events=[malformed, {"time": 2.0, "source": "good", "amount": 5}]))
 
     assert [event["source"] for event in response["self_healing_events"]] == ["good"]

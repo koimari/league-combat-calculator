@@ -48,11 +48,7 @@ ALL_MAXED = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 def _parse(syndra_data, level=18, ap=600.0, options=None, ranks=None, stats=None):
     """Parse Syndra at a level with explicit AP and champion options."""
-    champion_stats = {
-        "attack_damage": 100.0,
-        "bonus_attack_damage": 0.0,
-        "ability_power": ap,
-    }
+    champion_stats = {"attack_damage": 100.0, "bonus_attack_damage": 0.0, "ability_power": ap}
     if stats:
         champion_stats.update(stats)
     return parse_abilities(
@@ -215,9 +211,7 @@ class TestDarkSphereCharges:
 
     def test_q2_matches_q_damage(self, syndra_data) -> None:
         abilities = _parse(syndra_data, options={"splinters": 40})
-        assert abilities["Q2"]["total_raw"] == pytest.approx(
-            abilities["Q"]["total_raw"]
-        )
+        assert abilities["Q2"]["total_raw"] == pytest.approx(abilities["Q"]["total_raw"])
         assert abilities["Q2"]["damage_type"] == "magic"
 
     def test_q2_is_single_cast(self, syndra_data) -> None:
@@ -245,20 +239,12 @@ class TestDarkSphereCharges:
         assert abilities["Q2"]["resource_type"] == "MANA"
 
     @pytest.mark.parametrize(("rank", "expected"), [(1, 40.0), (3, 50.0), (5, 60.0)])
-    def test_the_charge_is_priced_at_its_parents_rank(
-        self, syndra_data, rank, expected
-    ) -> None:
+    def test_the_charge_is_priced_at_its_parents_rank(self, syndra_data, rank, expected) -> None:
         """Not a fixed number: the charge follows Q's rank down its cost row."""
-        abilities = _parse(
-            syndra_data,
-            options={"splinters": 40},
-            ranks={"Q": rank, "W": 5, "E": 5, "R": 3},
-        )
+        abilities = _parse(syndra_data, options={"splinters": 40}, ranks={"Q": rank, "W": 5, "E": 5, "R": 3})
         assert abilities["Q2"]["resource_cost"] == pytest.approx(expected)
 
-    def test_the_charge_is_priced_on_the_fights_cast_ledger(
-        self, syndra_data, attacker_stats
-    ) -> None:
+    def test_the_charge_is_priced_on_the_fights_cast_ledger(self, syndra_data, attacker_stats) -> None:
         """The stamp is not decoration — the executed timeline carries it.
 
         Two Q casts and one charge in an 8 s window, and the ledger prices
@@ -266,34 +252,18 @@ class TestDarkSphereCharges:
         """
         stats = attacker_stats()
         abilities = parse_abilities(
-            syndra_data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-            champion_stats=stats,
-            champion_options={"splinters": 40},
+            syndra_data, 18, 0.0, ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, champion_stats=stats, champion_options={"splinters": 40}
         )
         timeline = _fight(stats, abilities)["cast_timeline"]
         assert [cast["slot"] for cast in timeline] == ["Q", "Q2", "Q"]
-        assert [cast["resource_cost"] for cast in timeline] == [
-            abilities["Q"]["resource_cost"]
-        ] * 3
+        assert [cast["resource_cost"] for cast in timeline] == [abilities["Q"]["resource_cost"]] * 3
 
-    def test_timed_fight_gets_exactly_one_extra_q(
-        self, syndra_data, attacker_stats
-    ) -> None:
+    def test_timed_fight_gets_exactly_one_extra_q(self, syndra_data, attacker_stats) -> None:
         """8s fight, Q only (7s CD, R unranked): 2 Q casts + 1 Q2 cast."""
         stats = attacker_stats()
         options = {"splinters": 40}
         ranks = {"Q": 5, "W": 0, "E": 0, "R": 0}
-        abilities = parse_abilities(
-            syndra_data,
-            18,
-            0.0,
-            ability_ranks=ranks,
-            champion_stats=stats,
-            champion_options=options,
-        )
+        abilities = parse_abilities(syndra_data, 18, 0.0, ability_ranks=ranks, champion_stats=stats, champion_options=options)
         result = _fight(stats, abilities)
         assert result["breakdown"]["Q"]["casts"] == 2
         assert result["breakdown"]["Q2"]["casts"] == 1
@@ -348,11 +318,7 @@ class TestUnleashedPowerSpheres:
 
     def test_r_rank1(self, syndra_data) -> None:
         """Rank 1: 3 x (80 + 20% of 600 AP) = 600."""
-        entry = _parse(
-            syndra_data,
-            ranks={"Q": 5, "W": 5, "E": 5, "R": 1},
-            options={"splinters": 60},
-        )["R"]
+        entry = _parse(syndra_data, ranks={"Q": 5, "W": 5, "E": 5, "R": 1}, options={"splinters": 60})["R"]
         assert entry["total_raw"] == pytest.approx(600.0)
 
     def test_r_execute_is_active_at_100_splinters(self, syndra_data) -> None:
@@ -482,10 +448,7 @@ class TestTheCustomOrderPinReadsTheBaseline:
         fight = entry["fights"]["manual_target"]
         assert fight["breakdown"]["Q2"]["casts"] == 1
         committed = _coupled_baseline()["syndra_custom_order_120"]
-        assert (
-            fight["total_damage"]
-            == committed["fights"]["manual_target"]["total_damage"]
-        )
+        assert fight["total_damage"] == committed["fights"]["manual_target"]["total_damage"]
 
 
 # ---------------------------------------------------------------------------
@@ -504,23 +467,18 @@ class TestScatterTheWeakStun:
 
         assert syndra.MODULE_CC["E"] == "stun"
 
-    def test_the_mixed_landing_is_reviewed_and_the_barrage_reaches_nothing(
-        self, syndra_data
-    ) -> None:
+    def test_the_mixed_landing_is_reviewed_and_the_barrage_reaches_nothing(self, syndra_data) -> None:
         """W is two parts of ONE landing, so it certifies and carries its
         slow; R is one part of ``r_spheres`` hits — a schedule with no
         sourced cadence, so its reviewed "none" reaches no event."""
         parsed = _parse(syndra_data)
         assert parsed["R"].get("event_order_certified") is None
-        assert not any(
-            part_reaches_event_ledger(parsed["R"], part)
-            for part in parsed["R"]["parts"]
-        )
+        assert not any(part_reaches_event_ledger(parsed["R"], part) for part in parsed["R"]["parts"])
         assert parsed["W"]["event_order_certified"] == "single_hit"
-        assert [
-            (part.damage_type, part.cc_kind, part.time_offset)
-            for part in parsed["W"]["parts"]
-        ] == [("magic", "slow", 0.0), ("true", "slow", 0.0)]
+        assert [(part.damage_type, part.cc_kind, part.time_offset) for part in parsed["W"]["parts"]] == [
+            ("magic", "slow", 0.0),
+            ("true", "slow", 0.0),
+        ]
 
     def test_e_part_carries_stun_marker(self, syndra_data) -> None:
         (part,) = _parse(syndra_data)["E"]["parts"]
@@ -531,32 +489,19 @@ class TestScatterTheWeakStun:
         makes that claim explicitly, or the marker never reaches a ledger."""
         assert _parse(syndra_data)["E"]["event_order_certified"] == "single_hit"
 
-    def test_e_fight_event_carries_stun_marker(
-        self, syndra_data, attacker_stats
-    ) -> None:
+    def test_e_fight_event_carries_stun_marker(self, syndra_data, attacker_stats) -> None:
         """The marker must survive the fight engine into damage_events —
         that ledger is what item_support_effects scans for CC triggers."""
         stats = attacker_stats(ability_power=600.0)
         abilities = parse_abilities(
-            syndra_data,
-            18,
-            600.0,
-            ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0},
-            champion_stats=stats,
-            champion_options={"splinters": 60},
+            syndra_data, 18, 600.0, ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0}, champion_stats=stats, champion_options={"splinters": 60}
         )
         result = _fight(stats, abilities, one_rotation=True)
-        e_events = [
-            event
-            for event in result["damage_events"]
-            if event.get("source") == "E" or event.get("source_key") == "E"
-        ]
+        e_events = [event for event in result["damage_events"] if event.get("source") == "E" or event.get("source_key") == "E"]
         assert e_events
         assert all(event.get("cc_kind") == "stun" for event in e_events)
 
-    def test_imperial_mandate_command_amps_post_stun_damage(
-        self, syndra_data, attacker_stats
-    ) -> None:
+    def test_imperial_mandate_command_amps_post_stun_damage(self, syndra_data, attacker_stats) -> None:
         """E stuns at t=0, R lands at t=0.25 inside Command's 4s window:
         7% of R's 840 = 58.8 bonus. E itself (the trigger) is not amped."""
         from src.calculator.data_fetcher import get_item_by_name
@@ -564,12 +509,7 @@ class TestScatterTheWeakStun:
         items = [get_item_by_name("Imperial Mandate")]
         stats = attacker_stats(ability_power=600.0)
         abilities = parse_abilities(
-            syndra_data,
-            18,
-            600.0,
-            ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 3},
-            champion_stats=stats,
-            champion_options={"splinters": 60},
+            syndra_data, 18, 600.0, ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 3}, champion_stats=stats, champion_options={"splinters": 60}
         )
         result = calculate_fight_damage(
             stats,
@@ -603,20 +543,9 @@ class TestFightIntegration:
         """100 MR halves W's magic 580 but not the 139.2 true bonus."""
         stats = attacker_stats(ability_power=600.0)
         abilities = parse_abilities(
-            syndra_data,
-            18,
-            600.0,
-            ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-            champion_stats=stats,
-            champion_options={"splinters": 60},
+            syndra_data, 18, 600.0, ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0}, champion_stats=stats, champion_options={"splinters": 60}
         )
-        result = _fight(
-            stats,
-            abilities,
-            target_magic_resistance=100.0,
-            one_rotation=True,
-            fight_duration_seconds=5.0,
-        )
+        result = _fight(stats, abilities, target_magic_resistance=100.0, one_rotation=True, fight_duration_seconds=5.0)
         row = result["breakdown"]["W"]
         assert row["total_damage"] == pytest.approx(580.0 / 2.0 + 139.2)
         assert row["damage_by_type"]["magic"] == pytest.approx(290.0)
@@ -633,18 +562,10 @@ class TestFightIntegration:
             champion_stats=stats,
             champion_options={"splinters": 60, "r_spheres": 7},
         )
-        result = _fight(
-            stats,
-            abilities,
-            target_magic_resistance=100.0,
-            one_rotation=True,
-            fight_duration_seconds=5.0,
-        )
+        result = _fight(stats, abilities, target_magic_resistance=100.0, one_rotation=True, fight_duration_seconds=5.0)
         assert result["breakdown"]["R"]["total_damage"] == pytest.approx(980.0)
 
-    def test_r_event_carries_the_execute_threshold(
-        self, syndra_data, attacker_stats
-    ) -> None:
+    def test_r_event_carries_the_execute_threshold(self, syndra_data, attacker_stats) -> None:
         stats = attacker_stats(ability_power=600.0)
         abilities = parse_abilities(
             syndra_data,
@@ -656,15 +577,10 @@ class TestFightIntegration:
         )
 
         result = _fight(stats, abilities, one_rotation=True)
-        r_events = [
-            event for event in result["damage_events"] if event["source_key"] == "R"
-        ]
+        r_events = [event for event in result["damage_events"] if event["source_key"] == "R"]
 
         assert r_events
-        assert all(
-            event["execute_threshold_ratio"] == pytest.approx(0.15)
-            for event in r_events
-        )
+        assert all(event["execute_threshold_ratio"] == pytest.approx(0.15) for event in r_events)
         assert all(event["execute_source"] == "Unleashed Power" for event in r_events)
 
 
@@ -688,12 +604,7 @@ def _command_slot():
     slot = delta_amp.resolve_slot(
         ["Imperial Mandate"],
         AmpChainSlot.POST_IMMOBILIZE,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=10.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=10.0, target_bonus_health=0.0, holder_is_melee=True),
     )
     assert slot is not None
     return slot
@@ -706,18 +617,13 @@ class TestCommandWindows:
     def test_overlapping_immobilizes_extend_one_window(self) -> None:
         slot = _command_slot()
         duration = slot.value(amp_magnitude.WINDOW_DURATION_FIELD)
-        assert slot.trigger_windows([0.0, duration / 2.0]) == (
-            (0.0, duration / 2.0 + duration),
-        )
+        assert slot.trigger_windows([0.0, duration / 2.0]) == ((0.0, duration / 2.0 + duration),)
 
     def test_separated_immobilizes_open_separate_windows(self) -> None:
         slot = _command_slot()
         duration = slot.value(amp_magnitude.WINDOW_DURATION_FIELD)
         far = duration * 2.5
-        assert slot.trigger_windows([0.0, far]) == (
-            (0.0, duration),
-            (far, far + duration),
-        )
+        assert slot.trigger_windows([0.0, far]) == ((0.0, duration), (far, far + duration))
 
     def test_boundary_is_strictly_after_start_inclusive_end(self) -> None:
         slot = _command_slot()

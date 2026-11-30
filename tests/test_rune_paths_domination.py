@@ -88,28 +88,18 @@ class TestCheapShot:
         charmer = calculate_payload({**_TIMED, "champion": "Ahri"})
         slower = calculate_payload({**_TIMED, "champion": "Ashe"})
         unreviewed = calculate_payload({**_TIMED, "champion": "Annie"})
-        rows = [
-            result["breakdown"].get("rune_Cheap Shot") for result in (charmer, slower)
-        ]
-        assert [(row["count"], row["total_damage"]) for row in rows] == [
-            (2, pytest.approx(90.0)),
-            (5, pytest.approx(225.0)),
-        ]
+        rows = [result["breakdown"].get("rune_Cheap Shot") for result in (charmer, slower)]
+        assert [(row["count"], row["total_damage"]) for row in rows] == [(2, pytest.approx(90.0)), (5, pytest.approx(225.0))]
         assert "rune_Cheap Shot" not in unreviewed["breakdown"]
         assert any("Cheap Shot never procced" in note for note in unreviewed["notes"])
 
     def test_the_procs_are_the_fight_s_own_control_casts(self):
         """45 true damage each, and the total moves by exactly that."""
-        bare = calculate_payload(
-            {key: value for key, value in _TIMED.items() if key != "minor_runes"}
-            | {"champion": "Ashe"}
-        )
+        bare = calculate_payload({key: value for key, value in _TIMED.items() if key != "minor_runes"} | {"champion": "Ashe"})
         procced = calculate_payload({**_TIMED, "champion": "Ashe"})
         assert bare["total_damage"] == pytest.approx(800.0, abs=0.05)
         assert procced["total_damage"] == pytest.approx(1025.0, abs=0.05)
-        assert procced["damage_by_type"]["true"] - bare["damage_by_type"]["true"] == (
-            pytest.approx(225.0)
-        )
+        assert procced["damage_by_type"]["true"] - bare["damage_by_type"]["true"] == (pytest.approx(225.0))
 
 
 class TestSuddenImpact:
@@ -154,20 +144,11 @@ class TestSuddenImpact:
         }
         bare = calculate_payload(dict(request))
         selected = calculate_payload({**request, "minor_runes": ["Sudden Impact"]})
-        dashed = calculate_payload(
-            {
-                **request,
-                "minor_runes": ["Sudden Impact"],
-                "rune_options": {"Sudden Impact": {"dashed": 1}},
-            }
-        )
+        dashed = calculate_payload({**request, "minor_runes": ["Sudden Impact"], "rune_options": {"Sudden Impact": {"dashed": 1}}})
         assert bare["total_damage"] == pytest.approx(1542.0, abs=0.05)
         assert selected["total_damage"] == pytest.approx(bare["total_damage"])
         assert "rune_Sudden Impact" not in selected["breakdown"]
-        assert any(
-            "the rune page's options do not arm it" in note
-            for note in selected["notes"]
-        )
+        assert any("the rune page's options do not arm it" in note for note in selected["notes"])
         row = dashed["breakdown"]["rune_Sudden Impact"]
         assert (row["count"], row["total_damage"]) == (1, pytest.approx(80.0))
         assert dashed["total_damage"] == pytest.approx(1622.0, abs=0.05)
@@ -184,33 +165,20 @@ class TestTasteOfBlood:
         assert effect.cooldown_seconds == 20.0
         assert effect.amount(_inputs(level=1)) == pytest.approx(16.0)
         assert effect.amount(_inputs(level=18)) == pytest.approx(40.0)
-        assert effect.amount(
-            _inputs(level=18, bonus_ad=100.0, ap=200.0)
-        ) == pytest.approx(40.0 + 10.0 + 10.0)
+        assert effect.amount(_inputs(level=18, bonus_ad=100.0, ap=200.0)) == pytest.approx(40.0 + 10.0 + 10.0)
 
     def test_the_quoted_span_is_the_cached_table_at_levels_1_and_18(self):
         """The receipt's numbers are read, not written: prove it off the cache."""
         table = rune_effects.RUNE_EFFECTS["Taste of Blood"]["effects"]["leveling"][0]
-        assert (rune_effects.at_level(table, 1), rune_effects.at_level(table, 18)) == (
-            pytest.approx(16.0),
-            pytest.approx(40.0),
-        )
+        assert (rune_effects.at_level(table, 1), rune_effects.at_level(table, 18)) == (pytest.approx(16.0), pytest.approx(40.0))
 
     def test_its_packets_join_the_self_healing_ledger(self):
         """40 at level 18 with no items, once in a 20-second window."""
         request = {**_TIMED, "champion": "Ahri", "minor_runes": ["Taste of Blood"]}
-        bare = calculate_payload(
-            {key: value for key, value in request.items() if key != "minor_runes"}
-        )
+        bare = calculate_payload({key: value for key, value in request.items() if key != "minor_runes"})
         healed = calculate_payload(dict(request))
-        packets = [
-            event
-            for event in healed["self_healing_events"]
-            if event["kind"] == "rune_proc"
-        ]
-        assert [(packet["source"], packet["amount"]) for packet in packets] == [
-            ("Taste of Blood (rune)", pytest.approx(40.0))
-        ]
+        packets = [event for event in healed["self_healing_events"] if event["kind"] == "rune_proc"]
+        assert [(packet["source"], packet["amount"]) for packet in packets] == [("Taste of Blood (rune)", pytest.approx(40.0))]
         assert healed["self_healing"] - bare["self_healing"] == pytest.approx(40.0)
         assert healed["total_damage"] == pytest.approx(bare["total_damage"])
 
@@ -226,9 +194,7 @@ class TestTheFiveUtilityRunes:
             ("Treasure Hunter", "WITHHELD", "gold is not damage"),
         ],
     )
-    def test_each_declares_its_disposition_and_its_reason(
-        self, name, disposition, phrase
-    ):
+    def test_each_declares_its_disposition_and_its_reason(self, name, disposition, phrase):
         effect = rune_effects.resolve_rune(name)
         assert isinstance(effect, rune_effects.RuneNoDamageEffect)
         assert effect.zero_policy.disposition.name == disposition
@@ -290,22 +256,12 @@ class TestUltimateHunter:
         bare = calculate_payload(dict(request))
         unstacked = calculate_payload({**request, "minor_runes": ["Ultimate Hunter"]})
         stacked = calculate_payload(
-            {
-                **request,
-                "minor_runes": ["Ultimate Hunter"],
-                "rune_options": {"Ultimate Hunter": {"hunter_stacks": 5}},
-            }
+            {**request, "minor_runes": ["Ultimate Hunter"], "rune_options": {"Ultimate Hunter": {"hunter_stacks": 5}}}
         )
-        hastes = [
-            result["champion_stats"]["ultimate_haste"]
-            for result in (bare, unstacked, stacked)
-        ]
+        hastes = [result["champion_stats"]["ultimate_haste"] for result in (bare, unstacked, stacked)]
         assert hastes == [0, pytest.approx(6.0), pytest.approx(31.0)]
         assert stacked["total_damage"] == pytest.approx(bare["total_damage"])
-        assert any(
-            "only for modules that certify ULTIMATE_RECASTS" in note
-            for note in stacked["notes"]
-        )
+        assert any("only for modules that certify ULTIMATE_RECASTS" in note for note in stacked["notes"])
 
     def test_a_build_with_no_haste_item_still_publishes_an_integer_zero(self):
         """A published zero's *type* is load-bearing (TRAPS.md, Goldens and receipts).
@@ -330,16 +286,11 @@ class TestThePathThroughTheRealPipeline:
         assert with_runes["champion_stats"] == bare["champion_stats"]
         assert not [key for key in with_runes["breakdown"] if key.startswith("rune_")]
         for name in names:
-            assert any(
-                f"{name} is not priced" in note for note in with_runes["notes"]
-            ), name
+            assert any(f"{name} is not priced" in note for note in with_runes["notes"]), name
 
     def test_the_priced_heal_reaches_the_notes_with_its_numbers(self):
         result = calculate_payload({**_PROBE, "minor_runes": ["Taste of Blood"]})
-        assert any(
-            "heals 16 at level 1 rising to 40 at level 18" in note
-            for note in result["notes"]
-        )
+        assert any("heals 16 at level 1 rising to 40 at level 18" in note for note in result["notes"])
 
 
 class TestThePathIsCovered:
@@ -360,9 +311,5 @@ class TestThePathIsCovered:
 def _stat_context(*, stacks=None):
     """A stat context at level 18, optionally carrying a Hunter stack count."""
     return rune_effects.RuneStatContext(
-        level=18,
-        is_melee=False,
-        options=(
-            {} if stacks is None else {"Ultimate Hunter": {"hunter_stacks": stacks}}
-        ),
+        level=18, is_melee=False, options=({} if stacks is None else {"Ultimate Hunter": {"hunter_stacks": stacks}})
     )

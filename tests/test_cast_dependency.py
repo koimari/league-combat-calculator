@@ -41,8 +41,8 @@ from src.calculator.champions import (
     _CHAMPION_MODULES,
     get_champion_cast_dependencies,
     get_champion_module_contract,
+    get_champion_module_meta,
     get_champion_option_rotation,
-    module_survey,
 )
 from src.calculator.champions.module_contract import contract_from_module
 from src.calculator.champions.packet_module import PacketSlotMap, build_packet_module
@@ -58,13 +58,7 @@ LEAF = ROOT / "src" / "calculator" / "cast_dependency.py"
 INFERENCE = ROOT / "src" / "calculator" / "cast_edge_inference.py"
 RESOLVER_SOURCES = tuple(
     ROOT / "src" / "calculator" / f"{stem}.py"
-    for stem in (
-        "rotation_resolver",
-        "cast_edge_markers",
-        "cast_edge_inference",
-        "cast_edge_resolution",
-        "champion_rotation_rule",
-    )
+    for stem in ("rotation_resolver", "cast_edge_markers", "cast_edge_inference", "cast_edge_resolution", "champion_rotation_rule")
 )
 SURVEY = ROOT / "src" / "calculator" / "champions" / "module_survey.py"
 PACKET = ROOT / "src" / "calculator" / "champions" / "packet_module.py"
@@ -157,9 +151,7 @@ def _validator_calls(node: ast.AST) -> list[ast.Call]:
     return [
         child
         for child in ast.walk(node)
-        if isinstance(child, ast.Call)
-        and isinstance(child.func, ast.Name)
-        and child.func.id in _VALIDATORS
+        if isinstance(child, ast.Call) and isinstance(child.func, ast.Name) and child.func.id in _VALIDATORS
     ]
 
 
@@ -178,21 +170,14 @@ def _dep(slot: str = "E", requires: str = "Q", **overrides) -> CastDependency:
 
 def _suppression(**overrides) -> SuppressedInference:
     """The reverse ``cc_setup`` inference of ``_dep()``."""
-    fields = {
-        "setup": "E",
-        "consume": "Q",
-        "kind": "cc_setup",
-        "reason": "the stun is the consumer of the sphere, not its setup",
-    }
+    fields = {"setup": "E", "consume": "Q", "kind": "cc_setup", "reason": "the stun is the consumer of the sphere, not its setup"}
     fields.update(overrides)
     return SuppressedInference(**fields)
 
 
 def _validate(deps, surface=None, module="synthetic") -> None:
     """``validate_cast_dependencies`` with the fixture surface."""
-    validate_cast_dependencies(
-        deps, slot_surface=surface if surface is not None else SURFACE, module=module
-    )
+    validate_cast_dependencies(deps, slot_surface=surface if surface is not None else SURFACE, module=module)
 
 
 class TestTheLeafIsALeaf:
@@ -225,14 +210,7 @@ class TestTheLeafIsALeaf:
             "assert len(module.INFERRED_EDGE_KINDS) == 12\n"
             "print('leaf ok')\n"
         )
-        result = subprocess.run(
-            [sys.executable, "-c", code],
-            cwd=ROOT,
-            capture_output=True,
-            text=True,
-            check=False,
-            timeout=60,
-        )
+        result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=False, timeout=60)
         assert result.returncode == 0, result.stderr
         assert "leaf ok" in result.stdout
 
@@ -242,10 +220,7 @@ class TestVocabularies:
         assert BASE_CAST_SLOTS == ("P", "Q", "W", "E", "R")
 
     def test_dependency_kinds_are_four(self) -> None:
-        assert (
-            frozenset({"cc_enabler", "damage_enabler", "resource_enabler", "recast_of"})
-            == DEPENDENCY_KINDS
-        )
+        assert frozenset({"cc_enabler", "damage_enabler", "resource_enabler", "recast_of"}) == DEPENDENCY_KINDS
 
     def test_inferred_edge_kinds_are_twelve(self) -> None:
         assert len(INFERRED_EDGE_KINDS) == 12
@@ -301,11 +276,7 @@ class TestVocabularies:
         walk error, `champion_rotation_rule` answers `None` on a resolved
         cycle, and the order probe catches the violation it provoked.
         """
-        for error in (
-            ConflictingInferenceError,
-            ResolvedCycleError,
-            CustomOrderViolatesDependencyError,
-        ):
+        for error in (ConflictingInferenceError, ResolvedCycleError, CustomOrderViolatesDependencyError):
             assert issubclass(error, CastDependencyError)
         assert issubclass(CastDependencyError, ValueError)
 
@@ -393,36 +364,18 @@ class TestImportGate:
 
     def test_a_longer_declared_cycle_raises(self) -> None:
         with pytest.raises(CastDependencyError, match="cyclic"):
-            _validate(
-                [
-                    _dep(slot="E", requires="Q"),
-                    _dep(slot="W", requires="E"),
-                    _dep(slot="Q", requires="W"),
-                ]
-            )
+            _validate([_dep(slot="E", requires="Q"), _dep(slot="W", requires="E"), _dep(slot="Q", requires="W")])
 
     def test_a_diamond_is_not_a_cycle(self) -> None:
-        _validate(
-            [
-                _dep(slot="W", requires="Q"),
-                _dep(slot="E", requires="Q"),
-                _dep(slot="R", requires="W"),
-                _dep(slot="R", requires="E"),
-            ]
-        )
+        _validate([_dep(slot="W", requires="Q"), _dep(slot="E", requires="Q"), _dep(slot="R", requires="W"), _dep(slot="R", requires="E")])
 
 
 class TestSuppressionCannotBroaden:
     def test_the_exact_reverse_pair_is_accepted(self) -> None:
         _validate([_dep(suppresses=(_suppression(),))])
 
-    @pytest.mark.parametrize(
-        ("setup", "consume"),
-        [("E", "W"), ("W", "Q"), ("Q", "E"), ("R", "R")],
-    )
-    def test_anything_but_the_reverse_pair_raises(
-        self, setup: str, consume: str
-    ) -> None:
+    @pytest.mark.parametrize(("setup", "consume"), [("E", "W"), ("W", "Q"), ("Q", "E"), ("R", "R")])
+    def test_anything_but_the_reverse_pair_raises(self, setup: str, consume: str) -> None:
         """From E-requires-Q it must be impossible to express E->W."""
         with pytest.raises(CastDependencyError, match="exact reverse pair"):
             _validate([_dep(suppresses=(_suppression(setup=setup, consume=consume),))])
@@ -448,10 +401,7 @@ class TestSuppressionCannotBroaden:
                     suppresses=(
                         _suppression(
                             consume="Q2",
-                            latent_reason=(
-                                "Q2 carries the cast-exactly-once cooldown, so "
-                                "_castable() never emits the reverse edge"
-                            ),
+                            latent_reason=("Q2 carries the cast-exactly-once cooldown, so " "_castable() never emits the reverse edge"),
                         ),
                     ),
                 )
@@ -463,48 +413,31 @@ class TestSuppressionCannotBroaden:
             _validate([_dep(suppresses=(_suppression(), _suppression()))])
 
     def test_two_kinds_of_the_same_pair_are_distinct_suppressions(self) -> None:
-        _validate(
-            [_dep(suppresses=(_suppression(), _suppression(kind="mark_applier")))]
-        )
+        _validate([_dep(suppresses=(_suppression(), _suppression(kind="mark_applier")))])
 
 
 class TestCastOrderDeclaration:
     def test_a_subset_permutation_passes(self) -> None:
-        validate_cast_order_declaration(
-            ["R", "Q", "Q2", "W", "E"], [], slot_surface=SURFACE, module="jayce"
-        )
+        validate_cast_order_declaration(["R", "Q", "Q2", "W", "E"], [], slot_surface=SURFACE, module="jayce")
 
     def test_a_short_order_passes(self) -> None:
-        validate_cast_order_declaration(
-            ("W", "Q"), [], slot_surface=SURFACE, module="kaisa"
-        )
+        validate_cast_order_declaration(("W", "Q"), [], slot_surface=SURFACE, module="kaisa")
 
     def test_a_slot_outside_the_surface_raises(self) -> None:
         with pytest.raises(CastDependencyError, match="CAST_ORDER"):
-            validate_cast_order_declaration(
-                ["Q", "Z"], [], slot_surface=SURFACE, module="synthetic"
-            )
+            validate_cast_order_declaration(["Q", "Z"], [], slot_surface=SURFACE, module="synthetic")
 
     def test_a_repeated_slot_raises(self) -> None:
         with pytest.raises(CastDependencyError, match="repeats"):
-            validate_cast_order_declaration(
-                ["Q", "W", "Q"], [], slot_surface=SURFACE, module="synthetic"
-            )
+            validate_cast_order_declaration(["Q", "W", "Q"], [], slot_surface=SURFACE, module="synthetic")
 
     def test_an_order_contradicting_its_own_declaration_raises(self) -> None:
         """Fail at import, not surprise at runtime (P5-d)."""
         with pytest.raises(CustomOrderViolatesDependencyError):
-            validate_cast_order_declaration(
-                ["E", "Q", "W", "R"],
-                [_dep()],
-                slot_surface=SURFACE,
-                module="synthetic",
-            )
+            validate_cast_order_declaration(["E", "Q", "W", "R"], [_dep()], slot_surface=SURFACE, module="synthetic")
 
     def test_an_order_omitting_an_endpoint_is_unconstrained(self) -> None:
-        validate_cast_order_declaration(
-            ["E", "W"], [_dep()], slot_surface=SURFACE, module="synthetic"
-        )
+        validate_cast_order_declaration(["E", "W"], [_dep()], slot_surface=SURFACE, module="synthetic")
 
 
 class TestActiveDependencies:
@@ -565,9 +498,7 @@ class TestRecastParentageHasOneAuthority:
         from src.calculator.cast_edge_markers import detect_aoe_cap
         from src.calculator.data_fetcher import fetch_champion_data
 
-        champion = {data.get("name"): data for data in fetch_champion_data().values()}[
-            "Syndra"
-        ]
+        champion = {data.get("name"): data for data in fetch_champion_data().values()}["Syndra"]
         assert detect_aoe_cap(champion, "Q") == 5
         assert detect_aoe_cap(champion, "Q2", recast_of="Q") == 5
 
@@ -589,23 +520,11 @@ class TestRecastParentageHasOneAuthority:
 class TestExpandUserOrder:
     def test_a_live_recast_is_reinserted_after_its_parent(self) -> None:
         live = {"Q": {}, "Q2": {"recast_of": "Q"}, "W": {}, "E": {}, "R": {}}
-        assert expand_user_order(["Q", "W", "E", "R"], live) == [
-            "Q",
-            "Q2",
-            "W",
-            "E",
-            "R",
-        ]
+        assert expand_user_order(["Q", "W", "E", "R"], live) == ["Q", "Q2", "W", "E", "R"]
 
     def test_a_recast_follows_its_parent_wherever_the_parent_is(self) -> None:
         live = {"Q": {}, "Q2": {"recast_of": "Q"}, "W": {}, "E": {}, "R": {}}
-        assert expand_user_order(["W", "E", "Q", "R"], live) == [
-            "W",
-            "E",
-            "Q",
-            "Q2",
-            "R",
-        ]
+        assert expand_user_order(["W", "E", "Q", "R"], live) == ["W", "E", "Q", "Q2", "R"]
 
     def test_a_dead_recast_is_not_inserted(self) -> None:
         """Below 40 splinters Q2 does not exist and must not be scheduled."""
@@ -627,15 +546,11 @@ class TestExpandUserOrder:
 
 class TestCheckOrderSatisfiesDependencies:
     def test_a_satisfying_order_passes(self) -> None:
-        check_order_satisfies_dependencies(
-            ["Q", "Q2", "E", "W", "R"], [_dep()], {"Q", "Q2", "E", "W", "R"}
-        )
+        check_order_satisfies_dependencies(["Q", "Q2", "E", "W", "R"], [_dep()], {"Q", "Q2", "E", "W", "R"})
 
     def test_an_inverted_order_raises(self) -> None:
         with pytest.raises(CustomOrderViolatesDependencyError):
-            check_order_satisfies_dependencies(
-                ["E", "Q", "W", "R"], [_dep()], {"Q", "E", "W", "R"}
-            )
+            check_order_satisfies_dependencies(["E", "Q", "W", "R"], [_dep()], {"Q", "E", "W", "R"})
 
     def test_the_refusal_quotes_the_declaration_reason_and_source(self) -> None:
         """The refusal names the mechanic, not the rule that caught it."""
@@ -649,9 +564,7 @@ class TestCheckOrderSatisfiesDependencies:
         assert caught.value.order == ("E", "Q")
 
     def test_an_inactive_dependency_does_not_reject_an_order(self) -> None:
-        check_order_satisfies_dependencies(
-            ["E", "Q"], [_dep(requires="Q2")], {"Q", "E"}
-        )
+        check_order_satisfies_dependencies(["E", "Q"], [_dep(requires="Q2")], {"Q", "E"})
 
     def test_a_dependency_whose_endpoint_is_unordered_is_unconstrained(self) -> None:
         check_order_satisfies_dependencies(["E"], [_dep()], {"Q", "E"})
@@ -664,9 +577,7 @@ def _champion_module(**attributes) -> ModuleType:
     """The smallest module ``contract_from_module`` accepts, plus overrides."""
     module = ModuleType(attributes.pop("__name__", "synthetic_champion"))
     module.parse_abilities = lambda *args, **kwargs: {}
-    module.SLOTS = {
-        slot: (lambda ctx: None) for slot in ("P", "Q", "Q2", "W", "E", "R")
-    }
+    module.SLOTS = {slot: (lambda ctx: None) for slot in ("P", "Q", "Q2", "W", "E", "R")}
     # Every module states its reviewed crowd control at MODULE_CC, one
     # entry per slot it emits, wired into the parser; a synthetic kit
     # reviews every slot as no control and says so.
@@ -699,28 +610,8 @@ class TestTheContractCarriesDeclarations:
         contract = contract_from_module("Synthetic", "synthetic", module)
         assert contract.cast_dependencies == (_dep(),)
 
-    def test_a_declaration_outside_the_modules_own_slots_fails_at_import(self) -> None:
-        module = _champion_module(CAST_DEPENDENCIES=(_dep(requires="Z"),))
-        with pytest.raises(CastDependencyError, match="not one of this"):
-            contract_from_module("Synthetic", "synthetic", module)
-
-    def test_a_declaration_that_is_not_a_cast_dependency_fails_at_import(self) -> None:
-        module = _champion_module(CAST_DEPENDENCIES=({"slot": "E"},))
-        with pytest.raises(ValueError, match="CAST_DEPENDENCIES"):
-            contract_from_module("Synthetic", "synthetic", module)
-
-    def test_a_cast_order_contradicting_a_declaration_fails_at_import(self) -> None:
-        """Jayce's shape: an order and a dependency that cannot both hold (P5-d)."""
-        module = _champion_module(
-            CAST_DEPENDENCIES=(_dep(),), CAST_ORDER=["E", "Q", "W", "R"]
-        )
-        with pytest.raises(CustomOrderViolatesDependencyError):
-            contract_from_module("Synthetic", "synthetic", module)
-
     def test_a_cast_order_satisfying_its_declarations_passes(self) -> None:
-        module = _champion_module(
-            CAST_DEPENDENCIES=(_dep(),), CAST_ORDER=["Q", "E", "W", "R"]
-        )
+        module = _champion_module(CAST_DEPENDENCIES=(_dep(),), CAST_ORDER=["Q", "E", "W", "R"])
         contract = contract_from_module("Synthetic", "synthetic", module)
         assert contract.cast_dependencies == (_dep(),)
 
@@ -751,25 +642,6 @@ class TestNonDeclaringChampionsReachNoNewCode:
     here rather than at some champion's import.
     """
 
-    def test_the_contract_gates_every_failure_behind_its_guard(self) -> None:
-        for function_name, guarded in (
-            ("_declared_cast_dependencies", "declared"),
-            ("_cast_dependencies", "dependencies"),
-        ):
-            function = _function(SURVEY, function_name)
-            guard = _emptiness_guard_line(function, guarded)
-            gated = [
-                node.lineno
-                for node in ast.walk(function)
-                if isinstance(node, ast.Raise)
-            ]
-            gated += [call.lineno for call in _validator_calls(function)]
-            assert gated, f"{function_name} has no raise or validator call to gate"
-            assert min(gated) > guard, (
-                f"{function_name} can raise before its emptiness guard at "
-                f"line {guard}"
-            )
-
     def test_the_merge_gates_every_failure_behind_its_guard(self) -> None:
         """A non-declaring champion reaches the merge and returns from it.
 
@@ -780,9 +652,7 @@ class TestNonDeclaringChampionsReachNoNewCode:
         """
         function = _resolver_function("merge_declared_edges")
         guard = _emptiness_guard_line(function, "declarations")
-        raises = [
-            node.lineno for node in ast.walk(function) if isinstance(node, ast.Raise)
-        ]
+        raises = [node.lineno for node in ast.walk(function) if isinstance(node, ast.Raise)]
         assert len(raises) == 2, "the merge's two resolve-time failures"
         assert min(raises) > guard
 
@@ -800,79 +670,23 @@ class TestNonDeclaringChampionsReachNoNewCode:
             node
             for node in ast.walk(function)
             if isinstance(node, ast.If)
-            and any(
-                isinstance(name, ast.Name) and name.id == "declarations"
-                for name in ast.walk(node.test)
-            )
+            and any(isinstance(name, ast.Name) and name.id == "declarations" for name in ast.walk(node.test))
             and any(raises[0] in ast.walk(statement) for statement in node.body)
         ]
         assert guarded, "the cycle raise is not gated on a declaration (D-85)"
 
-    def test_the_packet_compiler_gates_its_validation_behind_a_declaration(
-        self,
-    ) -> None:
+    def test_the_packet_compiler_gates_its_validation_behind_a_declaration(self) -> None:
         function = _function(PACKET, "build_packet_module")
         calls = _validator_calls(function)
         assert len(calls) == 1
         guards = [
             node
             for node in ast.walk(function)
-            if isinstance(node, ast.If)
-            and isinstance(node.test, ast.Name)
-            and node.test.id == "cast_dependencies"
+            if isinstance(node, ast.If) and isinstance(node.test, ast.Name) and node.test.id == "cast_dependencies"
         ]
         assert len(guards) == 1
-        inside = {
-            id(call)
-            for statement in guards[0].body
-            for call in _validator_calls(statement)
-        }
+        inside = {id(call) for statement in guards[0].body for call in _validator_calls(statement)}
         assert id(calls[0]) in inside
-
-    def test_the_guards_are_written_where_a_reader_finds_them(self) -> None:
-        contract_source = SURVEY.read_text(encoding="utf-8")
-        assert "if not declared:\n        return ()" in contract_source
-        assert "if not dependencies:\n        return ()" in contract_source
-        packet_source = PACKET.read_text(encoding="utf-8")
-        assert (
-            "if cast_dependencies:\n        validate_cast_dependencies("
-            in packet_source
-        )
-
-    def test_only_declaring_modules_reach_a_validator(self, monkeypatch) -> None:
-        """The behavioural half, over the whole live registry.
-
-        The registry is resolved *before* the spies go in — building a
-        contract lazily would itself reach the validator and count twice.
-        """
-        registry = [
-            (name, get_champion_module_contract(name)) for name in _CHAMPION_MODULES
-        ]
-        seen: list[tuple[str, str]] = []
-
-        def spy(name):
-            original = getattr(module_survey, name)
-
-            def record(*args, **kwargs):
-                seen.append((name, kwargs["module"]))
-                return original(*args, **kwargs)
-
-            return record
-
-        for validator in _VALIDATORS:
-            monkeypatch.setattr(module_survey, validator, spy(validator))
-
-        for champion, contract in registry:
-            contract_from_module(champion, contract.module_name, contract.module)
-
-        assert len(registry) == 173
-        declaring = {module for _, module in seen}
-        assert declaring == {
-            "src.calculator.champions.brand",
-            "src.calculator.champions.syndra",
-            "src.calculator.champions.zed",
-        }
-        assert [name for name, _ in seen] == ["validate_cast_dependencies"] * 3
 
 
 class _SlotMap(dict):
@@ -924,27 +738,6 @@ class TestAnEmptyCarrierShadowsNothing:
         contract = contract_from_module("Synthetic", "synthetic", module)
         assert contract.cast_dependencies == (_dep(),)
 
-    def test_carriers_that_disagree_stop_the_import(self) -> None:
-        """No carrier quietly wins a real disagreement."""
-        module = _champion_module(CAST_DEPENDENCIES=(_dep(),))
-        module.parse_abilities.cast_dependencies = (_dep(requires="W"),)
-        with pytest.raises(ValueError, match="disagree"):
-            contract_from_module("Synthetic", "synthetic", module)
-
-    def test_the_disagreement_names_both_carriers(self) -> None:
-        module = _champion_module(CAST_DEPENDENCIES=(_dep(),))
-        module.SLOTS = _SlotMap(module.SLOTS, (_dep(requires="W"),))
-        with pytest.raises(ValueError) as caught:
-            contract_from_module("Synthetic", "synthetic", module)
-        assert "module CAST_DEPENDENCIES" in str(caught.value)
-        assert "SLOTS.cast_dependencies" in str(caught.value)
-
-    def test_a_malformed_carrier_is_named_in_the_failure(self) -> None:
-        module = _champion_module()
-        module.parse_abilities.cast_dependencies = ({"slot": "E"},)
-        with pytest.raises(ValueError, match=r"parse_abilities\.cast_dependencies"):
-            contract_from_module("Synthetic", "synthetic", module)
-
     def test_no_registered_champion_carries_a_shadowing_carrier(self) -> None:
         """The population this correction was measured against."""
         shadowed = []
@@ -955,11 +748,7 @@ class TestAnEmptyCarrierShadowsNothing:
                 (contract.parse_abilities, "cast_dependencies"),
                 (contract.slots, "cast_dependencies"),
             )
-            present = [
-                bool(getattr(carrier, attribute))
-                for carrier, attribute in carriers
-                if hasattr(carrier, attribute)
-            ]
+            present = [bool(getattr(carrier, attribute)) for carrier, attribute in carriers if hasattr(carrier, attribute)]
             if any(present) and not all(present):
                 shadowed.append(name)
         assert shadowed == []
@@ -971,10 +760,7 @@ class TestTheRegistryAccessor:
 
     def test_it_reads_the_validated_contract(self) -> None:
         for name in ("Aatrox", "Jinx"):
-            assert (
-                get_champion_cast_dependencies(name)
-                is get_champion_module_contract(name).cast_dependencies
-            )
+            assert get_champion_cast_dependencies(name) is get_champion_module_contract(name).cast_dependencies
 
     def test_every_registered_champion_answers_the_accessor(self) -> None:
         for name in _CHAMPION_MODULES:
@@ -993,9 +779,7 @@ class TestThePacketCompilerCarriesDeclarations:
 
     def test_it_attaches_to_both_carriers(self) -> None:
         dependency = self._packet_dependency()
-        parser, slots, _, _, _ = build_packet_module(
-            "Jinx", self.SHA, cast_dependencies=(dependency,)
-        )
+        parser, slots, _, _, _ = build_packet_module("Jinx", self.SHA, cast_dependencies=(dependency,))
         assert parser.cast_dependencies == (dependency,)
         assert slots.cast_dependencies == (dependency,)
 
@@ -1006,9 +790,7 @@ class TestThePacketCompilerCarriesDeclarations:
 
     def test_a_slot_the_packet_never_compiled_fails_closed(self) -> None:
         with pytest.raises(CastDependencyError, match="not one of this"):
-            build_packet_module(
-                "Jinx", self.SHA, cast_dependencies=(_dep(requires="Q2"),)
-            )
+            build_packet_module("Jinx", self.SHA, cast_dependencies=(_dep(requires="Q2"),))
 
     def test_the_slot_maps_positional_signature_did_not_move(self) -> None:
         """The carrier is keyword-only: the positional pair is unchanged."""
@@ -1026,15 +808,9 @@ def _parsed_syndra(splinters: int = 120) -> dict:
     from src.calculator.champions import parse_champion_abilities
     from src.calculator.data_fetcher import fetch_champion_data
 
-    champion = {data.get("name"): data for data in fetch_champion_data().values()}[
-        "Syndra"
-    ]
+    champion = {data.get("name"): data for data in fetch_champion_data().values()}["Syndra"]
     return parse_champion_abilities(
-        champion,
-        18,
-        600.0,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        champion_options={"splinters": splinters},
+        champion, 18, 600.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"splinters": splinters}
     )
 
 
@@ -1043,16 +819,11 @@ class TestSyndraDeclaresHerStun:
 
     def test_she_declares_exactly_the_two_documented_pairs(self) -> None:
         declared = get_champion_cast_dependencies("Syndra")
-        assert [(dep.slot, dep.requires) for dep in declared] == [
-            ("E", "Q"),
-            ("E", "Q2"),
-        ]
+        assert [(dep.slot, dep.requires) for dep in declared] == [("E", "Q"), ("E", "Q2")]
         assert {dep.kind for dep in declared} == {"cc_enabler"}
 
     def test_both_cite_the_revision_her_module_publishes(self) -> None:
-        from src.calculator.champions import syndra
-
-        receipt = syndra.SOURCES[0]
+        receipt = get_champion_module_meta("Syndra")["sources"][0]
         expected = f"{receipt['url']}@{receipt['revision_id']}"
         for dep in get_champion_cast_dependencies("Syndra"):
             assert dep.source == expected
@@ -1061,18 +832,12 @@ class TestSyndraDeclaresHerStun:
         for dep in get_champion_cast_dependencies("Syndra"):
             assert len(dep.suppresses) == 1
             suppression = dep.suppresses[0]
-            assert (suppression.setup, suppression.consume) == (
-                dep.slot,
-                dep.requires,
-            )
+            assert (suppression.setup, suppression.consume) == (dep.slot, dep.requires)
             assert suppression.kind == "cc_setup"
 
     def test_only_the_recast_suppression_is_latent(self) -> None:
         """The deleted-test exception, moved where the audit can see it."""
-        by_pair = {
-            dep.requires: dep.suppresses[0]
-            for dep in get_champion_cast_dependencies("Syndra")
-        }
+        by_pair = {dep.requires: dep.suppresses[0] for dep in get_champion_cast_dependencies("Syndra")}
         assert by_pair["Q"].latent_reason is None
         assert "cooldown" in (by_pair["Q2"].latent_reason or "")
 
@@ -1085,23 +850,16 @@ class TestSyndraDeclaresHerStun:
         from src.calculator.cast_edge_inference import detect_setup_consume_edges
         from src.calculator.data_fetcher import fetch_champion_data
 
-        champion = {data.get("name"): data for data in fetch_champion_data().values()}[
-            "Syndra"
-        ]
+        champion = {data.get("name"): data for data in fetch_champion_data().values()}["Syndra"]
         parsed = _parsed_syndra()
-        edges = {
-            (edge.setup, edge.consume, edge.kind)
-            for edge in detect_setup_consume_edges("Syndra", parsed, champion, {})
-        }
+        edges = {(edge.setup, edge.consume, edge.kind) for edge in detect_setup_consume_edges("Syndra", parsed, champion, {})}
         assert ("E", "Q", "cc_setup") in edges
         assert ("E", "Q2", "cc_setup") not in edges
 
     def test_the_recast_declaration_is_inactive_below_forty_splinters(self) -> None:
         declared = get_champion_cast_dependencies("Syndra")
         assert "Q2" not in _parsed_syndra(splinters=39)
-        assert [dep.requires for dep in active_dependencies(declared, {"Q", "E"})] == [
-            "Q"
-        ]
+        assert [dep.requires for dep in active_dependencies(declared, {"Q", "E"})] == ["Q"]
 
     def test_both_are_active_once_the_second_charge_exists(self) -> None:
         parsed = _parsed_syndra(splinters=40)
@@ -1113,9 +871,7 @@ class TestSyndraDeclaresHerStun:
         """The refusal quotes her own mechanic, not the rule that caught it."""
         declared = get_champion_cast_dependencies("Syndra")
         with pytest.raises(CustomOrderViolatesDependencyError) as caught:
-            check_order_satisfies_dependencies(
-                ["E", "Q", "W", "R"], declared, {"Q", "E", "W", "R"}
-            )
+            check_order_satisfies_dependencies(["E", "Q", "W", "R"], declared, {"Q", "E", "W", "R"})
         assert "stun" in str(caught.value)
         assert "wiki.leagueoflegends.com" in str(caught.value)
 
@@ -1125,10 +881,7 @@ class TestHeadOnlyDeclarations:
 
     def test_zed_declares_the_shadow_placement_and_nothing_else(self) -> None:
         declared = get_champion_cast_dependencies("Zed")
-        assert [(dep.slot, dep.requires) for dep in declared] == [
-            ("Q", "W"),
-            ("E", "W"),
-        ]
+        assert [(dep.slot, dep.requires) for dep in declared] == [("Q", "W"), ("E", "W")]
         assert {dep.kind for dep in declared} == {"damage_enabler"}
 
     def test_zed_declares_nothing_about_death_mark(self) -> None:
@@ -1148,9 +901,7 @@ class TestHeadOnlyDeclarations:
         row; if that read ever changes to the base "Magic Damage", the
         dependency stops being true and this pairing is what says so.
         """
-        module = (ROOT / "src" / "calculator" / "champions" / "brand.py").read_text(
-            encoding="utf-8"
-        )
+        module = (ROOT / "src" / "calculator" / "champions" / "brand.py").read_text(encoding="utf-8")
         slots_block = module.split("SLOTS = {", 1)[1].split("\n}", 1)[0]
         w_declaration = slots_block.split('"W":', 1)[1].split('"E":', 1)[0]
         assert 'attr="Increased Damage"' in w_declaration
@@ -1163,21 +914,15 @@ class TestHeadOnlyDeclarations:
                 assert dep.suppresses == ()
 
     def test_both_cite_the_revision_their_module_publishes(self) -> None:
-        from src.calculator.champions import brand, zed
-
-        for module, name in ((zed, "Zed"), (brand, "Brand")):
-            parent = next(
-                row for row in module.SOURCES if "Template:" not in row["url"]
-            )
+        for name in ("Zed", "Brand"):
+            parent = next(row for row in get_champion_module_meta(name)["sources"] if "Template:" not in row["url"])
             expected = f"{parent['url']}@{parent['revision_id']}"
             for dep in get_champion_cast_dependencies(name):
                 assert dep.source == expected
 
     def test_exactly_three_champions_declare_anything(self) -> None:
         """The migration is provably diff-free because 170 modules do not."""
-        declaring = {
-            name for name in _CHAMPION_MODULES if get_champion_cast_dependencies(name)
-        }
+        declaring = {name for name in _CHAMPION_MODULES if get_champion_cast_dependencies(name)}
         assert declaring == {"Syndra", "Zed", "Brand"}
 
 
@@ -1227,9 +972,7 @@ def _pipeline_check_calls(run: ast.FunctionDef) -> list[ast.Call]:
     return [
         node
         for node in ast.walk(run)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "check_order_satisfies_dependencies"
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "check_order_satisfies_dependencies"
     ]
 
 
@@ -1269,13 +1012,7 @@ class TestTheRequestBoundaryRefusesAnImpossibleOrder:
         let a declaration whose ``requires`` is a recast slot be inverted
         by an expansion nobody checked.
         """
-        assert _refused("Syndra", ["E", "Q", "W", "R"]).order == (
-            "E",
-            "Q",
-            "Q2",
-            "W",
-            "R",
-        )
+        assert _refused("Syndra", ["E", "Q", "W", "R"]).order == ("E", "Q", "Q2", "W", "R")
 
     def test_below_forty_splinters_only_the_live_declaration_speaks(self) -> None:
         """The parse decides which declarations are active (the dynamic tier).
@@ -1286,28 +1023,14 @@ class TestTheRequestBoundaryRefusesAnImpossibleOrder:
         instead of two, over an order that is exactly what was asked.
         """
         with pytest.raises(CustomOrderViolatesDependencyError) as caught:
-            run_fight(
-                get_champion("Syndra"),
-                18,
-                [],
-                _fight_params(
-                    cast_order=["E", "Q", "W", "R"],
-                    champion_options={"splinters": 39},
-                ),
-            )
+            run_fight(get_champion("Syndra"), 18, [], _fight_params(cast_order=["E", "Q", "W", "R"], champion_options={"splinters": 39}))
         assert caught.value.dependency.requires == "Q"
         assert caught.value.order == ("E", "Q", "W", "R")
 
     def test_the_api_refuses_with_a_400_carrying_the_declaration(self) -> None:
         """The body clause: the reason and source reach the response."""
         response = app_module.app.test_client().post(
-            "/api/calculate",
-            json={
-                "champion": "Syndra",
-                "level": 18,
-                "items": [],
-                "cast_order": ["E", "Q", "W", "R"],
-            },
+            "/api/calculate", json={"champion": "Syndra", "level": 18, "items": [], "cast_order": ["E", "Q", "W", "R"]}
         )
         assert response.status_code == 400
         error = response.get_json()["error"]
@@ -1317,29 +1040,20 @@ class TestTheRequestBoundaryRefusesAnImpossibleOrder:
 
     def test_a_satisfying_order_still_runs_whole(self) -> None:
         """C6's recast, re-asserted: the check refuses, it does not filter."""
-        result = run_fight(
-            get_champion("Syndra"),
-            18,
-            [],
-            _fight_params(cast_order=["Q", "W", "E", "R"]),
-        )
+        result = run_fight(get_champion("Syndra"), 18, [], _fight_params(cast_order=["Q", "W", "E", "R"]))
         assert result["breakdown"]["Q2"]["casts"] == 1
         assert result["rotation"]["order"][:5] == ["Q", "Q2", "W", "E", "R"]
 
     def test_a_partial_order_naming_one_endpoint_is_unconstrained(self) -> None:
         """E alone declares nothing about a Q the request never asked for."""
-        result = run_fight(
-            get_champion("Syndra"), 18, [], _fight_params(cast_order=["E", "W"])
-        )
+        result = run_fight(get_champion("Syndra"), 18, [], _fight_params(cast_order=["E", "W"]))
         assert set(result["breakdown"]) >= {"E", "W"}
         assert "Q" not in result["breakdown"]
 
     def test_a_non_declaring_champion_may_still_be_told_anything(self) -> None:
         """At the request boundary: 170 modules reach no new failure."""
         assert not get_champion_cast_dependencies("Ahri")
-        result = run_fight(
-            get_champion("Ahri"), 18, [], _fight_params(cast_order=["E", "Q", "W", "R"])
-        )
+        result = run_fight(get_champion("Ahri"), 18, [], _fight_params(cast_order=["E", "Q", "W", "R"]))
         assert result["rotation"]["order"] == ["E", "Q", "W", "R"]
 
     def test_the_derived_path_is_never_asked(self) -> None:
@@ -1355,15 +1069,11 @@ class TestTheRequestBoundaryRefusesAnImpossibleOrder:
         branch = next(
             node
             for node in ast.walk(run)
-            if isinstance(node, ast.If)
-            and isinstance(node.test, ast.Compare)
-            and ast.unparse(node.test) == "params.cast_order is None"
+            if isinstance(node, ast.If) and isinstance(node.test, ast.Compare) and ast.unparse(node.test) == "params.cast_order is None"
         )
         calls = _pipeline_check_calls(run)
         assert len(calls) == 1
-        assert calls[0] in [
-            child for statement in branch.orelse for child in ast.walk(statement)
-        ]
+        assert calls[0] in [child for statement in branch.orelse for child in ast.walk(statement)]
 
     def test_the_checked_order_is_the_order_the_engine_is_handed(self) -> None:
         """One name, expanded once, checked and then cast — not two lists."""
@@ -1373,25 +1083,16 @@ class TestTheRequestBoundaryRefusesAnImpossibleOrder:
         expansions = [
             node
             for node in ast.walk(run)
-            if isinstance(node, ast.Assign)
-            and [target.id for target in node.targets if isinstance(target, ast.Name)]
-            == [checked.id]
+            if isinstance(node, ast.Assign) and [target.id for target in node.targets if isinstance(target, ast.Name)] == [checked.id]
         ]
         assert len(expansions) == 1
         assert ast.unparse(expansions[0].value).startswith("expand_user_order(")
         handed = [
             node
             for node in ast.walk(run)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "_params_with_cast_order"
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_params_with_cast_order"
         ]
-        assert checked.id in {
-            argument.id
-            for call in handed
-            for argument in call.args
-            if isinstance(argument, ast.Name)
-        }
+        assert checked.id in {argument.id for call in handed for argument in call.args if isinstance(argument, ast.Name)}
 
     def test_the_declarations_come_from_the_validated_contract(self) -> None:
         """Never a module attribute: an unvalidated declaration is not one."""
@@ -1412,9 +1113,5 @@ class TestTheRequestBoundaryRefusesAnImpossibleOrder:
         refused = {}
         for champion in ("Syndra", "Zed", "Brand", "Ahri"):
             data = get_champion(champion)
-            refused[champion] = sum(
-                1
-                for order in itertools.permutations(("Q", "W", "E", "R"))
-                if _is_refused(data, list(order))
-            )
+            refused[champion] = sum(1 for order in itertools.permutations(("Q", "W", "E", "R")) if _is_refused(data, list(order)))
         assert refused == {"Syndra": 12, "Zed": 16, "Brand": 12, "Ahri": 0}

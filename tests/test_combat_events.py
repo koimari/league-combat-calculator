@@ -7,13 +7,7 @@ from src.calculator.combat_events import parse_combat_events
 
 
 def event(slot="E", time=2.0, recipient="enemy:Malphite", id="cast-1", caster="main"):
-    return {
-        "id": id,
-        "time": time,
-        "caster_id": caster,
-        "slot": slot,
-        "recipient_id": recipient,
-    }
+    return {"id": id, "time": time, "caster_id": caster, "slot": slot, "recipient_id": recipient}
 
 
 def payload(events):
@@ -25,14 +19,8 @@ def payload(events):
             "fight_mode": "time_based",
             "fight_duration": 20,
             "combat_events": events,
-            "enemies": [
-                {"champion": "Garen", "level": 18, "items": []},
-                {"champion": "Malphite", "level": 18, "items": []},
-            ],
-            "allies": [
-                {"champion": "Garen", "level": 18, "items": []},
-                {"champion": "Ashe", "level": 18, "items": []},
-            ],
+            "enemies": [{"champion": "Garen", "level": 18, "items": []}, {"champion": "Malphite", "level": 18, "items": []}],
+            "allies": [{"champion": "Garen", "level": 18, "items": []}, {"champion": "Ashe", "level": 18, "items": []}],
         },
         deterministic=True,
     )
@@ -40,11 +28,7 @@ def payload(events):
 
 def test_selected_second_enemy_receives_the_cast():
     result = payload([event()])
-    damage = [
-        row
-        for row in result["combat"]["events"]
-        if row.get("attacker") == "main" and row.get("damage", 0) > 0
-    ]
+    damage = [row for row in result["combat"]["events"] if row.get("attacker") == "main" and row.get("damage", 0) > 0]
     assert len(damage) == 1
     assert damage[0]["target"] == "enemy:Malphite"
     assert damage[0]["time"] == 2
@@ -56,11 +40,7 @@ def test_repeated_e_switches_from_ally_to_enemy():
     result = payload([event(recipient="ally:Ashe"), event(time=12, id="cast-2")])
     shields = result["combat"]["support_events"]
     assert [(row["target"], row["time"]) for row in shields] == [("ally:Ashe", 2)]
-    damage = [
-        row
-        for row in result["combat"]["events"]
-        if row.get("attacker") == "main" and row.get("damage", 0) > 0
-    ]
+    damage = [row for row in result["combat"]["events"] if row.get("attacker") == "main" and row.get("damage", 0) > 0]
     assert [(row["target"], row["time"]) for row in damage] == [("enemy:Malphite", 12)]
     assert result["resource_spent"] == 160
 
@@ -73,9 +53,7 @@ def test_e_can_shield_the_caster():
 
 def test_w_polymorphs_the_explicit_second_enemy():
     result = payload([event(slot="W")])
-    rows = [
-        row for row in result["combat"]["events"] if row.get("cc_kind") == "polymorph"
-    ]
+    rows = [row for row in result["combat"]["events"] if row.get("cc_kind") == "polymorph"]
     assert len(rows) == 1
     assert rows[0]["target"] == "enemy:Malphite"
     assert rows[0]["time"] == 2
@@ -119,14 +97,7 @@ def attack_payload(events):
             "auto_attack_uptime_mode": "explicit",
             "auto_attack_uptime": 1,
             "combat_events": events,
-            "enemies": [
-                {
-                    "champion": "Garen",
-                    "level": 18,
-                    "items": [],
-                    "include_auto_attacks": False,
-                }
-            ],
+            "enemies": [{"champion": "Garen", "level": 18, "items": [], "include_auto_attacks": False}],
             "allies": [
                 {
                     "champion": "Ashe",
@@ -143,11 +114,7 @@ def attack_payload(events):
 
 
 def autos_for(result, actor):
-    return [
-        row
-        for row in result["combat"]["events"]
-        if row["attacker"] == actor and row["source"] == "auto_attacks"
-    ]
+    return [row for row in result["combat"]["events"] if row["attacker"] == actor and row["source"] == "auto_attacks"]
 
 
 def test_w_increases_only_the_selected_allies_attack_cadence():
@@ -158,12 +125,8 @@ def test_w_increases_only_the_selected_allies_attack_cadence():
     # adds 0.79 cycles: ceil(20.66 - 0.219) = 21.
     assert len(autos_for(baseline, "ally:Ashe")) == 20
     assert len(autos_for(buffed, "ally:Ashe")) == 21
-    assert [row["time"] for row in autos_for(buffed, "main")] == [
-        row["time"] for row in autos_for(baseline, "main")
-    ]
-    assert [row["time"] for row in autos_for(buffed, "ally:Ashe")[:2]] == [
-        row["time"] for row in autos_for(baseline, "ally:Ashe")[:2]
-    ]
+    assert [row["time"] for row in autos_for(buffed, "main")] == [row["time"] for row in autos_for(baseline, "main")]
+    assert [row["time"] for row in autos_for(buffed, "ally:Ashe")[:2]] == [row["time"] for row in autos_for(baseline, "ally:Ashe")[:2]]
     support = buffed["combat"]["support_events"][0]
     assert support["bonus_attack_speed_percent"] == 30
     assert support["expires_at"] == 6
@@ -203,35 +166,13 @@ def test_a_disabled_lulu_cannot_grant_an_attack_speed_window():
                 "auto_attack_uptime": 1,
             }
         ],
-        "enemies": [
-            {
-                "champion": "Lulu",
-                "level": 18,
-                "items": [],
-                "include_auto_attacks": False,
-            }
-        ],
+        "enemies": [{"champion": "Lulu", "level": 18, "items": [], "include_auto_attacks": False}],
     }
-    disable = event(
-        slot="W", time=0, recipient="main", caster="enemy:Lulu", id="disable"
-    )
-    baseline = calculate_payload(
-        {**body, "combat_events": [disable]}, deterministic=True
-    )
-    attempted = calculate_payload(
-        {
-            **body,
-            "combat_events": [disable, event(slot="W", time=1, recipient="ally:Ashe")],
-        },
-        deterministic=True,
-    )
-    assert (
-        attempted["combat"]["support_events"][0]["skipped_reason"]
-        == "attacker_state_blocked"
-    )
-    assert [row["time"] for row in autos_for(attempted, "ally:Ashe")] == [
-        row["time"] for row in autos_for(baseline, "ally:Ashe")
-    ]
+    disable = event(slot="W", time=0, recipient="main", caster="enemy:Lulu", id="disable")
+    baseline = calculate_payload({**body, "combat_events": [disable]}, deterministic=True)
+    attempted = calculate_payload({**body, "combat_events": [disable, event(slot="W", time=1, recipient="ally:Ashe")]}, deterministic=True)
+    assert attempted["combat"]["support_events"][0]["skipped_reason"] == "attacker_state_blocked"
+    assert [row["time"] for row in autos_for(attempted, "ally:Ashe")] == [row["time"] for row in autos_for(baseline, "ally:Ashe")]
 
 
 def test_a_dead_lulu_cannot_grant_a_buff():
@@ -282,10 +223,7 @@ def test_empty_overrides_preserves_the_learned_spell_schedule():
         "enemies": [{"champion": "Garen", "level": 18, "items": []}],
     }
     baseline = calculate_payload(body, deterministic=True)
-    authored = calculate_payload(
-        {**body, "combat_events": [], "combat_events_mode": "overrides"},
-        deterministic=True,
-    )
+    authored = calculate_payload({**body, "combat_events": [], "combat_events_mode": "overrides"}, deterministic=True)
     assert authored["cast_timeline"] == baseline["cast_timeline"]
     assert authored["combat"]["events"] == baseline["combat"]["events"]
 
@@ -304,13 +242,8 @@ def test_overrides_preserves_other_casters_spells():
         },
         deterministic=True,
     )
-    assert [(cast["slot"], cast["time"]) for cast in result["cast_timeline"]] == [
-        ("E", 2)
-    ]
-    assert any(
-        row["attacker"] == "enemy:Garen" and row["source"] != "auto_attacks"
-        for row in result["combat"]["events"]
-    )
+    assert [(cast["slot"], cast["time"]) for cast in result["cast_timeline"]] == [("E", 2)]
+    assert any(row["attacker"] == "enemy:Garen" and row["source"] != "auto_attacks" for row in result["combat"]["events"])
 
 
 def test_certified_nasus_w_targets_the_selected_enemy():
@@ -323,32 +256,19 @@ def test_certified_nasus_w_targets_the_selected_enemy():
             "fight_duration": 10,
             "combat_events_mode": "overrides",
             "combat_events": [event(slot="W")],
-            "enemies": [
-                {"champion": "Garen", "level": 18, "items": []},
-                {"champion": "Malphite", "level": 18, "items": []},
-            ],
+            "enemies": [{"champion": "Garen", "level": 18, "items": []}, {"champion": "Malphite", "level": 18, "items": []}],
         },
         deterministic=True,
     )
     rows = [row for row in result["combat"]["events"] if row["attacker"] == "main"]
-    assert [(row["target"], row["cc_kind"], row["time"]) for row in rows] == [
-        ("enemy:Malphite", "slow", 2)
-    ]
+    assert [(row["target"], row["cc_kind"], row["time"]) for row in rows] == [("enemy:Malphite", "slow", 2)]
 
 
 def test_uncertified_slots_fail_instead_of_ignoring_authored_time():
     # Aatrox E is a dash: no damage, no control, no support packet, so no
     # table certifies it.
     with pytest.raises(ValueError, match="certification|cannot name"):
-        calculate_payload(
-            {
-                "champion": "Aatrox",
-                "level": 18,
-                "items": [],
-                "combat_events": [event(slot="E")],
-            },
-            deterministic=True,
-        )
+        calculate_payload({"champion": "Aatrox", "level": 18, "items": [], "combat_events": [event(slot="E")]}, deterministic=True)
 
 
 @pytest.mark.parametrize("champion", ["Elise", "Rammus", "Zilean", "Vayne"])
@@ -362,10 +282,7 @@ def test_reviewed_single_target_slots_route_to_the_selected_enemy(champion):
         "champion_options": {"condemn_wall": True} if champion == "Vayne" else {},
         "combat_events_mode": "overrides",
         "combat_events": [event()],
-        "enemies": [
-            {"champion": "Garen", "level": 18, "items": []},
-            {"champion": "Malphite", "level": 18, "items": []},
-        ],
+        "enemies": [{"champion": "Garen", "level": 18, "items": []}, {"champion": "Malphite", "level": 18, "items": []}],
     }
     result = calculate_payload(body, deterministic=True)
     rows = [row for row in result["combat"]["events"] if row["attacker"] == "main"]
@@ -373,9 +290,7 @@ def test_reviewed_single_target_slots_route_to_the_selected_enemy(champion):
     assert {row["target"] for row in rows} == {"enemy:Malphite"}
     assert any(row.get("cc_kind") for row in rows)
     with pytest.raises(ValueError, match="cannot name"):
-        calculate_payload(
-            {**body, "combat_events": [event(recipient="main")]}, deterministic=True
-        )
+        calculate_payload({**body, "combat_events": [event(recipient="main")]}, deterministic=True)
 
 
 def ashe_q_body():
@@ -404,10 +319,7 @@ def ashe_q_body():
                 "include_auto_attacks": False,
             }
         ],
-        "enemies": [
-            {"champion": "Garen", "level": 18, "items": []},
-            {"champion": "Jinx", "level": 18, "items": []},
-        ],
+        "enemies": [{"champion": "Garen", "level": 18, "items": []}, {"champion": "Jinx", "level": 18, "items": []}],
     }
 
 
@@ -418,62 +330,33 @@ def ashe_garen_autos(result):
 def test_ashe_q_and_whimsy_preserve_each_cast_window():
     body = ashe_q_body()
     baseline = calculate_payload(
-        {
-            **body,
-            "combat_events": [
-                event(slot="W", recipient="enemy:Garen", caster="ally:Lulu")
-            ],
-        },
-        deterministic=True,
+        {**body, "combat_events": [event(slot="W", recipient="enemy:Garen", caster="ally:Lulu")]}, deterministic=True
     )
-    buffed = calculate_payload(
-        {
-            **body,
-            "combat_events": [event(slot="W", recipient="main", caster="ally:Lulu")],
-        },
-        deterministic=True,
-    )
+    buffed = calculate_payload({**body, "combat_events": [event(slot="W", recipient="main", caster="ally:Lulu")]}, deterministic=True)
     base_autos, buffed_autos = ashe_garen_autos(baseline), ashe_garen_autos(buffed)
     # One attack timer runs through Q's [0, 6) and Whimsy's [2, 5) windows.
     # Whimsy's 0.39 extra cycles fall short of another impact.
     assert len(base_autos) == len(buffed_autos) == 21
-    assert [
-        (row["time"], row["pair_damage"]) for row in buffed_autos if row["time"] < 2
-    ] == [(row["time"], row["pair_damage"]) for row in base_autos if row["time"] < 2]
+    assert [(row["time"], row["pair_damage"]) for row in buffed_autos if row["time"] < 2] == [
+        (row["time"], row["pair_damage"]) for row in base_autos if row["time"] < 2
+    ]
     base_after = [row for row in base_autos if row["time"] >= 6]
     buffed_after = [row for row in buffed_autos if row["time"] >= 6]
-    assert [row["pair_damage"] for row in buffed_after] == [
-        row["pair_damage"] for row in base_after
-    ]
+    assert [row["pair_damage"] for row in buffed_after] == [row["pair_damage"] for row in base_after]
     # Past both windows the streams share the base cycle; the buffed one runs
     # ahead by Whimsy's extra cycles, carried through rather than reset at 6s.
-    whimsy = next(
-        row for row in buffed["combat"]["support_events"] if row["kind"] == "stat_buff"
-    )
-    extra_cycles = (
-        whimsy["bonus_attack_speed_percent"]
-        / 100.0
-        * buffed["champion_stats"]["attack_speed_ratio"]
-        * whimsy["duration"]
-    )
+    whimsy = next(row for row in buffed["combat"]["support_events"] if row["kind"] == "stat_buff")
+    extra_cycles = whimsy["bonus_attack_speed_percent"] / 100.0 * buffed["champion_stats"]["attack_speed_ratio"] * whimsy["duration"]
     base_cycle = base_after[1]["time"] - base_after[0]["time"]
     for base_row, buffed_row in zip(base_after, buffed_after, strict=True):
-        assert base_row["time"] - buffed_row["time"] == pytest.approx(
-            extra_cycles * base_cycle, abs=2e-3
-        )
+        assert base_row["time"] - buffed_row["time"] == pytest.approx(extra_cycles * base_cycle, abs=2e-3)
     assert buffed["cast_timeline"] == baseline["cast_timeline"]
 
 
 def test_whimsy_can_continue_after_ashe_q_expires():
     body = ashe_q_body()
     result = calculate_payload(
-        {
-            **body,
-            "combat_events": [
-                event(slot="W", time=5, recipient="main", caster="ally:Lulu")
-            ],
-        },
-        deterministic=True,
+        {**body, "combat_events": [event(slot="W", time=5, recipient="main", caster="ally:Lulu")]}, deterministic=True
     )
     rows = ashe_garen_autos(result)
     flurry = [row for row in rows if row["time"] < 6]
@@ -482,46 +365,24 @@ def test_whimsy_can_continue_after_ashe_q_expires():
     assert flurry and len(after_q) >= 2 and len(after_w) >= 2
     assert flurry[-1]["pair_damage"] > after_q[0]["pair_damage"]
     assert after_q[0]["pair_damage"] == after_w[0]["pair_damage"]
-    assert (
-        after_q[1]["time"] - after_q[0]["time"]
-        < after_w[1]["time"] - after_w[0]["time"]
-    )
+    assert after_q[1]["time"] - after_q[0]["time"] < after_w[1]["time"] - after_w[0]["time"]
 
 
 def test_a_blocked_whimsy_preserves_the_original_ashe_q_schedule():
     body = ashe_q_body()
     body["enemies_attack"] = True
-    body["enemies"] = [
-        {"champion": "Lulu", "level": 18, "items": [], "include_auto_attacks": False}
-    ]
-    disable = event(
-        slot="W", time=0, recipient="ally:Lulu", caster="enemy:Lulu", id="disable"
-    )
-    later_shield = event(
-        slot="E", time=9, recipient="ally:Lulu", caster="ally:Lulu", id="shield"
-    )
-    baseline = calculate_payload(
-        {**body, "combat_events": [disable, later_shield]}, deterministic=True
-    )
+    body["enemies"] = [{"champion": "Lulu", "level": 18, "items": [], "include_auto_attacks": False}]
+    disable = event(slot="W", time=0, recipient="ally:Lulu", caster="enemy:Lulu", id="disable")
+    later_shield = event(slot="E", time=9, recipient="ally:Lulu", caster="ally:Lulu", id="shield")
+    baseline = calculate_payload({**body, "combat_events": [disable, later_shield]}, deterministic=True)
     blocked = calculate_payload(
-        {
-            **body,
-            "combat_events": [
-                disable,
-                event(slot="W", time=1, recipient="main", caster="ally:Lulu"),
-                later_shield,
-            ],
-        },
+        {**body, "combat_events": [disable, event(slot="W", time=1, recipient="main", caster="ally:Lulu"), later_shield]},
         deterministic=True,
     )
-    assert [
-        (row["time"], row["pair_damage"]) for row in autos_for(blocked, "main")
-    ] == [(row["time"], row["pair_damage"]) for row in autos_for(baseline, "main")]
-    support = next(
-        row
-        for row in blocked["combat"]["support_events"]
-        if row["event_id"] == "authored:cast-1:support"
-    )
+    assert [(row["time"], row["pair_damage"]) for row in autos_for(blocked, "main")] == [
+        (row["time"], row["pair_damage"]) for row in autos_for(baseline, "main")
+    ]
+    support = next(row for row in blocked["combat"]["support_events"] if row["event_id"] == "authored:cast-1:support")
     assert support["skipped_reason"] == "attacker_state_blocked"
 
 
@@ -554,11 +415,7 @@ def _scanner_certification():
         for slot in ("Q", "W", "E", "R"):
             try:
                 rows = derive_ally_effects(
-                    data,
-                    18,
-                    dict(stats),
-                    [{"slot": slot, "time": 0.0}],
-                    ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
+                    data, 18, dict(stats), [{"slot": slot, "time": 0.0}], ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}
                 )
             except ValueError:
                 continue
@@ -601,19 +458,13 @@ def _roster(champion, events, allies=("Ashe", "Garen"), duration=10):
 
 
 def _support(result, source):
-    return [
-        row
-        for row in result["combat"]["support_events"]
-        if str(row["source"]).startswith(source) and row["attacker"] == "main"
-    ]
+    return [row for row in result["combat"]["support_events"] if str(row["source"]).startswith(source) and row["attacker"] == "main"]
 
 
 def test_a_certified_shield_lands_on_the_named_ally_at_the_authored_time():
     result = _roster("Janna", [event(slot="E", time=3.0, recipient="ally:Ashe")])
     rows = _support(result, "Eye of the Storm")
-    assert [(row["target"], row["time"], row["kind"]) for row in rows] == [
-        ("ally:Ashe", 3.0, "shield")
-    ]
+    assert [(row["target"], row["time"], row["kind"]) for row in rows] == [("ally:Ashe", 3.0, "shield")]
     assert rows[0]["amount"] > 0
 
 
@@ -628,9 +479,7 @@ def test_a_whole_team_cast_covers_the_side_whoever_is_named():
     rows = _support(result, "Surround Sound")
     assert sorted(row["target"] for row in rows) == ["ally:Ashe", "ally:Garen", "main"]
     assert {row["time"] for row in rows} == {2.0}
-    assert (
-        len({row["_event_id"] for row in rows} if "_event_id" in rows[0] else rows) == 3
-    )
+    assert len({row["_event_id"] for row in rows} if "_event_id" in rows[0] else rows) == 3
 
 
 def test_a_self_and_one_cast_covers_the_caster_and_the_named_ally():
@@ -664,8 +513,7 @@ def test_the_certified_damage_table_is_what_the_modules_price():
     from pathlib import Path
 
     spec = importlib.util.spec_from_file_location(
-        "certify_damage_casts",
-        Path(__file__).resolve().parent.parent / "scripts" / "certify_damage_casts.py",
+        "certify_damage_casts", Path(__file__).resolve().parent.parent / "scripts" / "certify_damage_casts.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -686,18 +534,11 @@ def _enemy_targets(champion, slot, time=2.0, options=None):
             "champion_options": options or {},
             "combat_events_mode": "overrides",
             "combat_events": [event(slot=slot, time=time)],
-            "enemies": [
-                {"champion": "Garen", "level": 18, "items": []},
-                {"champion": "Malphite", "level": 18, "items": []},
-            ],
+            "enemies": [{"champion": "Garen", "level": 18, "items": []}, {"champion": "Malphite", "level": 18, "items": []}],
         },
         deterministic=True,
     )
-    rows = [
-        row
-        for row in result["combat"]["events"]
-        if row["attacker"] == "main" and row.get("source") == slot
-    ]
+    rows = [row for row in result["combat"]["events"] if row["attacker"] == "main" and row.get("source") == slot]
     return {row["target"] for row in rows}, rows
 
 
@@ -740,11 +581,7 @@ def test_an_authored_damage_cast_reaches_what_its_certified_reach_says(champion,
     targets, rows = _enemy_targets(champion, slot)
     assert rows, f"{champion} {slot} authored at 2.0 s priced nothing"
     assert all(row["time"] >= 2.0 for row in rows)
-    expected = (
-        {"enemy:Malphite"}
-        if reach == "one_enemy"
-        else {"enemy:Garen", "enemy:Malphite"}
-    )
+    expected = {"enemy:Malphite"} if reach == "one_enemy" else {"enemy:Garen", "enemy:Malphite"}
     assert targets == expected
 
 

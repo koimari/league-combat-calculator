@@ -1,24 +1,3 @@
-"""One home for what a charge ability's cooldown means.
-
-A charge ability carries two cached timers twelve times apart: ``cooldown`` is
-the short gap the game enforces between two casts already banked, Rumble E's
-0.5s, and ``rechargeRate`` is what it costs to bank one cast at all, 6s.
-Pricing the first as the recast cadence schedules a cast every half second,
-which put 16 basic-ability casts in a ten-second fight where the kit affords
-about three.
-So ``cooldown`` on an engine entry means one thing everywhere: the time to
-regain one cast.  For a charge slot that is the recharge, and a slot whose
-cached ability carries a ``rechargeRate`` either prices it already or declares a
-:class:`ChargeRule`, which prices it here.  A slot that prices the short timer by
-accident fails its parse naming both numbers, and the CACHE decides which slots
-are charge slots, so a champion reworked into charges fails the day its cache
-changes rather than quietly gaining casts.
-How many casts a slot banks is cached too, in one of two shapes: a
-``Maximum charges`` leveling row or the stocking sentence every other charge
-ability carries.  Nothing here invents a count: a slot whose cache states
-neither fails, and only a module's reviewed ``charges`` answers it.
-"""
-
 from __future__ import annotations
 
 import re
@@ -29,28 +8,12 @@ from typing import Any
 from .slot_extract import extract_cooldown, extract_value
 from .slot_control import extract_recharge
 
-# "…periodically stocks a Seed charge, up to a maximum of 2." The stocking
-# verb is required: "stacking up to 2 times" on the same page is Rumble E's
-# DEBUFF limit, and a looser pattern reads it as a charge count.
 _STOCK_SENTENCE = re.compile(r"stocks?\b[^.]*?up to a maximum of (\d+)", re.IGNORECASE)
 _MAX_CHARGE_ROW = "maximum charges"
 
 
 @dataclass(frozen=True)
 class ChargeRule:
-    """One module's reviewed answer for one charge slot.
-
-    Declaring the rule is what hands the slot's cadence to this module: the
-    entry's cooldown becomes the cached recharge and its stock the cached
-    count. ``why`` is the review, and it is required, because a reader
-    meeting a charge slot needs to know someone looked.
-
-    ``charges`` overrides the cached stock, for the slot whose cache states
-    no count; ``authored_cadence`` says the module prices a recast timer of
-    its own (a folded haste, a resource, a reviewed rework), which turns off
-    the cadence rewrite and the equality check and nothing else.
-    """
-
     why: str
     charges: int | None = None
     authored_cadence: bool = False
@@ -59,13 +22,10 @@ class ChargeRule:
         if not self.why.strip():
             raise ValueError("ChargeRule must carry its review in why")
         if self.charges is not None and self.charges < 1:
-            raise ValueError(
-                f"ChargeRule charges must be at least 1, got {self.charges}"
-            )
+            raise ValueError(f"ChargeRule charges must be at least 1, got {self.charges}")
 
 
 def _slot_prose(ability_json: Mapping[str, Any]) -> str:
-    """Every sentence the cache carries about one ability, in one string."""
     parts: list[str] = []
     for key in ("notes", "blurb"):
         text = ability_json.get(key)
@@ -79,13 +39,11 @@ def _slot_prose(ability_json: Mapping[str, Any]) -> str:
 
 
 def _rows(payload: Mapping[str, Any], key: str) -> tuple[Any, ...]:
-    """One cached list, or no rows when the cache carries none."""
     rows = payload.get(key)
     return tuple(rows) if rows else ()
 
 
 def _cached_stock(ability_json: Mapping[str, Any], rank: int) -> int | None:
-    """The banked cast count the cache states for this slot at this rank."""
     for effect in _rows(ability_json, "effects"):
         for leveling in _rows(effect, "leveling"):
             attribute = leveling.get("attribute")
@@ -108,18 +66,12 @@ def stamp_charge_cadence(
     rank: int,
     level: int,
 ) -> None:
-    """Price a charge slot's cadence and stock, or refuse the slot's parse."""
     ability = dict(ability_json) if ability_json else {}
     if not _rows(ability, "rechargeRate"):
         if rule is not None:
-            raise ValueError(
-                f"{champion_name} {slot}: ChargeRule declared for a slot whose "
-                "cached ability carries no rechargeRate"
-            )
+            raise ValueError(f"{champion_name} {slot}: ChargeRule declared for a slot whose " "cached ability carries no rechargeRate")
         return
     if "cooldown" not in entry:
-        # Not a castable entry, so it prices no cadence and there is none to
-        # get wrong: a charge slot a module emits as state only.
         return
     recharge = extract_recharge(ability, rank, level=level)
     between = extract_cooldown(ability, rank, level=level)

@@ -12,13 +12,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Nilah")
-        assert nilah.MODULE_CC == {
-            "Q": "none",
-            "E": "none",
-            "R": "slow",
-            "P": "none",
-            "W": "none",
-        }
+        assert nilah.MODULE_CC == {"Q": "none", "E": "none", "R": "slow", "P": "none", "W": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
         # The module prices R's whirl ticks, and "each hit also slows

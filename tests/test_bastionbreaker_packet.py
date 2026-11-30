@@ -78,14 +78,8 @@ from src.calculator.fight.results import RotationResult
 from src.calculator.fight.rotation.shaped_charge import _shaped_charge_proc_receipts
 from src.calculator.interpreters import charged_strike
 from src.calculator.item_behavior import FightFacts
-from src.calculator.item_effects import (
-    DamageInputs,
-    required_effect_value,
-)
-from src.calculator.timeline_coverage import (
-    EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES,
-    applicability_exclusion_sources,
-)
+from src.calculator.item_effects import DamageInputs, required_effect_value
+from src.calculator.timeline_coverage import EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES, applicability_exclusion_sources
 
 BASTION = "Bastionbreaker"
 SC_ROW = "shaped_charge_Bastionbreaker"
@@ -100,13 +94,7 @@ def _shaped_charge():
     interpreter instead.
     """
     return charged_strike.resolve_slots(
-        (BASTION,),
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        (BASTION,), facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     ).shaped_charges[0]
 
 
@@ -141,13 +129,7 @@ def _stats(*, is_melee: bool = False, lethality: float = 22.0) -> dict:
     }
 
 
-def _ability(
-    name: str,
-    cooldown: float = 5.0,
-    time_offset: float | None = None,
-    amount: float = 100.0,
-    **extra,
-) -> dict:
+def _ability(name: str, cooldown: float = 5.0, time_offset: float | None = None, amount: float = 100.0, **extra) -> dict:
     return {
         "name": name,
         "rank": 1,
@@ -160,15 +142,7 @@ def _ability(
     }
 
 
-def _fight(
-    stats: dict,
-    abilities: dict,
-    *,
-    duration: float,
-    score_only: bool = False,
-    items: list[dict] | None = None,
-    **kwargs,
-) -> dict:
+def _fight(stats: dict, abilities: dict, *, duration: float, score_only: bool = False, items: list[dict] | None = None, **kwargs) -> dict:
     kwargs.setdefault("auto_attack_uptime", 0.0)
     target_armor = float(kwargs.pop("target_armor", 0.0))
     target_magic_resistance = float(kwargs.pop("target_magic_resistance", 0.0))
@@ -202,12 +176,7 @@ def _receipt_state(*, damage_events=None, ability_parts=None, cast_order=None):
     breakdown = {}
     if damage_events is not None:
         breakdown["Q"] = {"damage_events": damage_events}
-    state = SimpleNamespace(
-        ability_damages={
-            "Q": {"parts": ability_parts or (DamagePart("physical", 100.0),)}
-        },
-        breakdown=breakdown,
-    )
+    state = SimpleNamespace(ability_damages={"Q": {"parts": ability_parts or (DamagePart("physical", 100.0),)}}, breakdown=breakdown)
     state.cast_order = cast_order
     return state
 
@@ -221,10 +190,7 @@ class TestTypedContract:
     def test_cached_item_name_resolves(self) -> None:
         item = get_item_by_name(BASTION)
         assert item.get("name") == BASTION
-        assert any(
-            passive.get("name") == "Shaped Charge"
-            for passive in item.get("passives", [])
-        )
+        assert any(passive.get("name") == "Shaped Charge" for passive in item.get("passives", []))
 
     def test_typed_accessor_values_match_expected_constants(self) -> None:
         assert required_effect_value(BASTION, "base_melee") == 50.0
@@ -256,22 +222,8 @@ class TestTypedContract:
     def test_compiled_row_prices_base_plus_ratio_times_lethality(self) -> None:
         # The fight row's damage_per_proc is the compiled formula, per
         # melee/ranged, and the row is a true-damage packet.
-        melee = _sc_row(
-            _fight(
-                _stats(is_melee=True),
-                {"Q": _ability("Q")},
-                duration=1.0,
-                one_rotation=True,
-            )
-        )
-        ranged = _sc_row(
-            _fight(
-                _stats(is_melee=False),
-                {"Q": _ability("Q")},
-                duration=1.0,
-                one_rotation=True,
-            )
-        )
+        melee = _sc_row(_fight(_stats(is_melee=True), {"Q": _ability("Q")}, duration=1.0, one_rotation=True))
+        ranged = _sc_row(_fight(_stats(is_melee=False), {"Q": _ability("Q")}, duration=1.0, one_rotation=True))
         for row, expected in ((melee, 83.0), (ranged, 41.5)):
             assert row["damage_per_proc"] == pytest.approx(expected)
             assert row["total_damage"] == pytest.approx(expected)
@@ -319,33 +271,18 @@ class TestAbilityTriggerEligibility:
         # (rule id, amount, attack class, and the three unset slots), so
         # the shared fields are compared rather than the whole mapping.
         (event,) = row["damage_events"]
-        assert {key: event[key] for key in ("time", "damage", "damage_type")} == {
-            "time": 0.0,
-            "damage": 41.5,
-            "damage_type": "true",
-        }
+        assert {key: event[key] for key in ("time", "damage", "damage_type")} == {"time": 0.0, "damage": 41.5, "damage_type": "true"}
         assert event["event_precision"] == "exact"
         assert event["declared"][0] == "bastionbreaker.shaped_charge"
 
     def test_non_damaging_only_fight_authors_no_row(self) -> None:
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", amount=0.0), "W": _ability("W", amount=0.0)},
-            duration=5.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", amount=0.0), "W": _ability("W", amount=0.0)}, duration=5.0, one_rotation=True)
         assert SC_ROW not in fight["breakdown"]
 
     def test_basic_attacks_never_trigger(self) -> None:
         # A fight with an auto stream but no damaging casts has no proc;
         # adding autos to a damaging fight does not add procs.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=5.0,
-            auto_attacks_only=True,
-            auto_attack_uptime=1.0,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q")}, duration=5.0, auto_attacks_only=True, auto_attack_uptime=1.0)
         assert SC_ROW not in fight["breakdown"]
         assert fight["breakdown"]["auto_attacks"]["count"] > 0
 
@@ -367,12 +304,7 @@ class TestAbilityTriggerEligibility:
     def test_one_proc_per_damaging_ability_cast_next_instance(self) -> None:
         # Two damaging casts at t=0 (one rotation): the FIRST damaging
         # ability consumes the charge; the second is inside the cooldown.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q"), "W": _ability("W")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True)
         row = _sc_row(fight)
         assert row["count"] == 1
         assert [event["time"] for event in row["damage_events"]] == [0.0]
@@ -380,12 +312,7 @@ class TestAbilityTriggerEligibility:
     def test_every_damaging_cast_after_cooldown_procs(self) -> None:
         # Q and W recast every 20s; every qualifying damaging cast procs
         # exactly once (next-instance semantics, no batching).
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)},
-            duration=41.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)}, duration=41.0, one_rotation=False)
         row = _sc_row(fight)
         assert row["count"] == 3
         assert [event["time"] for event in row["damage_events"]] == [0.0, 20.0, 40.0]
@@ -403,52 +330,25 @@ class TestAuthoredHitTiming:
         # Q's authored hit lands at 0.25; the proc rides the hit packet
         # ('hit'), not the cast boundary (0.0).  The second cast at 20.0
         # hits at 20.25 — exactly ready_at — and procs there too.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0, time_offset=0.25)},
-            duration=21.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0, time_offset=0.25)}, duration=21.0, one_rotation=False)
         row = _sc_row(fight)
-        assert [(e["time"], e["event_precision"]) for e in row["damage_events"]] == [
-            (0.25, "hit"),
-            (20.25, "hit"),
-        ]
+        assert [(e["time"], e["event_precision"]) for e in row["damage_events"]] == [(0.25, "hit"), (20.25, "hit")]
         assert all(e["damage"] == pytest.approx(41.5) for e in row["damage_events"])
 
     def test_authored_hits_ride_repeated_casts(self) -> None:
         # Three casts at 0/20/40 with authored hits at +0.25: the proc
         # times are the hit times, each consumed once.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0, time_offset=0.25)},
-            duration=41.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0, time_offset=0.25)}, duration=41.0, one_rotation=False)
         row = _sc_row(fight)
-        assert [(e["time"], e["event_precision"]) for e in row["damage_events"]] == [
-            (0.25, "hit"),
-            (20.25, "hit"),
-            (40.25, "hit"),
-        ]
+        assert [(e["time"], e["event_precision"]) for e in row["damage_events"]] == [(0.25, "hit"), (20.25, "hit"), (40.25, "hit")]
         # The row's events mirror the ability's own authored packets.
-        q_hits = [
-            (e["time"], e["event_precision"])
-            for e in fight["breakdown"]["Q"]["damage_events"]
-        ]
-        assert [
-            (e["time"], e["event_precision"]) for e in row["damage_events"]
-        ] == q_hits
+        q_hits = [(e["time"], e["event_precision"]) for e in fight["breakdown"]["Q"]["damage_events"]]
+        assert [(e["time"], e["event_precision"]) for e in row["damage_events"]] == q_hits
 
     def test_certified_single_hit_boundary_is_exact(self) -> None:
         # A module-certified single-hit ability has no sub-cast offset but
         # its cast boundary IS the authored hit: precision 'exact'.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", event_order_certified="single_hit")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", event_order_certified="single_hit")}, duration=1.0, one_rotation=True)
         row = _sc_row(fight)
         assert row["damage_events"][0]["time"] == 0.0
         assert row["damage_events"][0]["event_precision"] == "exact"
@@ -463,30 +363,18 @@ class TestAuthoredHitTiming:
                 {"time": 0.30, "damage": 100.0, "event_precision": "exact"},
             ]
         )
-        rotation = RotationResult(
-            cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 0.1}]
-        )
+        rotation = RotationResult(cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 0.1}])
         receipts = _shaped_charge_proc_receipts(state, rotation, 0.01)
-        assert receipts == [
-            {"time": 0.25, "event_precision": "exact"},
-            {"time": 0.30, "event_precision": "exact"},
-        ]
+        assert receipts == [{"time": 0.25, "event_precision": "exact"}, {"time": 0.30, "event_precision": "exact"}]
 
     def test_consumed_packet_falls_back_to_cast_boundary(self) -> None:
         # A single authored packet with two casts: the first cast consumes
         # it; the second cast cannot reuse it and falls back to its own
         # cast boundary (one receipt per cast, no duplicates).
-        state = _receipt_state(
-            damage_events=[{"time": 0.25, "damage": 100.0, "event_precision": "exact"}]
-        )
-        rotation = RotationResult(
-            cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 21.0}]
-        )
+        state = _receipt_state(damage_events=[{"time": 0.25, "damage": 100.0, "event_precision": "exact"}])
+        rotation = RotationResult(cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 21.0}])
         receipts = _shaped_charge_proc_receipts(state, rotation, 20.0)
-        assert receipts == [
-            {"time": 0.25, "event_precision": "exact"},
-            {"time": 21.0, "event_precision": "cast_boundary"},
-        ]
+        assert receipts == [{"time": 0.25, "event_precision": "exact"}, {"time": 21.0, "event_precision": "cast_boundary"}]
 
 
 # ---------------------------------------------------------------------------
@@ -498,12 +386,7 @@ class TestCooldownBoundary:
     def test_next_damaging_ability_at_19_9_is_denied(self) -> None:
         # Casts at 0 and 19.9: the first procs at 0, the 19.9 cast lands
         # inside the 20s cooldown and is denied.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=19.9)},
-            duration=20.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=19.9)}, duration=20.0, one_rotation=False)
         row = _sc_row(fight)
         assert fight["breakdown"]["Q"]["casts"] == 2
         assert row["count"] == 1
@@ -512,12 +395,7 @@ class TestCooldownBoundary:
     def test_exactly_twenty_seconds_is_inclusive(self) -> None:
         # Casts at 0 and exactly 20.0: the 20.0 cast procs (inclusive
         # boundary).
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0)},
-            duration=21.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0)}, duration=21.0, one_rotation=False)
         row = _sc_row(fight)
         assert row["count"] == 2
         assert [event["time"] for event in row["damage_events"]] == [0.0, 20.0]
@@ -525,12 +403,7 @@ class TestCooldownBoundary:
     def test_repeated_casts_after_20s_each_proc(self) -> None:
         # Casts at 0/20/40: three procs at exactly those cast times
         # (deterministic count and times).
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0)},
-            duration=41.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0)}, duration=41.0, one_rotation=False)
         row = _sc_row(fight)
         assert row["count"] == 3
         assert [event["time"] for event in row["damage_events"]] == [0.0, 20.0, 40.0]
@@ -540,12 +413,7 @@ class TestCooldownBoundary:
         # The gate re-arms at proc_time + 20, not at cast_time + 20: an
         # authored hit at 0.25 delays the next allowed proc to 20.25, so a
         # cast at 19.9 whose hit lands at 20.15 is still denied.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=19.9, time_offset=0.25)},
-            duration=21.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=19.9, time_offset=0.25)}, duration=21.0, one_rotation=False)
         row = _sc_row(fight)
         assert [event["time"] for event in row["damage_events"]] == [0.25]
 
@@ -557,39 +425,19 @@ class TestCooldownBoundary:
 
 class TestTrueDamageReceipts:
     def test_damage_events_carry_true_type_and_full_value(self) -> None:
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True)
         row = _sc_row(fight)
         assert all(event["damage_type"] == "true" for event in row["damage_events"])
         assert row["damage_type"] == "true"
-        assert all(
-            event["damage"] == pytest.approx(41.5) for event in row["damage_events"]
-        )
+        assert all(event["damage"] == pytest.approx(41.5) for event in row["damage_events"])
 
     def test_true_damage_is_not_mitigated_by_resistances(self) -> None:
         low = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True)
-        high = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-            target_armor=200.0,
-            target_magic_resistance=200.0,
-        )
+        high = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True, target_armor=200.0, target_magic_resistance=200.0)
         assert _sc_row(low) == _sc_row(high)
         assert _sc_row(high)["total_damage"] == pytest.approx(41.5)
         # The mitigation-invariant receipt also survives a shielded target.
-        shielded = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-            target_general_shield=1000.0,
-        )
+        shielded = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True, target_general_shield=1000.0)
         assert _sc_row(shielded)["total_damage"] == pytest.approx(41.5)
 
 
@@ -602,12 +450,7 @@ class TestNoDuplicateProcs:
     def test_exactly_one_event_per_proc(self) -> None:
         # Six damaging casts over 41s (Q+W at 0/20/40): three procs, one
         # event each, no duplicate times.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)},
-            duration=41.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)}, duration=41.0, one_rotation=False)
         row = _sc_row(fight)
         times = [event["time"] for event in row["damage_events"]]
         assert row["count"] == len(row["damage_events"]) == 3
@@ -615,11 +458,7 @@ class TestNoDuplicateProcs:
         assert times == [0.0, 20.0, 40.0]
         # The ledger copies the row's events verbatim (one receipt per
         # proc in the public damage_events stream).
-        ledger = [
-            event
-            for event in fight["damage_events"]
-            if event.get("source_key") == SC_ROW
-        ]
+        ledger = [event for event in fight["damage_events"] if event.get("source_key") == SC_ROW]
         assert len(ledger) == 3
 
     def test_zero_damage_packets_do_not_mint_procs(self) -> None:
@@ -633,13 +472,9 @@ class TestNoDuplicateProcs:
                 {"time": 1.25, "damage": 100.0, "event_precision": "exact"},
             ]
         )
-        rotation = RotationResult(
-            cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 1.0}]
-        )
+        rotation = RotationResult(cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 1.0}])
         receipts = _shaped_charge_proc_receipts(state, rotation, 0.5)
-        assert receipts == [
-            {"time": 1.25, "event_precision": "exact"},
-        ]
+        assert receipts == [{"time": 1.25, "event_precision": "exact"}]
 
 
 # ---------------------------------------------------------------------------
@@ -659,25 +494,14 @@ class TestCoarseFallbackAndWithholding:
 
     @pytest.mark.parametrize(
         "cast_events",
-        [
-            [{"slot": "Q", "time": float("nan")}],
-            [{"slot": "Q", "time": "0"}],
-            [{"time": 0.0}],
-            [("Q", 0.0)],
-            [{"slot": "Q", "time": -1.0}],
-        ],
+        [[{"slot": "Q", "time": float("nan")}], [{"slot": "Q", "time": "0"}], [{"time": 0.0}], [("Q", 0.0)], [{"slot": "Q", "time": -1.0}]],
     )
     def test_malformed_cast_receipt_withholds_proc_receipts(self, cast_events) -> None:
         # A malformed cast ledger (non-finite/non-numeric time, missing
         # slot, non-mapping event, negative time) yields NO proc receipts:
         # no timestamp is invented.
         state = _receipt_state()
-        assert (
-            _shaped_charge_proc_receipts(
-                state, RotationResult(cast_events=cast_events), 20.0
-            )
-            is None
-        )
+        assert _shaped_charge_proc_receipts(state, RotationResult(cast_events=cast_events), 20.0) is None
 
     def test_malformed_authored_packet_withholds_proc_receipts(self) -> None:
         # A malformed authored hit packet (non-finite time) withholds too.
@@ -691,24 +515,14 @@ class TestCoarseFallbackAndWithholding:
         assert _shaped_charge_proc_receipts(state, rotation, float("nan")) is None
         assert _shaped_charge_proc_receipts(state, rotation, 0.0) is None
 
-    def test_malformed_ledger_authors_named_withheld_row_and_coarse_source(
-        self, monkeypatch
-    ) -> None:
+    def test_malformed_ledger_authors_named_withheld_row_and_coarse_source(self, monkeypatch) -> None:
         # P3-3D: a malformed cast ledger keeps a NAMED zero-damage withheld
         # row (``withheld_reason`` + coarse event phase, per the Eclipse-3C
         # precedent) and the coverage classifier treats it as a coarse
         # source — callers can distinguish a malformed ledger from a
         # passive that never fired (which authors no row at all).
-        monkeypatch.setattr(
-            "src.calculator.fight.rotation.shaped_charge._shaped_charge_proc_receipts",
-            lambda *args, **kwargs: None,
-        )
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        monkeypatch.setattr("src.calculator.fight.rotation.shaped_charge._shaped_charge_proc_receipts", lambda *args, **kwargs: None)
+        fight = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True)
         row = fight["breakdown"][SC_ROW]
         assert row["withheld_reason"] == "malformed_proc_receipt"
         assert row["event_phase"] == "coarse"
@@ -726,16 +540,8 @@ class TestCoarseFallbackAndWithholding:
         # Eclipse-3C precedent) so callers can distinguish a malformed
         # ledger from a passive that never fired without re-deriving the
         # coverage.
-        monkeypatch.setattr(
-            "src.calculator.fight.rotation.shaped_charge._shaped_charge_proc_receipts",
-            lambda *args, **kwargs: None,
-        )
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        monkeypatch.setattr("src.calculator.fight.rotation.shaped_charge._shaped_charge_proc_receipts", lambda *args, **kwargs: None)
+        fight = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True)
         row = _sc_row(fight)
         assert row["withheld_reason"] == "malformed_proc_receipt"
         assert row["event_phase"] == "coarse"
@@ -755,12 +561,7 @@ class TestParityAndOptimizer:
         # ``excluded_sources`` receipt).
         assert applicability_exclusion_sources({"coarse_sources": [SC_ROW]}) == [SC_ROW]
         # Mixing an un-audited coarse source must NOT be rescued.
-        assert (
-            applicability_exclusion_sources(
-                {"coarse_sources": [SC_ROW, "periodic_Unending Despair"]}
-            )
-            == []
-        )
+        assert applicability_exclusion_sources({"coarse_sources": [SC_ROW, "periodic_Unending Despair"]}) == []
         # Exact-only coverage has nothing to exclude.
         assert applicability_exclusion_sources({"coarse_sources": []}) == []
 
@@ -775,12 +576,7 @@ class TestTargetInstanceBehavior:
         # The engine is champion-only 1v1: target separation is not
         # applicable, so the row and its events carry no target fields —
         # the receipt is implicitly for the single fight target.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0)},
-            duration=21.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0)}, duration=21.0, one_rotation=False)
         row = _sc_row(fight)
         assert "target" not in row
         assert "target_scope" not in row
@@ -789,12 +585,7 @@ class TestTargetInstanceBehavior:
     def test_instance_separation_is_per_damaging_cast(self) -> None:
         # Each proc instance is one damaging cast; the events are one per
         # instance with strictly increasing proc times.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)},
-            duration=61.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)}, duration=61.0, one_rotation=False)
         row = _sc_row(fight)
         times = [event["time"] for event in row["damage_events"]]
         assert times == [0.0, 20.0, 40.0, 60.0]
@@ -809,16 +600,11 @@ class TestTargetInstanceBehavior:
 
 class TestDeterminism:
     def test_identical_fights_produce_identical_rows(self) -> None:
-        abilities = {
-            "Q": _ability("Q", cooldown=20.0, time_offset=0.25),
-            "W": _ability("W", cooldown=20.0),
-        }
+        abilities = {"Q": _ability("Q", cooldown=20.0, time_offset=0.25), "W": _ability("W", cooldown=20.0)}
         first = _fight(_stats(), abilities, duration=41.0, one_rotation=False)
         second = _fight(_stats(), abilities, duration=41.0, one_rotation=False)
         assert _sc_row(first) == _sc_row(second)
-        assert json.dumps(_sc_row(first), sort_keys=True) == json.dumps(
-            _sc_row(second), sort_keys=True
-        )
+        assert json.dumps(_sc_row(first), sort_keys=True) == json.dumps(_sc_row(second), sort_keys=True)
 
     def test_identical_receipt_walks_produce_identical_receipts(self) -> None:
         def run() -> list[dict]:
@@ -828,38 +614,18 @@ class TestDeterminism:
                     {"time": 20.25, "damage": 100.0, "event_precision": "exact"},
                 ]
             )
-            rotation = RotationResult(
-                cast_events=[
-                    {"slot": "Q", "time": 0.0},
-                    {"slot": "Q", "time": 20.0},
-                    {"slot": "Q", "time": 40.0},
-                ]
-            )
+            rotation = RotationResult(cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 20.0}, {"slot": "Q", "time": 40.0}])
             return _shaped_charge_proc_receipts(state, rotation, 20.0)
 
-        assert (
-            run()
-            == run()
-            == [
-                {"time": 0.25, "event_precision": "exact"},
-                {"time": 20.25, "event_precision": "exact"},
-            ]
-        )
+        assert run() == run() == [{"time": 0.25, "event_precision": "exact"}, {"time": 20.25, "event_precision": "exact"}]
 
     def test_no_duplicate_events_across_identical_fights(self) -> None:
         fights = [
-            _fight(
-                _stats(),
-                {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)},
-                duration=41.0,
-                one_rotation=False,
-            )
+            _fight(_stats(), {"Q": _ability("Q", cooldown=20.0), "W": _ability("W", cooldown=20.0)}, duration=41.0, one_rotation=False)
             for _ in range(2)
         ]
         for fight in fights:
             row = _sc_row(fight)
             times = [event["time"] for event in row["damage_events"]]
             assert len(times) == len(set(times))
-        assert [e["time"] for e in _sc_row(fights[0])["damage_events"]] == [
-            e["time"] for e in _sc_row(fights[1])["damage_events"]
-        ]
+        assert [e["time"] for e in _sc_row(fights[0])["damage_events"]] == [e["time"] for e in _sc_row(fights[1])["damage_events"]]

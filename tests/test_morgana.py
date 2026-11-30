@@ -28,13 +28,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert morgana.MODULE_CC == {
-            "Q": "root",
-            "W": "none",
-            "R": CC_PER_PART,
-            "P": "none",
-            "E": "none",
-        }
+        assert morgana.MODULE_CC == {"Q": "root", "W": "none", "R": CC_PER_PART, "P": "none", "E": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 

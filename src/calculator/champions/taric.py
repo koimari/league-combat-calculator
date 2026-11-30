@@ -1,22 +1,3 @@
-"""Taric: full-entry-reviewed packet module.
-
-Q (Starlight's Touch) heals Taric and nearby allies per stocked charge, 25
-(+ 15% AP) (+ 1% of his maximum health) each.  The cached Q leveling exposes
-only "Maximum Charges", so the support scanner cannot author the heal;
-``derive_self_healing`` does, and Taric sits in
-``support_effects._MODULE_AUTHORED_HEAL_SLOTS`` so the scanner defers and the
-ledger holds one receipt.
-W (Bastion) is the scanner's "Shield Strength" packet, an amount formula keyed
-off the PROTECTED target's maximum health for 2.5 seconds.
-R (Cosmic Radiance) is invulnerability state for Taric and every teammate,
-carried by the scanner's ``_SUPPORT_STATE_SLOTS``, not a heal or a shield.
-P (Bravado) is an empower window.  ``empowers_next_auto`` multiplies flatly by
-cast count and has no notion of a window refreshed rather than stacked, which
-would book eight empowered attacks for four back-to-back casts, so
-``damage._empower_window_procs`` walks the accepted cast timeline and returns
-one timestamp per charge actually spent, capped at the sourced two.
-"""
-
 import re
 from collections.abc import Mapping
 from functools import partial
@@ -33,95 +14,41 @@ from .module_helpers import ability_slot
 from .packet_module import build_packet_module
 from .slot_control import with_control
 from .slot_entries import on_hit_entry
-from .slot_extract import (
-    PER_LEVEL_SCALING,
-    ability_name,
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import PER_LEVEL_SCALING, ability_name, extract_named, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 PACKET_SHA256 = "c4661e1dfa5a63e1d512d64efc3bbb6cfb5e5d22f3c5d3e08c363f4d5c672cb4"
 
-# Bravado's damage MAGNITUDE is structured data: the cached P entry's
-# "Per-Level Scaling" leveling row (25 : 101 across levels 1-20).  The
-# window's SHAPE — how many attacks one cast empowers, how long the
-# window lives, and the bonus-armor ratio — lives only in that entry's
-# description prose, so it is regex-read from the same cached string.
-# Every read below fails closed: a wiki rewrite that moves or renames a
-# term raises here naming the champion and the missing term, rather than
-# silently falling back to a stale literal.
 _BRAVADO_WINDOW = CachedSentence(
-    re.compile(
-        r"empowers his next (?P<attacks>[a-z]+) basic attacks within "
-        r"(?P<seconds>\d+(?:\.\d+)?) seconds"
-    ),
-    missing=(
-        "Taric P (Bravado): no cached description declares the 'empowers "
-        "his next <N> basic attacks within <T> seconds' window"
-    ),
+    re.compile(r"empowers his next (?P<attacks>[a-z]+) basic attacks within " r"(?P<seconds>\d+(?:\.\d+)?) seconds"),
+    missing=("Taric P (Bravado): no cached description declares the 'empowers " "his next <N> basic attacks within <T> seconds' window"),
 )
 _BRAVADO_BONUS_ARMOR = CachedSentence(
     re.compile(r"\+\s*(?P<value>\d+(?:\.\d+)?)%\s*bonus armor"),
-    missing=(
-        "Taric P (Bravado): the cached description carries no "
-        "'+ N% bonus armor' ratio for the on-attack damage"
-    ),
+    missing=("Taric P (Bravado): the cached description carries no " "'+ N% bonus armor' ratio for the on-attack damage"),
 )
-# The description spells the empowered-attack count as an English word.
 _BRAVADO_ATTACK_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
-# Every one of Taric's casts arms Bravado ("After casting an ability").
-# The ability-haste cooldown refund is limited to his BASIC abilities,
-# but the empowerment itself is not — R arms the window too.
 _BRAVADO_ARMED_BY = ("Q", "W", "E", "R")
-# Cached P note: "The first attack refreshes Bravado's duration."  Only
-# the charges the window actually holds can be spent, so refreshing on
-# every consume (rather than on the first alone) cannot add a proc.
 _BRAVADO_REFRESH_ON_CONSUME = True
 
 
 def _bravado_window_terms(ability: Mapping[str, Any]) -> tuple[int, float, float]:
-    """Read (empowered attacks, window seconds, bonus-armor ratio) from cache."""
     window = _BRAVADO_WINDOW.match(ability)
     word = window.group("attacks")
     if word not in _BRAVADO_ATTACK_WORDS:
-        raise ValueError(
-            "Taric P (Bravado): the cached description empowers "
-            f"'{word}' basic attacks, which is not a known count"
-        )
-    return (
-        _BRAVADO_ATTACK_WORDS[word],
-        float(window.group("seconds")),
-        _BRAVADO_BONUS_ARMOR.value(ability) / 100.0,
-    )
+        raise ValueError("Taric P (Bravado): the cached description empowers " f"'{word}' basic attacks, which is not a known count")
+    return (_BRAVADO_ATTACK_WORDS[word], float(window.group("seconds")), _BRAVADO_BONUS_ARMOR.value(ability) / 100.0)
 
 
 @ability_slot("P")
 def _bravado(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: the sourced on-attack packet of a cast-armed, refreshing window.
-
-    ``empowers_next_auto`` cannot carry this passive — it multiplies
-    flatly by cast count, so a four-cast rotation would book eight
-    empowered attacks against a sourced maximum of two.  The entry
-    instead declares an ``empower_window``, which ``damage.py`` walks
-    against the accepted cast timeline and the fight's swings to spend
-    at most ``max_charges`` charges per live window.
-    """
     leveling = find_named_leveling(ability, PER_LEVEL_SCALING)
     if leveling is None:
         raise ValueError(
-            "Taric P (Bravado): the cached P entry has no "
-            f"'{PER_LEVEL_SCALING}' leveling row for its "
-            "on-attack bonus magic damage"
+            "Taric P (Bravado): the cached P entry has no " f"'{PER_LEVEL_SCALING}' leveling row for its " "on-attack bonus magic damage"
         )
     charges, duration, armor_ratio = _bravado_window_terms(ability)
     base = sum_modifiers(leveling, ctx.level, ctx.stats, ctx.target)
-    # Bonus armor is a real build stat: 0.0 here means "this build holds
-    # no bonus armor", not "the source is missing" (the magnitude term
-    # above is the one that fails closed).  W's own 6-10% of Taric's
-    # armor grant is not applied to ``ctx.stats``, so this reads the
-    # build's item/rune bonus armor only — see ASSUMPTIONS.
     per_hit = base + armor_ratio * ctx.stat("bonus_armor")
     entry = on_hit_entry(ability_name(ability), per_hit, "magic")
     entry["on_hit"]["empower_window"] = {
@@ -142,15 +69,8 @@ def _bravado(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
 
 _bravado.phase = ONHIT
 
-
-# Reviewed crowd control, read from the cached kit: E (Dazzle) "projects a
-# beam of starlight in the target direction that deals magic damage to
-# enemies hit and stuns them for 1.5 seconds".  Q, W and R deal no damage
-# — heal, shield and invulnerability — and P is an attack-stream rider, so
-# E is the whole of this kit's reviewable control.
 MODULE_CC = {"E": "stun", "P": "none", "Q": "none", "W": "none", "R": "none"}
 
-# What this module says about its charge slot (charge_cadence.py).
 CHARGE_RULES = {
     "Q": ChargeRule(
         why=(
@@ -169,70 +89,16 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Taric",
     PACKET_SHA256,
     slot_parsers={
-        # One beam, one blow, so the row is a hit the ledger can time.
-        "E": simple_damage(
-            attr="Magic Damage",
-            dmg_type="magic",
-            ranks="rank",
-            source=("E", 0),
-            event_order_certified="single_hit",
-        ),
+        "E": simple_damage(attr="Magic Damage", dmg_type="magic", ranks="rank", source=("E", 0), event_order_certified="single_hit"),
         "P": _bravado,
     },
-    # The stun's duration and its source atom come off the cached E entry,
-    # so MODULE_CC's reviewed kind and the priced interval are one fact.
-    slot_wrappers={
-        "E": partial(with_control, duration_attr="Stun Duration"),
-    },
+    slot_wrappers={"E": partial(with_control, duration_attr="Stun Duration")},
     cc_kinds=MODULE_CC,
     charge_rules=CHARGE_RULES,
 )
 
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "E's sourced 1.5-second stun counts as target action downtime",
-    "W (Bastion) shields Taric and the linked teammate the sourced Shield Strength "
-    "over 2.5s.",
-    "The amount is a live % of the PROTECTED TARGET's maximum health, a max-health "
-    "amount formula.",
-    "Q (Starlight's Touch) heals Taric and every selected teammate 25 + 15% AP + 1% "
-    "of his max health.",
-    "That is per charge, capped at the 5-charge maximum, through the E1 rule's "
-    "fan-out.",
-    "The scanner defers the slot: the cached Q leveling has no heal row.",
-    "R (Cosmic Radiance) grants the caster and every selected teammate "
-    "invulnerability.",
-    "It lands after the sourced 2.5s descent and holds the sourced 2.5s window.",
-    "P (Bravado) prices the sourced on-attack bonus magic damage, 25 to 101 by level.",
-    "It adds 15% bonus armor, read from the same cached description.",
-    "It fires once per empowered attack the window actually grants.",
-    "A cast arms up to two charges for 5 seconds and re-arming REFRESHES rather than "
-    "stacks.",
-    "A four-cast rotation still books at most two empowered attacks.",
-    "The empower-window walk spends the charges against the accepted cast timeline "
-    "and the fight's swings.",
-    "P's conservative tie-break: an attack landing at its arming cast's instant "
-    "consumes no charge.",
-    "One-rotation fights, whose casts collapse to t=0, therefore price the passive at "
-    "or below live.",
-    "P (Bravado)'s two non-damage effects are not modeled.",
-    "The 100% total attack speed per empowered attack would change the swing count "
-    "the schedule owns.",
-    "The 1 to 2 by ability haste cooldown refund on Taric's basic abilities is the "
-    "other.",
-    "Both are omissions, so the modeled damage is a floor, never an overstatement.",
-    "P (Bravado)'s '+ 15% bonus armor' term reads the BUILD's bonus armor.",
-    "W (Bastion)'s sourced 6 to 10% of Taric's armor grant is not applied to "
-    "ctx.stats here.",
-    "So it does not feed the passive; adding it belongs to W, not P.",
-]
-
 COVERAGE_CHANNELS = {"Q": ("self_healing_rule",)}
 
-# Starlight's Touch states both of its formulas in prose: what one charge
-# heals, and the ceiling five charges reach.  The cache spells the health
-# share one way in each sentence ("his" and "Taric's"), so both spellings
-# are read rather than one of them silently answering nothing.
 _STARLIGHT_PER_CHARGE = CachedSentence(
     re.compile(
         r"for\s+(?P<flat>\d+(?:\.\d+)?)\s*\(\+\s*(?P<ap>\d+(?:\.\d+)?)%\s*AP\)"
@@ -261,21 +127,7 @@ _STARLIGHT_CEILING = CachedSentence(
 )
 
 
-def _starlights_touch(
-    q_ability: dict[str, Any],
-    q_rank: int,
-    champion_stats: dict[str, float],
-) -> tuple[float, int]:
-    """Price one Taric Q (Starlight's Touch) cast from the cached data.
-
-    The per-charge and ceiling formulas are wiki description text in
-    ``data/champions.json``; the stock is the rank-scaled "Maximum Charges"
-    leveling attribute.  Returns ``(heal_amount, charges_used)`` — the
-    amount at the sourced stock, capped at the "maximum of ... at 5
-    charges" row, and zero while the slot holds no charge.  This is the
-    single formula source for the Q heal; the support scanner never
-    re-prices the slot.
-    """
+def _starlights_touch(q_ability: dict[str, Any], q_rank: int, champion_stats: dict[str, float]) -> tuple[float, int]:
     charges = extract_named(q_ability, "Maximum Charges", q_rank, champion_stats, {})
     per_charge_terms = _STARLIGHT_PER_CHARGE.match(q_ability)
     ceiling_terms = _STARLIGHT_CEILING.match(q_ability)
@@ -296,21 +148,8 @@ def _starlights_touch(
 
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Starlight's Touch pays its per-charge heal on each Q cast.
-
-    This rule is the one ledger owner of the Q heal.  The support
-    scanner defers the slot (``_MODULE_AUTHORED_HEAL_SLOTS``) and
-    the participant timeline fans this event out to selected teammates, so
-    one formula prices every recipient.  The event declares
-    ``target_scope: self_and_all_teammates`` and stamps the charge count
-    used (``charges``) for the public receipt.
-    """
     healing: list[dict] = []
-    heal, charges = _starlights_touch(
-        ability_json(ctx.champion_data, "Q"),
-        parsed_rank(ctx.ability_damages, "Q"),
-        ctx.champion_stats,
-    )
+    heal, charges = _starlights_touch(ability_json(ctx.champion_data, "Q"), parsed_rank(ctx.ability_damages, "Q"), ctx.champion_stats)
     if heal > 0.0:
         for cast_index, cast in enumerate(ctx.cast_timeline or []):
             if cast.get("slot") != "Q":

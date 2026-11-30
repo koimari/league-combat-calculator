@@ -4,14 +4,7 @@ import random
 
 import pytest
 
-from src.calculator.attack_cadence import (
-    champion_windup,
-    counted_impacts,
-    impact_count,
-    impact_times,
-    opener_spans,
-    stream_impacts,
-)
+from src.calculator.attack_cadence import champion_windup, counted_impacts, impact_count, impact_times, opener_spans, stream_impacts
 from src.calculator.calculate import calculate_payload
 from src.calculator.data_fetcher import get_champion
 
@@ -45,11 +38,7 @@ def test_a_one_rate_stream_lands_at_windup_then_every_cycle() -> None:
 def test_the_count_and_the_walk_are_one_rule() -> None:
     draws = random.Random(7)
     for _ in range(5000):
-        rate, seconds, phase = (
-            draws.uniform(0.2, 3.0),
-            draws.uniform(0.1, 20.0),
-            draws.uniform(0.0, 0.6),
-        )
+        rate, seconds, phase = (draws.uniform(0.2, 3.0), draws.uniform(0.1, 20.0), draws.uniform(0.0, 0.6))
         walked = stream_impacts(rate, seconds, phase)
         assert impact_count(rate, seconds, phase) == len(walked)
         assert all(time < seconds for time in walked)
@@ -65,9 +54,7 @@ def test_one_attack_timer_runs_through_a_rate_change() -> None:
 def test_an_opener_runs_its_impacts_at_its_own_rate_then_hands_the_timer_on() -> None:
     spans = opener_spans(2.0, 3, 1.0, 5.0)
     assert spans == ((0.0, 1.5, 2.0), (1.5, 5.0, 1.0))
-    assert impact_times(spans, 0.2) == pytest.approx(
-        (0.1, 0.6, 1.1, 1.7, 2.7, 3.7, 4.7)
-    )
+    assert impact_times(spans, 0.2) == pytest.approx((0.1, 0.6, 1.1, 1.7, 2.7, 3.7, 4.7))
 
 
 def test_a_fight_lands_its_first_swing_at_the_champions_windup() -> None:
@@ -84,11 +71,7 @@ def test_a_fight_lands_its_first_swing_at_the_champions_windup() -> None:
         deterministic=True,
         trace=True,
     )
-    swings = [
-        line["time"]
-        for line in payload["trace"]["lines"]
-        if line["source"] == "auto_attacks"
-    ]
+    swings = [line["time"] for line in payload["trace"]["lines"] if line["source"] == "auto_attacks"]
     rate = payload["champion_stats"]["attack_speed"]
     phase = champion_windup(get_champion("Rumble")).phase(rate)
     assert swings == pytest.approx(stream_impacts(rate, 8.0, phase))

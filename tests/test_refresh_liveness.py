@@ -71,27 +71,9 @@ REFRESH_PROOFS: dict[RuleFamily, tuple[str, str, str, str, float]] = {
     ),
     # 16.16.1 moved Wind's Fury's bolt share 55% AD -> 65% AD, so the proof's
     # "before" is the cached text as it now reads; the mutation is unchanged.
-    RuleFamily.SECONDARY_TARGET: (
-        "Runaan's Hurricane",
-        "secondary_ad_ratio",
-        "{{as|65% AD}}",
-        "{{as|70% AD}}",
-        0.70,
-    ),
-    RuleFamily.RESISTANCE_SHRED: (
-        "Black Cleaver",
-        "reduction_per_stack",
-        "{{as|6% armor reduction}}",
-        "{{as|9% armor reduction}}",
-        0.09,
-    ),
-    RuleFamily.ACTIVE_CAST: (
-        "Tiamat",
-        "total_ad_ratio",
-        "Deal {{as|75% AD}}",
-        "Deal {{as|90% AD}}",
-        0.90,
-    ),
+    RuleFamily.SECONDARY_TARGET: ("Runaan's Hurricane", "secondary_ad_ratio", "{{as|65% AD}}", "{{as|70% AD}}", 0.70),
+    RuleFamily.RESISTANCE_SHRED: ("Black Cleaver", "reduction_per_stack", "{{as|6% armor reduction}}", "{{as|9% armor reduction}}", 0.09),
+    RuleFamily.ACTIVE_CAST: ("Tiamat", "total_ad_ratio", "Deal {{as|75% AD}}", "Deal {{as|90% AD}}", 0.90),
     RuleFamily.CHARGED_STRIKE: (
         "Stormrazor",
         "base",
@@ -106,13 +88,7 @@ REFRESH_PROOFS: dict[RuleFamily, tuple[str, str, str, str, float]] = {
         "deals {{as|90 '''bonus''' magic damage}}",
         90.0,
     ),
-    RuleFamily.SPELLBLADE: (
-        "Sheen",
-        "base_ad_ratio",
-        "deals {{as|100% '''base''' AD}}",
-        "deals {{as|140% '''base''' AD}}",
-        1.40,
-    ),
+    RuleFamily.SPELLBLADE: ("Sheen", "base_ad_ratio", "deals {{as|100% '''base''' AD}}", "deals {{as|140% '''base''' AD}}", 1.40),
     RuleFamily.PERIODIC: (
         "Unending Despair",
         "bonus_hp_ratio",
@@ -120,13 +96,7 @@ REFRESH_PROOFS: dict[RuleFamily, tuple[str, str, str, str, float]] = {
         "{{as|8% of your '''bonus''' health}}",
         0.08,
     ),
-    RuleFamily.DELTA_AMP: (
-        "Horizon Focus",
-        "amp",
-        "damage dealt to them by 10%",
-        "damage dealt to them by 25%",
-        0.25,
-    ),
+    RuleFamily.DELTA_AMP: ("Horizon Focus", "amp", "damage dealt to them by 10%", "damage dealt to them by 25%", 0.25),
     RuleFamily.OPENING_DEFENSE: (
         "Kaenic Rookern",
         "magic_shield_max_health_ratio",
@@ -162,13 +132,7 @@ REFRESH_PROOFS: dict[RuleFamily, tuple[str, str, str, str, float]] = {
         "cooldowns of your basic abilities by 24%",
         0.24,
     ),
-    RuleFamily.REACTIVE: (
-        "Bramble Vest",
-        "base",
-        "deal {{as|10 magic damage}}",
-        "deal {{as|18 magic damage}}",
-        18.0,
-    ),
+    RuleFamily.REACTIVE: ("Bramble Vest", "base", "deal {{as|10 magic damage}}", "deal {{as|18 magic damage}}", 18.0),
 }
 
 # The migrated families with no rule that *can* pass the proof, and the reason
@@ -197,11 +161,7 @@ REFRESH_INERT_FAMILIES: dict[RuleFamily, str] = {
 def _cached_items():
     """The parsed item cache, restored (and re-parsed) after every edit."""
     data = fetch_item_data()
-    by_name = {
-        str(entry.get("name")): entry
-        for entry in data.values()
-        if isinstance(entry, dict) and entry.get("name")
-    }
+    by_name = {str(entry.get("name")): entry for entry in data.values() if isinstance(entry, dict) and entry.get("name")}
     saved: list[tuple[list[str], list[str]]] = []
 
     def edit(owner: str, before: str, after: str) -> int:
@@ -267,27 +227,13 @@ def test_a_priced_fight_follows_the_cached_text(cached_items) -> None:
     def priced() -> float:
         """What one Recurve Bow auto adds, through the interpreter."""
         effects = per_hit_effects(
-            ["Recurve Bow"],
-            facts=FightFacts(
-                level=11,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            ["Recurve Bow"], facts=FightFacts(level=11, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
         )
-        inputs = DamageInputs(
-            champion_stats={},
-            level=11,
-            is_melee=True,
-            target_max_health=2000.0,
-            target_current_health=2000.0,
-        )
+        inputs = DamageInputs(champion_stats={}, level=11, is_melee=True, target_max_health=2000.0, target_current_health=2000.0)
         return effects[0].source.raw_damage(inputs)
 
     before = priced()
-    owner, _key, old_text, new_text, _expected = REFRESH_PROOFS[
-        RuleFamily.ON_HIT_STRIKE
-    ]
+    owner, _key, old_text, new_text, _expected = REFRESH_PROOFS[RuleFamily.ON_HIT_STRIKE]
     assert cached_items(owner, old_text, new_text) == 1
     item_effects.refresh_item_effects()
 

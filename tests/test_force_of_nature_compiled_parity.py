@@ -126,22 +126,9 @@ from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.item_behavior import DefenseMechanic
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    target_item_model_coverage,
-)
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    ITEM_INPUT_OPTIONS,
-    item_state_receipts,
-    validate_item_input_options,
-)
-from src.calculator.participant_timeline import (
-    Combatant,
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, target_item_model_coverage
+from src.calculator.item_effects import ITEM_EFFECTS, ITEM_INPUT_OPTIONS, item_state_receipts, validate_item_input_options
+from src.calculator.participant_timeline import Combatant, CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 from src.calculator.starting_defenses import StartingDefenses, defense_source
 from src.calculator.state_timeline import SourceReceipt
@@ -185,14 +172,7 @@ def _fon_item() -> dict:
 
 
 def _stack_stats() -> dict:
-    return {
-        "health": 5000.0,
-        "armor": 30.0,
-        "magic_resistance": 40.0,
-        "bonus_armor": 0.0,
-        "bonus_magic_resistance": 0.0,
-        "is_melee": False,
-    }
+    return {"health": 5000.0, "armor": 30.0, "magic_resistance": 40.0, "bonus_armor": 0.0, "bonus_magic_resistance": 0.0, "is_melee": False}
 
 
 def _stack_holder() -> Combatant:
@@ -217,12 +197,7 @@ def _dummy_source(participant_id: str = "source", team: str = "main") -> Combata
         level=1,
         items=(),
         stats={"health": 5000.0},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
@@ -258,9 +233,7 @@ def _magic_packet(
 
 def _run_packets(events, duration: float = 10.0) -> dict:
     """Run one _simulate_survival with the FoN holder as target."""
-    return simulate_survival(
-        [_dummy_source(), _stack_holder()], {"target": events}, {}, {}, duration
-    )
+    return simulate_survival([_dummy_source(), _stack_holder()], {"target": events}, {}, {}, duration)
 
 
 def _force_row(result: dict) -> dict:
@@ -291,19 +264,11 @@ def _holder_fight(
     items = [_fon_item()] if ITEM_NAME in holder_items else []
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": duration,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": duration, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy_loadout = ChampionLoadout(champion=enemy, level=18, items=[]).resolve()
-    defenses = resolve_starting_defenses(
-        "Ahri", 18, main_stats, items if arm_steadfast else []
-    )
+    defenses = resolve_starting_defenses("Ahri", 18, main_stats, items if arm_steadfast else [])
     return build_participant_timeline(
         main,
         18,
@@ -386,10 +351,7 @@ def test_steadfast_source_revision_rides_the_reviewed_source_receipt():
     assert not ({"source_url", "source_revision_id"} & set(ITEM_EFFECTS[ITEM_NAME]))
     assert ITEM_NAME not in ITEM_INPUT_OPTIONS
     source = SourceReceipt(
-        label=_SOURCE.label,
-        url=_SOURCE.source_url,
-        revision_id=_SOURCE.revision_id,
-        revision_timestamp=_SOURCE.revision_timestamp,
+        label=_SOURCE.label, url=_SOURCE.source_url, revision_id=_SOURCE.revision_id, revision_timestamp=_SOURCE.revision_timestamp
     ).public()
     assert source["revision_id"] == SOURCE_REVISION
     assert source["url"] == "https://wiki.leagueoflegends.com/en-us/Force_of_Nature"
@@ -397,9 +359,7 @@ def test_steadfast_source_revision_rides_the_reviewed_source_receipt():
 
 
 def test_starting_defenses_resolve_the_steadfast_fields():
-    defenses = resolve_starting_defenses(
-        "Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}]
-    )
+    defenses = resolve_starting_defenses("Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}])
     assert defenses.force_max_stacks == MAX_STACKS
     assert defenses.force_stack_duration == pytest.approx(STACK_DURATION)
     assert defenses.force_stack_interval == pytest.approx(STACK_INTERVAL)
@@ -420,9 +380,7 @@ def test_starting_defenses_resolve_the_steadfast_fields():
 
 def _steadfast_receipts() -> list:
     """The live Steadfast declaration, built the way the engine builds it."""
-    return item_state_receipts(
-        [{"name": ITEM_NAME}], {}, fight_duration_seconds=10.0, is_melee=False
-    )
+    return item_state_receipts([{"name": ITEM_NAME}], {}, fight_duration_seconds=10.0, is_melee=False)
 
 
 def test_missing_typed_key_fails_loud_naming_item_and_key(monkeypatch):
@@ -491,18 +449,10 @@ def test_different_instances_within_one_second_each_gain_a_stack():
     """P3-3Q per-instance cadence (the sourced rule: each cast instance
     carries its own 1s throttle): DIFFERENT cast instances stack within
     one second (Q at 0.0, W at 0.5, E at 1.0 -> 3 stacks)."""
-    events = [
-        _magic_packet(0.0, 1, source_key="Q"),
-        _magic_packet(0.5, 2, source_key="W"),
-        _magic_packet(1.0, 3, source_key="E"),
-    ]
+    events = [_magic_packet(0.0, 1, source_key="Q"), _magic_packet(0.5, 2, source_key="W"), _magic_packet(1.0, 3, source_key="E")]
     result = _run_packets(events)
     row = _force_row(result)
-    assert [(e["time"], e["stacks"]) for e in row["events"]] == [
-        (0.0, 1),
-        (0.5, 2),
-        (1.0, 3),
-    ]
+    assert [(e["time"], e["stacks"]) for e in row["events"]] == [(0.0, 1), (0.5, 2), (1.0, 3)]
 
 
 def test_physical_damage_gains_no_stacks():
@@ -530,9 +480,7 @@ def test_physical_damage_gains_no_stacks():
 def test_non_champion_magic_damage_gains_no_stacks():
     """Magic damage from a non-participant (minion id) never stacks: the
     stack machine requires a fight-participant attacker that is not self."""
-    events = [
-        _magic_packet(float(index), index + 1, attacker="minion") for index in range(8)
-    ]
+    events = [_magic_packet(float(index), index + 1, attacker="minion") for index in range(8)]
     result = _run_packets(events)
     row = _force_row(result)
     assert row["stacks"] == 0
@@ -564,12 +512,7 @@ def test_stack_duration_is_seven_seconds_and_expiry_is_all_at_once():
     row = _force_row(result)
     assert row["stacks"] == 1
     assert row["stacks_until"] == pytest.approx(9.0 + STACK_DURATION)
-    assert [(e["time"], e["stacks"]) for e in row["events"]] == [
-        (0.0, 1),
-        (1.0, 2),
-        (2.0, 3),
-        (9.0, 1),
-    ]
+    assert [(e["time"], e["stacks"]) for e in row["events"]] == [(0.0, 1), (1.0, 2), (2.0, 3), (9.0, 1)]
 
 
 def test_subsequent_qualifying_damage_refreshes_the_duration():
@@ -619,18 +562,10 @@ def test_stacks_never_exceed_eight_at_cap():
 
 
 def test_immobilize_marker_grants_two_stacks_and_refreshes_the_duration():
-    events = [
-        _magic_packet(0.0, 1),
-        _magic_packet(1.0, 2, immobilized=True),
-        _magic_packet(2.0, 3),
-    ]
+    events = [_magic_packet(0.0, 1), _magic_packet(1.0, 2, immobilized=True), _magic_packet(2.0, 3)]
     result = _run_packets(events)
     row = _force_row(result)
-    assert [(e["time"], e["stacks"], e["immobilized"]) for e in row["events"]] == [
-        (0.0, 1, False),
-        (1.0, 3, True),
-        (2.0, 4, False),
-    ]
+    assert [(e["time"], e["stacks"], e["immobilized"]) for e in row["events"]] == [(0.0, 1, False), (1.0, 3, True), (2.0, 4, False)]
     assert row["stacks_until"] == pytest.approx(2.0 + STACK_DURATION)
 
 
@@ -731,9 +666,7 @@ def test_packet_without_baseline_resistance_is_not_silently_repriced():
     """A packet without a baseline effective-MR receipt keeps its pair value
     and carries the named dynamic_resistance_unavailable receipt instead of
     a guessed mitigation ratio."""
-    events = [
-        _magic_packet(float(index), index + 1, baseline_mr=None) for index in range(8)
-    ]
+    events = [_magic_packet(float(index), index + 1, baseline_mr=None) for index in range(8)]
     result = _run_packets(events)
     assert _force_row(result)["stacks"] == MAX_STACKS
     reaching = events[-1]
@@ -753,28 +686,18 @@ def test_six_percent_move_speed_is_declared_but_not_applied():
     but NEITHER walk applies it: no movement event is authored at max stacks
     and no move-speed stat is mutated.  The ordinary 4% item stat is applied
     (pinned by the stat-parity test); the Steadfast 6% is the boundary."""
-    defenses = resolve_starting_defenses(
-        "Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}]
-    )
+    defenses = resolve_starting_defenses("Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}])
     assert defenses.force_bonus_move_speed_percent == pytest.approx(BONUS_MS_PERCENT)
-    assert (
-        defenses.public_summary()["combat_state"]["force_of_nature"][
-            "bonus_move_speed_percent"
-        ]
-        == BONUS_MS_PERCENT
-    )
+    assert defenses.public_summary()["combat_state"]["force_of_nature"]["bonus_move_speed_percent"] == BONUS_MS_PERCENT
     # A full max-stack fight authors no movement packet from Steadfast.
     result = _holder_fight(16.0)
     force = _main_survival(result)["force_of_nature"]
     assert force["stacks"] == MAX_STACKS
     assert not any(
-        str(event.get("source", "")).startswith("Force of Nature")
-        or str(event.get("source", "")).startswith("Steadfast")
+        str(event.get("source", "")).startswith("Force of Nature") or str(event.get("source", "")).startswith("Steadfast")
         for event in result["events"]
     )
-    assert not any(
-        event.get("kind") == "movement" for event in result["events"] if "kind" in event
-    )
+    assert not any(event.get("kind") == "movement" for event in result["events"] if "kind" in event)
 
 
 # ---------------------------------------------------------------------------
@@ -795,14 +718,9 @@ def test_score_path_agrees_with_receipt_on_every_steadfast_field():
     compiled = _holder_fight(16.0, include_receipt=False, search_context=compiled_ctx)
     for surface in (score, compiled):
         assert surface["participants"][0]["survival"] == _main_survival(receipt)
-        assert (
-            surface["participants"][1]["survival"]
-            == receipt["participants"][1]["survival"]
-        )
+        assert surface["participants"][1]["survival"] == receipt["participants"][1]["survival"]
         assert surface["duration"] == receipt["duration"]
-        for score_row, receipt_row in zip(
-            surface["breakdown"], receipt["breakdown"], strict=False
-        ):
+        for score_row, receipt_row in zip(surface["breakdown"], receipt["breakdown"], strict=False):
             assert score_row["participant_id"] == receipt_row["participant_id"]
             assert score_row["total_damage"] == receipt_row["total_damage"]
             assert score_row["incoming_damage"] == receipt_row["incoming_damage"]
@@ -833,9 +751,7 @@ def test_compiled_panels_carry_the_force_of_nature_fight():
     assert fast == legacy
     assert ctx.uncompilable is False
     assert ctx.panels
-    assert (
-        fast["participants"][0]["survival"]["force_of_nature"]["stacks"] == MAX_STACKS
-    )
+    assert fast["participants"][0]["survival"]["force_of_nature"]["stacks"] == MAX_STACKS
 
 
 def test_force_of_nature_enemy_holder_poisons_the_compiled_context():
@@ -847,13 +763,7 @@ def test_force_of_nature_enemy_holder_poisons_the_compiled_context():
     main = get_champion("Ahri")
     main_stats = calculate_total_stats(main, 18, [])
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Janna", level=18, items=[ITEM_NAME]).resolve()
@@ -863,20 +773,9 @@ def test_force_of_nature_enemy_holder_poisons_the_compiled_context():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, [], params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, [], params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        [],
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, [], params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     # P3-3Q: the roster-side FoN holder compiles like the main holder —
     # the capability scan does not poison the context.
@@ -937,25 +836,15 @@ def test_absent_force_of_nature_produces_no_stacks_and_no_receipt_row():
     assert defenses.force_bonus_magic_resistance == 0.0
     assert defenses.force_bonus_move_speed_percent == 0.0
     holder = Combatant(
-        participant_id="target",
-        team="enemy",
-        champion_data={"name": "Ahri"},
-        level=18,
-        items=(),
-        stats=_stack_stats(),
-        defenses=defenses,
+        participant_id="target", team="enemy", champion_data={"name": "Ahri"}, level=18, items=(), stats=_stack_stats(), defenses=defenses
     )
     events = [_magic_packet(float(index), index + 1) for index in range(8)]
-    result = simulate_survival(
-        [_dummy_source(), holder], {"target": events}, {}, {}, 10.0
-    )
+    result = simulate_survival([_dummy_source(), holder], {"target": events}, {}, {}, 10.0)
     row = result["target"]["force_of_nature"]
     assert row["stacks"] == 0
     assert row["events"] == []
     assert row["dynamic_bonus_magic_resistance"] == 0.0
-    assert (
-        item_state_receipts([], {}, fight_duration_seconds=10.0, is_melee=False) == []
-    )
+    assert item_state_receipts([], {}, fight_duration_seconds=10.0, is_melee=False) == []
 
 
 # ---------------------------------------------------------------------------
@@ -968,9 +857,7 @@ def test_coverage_posture_stays_eligible_with_steadfast_dimensions():
     + calculation_eligible True and outcome_dimensions ["movement",
     "defense"]; the target coverage is "modeled_event_certified" naming
     Steadfast, expiry, and the maximum-stack bonus resistance."""
-    coverage = item_model_coverage(
-        str(_fon_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_fon_item()["name"]), ATTACKER_LANES).as_payload()
     assert coverage["status"] == "stats_only"
     assert coverage["optimizer_eligible"] is True
     assert coverage["calculation_eligible"] is True
@@ -987,9 +874,7 @@ def test_model_coverage_reason_names_steadfast_and_magic_resistance():
     the Steadfast mechanic (the target coverage already does).  The model
     posture falls through to the generic ITEM_EFFECTS reason, which is what
     this pins."""
-    coverage = item_model_coverage(
-        str(_fon_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_fon_item()["name"]), ATTACKER_LANES).as_payload()
     # Ours' classifier derives the attacker-lane reason from the declared
     # families and never repeats a mechanic's prose; the mechanic is
     # named on the target lane, asserted there.
@@ -1005,9 +890,7 @@ def test_item_state_receipts_emits_exactly_one_steadfast_row():
     today: item_state_receipts returns [] for FoN.  The fail-closed absent
     claim is pinned by the absent-item test above, and the row's absence is
     what this tracks."""
-    receipts = item_state_receipts(
-        [_fon_item()], {}, fight_duration_seconds=16.0, is_melee=False
-    )
+    receipts = item_state_receipts([_fon_item()], {}, fight_duration_seconds=16.0, is_melee=False)
     (receipt,) = [row for row in receipts if row.get("item") == ITEM_NAME]
     assert receipt["state"] == "steadfast"
     assert receipt["max_stacks"] == MAX_STACKS
@@ -1017,9 +900,7 @@ def test_item_state_receipts_emits_exactly_one_steadfast_row():
     assert receipt["bonus_magic_resistance"] == pytest.approx(BONUS_MR)
     assert receipt["bonus_move_speed_percent"] == pytest.approx(BONUS_MS_PERCENT)
     assert receipt["source_revision_id"] == SOURCE_REVISION
-    assert str(receipt["source_url"]).startswith(
-        "https://wiki.leagueoflegends.com/en-us/Force_of_Nature"
-    )
+    assert str(receipt["source_url"]).startswith("https://wiki.leagueoflegends.com/en-us/Force_of_Nature")
 
 
 # ---------------------------------------------------------------------------
@@ -1045,15 +926,11 @@ def test_regression_surface_force_of_nature_defensive_layer_stays_green():
     """Mirrors test_defensive_effects.py ~309 and
     test_state_lifecycle_consumers.py (TestForceOfNatureConsumer): the typed
     fields resolve through starting defenses and the summary."""
-    defenses = resolve_starting_defenses(
-        "Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}]
-    )
+    defenses = resolve_starting_defenses("Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}])
     assert defenses.force_max_stacks == 8
     assert defenses.force_stack_duration == pytest.approx(7.0)
     assert defenses.force_bonus_magic_resistance == pytest.approx(70.0)
-    assert (
-        defenses.public_summary()["combat_state"]["force_of_nature"]["max_stacks"] == 8
-    )
+    assert defenses.public_summary()["combat_state"]["force_of_nature"]["max_stacks"] == 8
 
 
 def test_regression_surface_force_of_nature_coverage_stays_green():

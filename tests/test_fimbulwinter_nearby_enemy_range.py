@@ -34,18 +34,8 @@ SPATIAL_WITHHELD = "nearby_enemy_spatial_input_unavailable"
 MISSING = object()
 
 
-def _actor(
-    participant_id: object,
-    team: str,
-    item_names: tuple[str, ...] = (),
-    *,
-    position: object = MISSING,
-) -> SimpleNamespace:
-    stats: dict[str, object] = {
-        "mana": 1_000.0,
-        "max_mana": 1_000.0,
-        "is_melee": True,
-    }
+def _actor(participant_id: object, team: str, item_names: tuple[str, ...] = (), *, position: object = MISSING) -> SimpleNamespace:
+    stats: dict[str, object] = {"mana": 1_000.0, "max_mana": 1_000.0, "is_melee": True}
     if position is not MISSING:
         stats["position"] = position
     values: dict[str, object] = {
@@ -80,38 +70,19 @@ def _run(
     holder_id: object = "main:Ahri",
     result: dict | None = None,
 ) -> list[dict]:
-    holder = _actor(
-        holder_id,
-        "main",
-        (FIMBULWINTER,),
-        position=holder_position,
-    )
-    enemies = tuple(
-        _actor(f"enemy:Enemy{index}", "enemy", position=position)
-        for index, position in enumerate(enemy_positions)
-    )
+    holder = _actor(holder_id, "main", (FIMBULWINTER,), position=holder_position)
+    enemies = tuple(_actor(f"enemy:Enemy{index}", "enemy", position=position) for index, position in enumerate(enemy_positions))
     target = enemies[0].participant_id if enemies else "enemy:outside-authored-target"
-    fight_result = result or {
-        "cast_timeline": [{"time": 1.0, "resource_after": CURRENT_MANA}],
-        "damage_events": [_event(target)],
-    }
+    fight_result = result or {"cast_timeline": [{"time": 1.0, "resource_after": CURRENT_MANA}], "damage_events": [_event(target)]}
     return derive_item_support_effects(holder, fight_result, [holder, *enemies])
 
 
 def _shields(packets: list[dict]) -> list[dict]:
-    return [
-        packet
-        for packet in packets
-        if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"
-    ]
+    return [packet for packet in packets if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"]
 
 
 def _denials(packets: list[dict]) -> list[dict]:
-    return [
-        packet
-        for packet in packets
-        if packet.get("source") == EVERLASTING and packet.get("kind") == "item_denial"
-    ]
+    return [packet for packet in packets if packet.get("source") == EVERLASTING and packet.get("kind") == "item_denial"]
 
 
 def _shield(packets: list[dict]) -> dict:
@@ -126,27 +97,13 @@ def _base_amount() -> float:
 
 def test_cached_branch_certifies_range_count_and_multiplier() -> None:
     item = get_item_by_name(FIMBULWINTER)
-    branch = next(
-        text
-        for passive in item["passives"]
-        if passive.get("name") == "Everlasting"
-        for text in passive.get("branches", [])
-    )
+    branch = next(text for passive in item["passives"] if passive.get("name") == "Everlasting" for text in passive.get("branches", []))
 
     assert "more than one enemy champion" in branch
     assert "1200 units" in branch
-    assert required_effect_value(
-        FIMBULWINTER, "everlasting_multi_target_multiplier"
-    ) == pytest.approx(MULTI_TARGET_MULTIPLIER)
-    assert required_effect_value(
-        FIMBULWINTER, "everlasting_nearby_enemy_range"
-    ) == pytest.approx(RANGE_UNITS)
-    assert (
-        required_effect_value(
-            FIMBULWINTER, "everlasting_multi_target_minimum_enemy_count"
-        )
-        == 2
-    )
+    assert required_effect_value(FIMBULWINTER, "everlasting_multi_target_multiplier") == pytest.approx(MULTI_TARGET_MULTIPLIER)
+    assert required_effect_value(FIMBULWINTER, "everlasting_nearby_enemy_range") == pytest.approx(RANGE_UNITS)
+    assert required_effect_value(FIMBULWINTER, "everlasting_multi_target_minimum_enemy_count") == 2
 
 
 def test_whole_roster_is_not_treated_as_inside_the_sourced_range() -> None:
@@ -157,9 +114,7 @@ def test_whole_roster_is_not_treated_as_inside_the_sourced_range() -> None:
     assert packet["nearby_enemy_range_units"] == pytest.approx(RANGE_UNITS)
     assert packet["range_input_status"] == "spatially_certified"
     assert packet["multi_target_multiplier"] == pytest.approx(1.0)
-    assert packet["requested_multi_target_multiplier"] == pytest.approx(
-        MULTI_TARGET_MULTIPLIER
-    )
+    assert packet["requested_multi_target_multiplier"] == pytest.approx(MULTI_TARGET_MULTIPLIER)
     assert packet["amount"] == pytest.approx(_base_amount())
     assert _denials(packets) == []
 
@@ -215,13 +170,8 @@ def test_missing_holder_position_keeps_base_shield_and_names_the_gap() -> None:
     assert [row["reason"] for row in _denials(packets)] == [SPATIAL_WITHHELD]
 
 
-@pytest.mark.parametrize(
-    "bad_position",
-    [None, ("bad", 0.0), (float("nan"), 0.0)],
-)
-def test_malformed_enemy_distance_keeps_base_shield_and_names_the_gap(
-    bad_position: object,
-) -> None:
+@pytest.mark.parametrize("bad_position", [None, ("bad", 0.0), (float("nan"), 0.0)])
+def test_malformed_enemy_distance_keeps_base_shield_and_names_the_gap(bad_position: object) -> None:
     packets = _run((bad_position,))
 
     packet = _shield(packets)
@@ -242,9 +192,7 @@ def test_pair_and_roster_paths_ignore_out_of_range_roster_members() -> None:
     roster = _shield(_run(((600.0, 0.0), (2_000.0, 0.0))))
 
     fields = ("nearby_enemy_count", "multi_target_multiplier", "amount")
-    assert tuple(pair[field] for field in fields) == tuple(
-        roster[field] for field in fields
-    )
+    assert tuple(pair[field] for field in fields) == tuple(roster[field] for field in fields)
 
 
 def test_multiplier_uses_only_multiple_enemies_inside_range() -> None:
@@ -276,11 +224,7 @@ def _fight(*, score_only: bool) -> dict:
         stats["ability_power"],
         ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 5_000.0,
-            "target_current_health": 5_000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 5_000.0, "target_current_health": 5_000.0, "target_missing_health": 0.0},
     )
     result = calculate_fight_damage(
         stats,
@@ -310,24 +254,11 @@ def _fight(*, score_only: bool) -> dict:
 
 
 def test_full_and_score_paths_match_spatial_withheld_receipts() -> None:
-    holder = _actor(
-        "main:Morgana",
-        "main",
-        (FIMBULWINTER,),
-        position=(0.0, 0.0),
-    )
+    holder = _actor("main:Morgana", "main", (FIMBULWINTER,), position=(0.0, 0.0))
     inside = _actor("enemy:Aatrox", "enemy", position=(600.0, 0.0))
     outside = _actor("enemy:Galio", "enemy", position=(1_500.0, 0.0))
-    full = _shield(
-        derive_item_support_effects(
-            holder, _fight(score_only=False), [holder, inside, outside]
-        )
-    )
-    score = _shield(
-        derive_item_support_effects(
-            holder, _fight(score_only=True), [holder, inside, outside]
-        )
-    )
+    full = _shield(derive_item_support_effects(holder, _fight(score_only=False), [holder, inside, outside]))
+    score = _shield(derive_item_support_effects(holder, _fight(score_only=True), [holder, inside, outside]))
 
     fields = (
         "nearby_enemy_count",
@@ -339,9 +270,7 @@ def test_full_and_score_paths_match_spatial_withheld_receipts() -> None:
         "source_url",
         "source_revision_id",
     )
-    assert tuple(score[field] for field in fields) == tuple(
-        full[field] for field in fields
-    )
+    assert tuple(score[field] for field in fields) == tuple(full[field] for field in fields)
     # With positions available, the spatial evaluation certifies the
     # range: one enemy (Aatrox) at 600 units is inside 1200.
     assert full["nearby_enemy_count"] == 1

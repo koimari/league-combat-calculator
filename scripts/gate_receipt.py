@@ -33,21 +33,14 @@ def build_receipt(
     if passed_count < 0 or failed_count < 0 or total_count < 0 or withheld_count < 0:
         raise ValueError("counts must be non-negative")
     if passed_count + failed_count != total_count:
-        raise ValueError(
-            f"passed({passed_count}) + failed({failed_count}) != total({total_count})"
-        )
+        raise ValueError(f"passed({passed_count}) + failed({failed_count}) != total({total_count})")
     if passed != (failed_count == 0):
         raise ValueError("passed must equal (failed_count == 0)")
     receipt: dict[str, Any] = {
         "schema_version": SCHEMA_VERSION,
         "matrix": matrix,
         "passed": passed,
-        "counts": {
-            "passed": passed_count,
-            "failed": failed_count,
-            "total": total_count,
-            "withheld": withheld_count,
-        },
+        "counts": {"passed": passed_count, "failed": failed_count, "total": total_count, "withheld": withheld_count},
         "failures": failures or [],
     }
     if extra:
@@ -76,9 +69,7 @@ def validate_receipt(receipt: Mapping[str, Any]) -> None:
         raise ValueError("failures must be a list")
 
 
-def emit_receipt(
-    receipt: Mapping[str, Any], *, output: Path | None, as_json: bool
-) -> int:
+def emit_receipt(receipt: Mapping[str, Any], *, output: Path | None, as_json: bool) -> int:
     """Write, print and score one gate receipt the way every gate script does.
 
     The full envelope goes to *output* when a path is given; stdout carries

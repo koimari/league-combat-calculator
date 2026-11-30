@@ -23,11 +23,7 @@ import pytest
 
 from src.calculator.champion_cleanses import CHAMPION_CLEANSE_DECLARATIONS
 from src.calculator.cleanse_declarations import ITEM_CLEANSE_DECLARATIONS
-from src.calculator.cleanse_eligibility import (
-    NEVER_CLEANSABLE_CONTROL_KINDS,
-    TOOLTIP_ONLY_CONTROL_KINDS,
-    resolve_excluded_kinds,
-)
+from src.calculator.cleanse_eligibility import NEVER_CLEANSABLE_CONTROL_KINDS, TOOLTIP_ONLY_CONTROL_KINDS, resolve_excluded_kinds
 from src.calculator.control_spec import (
     ACTION_BLOCKING_CC_KINDS,
     CC_KIND_VOCABULARY,
@@ -39,10 +35,7 @@ from src.calculator.control_spec import (
     NON_IMMOBILIZING_CC_KINDS,
     cc_kind_reviewed,
 )
-from src.calculator.crowd_control_eligibility import (
-    KNOWN_CONTROL_KINDS,
-    classify_control,
-)
+from src.calculator.crowd_control_eligibility import KNOWN_CONTROL_KINDS, classify_control
 
 
 class _Action:
@@ -54,10 +47,7 @@ class _Action:
         self.time = 0.0
 
 
-ALL_DECLARATIONS = (
-    *ITEM_CLEANSE_DECLARATIONS.values(),
-    *CHAMPION_CLEANSE_DECLARATIONS.values(),
-)
+ALL_DECLARATIONS = (*ITEM_CLEANSE_DECLARATIONS.values(), *CHAMPION_CLEANSE_DECLARATIONS.values())
 
 
 class TestTheVocabularyIsTheOnlyVocabulary:
@@ -83,8 +73,7 @@ class TestTheVocabularyIsTheOnlyVocabulary:
         ):
             stray = sorted(set(kinds) - CC_KIND_VOCABULARY)
             assert stray == [], (
-                f"{name} names {stray}, which no champion module can author "
-                "— the one home is ability_spec.CC_KIND_VOCABULARY"
+                f"{name} names {stray}, which no champion module can author " "— the one home is ability_spec.CC_KIND_VOCABULARY"
             )
 
     def test_blocking_and_soft_partition_the_known_kinds(self):
@@ -100,10 +89,7 @@ class TestTheVocabularyIsTheOnlyVocabulary:
         assert ACTION_BLOCKING_CC_KINDS == HARD_CONTROL_CC_KINDS - {"root", "snare"}
 
     def test_immobilizing_and_non_immobilizing_partition_the_vocabulary(self):
-        assert (
-            IMMOBILIZING_CC_KINDS | NON_IMMOBILIZING_CC_KINDS | {NO_CONTROL_KIND}
-            == CC_KIND_VOCABULARY
-        )
+        assert IMMOBILIZING_CC_KINDS | NON_IMMOBILIZING_CC_KINDS | {NO_CONTROL_KIND} == CC_KIND_VOCABULARY
         assert frozenset() == IMMOBILIZING_CC_KINDS & NON_IMMOBILIZING_CC_KINDS
 
     @pytest.mark.parametrize("kind", sorted(CC_KIND_VOCABULARY - {NO_CONTROL_KIND}))
@@ -122,11 +108,7 @@ class TestTheVocabularyIsTheOnlyVocabulary:
         resisted, it just no longer stops the target acting."""
         import src.calculator.crowd_control_eligibility as eligibility
 
-        monkeypatch.setattr(
-            eligibility,
-            "ACTION_BLOCKING_CC_KINDS",
-            ACTION_BLOCKING_CC_KINDS - {"root"},
-        )
+        monkeypatch.setattr(eligibility, "ACTION_BLOCKING_CC_KINDS", ACTION_BLOCKING_CC_KINDS - {"root"})
         root = classify_control(_Action("root"))
         assert (root.hard, root.blocking, root.unknown) == (True, False, False)
         stun = classify_control(_Action("stun"))
@@ -157,17 +139,10 @@ class TestCleanseCarveOutsSpeakTheVocabulary:
     """A carve-out naming a kind nothing can author removes nothing."""
 
     @pytest.mark.parametrize("declaration", ALL_DECLARATIONS, ids=lambda d: d["item"])
-    def test_every_excluded_kind_is_authorable_or_a_declared_tooltip_word(
-        self, declaration
-    ):
-        stray = sorted(
-            set(declaration["excluded_control_kinds"])
-            - CC_KIND_VOCABULARY
-            - TOOLTIP_ONLY_CONTROL_KINDS
-        )
+    def test_every_excluded_kind_is_authorable_or_a_declared_tooltip_word(self, declaration):
+        stray = sorted(set(declaration["excluded_control_kinds"]) - CC_KIND_VOCABULARY - TOOLTIP_ONLY_CONTROL_KINDS)
         assert stray == [], (
-            f"{declaration['item']} carves out {stray}: neither a kind a "
-            "module can author nor a declared tooltip-only word"
+            f"{declaration['item']} carves out {stray}: neither a kind a " "module can author nor a declared tooltip-only word"
         )
 
     def test_an_airborne_carve_out_reaches_every_subtype_a_module_authors(self):
@@ -180,8 +155,7 @@ class TestCleanseCarveOutsSpeakTheVocabulary:
             if not declared & DISPLACEMENT_CC_KINDS:
                 continue
             assert resolve_excluded_kinds(declared) >= DISPLACEMENT_CC_KINDS, (
-                f"{declaration['item']} carves out {sorted(declared)} but the "
-                "resolver leaves part of the Airborne class cleansable"
+                f"{declaration['item']} carves out {sorted(declared)} but the " "resolver leaves part of the Airborne class cleansable"
             )
 
     def test_the_umbrella_is_a_classification_over_the_vocabulary(self):

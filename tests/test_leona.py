@@ -20,13 +20,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Leona")
-        assert leona.MODULE_CC == {
-            "Q": "stun",
-            "W": "none",
-            "E": "root",
-            "R": "slow",
-            "P": "none",
-        }
+        assert leona.MODULE_CC == {"Q": "stun", "W": "none", "E": "root", "R": "slow", "P": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         assert "roots them for 0.5 seconds" in cc_review.slot_text(data, "E")
         assert "slowed by 80% for 1.75 seconds" in cc_review.slot_text(data, "R")
@@ -47,9 +41,7 @@ class TestReviewedCrowdControl:
 
     def test_solar_flare_strikes_on_its_sourced_delay(self):
         data = cc_review.kit("Leona")
-        assert "strikes upon the target location after 0.625 seconds" in (
-            cc_review.slot_text(data, "R")
-        )
+        assert "strikes upon the target location after 0.625 seconds" in (cc_review.slot_text(data, "R"))
         (part,) = parse_champion_abilities(data, 18, 100.0, _RANKS)["R"]["parts"]
         assert part.time_offset == 0.625
         assert part.cc_kind == "slow"
@@ -66,11 +58,7 @@ class TestReviewedCrowdControl:
         assert entry["empowers_next_auto"] is True
         assert "on_hit" not in entry
         (rider,) = entry["parts"]
-        assert (rider.amount, rider.count, rider.cc_kind) == (
-            entry["total_raw"],
-            1,
-            "stun",
-        )
+        assert (rider.amount, rider.count, rider.cc_kind) == (entry["total_raw"], 1, "stun")
         assert rider.amount > 0.0
 
     def test_the_whole_kit_is_reviewed_and_the_fight_certifies(self):

@@ -22,14 +22,12 @@ import pytest
 
 from src.app import app
 from src.calculator import ability_atoms
-from src.calculator.ability_atoms import (
-    AbilityAtomQuery,
-    required_ability_atom,
-)
+from src.calculator.ability_atoms import AbilityAtomQuery, required_ability_atom
 from src.calculator.ability_spec import AttackClass, DamageClass
 from src.calculator.champion_loadout import ChampionLoadout
-from src.calculator.champions import parse_champion_abilities
-from src.calculator.champions.briar import OPTIONS
+from src.calculator.champions import get_champion_module_meta, parse_champion_abilities
+
+OPTIONS = get_champion_module_meta("Briar")["options"]
 from src.calculator.data_fetcher import get_champion
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
@@ -47,11 +45,7 @@ from src.calculator.program.views.survival import survival
 from src.calculator.program.walk import walk as run_one_walk
 from src.calculator.starting_defenses import StartingDefenses
 from src.calculator.stats import calculate_total_stats
-from src.calculator.survival import (
-    ReceiptLedger,
-    TransitionContext,
-    build_states,
-)
+from src.calculator.survival import ReceiptLedger, TransitionContext, build_states
 from src.calculator.survival.action_families import DamageAction, ModifierAction
 from src.calculator.survival.classify import SUPPORT_RANK_KEY
 from src.calculator.survival.event_slots import EVENT_SLOTS
@@ -105,11 +99,7 @@ def _parse(briar_data, level=18, *, options=None, ranks=MAX_RANKS, **stat_overri
         ability_ranks=ranks,
         champion_stats=champion_stats,
         champion_options=options,
-        target_stats={
-            "target_max_health": 3000.0,
-            "target_current_health": 3000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 3000.0, "target_current_health": 3000.0, "target_missing_health": 0.0},
     )
 
 
@@ -144,9 +134,7 @@ def _events(combat: dict, *, attacker: str, target: str, source: str) -> list[di
     return [
         event
         for event in combat["events"]
-        if event.get("attacker") == attacker
-        and event.get("target") == target
-        and event.get("source") == source
+        if event.get("attacker") == attacker and event.get("target") == target and event.get("source") == source
     ]
 
 
@@ -167,14 +155,7 @@ def _briar_against_corki(*, champion_options: dict | None, duration: float = 5.0
             "include_auto_attacks": True,
             "auto_attack_uptime": 1.0,
             "ability_ranks": {"Q": 5, "W": 0, "E": 0, "R": 0},
-            "enemies": [
-                {
-                    "champion": "Briar",
-                    "level": 18,
-                    "items": [],
-                    "champion_options": champion_options,
-                }
-            ],
+            "enemies": [{"champion": "Briar", "level": 18, "items": [], "champion_options": champion_options}],
         }
     )
 
@@ -197,26 +178,12 @@ def _run_modifier_window_walk():
         level=1,
         items=(),
         stats={"health": 10000.0, "is_melee": True},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
     def hit(time: float, amount: float, damage_type: str, aidx: int, event_id: str):
         return DamageAction(
-            sort_key=(
-                time,
-                TransitionRank.DAMAGE,
-                0,
-                0,
-                0,
-                "target",
-                "hit",
-                event_id,
-            ),
+            sort_key=(time, TransitionRank.DAMAGE, 0, 0, 0, "target", "hit", event_id),
             time=time,
             phase=TransitionRank.DAMAGE,
             kind=ActionKind.PLAIN_DAMAGE,
@@ -268,19 +235,9 @@ def _run_modifier_window_walk():
         hit(1.5, 800.0, "magic", 8, "h7"),
     ]
     states = build_states([combatant], (0.0,))
-    ledger = ReceiptLedger(
-        actions=actions,
-        index_of={"target": 0},
-        compile_event=action_from_event,
-        annotating=True,
-    )
+    ledger = ReceiptLedger(actions=actions, index_of={"target": 0}, compile_event=action_from_event, annotating=True)
     ctx = TransitionContext(
-        duration=5.0,
-        states=states,
-        combatants=[combatant],
-        index_of={"target": 0},
-        ledger=ledger,
-        regeneration_windows=(None,),
+        duration=5.0, states=states, combatants=[combatant], index_of={"target": 0}, ledger=ledger, regeneration_windows=(None,)
     )
     result = run_one_walk(actions, ctx)
     row = survival(roster_program([combatant]), result)["target"]
@@ -308,11 +265,7 @@ class TestAtoms:
             "Briar",
             champion_data,
             "E",
-            query=AbilityAtomQuery(
-                source=_REDUCTION_SOURCE,
-                behavior="ability",
-                evidence_prefix="damage reduction@",
-            ),
+            query=AbilityAtomQuery(source=_REDUCTION_SOURCE, behavior="ability", evidence_prefix="damage reduction@"),
         )
         assert reduction["values"] == [35.0]
         assert reduction["units"] == ["%"]
@@ -326,11 +279,7 @@ class TestAtoms:
             "Briar",
             champion_data,
             "E",
-            query=AbilityAtomQuery(
-                source=_DURATION_SOURCE,
-                behavior="timing",
-                evidence_prefix="active duration@",
-            ),
+            query=AbilityAtomQuery(source=_DURATION_SOURCE, behavior="timing", evidence_prefix="active duration@"),
         )
         assert duration["values"] == [1.0]
         assert duration["units"] == ["s"]
@@ -342,18 +291,12 @@ class TestAtoms:
             "Briar",
             champion_data,
             "E",
-            query=AbilityAtomQuery(
-                source=_CONTROL_SOURCE,
-                behavior="timing",
-                evidence_prefix="control duration sequence@",
-            ),
+            query=AbilityAtomQuery(source=_CONTROL_SOURCE, behavior="timing", evidence_prefix="control duration sequence@"),
         )
         assert control["values"] == [0.5, 1.5]
         assert control["units"] == ["s", "s"]
         assert control["atom_id"] == "timing.control_duration_sequence"
-        assert control["evidence"] == [
-            "control duration sequence@effects[3].description"
-        ]
+        assert control["evidence"] == ["control duration sequence@effects[3].description"]
         assert control["hash"]
 
     def test_missing_atom_raises_naming_the_source(self, briar_data):
@@ -363,11 +306,7 @@ class TestAtoms:
                 "Briar",
                 champion_data,
                 "E",
-                query=AbilityAtomQuery(
-                    source=_REDUCTION_SOURCE,
-                    behavior="timing",
-                    evidence_prefix="shield duration@",
-                ),
+                query=AbilityAtomQuery(source=_REDUCTION_SOURCE, behavior="timing", evidence_prefix="shield duration@"),
             )
         assert _REDUCTION_SOURCE in str(exc.value)
 
@@ -377,27 +316,21 @@ class TestAtoms:
         naming the source path instead of substituting a literal window."""
         tampered = copy.deepcopy(briar_data)
         description = tampered["abilities"]["E"][0]["effects"][0]["description"]
-        tampered["abilities"]["E"][0]["effects"][0]["description"] = (
-            description.replace("1 second", "one second").replace(
-                "0.25 seconds", "quarter second"
-            )
+        tampered["abilities"]["E"][0]["effects"][0]["description"] = description.replace("1 second", "one second").replace(
+            "0.25 seconds", "quarter second"
         )
         with pytest.raises(KeyError) as exc:
             _parse(tampered, 18)
         assert _DURATION_SOURCE in str(exc.value)
         assert "active duration@" in str(exc.value)
 
-    def test_malformed_control_sequence_fails_closed_naming_the_source(
-        self, briar_data
-    ):
+    def test_malformed_control_sequence_fails_closed_naming_the_source(self, briar_data):
         """A control sequence missing the stun resolves no sequence atom;
         the wall packet raises naming the source path (opt-in, so only the
         wall path sees it)."""
         tampered = copy.deepcopy(briar_data)
         description = tampered["abilities"]["E"][0]["effects"][3]["description"]
-        tampered["abilities"]["E"][0]["effects"][3]["description"] = (
-            description.replace(" and stunned for 1.5 seconds", "")
-        )
+        tampered["abilities"]["E"][0]["effects"][3]["description"] = description.replace(" and stunned for 1.5 seconds", "")
         with pytest.raises(KeyError) as exc:
             _parse(tampered, 18, options={"e_wall_collision": True})
         assert _CONTROL_SOURCE in str(exc.value)
@@ -422,10 +355,7 @@ class TestPacket:
         assert packet["source"] == "Chilling Scream · damage reduction"
         assert packet["all_sources"] is True
         assert packet[SUPPORT_RANK_KEY] is TransitionRank.AURA_ARM
-        assert [atom["source"] for atom in packet["source_atoms"]] == [
-            _REDUCTION_SOURCE,
-            _DURATION_SOURCE,
-        ]
+        assert [atom["source"] for atom in packet["source_atoms"]] == [_REDUCTION_SOURCE, _DURATION_SOURCE]
         assert packet["source_atoms"][0]["hash"]
         assert packet["source_atoms"][1]["values"] == [1.0]
 
@@ -467,17 +397,8 @@ class TestPacket:
                 "enemies": [{"champion": "Briar", "level": 18, "items": []}],
             }
         )
-        scream_heals = [
-            heal
-            for heal in combat["healing_events"]
-            if heal.get("source") == "Chilling Scream"
-        ]
-        assert [round(float(heal["time"]), 3) for heal in scream_heals] == [
-            0.25,
-            0.5,
-            0.75,
-            1.0,
-        ]
+        scream_heals = [heal for heal in combat["healing_events"] if heal.get("source") == "Chilling Scream"]
+        assert [round(float(heal["time"]), 3) for heal in scream_heals] == [0.25, 0.5, 0.75, 1.0]
         assert all(float(heal["amount"]) > 0.0 for heal in scream_heals)
 
 
@@ -487,9 +408,7 @@ class TestChargeWindowBounds:
     of-range requests are clamped to the sourced window, never rejected."""
 
     def test_option_schema_min_max_default(self):
-        charge = next(
-            option for option in OPTIONS if option["key"] == "e_charge_seconds"
-        )
+        charge = next(option for option in OPTIONS if option["key"] == "e_charge_seconds")
         assert charge["type"] == "float"
         assert charge["default"] == 1.0
         assert charge["min"] == 0.0
@@ -519,19 +438,13 @@ class TestChargeWindowBounds:
         """P3-3I: the option schema max (1.0) equals the sourced
         timing.active_duration atom value — a schema change without a
         source change would fail this tie."""
-        charge = next(
-            option for option in OPTIONS if option["key"] == "e_charge_seconds"
-        )
+        charge = next(option for option in OPTIONS if option["key"] == "e_charge_seconds")
         champion_data = {"name": "Briar", "abilities": briar_data.get("abilities")}
         duration_atom = required_ability_atom(
             "Briar",
             champion_data,
             "E",
-            query=AbilityAtomQuery(
-                source="Briar.E[0].effects[0].description",
-                behavior="timing",
-                evidence_prefix="active duration@",
-            ),
+            query=AbilityAtomQuery(source="Briar.E[0].effects[0].description", behavior="timing", evidence_prefix="active duration@"),
         )
         sourced = float(duration_atom["values"][0])
         assert charge["max"] == pytest.approx(sourced)
@@ -545,50 +458,31 @@ class TestReductionWindow:
         with_window = _briar_against_corki(champion_options={"e_charge_seconds": 1.0})
         baseline = _briar_against_corki(champion_options={"e_charge_seconds": 0.0})
         in_window = {
-            event["source"]: event
-            for event in with_window["events"]
-            if event.get("target") == "enemy:Briar" and event.get("time") < 1.0
+            event["source"]: event for event in with_window["events"] if event.get("target") == "enemy:Briar" and event.get("time") < 1.0
         }
-        base = {
-            event["source"]: event
-            for event in baseline["events"]
-            if event.get("target") == "enemy:Briar" and event.get("time") < 1.0
-        }
+        base = {event["source"]: event for event in baseline["events"] if event.get("target") == "enemy:Briar" and event.get("time") < 1.0}
         # Physical (auto), magic (Corki Q), and true (Hextech Munitions
         # rider) all land inside the window (Q at charge start, the opening
         # auto one windup later) and all carry the receipt.
         assert {"auto_attacks", "Q", "auto_attacks_true_damage"} <= set(in_window)
         for source in ("auto_attacks", "Q", "auto_attacks_true_damage"):
             event = in_window[source]
-            assert event["support_damage_multiplier"] == {
-                "source": "Chilling Scream · damage reduction",
-                "multiplier": pytest.approx(0.65),
-            }
+            assert event["support_damage_multiplier"] == {"source": "Chilling Scream · damage reduction", "multiplier": pytest.approx(0.65)}
             # Public event damage is rounded to one decimal; allow it.
-            assert event["damage"] == pytest.approx(
-                base[source]["damage"] * 0.65, abs=0.1
-            )
+            assert event["damage"] == pytest.approx(base[source]["damage"] * 0.65, abs=0.1)
 
     def test_no_reduction_after_the_window_expires(self):
         with_window = _briar_against_corki(champion_options={"e_charge_seconds": 1.0})
         baseline = _briar_against_corki(champion_options={"e_charge_seconds": 0.0})
-        after = [
-            event
-            for event in with_window["events"]
-            if event.get("target") == "enemy:Briar" and event.get("time") >= 1.0
-        ]
+        after = [event for event in with_window["events"] if event.get("target") == "enemy:Briar" and event.get("time") >= 1.0]
         assert after
         for event in after:
             assert "support_damage_multiplier" not in event
         base_after = {
-            event["source"]: event
-            for event in baseline["events"]
-            if event.get("target") == "enemy:Briar" and event.get("time") >= 1.0
+            event["source"]: event for event in baseline["events"] if event.get("target") == "enemy:Briar" and event.get("time") >= 1.0
         }
         for event in after:
-            assert event["damage"] == pytest.approx(
-                base_after[event["source"]]["damage"]
-            )
+            assert event["damage"] == pytest.approx(base_after[event["source"]]["damage"])
         # The window's total saving is exactly the in-window 35%: the
         # reduced fight takes 0.65x of the in-window baseline packets and
         # the full amount of every post-window packet.
@@ -600,20 +494,14 @@ class TestReductionWindow:
             off_taken
             - 0.35
             * sum(
-                float(event["damage"])
-                for event in baseline["events"]
-                if event.get("target") == "enemy:Briar" and event.get("time") < 1.0
+                float(event["damage"]) for event in baseline["events"] if event.get("target") == "enemy:Briar" and event.get("time") < 1.0
             ),
             abs=0.11,
         )
 
     def test_support_receipt_exposes_the_window_and_source(self):
         combat = _briar_against_corki(champion_options={"e_charge_seconds": 0.75})
-        modifier = next(
-            event
-            for event in combat["support_events"]
-            if event.get("kind") == "damage_modifier"
-        )
+        modifier = next(event for event in combat["support_events"] if event.get("kind") == "damage_modifier")
         assert modifier["target"] == "enemy:Briar"
         assert modifier["source"] == "Chilling Scream · damage reduction"
         assert modifier["multiplier"] == pytest.approx(0.65)
@@ -621,17 +509,9 @@ class TestReductionWindow:
         assert modifier["duration"] == pytest.approx(0.75)
         assert modifier["expires_at"] == pytest.approx(0.75)
         # The hit at t=0 is reduced; the t>=1 autos are not.
-        events = [
-            event for event in combat["events"] if event.get("target") == "enemy:Briar"
-        ]
-        assert events[0]["support_damage_multiplier"]["multiplier"] == pytest.approx(
-            0.65
-        )
-        assert all(
-            "support_damage_multiplier" not in event
-            for event in events
-            if event["time"] >= 1.0
-        )
+        events = [event for event in combat["events"] if event.get("target") == "enemy:Briar"]
+        assert events[0]["support_damage_multiplier"]["multiplier"] == pytest.approx(0.65)
+        assert all("support_damage_multiplier" not in event for event in events if event["time"] >= 1.0)
 
 
 class TestTerrainCollisionControl:
@@ -674,19 +554,12 @@ class TestTerrainCollisionControl:
         survival = survival_of(combat, "enemy:Aatrox")
         assert survival["action_downtime"] == pytest.approx(2.0)
         assert survival["crowd_control_until"] == pytest.approx(3.0)
-        assert [
-            (interval["kind"], interval["start"], interval["end"])
-            for interval in survival["crowd_control_intervals"]
-        ] == [
+        assert [(interval["kind"], interval["start"], interval["end"]) for interval in survival["crowd_control_intervals"]] == [
             ("knockup", 1.0, 1.5),
             ("stun", 1.5, 3.0),
         ]
         # The wall damage bonus still lands with the control packet.
-        e_damage = next(
-            event
-            for event in combat["events"]
-            if event.get("source") == "E" and event.get("damage", 0.0) > 0.0
-        )
+        e_damage = next(event for event in combat["events"] if event.get("source") == "E" and event.get("damage", 0.0) > 0.0)
         assert e_damage["damage"] > 0.0
 
     def test_no_control_without_wall_collision(self):
@@ -716,12 +589,7 @@ class TestTerrainCollisionControl:
         sequence atom receipt."""
         e = _parse(briar_data, 18, options={"e_wall_collision": True})["E"]
         events = e["control_events"]
-        assert [
-            (event.kind, event.duration, event.time_offset) for event in events
-        ] == [
-            ("knockup", 0.5, 1.0),
-            ("stun", 1.5, 1.5),
-        ]
+        assert [(event.kind, event.duration, event.time_offset) for event in events] == [("knockup", 0.5, 1.0), ("stun", 1.5, 1.5)]
         assert e["control_source_atoms"][0]["source"] == _CONTROL_SOURCE
         assert e["control_source_atoms"][0]["values"] == [0.5, 1.5]
 
@@ -782,20 +650,10 @@ class TestTerrainCollisionControl:
                 "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
             }
         )
-        with_bonus = next(
-            event
-            for event in wall["events"]
-            if event.get("source") == "E" and event.get("damage", 0.0) > 0.0
-        )
-        without_bonus = next(
-            event
-            for event in no_wall["events"]
-            if event.get("source") == "E" and event.get("damage", 0.0) > 0.0
-        )
+        with_bonus = next(event for event in wall["events"] if event.get("source") == "E" and event.get("damage", 0.0) > 0.0)
+        without_bonus = next(event for event in no_wall["events"] if event.get("source") == "E" and event.get("damage", 0.0) > 0.0)
         assert with_bonus["damage"] > without_bonus["damage"]
-        assert with_bonus["damage"] == pytest.approx(
-            without_bonus["damage"] * 3.0, abs=0.15
-        )
+        assert with_bonus["damage"] == pytest.approx(without_bonus["damage"] * 3.0, abs=0.15)
 
 
 class TestPreDamagePriority:
@@ -824,31 +682,18 @@ class TestPreDamagePriority:
                 "fight_mode": "one_rotation",
                 "include_auto_attacks": False,
                 "ability_ranks": {"Q": 5, "W": 0, "E": 0, "R": 0},
-                "enemies": [
-                    {
-                        "champion": "Briar",
-                        "level": 18,
-                        "items": [],
-                        "champion_options": {"e_charge_seconds": 0.0},
-                    }
-                ],
+                "enemies": [{"champion": "Briar", "level": 18, "items": [], "champion_options": {"e_charge_seconds": 0.0}}],
             }
         )
         hit = _events(combat, attacker="main", target="enemy:Briar", source="Q")[0]
         assert hit["time"] == 0.0
         assert hit["support_damage_multiplier"]["multiplier"] == pytest.approx(0.65)
-        base_hit = _events(baseline, attacker="main", target="enemy:Briar", source="Q")[
-            0
-        ]
+        base_hit = _events(baseline, attacker="main", target="enemy:Briar", source="Q")[0]
         assert base_hit["time"] == 0.0
         assert hit["damage"] == pytest.approx(base_hit["damage"] * 0.65, abs=0.1)
         # The window receipt sits at the same timestamp, proving the walk
         # armed it before the hit resolved.
-        modifier = next(
-            event
-            for event in combat["support_events"]
-            if event.get("kind") == "damage_modifier"
-        )
+        modifier = next(event for event in combat["support_events"] if event.get("kind") == "damage_modifier")
         assert modifier["time"] == 0.0
         assert modifier["duration"] == pytest.approx(1.0)
 
@@ -861,28 +706,19 @@ class TestExactBoundaryTimes:
 
     def test_hit_exactly_at_window_end_is_not_reduced(self):
         actions, _ = _run_modifier_window_walk()
-        end = next(
-            action for action in actions if EVENT_SLOTS.text(action.event_slot) == "h5"
-        )
+        end = next(action for action in actions if EVENT_SLOTS.text(action.event_slot) == "h5")
         assert end.time == 1.0  # exactly start + sourced duration
         assert "support_damage_multiplier" not in end.event
         assert end.event["damage"] == pytest.approx(600.0)
-        just_outside = next(
-            action for action in actions if EVENT_SLOTS.text(action.event_slot) == "h6"
-        )
+        just_outside = next(action for action in actions if EVENT_SLOTS.text(action.event_slot) == "h6")
         assert "support_damage_multiplier" not in just_outside.event
         assert just_outside.event["damage"] == pytest.approx(700.0)
 
     def test_hit_just_inside_the_window_end_is_reduced(self):
         actions, _ = _run_modifier_window_walk()
-        inside = next(
-            action for action in actions if EVENT_SLOTS.text(action.event_slot) == "h4"
-        )
+        inside = next(action for action in actions if EVENT_SLOTS.text(action.event_slot) == "h4")
         assert inside.time == pytest.approx(0.999)
-        assert inside.event["support_damage_multiplier"] == {
-            "source": "Chilling Scream · damage reduction",
-            "multiplier": 0.65,
-        }
+        assert inside.event["support_damage_multiplier"] == {"source": "Chilling Scream · damage reduction", "multiplier": 0.65}
         assert inside.event["damage"] == pytest.approx(500.0 * 0.65)
 
     def test_exact_window_arithmetic_in_the_receipt(self):
@@ -894,9 +730,7 @@ class TestExactBoundaryTimes:
         actions, row = _run_modifier_window_walk()
         modifier = actions[0]
         assert modifier.event["expires_at"] == pytest.approx(1.0)
-        assert row["damage_taken"] == pytest.approx(
-            0.65 * (100.0 + 200.0 + 300.0 + 400.0 + 500.0) + 600.0 + 700.0 + 800.0
-        )
+        assert row["damage_taken"] == pytest.approx(0.65 * (100.0 + 200.0 + 300.0 + 400.0 + 500.0) + 600.0 + 700.0 + 800.0)
 
     def test_all_sources_reduced_inside_window_and_full_after(self):
         """The all-sources modifier gates physical, magic, AND true damage
@@ -904,21 +738,11 @@ class TestExactBoundaryTimes:
         packet after the window is full with no receipt."""
         actions, _ = _run_modifier_window_walk()
         for event_id, amount in (("h0", 100.0), ("h1", 200.0), ("h2", 300.0)):
-            action = next(
-                item
-                for item in actions
-                if EVENT_SLOTS.text(item.event_slot) == event_id
-            )
-            assert action.event["support_damage_multiplier"]["multiplier"] == (
-                pytest.approx(0.65)
-            )
+            action = next(item for item in actions if EVENT_SLOTS.text(item.event_slot) == event_id)
+            assert action.event["support_damage_multiplier"]["multiplier"] == (pytest.approx(0.65))
             assert action.event["damage"] == pytest.approx(amount * 0.65)
         for event_id, amount in (("h5", 600.0), ("h6", 700.0), ("h7", 800.0)):
-            action = next(
-                item
-                for item in actions
-                if EVENT_SLOTS.text(item.event_slot) == event_id
-            )
+            action = next(item for item in actions if EVENT_SLOTS.text(item.event_slot) == event_id)
             assert "support_damage_multiplier" not in action.event
             assert action.event["damage"] == pytest.approx(amount)
 
@@ -947,15 +771,7 @@ class TestScoreAndReceiptAgreement:
         stats = calculate_total_stats(champion, 18, [], role="jungle")
         defenses = resolve_starting_defenses("Briar", 18, stats, [])
         return build_participant_timeline(
-            champion,
-            18,
-            [],
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=enemies,
-            allies=[],
-            **kwargs,
+            champion, 18, [], params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=[], **kwargs
         )
 
     def test_compiled_score_walk_matches_receipt_for_damage_modifier(self):
@@ -965,27 +781,14 @@ class TestScoreAndReceiptAgreement:
         control compiles too."""
         options = {"e_charge_seconds": 1.0, "e_wall_collision": True}
         legacy_score = self._briar_timeline(options, include_receipt=False)
-        fast = self._briar_timeline(
-            options,
-            pair_result_cache={},
-            include_receipt=False,
-            search_context=CoupledSearchContext(),
-        )
+        fast = self._briar_timeline(options, pair_result_cache={}, include_receipt=False, search_context=CoupledSearchContext())
         assert fast == legacy_score
         # The enemy's sourced knockup+stun downtime rides both walks.
-        assert fast["participants"][1]["survival"]["action_downtime"] == pytest.approx(
-            2.0
-        )
+        assert fast["participants"][1]["survival"]["action_downtime"] == pytest.approx(2.0)
         receipt = self._briar_timeline(options)
-        assert (
-            fast["participants"][0]["survival"]["damage_taken"]
-            == receipt["participants"][0]["survival"]["damage_taken"]
-        )
+        assert fast["participants"][0]["survival"]["damage_taken"] == receipt["participants"][0]["survival"]["damage_taken"]
         off = self._briar_timeline({"e_charge_seconds": 0.0})
-        assert (
-            receipt["participants"][0]["survival"]["damage_taken"]
-            < off["participants"][0]["survival"]["damage_taken"]
-        )
+        assert receipt["participants"][0]["survival"]["damage_taken"] < off["participants"][0]["survival"]["damage_taken"]
 
     def test_compiler_compiles_supported_damage_modifier(self):
         """A representable template compiles to ActionKind.DAMAGE_MODIFIER
@@ -1035,21 +838,13 @@ class TestScoreAndReceiptAgreement:
         is raised) and land the sourced sequence on the enemy's survival
         row exactly as the receipt walk does."""
         options = {"e_charge_seconds": 1.0, "e_wall_collision": True}
-        fast = self._briar_timeline(
-            options,
-            pair_result_cache={},
-            include_receipt=False,
-            search_context=CoupledSearchContext(),
-        )
+        fast = self._briar_timeline(options, pair_result_cache={}, include_receipt=False, search_context=CoupledSearchContext())
         survival = fast["participants"][1]["survival"]
         assert survival["action_downtime"] == pytest.approx(2.0)
         # Anchored at the end of the full charge -- see
         # ``test_wall_collision_control_receipts_and_downtime``.
         assert survival["crowd_control_until"] == pytest.approx(3.0)
-        assert [
-            (interval["kind"], interval["start"], interval["end"])
-            for interval in survival["crowd_control_intervals"]
-        ] == [
+        assert [(interval["kind"], interval["start"], interval["end"]) for interval in survival["crowd_control_intervals"]] == [
             ("knockup", 1.0, 1.5),
             ("stun", 1.5, 3.0),
         ]
@@ -1058,33 +853,15 @@ class TestScoreAndReceiptAgreement:
         ("template", "receipt"),
         [
             (
-                {
-                    "target": "main",
-                    "kind": "damage_modifier",
-                    "multiplier": 0.65,
-                    "duration": 0.0,
-                    "source": "synthetic",
-                },
+                {"target": "main", "kind": "damage_modifier", "multiplier": 0.65, "duration": 0.0, "source": "synthetic"},
                 "support_duration=0",
             ),
             (
-                {
-                    "target": "main",
-                    "kind": "damage_modifier",
-                    "multiplier": float("nan"),
-                    "duration": 1.0,
-                    "source": "synthetic",
-                },
+                {"target": "main", "kind": "damage_modifier", "multiplier": float("nan"), "duration": 1.0, "source": "synthetic"},
                 "support_damage_modifier_multiplier=nonfinite",
             ),
             (
-                {
-                    "target": "main",
-                    "kind": "damage_modifier",
-                    "multiplier": -0.5,
-                    "duration": 1.0,
-                    "source": "synthetic",
-                },
+                {"target": "main", "kind": "damage_modifier", "multiplier": -0.5, "duration": 1.0, "source": "synthetic"},
                 "support_damage_modifier_multiplier=nonfinite",
             ),
             (
@@ -1111,9 +888,7 @@ class TestScoreAndReceiptAgreement:
             ),
         ],
     )
-    def test_compiler_fails_closed_on_invalid_damage_modifier(
-        self, template: dict, receipt: str
-    ):
+    def test_compiler_fails_closed_on_invalid_damage_modifier(self, template: dict, receipt: str):
         """Forms the score kernel cannot apply raise a named receipt so the
         caller falls back to the authoritative receipt walk (nothing is
         silently dropped or mis-compiled)."""
@@ -1152,8 +927,7 @@ class TestDeterministicReceipts:
             return [
                 event
                 for event in combat["support_events"]
-                if event.get("kind") == "damage_modifier"
-                and event.get("target") == event.get("attacker")
+                if event.get("kind") == "damage_modifier" and event.get("target") == event.get("attacker")
             ]
 
         one, two = modifiers(first), modifiers(second)
@@ -1178,9 +952,7 @@ class TestDeterministicReceipts:
         def controls(combat: dict) -> list[dict]:
             return [
                 event
-                for event in _events(
-                    combat, attacker="main", target="enemy:Aatrox", source="E"
-                )
+                for event in _events(combat, attacker="main", target="enemy:Aatrox", source="E")
                 # The full-charge knockback also carries a ``cc_kind`` now
                 # and authors no duration; this row is about the sourced
                 # knockup/stun sequence, which is what carries one.
@@ -1190,23 +962,14 @@ class TestDeterministicReceipts:
         first = controls(self._wall_fight())
         second = controls(self._wall_fight())
         assert first == second
-        assert [(event["cc_kind"], event["cc_duration"]) for event in first] == [
-            ("knockup", 0.5),
-            ("stun", 1.5),
-        ]
+        assert [(event["cc_kind"], event["cc_duration"]) for event in first] == [("knockup", 0.5), ("stun", 1.5)]
 
-    def test_parse_level_self_state_and_control_events_are_deterministic(
-        self, briar_data
-    ):
+    def test_parse_level_self_state_and_control_events_are_deterministic(self, briar_data):
         options = {"e_charge_seconds": 1.0, "e_wall_collision": True}
         first = _parse(briar_data, 18, options=options)["E"]
         second = _parse(briar_data, 18, options=options)["E"]
         assert first["self_state_events"] == second["self_state_events"]
         assert first["control_source_atoms"] == second["control_source_atoms"]
-        assert [
-            (event.kind, event.duration, event.time_offset)
-            for event in first["control_events"]
-        ] == [
-            (event.kind, event.duration, event.time_offset)
-            for event in second["control_events"]
+        assert [(event.kind, event.duration, event.time_offset) for event in first["control_events"]] == [
+            (event.kind, event.duration, event.time_offset) for event in second["control_events"]
         ]

@@ -3,9 +3,7 @@
 import pytest
 
 from src.app import app
-from src.calculator.champion_loadout import (
-    load_public_champion as _load_public_champion,
-)
+from src.calculator.champion_loadout import load_public_champion as _load_public_champion
 from src.calculator.champions import get_champion_options_meta
 from src.calculator.champions.slot_extract import extract_cooldown
 from src.calculator.fight_params import FightParams
@@ -40,9 +38,7 @@ def test_briar_and_darius_empowered_auto_receipts_match_aggregates():
         result = run_fight(_load_public_champion(champion), 18, [], _timed_params())
         assert result["timeline_coverage"]["complete"] is True
         auto = result["breakdown"]["auto_attacks"]
-        assert sum(event["damage"] for event in auto["damage_events"]) == pytest.approx(
-            auto["total_damage"]
-        )
+        assert sum(event["damage"] for event in auto["damage_events"]) == pytest.approx(auto["total_damage"])
 
 
 @pytest.mark.parametrize("champion", ["Briar", "Darius"])
@@ -63,15 +59,10 @@ def test_akshan_passive_and_double_shot_follow_the_auto_ledger():
     autos = result["breakdown"]["auto_attacks"]["damage_events"]
     assert len(autos) == 6
     assert passive["count"] == 2
-    assert [event["time"] for event in passive["damage_events"]] == [
-        autos[2]["time"],
-        autos[5]["time"],
-    ]
+    assert [event["time"] for event in passive["damage_events"]] == [autos[2]["time"], autos[5]["time"]]
     double_shot = result["breakdown"]["double_shot"]
     assert len(double_shot["damage_events"]) == double_shot["count"]
-    assert sum(
-        event["damage"] for event in double_shot["damage_events"]
-    ) == pytest.approx(double_shot["total_damage"])
+    assert sum(event["damage"] for event in double_shot["damage_events"]) == pytest.approx(double_shot["total_damage"])
 
 
 def test_ziggs_short_fuse_uses_cached_cooldown_and_cast_refunds():
@@ -85,12 +76,8 @@ def test_ziggs_short_fuse_uses_cached_cooldown_and_cast_refunds():
     first_auto = result["breakdown"]["auto_attacks"]["damage_events"][0]["time"]
     assert passive["damage_events"][0]["time"] == first_auto
     assert first_auto == pytest.approx(0.2 / (0.879 * 0.8), abs=1e-3)
-    assert [event["event_precision"] for event in passive["damage_events"]] == [
-        "exact"
-    ] * passive["count"]
-    assert sum(event["damage"] for event in passive["damage_events"]) == pytest.approx(
-        passive["total_damage"]
-    )
+    assert [event["event_precision"] for event in passive["damage_events"]] == ["exact"] * passive["count"]
+    assert sum(event["damage"] for event in passive["damage_events"]) == pytest.approx(passive["total_damage"])
 
 
 def test_braum_concussive_blows_emits_exact_stack_and_immunity_events():
@@ -98,9 +85,7 @@ def test_braum_concussive_blows_emits_exact_stack_and_immunity_events():
     assert result["timeline_coverage"]["complete"] is True
     passive = result["breakdown"]["passive"]
     assert passive["damage_events"]
-    assert sum(event["damage"] for event in passive["damage_events"]) == pytest.approx(
-        passive["total_damage"]
-    )
+    assert sum(event["damage"] for event in passive["damage_events"]) == pytest.approx(passive["total_damage"])
 
 
 def test_diana_moonsilver_cleave_is_placed_on_every_third_auto():
@@ -108,9 +93,7 @@ def test_diana_moonsilver_cleave_is_placed_on_every_third_auto():
     assert result["timeline_coverage"]["complete"] is True
     cleave = result["breakdown"]["auto_attacks_moonsilver_cleave"]
     assert cleave["count"] == len(cleave["damage_events"])
-    assert sum(event["damage"] for event in cleave["damage_events"]) == pytest.approx(
-        cleave["total_damage"]
-    )
+    assert sum(event["damage"] for event in cleave["damage_events"]) == pytest.approx(cleave["total_damage"])
 
 
 def test_soraka_equinox_emits_the_delayed_eruption_hit():
@@ -152,18 +135,13 @@ def test_multi_stage_ultimates_use_authored_subhit_cadence(champion, source):
 
 
 @pytest.mark.parametrize(("champion", "source"), [("Ornn", "W"), ("Kalista", "W")])
-def test_multi_hit_or_ally_mark_packets_are_certified_or_explicitly_non_damage(
-    champion, source
-):
+def test_multi_hit_or_ally_mark_packets_are_certified_or_explicitly_non_damage(champion, source):
     result = run_fight(_load_public_champion(champion), 18, [], _timed_params())
     assert result["timeline_coverage"]["complete"] is True
     assert source not in result["timeline_coverage"]["coarse_sources"]
 
 
-@pytest.mark.parametrize(
-    ("champion", "source"),
-    [("Shen", "Q")],
-)
+@pytest.mark.parametrize(("champion", "source"), [("Shen", "Q")])
 def test_calculate_api_surfaces_certified_empowered_attack_timeline(champion, source):
     """The public API does not report Shen Q as coarse."""
     with app.test_client() as client:
@@ -224,10 +202,7 @@ def test_persistent_state_champions_validate_for_every_fight_window(champion):
 @pytest.mark.parametrize("champion", FORMERLY_ONE_ROTATION_ONLY)
 def test_calculate_api_serves_persistent_state_champions_in_timed_windows(champion):
     with app.test_client() as client:
-        response = client.post(
-            "/api/calculate",
-            json={"champion": champion, "level": 18, "fight_mode": "time_based"},
-        )
+        response = client.post("/api/calculate", json={"champion": champion, "level": 18, "fight_mode": "time_based"})
     assert response.status_code == 200
     coverage = response.get_json()["timeline_coverage"]
     assert coverage["complete"] is True
@@ -238,13 +213,7 @@ def test_calculate_api_serves_persistent_state_champions_in_timed_windows(champi
 def test_optimize_api_matches_calculate_for_persistent_state_champions(champion):
     with app.test_client() as client:
         response = client.post(
-            "/api/optimize",
-            json={
-                "champion": champion,
-                "level": 18,
-                "fight_mode": "time_based",
-                "max_legendary_slots": 1,
-            },
+            "/api/optimize", json={"champion": champion, "level": 18, "fight_mode": "time_based", "max_legendary_slots": 1}
         )
     assert response.status_code == 200
     assert response.get_json()["items"] is not None
@@ -263,13 +232,7 @@ def test_optimize_api_certifies_a_reviewed_packet(champion: str, reviewed: str) 
     """A reviewed packet can participate in an event-ordered build search."""
     with app.test_client() as client:
         response = client.post(
-            "/api/optimize",
-            json={
-                "champion": champion,
-                "level": 18,
-                "fight_mode": "time_based",
-                "max_legendary_slots": 1,
-            },
+            "/api/optimize", json={"champion": champion, "level": 18, "fight_mode": "time_based", "max_legendary_slots": 1}
         )
     assert response.status_code == 200, reviewed
     body = response.get_json()
@@ -286,13 +249,7 @@ def test_optimize_api_labels_partial_candidate_search_without_claiming_certified
     """
     with app.test_client() as client:
         response = client.post(
-            "/api/optimize",
-            json={
-                "champion": "Anivia",
-                "level": 18,
-                "fight_mode": "time_based",
-                "max_legendary_slots": 1,
-            },
+            "/api/optimize", json={"champion": "Anivia", "level": 18, "fight_mode": "time_based", "max_legendary_slots": 1}
         )
     assert response.status_code == 200
     payload = response.get_json()
@@ -306,10 +263,7 @@ def test_optimize_api_labels_partial_candidate_search_without_claiming_certified
     assert payload["selection_certification"] == "partial_or_unexhaustive"
     # Coarse candidate evaluations make the SEARCH partial, which is the
     # certification the coverage block reports.
-    assert (
-        payload["search_timeline_coverage"]["certification"]
-        == "partial_candidate_event_order"
-    )
+    assert payload["search_timeline_coverage"]["certification"] == "partial_candidate_event_order"
     assert payload["search_timeline_coverage"]["partial_evaluations"] > 0
     assert payload["candidate_coverage"]["complete"] is True
     assert payload["candidate_coverage"]["withheld_count"] == 0
@@ -323,13 +277,7 @@ def test_optimize_api_darius_returns_visible_event_certified_build():
     """
     with app.test_client() as client:
         response = client.post(
-            "/api/optimize",
-            json={
-                "champion": "Darius",
-                "level": 18,
-                "fight_mode": "time_based",
-                "max_legendary_slots": 1,
-            },
+            "/api/optimize", json={"champion": "Darius", "level": 18, "fight_mode": "time_based", "max_legendary_slots": 1}
         )
     assert response.status_code == 200
     payload = response.get_json()
@@ -361,9 +309,7 @@ def test_complete_receipts_use_the_public_certification_label(champion):
 
 @pytest.mark.parametrize("champion", ["Bel'Veth", "Wukong", "Ornn"])
 def test_reviewed_receipts_claim_public_exact_certification(champion):
-    coverage = run_fight(_load_public_champion(champion), 18, [], _timed_params())[
-        "timeline_coverage"
-    ]
+    coverage = run_fight(_load_public_champion(champion), 18, [], _timed_params())["timeline_coverage"]
     assert coverage["complete"] is True
     assert coverage["certification"] == "event_order_certified"
     assert coverage["coarse_sources"] == []
@@ -387,12 +333,8 @@ def test_poppy_hammer_shock_exports_both_authored_hits():
     times = [round(event["time"], 2) for event in hammer_shock["damage_events"]]
     assert times[0] == 0.0
     assert len(times) % 2 == 0
-    assert [
-        second - first for first, second in zip(times[::2], times[1::2], strict=False)
-    ] == [pytest.approx(1.0)] * (len(times) // 2)
-    assert sum(
-        event["damage"] for event in hammer_shock["damage_events"]
-    ) == pytest.approx(hammer_shock["total_damage"])
+    assert [second - first for first, second in zip(times[::2], times[1::2], strict=False)] == [pytest.approx(1.0)] * (len(times) // 2)
+    assert sum(event["damage"] for event in hammer_shock["damage_events"]) == pytest.approx(hammer_shock["total_damage"])
 
 
 def test_brand_pyroclasm_exports_the_sourced_bounce_clock():
@@ -403,29 +345,16 @@ def test_brand_pyroclasm_exports_the_sourced_bounce_clock():
     result = run_fight(_load_public_champion("Brand"), 18, [], _timed_params())
     assert result["timeline_coverage"]["complete"] is True
     pyroclasm = result["breakdown"]["R"]
-    assert [round(event["time"], 2) for event in pyroclasm["damage_events"]] == [
-        0.25,
-        0.4,
-        0.55,
-    ]
-    assert sum(
-        event["damage"] for event in pyroclasm["damage_events"]
-    ) == pytest.approx(pyroclasm["total_damage"])
+    assert [round(event["time"], 2) for event in pyroclasm["damage_events"]] == [0.25, 0.4, 0.55]
+    assert sum(event["damage"] for event in pyroclasm["damage_events"]) == pytest.approx(pyroclasm["total_damage"])
 
 
 def test_aurora_twofold_hex_exports_the_recast_delay():
     result = run_fight(_load_public_champion("Aurora"), 18, [], _timed_params())
     assert result["timeline_coverage"]["complete"] is True
     twofold_hex = result["breakdown"]["Q"]
-    assert [round(event["time"], 2) for event in twofold_hex["damage_events"]] == [
-        0.0,
-        0.1,
-        7.25,
-        7.35,
-    ]
-    assert sum(
-        event["damage"] for event in twofold_hex["damage_events"]
-    ) == pytest.approx(twofold_hex["total_damage"])
+    assert [round(event["time"], 2) for event in twofold_hex["damage_events"]] == [0.0, 0.1, 7.25, 7.35]
+    assert sum(event["damage"] for event in twofold_hex["damage_events"]) == pytest.approx(twofold_hex["total_damage"])
 
 
 def test_aurora_spirit_abjuration_on_hit_receipts_are_chronological():
@@ -434,9 +363,7 @@ def test_aurora_spirit_abjuration_on_hit_receipts_are_chronological():
     events = passive["damage_events"]
     times = [float(event["time"]) for event in events]
     assert times == sorted(times)
-    assert sum(event["damage"] for event in events) == pytest.approx(
-        passive["total_damage"]
-    )
+    assert sum(event["damage"] for event in events) == pytest.approx(passive["total_damage"])
 
 
 def test_warwick_jaws_of_the_beast_uses_the_sourced_bite_delay():
@@ -444,24 +371,15 @@ def test_warwick_jaws_of_the_beast_uses_the_sourced_bite_delay():
     # cooldown later, read at the rank being cast rather than restated here.
     result = run_fight(_load_public_champion("Warwick"), 18, [], _timed_params())
     jaws = result["breakdown"]["Q"]
-    cooldown = extract_cooldown(
-        _load_public_champion("Warwick")["abilities"]["Q"][0], 5
-    )
-    assert [round(event["time"], 3) for event in jaws["damage_events"]] == [
-        0.264,
-        round(0.264 + cooldown, 3),
-    ]
-    assert sum(event["damage"] for event in jaws["damage_events"]) == pytest.approx(
-        jaws["total_damage"]
-    )
+    cooldown = extract_cooldown(_load_public_champion("Warwick")["abilities"]["Q"][0], 5)
+    assert [round(event["time"], 3) for event in jaws["damage_events"]] == [0.264, round(0.264 + cooldown, 3)]
+    assert sum(event["damage"] for event in jaws["damage_events"]) == pytest.approx(jaws["total_damage"])
 
 
 def test_viego_q_metadata_receipts_disclose_unmodeled_mark_consumption():
     assumptions = get_champion_options_meta("Viego")["assumptions"]
     assert any(
-        "mark-consuming second strike" in assumption
-        and "prior damaging ability" in assumption
-        and "next marked basic attack" in assumption
+        "mark-consuming second strike" in assumption and "prior damaging ability" in assumption and "next marked basic attack" in assumption
         for assumption in assumptions
     )
 
@@ -473,10 +391,7 @@ def test_warwick_q_metadata_receipts_disclose_bite_delay():
 
 def test_poppy_q_metadata_receipts_disclose_hammer_shock_rupture():
     assumptions = get_champion_options_meta("Poppy")["assumptions"]
-    assert any(
-        "Hammer Shock field ruptures 1 second after impact" in assumption
-        for assumption in assumptions
-    )
+    assert any("Hammer Shock field ruptures 1 second after impact" in assumption for assumption in assumptions)
 
 
 def test_hwei_devastating_fire_uses_the_sourced_cast_boundary():
@@ -486,26 +401,10 @@ def test_hwei_devastating_fire_uses_the_sourced_cast_boundary():
     # burst), so Q's sourced cast boundary sits at 0.5s behind R's 0.25s
     # cast time instead of opening the rotation at 0.25s.
     assert [round(event["time"], 2) for event in fire["damage_events"]] == [0.5]
-    assert sum(event["damage"] for event in fire["damage_events"]) == pytest.approx(
-        fire["total_damage"]
-    )
+    assert sum(event["damage"] for event in fire["damage_events"]) == pytest.approx(fire["total_damage"])
 
 
-@pytest.mark.parametrize(
-    "champion",
-    [
-        "Gragas",
-        "Jax",
-        "Jinx",
-        "KogMaw",
-        "Singed",
-        "Sion",
-        "Volibear",
-        "Xin Zhao",
-        "Yone",
-        "Rek'Sai",
-    ],
-)
+@pytest.mark.parametrize("champion", ["Gragas", "Jax", "Jinx", "KogMaw", "Singed", "Sion", "Volibear", "Xin Zhao", "Yone", "Rek'Sai"])
 def test_single_hit_dynamic_packets_are_cast_boundary_certified(champion):
     result = run_fight(_load_public_champion(champion), 18, [], _timed_params())
     assert result["timeline_coverage"]["complete"] is True

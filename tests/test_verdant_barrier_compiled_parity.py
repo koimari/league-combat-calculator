@@ -51,11 +51,7 @@ from src.calculator.fight_params import FightParams
 from src.calculator.interaction_effects import resolve_spell_shield
 from src.calculator.interpreters import uncompilable_item_receipt
 from src.calculator.item_behavior import DefenseMechanic
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    target_item_model_coverage,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, target_item_model_coverage
 from src.calculator.item_effects import (
     ITEM_EFFECTS,
     annul_spell_shield_cooldown_atom,
@@ -64,11 +60,7 @@ from src.calculator.item_effects import (
     spell_shield_cooldown_seconds,
     spell_shield_ready,
 )
-from src.calculator.participant_timeline import (
-    Combatant,
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import Combatant, CoupledSearchContext, build_participant_timeline
 from src.calculator.starting_defenses import StartingDefenses, defense_source
 from src.calculator.stats import calculate_total_stats
 from tests.app_config import app_config
@@ -117,21 +109,12 @@ def _verdant_item() -> dict:
 
 
 def _stats(**overrides) -> dict:
-    stats = {
-        "health": 3000.0,
-        "is_melee": False,
-        "bonus_attack_damage": 0.0,
-    }
+    stats = {"health": 3000.0, "is_melee": False, "bonus_attack_damage": 0.0}
     stats.update(overrides)
     return stats
 
 
-def _holder(
-    health: float = 3000.0,
-    *,
-    items: tuple[dict, ...] | None = None,
-    champion: str = "Ahri",
-) -> Combatant:
+def _holder(health: float = 3000.0, *, items: tuple[dict, ...] | None = None, champion: str = "Ahri") -> Combatant:
     """A Verdant holder used by the packet-level survival-walk probes."""
     stats = _stats(health=health)
     item_list = ({"name": ITEM_NAME},) if items is None else items
@@ -154,24 +137,12 @@ def _dummy_source(participant_id: str = "source", team: str = "enemy") -> Combat
         level=1,
         items=(),
         stats={"health": 5000.0},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
 def _packet(
-    time: float,
-    sequence: int,
-    *,
-    damage: float,
-    damage_type: str,
-    attacker: str = "source",
-    source_key: str = "Q",
-    **extra,
+    time: float, sequence: int, *, damage: float, damage_type: str, attacker: str = "source", source_key: str = "Q", **extra
 ) -> dict:
     packet = {
         "time": time,
@@ -187,17 +158,9 @@ def _packet(
     return packet
 
 
-def _run_packets(
-    holder: Combatant,
-    events: list[dict],
-    *,
-    duration: float = 10.0,
-    holder_id: str = "target",
-) -> dict:
+def _run_packets(holder: Combatant, events: list[dict], *, duration: float = 10.0, holder_id: str = "target") -> dict:
     """Run one _simulate_survival with the Verdant holder as target."""
-    return simulate_survival(
-        [_dummy_source(), holder], {holder_id: events}, {}, {}, duration
-    )
+    return simulate_survival([_dummy_source(), holder], {holder_id: events}, {}, {}, duration)
 
 
 def _row(result: dict, participant_id: str = "target") -> dict:
@@ -209,12 +172,7 @@ def _blocked_packets(result: dict) -> list[dict]:
     return list(_row(result)["spell_shield"]["blocked_packets"])
 
 
-def _holder_fight(
-    duration: float,
-    *,
-    include_receipt: bool = True,
-    search_context: CoupledSearchContext | None = None,
-) -> dict:
+def _holder_fight(duration: float, *, include_receipt: bool = True, search_context: CoupledSearchContext | None = None) -> dict:
     """A coupled fight where the MAIN (Ahri) holds Verdant Barrier against
     Cassiopeia: the first hostile ability cast is blocked, the 60s
     cooldown is receipted, and later casts land.  ``include_receipt=False``
@@ -225,13 +183,7 @@ def _holder_fight(
     items = [_verdant_item()]
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": duration,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": duration, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy_loadout = ChampionLoadout(champion="Cassiopeia", level=18, items=[]).resolve()
@@ -293,9 +245,7 @@ def test_equipping_verdant_barrier_yields_exactly_40_ap_and_25_mr():
     base = calculate_total_stats(main, 18, [])
     total = calculate_total_stats(main, 18, [_verdant_item()])
     assert total["ability_power"] == pytest.approx(base["ability_power"] + AP_FLAT)
-    assert total["magic_resistance"] == pytest.approx(
-        base["magic_resistance"] + MR_FLAT
-    )
+    assert total["magic_resistance"] == pytest.approx(base["magic_resistance"] + MR_FLAT)
 
 
 # ---------------------------------------------------------------------------
@@ -312,9 +262,7 @@ def test_typed_annul_values_return_exact_numbers():
     assert spell_shield_cooldown_seconds(ITEM_NAME) == pytest.approx(COOLDOWN)
     # The typed reads the engine actually consumes.
     assert bool(required_effect_value(ITEM_NAME, "spell_shield_ready")) is True
-    assert float(
-        required_effect_value(ITEM_NAME, "spell_shield_cooldown")
-    ) == pytest.approx(COOLDOWN)
+    assert float(required_effect_value(ITEM_NAME, "spell_shield_cooldown")) == pytest.approx(COOLDOWN)
 
 
 def test_annul_cooldown_atom_receipt_is_discoverable_through_the_accessor():
@@ -346,10 +294,7 @@ def test_annul_source_revision_is_discoverable_on_the_defense_receipt():
     assert source.revision_id == SOURCE_REVISION
     assert source.revision_timestamp == SOURCE_TIMESTAMP
     defenses = resolve_starting_defenses("Ahri", 18, _stats(), [{"name": ITEM_NAME}])
-    assert any(
-        entry.revision_id == SOURCE_REVISION and entry.label == SHIELD_SOURCE
-        for entry in defenses.sources
-    )
+    assert any(entry.revision_id == SOURCE_REVISION and entry.label == SHIELD_SOURCE for entry in defenses.sources)
     assert ASSUMPTION in defenses.assumptions
 
 
@@ -445,9 +390,7 @@ def test_shield_blocks_for_the_holder_only_no_inferred_owner_path():
         level=18,
         items=(_verdant_item(),),
         stats=ally_stats,
-        defenses=resolve_starting_defenses(
-            "Janna", 18, ally_stats, [{"name": ITEM_NAME}]
-        ),
+        defenses=resolve_starting_defenses("Janna", 18, ally_stats, [{"name": ITEM_NAME}]),
     )
     assert main.defenses.spell_shield_ready is False
     assert resolve_spell_shield(main) is None
@@ -456,9 +399,7 @@ def test_shield_blocks_for_the_holder_only_no_inferred_owner_path():
     # The main without the shield takes the full ability packet.
     main_events = [_packet(1.0, 0, damage=100.0, damage_type="magic", target="main")]
     main_events[0]["target"] = "main"
-    result = simulate_survival(
-        [_dummy_source(), main], {"main": main_events}, {}, {}, 10.0
-    )
+    result = simulate_survival([_dummy_source(), main], {"main": main_events}, {}, {}, 10.0)
     assert result["main"]["damage_taken"] == pytest.approx(100.0)
     assert result["main"]["spell_shield_used"] is False
 
@@ -496,14 +437,7 @@ def test_basic_attacks_pass_through_without_consuming():
     result = _run_packets(
         _holder(),
         [
-            _packet(
-                0.5,
-                0,
-                damage=20.0,
-                damage_type="physical",
-                source_key="auto_attacks",
-                basic_attack=True,
-            ),
+            _packet(0.5, 0, damage=20.0, damage_type="physical", source_key="auto_attacks", basic_attack=True),
             _packet(1.0, 1, damage=40.0, damage_type="magic", is_ability=True),
         ],
     )
@@ -524,14 +458,7 @@ def test_true_damage_ability_packets_are_consumed_and_nullified_with_the_cast():
         [
             _packet(1.0, 0, damage=100.0, damage_type="magic", is_ability=True),
             _packet(1.0, 1, damage=40.0, damage_type="true", is_ability=True),
-            _packet(
-                2.0,
-                2,
-                damage=20.0,
-                damage_type="physical",
-                source_key="auto_attacks",
-                basic_attack=True,
-            ),
+            _packet(2.0, 2, damage=20.0, damage_type="physical", source_key="auto_attacks", basic_attack=True),
         ],
     )
     assert _row(result)["damage_taken"] == pytest.approx(20.0)
@@ -619,23 +546,9 @@ def test_rearm_past_the_sourced_sixty_seconds_restarts_on_champion_damage():
         _holder(),
         [
             _packet(1.0, 0, damage=100.0, damage_type="magic", is_ability=True),
-            _packet(
-                2.0,
-                1,
-                damage=20.0,
-                damage_type="physical",
-                source_key="auto_attacks",
-                basic_attack=True,
-            ),
+            _packet(2.0, 1, damage=20.0, damage_type="physical", source_key="auto_attacks", basic_attack=True),
             _packet(65.0, 2, damage=100.0, damage_type="magic", is_ability=True),
-            _packet(
-                66.0,
-                3,
-                damage=20.0,
-                damage_type="physical",
-                source_key="auto_attacks",
-                basic_attack=True,
-            ),
+            _packet(66.0, 3, damage=20.0, damage_type="physical", source_key="auto_attacks", basic_attack=True),
         ],
         duration=70.0,
     )
@@ -672,14 +585,7 @@ def test_champion_damage_after_consumption_delays_the_rearm_past_the_second_cast
         _holder(),
         [
             _packet(1.0, 0, damage=100.0, damage_type="magic", is_ability=True),
-            _packet(
-                9.0,
-                1,
-                damage=20.0,
-                damage_type="physical",
-                source_key="auto_attacks",
-                basic_attack=True,
-            ),
+            _packet(9.0, 1, damage=20.0, damage_type="physical", source_key="auto_attacks", basic_attack=True),
             _packet(65.0, 2, damage=100.0, damage_type="magic", is_ability=True),
         ],
         duration=70.0,
@@ -698,9 +604,7 @@ def test_champion_damage_after_consumption_delays_the_rearm_past_the_second_cast
     # only the unelapsed cooldown refused it.  Without this the "not
     # blocked" assertions above would pass equally for a cast the shield
     # never even considered.
-    late = [
-        entry for entry in receipt["decisions"] if entry["cast_identity"] == "Q:65.0"
-    ]
+    late = [entry for entry in receipt["decisions"] if entry["cast_identity"] == "Q:65.0"]
     assert len(late) == 1
     assert late[0]["eligible"] is True
     assert late[0]["reason"] == ""
@@ -710,10 +614,7 @@ def test_rearm_rule_is_receipted_with_the_sixty_second_cooldown():
     """The survival-row receipt carries cooldown_seconds 60.0, the catalog
     atom hash, the rearm categorical rule quoting Verdant's 60s, and the
     sourced rearm clock itself."""
-    result = _run_packets(
-        _holder(),
-        [_packet(1.0, 0, damage=100.0, damage_type="magic", is_ability=True)],
-    )
+    result = _run_packets(_holder(), [_packet(1.0, 0, damage=100.0, damage_type="magic", is_ability=True)])
     receipt = _row(result)["spell_shield"]
     assert receipt["cooldown_seconds"] == pytest.approx(COOLDOWN)
     assert receipt["cooldown_atom"]["hash"] == COOLDOWN_ATOM_HASH
@@ -740,12 +641,7 @@ def test_survival_receipt_carries_the_annul_lifecycle():
     lifecycle: source, infinite window, acceptance, block rule, the five
     categorical rules, one-use budget, blocked packets, decisions, no
     triggered heal, and the sourced cooldown."""
-    result = _run_packets(
-        _holder(),
-        [
-            _packet(1.0, 0, damage=100.0, damage_type="magic", is_ability=True),
-        ],
-    )
+    result = _run_packets(_holder(), [_packet(1.0, 0, damage=100.0, damage_type="magic", is_ability=True)])
     receipt = _row(result)["spell_shield"]
     assert receipt["source"] == SHIELD_SOURCE
     assert receipt["window"] == {"start": 0.0, "until": None, "source_atoms": []}
@@ -772,9 +668,7 @@ def test_item_state_receipts_emits_the_verdant_annul_row():
     hash, the wiki source receipt (revision 3957920), and the named
     rearm_boundary that receipts the 60s cooldown and the damage-restart
     rule as ENFORCED, plus the 30s request bound no rearm can reach."""
-    receipts = item_state_receipts(
-        [_verdant_item()], {}, fight_duration_seconds=10.0, is_melee=False
-    )
+    receipts = item_state_receipts([_verdant_item()], {}, fight_duration_seconds=10.0, is_melee=False)
     (row,) = [row for row in receipts if row.get("item") == ITEM_NAME]
     assert row["state"] == "annul"
     assert row["spell_shield_ready"] is True
@@ -805,14 +699,9 @@ def test_score_path_agrees_with_receipt_on_every_observable():
     compiled = _holder_fight(10.0, include_receipt=False, search_context=compiled_ctx)
     for surface in (score, compiled):
         assert surface["participants"][0]["survival"] == _main_survival(receipt)
-        assert (
-            surface["participants"][1]["survival"]
-            == receipt["participants"][1]["survival"]
-        )
+        assert surface["participants"][1]["survival"] == receipt["participants"][1]["survival"]
         assert surface["duration"] == receipt["duration"]
-        for score_row, receipt_row in zip(
-            surface["breakdown"], receipt["breakdown"], strict=False
-        ):
+        for score_row, receipt_row in zip(surface["breakdown"], receipt["breakdown"], strict=False):
             assert score_row["participant_id"] == receipt_row["participant_id"]
             assert score_row["total_damage"] == receipt_row["total_damage"]
             assert score_row["incoming_damage"] == receipt_row["incoming_damage"]
@@ -825,11 +714,7 @@ def test_score_path_agrees_with_receipt_on_every_observable():
     assert survival["spell_shield_used"] is True
     assert survival["spell_shield_source"] == SHIELD_SOURCE
     assert survival["spell_shield_until"] is None
-    blocked = [
-        event
-        for event in receipt["events"]
-        if event.get("skipped_reason") == "spell_shield"
-    ]
+    blocked = [event for event in receipt["events"] if event.get("skipped_reason") == "spell_shield"]
     assert blocked
     assert {event["source"] for event in blocked} == {"Q"}
     assert all(event["spell_shield_source"] == SHIELD_SOURCE for event in blocked)
@@ -863,13 +748,7 @@ def test_enemy_holder_compiles_after_certification():
     main = get_champion("Ahri")
     main_stats = calculate_total_stats(main, 18, [])
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Janna", level=18, items=[ITEM_NAME]).resolve()
@@ -879,20 +758,9 @@ def test_enemy_holder_compiles_after_certification():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, [], params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, [], params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        [],
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, [], params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     assert ctx.uncompilable is False
     assert ctx.panels
@@ -909,13 +777,7 @@ def test_tuple_ledger_champion_holding_verdant_fails_closed_with_parity():
     items = [_verdant_item()]
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "top",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "top", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Cassiopeia", level=18, items=[]).resolve()
@@ -925,20 +787,9 @@ def test_tuple_ledger_champion_holding_verdant_fails_closed_with_parity():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, items, params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, items, params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        items,
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, items, params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     assert ctx.uncompilable is False
     riven = next(row for row in legacy["participants"] if row["champion"] == "Riven")
@@ -966,9 +817,7 @@ def test_coverage_posture_stays_eligible_today():
     outcome_dimensions is [] (Verdant is missing the "spell_protection"
     dimension that Banshee's Veil / Edge of Night carry — the
     coordinator's tightening, pinned xfail below)."""
-    coverage = item_model_coverage(
-        str(_verdant_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_verdant_item()["name"]), ATTACKER_LANES).as_payload()
     assert coverage["status"] == "stats_only"
     assert coverage["optimizer_eligible"] is True
     assert coverage["calculation_eligible"] is True
@@ -985,9 +834,7 @@ def test_model_coverage_reason_names_annul_and_spell_shield():
     Veil / Edge of Night).  LIVE post-completion: the reason names the
     Annul spell-shield mechanic and the dimensions carry
     "spell_protection"."""
-    coverage = item_model_coverage(
-        str(_verdant_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_verdant_item()["name"]), ATTACKER_LANES).as_payload()
     # Ours' attacker-lane reason is derived from the declared families and
     # never repeats a mechanic's prose; the mechanic is named on the
     # target lane, which this file asserts above.
@@ -1033,23 +880,13 @@ def test_bis_exclusion_is_by_construction_not_withheld():
         "subject_index": 0,
         "slot_index": 0,
         "slot_kind": "item",
-        "enemies": [
-            {
-                "champion": "Ambessa",
-                "level": 18,
-                "items": [],
-                "role": "top",
-                "ability_ranks": ranks,
-            }
-        ],
+        "enemies": [{"champion": "Ambessa", "level": 18, "items": [], "role": "top", "ability_ranks": ranks}],
     }
     response = client.post("/api/bis", json=payload)
     assert response.status_code == 200, response.get_json()
     body = response.get_json()
     assert ITEM_NAME not in {row["name"] for row in body.get("candidates", [])}
-    assert ITEM_NAME not in {
-        row.get("name") for row in body.get("withheld_candidates", [])
-    }
+    assert ITEM_NAME not in {row.get("name") for row in body.get("withheld_candidates", [])}
 
 
 def test_spell_shield_legendaries_still_certify_in_bis():
@@ -1076,15 +913,7 @@ def test_spell_shield_legendaries_still_certify_in_bis():
             "subject_index": 0,
             "slot_index": 0,
             "slot_kind": "item",
-            "enemies": [
-                {
-                    "champion": "Ambessa",
-                    "level": 18,
-                    "items": [],
-                    "role": "top",
-                    "ability_ranks": ranks,
-                }
-            ],
+            "enemies": [{"champion": "Ambessa", "level": 18, "items": [], "role": "top", "ability_ranks": ranks}],
         }
         response = client.post("/api/bis", json=payload)
         assert response.status_code == 200, response.get_json()

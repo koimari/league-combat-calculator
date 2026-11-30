@@ -53,18 +53,9 @@ sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 import golden_snapshot
 
-from calculator import (
-    interpreters,
-    item_coverage,
-    shield_ledger,
-    trigger_stream,
-)
+from calculator import interpreters, item_coverage, shield_ledger, trigger_stream
 from calculator.defensive_effects import option_reader
-from calculator.item_behavior import (
-    DefenseOption,
-    DefenseSubject,
-    Subject,
-)
+from calculator.item_behavior import DefenseOption, DefenseSubject, Subject
 from calculator.item_behavior_catalog import behavior_rules, rule_owners
 from calculator.program import events
 from calculator.survival.typed_action import ACTION_FIELDS
@@ -147,11 +138,7 @@ LANE_CORRECTION_RULING = "umbrella Amendment Q"
 #: one whose declared serving lane has no interpreter after all, or one the
 #: frontier still defers.  Measuring is one act and closing is another, so a
 #: name arrives here in the commit that drops the lane and never before it.
-LANE_CORRECTED: tuple[str, ...] = (
-    "combat_state",
-    "opening_defense",
-    "threshold_defense",
-)
+LANE_CORRECTED: tuple[str, ...] = ("combat_state", "opening_defense", "threshold_defense")
 
 #: The recorded figure for the original size of the receipt-walk debt, quoted
 #: rather than derived: every row it counted has since left, so nothing here
@@ -257,9 +244,7 @@ def mismatch_narration(lane_corrected_ever: Sequence[str]) -> str:
     """
     corrected = len(lane_corrected_ever)
     return (
-        "Amendment F describes all "
-        + spelled(AMENDMENT_F_ROWS)
-        + " rows as the families whose "
+        "Amendment F describes all " + spelled(AMENDMENT_F_ROWS) + " rows as the families whose "
         "numbers participant_timeline._pair_run_fight produces today. "
         + spelled(AMENDMENT_F_ROWS - corrected).capitalize()
         + " declare that route in their own via field. "
@@ -270,9 +255,7 @@ def mismatch_narration(lane_corrected_ever: Sequence[str]) -> str:
         "their own words that a walk-lane interpreter there would be a "
         "second producer of one number, which is what D-60 and umbrella "
         "criterion 8 forbid. So Amendment F's act, spelled with the receipt "
-        "walk, named for those "
-        + spelled(corrected)
-        + " the act the campaign's own criterion "
+        "walk, named for those " + spelled(corrected) + " the act the campaign's own criterion "
         "rules out. That was measured here and routed to an owed ruling, "
         "which answered it on 2026-08-15: umbrella Amendment K rules the "
         "retiring act per LANE rather than per walk -- a per-family "
@@ -284,11 +267,7 @@ def mismatch_narration(lane_corrected_ever: Sequence[str]) -> str:
         "rather than assumed uniform, and the three moves a lane may still "
         "not make are unchanged in force: registering an interpreter that "
         "changes nothing the walk prices, editing the lane table so a family "
-        "stops owing the walk an answer, and reading "
-        + spelled(AMENDMENT_F_ROWS)
-        + " as "
-        + spelled(AMENDMENT_F_ROWS - corrected)
-        + "."
+        "stops owing the walk an answer, and reading " + spelled(AMENDMENT_F_ROWS) + " as " + spelled(AMENDMENT_F_ROWS - corrected) + "."
     )
 
 
@@ -310,9 +289,7 @@ def deferral_rows() -> dict[str, Mapping[str, Any]]:
     absent block and an empty ``rows`` both mean the tree says the debt is
     paid.
     """
-    counter = json.loads(FRONTIER_PATH.read_text(encoding="utf-8"))["counters"][
-        "counter_4"
-    ]
+    counter = json.loads(FRONTIER_PATH.read_text(encoding="utf-8"))["counters"]["counter_4"]
     dated = counter.get("receipts", {}).get("dated")
     if not isinstance(dated, Mapping):
         raise ScheduleError(
@@ -342,9 +319,7 @@ def owners_by_family() -> dict[str, dict[str, list[str]]]:
     grouped: dict[str, dict[str, list[str]]] = {}
     for owner in sorted(rule_owners()):
         for rule in behavior_rules(owner):
-            grouped.setdefault(rule.family.value, {}).setdefault(owner, []).append(
-                rule.mechanic_id
-            )
+            grouped.setdefault(rule.family.value, {}).setdefault(owner, []).append(rule.mechanic_id)
     return grouped
 
 
@@ -370,11 +345,7 @@ def registered_lanes(family: str) -> set[str]:
 
     Read from the registry, the one place a family's served lanes are written.
     """
-    return {
-        lane.value
-        for declared, lane in interpreters.INTERPRETERS
-        if declared.value == family
-    }
+    return {lane.value for declared, lane in interpreters.INTERPRETERS if declared.value == family}
 
 
 def priced_rows(result: Mapping[str, Any]) -> frozenset[str]:
@@ -388,9 +359,7 @@ def priced_rows(result: Mapping[str, Any]) -> frozenset[str]:
     return frozenset(
         key
         for key, entry in (result.get("breakdown") or {}).items()
-        if isinstance(entry, Mapping)
-        and not entry.get("informational")
-        and entry.get("total_damage") is not None
+        if isinstance(entry, Mapping) and not entry.get("informational") and entry.get("total_damage") is not None
     )
 
 
@@ -412,9 +381,7 @@ def _stripped(request: Mapping[str, Any], owners: frozenset[str]) -> dict[str, A
             loadout.pop("boots")
         options = loadout.get("item_options")
         if isinstance(options, Mapping):
-            loadout["item_options"] = {
-                name: value for name, value in options.items() if name not in owners
-            }
+            loadout["item_options"] = {name: value for name, value in options.items() if name not in owners}
     return out
 
 
@@ -427,34 +394,19 @@ def _scenario_rows(request: Mapping[str, Any]) -> tuple[frozenset[str], ...]:
     """
     parsed = golden_snapshot.parse_scenario_request(dict(request), deterministic=True)
     resolved = golden_snapshot.resolve_scenario(parsed)
-    runs = (
-        [resolved.fight_params]
-        if not resolved.enemies
-        else list(resolved.target_fight_params)
-    )
+    runs = [resolved.fight_params] if not resolved.enemies else list(resolved.target_fight_params)
     return tuple(
-        priced_rows(
-            golden_snapshot.run_fight(
-                resolved.champion_data, parsed.level, list(resolved.items), params
-            )
-        )
-        for params in runs
+        priced_rows(golden_snapshot.run_fight(resolved.champion_data, parsed.level, list(resolved.items), params)) for params in runs
     )
 
 
 def _probe_rows(champion: str, items: Sequence[str]) -> frozenset[str]:
     """The priced rows one probe champion authors holding *items*."""
     champions = golden_snapshot.fetch_champion_data()
-    by_name = {
-        data["name"]: data for data in golden_snapshot.fetch_item_data().values()
-    }
+    by_name = {data["name"]: data for data in golden_snapshot.fetch_item_data().values()}
     return priced_rows(
         golden_snapshot._run_fight(
-            champions[champion],
-            PROBE_LEVEL,
-            [by_name[name] for name in items],
-            auto_attack_uptime=1.0,
-            one_rotation=False,
+            champions[champion], PROBE_LEVEL, [by_name[name] for name in items], auto_attack_uptime=1.0, one_rotation=False
         )
     )
 
@@ -478,9 +430,7 @@ def authored_rows(owners: Sequence[str], covering: Sequence[str]) -> tuple[str, 
     """
     held = frozenset(owners)
     found: set[str] = set()
-    by_name = {
-        scenario.name: scenario for scenario in golden_snapshot.COUPLED_SCENARIOS
-    }
+    by_name = {scenario.name: scenario for scenario in golden_snapshot.COUPLED_SCENARIOS}
     for name in covering:
         scenario = by_name[name]
         with_them = _scenario_rows(scenario.request)
@@ -508,11 +458,7 @@ def _subjects(family: str, owners: Sequence[str]) -> tuple[str, ...]:
     """
     return tuple(
         sorted(
-            (
-                rule.payload.subject.value
-                if isinstance(getattr(rule.payload, "subject", None), Subject)
-                else "undeclared"
-            )
+            (rule.payload.subject.value if isinstance(getattr(rule.payload, "subject", None), Subject) else "undeclared")
             for owner in owners
             for rule in behavior_rules(owner)
             if rule.family.value == family
@@ -553,9 +499,7 @@ def _kernel_mechanisms() -> dict[str, frozenset[str]]:
     return {
         "program.events": frozenset(kind.__name__ for kind in events.RIDER_KINDS),
         "survival.typed_action.SurvivalAction": frozenset(ACTION_FIELDS),
-        "shield_ledger.ShieldPools": frozenset(
-            field.name for field in dataclasses.fields(shield_ledger.ShieldPools)
-        ),
+        "shield_ledger.ShieldPools": frozenset(field.name for field in dataclasses.fields(shield_ledger.ShieldPools)),
     }
 
 
@@ -565,9 +509,7 @@ def _mechanism_stands(path: str) -> bool:
     return leaf in _kernel_mechanisms().get(holder, frozenset())
 
 
-def _declared_payloads(
-    family: str, owners: Sequence[str]
-) -> tuple[tuple[str, str], ...]:
+def _declared_payloads(family: str, owners: Sequence[str]) -> tuple[tuple[str, str], ...]:
     """Each declaration of *family* as ``(mechanic_id, payload family)``.
 
     The payload family is what the delivery mapping is keyed on: a kernel
@@ -585,9 +527,7 @@ def _declared_payloads(
     )
 
 
-def _amendment_named_delivery(
-    family: str, owners: Sequence[str]
-) -> tuple[dict[str, tuple[str, ...]], tuple[str, ...]]:
+def _amendment_named_delivery(family: str, owners: Sequence[str]) -> tuple[dict[str, tuple[str, ...]], tuple[str, ...]]:
     """The named delivery for each declaration, and what it does not cover.
 
     Returns the resolved mechanisms keyed by mechanic id, and the declarations
@@ -607,22 +547,18 @@ def _amendment_named_delivery(
         missing = [path for path in mechanisms if not _mechanism_stands(path)]
         if not mechanisms:
             unanswered.append(
-                f"{mechanic} ({payload}): umbrella Amendment P names no kernel "
-                "mechanism for this declaration's payload family"
+                f"{mechanic} ({payload}): umbrella Amendment P names no kernel " "mechanism for this declaration's payload family"
             )
         elif missing:
             unanswered.append(
-                f"{mechanic} ({payload}): the mechanism the ruling names no "
-                "longer stands in the kernel -- " + ", ".join(missing)
+                f"{mechanic} ({payload}): the mechanism the ruling names no " "longer stands in the kernel -- " + ", ".join(missing)
             )
         else:
             resolved[f"{mechanic} ({payload})"] = mechanisms
     return resolved, tuple(unanswered)
 
 
-def _named_delivery_resolution(
-    declarations: Mapping[str, Mapping[str, Sequence[str]]],
-) -> dict[str, Any]:
+def _named_delivery_resolution(declarations: Mapping[str, Mapping[str, Sequence[str]]]) -> dict[str, Any]:
     """The delivery mapping, resolved whether or not the row is still open.
 
     The resolution outlives the row it was written for, deliberately.  A named
@@ -639,10 +575,7 @@ def _named_delivery_resolution(
         "family": NAMED_DELIVERY_FAMILY,
         "ruled_by": NAMED_DELIVERY_RULING,
         "owners": owners,
-        "mechanisms_by_declaration": {
-            declaration: list(mechanisms)
-            for declaration, mechanisms in sorted(resolved.items())
-        },
+        "mechanisms_by_declaration": {declaration: list(mechanisms) for declaration, mechanisms in sorted(resolved.items())},
         "covers_every_declaration": bool(resolved) and not unanswered,
         "unanswered": list(unanswered),
         "why_it_outlives_the_row": (
@@ -656,9 +589,7 @@ def _named_delivery_resolution(
     }
 
 
-def _delivery_term(
-    family: str, owners: Sequence[str], act: Mapping[str, Any]
-) -> dict[str, Any]:
+def _delivery_term(family: str, owners: Sequence[str], act: Mapping[str, Any]) -> dict[str, Any]:
     """Whether a class-(c) row's walk-side delivery term is named, and where.
 
     Such a row may not retire without one, and the work may not invent one.
@@ -696,11 +627,7 @@ def _delivery_term(
             "where": (
                 "every declaring owner carries a cross-participant half the "
                 "walk already stages, so this family's roster numbers reach it "
-                "as that half's own packet: "
-                + "; ".join(
-                    f"{owner}: {', '.join(named)}"
-                    for owner, named in sorted(halves.items())
-                )
+                "as that half's own packet: " + "; ".join(f"{owner}: {', '.join(named)}" for owner, named in sorted(halves.items()))
             ),
         }
     resolved, unanswered = _amendment_named_delivery(family, owners)
@@ -714,10 +641,7 @@ def _delivery_term(
                 "state paths ALREADY IN THE TREE, one per declared payload "
                 "family, and every mechanism it names stands in the kernel "
                 "today: "
-                + "; ".join(
-                    f"{mechanic}: {', '.join(paths)}"
-                    for mechanic, paths in sorted(resolved.items())
-                )
+                + "; ".join(f"{mechanic}: {', '.join(paths)}" for mechanic, paths in sorted(resolved.items()))
                 + ". The retirement act is then the ruled act (Amendments "
                 "L/M/N) with rider and state compilation as the interpreter's "
                 "output, and equivalence fixtures per owner."
@@ -806,9 +730,7 @@ def _triage(family: str, entry: Mapping[str, Any]) -> dict[str, Any]:
             "reclassified, and it owes a NAMED walk-side delivery term in "
             "Amendment M's shape before it retires."
         ),
-        "walk_side_delivery_term": _delivery_term(
-            family, entry["owners"], entry["retiring_act"]
-        ),
+        "walk_side_delivery_term": _delivery_term(family, entry["owners"], entry["retiring_act"]),
         "ruled_by": TRIAGE_RULING,
     }
 
@@ -829,26 +751,17 @@ def reclassified_rows() -> dict[str, Any]:
     """
     declarations = owners_by_family()
     covering_by_family = golden_snapshot.covering_scenarios(
-        golden_snapshot.COUPLED_SCENARIOS,
-        {family: set(owners) for family, owners in declarations.items()},
+        golden_snapshot.COUPLED_SCENARIOS, {family: set(owners) for family, owners in declarations.items()}
     )
-    baseline = json.loads(COUPLED_BASELINE_PATH.read_text(encoding="utf-8"))[
-        "coupled_scenarios"
-    ]
+    baseline = json.loads(COUPLED_BASELINE_PATH.read_text(encoding="utf-8"))["coupled_scenarios"]
     closed: dict[str, Any] = {}
     for family in sorted(RECLASSIFIED):
         owners = sorted(declarations.get(family, {}))
-        covering = [
-            name for name in covering_by_family.get(family, ()) if name in baseline
-        ]
+        covering = [name for name in covering_by_family.get(family, ()) if name in baseline]
         closed[family] = {
             "closed_row": f"{family}/{LANE}",
             "owners": owners,
-            "declared_rules": sorted(
-                mechanic
-                for ids in declarations.get(family, {}).values()
-                for mechanic in ids
-            ),
+            "declared_rules": sorted(mechanic for ids in declarations.get(family, {}).values() for mechanic in ids),
             "covering_coupled_scenarios": covering,
             "authored_pair_rows": list(authored_rows(owners, covering)),
             "declared_subjects": list(_subjects(family, owners)),
@@ -888,14 +801,7 @@ def _reclassification_failures() -> list[str]:
     failures: list[str] = []
     rows = deferral_rows()
     for family in RECLASSIFIED:
-        member = next(
-            (
-                candidate
-                for candidate in interpreters.RuleFamily
-                if candidate.value == family
-            ),
-            None,
-        )
+        member = next((candidate for candidate in interpreters.RuleFamily if candidate.value == family), None)
         if member is None:
             failures.append(f"{family!r} is reclassified and is not a rule family")
             continue
@@ -912,23 +818,13 @@ def _reclassification_failures() -> list[str]:
                 "retirement, which is a different act with a different receipt"
             )
         if family in rows:
-            failures.append(
-                f"{family!r} is recorded as closed and the frontier still "
-                "defers its receipt-walk row"
-            )
+            failures.append(f"{family!r} is recorded as closed and the frontier still " "defers its receipt-walk row")
     return failures
 
 
 def _family_member(family: str) -> interpreters.RuleFamily:
     """The enum member a family name names, or a stop."""
-    member = next(
-        (
-            candidate
-            for candidate in interpreters.RuleFamily
-            if candidate.value == family
-        ),
-        None,
-    )
+    member = next((candidate for candidate in interpreters.RuleFamily if candidate.value == family), None)
     if member is None:
         raise ScheduleError(f"{family!r} is not a rule family")
     return member
@@ -943,15 +839,8 @@ def _probe_subject(owners: Sequence[str]) -> DefenseSubject:
     declarations writing no field at all -- and "writes nothing" is exactly the
     answer the consumption check below must not get for the wrong reason.
     """
-    options = {
-        owner: {option.value: 1.0 for option in DefenseOption} for owner in owners
-    }
-    return DefenseSubject(
-        level=PROBE_LEVEL,
-        stats=PROBE_LEVEL_STATS,
-        options=options,
-        option_value=option_reader(options),
-    )
+    options = {owner: {option.value: 1.0 for option in DefenseOption} for owner in owners}
+    return DefenseSubject(level=PROBE_LEVEL, stats=PROBE_LEVEL_STATS, options=options, option_value=option_reader(options))
 
 
 def resolved_fields(family: str, owners: Sequence[str]) -> dict[str, tuple[str, ...]]:
@@ -970,18 +859,14 @@ def resolved_fields(family: str, owners: Sequence[str]) -> dict[str, tuple[str, 
             if rule.family.value != family:
                 continue
             outcome = interpreters.resolve_defense(rule, subject)
-            written[rule.mechanic_id] = tuple(
-                sorted({field.name for field in outcome.fields})
-            )
+            written[rule.mechanic_id] = tuple(sorted({field.name for field in outcome.fields}))
     return written
 
 
 def _binds_resolved_state(node: ast.expr) -> bool:
     """Whether *node* is the resolved defences value, however it was reached."""
     if isinstance(node, ast.Name):
-        return node.id == RESOLVED_STATE_BINDING or node.id.endswith(
-            "_" + RESOLVED_STATE_BINDING
-        )
+        return node.id == RESOLVED_STATE_BINDING or node.id.endswith("_" + RESOLVED_STATE_BINDING)
     if isinstance(node, ast.Attribute):
         return node.attr == RESOLVED_STATE_BINDING
     return False
@@ -1014,9 +899,7 @@ def _reads_in(module: str, tree: ast.AST) -> list[tuple[str, str]]:
                 and isinstance(child.args[1], ast.Constant)
                 and isinstance(child.args[1].value, str)
             ):
-                found.append(
-                    (child.args[1].value, f"{module}.{site}" if site else module)
-                )
+                found.append((child.args[1].value, f"{module}.{site}" if site else module))
             visit(child, site)
 
     visit(tree, "")
@@ -1039,9 +922,7 @@ def _resolved_state_reads() -> Mapping[str, tuple[str, ...]]:
         if any(relative.startswith(source) for source in RESOLVER_SOURCES):
             continue
         module = relative[: -len(".py")].replace("/", ".")
-        for field, site in _reads_in(
-            module, ast.parse(path.read_text(encoding="utf-8"))
-        ):
+        for field, site in _reads_in(module, ast.parse(path.read_text(encoding="utf-8"))):
             reads.setdefault(field, set()).add(site)
     return {field: tuple(sorted(sites)) for field, sites in reads.items()}
 
@@ -1080,11 +961,7 @@ def walk_side_consumption(family: str, owners: Sequence[str]) -> dict[str, Any]:
         unread = [field for field in fields if not reads.get(field)]
         named = _capability_impl(mechanic)
         modules = {site.rsplit(".", 1)[0] for site in sites}
-        entry: dict[str, Any] = {
-            "resolved_fields": list(fields),
-            "consumed_at": sites,
-            "fields_no_engine_reads": unread,
-        }
+        entry: dict[str, Any] = {"resolved_fields": list(fields), "consumed_at": sites, "fields_no_engine_reads": unread}
         if named is not None:
             entry["capability_named_walk_impl"] = named
             entry["named_impl_is_a_consumer"] = named.rsplit(".", 1)[0] in modules
@@ -1110,9 +987,7 @@ def walk_side_consumption(family: str, owners: Sequence[str]) -> dict[str, Any]:
     }
 
 
-def withheld_without_the_serving_interpreter(
-    family: str, lanes: Sequence[str], owners: Sequence[str]
-) -> dict[str, Any]:
+def withheld_without_the_serving_interpreter(family: str, lanes: Sequence[str], owners: Sequence[str]) -> dict[str, Any]:
     """The backward direction: the producer's absence fails closed.
 
     Run, not reasoned about.  The family's interpreter is removed from the
@@ -1138,27 +1013,17 @@ def withheld_without_the_serving_interpreter(
     )
     standing = item_coverage.INTERPRETERS
     answers: dict[str, Any] = {}
-    item_coverage.INTERPRETERS = {
-        key: value
-        for key, value in standing.items()
-        if not (key[0] is member and key[1] in removed)
-    }
+    item_coverage.INTERPRETERS = {key: value for key, value in standing.items() if not (key[0] is member and key[1] in removed)}
     try:
         for owner in sorted(owners):
             coverage = item_coverage.item_model_coverage(owner, needed)
             answers[owner] = {
                 "status": coverage.status,
-                "names_the_missing_pair": all(
-                    f"{family}/{lane}" in coverage.reason for lane in lanes
-                ),
+                "names_the_missing_pair": all(f"{family}/{lane}" in coverage.reason for lane in lanes),
             }
     finally:
         item_coverage.INTERPRETERS = standing
-    unheld = sorted(
-        owner
-        for owner, answer in answers.items()
-        if answer["status"] != "withheld" or not answer["names_the_missing_pair"]
-    )
+    unheld = sorted(owner for owner, answer in answers.items() if answer["status"] != "withheld" or not answer["names_the_missing_pair"])
     return {
         "rule": (
             "Umbrella Amendment Q's backward direction, run on every check. "
@@ -1175,12 +1040,7 @@ def withheld_without_the_serving_interpreter(
     }
 
 
-def _lane_correction_evidence(
-    family: str,
-    owners: Sequence[str],
-    act: Mapping[str, Any],
-    triage: Mapping[str, Any],
-) -> dict[str, Any]:
+def _lane_correction_evidence(family: str, owners: Sequence[str], act: Mapping[str, Any], triage: Mapping[str, Any]) -> dict[str, Any]:
     """Both directions of the lane-correction check, and its reopening clause.
 
     Published for every row whose walk-side need is served through the lane it
@@ -1190,9 +1050,7 @@ def _lane_correction_evidence(
     satisfying it would go red rather than quietly keep a dropped lane.
     """
     forwards = walk_side_consumption(family, owners)
-    backwards = withheld_without_the_serving_interpreter(
-        family, act["retiring_lane"], owners
-    )
+    backwards = withheld_without_the_serving_interpreter(family, act["retiring_lane"], owners)
     return {
         "ruled_by": LANE_CORRECTION_RULING,
         "walk_side_consumption": forwards,
@@ -1206,9 +1064,7 @@ def _lane_correction_evidence(
             "case the receipt-walk lane re-enters _FAMILY_LANES and the "
             "deferral row reopens."
         ),
-        "holds": forwards["holds"]
-        and backwards["holds"]
-        and not triage["authored_pair_rows"],
+        "holds": forwards["holds"] and backwards["holds"] and not triage["authored_pair_rows"],
     }
 
 
@@ -1225,29 +1081,20 @@ def corrected_rows() -> dict[str, Any]:
     """
     declarations = owners_by_family()
     covering_by_family = golden_snapshot.covering_scenarios(
-        golden_snapshot.COUPLED_SCENARIOS,
-        {family: set(owners) for family, owners in declarations.items()},
+        golden_snapshot.COUPLED_SCENARIOS, {family: set(owners) for family, owners in declarations.items()}
     )
-    baseline = json.loads(COUPLED_BASELINE_PATH.read_text(encoding="utf-8"))[
-        "coupled_scenarios"
-    ]
+    baseline = json.loads(COUPLED_BASELINE_PATH.read_text(encoding="utf-8"))["coupled_scenarios"]
     closed: dict[str, Any] = {}
     for family in sorted(LANE_CORRECTED):
         owners = sorted(declarations.get(family, {}))
-        covering = [
-            name for name in covering_by_family.get(family, ()) if name in baseline
-        ]
+        covering = [name for name in covering_by_family.get(family, ()) if name in baseline]
         served = sorted(registered_lanes(family) - {LANE})
         act = {"retiring_lane": served}
         triage = {"authored_pair_rows": list(authored_rows(owners, covering))}
         closed[family] = {
             "closed_row": f"{family}/{LANE}",
             "owners": owners,
-            "declared_rules": sorted(
-                mechanic
-                for ids in declarations.get(family, {}).values()
-                for mechanic in ids
-            ),
+            "declared_rules": sorted(mechanic for ids in declarations.get(family, {}).values() for mechanic in ids),
             "covering_coupled_scenarios": covering,
             "serving_lanes_an_interpreter_answers_for": served,
             "closed_as": "not_a_needed_lane",
@@ -1300,10 +1147,7 @@ def _lane_correction_failures() -> list[str]:
                 "the correction stands on is gone"
             )
         if family in rows:
-            failures.append(
-                f"{family!r} is recorded as closed and the frontier still "
-                "defers its receipt-walk row"
-            )
+            failures.append(f"{family!r} is recorded as closed and the frontier still " "defers its receipt-walk row")
         evidence = entry["evidence"]
         forwards = evidence["walk_side_consumption"]
         if forwards["declarations_consumed_nowhere"]:
@@ -1317,19 +1161,16 @@ def _lane_correction_failures() -> list[str]:
         if forwards["capability_named_impls_that_are_not_consumers"]:
             failures.append(
                 f"{family!r}: a declaration names a walk-side impl that reads "
-                "none of the fields its own resolver writes -- "
-                + ", ".join(forwards["capability_named_impls_that_are_not_consumers"])
+                "none of the fields its own resolver writes -- " + ", ".join(forwards["capability_named_impls_that_are_not_consumers"])
             )
         backwards = evidence["fails_closed_without_the_serving_interpreter"]
         if not backwards["holds"]:
             failures.append(
                 f"{family!r}: with its serving interpreter removed, "
                 + (
-                    ", ".join(backwards["owners_that_do_not_fail_closed"])
-                    + " do not answer withheld naming the missing pair"
+                    ", ".join(backwards["owners_that_do_not_fail_closed"]) + " do not answer withheld naming the missing pair"
                     if backwards["owners_that_do_not_fail_closed"]
-                    else "no declaring owner is asked a public question that "
-                    "needs the lane"
+                    else "no declaring owner is asked a public question that " "needs the lane"
                 )
                 + "; a producer whose absence is not a named refusal is the "
                 "silent zero this correction says cannot happen"
@@ -1400,9 +1241,7 @@ def schedule() -> dict[str, Any]:
     """The whole artifact, derived."""
     rows = deferral_rows()
     declarations = owners_by_family()
-    baseline = json.loads(COUPLED_BASELINE_PATH.read_text(encoding="utf-8"))[
-        "coupled_scenarios"
-    ]
+    baseline = json.loads(COUPLED_BASELINE_PATH.read_text(encoding="utf-8"))["coupled_scenarios"]
     # One home for "which scenarios cover this family": the capture
     # guard that refuses a blind baseline and this file's population read the
     # same predicate, so a covering scenario and a scheduled population can
@@ -1411,28 +1250,21 @@ def schedule() -> dict[str, Any]:
     # a snapshot that exists, and a scenario the baseline has not captured
     # yet has no rows to bound anything with.
     covering_by_family = golden_snapshot.covering_scenarios(
-        golden_snapshot.COUPLED_SCENARIOS,
-        {family: set(owners) for family, owners in declarations.items()},
+        golden_snapshot.COUPLED_SCENARIOS, {family: set(owners) for family, owners in declarations.items()}
     )
     slices: dict[str, Any] = {}
     for family, row in sorted(rows.items()):
         owned = declarations.get(family, {})
-        covering = [
-            name for name in covering_by_family.get(family, ()) if name in baseline
-        ]
+        covering = [name for name in covering_by_family.get(family, ()) if name in baseline]
         sizes = {name: population_size(baseline[name]) for name in covering}
         total = sum(sizes.values())
         route = list(row["via"])
         slices[family] = {
-            "interpreter_module": (INTERPRETERS_DIR / f"{family}.py")
-            .relative_to(REPO_ROOT)
-            .as_posix(),
+            "interpreter_module": (INTERPRETERS_DIR / f"{family}.py").relative_to(REPO_ROOT).as_posix(),
             "deferral_row": f"{family}/{LANE}",
             "route_today": route,
             "retiring_act": _retiring_act(family, route),
-            "declared_rules": sorted(
-                mechanic for ids in owned.values() for mechanic in ids
-            ),
+            "declared_rules": sorted(mechanic for ids in owned.values() for mechanic in ids),
             "owners": sorted(owned),
             "covering_coupled_scenarios": covering,
             "population_by_scenario": sizes,
@@ -1441,8 +1273,7 @@ def schedule() -> dict[str, Any]:
             "expected_qualifying_occurrences": (
                 f"Expected qualifying occurrences: bounded by the enumerated "
                 f"population of {total} committed roster values across "
-                f"{len(covering)} coupled scenario(s) -- "
-                + ", ".join(f"{name} {size}" for name, size in sorted(sizes.items()))
+                f"{len(covering)} coupled scenario(s) -- " + ", ".join(f"{name} {size}" for name, size in sorted(sizes.items()))
                 if covering
                 else (
                     "Expected qualifying occurrences: 0 on the coupled baseline, "
@@ -1468,11 +1299,7 @@ def schedule() -> dict[str, Any]:
             slices[family]["lane_correction_evidence"] = _lane_correction_evidence(
                 family, slices[family]["owners"], act, slices[family]["triage"]
             )
-    lane_corrected = sorted(
-        family
-        for family, entry in slices.items()
-        if tuple(entry["route_today"]) != (PAIR_ENGINE,)
-    )
+    lane_corrected = sorted(family for family, entry in slices.items() if tuple(entry["route_today"]) != (PAIR_ENGINE,))
     # The mismatch narration below names the families whose row declared the
     # defence resolver rather than the pair engine.  ``lane_corrected`` reads
     # the rows still standing, which is what the live field wants and what the
@@ -1490,30 +1317,17 @@ def schedule() -> dict[str, Any]:
     # field along: a fourth family here would otherwise render "Three -- a, b,
     # c, d --".
     lane_corrected_ever = sorted(set(lane_corrected) | set(LANE_CORRECTED))
-    performed = sorted(
-        family
-        for family, entry in slices.items()
-        if entry["retiring_act"]["already_performed"]
-    )
-    blind = [
-        family
-        for family, entry in slices.items()
-        if entry["coupled_baseline_is_blind_to_this_family"]
-    ]
+    performed = sorted(family for family, entry in slices.items() if entry["retiring_act"]["already_performed"])
+    blind = [family for family, entry in slices.items() if entry["coupled_baseline_is_blind_to_this_family"]]
     by_class: dict[str, list[str]] = {}
     for family, entry in sorted(slices.items()):
         by_class.setdefault(entry["triage"]["class"], []).append(family)
     stopped = sorted(
         family
         for family, entry in slices.items()
-        if entry["triage"]["class"] == "c"
-        and not entry["triage"]["walk_side_delivery_term"]["named"]
+        if entry["triage"]["class"] == "c" and not entry["triage"]["walk_side_delivery_term"]["named"]
     )
-    served_through_their_lane = sorted(
-        family
-        for family, entry in slices.items()
-        if entry["served_through_its_declared_lane"]
-    )
+    served_through_their_lane = sorted(family for family, entry in slices.items() if entry["served_through_its_declared_lane"])
     return {
         "artifact": "receipt_walk_retirement_schedule",
         "rule": (
@@ -1548,9 +1362,7 @@ def schedule() -> dict[str, Any]:
             "Nothing here decides what a slice should do; it says how big each "
             "one is, which is what 'unbudgeted' was the absence of."
         ),
-        "where_the_measurement_disagreed_with_the_prose_and_what_ruled_it": (
-            mismatch_narration(lane_corrected_ever)
-        ),
+        "where_the_measurement_disagreed_with_the_prose_and_what_ruled_it": (mismatch_narration(lane_corrected_ever)),
         "a_second_and_smaller_mismatch": (
             "ANSWERED 2026-08-15, and kept because a mismatch that is only "
             "deleted is one no reader can check was ever real. "
@@ -1645,8 +1457,7 @@ def schedule() -> dict[str, Any]:
         "closed_by_authority_reclassification": reclassified_rows(),
         "closed_by_lane_declaration_correction": corrected_rows(),
         "scheduled_slices": len(slices),
-        "slices_whose_retiring_act_is_amendment_f_as_written": len(slices)
-        - len(lane_corrected),
+        "slices_whose_retiring_act_is_amendment_f_as_written": len(slices) - len(lane_corrected),
         "slices_whose_retiring_lane_amendment_k_corrects": list(lane_corrected),
         "slices_whose_ruled_act_is_already_performed": list(performed),
         "what_already_performed_does_not_mean": (
@@ -1708,8 +1519,7 @@ def check(committed: Mapping[str, Any] | None = None) -> list[str]:
     if not resolution["covers_every_declaration"]:
         failures.append(
             "named delivery: umbrella Amendment P's mapping no longer covers "
-            f"every declaration of {resolution['family']} -- "
-            + "; ".join(resolution["unanswered"])
+            f"every declaration of {resolution['family']} -- " + "; ".join(resolution["unanswered"])
         )
     for family, entry in fresh["families"].items():
         evidence = entry.get("lane_correction_evidence")
@@ -1732,9 +1542,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--check", action="store_true", help="fail on any drift")
     args = parser.parse_args(argv)
     if args.write:
-        SCHEDULE_PATH.write_text(
-            json.dumps(schedule(), indent=1, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        SCHEDULE_PATH.write_text(json.dumps(schedule(), indent=1, sort_keys=True) + "\n", encoding="utf-8")
         print(f"wrote {SCHEDULE_PATH.relative_to(REPO_ROOT).as_posix()}")
         return 0
     failures = check()

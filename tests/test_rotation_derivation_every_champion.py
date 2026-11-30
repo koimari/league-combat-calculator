@@ -26,11 +26,7 @@ from dataclasses import replace
 
 import pytest
 
-from src.calculator import (
-    ability_dps_matrix,
-    champion_rotation_rule,
-    data_registry,
-)
+from src.calculator import ability_dps_matrix, champion_rotation_rule, data_registry
 from src.calculator.ability_dps_matrix import _MATRIX_DPS_CACHE
 from src.calculator.cast_dependency import (
     DEPENDENCY_KINDS,
@@ -43,16 +39,9 @@ from src.calculator.cast_dependency import (
 )
 from src.calculator.cast_edge_inference import detect_setup_consume_edges
 from src.calculator.cast_edge_markers import _PRE_CAMPAIGN_CC_ORDERING, _Edge
-from src.calculator.cast_edge_resolution import (
-    DependencyReceipt,
-    merge_declared_edges,
-    resolved_edges,
-)
+from src.calculator.cast_edge_resolution import DependencyReceipt, merge_declared_edges, resolved_edges
 from src.calculator.cast_order_overrides import CAST_ORDER_OVERRIDES
-from src.calculator.champion_rotation_rule import (
-    _DERIVED_RULE_CACHE,
-    derive_champion_rule,
-)
+from src.calculator.champion_rotation_rule import _DERIVED_RULE_CACHE, derive_champion_rule
 from src.calculator.champions import get_champion_cast_order
 from src.calculator.data_fetcher import fetch_champion_data, fetch_item_data
 from src.calculator.data_registry import data_version
@@ -162,11 +151,7 @@ def _parse(champion_data, level, items, items_by_name, champion_options=None):
         stats["ability_power"],
         ability_ranks=None,
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         champion_options=champion_options,
     )
 
@@ -188,10 +173,7 @@ def _slot_options(champion_name):
     production and tests cannot drift, and there is no shared
     ``_CONSUME_OPTIONS`` allowlist beside them.
     """
-    from src.calculator.champions import (
-        get_champion_option_rotation,
-        get_champion_options_meta,
-    )
+    from src.calculator.champions import get_champion_option_rotation, get_champion_options_meta
 
     meta = get_champion_options_meta(champion_name)
     rotations = get_champion_option_rotation(champion_name)
@@ -222,20 +204,12 @@ def _detect_edges(champion_name, champion_data, parsed):
     so a suite can never assert against a set of edges production does
     not use.
     """
-    return list(
-        resolved_edges(
-            champion_name, parsed, champion_data, _slot_options(champion_name)
-        )[0]
-    )
+    return list(resolved_edges(champion_name, parsed, champion_data, _slot_options(champion_name))[0])
 
 
 def _base_order(champion_name, parsed):
     certified = get_champion_cast_order(champion_name)
-    return [
-        s
-        for s in (certified or ["Q", "Q2", "W", "E", "R"])
-        if isinstance(parsed.get(s), dict)
-    ]
+    return [s for s in (certified or ["Q", "Q2", "W", "E", "R"]) if isinstance(parsed.get(s), dict)]
 
 
 def _edges_to_slot_pairs(edges):
@@ -277,9 +251,7 @@ class TestOverrideSeeds:
 
 
 class TestEdgeInvariants:
-    def test_derived_orders_never_violate_a_detected_edge(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_derived_orders_never_violate_a_detected_edge(self, champion_by_name, items_by_name) -> None:
         """For every NON-override champion the algorithmic order satisfies
         every detected setup→consume edge (setup casts before its consume)."""
         violations = []
@@ -288,9 +260,7 @@ class TestEdgeInvariants:
                 continue
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            order, rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            order, rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             assert rule is not None, f"{name} should be derived"
             assert rule.derived, f"{name} should be derived"
             edges = _detect_edges(name, data, parsed)
@@ -300,19 +270,11 @@ class TestEdgeInvariants:
             violations.extend(
                 (name, edge.setup, edge.consume, edge.kind, order)
                 for edge in edges
-                if edge.setup in pos
-                and edge.consume in pos
-                and pos[edge.setup] > pos[edge.consume]
+                if edge.setup in pos and edge.consume in pos and pos[edge.setup] > pos[edge.consume]
             )
-        assert (
-            violations == []
-        ), "derived order violates detected setup/consume edges: " + repr(
-            violations[:10]
-        )
+        assert violations == [], "derived order violates detected setup/consume edges: " + repr(violations[:10])
 
-    def test_override_seeds_satisfy_detected_edges_except_documented_exceptions(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_override_seeds_satisfy_detected_edges_except_documented_exceptions(self, champion_by_name, items_by_name) -> None:
         """The verified seeds are truth; where a seed deviates from a data
         edge it is a DOCUMENTED exception with the seed's own judgment."""
         for name in CAST_ORDER_OVERRIDES:
@@ -325,16 +287,11 @@ class TestEdgeInvariants:
             violated = [
                 (e.setup, e.consume, e.kind)
                 for e in edges
-                if e.setup in pos
-                and e.consume in pos
-                and pos[e.setup] > pos[e.consume]
-                and (e.setup, e.consume) not in exceptions
+                if e.setup in pos and e.consume in pos and pos[e.setup] > pos[e.consume] and (e.setup, e.consume) not in exceptions
             ]
             assert violated == [], f"{name} seed violates edges {violated}"
 
-    def test_edge_kind_taxonomy_is_closed(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_edge_kind_taxonomy_is_closed(self, champion_by_name, items_by_name) -> None:
         """Every edge the detector emits belongs to the documented taxonomy.
 
         The vocabulary is read from ``cast_dependency``, never retyped: a
@@ -352,35 +309,17 @@ class TestEdgeInvariants:
             parsed = _parse(data, 11, (), items_by_name)
             for edge in _detect_edges(name, data, parsed):
                 if edge.origin == "declared":
-                    assert (
-                        edge.kind in DEPENDENCY_KINDS
-                    ), f"{name}: declared edge wears an inferred kind {edge.kind}"
+                    assert edge.kind in DEPENDENCY_KINDS, f"{name}: declared edge wears an inferred kind {edge.kind}"
                     continue
                 observed.add(edge.kind)
                 assert edge.kind in allowed, f"{name}: unknown edge kind {edge.kind}"
-                assert (
-                    edge.kind not in DEPENDENCY_KINDS
-                ), f"{name}: inferred edge wears a declared kind {edge.kind}"
+                assert edge.kind not in DEPENDENCY_KINDS, f"{name}: inferred edge wears a declared kind {edge.kind}"
                 assert edge.setup != edge.consume, f"{name}: self edge"
-                assert edge.setup in {
-                    "Q",
-                    "Q2",
-                    "W",
-                    "E",
-                    "R",
-                }, f"{name}: bad setup {edge.setup}"
-                assert edge.consume in {
-                    "Q",
-                    "Q2",
-                    "W",
-                    "E",
-                    "R",
-                }, f"{name}: bad consume {edge.consume}"
+                assert edge.setup in {"Q", "Q2", "W", "E", "R"}, f"{name}: bad setup {edge.setup}"
+                assert edge.consume in {"Q", "Q2", "W", "E", "R"}, f"{name}: bad consume {edge.consume}"
         assert observed, "the roster walk detected no edges at all"
 
-    def test_setup_consume_receipt_matches_detected_edges(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_setup_consume_receipt_matches_detected_edges(self, champion_by_name, items_by_name) -> None:
         """The machine-readable setup/consume lists on the derived rule cover
         every edge endpoint that appears in the cast order."""
         for name in sorted(champion_by_name):
@@ -388,23 +327,15 @@ class TestEdgeInvariants:
                 continue
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            order, rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            order, rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             edges = _detect_edges(name, data, parsed)
             present = set(order)
             for edge in edges:
                 if edge.setup in present and edge.consume in present:
-                    assert (
-                        edge.setup in rule.setup
-                    ), f"{name}: {edge.setup} missing from setup"
-                    assert (
-                        edge.consume in rule.consume
-                    ), f"{name}: {edge.consume} missing from consume"
+                    assert edge.setup in rule.setup, f"{name}: {edge.setup} missing from setup"
+                    assert edge.consume in rule.consume, f"{name}: {edge.consume} missing from consume"
 
-    def test_no_module_authored_kit_fact_orders_a_rotation(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_no_module_authored_kit_fact_orders_a_rotation(self, champion_by_name, items_by_name) -> None:
         """Roster-wide: a module's crowd control constrains no cast order.
 
         A champion module recording its reviewed crowd control states what
@@ -425,13 +356,9 @@ class TestEdgeInvariants:
                     continue
                 if edge.setup not in pinned:
                     unearned.append((name, edge.setup, edge.consume))
-        assert unearned == [], "module crowd control fanned ordering edges: " + repr(
-            unearned[:10]
-        )
+        assert unearned == [], "module crowd control fanned ordering edges: " + repr(unearned[:10])
 
-    def test_the_pinned_pre_rule_slots_are_the_only_cc_orderers(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_the_pinned_pre_rule_slots_are_the_only_cc_orderers(self, champion_by_name, items_by_name) -> None:
         """The other half: every pinned entry still earns its place.
 
         A pin that stopped producing its edge would be a permanent
@@ -444,21 +371,11 @@ class TestEdgeInvariants:
             parsed = _parse(data, 11, (), items_by_name)
             edges = _detect_edges(name, data, parsed)
             for slot in slots:
-                marks = {
-                    part.cc_kind
-                    for part in parsed[slot].get("parts", ())
-                    if part.cc_kind
-                }
-                assert marks - {
-                    "none"
-                }, f"{name} {slot} no longer records a crowd-control kind"
+                marks = {part.cc_kind for part in parsed[slot].get("parts", ()) if part.cc_kind}
+                assert marks - {"none"}, f"{name} {slot} no longer records a crowd-control kind"
                 if any(e.kind == "cc_setup" and e.setup == slot for e in edges):
                     earning.add((name, slot))
-        assert earning == {
-            (name, slot)
-            for name, slots in _PRE_CAMPAIGN_CC_ORDERING.items()
-            for slot in slots
-        }
+        assert earning == {(name, slot) for name, slots in _PRE_CAMPAIGN_CC_ORDERING.items() for slot in slots}
 
 
 # ---------------------------------------------------------------------------
@@ -467,9 +384,7 @@ class TestEdgeInvariants:
 
 
 class TestRationaleCitesAtoms:
-    def test_signal_champions_cite_typed_atoms(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_signal_champions_cite_typed_atoms(self, champion_by_name, items_by_name) -> None:
         """A rationale for a signal-bearing champion names the driving atom:
         an option key, a structured attribute, or a parsed atom key."""
         atom_tokens = (
@@ -500,9 +415,7 @@ class TestRationaleCitesAtoms:
                 continue
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            _order, rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            _order, rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             edges = _detect_edges(name, data, parsed)
             if not edges:
                 continue
@@ -513,9 +426,7 @@ class TestRationaleCitesAtoms:
             ), f"{name} rationale cites no real atom: {rule.rationale[:200]}"
             assert rule.sources, f"{name} derived rule has no sources"
 
-    def test_flat_champions_say_no_signal_and_keep_base(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_flat_champions_say_no_signal_and_keep_base(self, champion_by_name, items_by_name) -> None:
         """A champion with NO detectable edge keeps the certified/default
         order and the rationale says exactly that (data-driven, honest)."""
         for name in sorted(champion_by_name):
@@ -523,18 +434,12 @@ class TestRationaleCitesAtoms:
                 continue
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            order, rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            order, rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             edges = _detect_edges(name, data, parsed)
             if edges:
                 continue
-            assert order == _base_order(
-                name, parsed
-            ), f"{name}: flat kit should keep base order"
-            assert (
-                "no detectable setup/consume signal" in rule.rationale
-            ), f"{name} flat rationale should say no signal"
+            assert order == _base_order(name, parsed), f"{name}: flat kit should keep base order"
+            assert "no detectable setup/consume signal" in rule.rationale, f"{name} flat rationale should say no signal"
             assert rule.setup == ()
             assert rule.consume == ()
 
@@ -545,9 +450,7 @@ class TestRationaleCitesAtoms:
 
 
 class TestDeterminismAndStability:
-    def test_order_stable_across_full_kit_levels_and_builds(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_order_stable_across_full_kit_levels_and_builds(self, champion_by_name, items_by_name) -> None:
         """Every champion derives the SAME order at L11/L18 across the
         no-items / magic / physical / spellblade builds."""
         unstable = []
@@ -556,15 +459,11 @@ class TestDeterminismAndStability:
             orders = []
             for _label, level, build in _MATRIX_BUILDS:
                 parsed = _parse(data, level, build, items_by_name)
-                order, _rule = _resolve(
-                    data, parsed, certified_order=get_champion_cast_order(name)
-                )
+                order, _rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
                 orders.append(tuple(order))
             if len(set(orders)) != 1:
                 unstable.append((name, orders))
-        assert (
-            unstable == []
-        ), f"orders differ across the level/build matrix: {unstable[:8]}"
+        assert unstable == [], f"orders differ across the level/build matrix: {unstable[:8]}"
 
     def test_level_one_order_is_restricted_prefix(self, champion_by_name) -> None:
         """At level 1 the kit is partial; the L1 order restricted to its own
@@ -576,13 +475,9 @@ class TestDeterminismAndStability:
         for name in sorted(champion_by_name):
             data = champion_by_name[name]
             parsed1 = _parse(data, 1, (), {})
-            order1, _ = _resolve(
-                data, parsed1, certified_order=get_champion_cast_order(name)
-            )
+            order1, _ = _resolve(data, parsed1, certified_order=get_champion_cast_order(name))
             parsed11 = _parse(data, 11, (), {})
-            order11, _ = _resolve(
-                data, parsed11, certified_order=get_champion_cast_order(name)
-            )
+            order11, _ = _resolve(data, parsed11, certified_order=get_champion_cast_order(name))
             shared = set(order1) & set(order11)
             r1 = tuple(s for s in order1 if s in shared)
             r11 = tuple(s for s in order11 if s in shared)
@@ -590,16 +485,12 @@ class TestDeterminismAndStability:
                 bad.append((name, r1, r11))
         assert bad == [], f"level-1 restricted order differs: {bad}"
 
-    def test_matrix_consistent_dps_orders_are_lockable(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_matrix_consistent_dps_orders_are_lockable(self, champion_by_name, items_by_name) -> None:
         """The documented derived orders are reproduced by the resolver."""
         for name, expected in _EXPECTED_DERIVED_ORDERS.items():
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            order, _rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            order, _rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             assert order == expected, f"{name}: derived {order} != expected {expected}"
 
 
@@ -609,19 +500,13 @@ class TestDeterminismAndStability:
 
 
 class TestOrderStructure:
-    def test_derived_order_is_a_permutation_of_base_slots(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_derived_order_is_a_permutation_of_base_slots(self, champion_by_name, items_by_name) -> None:
         for name in sorted(champion_by_name):
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            order, _rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            order, _rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             base = _base_order(name, parsed)
-            assert sorted(order) == sorted(
-                base
-            ), f"{name}: derived order {order} is not a permutation of base {base}"
+            assert sorted(order) == sorted(base), f"{name}: derived order {order} is not a permutation of base {base}"
             assert len(set(order)) == len(order), f"{name}: duplicate slot in order"
 
     def test_algorithmic_coverage_floors(self, champion_by_name, items_by_name) -> None:
@@ -645,38 +530,26 @@ class TestOrderStructure:
                 continue
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            order, _rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            order, _rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             edges = _detect_edges(name, data, parsed)
             if edges:
                 edge_champions += 1
             if order != _base_order(name, parsed):
                 nonbase_champions += 1
-        assert (
-            edge_champions >= 32
-        ), f"only {edge_champions} champions have detected edges"
-        assert (
-            nonbase_champions >= 21
-        ), f"only {nonbase_champions} derive non-base orders"
+        assert edge_champions >= 32, f"only {edge_champions} champions have detected edges"
+        assert nonbase_champions >= 21, f"only {nonbase_champions} derive non-base orders"
 
-    def test_certified_orders_survive_when_edges_agree(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_certified_orders_survive_when_edges_agree(self, champion_by_name, items_by_name) -> None:
         """Champions with a certified module CAST_ORDER keep it when the data
         confirms it (or shows no signal) — the derivation never discards a
         reviewed order without a data reason."""
         for name in ("Jayce", "Kai'Sa", "Karthus", "Shen", "Taliyah", "Vi"):
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
-            order, _rule = _resolve(
-                data, parsed, certified_order=get_champion_cast_order(name)
-            )
+            order, _rule = _resolve(data, parsed, certified_order=get_champion_cast_order(name))
             certified = get_champion_cast_order(name)
             base = [s for s in certified if isinstance(parsed.get(s), dict)]
-            assert (
-                order == base
-            ), f"{name}: derivation discarded the certified order {base} -> {order}"
+            assert order == base, f"{name}: derivation discarded the certified order {base} -> {order}"
 
 
 # ---------------------------------------------------------------------------
@@ -704,12 +577,7 @@ def _declaration(**overrides) -> CastDependency:
 
 def _reverse_suppression(**overrides) -> SuppressedInference:
     """The exact reverse pair of ``_declaration()``, which is what scope means."""
-    fields = {
-        "setup": "E",
-        "consume": "Q",
-        "kind": "cc_setup",
-        "reason": "the inference reads the mechanic backwards",
-    }
+    fields = {"setup": "E", "consume": "Q", "kind": "cc_setup", "reason": "the inference reads the mechanic backwards"}
     fields.update(overrides)
     return SuppressedInference(**fields)
 
@@ -731,45 +599,29 @@ class TestPrecedenceTable:
     def test_a_declaration_with_no_inference_becomes_an_edge(self) -> None:
         """Row 2 — the declared direction is setup=requires, consume=slot."""
         edges, receipt = merge_declared_edges("Synthetic", [], [_declaration()], _LIVE)
-        assert [(e.setup, e.consume, e.kind, e.origin) for e in edges] == [
-            ("Q", "E", "cc_enabler", "declared")
-        ]
+        assert [(e.setup, e.consume, e.kind, e.origin) for e in edges] == [("Q", "E", "cc_enabler", "declared")]
         assert len(receipt.active) == 1
         assert receipt.conflicts == ()
 
     def test_an_agreeing_inference_is_deduped_and_flagged(self) -> None:
         """Row 3 — one edge, and the receipt says the surfaces agreed."""
-        edges, receipt = merge_declared_edges(
-            "Synthetic", [_inferred("Q", "E", "mark_consume")], [_declaration()], _LIVE
-        )
-        assert [(e.setup, e.consume, e.origin) for e in edges] == [
-            ("Q", "E", "declared")
-        ]
+        edges, receipt = merge_declared_edges("Synthetic", [_inferred("Q", "E", "mark_consume")], [_declaration()], _LIVE)
+        assert [(e.setup, e.consume, e.origin) for e in edges] == [("Q", "E", "declared")]
         assert len(receipt.confirmed_by_inference) == 1
         assert "mark_consume" in receipt.confirmed_by_inference[0]
 
     def test_a_suppressed_opposition_is_dropped_with_a_citation(self) -> None:
         """Row 4 — the reverse edge goes, the receipt cites the suppression."""
         declaration = _declaration(suppresses=(_reverse_suppression(),))
-        edges, receipt = merge_declared_edges(
-            "Synthetic",
-            [_inferred("E", "Q"), _inferred("E", "W")],
-            [declaration],
-            _LIVE,
-        )
-        assert [(e.setup, e.consume, e.origin) for e in edges] == [
-            ("Q", "E", "declared"),
-            ("E", "W", "inferred"),
-        ]
+        edges, receipt = merge_declared_edges("Synthetic", [_inferred("E", "Q"), _inferred("E", "W")], [declaration], _LIVE)
+        assert [(e.setup, e.consume, e.origin) for e in edges] == [("Q", "E", "declared"), ("E", "W", "inferred")]
         assert "backwards" in receipt.suppressed[0]
         assert len(receipt.conflicts) == 1
 
     def test_an_uncovered_opposition_raises(self) -> None:
         """Row 5: declared-always-wins would settle it silently."""
         with pytest.raises(ConflictingInferenceError) as caught:
-            merge_declared_edges(
-                "Synthetic", [_inferred("E", "Q")], [_declaration()], _LIVE
-            )
+            merge_declared_edges("Synthetic", [_inferred("E", "Q")], [_declaration()], _LIVE)
         message = str(caught.value)
         assert "cc_setup" in message
         assert "SuppressedInference" in message
@@ -777,13 +629,9 @@ class TestPrecedenceTable:
 
     def test_a_suppression_naming_another_kind_does_not_cover(self) -> None:
         """Scope is one ``(setup, consume, kind)`` triple, never a pair."""
-        declaration = _declaration(
-            suppresses=(_reverse_suppression(kind="amp", latent_reason="not here"),)
-        )
+        declaration = _declaration(suppresses=(_reverse_suppression(kind="amp", latent_reason="not here"),))
         with pytest.raises(ConflictingInferenceError):
-            merge_declared_edges(
-                "Synthetic", [_inferred("E", "Q")], [declaration], _LIVE
-            )
+            merge_declared_edges("Synthetic", [_inferred("E", "Q")], [declaration], _LIVE)
 
     def test_a_suppression_matching_nothing_must_say_why(self) -> None:
         """Row 6 — a latent suppression is a claim about an absent inference."""
@@ -793,18 +641,14 @@ class TestPrecedenceTable:
         assert "latent_reason" in str(caught.value)
 
     def test_a_declared_latent_suppression_is_recorded(self) -> None:
-        declaration = _declaration(
-            suppresses=(_reverse_suppression(latent_reason="Q2 has no cooldown"),)
-        )
+        declaration = _declaration(suppresses=(_reverse_suppression(latent_reason="Q2 has no cooldown"),))
         _, receipt = merge_declared_edges("Synthetic", [], [declaration], _LIVE)
         assert receipt.latent == ("E -> Q (cc_setup) is latent: Q2 has no cooldown",)
 
     def test_an_inactive_declaration_constrains_nothing(self) -> None:
         """Active-slot tier 2: the receipt names the absent endpoint."""
         declaration = _declaration(requires="Q2", suppresses=(_reverse_suppression(),))
-        edges, receipt = merge_declared_edges(
-            "Synthetic", [_inferred("E", "W")], [declaration], _LIVE
-        )
+        edges, receipt = merge_declared_edges("Synthetic", [_inferred("E", "W")], [declaration], _LIVE)
         assert [(e.setup, e.consume) for e in edges] == [("E", "W")]
         assert receipt.active == ()
         assert "Q2 not in this parse" in receipt.inactive[0]
@@ -812,9 +656,7 @@ class TestPrecedenceTable:
     def test_an_inactive_declarations_suppression_is_inert(self) -> None:
         """You may not suppress an inference while the declaration is dead."""
         declaration = _declaration(requires="Q2", suppresses=(_reverse_suppression(),))
-        edges, receipt = merge_declared_edges(
-            "Synthetic", [_inferred("E", "Q2")], [declaration], _LIVE
-        )
+        edges, receipt = merge_declared_edges("Synthetic", [_inferred("E", "Q2")], [declaration], _LIVE)
         assert [(e.setup, e.consume) for e in edges] == [("E", "Q2")]
         assert receipt.suppressed == ()
         assert receipt.latent == ()
@@ -823,35 +665,28 @@ class TestPrecedenceTable:
 class TestResolvedEdgesIsTheOneSurface:
     """Production and the suites read the same detect-then-merge function."""
 
-    def test_syndra_merges_her_declarations_over_the_fan_out(
-        self, champion_by_name
-    ) -> None:
+    def test_syndra_merges_her_declarations_over_the_fan_out(self, champion_by_name) -> None:
         data = champion_by_name["Syndra"]
         parsed = _parse(data, 18, (), {}, champion_options={"splinters": 120})
         edges, receipt = _resolved(data, parsed)
-        assert [
-            (e.setup, e.consume, e.origin) for e in edges if e.origin == "declared"
-        ] == [("Q", "E", "declared"), ("Q2", "E", "declared")]
+        assert [(e.setup, e.consume, e.origin) for e in edges if e.origin == "declared"] == [
+            ("Q", "E", "declared"),
+            ("Q2", "E", "declared"),
+        ]
         assert ("E", "Q") not in _edges_to_slot_pairs(edges)
         assert len(receipt.active) == 2
         assert len(receipt.suppressed) == 1
         assert len(receipt.latent) == 1
 
-    def test_below_forty_splinters_the_recast_declaration_goes_inactive(
-        self, champion_by_name
-    ) -> None:
+    def test_below_forty_splinters_the_recast_declaration_goes_inactive(self, champion_by_name) -> None:
         data = champion_by_name["Syndra"]
         parsed = _parse(data, 18, (), {}, champion_options={"splinters": 39})
         edges, receipt = _resolved(data, parsed)
-        assert [(e.setup, e.consume) for e in edges if e.origin == "declared"] == [
-            ("Q", "E")
-        ]
+        assert [(e.setup, e.consume) for e in edges if e.origin == "declared"] == [("Q", "E")]
         assert len(receipt.inactive) == 1
         assert receipt.latent == ()
 
-    def test_the_head_only_declarers_add_edges_and_oppose_nothing(
-        self, champion_by_name
-    ) -> None:
+    def test_the_head_only_declarers_add_edges_and_oppose_nothing(self, champion_by_name) -> None:
         expected = {"Zed": {("W", "Q"), ("W", "E")}, "Brand": {("Q", "W")}}
         for name, pairs in expected.items():
             data = champion_by_name[name]
@@ -862,9 +697,7 @@ class TestResolvedEdgesIsTheOneSurface:
             assert receipt.conflicts == ()
             assert receipt.suppressed == ()
 
-    def test_every_merged_edge_names_its_surface(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_every_merged_edge_names_its_surface(self, champion_by_name, items_by_name) -> None:
         """Criterion 2, over the whole roster: origin is closed, and the two
         kind vocabularies stay on their own side of it."""
         for name in sorted(champion_by_name):
@@ -878,32 +711,20 @@ class TestResolvedEdgesIsTheOneSurface:
                 else:
                     assert edge.kind in INFERRED_EDGE_KINDS
 
-    def test_a_non_declaring_champion_gets_the_detectors_edges_verbatim(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_a_non_declaring_champion_gets_the_detectors_edges_verbatim(self, champion_by_name, items_by_name) -> None:
         """Behaviourally: 170 modules reach the merge and pass through."""
         for name in ("Ahri", "Cassiopeia", "Ezreal", "Pantheon", "Riven"):
             data = champion_by_name[name]
             parsed = _parse(data, 11, (), items_by_name)
             edges, receipt = _resolved(data, parsed)
-            assert list(edges) == detect_setup_consume_edges(
-                name, parsed, data, _slot_options(name)
-            )
+            assert list(edges) == detect_setup_consume_edges(name, parsed, data, _slot_options(name))
             assert receipt == DependencyReceipt()
 
 
 # Syndra's certified splinter axis, split by whether Q2 is in the parse.
 # Below forty the second charge does not exist, so the recast declaration
 # is inactive and its suppression is inert with it.
-_SYNDRA_Q2_LIVE = (
-    (11, 40),
-    (11, 60),
-    (11, 120),
-    (18, 40),
-    (18, 60),
-    (18, 119),
-    (18, 120),
-)
+_SYNDRA_Q2_LIVE = ((11, 40), (11, 60), (11, 120), (18, 40), (18, 60), (18, 119), (18, 120))
 _SYNDRA_Q2_ABSENT = ((11, 0), (11, 39), (18, 0), (18, 39))
 
 
@@ -919,23 +740,14 @@ def _syndra_declarations(**stripped):
     from src.calculator.champions import get_champion_cast_dependencies
 
     return tuple(
-        replace(dep, **stripped[dep.requires]) if dep.requires in stripped else dep
-        for dep in get_champion_cast_dependencies("Syndra")
+        replace(dep, **stripped[dep.requires]) if dep.requires in stripped else dep for dep in get_champion_cast_dependencies("Syndra")
     )
 
 
 def _syndra_merge(champion_data, level, splinters, declarations):
     """One merge of *declarations* over the edges Syndra really produces."""
-    parsed = _parse(
-        champion_data, level, (), {}, champion_options={"splinters": splinters}
-    )
-    return resolved_edges(
-        "Syndra",
-        parsed,
-        champion_data,
-        _slot_options("Syndra"),
-        declarations=declarations,
-    )
+    parsed = _parse(champion_data, level, (), {}, champion_options={"splinters": splinters})
+    return resolved_edges("Syndra", parsed, champion_data, _slot_options("Syndra"), declarations=declarations)
 
 
 class TestSyndrasSuppressionsAreLoadBearing:
@@ -961,28 +773,16 @@ class TestSyndrasSuppressionsAreLoadBearing:
     unexplained claim rather than carry it.
     """
 
-    @pytest.mark.parametrize(
-        ("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT
-    )
-    def test_the_opposing_inference_is_one_syndra_really_produces(
-        self, champion_by_name, level, splinters
-    ) -> None:
+    @pytest.mark.parametrize(("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT)
+    def test_the_opposing_inference_is_one_syndra_really_produces(self, champion_by_name, level, splinters) -> None:
         """The premise: E -> Q cc_setup is in the detector's own output."""
         data = champion_by_name["Syndra"]
         parsed = _parse(data, level, (), {}, champion_options={"splinters": splinters})
-        inferred = detect_setup_consume_edges(
-            "Syndra", parsed, data, _slot_options("Syndra")
-        )
-        assert ("E", "Q", "cc_setup") in {
-            (e.setup, e.consume, e.kind) for e in inferred
-        }
+        inferred = detect_setup_consume_edges("Syndra", parsed, data, _slot_options("Syndra"))
+        assert ("E", "Q", "cc_setup") in {(e.setup, e.consume, e.kind) for e in inferred}
 
-    @pytest.mark.parametrize(
-        ("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT
-    )
-    def test_removing_the_matched_suppression_raises(
-        self, champion_by_name, level, splinters
-    ) -> None:
+    @pytest.mark.parametrize(("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT)
+    def test_removing_the_matched_suppression_raises(self, champion_by_name, level, splinters) -> None:
         """On the live surface: the two surfaces disagree, loudly."""
         declarations = _syndra_declarations(Q={"suppresses": ()})
         with pytest.raises(ConflictingInferenceError) as caught:
@@ -992,37 +792,23 @@ class TestSyndrasSuppressionsAreLoadBearing:
         assert "E requires Q (declared cc_enabler)" in message
         assert "wiki.leagueoflegends.com/en-us/Syndra@" in message
 
-    @pytest.mark.parametrize(
-        ("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT
-    )
-    def test_the_real_declarations_raise_nothing(
-        self, champion_by_name, level, splinters
-    ) -> None:
+    @pytest.mark.parametrize(("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT)
+    def test_the_real_declarations_raise_nothing(self, champion_by_name, level, splinters) -> None:
         """The control: the raise is the removal's, not the state's."""
-        edges, receipt = _syndra_merge(
-            champion_by_name["Syndra"], level, splinters, _syndra_declarations()
-        )
+        edges, receipt = _syndra_merge(champion_by_name["Syndra"], level, splinters, _syndra_declarations())
         assert ("E", "Q") not in _edges_to_slot_pairs(edges)
         assert len(receipt.suppressed) == 1
 
-    @pytest.mark.parametrize(
-        ("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT
-    )
-    def test_no_inference_opposes_the_recast_declaration_anywhere(
-        self, champion_by_name, level, splinters
-    ) -> None:
+    @pytest.mark.parametrize(("level", "splinters"), _SYNDRA_Q2_LIVE + _SYNDRA_Q2_ABSENT)
+    def test_no_inference_opposes_the_recast_declaration_anywhere(self, champion_by_name, level, splinters) -> None:
         """Measured, not quoted: the E -> Q2 edge exists in no state."""
         data = champion_by_name["Syndra"]
         parsed = _parse(data, level, (), {}, champion_options={"splinters": splinters})
-        inferred = detect_setup_consume_edges(
-            "Syndra", parsed, data, _slot_options("Syndra")
-        )
+        inferred = detect_setup_consume_edges("Syndra", parsed, data, _slot_options("Syndra"))
         assert ("E", "Q2") not in {(e.setup, e.consume) for e in inferred}
 
     @pytest.mark.parametrize(("level", "splinters"), _SYNDRA_Q2_LIVE)
-    def test_clearing_the_latent_reason_refuses_the_unexplained_claim(
-        self, champion_by_name, level, splinters
-    ) -> None:
+    def test_clearing_the_latent_reason_refuses_the_unexplained_claim(self, champion_by_name, level, splinters) -> None:
         """The latent half's red: a suppression matching nothing must say why.
 
         This is what removal cannot test.  The suppression is live and
@@ -1031,17 +817,13 @@ class TestSyndrasSuppressionsAreLoadBearing:
         claim proven by the merge rather than asserted by the module.
         """
         suppression = _syndra_declarations()[1].suppresses[0]
-        declarations = _syndra_declarations(
-            Q2={"suppresses": (replace(suppression, latent_reason=None),)}
-        )
+        declarations = _syndra_declarations(Q2={"suppresses": (replace(suppression, latent_reason=None),)})
         with pytest.raises(CastDependencyError) as caught:
             _syndra_merge(champion_by_name["Syndra"], level, splinters, declarations)
         assert "E -> Q2 (cc_setup) matched no inferred edge" in str(caught.value)
 
     @pytest.mark.parametrize(("level", "splinters"), _SYNDRA_Q2_LIVE)
-    def test_removing_the_latent_suppression_is_inert(
-        self, champion_by_name, level, splinters
-    ) -> None:
+    def test_removing_the_latent_suppression_is_inert(self, champion_by_name, level, splinters) -> None:
         """And why criterion 4's "either" was half-undischargeable.
 
         Nothing opposes ``E requires Q2``, so dropping its suppression
@@ -1049,12 +831,8 @@ class TestSyndrasSuppressionsAreLoadBearing:
         published goes with it.
         """
         data = champion_by_name["Syndra"]
-        real_edges, real_receipt = _syndra_merge(
-            data, level, splinters, _syndra_declarations()
-        )
-        edges, receipt = _syndra_merge(
-            data, level, splinters, _syndra_declarations(Q2={"suppresses": ()})
-        )
+        real_edges, real_receipt = _syndra_merge(data, level, splinters, _syndra_declarations())
+        edges, receipt = _syndra_merge(data, level, splinters, _syndra_declarations(Q2={"suppresses": ()}))
         assert list(edges) == list(real_edges)
         assert len(real_receipt.latent) == 1
         assert receipt.latent == ()
@@ -1064,9 +842,7 @@ class TestSyndrasSuppressionsAreLoadBearing:
 class TestTheDerivationReadsDeclarations:
     """The merge is what ``derive_champion_rule`` orders against."""
 
-    def test_syndra_derives_her_seed_order_from_the_declaration(
-        self, champion_by_name
-    ) -> None:
+    def test_syndra_derives_her_seed_order_from_the_declaration(self, champion_by_name) -> None:
         """Q, Q2, E, W, R — the order her hand seed pins, now derived.
 
         Without the declaration the cc-setup fan-out opens with a
@@ -1076,34 +852,18 @@ class TestTheDerivationReadsDeclarations:
         data = champion_by_name["Syndra"]
         for level in (11, 18):
             for splinters in (40, 60, 119, 120):
-                parsed = _parse(
-                    data, level, (), {}, champion_options={"splinters": splinters}
-                )
-                rule = derive_champion_rule(
-                    "Syndra", parsed, data, get_champion_cast_order("Syndra")
-                )
-                assert list(rule.order) == [
-                    "Q",
-                    "Q2",
-                    "E",
-                    "W",
-                    "R",
-                ], f"L{level} at {splinters} splinters derives {rule.order}"
+                parsed = _parse(data, level, (), {}, champion_options={"splinters": splinters})
+                rule = derive_champion_rule("Syndra", parsed, data, get_champion_cast_order("Syndra"))
+                assert list(rule.order) == ["Q", "Q2", "E", "W", "R"], f"L{level} at {splinters} splinters derives {rule.order}"
 
-    def test_below_forty_splinters_she_derives_the_three_slot_order(
-        self, champion_by_name
-    ) -> None:
+    def test_below_forty_splinters_she_derives_the_three_slot_order(self, champion_by_name) -> None:
         data = champion_by_name["Syndra"]
         for splinters in (0, 39):
             parsed = _parse(data, 18, (), {}, champion_options={"splinters": splinters})
-            rule = derive_champion_rule(
-                "Syndra", parsed, data, get_champion_cast_order("Syndra")
-            )
+            rule = derive_champion_rule("Syndra", parsed, data, get_champion_cast_order("Syndra"))
             assert list(rule.order) == ["Q", "E", "W", "R"]
 
-    def test_the_declaring_champions_merge_reports_their_declarations(
-        self, champion_by_name
-    ) -> None:
+    def test_the_declaring_champions_merge_reports_their_declarations(self, champion_by_name) -> None:
         """The merge receipt ``scripts/cast_dependency_audit.py`` joins on."""
         for name in ("Syndra", "Zed", "Brand"):
             data = champion_by_name[name]
@@ -1111,9 +871,7 @@ class TestTheDerivationReadsDeclarations:
             _edges, receipt = _resolved(data, parsed)
             assert receipt.active, f"{name} merged with no active row"
 
-    def test_a_declared_cycle_in_a_live_parse_raises(
-        self, champion_by_name, monkeypatch, cold_memo
-    ) -> None:
+    def test_a_declared_cycle_in_a_live_parse_raises(self, champion_by_name, monkeypatch, cold_memo) -> None:
         """A declaring champion never falls back from a cycle.
 
         Ahri declares nothing; with two declarations that oppose each
@@ -1140,9 +898,7 @@ class TestTheDerivationReadsDeclarations:
             ),
         )
         for module in (cast_edge_resolution, champion_rotation_rule):
-            monkeypatch.setattr(
-                module, "get_champion_cast_dependencies", lambda name: cycle
-            )
+            monkeypatch.setattr(module, "get_champion_cast_dependencies", lambda name: cycle)
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         data = champion_by_name["Ahri"]
         parsed = _parse(data, 11, (), {})
@@ -1150,15 +906,11 @@ class TestTheDerivationReadsDeclarations:
             derive_champion_rule("Ahri", parsed, data, get_champion_cast_order("Ahri"))
         assert "declared" in str(caught.value)
 
-    def test_the_same_cycle_without_a_declaration_still_falls_back(
-        self, champion_by_name
-    ) -> None:
+    def test_the_same_cycle_without_a_declaration_still_falls_back(self, champion_by_name) -> None:
         """The 170 keep the silent fallback, which gating on a declaration buys."""
         data = champion_by_name["Ahri"]
         parsed = _parse(data, 11, (), {})
-        rule = derive_champion_rule(
-            "Ahri", parsed, data, get_champion_cast_order("Ahri")
-        )
+        rule = derive_champion_rule("Ahri", parsed, data, get_champion_cast_order("Ahri"))
         assert rule.derived
         assert rule.order
 
@@ -1208,17 +960,10 @@ class TestTheDerivedMemoHoldsTheFullKitRule:
         """The derived rule for one request spec, against a warm cache."""
         level, options = spec
         parsed = _parse(data, level, (), {}, champion_options=options)
-        return derive_champion_rule(
-            champion,
-            parsed,
-            data,
-            get_champion_cast_order(champion),
-        )
+        return derive_champion_rule(champion, parsed, data, get_champion_cast_order(champion))
 
     @pytest.mark.parametrize(("champion", "narrow", "wide"), _MEMO_CROSS_TALK)
-    def test_the_two_requests_really_do_differ_in_shape(
-        self, champion, narrow, wide, champion_by_name, cold_memo
-    ) -> None:
+    def test_the_two_requests_really_do_differ_in_shape(self, champion, narrow, wide, champion_by_name, cold_memo) -> None:
         """Guard the guard: a row whose two requests agree tests nothing."""
         data = champion_by_name[champion]
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
@@ -1228,9 +973,7 @@ class TestTheDerivedMemoHoldsTheFullKitRule:
         assert set(narrow_cold.order) < set(wide_cold.order)
 
     @pytest.mark.parametrize(("champion", "narrow", "wide"), _MEMO_CROSS_TALK)
-    def test_a_narrow_parse_does_not_poison_a_wider_one(
-        self, champion, narrow, wide, champion_by_name, cold_memo
-    ) -> None:
+    def test_a_narrow_parse_does_not_poison_a_wider_one(self, champion, narrow, wide, champion_by_name, cold_memo) -> None:
         data = champion_by_name[champion]
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         cold = self._rule(champion, data, wide)
@@ -1240,9 +983,7 @@ class TestTheDerivedMemoHoldsTheFullKitRule:
         assert list(warm.order) == list(cold.order)
 
     @pytest.mark.parametrize(("champion", "narrow", "wide"), _MEMO_CROSS_TALK)
-    def test_the_wider_parse_does_not_shrink_the_narrower_one(
-        self, champion, narrow, wide, champion_by_name, cold_memo
-    ) -> None:
+    def test_the_wider_parse_does_not_shrink_the_narrower_one(self, champion, narrow, wide, champion_by_name, cold_memo) -> None:
         """The other direction: a slot the fight does not hold stays out."""
         data = champion_by_name[champion]
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
@@ -1269,9 +1010,7 @@ class TestTheDeclarationProbeStaysOutOfTheMemo:
     every later request.
     """
 
-    def test_passing_the_module_s_own_declarations_changes_nothing(
-        self, champion_by_name, cold_memo
-    ) -> None:
+    def test_passing_the_module_s_own_declarations_changes_nothing(self, champion_by_name, cold_memo) -> None:
         from src.calculator.champions import get_champion_cast_dependencies
 
         data = champion_by_name["Syndra"]
@@ -1280,19 +1019,11 @@ class TestTheDeclarationProbeStaysOutOfTheMemo:
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         implicit = derive_champion_rule("Syndra", parsed, data, certified)
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
-        explicit = derive_champion_rule(
-            "Syndra",
-            parsed,
-            data,
-            certified,
-            declarations=get_champion_cast_dependencies("Syndra"),
-        )
+        explicit = derive_champion_rule("Syndra", parsed, data, certified, declarations=get_champion_cast_dependencies("Syndra"))
         assert list(explicit.order) == list(implicit.order)
         assert explicit.rationale == implicit.rationale
 
-    def test_a_probe_is_live_and_leaves_no_trace(
-        self, champion_by_name, cold_memo
-    ) -> None:
+    def test_a_probe_is_live_and_leaves_no_trace(self, champion_by_name, cold_memo) -> None:
         """A reduced probe answers differently and the memo stays clean."""
         from src.calculator.champions import get_champion_cast_dependencies
 
@@ -1301,14 +1032,7 @@ class TestTheDeclarationProbeStaysOutOfTheMemo:
         certified = get_champion_cast_order("Syndra")
         declared = get_champion_cast_dependencies("Syndra")
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
-        probe = derive_champion_rule(
-            "Syndra",
-            parsed,
-            data,
-            certified,
-            {"splinters": 0},
-            declarations=(),
-        )
+        probe = derive_champion_rule("Syndra", parsed, data, certified, {"splinters": 0}, declarations=())
         assert _DERIVED_RULE_CACHE == {}, "a probe was memoised"
         real = derive_champion_rule("Syndra", parsed, data, certified, {"splinters": 0})
         assert declared, "Syndra declares nothing — this probe proves nothing"
@@ -1324,9 +1048,7 @@ class TestTheRotationMemosInvalidateOnData:
     a number no rule computed against the data the response cites.
     """
 
-    def test_both_cache_keys_carry_the_counter(
-        self, champion_by_name, cold_memo
-    ) -> None:
+    def test_both_cache_keys_carry_the_counter(self, champion_by_name, cold_memo) -> None:
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         cold_memo(ability_dps_matrix, "_MATRIX_DPS_CACHE")
         data = champion_by_name["Ahri"]
@@ -1336,9 +1058,7 @@ class TestTheRotationMemosInvalidateOnData:
         assert any(key[-1] == version for key in _DERIVED_RULE_CACHE)
         assert any(key[-1] == version for key in _MATRIX_DPS_CACHE)
 
-    def test_a_refresh_is_not_served_a_pre_refresh_order(
-        self, champion_by_name, monkeypatch, cold_memo
-    ) -> None:
+    def test_a_refresh_is_not_served_a_pre_refresh_order(self, champion_by_name, monkeypatch, cold_memo) -> None:
         """Bump the counter and the stale rule cannot be handed back.
 
         The cached rule is poisoned with an order no derivation produces;
@@ -1348,22 +1068,16 @@ class TestTheRotationMemosInvalidateOnData:
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         data = champion_by_name["Ahri"]
         parsed = _parse(data, 11, (), {})
-        fresh = derive_champion_rule(
-            "Ahri", parsed, data, get_champion_cast_order("Ahri")
-        )
+        fresh = derive_champion_rule("Ahri", parsed, data, get_champion_cast_order("Ahri"))
         key = next(iter(_DERIVED_RULE_CACHE))
         stale = replace(_DERIVED_RULE_CACHE[key], order=("R", "W", "E", "Q"))
         _DERIVED_RULE_CACHE[key] = stale
 
-        served = derive_champion_rule(
-            "Ahri", parsed, data, get_champion_cast_order("Ahri")
-        )
+        served = derive_champion_rule("Ahri", parsed, data, get_champion_cast_order("Ahri"))
         assert list(served.order) == ["R", "W", "E", "Q"], "the memo is not live"
 
         monkeypatch.setattr(data_registry, "_DATA_VERSION", data_version() + 1)
-        after = derive_champion_rule(
-            "Ahri", parsed, data, get_champion_cast_order("Ahri")
-        )
+        after = derive_champion_rule("Ahri", parsed, data, get_champion_cast_order("Ahri"))
         assert list(after.order) == list(fresh.order)
 
 
@@ -1397,11 +1111,7 @@ def _recorded_routes():
     import json
     from pathlib import Path
 
-    receipt = json.loads(
-        (
-            Path(__file__).resolve().parents[1] / "docs" / "cast-dependency-audit.json"
-        ).read_text(encoding="utf-8")
-    )
+    receipt = json.loads((Path(__file__).resolve().parents[1] / "docs" / "cast-dependency-audit.json").read_text(encoding="utf-8"))
     return {
         (row["champion"], row["slot"], row["requires"]): set(row["load_bearing_routes"])
         for row in receipt["declared_dependency_activation"]
@@ -1423,16 +1133,7 @@ def _derived_order_route(name, dependency, declarations, champion_data, cold_mem
     def order(kept, parsed, options):
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         try:
-            return list(
-                derive_champion_rule(
-                    name,
-                    parsed,
-                    champion_data,
-                    certified,
-                    options,
-                    declarations=kept,
-                ).order
-            )
+            return list(derive_champion_rule(name, parsed, champion_data, certified, options, declarations=kept).order)
         except ResolvedCycleError:
             return None
 
@@ -1453,10 +1154,7 @@ def _custom_order_route(name, dependency, declarations, champion_data):
     left refusing the sphere-less order.
     """
     from scripts.cast_dependency_audit import option_states
-    from src.calculator.cast_dependency import (
-        CustomOrderViolatesDependencyError,
-        check_order_satisfies_dependencies,
-    )
+    from src.calculator.cast_dependency import CustomOrderViolatesDependencyError, check_order_satisfies_dependencies
 
     def refused(order, kept, live):
         try:
@@ -1471,13 +1169,9 @@ def _custom_order_route(name, dependency, declarations, champion_data):
         if not {dependency.slot, dependency.requires} <= live:
             continue
         inverted = [dependency.slot, dependency.requires] + [
-            slot
-            for slot in ("Q", "Q2", "W", "E", "R")
-            if slot in live and slot not in (dependency.slot, dependency.requires)
+            slot for slot in ("Q", "Q2", "W", "E", "R") if slot in live and slot not in (dependency.slot, dependency.requires)
         ]
-        if refused(inverted, declarations, live) and not refused(
-            inverted, _without(dependency, declarations), live
-        ):
+        if refused(inverted, declarations, live) and not refused(inverted, _without(dependency, declarations), live):
             return True
     return False
 
@@ -1506,21 +1200,13 @@ class TestEveryDeclarationIsLoadBearing:
         """A fourth declarer must arrive with its own route, not silently."""
         from src.calculator.champions import get_champion_cast_dependencies
 
-        declared = {
-            (name, dep.slot, dep.requires)
-            for name in _DECLARING_CHAMPIONS
-            for dep in get_champion_cast_dependencies(name)
-        }
+        declared = {(name, dep.slot, dep.requires) for name in _DECLARING_CHAMPIONS for dep in get_champion_cast_dependencies(name)}
         assert declared == set(_recorded_routes())
 
     def test_no_other_cached_champion_declares(self, champion_by_name) -> None:
         from src.calculator.champions import get_champion_cast_dependencies
 
-        extra = sorted(
-            name
-            for name in champion_by_name
-            if name not in _DECLARING_CHAMPIONS and get_champion_cast_dependencies(name)
-        )
+        extra = sorted(name for name in champion_by_name if name not in _DECLARING_CHAMPIONS and get_champion_cast_dependencies(name))
         assert extra == []
 
     def test_the_receipt_records_a_route_for_every_declaration(self) -> None:
@@ -1534,9 +1220,7 @@ class TestEveryDeclarationIsLoadBearing:
             assert routes <= set(DECLARATION_ROUTES), f"{key} names an unknown route"
 
     @pytest.mark.parametrize("champion", _DECLARING_CHAMPIONS)
-    def test_every_declaration_takes_the_route_the_receipt_records(
-        self, champion, champion_by_name, cold_memo
-    ) -> None:
+    def test_every_declaration_takes_the_route_the_receipt_records(self, champion, champion_by_name, cold_memo) -> None:
         from src.calculator.champions import get_champion_cast_dependencies
 
         data = champion_by_name[champion]
@@ -1545,18 +1229,13 @@ class TestEveryDeclarationIsLoadBearing:
         for dependency in declarations:
             key = (champion, dependency.slot, dependency.requires)
             routes = set()
-            if _derived_order_route(
-                champion, dependency, declarations, data, cold_memo
-            ):
+            if _derived_order_route(champion, dependency, declarations, data, cold_memo):
                 routes.add("derived_order")
             if _custom_order_route(champion, dependency, declarations, data):
                 routes.add("custom_order_refusal")
             parsed = _parse(data, 11, (), {})
             _, receipt = _resolved(data, parsed)
-            if any(
-                f"{dependency.slot} requires {dependency.requires}" in row
-                for row in receipt.confirmed_by_inference
-            ):
+            if any(f"{dependency.slot} requires {dependency.requires}" in row for row in receipt.confirmed_by_inference):
                 routes.add("confirmed_by_inference")
             assert routes, (
                 f"{key} is load-bearing on nothing: deleting it changes no "
@@ -1564,6 +1243,5 @@ class TestEveryDeclarationIsLoadBearing:
                 "inference confirms it"
             )
             assert routes == recorded[key], (
-                f"{key} measures {sorted(routes)} here but the committed "
-                f"receipt records {sorted(recorded[key])}"
+                f"{key} measures {sorted(routes)} here but the committed " f"receipt records {sorted(recorded[key])}"
             )

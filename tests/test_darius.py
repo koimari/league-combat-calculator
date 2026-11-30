@@ -69,12 +69,7 @@ def _stats(bonus_ad: float = BONUS_AD) -> dict[str, float]:
 def _abilities(darius_data, **options) -> dict:
     """Parse Darius at the reference build, with optional champion options."""
     return parse_champion_abilities(
-        darius_data,
-        LEVEL,
-        0.0,
-        champion_stats=_stats(),
-        target_stats={"target_max_health": 2500.0},
-        champion_options=options or None,
+        darius_data, LEVEL, 0.0, champion_stats=_stats(), target_stats={"target_max_health": 2500.0}, champion_options=options or None
     )
 
 
@@ -112,9 +107,7 @@ class TestParsedValues:
         base, per_stack = r["parts"]
         assert base.amount == pytest.approx(450.0)
         assert per_stack.amount == pytest.approx(90.0)
-        assert base.amount + per_stack.amount * P_BLEED_MAX_STACKS == pytest.approx(
-            900.0
-        )
+        assert base.amount + per_stack.amount * P_BLEED_MAX_STACKS == pytest.approx(900.0)
 
     def test_e_grants_armor_penetration_and_no_damage(self, darius_data) -> None:
         e = _abilities(darius_data)["E"]
@@ -157,9 +150,7 @@ class TestJsonCrossChecks:
         buff = _abilities(darius_data)["passive"]["stack_triggered_buff"]
         assert buff["bonus_attack_damage"] == pytest.approx(280.0)
 
-    def test_r_maximum_attribute_reconciles_with_base_plus_five(
-        self, darius_data
-    ) -> None:
+    def test_r_maximum_attribute_reconciles_with_base_plus_five(self, darius_data) -> None:
         ability = darius_data["abilities"]["R"][0]
         stats = _stats()
         base = extract_named(ability, "True Damage", 3, stats)
@@ -174,18 +165,10 @@ class TestJsonCrossChecks:
         q_ability = darius_data["abilities"]["Q"][0]
         w_ability = darius_data["abilities"]["W"][0]
         r_ability = darius_data["abilities"]["R"][0]
-        assert abilities["Q"]["parts"][0].bonus_ad_ratio == pytest.approx(
-            extract_value(q_ability, "Physical Damage (Blade)", 5, 1) / 100.0
-        )
-        assert abilities["W"]["parts"][0].bonus_ad_ratio == pytest.approx(
-            extract_value(w_ability, "Bonus Physical Damage", 5) / 100.0
-        )
-        assert abilities["R"]["parts"][0].bonus_ad_ratio == pytest.approx(
-            extract_value(r_ability, "True Damage", 3, 1) / 100.0
-        )
-        assert abilities["R"]["parts"][1].bonus_ad_ratio == pytest.approx(
-            extract_value(r_ability, "Bonus Damage Per Stack", 3, 1) / 100.0
-        )
+        assert abilities["Q"]["parts"][0].bonus_ad_ratio == pytest.approx(extract_value(q_ability, "Physical Damage (Blade)", 5, 1) / 100.0)
+        assert abilities["W"]["parts"][0].bonus_ad_ratio == pytest.approx(extract_value(w_ability, "Bonus Physical Damage", 5) / 100.0)
+        assert abilities["R"]["parts"][0].bonus_ad_ratio == pytest.approx(extract_value(r_ability, "True Damage", 3, 1) / 100.0)
+        assert abilities["R"]["parts"][1].bonus_ad_ratio == pytest.approx(extract_value(r_ability, "Bonus Damage Per Stack", 3, 1) / 100.0)
 
 
 class TestSlotFlags:
@@ -306,19 +289,14 @@ class TestStackedOpenerGrantsNoxianMight:
         assert breakdown["Q"]["total_damage"] == pytest.approx(929.255)
 
     def test_unstacked_opener_gets_no_steroid(self, darius_data) -> None:
-        breakdown = self._one_rotation(darius_data, starting_hemorrhage_stacks=0)[
-            "breakdown"
-        ]
+        breakdown = self._one_rotation(darius_data, starting_hemorrhage_stacks=0)["breakdown"]
         assert breakdown["Q"]["total_damage"] == pytest.approx(537.255)
         assert breakdown["R"]["total_damage"] < 1320.0
 
     def test_stacked_opener_strictly_beats_the_unstacked_one(self, darius_data) -> None:
         """Monotonicity: more starting stacks never means less damage."""
         totals = [
-            self._one_rotation(darius_data, starting_hemorrhage_stacks=stacks)[
-                "total_damage"
-            ]
-            for stacks in range(P_BLEED_MAX_STACKS + 1)
+            self._one_rotation(darius_data, starting_hemorrhage_stacks=stacks)["total_damage"] for stacks in range(P_BLEED_MAX_STACKS + 1)
         ]
         assert totals == sorted(totals)
         assert totals[-1] > totals[0]
@@ -350,14 +328,7 @@ def _fight(darius_data, **overrides) -> dict:
     return run_fight(copy.deepcopy(darius_data), LEVEL, [], FightParams(**params))
 
 
-def _engine_fight(
-    darius_data,
-    *,
-    suppress_might: bool,
-    duration: float,
-    attack_speed: float = 1.0,
-    starting_stacks: int = 0,
-) -> dict:
+def _engine_fight(darius_data, *, suppress_might: bool, duration: float, attack_speed: float = 1.0, starting_stacks: int = 0) -> dict:
     """Fight the parsed kit directly, optionally without Noxian Might.
 
     The suppression path is the engine's own control: dropping the
@@ -400,12 +371,7 @@ class TestFightIntegration:
     autos-only (where nothing but the E passive may fire)."""
 
     def test_one_rotation_casts_everything_once(self, darius_data) -> None:
-        result = _fight(
-            darius_data,
-            one_rotation=True,
-            auto_attack_uptime=0.0,
-            fight_duration_seconds=5.0,
-        )
+        result = _fight(darius_data, one_rotation=True, auto_attack_uptime=0.0, fight_duration_seconds=5.0)
         breakdown = result["breakdown"]
         for key in ("Q", "W", "E", "R"):
             assert breakdown[key]["casts"] == 1
@@ -451,10 +417,7 @@ class TestFightIntegration:
         assert result["champion_stats"]["armor_penetration_percent"] == 40.0
         assert result["effective_armor"] == pytest.approx(60.0)
         # Autos alone still apply Hemorrhage, so the bleed runs.
-        assert (
-            breakdown["stacking_dot_passive"]["count"]
-            == breakdown["auto_attacks"]["count"]
-        )
+        assert breakdown["stacking_dot_passive"]["count"] == breakdown["auto_attacks"]["count"]
 
     def test_e_armor_pen_reaches_physical_damage_but_not_r(self, darius_data) -> None:
         """40% armor pen takes 100 armor to 60 for Q/W/autos; R is true
@@ -474,13 +437,9 @@ class TestFightIntegration:
         assert result["effective_armor"] == pytest.approx(60.0)
         attack_damage = result["champion_stats"]["attack_damage"]
         q_raw = 170.0 + 1.4 * attack_damage
-        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            q_raw * 100.0 / 160.0
-        )
+        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(q_raw * 100.0 / 160.0)
         # R at the derived 2 stacks, undiminished by armor or its pen.
-        assert result["breakdown"]["R"]["total_damage"] == pytest.approx(
-            375.0 + 2 * 75.0
-        )
+        assert result["breakdown"]["R"]["total_damage"] == pytest.approx(375.0 + 2 * 75.0)
 
 
 class TestNoxianMightPricing:
@@ -502,9 +461,7 @@ class TestNoxianMightPricing:
         """Every stack's rate rises: (32 + 0.30 x 380) x 5 = 730 over 5s."""
         abilities = _abilities(darius_data)
         dot = abilities["passive"]["stacking_dot"]
-        buffed_single = dot["single_stack_raw"] + dot[
-            "single_stack_bonus_ad_ratio"
-        ] * self._might(abilities)
+        buffed_single = dot["single_stack_raw"] + dot["single_stack_bonus_ad_ratio"] * self._might(abilities)
         assert buffed_single == pytest.approx(146.0)
         assert buffed_single * P_BLEED_MAX_STACKS == pytest.approx(730.0)
 
@@ -539,9 +496,7 @@ class TestNoxianMightPricing:
         assert result["breakdown"]["R"]["total_damage"] == pytest.approx(1320.0)
         # Q's first cast lands before the window, the next two inside it.
         assert result["breakdown"]["Q"]["casts"] == 3
-        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            537.255 + 2 * 929.255
-        )
+        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(537.255 + 2 * 929.255)
 
 
 class TestNoxianMight:
@@ -570,10 +525,7 @@ class TestNoxianMight:
         with_might = _engine_fight(darius_data, suppress_might=False, duration=10.0)
         without = _engine_fight(darius_data, suppress_might=True, duration=10.0)
         for key in ("auto_attacks", "stacking_dot_passive"):
-            assert (
-                with_might["breakdown"][key]["total_damage"]
-                > without["breakdown"][key]["total_damage"]
-            )
+            assert with_might["breakdown"][key]["total_damage"] > without["breakdown"][key]["total_damage"]
 
 
 class TestDerivedStackMonotonicity:
@@ -598,9 +550,7 @@ class TestDerivedStackMonotonicity:
         long enough to fit the autos before it, then holds — it must
         never fall back."""
         counts = [
-            self._r_stacks(
-                _engine_fight(darius_data, suppress_might=True, duration=duration)
-            )
+            self._r_stacks(_engine_fight(darius_data, suppress_might=True, duration=duration))
             for duration in (1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 15.0)
         ]
         # A 1s fight ends before R's 1.4s cast slot: no cast, no count.
@@ -614,14 +564,7 @@ class TestDerivedStackMonotonicity:
         up to the 5-stack cap — the derivation really reads the
         timeline rather than reporting a constant."""
         counts = [
-            self._r_stacks(
-                _engine_fight(
-                    darius_data,
-                    suppress_might=True,
-                    duration=10.0,
-                    attack_speed=attack_speed,
-                )
-            )
+            self._r_stacks(_engine_fight(darius_data, suppress_might=True, duration=10.0, attack_speed=attack_speed))
             for attack_speed in (0.2, 0.5, 1.0, 2.0, 4.0, 8.0)
         ]
         assert counts == sorted(counts)
@@ -630,9 +573,7 @@ class TestDerivedStackMonotonicity:
 
     def test_total_damage_is_non_decreasing_in_fight_length(self, darius_data) -> None:
         totals = [
-            _engine_fight(darius_data, suppress_might=False, duration=duration)[
-                "total_damage"
-            ]
+            _engine_fight(darius_data, suppress_might=False, duration=duration)["total_damage"]
             for duration in (1.0, 2.0, 3.0, 4.0, 6.0, 8.0, 10.0, 15.0)
         ]
         assert totals == sorted(totals)
@@ -646,13 +587,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Darius")
-        assert darius.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "P": "none",
-            "E": "per_part",
-            "R": "none",
-        }
+        assert darius.MODULE_CC == {"Q": "none", "W": "slow", "P": "none", "E": "per_part", "R": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert "slow the target by 90% for 1 second" in cc_review.slot_text(data, "W")
 

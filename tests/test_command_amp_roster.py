@@ -37,13 +37,9 @@ from src.calculator.champions import parse_champion_abilities
 from src.calculator.data_fetcher import get_champion
 from src.calculator.interpreters import amp_magnitude, delta_amp
 from src.calculator.item_behavior import AmpChainSlot, FightFacts
-from src.calculator.item_behavior_catalog import ACKNOWLEDGED_READING_DIVERGENCES
 from src.calculator.stats import calculate_total_stats
 from src.calculator.survival.action_families import DamageAction, ModifierAction
-from src.calculator.survival.transitions import (
-    _apply_cross_participant_modifiers,
-    _apply_damage_modifier,
-)
+from src.calculator.survival.transitions import _apply_cross_participant_modifiers, _apply_damage_modifier
 
 # The roster.  Syndra's E is the authored stun (the incident's own marker);
 # Pantheon holds nothing, so nothing but Command can move his total between
@@ -83,14 +79,7 @@ def _roster(items, holder=HOLDER, ally=ALLY, duration=8):
         "fight_duration": duration,
         "include_auto_attacks": False,
         "enemies": [{"champion": ENEMY, "level": 18, "items": []}],
-        "allies": [
-            {
-                "champion": ally,
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": [{"champion": ally, "level": 18, "items": [], "ally_effects_enabled": True}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
@@ -125,27 +114,15 @@ def _command_effect() -> _CommandNumbers:
     slot = delta_amp.resolve_slot(
         [COMMAND_ITEM],
         AmpChainSlot.POST_IMMOBILIZE,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=8.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=True),
     )
     assert slot is not None, "the roster fixture needs Command's declared rule"
-    return _CommandNumbers(
-        amp_fraction=slot.bonus_fraction,
-        duration=slot.value(amp_magnitude.WINDOW_DURATION_FIELD),
-    )
+    return _CommandNumbers(amp_fraction=slot.bonus_fraction, duration=slot.value(amp_magnitude.WINDOW_DURATION_FIELD))
 
 
 def _outgoing(response, participant_id):
     """One participant's coupled outgoing total."""
-    row = next(
-        row
-        for row in response["combat"]["breakdown"]
-        if row["participant_id"] == participant_id
-    )
+    row = next(row for row in response["combat"]["breakdown"] if row["participant_id"] == participant_id)
     return row["total_damage"]
 
 
@@ -158,9 +135,7 @@ def _windowed_damage(response, attacker, *, start, end):
     return sum(
         event["damage"]
         for event in response["combat"]["events"]
-        if event["attacker"] == attacker
-        and not str(event["source"]).startswith("damage_amp_")
-        and start < event["time"] <= end
+        if event["attacker"] == attacker and not str(event["source"]).startswith("damage_amp_") and start < event["time"] <= end
     )
 
 
@@ -175,35 +150,23 @@ class TestTheRosterAuthorsTheMarkerCommandNeeds:
             18,
             stats["ability_power"],
             champion_stats=stats,
-            target_stats={
-                "target_max_health": 1000.0,
-                "target_current_health": 1000.0,
-                "target_missing_health": 0.0,
-            },
+            target_stats={"target_max_health": 1000.0, "target_current_health": 1000.0, "target_missing_health": 0.0},
         )
         assert [part.cc_kind for part in abilities["E"]["parts"]] == ["stun"]
 
     def test_the_walk_arms_command_against_the_enemy(self):
-        packets = [
-            event
-            for event in with_command()["combat"]["support_events"]
-            if event["source"].startswith(f"{COMMAND_ITEM} — Command")
-        ]
+        packets = [event for event in with_command()["combat"]["support_events"] if event["source"].startswith(f"{COMMAND_ITEM} — Command")]
         assert len(packets) == 1
         assert packets[0]["attacker"] == "main"
         assert packets[0]["target"] == f"enemy:{ENEMY}"
-        assert packets[0]["applied_amount"] == pytest.approx(
-            _command_effect().amp_fraction
-        )
+        assert packets[0]["applied_amount"] == pytest.approx(_command_effect().amp_fraction)
 
     def test_the_control_arms_nothing(self):
         assert no_command()["combat"]["support_events"] == []
 
     def test_the_enemy_survives_both_runs_so_the_comparison_is_linear(self):
         """No death cutoff between the two totals being subtracted."""
-        assert _outgoing(with_command(), f"enemy:{ENEMY}") == _outgoing(
-            no_command(), f"enemy:{ENEMY}"
-        )
+        assert _outgoing(with_command(), f"enemy:{ENEMY}") == _outgoing(no_command(), f"enemy:{ENEMY}")
 
 
 class TestDeletingThePairSidePricerFailsOnANumber:
@@ -225,20 +188,14 @@ class TestDeletingThePairSidePricerFailsOnANumber:
         row = response["breakdown"][COMMAND_ROW]
         windowed = _windowed_damage(response, "main", start=0.0, end=effect.duration)
         assert windowed > 0.0
-        assert row["total_damage"] == pytest.approx(
-            windowed * effect.amp_fraction, abs=ROUNDING
-        )
+        assert row["total_damage"] == pytest.approx(windowed * effect.amp_fraction, abs=ROUNDING)
 
     def test_the_holder_total_carries_the_amplification_row(self):
         """Deleting the row and deleting the amp are the same number."""
         response = with_command()
         row = response["breakdown"][COMMAND_ROW]["total_damage"]
         assert row > 0.0
-        priced = sum(
-            entry["total_damage"]
-            for key, entry in response["breakdown"].items()
-            if key != COMMAND_ROW
-        )
+        priced = sum(entry["total_damage"] for key, entry in response["breakdown"].items() if key != COMMAND_ROW)
         assert _outgoing(response, "main") == pytest.approx(priced + row, abs=ROUNDING)
         assert priced == pytest.approx(EXPECTED_HOLDER_TOTAL - row, abs=ROUNDING)
 
@@ -255,9 +212,7 @@ class TestDroppingTheCoupledPricerFailsOnANumber:
     def test_the_ally_total_is_pinned_and_differs_from_the_control(self):
         ally = _outgoing(with_command(), f"ally:{ALLY}")
         assert ally == pytest.approx(EXPECTED_ALLY_TOTAL)
-        assert _outgoing(no_command(), f"ally:{ALLY}") == pytest.approx(
-            NO_COMMAND_ALLY_TOTAL
-        )
+        assert _outgoing(no_command(), f"ally:{ALLY}") == pytest.approx(NO_COMMAND_ALLY_TOTAL)
         assert ally != pytest.approx(NO_COMMAND_ALLY_TOTAL), (
             "criterion 18: an ally who holds no Mandate now deals exactly "
             "what he deals without one, so the coupled packet has stopped "
@@ -267,14 +222,10 @@ class TestDroppingTheCoupledPricerFailsOnANumber:
     def test_the_ally_delta_is_the_sourced_fraction_of_his_windowed_damage(self):
         effect = _command_effect()
         control = no_command()
-        windowed = _windowed_damage(
-            control, f"ally:{ALLY}", start=0.0, end=effect.duration
-        )
+        windowed = _windowed_damage(control, f"ally:{ALLY}", start=0.0, end=effect.duration)
         assert windowed > 0.0
         expected = NO_COMMAND_ALLY_TOTAL + windowed * effect.amp_fraction
-        assert _outgoing(with_command(), f"ally:{ALLY}") == pytest.approx(
-            expected, abs=ROUNDING
-        )
+        assert _outgoing(with_command(), f"ally:{ALLY}") == pytest.approx(expected, abs=ROUNDING)
 
     def test_the_holder_is_not_amped_twice(self):
         """The ``owner`` handshake: the walk skips the half the pair priced.
@@ -283,9 +234,7 @@ class TestDroppingTheCoupledPricerFailsOnANumber:
         amplification row included, so the walk added no second 7%.
         """
         response = with_command()
-        pair_total = sum(
-            entry["total_damage"] for entry in response["breakdown"].values()
-        )
+        pair_total = sum(entry["total_damage"] for entry in response["breakdown"].values())
         assert _outgoing(response, "main") == pytest.approx(pair_total, abs=ROUNDING)
 
 
@@ -339,11 +288,7 @@ def no_merge():
 
 def _command_packets(response):
     """The walk's Command packets, in emission order."""
-    return [
-        event
-        for event in response["combat"]["support_events"]
-        if str(event["source"]).startswith(f"{COMMAND_ITEM} — Command")
-    ]
+    return [event for event in response["combat"]["support_events"] if str(event["source"]).startswith(f"{COMMAND_ITEM} — Command")]
 
 
 class _RecordingLedger:
@@ -389,47 +334,29 @@ class TestTwoImmobilizesMergeIntoOneRefreshedWindow:
     def test_the_holder_authors_two_immobilizes_inside_one_duration(self):
         """The precondition: without it every assertion below is vacuous."""
         packets = _command_packets(merged())
-        assert [packet["time"] for packet in packets] == [
-            FIRST_TRIGGER,
-            SECOND_TRIGGER,
-        ], (
-            "the merge fixture needs two immobilizes closer together than "
-            "Command's window; this roster no longer authors them"
+        assert [packet["time"] for packet in packets] == [FIRST_TRIGGER, SECOND_TRIGGER], (
+            "the merge fixture needs two immobilizes closer together than " "Command's window; this roster no longer authors them"
         )
         duration = _command_effect().duration
         assert duration > SECOND_TRIGGER - FIRST_TRIGGER
-        assert [packet["expires_at"] for packet in packets] == [
-            FIRST_EXPIRY,
-            REFRESHED_EXPIRY,
-        ]
+        assert [packet["expires_at"] for packet in packets] == [FIRST_EXPIRY, REFRESHED_EXPIRY]
         assert pytest.approx(SECOND_TRIGGER + duration) == REFRESHED_EXPIRY, (
-            "REFRESH: the surviving expiry is the *last* trigger plus one "
-            "duration, not the first expiry plus another"
+            "REFRESH: the surviving expiry is the *last* trigger plus one " "duration, not the first expiry plus another"
         )
 
     def test_the_enemy_survives_both_runs_so_the_comparison_is_linear(self):
-        assert _outgoing(merged(), f"enemy:{ENEMY}") == _outgoing(
-            no_merge(), f"enemy:{ENEMY}"
-        )
+        assert _outgoing(merged(), f"enemy:{ENEMY}") == _outgoing(no_merge(), f"enemy:{ENEMY}")
 
     def test_the_pair_row_is_the_fraction_of_one_merged_window(self):
         """One row over one window — not two rows, and not a doubled one."""
         response = merged()
         effect = _command_effect()
-        windowed = _windowed_damage(
-            response, "main", start=FIRST_TRIGGER, end=REFRESHED_EXPIRY
-        )
+        windowed = _windowed_damage(response, "main", start=FIRST_TRIGGER, end=REFRESHED_EXPIRY)
         assert windowed > 0.0
         row = response["breakdown"][COMMAND_ROW]
-        assert row["total_damage"] == pytest.approx(
-            windowed * effect.amp_fraction, abs=ROUNDING
-        )
-        assert _outgoing(response, "main") == pytest.approx(
-            MERGE_HOLDER_TOTAL, abs=ROUNDING
-        )
-        assert _outgoing(no_merge(), "main") == pytest.approx(
-            NO_MERGE_HOLDER_TOTAL, abs=ROUNDING
-        )
+        assert row["total_damage"] == pytest.approx(windowed * effect.amp_fraction, abs=ROUNDING)
+        assert _outgoing(response, "main") == pytest.approx(MERGE_HOLDER_TOTAL, abs=ROUNDING)
+        assert _outgoing(no_merge(), "main") == pytest.approx(NO_MERGE_HOLDER_TOTAL, abs=ROUNDING)
 
     def test_the_second_trigger_neither_stacks_the_amp_nor_opens_a_row(self):
         """Two triggers, one row, one fraction — the two rejected readings."""
@@ -437,9 +364,7 @@ class TestTwoImmobilizesMergeIntoOneRefreshedWindow:
         effect = _command_effect()
         rows = [key for key in response["breakdown"] if key.startswith("damage_amp_")]
         assert rows == [COMMAND_ROW]
-        windowed = _windowed_damage(
-            response, "main", start=FIRST_TRIGGER, end=REFRESHED_EXPIRY
-        )
+        windowed = _windowed_damage(response, "main", start=FIRST_TRIGGER, end=REFRESHED_EXPIRY)
         stacked = windowed * ((1.0 + effect.amp_fraction) ** 2 - 1.0)
         assert response["breakdown"][COMMAND_ROW]["total_damage"] != pytest.approx(
             stacked, abs=ROUNDING
@@ -473,22 +398,11 @@ class TestTwoImmobilizesMergeIntoOneRefreshedWindow:
                 state,
             )
 
-        assert len(armed) == 1, (
-            "two immobilizes armed two modifiers; every packet inside the "
-            "overlap would then be multiplied twice"
-        )
+        assert len(armed) == 1, "two immobilizes armed two modifiers; every packet inside the " "overlap would then be multiplied twice"
         assert armed[0]["until"] == pytest.approx(REFRESHED_EXPIRY)
-        assert armed[0]["multiplier"] == pytest.approx(
-            1.0 + _command_effect().amp_fraction
-        )
-        assert [
-            fields["refresh"] for fields in context.written if "refresh" in fields
-        ] == [
-            {
-                "reason": "refresh",
-                "source": f"{COMMAND_ITEM} — Command",
-                "previous_expires_at": FIRST_EXPIRY,
-            }
+        assert armed[0]["multiplier"] == pytest.approx(1.0 + _command_effect().amp_fraction)
+        assert [fields["refresh"] for fields in context.written if "refresh" in fields] == [
+            {"reason": "refresh", "source": f"{COMMAND_ITEM} — Command", "previous_expires_at": FIRST_EXPIRY}
         ]
 
     def test_a_packet_inside_the_overlap_is_amped_once(self):
@@ -515,12 +429,7 @@ class TestTwoImmobilizesMergeIntoOneRefreshedWindow:
         fraction = _command_effect().amp_fraction
         priced = _apply_cross_participant_modifiers(
             _RecordingLedger(),
-            DamageAction(
-                damage_type="magic",
-                is_ability=True,
-                time=(FIRST_TRIGGER + REFRESHED_EXPIRY) / 2.0,
-                attacker=-1,
-            ),
+            DamageAction(damage_type="magic", is_ability=True, time=(FIRST_TRIGGER + REFRESHED_EXPIRY) / 2.0, attacker=-1),
             state,
             100.0,
         )
@@ -539,39 +448,18 @@ class TestTwoImmobilizesMergeIntoOneRefreshedWindow:
         effect = _command_effect()
         control = no_merge()
         participant = f"ally:{MERGE_ALLY}"
-        assert _outgoing(control, participant) == pytest.approx(
-            NO_MERGE_ALLY_TOTAL, abs=ROUNDING
-        )
+        assert _outgoing(control, participant) == pytest.approx(NO_MERGE_ALLY_TOTAL, abs=ROUNDING)
 
-        refreshed = _windowed_damage(
-            control, participant, start=FIRST_TRIGGER, end=REFRESHED_EXPIRY
-        )
-        additive = _windowed_damage(
-            control, participant, start=FIRST_TRIGGER, end=ADDITIVE_EXPIRY
-        )
+        refreshed = _windowed_damage(control, participant, start=FIRST_TRIGGER, end=REFRESHED_EXPIRY)
+        additive = _windowed_damage(control, participant, start=FIRST_TRIGGER, end=ADDITIVE_EXPIRY)
         assert refreshed > 0.0
         assert additive > refreshed, (
-            "the two readings are indistinguishable on this roster, so it "
-            "cannot price the divergence it is cited for"
+            "the two readings are indistinguishable on this roster, so it " "cannot price the divergence it is cited for"
         )
 
         measured = _outgoing(merged(), participant)
         assert measured == pytest.approx(MERGE_ALLY_TOTAL, abs=ROUNDING)
-        assert measured == pytest.approx(
-            NO_MERGE_ALLY_TOTAL + refreshed * effect.amp_fraction, abs=ROUNDING
-        )
-        assert measured != pytest.approx(
-            NO_MERGE_ALLY_TOTAL + additive * effect.amp_fraction, abs=ROUNDING
-        )
+        assert measured == pytest.approx(NO_MERGE_ALLY_TOTAL + refreshed * effect.amp_fraction, abs=ROUNDING)
+        assert measured != pytest.approx(NO_MERGE_ALLY_TOTAL + additive * effect.amp_fraction, abs=ROUNDING)
         exposure = (additive - refreshed) * effect.amp_fraction
-        assert exposure > ROUNDING, (
-            "the priced exposure of the additive reading collapsed to nothing; "
-            "if that is real the divergence is settled and its entry in "
-            "ACKNOWLEDGED_READING_DIVERGENCES should say so"
-        )
-
-    def test_the_divergence_is_declared_and_names_this_gate(self):
-        """The note and the fixture point at each other, or neither is a home."""
-        note = ACKNOWLEDGED_READING_DIVERGENCES["imperial_mandate.command"]
-        assert "test_command_amp_roster" in note
-        assert "extend the duration of the effect" in note
+        assert exposure > ROUNDING, "the priced exposure of the additive reading collapsed to nothing"

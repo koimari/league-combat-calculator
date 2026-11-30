@@ -35,17 +35,9 @@ from src import app as app_module
 from src.calculator.champions import lucian, slot_extract
 from src.calculator.champions.module_helpers import at_level
 
-_DATA = json.loads(
-    Path(__file__)
-    .resolve()
-    .parents[1]
-    .joinpath("data", "champions.json")
-    .read_text(encoding="utf-8")
-)
+_DATA = json.loads(Path(__file__).resolve().parents[1].joinpath("data", "champions.json").read_text(encoding="utf-8"))
 _CACHE_KEY_BY_DISPLAY = {
-    str(value.get("name", "")): key
-    for key, value in _DATA.items()
-    if isinstance(value, dict) and str(value.get("name", "")).strip()
+    str(value.get("name", "")): key for key, value in _DATA.items() if isinstance(value, dict) and str(value.get("name", "")).strip()
 }
 
 _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
@@ -98,56 +90,29 @@ def _fight(
 
 
 def _main_events(data: dict, source: str) -> list[dict]:
-    return [
-        event
-        for event in data["combat"]["events"]
-        if event.get("attacker") == "main" and event.get("source") == source
-    ]
+    return [event for event in data["combat"]["events"] if event.get("attacker") == "main" and event.get("source") == source]
 
 
 def _main_heals(data: dict, source: str) -> list[dict]:
-    return [
-        heal
-        for heal in data["combat"]["healing_events"]
-        if heal.get("attacker") == "main" and heal.get("source") == source
-    ]
+    return [heal for heal in data["combat"]["healing_events"] if heal.get("attacker") == "main" and heal.get("source") == source]
 
 
 def _stats(data: dict) -> dict:
     """The main fight's own stats (participant ledger, enemy fight)."""
-    main = next(
-        participant
-        for participant in data["combat"]["participants"]
-        if participant["participant_id"] == "main"
-    )
+    main = next(participant for participant in data["combat"]["participants"] if participant["participant_id"] == "main")
     return main["stats"]
 
 
-def _resolve(
-    champion: str,
-    slot: str,
-    attribute: str,
-    rank: int,
-    stats: dict,
-    target_max_health: float,
-) -> float:
+def _resolve(champion: str, slot: str, attribute: str, rank: int, stats: dict, target_max_health: float) -> float:
     """Resolve one leveling row against the fight's own stat context."""
     ability = _DATA[_CACHE_KEY_BY_DISPLAY[champion]]["abilities"][slot][0]
-    return slot_extract.extract_named(
-        ability,
-        attribute,
-        rank,
-        stats,
-        {"target_max_health": target_max_health},
-    )
+    return slot_extract.extract_named(ability, attribute, rank, stats, {"target_max_health": target_max_health})
 
 
 def _assert_prices_full_total(data, source, expected, event_count, tolerance):
     events = _main_events(data, source)
     assert len(events) == event_count
-    assert sum(float(event["raw_damage"]) for event in events) == pytest.approx(
-        expected, abs=tolerance
-    )
+    assert sum(float(event["raw_damage"]) for event in events) == pytest.approx(expected, abs=tolerance)
 
 
 # ---------------------------------------------------------------------------
@@ -165,9 +130,7 @@ class TestLucian:
         expected = per_shot * 22
         assert data["breakdown"]["R"]["total_damage"] == pytest.approx(expected)
         events_data = _fight("Lucian")
-        _assert_prices_full_total(
-            events_data, "R", expected, event_count=22, tolerance=0.6
-        )
+        _assert_prices_full_total(events_data, "R", expected, event_count=22, tolerance=0.6)
 
     def test_p_lightslinger_second_shot_per_auto(self):
         """Double-shot: 60% AD at level 18, one per basic attack."""
@@ -206,23 +169,13 @@ class TestMissFortune:
         """Per-wave x18 == the full channel at rank 3 (1756.8)."""
         data = _fight("Miss Fortune", enemies=False)
         stats = data["champion_stats"]
-        per_wave = _resolve(
-            "Miss Fortune", "R", "Physical Damage per Wave", 3, stats, 2000.0
-        )
-        waves = int(
-            slot_extract.extract_value(
-                _DATA[_CACHE_KEY_BY_DISPLAY["Miss Fortune"]]["abilities"]["R"][0],
-                "Total Waves",
-                3,
-            )
-        )
+        per_wave = _resolve("Miss Fortune", "R", "Physical Damage per Wave", 3, stats, 2000.0)
+        waves = int(slot_extract.extract_value(_DATA[_CACHE_KEY_BY_DISPLAY["Miss Fortune"]]["abilities"]["R"][0], "Total Waves", 3))
         assert waves == 18
         expected = per_wave * waves
         assert data["breakdown"]["R"]["total_damage"] == pytest.approx(expected)
         events_data = _fight("Miss Fortune")
-        _assert_prices_full_total(
-            events_data, "R", expected, event_count=18, tolerance=0.6
-        )
+        _assert_prices_full_total(events_data, "R", expected, event_count=18, tolerance=0.6)
 
 
 # ---------------------------------------------------------------------------
@@ -239,9 +192,7 @@ class TestMorgana:
         assert expected == pytest.approx(700.0)
         assert data["breakdown"]["W"]["total_damage"] == pytest.approx(expected)
         events_data = _fight("Morgana")
-        _assert_prices_full_total(
-            events_data, "W", expected, event_count=10, tolerance=0.6
-        )
+        _assert_prices_full_total(events_data, "W", expected, event_count=10, tolerance=0.6)
 
     def test_r_prices_initial_plus_tether_break_hit(self):
         """Magic Damage x2 == Total Magic Damage (700)."""
@@ -251,9 +202,7 @@ class TestMorgana:
         assert expected == pytest.approx(700.0)
         assert data["breakdown"]["R"]["total_damage"] == pytest.approx(expected)
         events_data = _fight("Morgana")
-        _assert_prices_full_total(
-            events_data, "R", expected, event_count=2, tolerance=0.6
-        )
+        _assert_prices_full_total(events_data, "R", expected, event_count=2, tolerance=0.6)
 
     def test_p_soul_siphon_heals_18_percent_of_ability_damage(self):
         """18% of the post-mitigation ability (Q/W/R) damage dealt."""
@@ -263,12 +212,9 @@ class TestMorgana:
         ability_damage = sum(
             float(event["damage"])
             for event in data["combat"]["events"]
-            if event.get("attacker") == "main"
-            and event.get("source") in {"Q", "W", "R"}
+            if event.get("attacker") == "main" and event.get("source") in {"Q", "W", "R"}
         )
-        assert sum(float(h["raw_amount"]) for h in heals) == pytest.approx(
-            0.18 * ability_damage, abs=0.6
-        )
+        assert sum(float(h["raw_amount"]) for h in heals) == pytest.approx(0.18 * ability_damage, abs=0.6)
 
 
 # ---------------------------------------------------------------------------
@@ -281,9 +227,7 @@ class TestNunu:
         """Champion Magic Damage 220 at rank 5 (was 1200 true minion row)."""
         data = _fight("Nunu & Willump", enemies=False)
         stats = data["champion_stats"]
-        expected = _resolve(
-            "Nunu & Willump", "Q", "Champion Magic Damage", 5, stats, 2000.0
-        )
+        expected = _resolve("Nunu & Willump", "Q", "Champion Magic Damage", 5, stats, 2000.0)
         assert expected == pytest.approx(220.0)
         assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(expected)
         events_data = _fight("Nunu & Willump")
@@ -328,13 +272,7 @@ class TestTalon:
         """
         data = _fight("Talon", enemies=False, mode="auto_only", autos=True)
         assert "passive" not in data["breakdown"]
-        forced = _fight(
-            "Talon",
-            enemies=False,
-            mode="auto_only",
-            autos=True,
-            options={"passive_procs": 3},
-        )
+        forced = _fight("Talon", enemies=False, mode="auto_only", autos=True, options={"passive_procs": 3})
         assert "passive" not in forced["breakdown"]
 
     def test_q_heals_the_sourced_per_level_amount(self):
@@ -359,9 +297,7 @@ class TestWarwick:
         assert expected == pytest.approx(525.0)
         assert data["breakdown"]["R"]["total_damage"] == pytest.approx(expected)
         events_data = _fight("Warwick")
-        _assert_prices_full_total(
-            events_data, "R", expected, event_count=1, tolerance=0.6
-        )
+        _assert_prices_full_total(events_data, "R", expected, event_count=1, tolerance=0.6)
 
     def test_r_heals_for_all_its_post_mitigation_damage(self):
         """Infinite Duress heals 100% of the R damage it deals."""
@@ -369,9 +305,7 @@ class TestWarwick:
         heals = _main_heals(data, "Infinite Duress")
         assert len(heals) == 1
         r_events = _main_events(data, "R")
-        assert float(heals[0]["raw_amount"]) == pytest.approx(
-            float(r_events[0]["damage"]), abs=0.6
-        )
+        assert float(heals[0]["raw_amount"]) == pytest.approx(float(r_events[0]["damage"]), abs=0.6)
 
 
 # ---------------------------------------------------------------------------
@@ -417,6 +351,4 @@ class TestRumble:
         assert expected == pytest.approx(1400.0)
         assert data["breakdown"]["R"]["total_damage"] == pytest.approx(expected)
         events_data = _fight("Rumble")
-        _assert_prices_full_total(
-            events_data, "R", expected, event_count=20, tolerance=0.6
-        )
+        _assert_prices_full_total(events_data, "R", expected, event_count=20, tolerance=0.6)

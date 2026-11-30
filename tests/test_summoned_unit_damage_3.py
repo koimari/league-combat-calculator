@@ -49,13 +49,7 @@ _NO_RANKS_CHAMPIONS = {"Nidalee"}
 # ---------------------------------------------------------------------------
 
 
-def _fight(
-    champion: str,
-    *,
-    options: dict | None = None,
-    ranks: dict | None = None,
-    duration: float = 10.0,
-) -> dict:
+def _fight(champion: str, *, options: dict | None = None, ranks: dict | None = None, duration: float = 10.0) -> dict:
     """One /api/calculate fight at level 18, rank 5 / R rank 3, no items."""
     payload = {
         "champion": champion,
@@ -83,9 +77,7 @@ def _leveling(champion: str, slot: str, attribute: str) -> dict:
     ability = _CHAMPION_DATA[_CACHE_KEY_BY_DISPLAY[champion]]["abilities"][slot][0]
     leveling = find_named_leveling(ability, attribute)
     if leveling is None:
-        raise AssertionError(
-            f"{champion} {slot} has no leveling attribute {attribute!r}"
-        )
+        raise AssertionError(f"{champion} {slot} has no leveling attribute {attribute!r}")
     return leveling
 
 
@@ -93,14 +85,7 @@ def _normalize_unit(unit: str) -> str:
     return re.sub(r"\s+", " ", unit.strip())
 
 
-def _resolve(
-    champion: str,
-    slot: str,
-    attribute: str,
-    rank: int,
-    stats: dict,
-    target_max_health: float,
-) -> float:
+def _resolve(champion: str, slot: str, attribute: str, rank: int, stats: dict, target_max_health: float) -> float:
     """Sum one leveling entry at rank against the fight's own stats.
 
     Handles exactly the unit vocabularies the tested abilities use; an
@@ -129,18 +114,12 @@ def _resolve(
         elif unit == "% per 100 AP":
             total += value * float(stats.get("ability_power", 0.0)) / 100.0
         else:
-            raise AssertionError(
-                f"unhandled unit {unit!r} for {champion} {slot} {attribute}"
-            )
+            raise AssertionError(f"unhandled unit {unit!r} for {champion} {slot} {attribute}")
     return total
 
 
 def _slot_events(data: dict, slot: str) -> list[dict]:
-    return [
-        event
-        for event in data["damage_events"]
-        if event.get("source") == slot and event.get("damage", 0.0) > 0
-    ]
+    return [event for event in data["damage_events"] if event.get("source") == slot and event.get("damage", 0.0) > 0]
 
 
 # ---------------------------------------------------------------------------
@@ -155,14 +134,7 @@ class TestTeemoNoxiousTrap:
     def test_one_detonation_prices_the_full_poison_dot(self) -> None:
         data = _fight("Teemo", ranks=_FULL_RANKS)
         stats = data["champion_stats"]
-        per_tick = _resolve(
-            "Teemo",
-            "R",
-            "Magic Damage per Tick",
-            3,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_tick = _resolve("Teemo", "R", "Magic Damage per Tick", 3, stats, data["target_effective_max_health"])
         row = data["breakdown"]["R"]
         assert row["casts"] == 1
         assert row["total_damage"] == pytest.approx(per_tick * 4)
@@ -175,14 +147,7 @@ class TestTeemoNoxiousTrap:
         multiple shrooms only refresh the poison, they never stack)."""
         data = _fight("Teemo", ranks=_FULL_RANKS, options={"r_shrooms": 2})
         stats = data["champion_stats"]
-        per_tick = _resolve(
-            "Teemo",
-            "R",
-            "Magic Damage per Tick",
-            3,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_tick = _resolve("Teemo", "R", "Magic Damage per Tick", 3, stats, data["target_effective_max_health"])
         row = data["breakdown"]["R"]
         assert row["total_damage"] == pytest.approx(per_tick * 4 * 2)
         events = _slot_events(data, "R")
@@ -204,14 +169,7 @@ class TestShacoJackInTheBox:
     def test_full_volley_prices_ten_sourced_shots(self) -> None:
         data = _fight("Shaco", ranks=_FULL_RANKS)
         stats = data["champion_stats"]
-        per_shot = _resolve(
-            "Shaco",
-            "W",
-            "Increased Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_shot = _resolve("Shaco", "W", "Increased Damage", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["W"]
         assert row["casts"] == 1
         assert row["total_damage"] == pytest.approx(per_shot * 10)
@@ -224,14 +182,7 @@ class TestShacoJackInTheBox:
         leaving the box's range mid-fight."""
         data = _fight("Shaco", ranks=_FULL_RANKS, options={"w_box_attacks": 4})
         stats = data["champion_stats"]
-        per_shot = _resolve(
-            "Shaco",
-            "W",
-            "Increased Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_shot = _resolve("Shaco", "W", "Increased Damage", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["W"]
         assert row["total_damage"] == pytest.approx(per_shot * 4)
         assert len(_slot_events(data, "W")) == 4
@@ -249,14 +200,7 @@ class TestNidaleeBushwhack:
     def test_one_trap_prices_the_full_dot(self) -> None:
         data = _fight("Nidalee")
         stats = data["champion_stats"]
-        per_tick = _resolve(
-            "Nidalee",
-            "W",
-            "Magic Damage Per Tick",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_tick = _resolve("Nidalee", "W", "Magic Damage Per Tick", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["W"]
         casts = max(1, int(row.get("casts", 1)))
         assert row["total_damage"] == pytest.approx(per_tick * 4 * casts)
@@ -266,14 +210,7 @@ class TestNidaleeBushwhack:
         """Pre-placed Bushwhack traps each deal their own full DoT."""
         data = _fight("Nidalee", options={"w_traps": 2})
         stats = data["champion_stats"]
-        per_tick = _resolve(
-            "Nidalee",
-            "W",
-            "Magic Damage Per Tick",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_tick = _resolve("Nidalee", "W", "Magic Damage Per Tick", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["W"]
         casts = max(1, int(row.get("casts", 1)))
         assert row["total_damage"] == pytest.approx(per_tick * 4 * 2 * casts)
@@ -311,23 +248,14 @@ class TestCaitlynYordleSnapTrap:
         data = _fight("Caitlyn", ranks=_FULL_RANKS)
         stats = data["champion_stats"]
         ad = float(stats.get("attack_damage", 0.0))
-        trap_increase = _resolve(
-            "Caitlyn",
-            "W",
-            "Headshot Damage Increase",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        trap_increase = _resolve("Caitlyn", "W", "Headshot Damage Increase", 5, stats, data["target_effective_max_health"])
         swing = ad  # no crit chance, no bonus crit damage
         rider = ad  # level 18 -> 100% total-AD Headshot ratio
         # 3 forced headshots: 2 E-granted (E rank-5 cooldown 8s -> two
         # casts in 10s) + 1 trap; the rider applies to the 2 E-granted
         # shots, and the trap headshot carries W's damage increase.
         row = data["breakdown"]["passive"]
-        assert row["total_damage"] == pytest.approx(
-            swing * 3 + rider * 2 + (rider + trap_increase)
-        )
+        assert row["total_damage"] == pytest.approx(swing * 3 + rider * 2 + (rider + trap_increase))
 
     def test_w_traps_option_counts_trap_headshots(self) -> None:
         """Each extra sprung trap adds one trap Headshot: a forced swing
@@ -336,18 +264,9 @@ class TestCaitlynYordleSnapTrap:
         extra = _fight("Caitlyn", ranks=_FULL_RANKS, options={"w_traps": 2})
         stats = extra["champion_stats"]
         ad = float(stats.get("attack_damage", 0.0))
-        trap_increase = _resolve(
-            "Caitlyn",
-            "W",
-            "Headshot Damage Increase",
-            5,
-            stats,
-            extra["target_effective_max_health"],
-        )
+        trap_increase = _resolve("Caitlyn", "W", "Headshot Damage Increase", 5, stats, extra["target_effective_max_health"])
         delta = ad + ad + trap_increase  # one more swing + rider + W increase
-        assert extra["breakdown"]["passive"]["total_damage"] - base["breakdown"][
-            "passive"
-        ]["total_damage"] == pytest.approx(delta)
+        assert extra["breakdown"]["passive"]["total_damage"] - base["breakdown"]["passive"]["total_damage"] == pytest.approx(delta)
 
     def test_w_traps_zero_removes_the_trap_headshot(self) -> None:
         """w_traps=0 models a fight with no sprung trap: no W row and no
@@ -377,9 +296,7 @@ class TestJhinCaptiveAudience:
     def test_one_trap_prices_the_full_detonation(self) -> None:
         data = _fight("Jhin", ranks=_FULL_RANKS)
         stats = self._parse_stats()
-        full = _resolve(
-            "Jhin", "E", "Magic Damage", 5, stats, data["target_effective_max_health"]
-        )
+        full = _resolve("Jhin", "E", "Magic Damage", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["E"]
         casts = max(1, int(row.get("casts", 1)))
         assert row["total_damage"] == pytest.approx(full * casts)
@@ -390,20 +307,14 @@ class TestJhinCaptiveAudience:
         row (the charge cap is 2)."""
         data = _fight("Jhin", ranks=_FULL_RANKS, options={"e_traps": 2})
         stats = self._parse_stats()
-        full = _resolve(
-            "Jhin", "E", "Magic Damage", 5, stats, data["target_effective_max_health"]
-        )
-        reduced = _resolve(
-            "Jhin", "E", "Reduced Damage", 5, stats, data["target_effective_max_health"]
-        )
+        full = _resolve("Jhin", "E", "Magic Damage", 5, stats, data["target_effective_max_health"])
+        reduced = _resolve("Jhin", "E", "Reduced Damage", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["E"]
         casts = max(1, int(row.get("casts", 1)))
         # The published row is rounded to one decimal, and with the charge
         # stock now spent by the module rather than the scheduler this is a
         # single cast, so that rounding is the whole difference.
-        assert row["total_damage"] == pytest.approx(
-            (full + reduced) * casts, abs=0.05 * casts
-        )
+        assert row["total_damage"] == pytest.approx((full + reduced) * casts, abs=0.05 * casts)
         events = _slot_events(data, "E")
         assert len(events) == 2 * casts
 
@@ -421,21 +332,7 @@ class TestZacBoundary:
     def test_r_keeps_the_reviewed_bounce_pricing(self) -> None:
         data = _fight("Zac", ranks=_FULL_RANKS)
         stats = data["champion_stats"]
-        full = _resolve(
-            "Zac",
-            "R",
-            "Magic Damage Per Hit",
-            3,
-            stats,
-            data["target_effective_max_health"],
-        )
-        reduced = _resolve(
-            "Zac",
-            "R",
-            "Reduced Damage Per Hit",
-            3,
-            stats,
-            data["target_effective_max_health"],
-        )
+        full = _resolve("Zac", "R", "Magic Damage Per Hit", 3, stats, data["target_effective_max_health"])
+        reduced = _resolve("Zac", "R", "Reduced Damage Per Hit", 3, stats, data["target_effective_max_health"])
         row = data["breakdown"]["R"]
         assert row["total_damage"] == pytest.approx(full + 3 * reduced)

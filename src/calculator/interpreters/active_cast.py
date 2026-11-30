@@ -1,64 +1,25 @@
-"""Item actives, interpreted: a declared formula becomes the engine's row.
-
-Six items deal damage when the player presses them, and until this module the
-shape of that damage lived as a three-branch formula ladder inside the number
-registry.  The registry now owns the numbers and the declaration owns the
-shape: :func:`active_sources` reads what a build declares and hands the fight
-engine the same :class:`~..item_effects.DamageSource` rows it has always
-consumed.
-
-The active is the one strike whose trigger is the *player* rather than an
-event the fight produces, which is why the declaration carries a cooldown and
-no trigger at all.  ``lifesteal_effectiveness`` is a declared absence rather
-than a defaulted zero: an active that inherits no life steal and an active
-that inherits it at zero effectiveness are two different claims about the
-item, and only one of them is true of Ravenous Hydra's siblings.
-
-Nothing here is memoized, for the same reason the catalog is not:
-``refresh_item_effects()`` has to move the answer.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ..item_behavior import (
-    ActiveCastRule,
-    BehaviorRule,
-    BuildContext,
-    FightFacts,
-    RuleFamily,
-)
+from ..item_behavior import ActiveCastRule, BehaviorRule, BuildContext, FightFacts, RuleFamily
 from ..item_behavior_catalog import built_per_rule
 from ..item_effects import DamageSource, damage_source
 from ..value_ref import resolve
 from . import damage_formula
 from .rule_selection import rules_of
 
-# The field an active compiles to for inspection: the seconds before the
-# holder could press it again.  Unlike a strike's damage, a cooldown really is
-# a build-time number, so this lane can compile it rather than only its shape.
 ACTIVE_COOLDOWN_FIELD = "active_cooldown"
 
-# How an active's breakdown row is named.  Presentation, kept beside the
-# interpreter that builds the row rather than in the registry.
 ACTIVE_SUFFIX = "active"
 ACTIVE_BREAKDOWN_PREFIX = "active_"
 
-# What an active with no declared life-steal inheritance hands the engine.
-# The engine's own spelling for "no life-steal sibling is eligible"; it is
-# written here, once, so the declaration can say *nothing* instead of saying
-# zero.
 NO_INHERITED_LIFESTEAL = 0.0
 
-
-active_fields = damage_formula.field_reading(
-    ActiveCastRule, "cooldown", ACTIVE_COOLDOWN_FIELD
-)
+active_fields = damage_formula.field_reading(ActiveCastRule, "cooldown", ACTIVE_COOLDOWN_FIELD)
 
 
 def active_source(rule: BehaviorRule, ctx: BuildContext) -> DamageSource:
-    """One declared active as the row the fight engine consumes."""
     payload: ActiveCastRule = rule.payload
     inherited = payload.lifesteal_effectiveness
     return damage_source(
@@ -68,23 +29,12 @@ def active_source(rule: BehaviorRule, ctx: BuildContext) -> DamageSource:
         mechanic_id=rule.mechanic_id,
         suffix=ACTIVE_SUFFIX,
         breakdown_key=f"{ACTIVE_BREAKDOWN_PREFIX}{rule.owner}",
-        lifesteal_effectiveness=(
-            NO_INHERITED_LIFESTEAL
-            if inherited is None
-            else resolve(inherited, ctx.level)
-        ),
+        lifesteal_effectiveness=(NO_INHERITED_LIFESTEAL if inherited is None else resolve(inherited, ctx.level)),
     )
 
 
-def active_sources(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> tuple[DamageSource, ...]:
-    """Every active this build declares, in the build's own purchase order."""
-    return built_per_rule(
-        rules_of(owners, RuleFamily.ACTIVE_CAST), active_source, facts=facts
-    )
+def active_sources(owners: Sequence[str], *, facts: FightFacts) -> tuple[DamageSource, ...]:
+    return built_per_rule(rules_of(owners, RuleFamily.ACTIVE_CAST), active_source, facts=facts)
 
 
 __all__ = [

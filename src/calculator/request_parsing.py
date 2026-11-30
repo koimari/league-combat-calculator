@@ -1,29 +1,11 @@
-"""Shared coercion policy for public request scalars and name lists.
-
-Public integers accept JSON integers and canonical base-10 integer strings.
-Booleans are never numbers, and strings/collections are otherwise never
-implicitly coerced. Public *floats* are parsed by
-``pipeline._bounded_request_float``, which owns them because every one of
-them is a key of ``pipeline.PUBLIC_INPUT_LIMITS`` and carries that table's
-range rather than a caller-supplied one.
-"""
-
 from collections.abc import Mapping
 
 
-def request_string(
-    data: Mapping[str, object],
-    key: str,
-    default: str = "",
-    *,
-    required: bool = False,
-) -> str:
-    """Read one trimmed public string with the shared length limit."""
+def request_string(data: Mapping[str, object], key: str, default: str = "", *, required: bool = False) -> str:
     return short_string(data.get(key, default), key, required=required)
 
 
 def short_string(value: object, field: str, *, required: bool = False) -> str:
-    """One trimmed public string under the shared length limit, or a stop."""
     if not isinstance(value, str):
         raise ValueError(f"{field} must be a string")
     parsed = value.strip()
@@ -34,15 +16,7 @@ def short_string(value: object, field: str, *, required: bool = False) -> str:
     return parsed
 
 
-def request_int(
-    data: Mapping[str, object],
-    key: str,
-    default: int,
-    *,
-    minimum: int,
-    maximum: int,
-) -> int:
-    """Read one bounded integer, accepting canonical integer strings."""
+def request_int(data: Mapping[str, object], key: str, default: int, *, minimum: int, maximum: int) -> int:
     value = data.get(key, default)
     if isinstance(value, bool):
         raise ValueError(f"{key} must be an integer")
@@ -60,38 +34,20 @@ def request_int(
     return parsed
 
 
-def request_optional_int(
-    data: Mapping[str, object],
-    key: str,
-    *,
-    maximum: int,
-) -> int | None:
-    """Read one bounded count of at least one, or ``None`` when the request omits
-    it: ``None`` and an empty string both spell "not supplied"."""
+def request_optional_int(data: Mapping[str, object], key: str, *, maximum: int) -> int | None:
     if data.get(key) in (None, ""):
         return None
     return request_int(data, key, default=1, minimum=1, maximum=maximum)
 
 
 def request_bool(data: Mapping[str, object], key: str, default: bool) -> bool:
-    """Read one JSON boolean without truthiness coercion."""
     value = data.get(key, default)
     if not isinstance(value, bool):
         raise ValueError(f"{key} must be true or false")
     return value
 
 
-def request_positional_string_list(
-    data: Mapping[str, object], key: str, *, maximum: int
-) -> list[str]:
-    """Read a bounded list of trimmed public strings whose positions matter.
-
-    The sibling of :func:`request_string_list` for a field where entry *i*
-    names slot *i*: an empty entry is an empty slot rather than nothing, and
-    two entries may repeat because their positions tell them apart. The stat
-    shards are that field — the same shard is offered in two of the three
-    rows.
-    """
+def request_positional_string_list(data: Mapping[str, object], key: str, *, maximum: int) -> list[str]:
     value = data.get(key, [])
     if not isinstance(value, list):
         raise ValueError(f"{key} must be a list")
@@ -108,10 +64,7 @@ def request_positional_string_list(
     return names
 
 
-def request_string_list(
-    data: Mapping[str, object], key: str, *, maximum: int
-) -> list[str]:
-    """Read a bounded list of unique, trimmed public strings."""
+def request_string_list(data: Mapping[str, object], key: str, *, maximum: int) -> list[str]:
     value = data.get(key, [])
     if not isinstance(value, list):
         raise ValueError(f"{key} must be a list")
@@ -132,14 +85,7 @@ def request_string_list(
     return names
 
 
-def request_index_map(
-    value: object,
-    *,
-    field: str,
-    maximum_index: int,
-    maximum_entries: int = 64,
-) -> dict[str, int]:
-    """Read a bounded map from support packet keys to ally indexes."""
+def request_index_map(value: object, *, field: str, maximum_index: int, maximum_entries: int = 64) -> dict[str, int]:
     if value is None:
         return {}
     if not isinstance(value, Mapping):

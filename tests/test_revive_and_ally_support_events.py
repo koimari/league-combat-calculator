@@ -56,14 +56,7 @@ def _roster_combat(champion: str, *, level: int = 18, ap: int = 0, ally: str = "
         "fight_duration": 6,
         "include_auto_attacks": False,
         "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
-        "allies": [
-            {
-                "champion": ally,
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": [{"champion": ally, "level": 18, "items": [], "ally_effects_enabled": True}],
     }
     if ap:
         payload["allies"][0]["items"] = ["Rabadon's Deathcap"]
@@ -71,9 +64,7 @@ def _roster_combat(champion: str, *, level: int = 18, ap: int = 0, ally: str = "
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
     combat = response.get_json()["combat"]
-    ally_row = next(
-        row for row in combat["participants"] if row["participant_id"] == f"ally:{ally}"
-    )
+    ally_row = next(row for row in combat["participants"] if row["participant_id"] == f"ally:{ally}")
     return combat, ally_row
 
 
@@ -82,9 +73,7 @@ def _support_events(combat, source_prefix: str):
     return [
         event
         for event in combat["support_events"]
-        if event["attacker"] == attacker
-        and event["source"].startswith(source_prefix)
-        and event["kind"] in {"heal", "shield"}
+        if event["attacker"] == attacker and event["source"].startswith(source_prefix) and event["kind"] in {"heal", "shield"}
     ]
 
 
@@ -107,9 +96,7 @@ def _revive_fight(champion: str, level: int, stats_override=None):
         main_stats = dict(main_stats)
         main_stats.update(stats_override)
     revive = _CHAMPION_MODULES[champion].starting_revive_defense(level, main_stats)
-    defenses = replace(
-        resolve_starting_defenses(champion, level, main_stats, []), **revive
-    )
+    defenses = replace(resolve_starting_defenses(champion, level, main_stats, []), **revive)
     # Aatrox's lethal first swing lands at his windup, 0.213s, so the window
     # ends 0.3s past the revive delay: after the revive, before his next swing.
     params = FightParams.from_request(
@@ -126,19 +113,8 @@ def _revive_fight(champion: str, level: int, stats_override=None):
     # autos-only fight performs no cast, so it buys no ability stat grant
     # either (CF23) and a bare Aatrox needs two swings, which would push
     # the revive past this short window.
-    enemy = ChampionLoadout(
-        champion="Aatrox", level=18, items=("Infinity Edge",)
-    ).resolve()
-    result = build_participant_timeline(
-        main,
-        level,
-        [],
-        params,
-        main_stats=main_stats,
-        main_defenses=defenses,
-        enemies=[enemy],
-        allies=[],
-    )
+    enemy = ChampionLoadout(champion="Aatrox", level=18, items=("Infinity Edge",)).resolve()
+    result = build_participant_timeline(main, level, [], params, main_stats=main_stats, main_defenses=defenses, enemies=[enemy], allies=[])
     return result, revive
 
 
@@ -149,15 +125,7 @@ def test_anivia_rebirth_revives_with_sourced_full_health():
     revive transition consumes the sourced amount.
     """
     result, revive = _revive_fight(
-        "Anivia",
-        18,
-        {
-            "health": 150.0,
-            "base_health": 300.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        "Anivia", 18, {"health": 150.0, "base_health": 300.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = result["participants"][0]["survival"]
     assert revive["revive_health_amount"] == pytest.approx(150.0)
@@ -166,9 +134,7 @@ def test_anivia_rebirth_revives_with_sourced_full_health():
     assert survival["first_death_time"] is not None
     assert survival["revived"] is True
     assert survival["revive_health_restored"] == pytest.approx(150.0)
-    assert survival["revive_time"] == pytest.approx(
-        survival["first_death_time"] + 6.0, abs=1e-3
-    )
+    assert survival["revive_time"] == pytest.approx(survival["first_death_time"] + 6.0, abs=1e-3)
 
 
 def test_zac_cell_division_revives_with_sourced_fifty_percent():
@@ -179,15 +145,7 @@ def test_zac_cell_division_revives_with_sourced_fifty_percent():
     health"; the deterministic model assumes all four bloblets survive.
     """
     result, revive = _revive_fight(
-        "Zac",
-        18,
-        {
-            "health": 200.0,
-            "base_health": 400.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        "Zac", 18, {"health": 200.0, "base_health": 400.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = result["participants"][0]["survival"]
     assert revive["revive_health_amount"] == pytest.approx(100.0)
@@ -205,14 +163,7 @@ def test_zilean_chronoshift_revives_with_sourced_flat_ap_heal():
     result, revive = _revive_fight(
         "Zilean",
         18,
-        {
-            "health": 200.0,
-            "base_health": 400.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-            "ability_power": 100.0,
-        },
+        {"health": 200.0, "base_health": 400.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0, "ability_power": 100.0},
     )
     survival = result["participants"][0]["survival"]
     # rank 3 at level 18: 1100 + 200% AP * 100 = 1300.  The revive restores
@@ -268,11 +219,7 @@ def test_ally_ledger_receives_sourced_support(champion, source, kind, amount):
         # that lands on a full-health ally overheals (applied 0); the
         # sourced amount is still fully accounted in the ledger as
         # healing_received + overhealing.
-        assert (
-            ally_row["survival"]["healing_received"]
-            + ally_row["survival"]["overhealing"]
-            >= amount
-        )
+        assert ally_row["survival"]["healing_received"] + ally_row["survival"]["overhealing"] >= amount
 
 
 def test_bastion_prices_each_recipient_off_their_own_maximum_health():
@@ -297,28 +244,13 @@ def test_bastion_prices_each_recipient_off_their_own_maximum_health():
                 "fight_duration": 6,
                 "include_auto_attacks": False,
                 "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
-                "allies": [
-                    {
-                        "champion": "Jinx",
-                        "level": 18,
-                        "items": ally_items,
-                        "ally_effects_enabled": True,
-                    }
-                ],
+                "allies": [{"champion": "Jinx", "level": 18, "items": ally_items, "ally_effects_enabled": True}],
             },
         )
         assert response.status_code == 200, response.get_data(as_text=True)[:400]
         combat = response.get_json()["combat"]
-        rows = {
-            event["recipient"]: event["amount"]
-            for event in combat["support_events"]
-            if str(event["source"]).startswith("Bastion")
-        }
-        ally = next(
-            row
-            for row in combat["participants"]
-            if row["participant_id"] == "ally:Jinx"
-        )
+        rows = {event["recipient"]: event["amount"] for event in combat["support_events"] if str(event["source"]).startswith("Bastion")}
+        ally = next(row for row in combat["participants"] if row["participant_id"] == "ally:Jinx")
         return rows, ally["survival"]["max_health"]
 
     bare, bare_health = bastion([])
@@ -337,18 +269,14 @@ def test_taric_cosmic_radiance_targets_the_caster_and_selected_ally():
     events = [
         event
         for event in combat["support_events"]
-        if event["attacker"] == "main"
-        and event["source"] == "Cosmic Radiance · Invulnerability"
+        if event["attacker"] == "main" and event["source"] == "Cosmic Radiance · Invulnerability"
     ]
 
     assert {event["target"] for event in events} == {"main", "ally:Jinx"}
     assert all(event["kind"] == "invulnerability" for event in events)
     assert all(event["duration"] == pytest.approx(2.5) for event in events)
     assert all(event["activation_delay"] == pytest.approx(2.5) for event in events)
-    assert all(
-        event["activation_delay_atom"]["atom_id"] == "timing.invulnerability_delay"
-        for event in events
-    )
+    assert all(event["activation_delay_atom"]["atom_id"] == "timing.invulnerability_delay" for event in events)
     assert ally_row["survival"]["action_downtime"] >= 2.5
 
 
@@ -371,14 +299,7 @@ def test_seraphine_w_publishes_the_priced_shield_and_no_zero_pulse_row():
             "fight_duration": 3,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 0, "W": 5, "E": 0, "R": 0},
-            "allies": [
-                {
-                    "champion": "Jinx",
-                    "level": 18,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                }
-            ],
+            "allies": [{"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True}],
             "enemies": [{"champion": "Ambessa", "level": 18, "items": []}],
         },
     )
@@ -393,10 +314,7 @@ def test_seraphine_w_publishes_the_priced_shield_and_no_zero_pulse_row():
     assert {event["target"] for event in support} == {"main", "ally:Jinx"}
     assert all(event["amount"] == pytest.approx(140.0) for event in support)
     assert all(event["duration"] == pytest.approx(2.5) for event in support)
-    assert all(
-        event["duration_atom"]["source"] == "Seraphine.W[0].effects[0].description"
-        for event in support
-    )
+    assert all(event["duration_atom"]["source"] == "Seraphine.W[0].effects[0].description" for event in support)
 
 
 def test_seraphine_w_option_resurrects_no_zero_pulse_row_on_the_roster():
@@ -418,14 +336,7 @@ def test_seraphine_w_option_resurrects_no_zero_pulse_row_on_the_roster():
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 0, "W": 5, "E": 0, "R": 0},
             "champion_options": {"w_already_shielded": True},
-            "allies": [
-                {
-                    "champion": "Jinx",
-                    "level": 18,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                }
-            ],
+            "allies": [{"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True}],
             "enemies": [{"champion": "Ambessa", "level": 18, "items": []}],
         },
     )
@@ -434,9 +345,7 @@ def test_seraphine_w_option_resurrects_no_zero_pulse_row_on_the_roster():
     support = [
         event
         for event in response.get_json()["combat"]["support_events"]
-        if event["attacker"] == "main"
-        and event["target"] == "ally:Jinx"
-        and event["source"].startswith("Surround Sound")
+        if event["attacker"] == "main" and event["target"] == "ally:Jinx" and event["source"].startswith("Surround Sound")
     ]
     assert [event["kind"] for event in support] == ["shield"]
     assert support[0]["amount"] == pytest.approx(140.0)
@@ -453,18 +362,8 @@ def test_support_selection_can_choose_a_different_ally_per_packet_kind():
         "include_auto_attacks": False,
         "ability_ranks": {"Q": 0, "W": 5, "E": 0, "R": 0},
         "allies": [
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
-            {
-                "champion": "Ashe",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
+            {"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True},
+            {"champion": "Ashe", "level": 18, "items": [], "ally_effects_enabled": True},
         ],
         "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
     }
@@ -473,34 +372,21 @@ def test_support_selection_can_choose_a_different_ally_per_packet_kind():
     default_support = [
         event
         for event in default_response.get_json()["combat"]["support_events"]
-        if event["attacker"] == "main"
-        and event["source"].startswith("Aria of Perseverance")
-        and event["target"] != "main"
+        if event["attacker"] == "main" and event["source"].startswith("Aria of Perseverance") and event["target"] != "main"
     ]
     selections = {event["target_selection_key"]: 1 for event in default_support}
 
-    selected_response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={**payload, "support_target_selections": selections},
-    )
+    selected_response = app_module.app.test_client().post("/api/calculate", json={**payload, "support_target_selections": selections})
     assert selected_response.status_code == 200
     selected_support = [
         event
         for event in selected_response.get_json()["combat"]["support_events"]
-        if event["attacker"] == "main"
-        and event["source"].startswith("Aria of Perseverance")
+        if event["attacker"] == "main" and event["source"].startswith("Aria of Perseverance")
     ]
     assert {event["kind"] for event in selected_support} == {"shield", "heal"}
-    assert {
-        event["target"] for event in selected_support if event["target"] != "main"
-    } == {"ally:Ashe"}
-    assert all(
-        event["target_policy"] == "self_and_selected_teammate"
-        for event in selected_support
-    )
-    assert all(
-        event["target_selection_key"] in selections for event in selected_support
-    )
+    assert {event["target"] for event in selected_support if event["target"] != "main"} == {"ally:Ashe"}
+    assert all(event["target_policy"] == "self_and_selected_teammate" for event in selected_support)
+    assert all(event["target_selection_key"] in selections for event in selected_support)
 
 
 def test_item_heal_uses_the_selected_ally_key():
@@ -514,18 +400,8 @@ def test_item_heal_uses_the_selected_ally_key():
         "fight_duration": 2,
         "include_auto_attacks": False,
         "allies": [
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
-            {
-                "champion": "Ashe",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
+            {"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True},
+            {"champion": "Ashe", "level": 18, "items": [], "ally_effects_enabled": True},
         ],
         "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
     }
@@ -533,24 +409,16 @@ def test_item_heal_uses_the_selected_ally_key():
     default_response = client.post("/api/calculate", json=payload)
     assert default_response.status_code == 200
     default_event = next(
-        event
-        for event in default_response.get_json()["combat"]["support_events"]
-        if event["source"] == "Mikael's Blessing — Purify"
+        event for event in default_response.get_json()["combat"]["support_events"] if event["source"] == "Mikael's Blessing — Purify"
     )
     assert default_event["target"] == "ally:Jinx"
 
     selected_response = client.post(
-        "/api/calculate",
-        json={
-            **payload,
-            "support_target_selections": {default_event["target_selection_key"]: 1},
-        },
+        "/api/calculate", json={**payload, "support_target_selections": {default_event["target_selection_key"]: 1}}
     )
     assert selected_response.status_code == 200
     selected_event = next(
-        event
-        for event in selected_response.get_json()["combat"]["support_events"]
-        if event["source"] == "Mikael's Blessing — Purify"
+        event for event in selected_response.get_json()["combat"]["support_events"] if event["source"] == "Mikael's Blessing — Purify"
     )
     assert selected_event["target"] == "ally:Ashe"
     assert selected_event["target_policy"] == "selected_teammate"
@@ -600,9 +468,7 @@ def test_yuumi_zoomies_emits_sourced_self_shield_ally_target_is_missing_hook():
         ("Soraka", "W", "Heal", 170.0),
     ],
 )
-def test_support_amount_is_sourced_from_cached_leveling(
-    champion, slot, attribute, expected
-):
+def test_support_amount_is_sourced_from_cached_leveling(champion, slot, attribute, expected):
     """The support packet amount equals the cached leveling row at rank 5."""
     from src.calculator.champions.skill_orders import get_ability_rank
     from src.calculator.champions.slot_extract import extract_named
@@ -610,9 +476,7 @@ def test_support_amount_is_sourced_from_cached_leveling(
     data = get_champion(champion)
     rank = get_ability_rank(slot, 18, champion)
     ability = data["abilities"][slot][0]
-    assert extract_named(ability, attribute, rank, {"ability_power": 0.0}, {}) == (
-        pytest.approx(expected)
-    )
+    assert extract_named(ability, attribute, rank, {"ability_power": 0.0}, {}) == (pytest.approx(expected))
 
 
 # ---------------------------------------------------------------------------
@@ -634,15 +498,7 @@ def test_support_caster_in_allies_list_targets_main_ledger():
         "fight_duration": 6,
         "include_auto_attacks": False,
         "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
-        "allies": [
-            {
-                "champion": "Sona",
-                "level": 18,
-                "items": [],
-                "role": "support",
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": [{"champion": "Sona", "level": 18, "items": [], "role": "support", "ally_effects_enabled": True}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200
@@ -650,22 +506,15 @@ def test_support_caster_in_allies_list_targets_main_ledger():
     support = [
         e
         for e in combat["support_events"]
-        if e["attacker"] == "ally:Sona"
-        and e["source"].startswith("Aria of Perseverance")
-        and e["kind"] in {"heal", "shield"}
+        if e["attacker"] == "ally:Sona" and e["source"].startswith("Aria of Perseverance") and e["kind"] in {"heal", "shield"}
     ]
     assert support
-    main_row = next(
-        row for row in combat["participants"] if row["participant_id"] == "main"
-    )
+    main_row = next(row for row in combat["participants"] if row["participant_id"] == "main")
     assert main_row["survival"]["support_shield_received"] >= 105.0
     # The t=0 heal lands while the main is still at full health (the
     # enemy's optimal rotation delays its first hit to t=0.25), so the
     # sourced 90 heals as overheal — still fully accounted.
-    assert (
-        main_row["survival"]["healing_received"] + main_row["survival"]["overhealing"]
-        >= 90.0
-    )
+    assert main_row["survival"]["healing_received"] + main_row["survival"]["overhealing"] >= 90.0
 
 
 def test_soraka_astral_infusion_sourced_amount_and_health_cost_documented():
@@ -687,11 +536,7 @@ def test_revive_module_sourcing_matches_cached_rows():
     from src.calculator.champions.zilean import starting_revive_defense as zilr
 
     # Anivia: full health, 6s, 240s cd
-    assert ar(18, {"health": 1000.0}) == {
-        "revive_health_amount": 1000.0,
-        "revive_delay": 6.0,
-        "revive_cooldown": 240.0,
-    }
+    assert ar(18, {"health": 1000.0}) == {"revive_health_amount": 1000.0, "revive_delay": 6.0, "revive_cooldown": 240.0}
     # Zac: 50% max health, level-bracketed delay, 300s cd
     assert zr(1, {"health": 1000.0})["revive_delay"] == 8.0
     assert zr(18, {"health": 1000.0})["revive_delay"] == 4.0
@@ -719,28 +564,12 @@ def test_revive_module_sourcing_matches_cached_rows():
         ("Milio", "E", "Warm Hugs", "shield", 165.0, "one_teammate", "ally:Jinx"),
         # Breath of Life "Heal" 150/250/350 (+50% AP), rank 3 — owned by the
         # healing rule and fanned out to the ally by the participant timeline.
-        (
-            "Milio",
-            "R",
-            "Breath of Life",
-            "heal",
-            350.0,
-            "self_and_all_teammates",
-            "ally:Jinx",
-        ),
+        ("Milio", "R", "Breath of Life", "heal", 350.0, "self_and_all_teammates", "ally:Jinx"),
         # Valor "Shield Strength" 70/95/120/145/170 (+110% bonus AD), rank 5,
         # no items: "granting herself a shield" — the caster's own ledger.
         ("Riven", "E", "Valor", "shield", 170.0, "self", "main"),
         # Surround Sound "Shield Strength" 60/80/100/120/140 (+20% AP), rank 5.
-        (
-            "Seraphine",
-            "W",
-            "Surround Sound",
-            "shield",
-            140.0,
-            "self_and_all_teammates",
-            "ally:Jinx",
-        ),
+        ("Seraphine", "W", "Surround Sound", "shield", 140.0, "self_and_all_teammates", "ally:Jinx"),
         # Sivir E's Spell Shield heal is NOT here any more: the wiki pays
         # it only "upon successfully blocking a hostile effect", which a
         # scanner row cannot express, so ("Sivir", "E") is a declared
@@ -748,30 +577,14 @@ def test_revive_module_sourcing_matches_cached_rows():
         # it on the spell-shield state.  Pinned by
         # tests/test_support_effects.py::test_sivir_spell_shield_heals_only_sivir.
         # Aria of Perseverance "Shield Strength" 25/45/65/85/105 (+25% AP).
-        (
-            "Sona",
-            "W",
-            "Aria of Perseverance",
-            "shield",
-            105.0,
-            "self_and_one_teammate",
-            "ally:Jinx",
-        ),
+        ("Sona", "W", "Aria of Perseverance", "shield", 105.0, "self_and_one_teammate", "ally:Jinx"),
         # Dark Passage "Shield Strength" 50/70/90/110/130 (+2 per Soul).
         ("Thresh", "W", "Dark Passage", "shield", 130.0, "one_teammate", "ally:Jinx"),
         # Zoomies "Shield" 65/90/115/140/165 (+40% AP), rank 5, to the anchor.
         ("Yuumi", "E", "Zoomies", "shield", 165.0, "one_teammate", "ally:Jinx"),
         # --- the row was cached; the hook was missing -----------------------
         # Caretaker's Shrine "Maximum Heal" 50/87.5/125/162.5/200 (+70% AP).
-        (
-            "Bard",
-            "W",
-            "Caretaker's Shrine",
-            "heal",
-            200.0,
-            "one_teammate",
-            "ally:Jinx",
-        ),
+        ("Bard", "W", "Caretaker's Shrine", "heal", 200.0, "one_teammate", "ally:Jinx"),
         # Golden Aegis "Shield Strength" 60-140 (+70% bonus AD), rank 5.
         ("Jarvan IV", "W", "Golden Aegis", "shield", 140.0, "self", "main"),
         # Battle Dance "Shield Strength" 50/75/100/125/150 (+70% AP), rank 5.
@@ -786,46 +599,24 @@ def test_revive_module_sourcing_matches_cached_rows():
         # riding the E cast as a self_shield_events payload.
         ("Shen", "P", "Ki Barrier", "shield", 120.0, "self", "main"),
         # Black Shield "Magic Shield Strength" 100-320 (+70% AP), rank 5.
-        (
-            "Morgana",
-            "E",
-            "Black Shield",
-            "shield",
-            320.0,
-            "one_teammate",
-            "ally:Jinx",
-        ),
+        ("Morgana", "E", "Black Shield", "shield", 320.0, "one_teammate", "ally:Jinx"),
         # Bastion "Shield Strength" 7/8/9/10/11% of the RECIPIENT's maximum
         # health.  The caster's copy is priced by the scan (11% of his
         # level-18 2328.0); the ally copy is priced by the composition off
         # the recipient's own maximum health, so the slot keeps its sourced
         # self_and_one_teammate scope.
-        pytest.param(
-            "Taric",
-            "W",
-            "Bastion",
-            "shield",
-            256.08,
-            "self_and_one_teammate",
-            "main",
-        ),
+        pytest.param("Taric", "W", "Bastion", "shield", 256.08, "self_and_one_teammate", "main"),
         # Fey Feathers "Shield" 30:247.94 by level (+95% AP) at 18, riding
         # the Q cast as a self_shield_events payload.
         ("Rakan", "P", "Fey Feathers", "shield", 247.94, "self", "main"),
     ],
 )
-def test_a_modeled_support_slot_publishes_its_row_in_the_coupled_walk(
-    champion, slot, ability, kind, amount, scope, recipient
-):
+def test_a_modeled_support_slot_publishes_its_row_in_the_coupled_walk(champion, slot, ability, kind, amount, scope, recipient):
     from src.calculator.champions import get_champion_module_contract
 
     assert get_champion_module_contract(champion).coverage[slot] == "modeled"
     combat, _ally_row = _roster_combat(champion)
-    published = [
-        event
-        for event in _support_events(combat, ability)
-        if event["kind"] == kind and event["recipient"] == recipient
-    ]
+    published = [event for event in _support_events(combat, ability) if event["kind"] == kind and event["recipient"] == recipient]
     assert published, f"{champion} {slot} ({ability}) published no {kind} row"
     assert published[0]["amount"] == pytest.approx(amount)
     assert published[0]["target_scope"] == scope

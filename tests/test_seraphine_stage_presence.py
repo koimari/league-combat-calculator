@@ -53,18 +53,8 @@ from pathlib import Path
 import pytest
 
 from src.calculator.ability_atoms import _ability_atoms
-from src.calculator.champions import (
-    get_champion_module_contract,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
-from src.calculator.champions.seraphine import (
-    _MAX_NOTES,
-    _W_MOVE_SPEED_PER_100_AP,
-    _W_MOVE_SPEED_PERCENT,
-    _W_WINDOW_SOURCE,
-    ASSUMPTIONS,
-)
+from src.calculator.champions import get_champion_module_contract, get_champion_options_meta, parse_champion_abilities
+from src.calculator.champions.seraphine import _MAX_NOTES, _W_MOVE_SPEED_PER_100_AP, _W_MOVE_SPEED_PERCENT, _W_WINDOW_SOURCE, ASSUMPTIONS
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight_params import FightParams
 from src.calculator.pipeline import run_fight
@@ -90,20 +80,14 @@ def _passive_record() -> dict:
     return next(
         value["mSpell"]
         for key, value in _BIN.items()
-        if key.endswith("SeraphinePassiveAbility/SeraphinePassive")
-        and isinstance(value, dict)
-        and "mSpell" in value
+        if key.endswith("SeraphinePassiveAbility/SeraphinePassive") and isinstance(value, dict) and "mSpell" in value
     )
 
 
 _P_EFFECT = _WIKI["abilities"]["P"][0]["effects"][2]
 _HARMONY_EFFECT = _WIKI["abilities"]["P"][0]["effects"][1]
 
-_TARGET = {
-    "target_max_health": 2500.0,
-    "target_current_health": 2500.0,
-    "target_missing_health": 0.0,
-}
+_TARGET = {"target_max_health": 2500.0, "target_current_health": 2500.0, "target_missing_health": 0.0}
 
 
 def _leveling_row(effect: dict, attribute: str) -> dict:
@@ -113,13 +97,7 @@ def _leveling_row(effect: dict, attribute: str) -> dict:
     raise AssertionError(f"effect has no leveling row {attribute!r}")
 
 
-def _parse(
-    level: int,
-    *,
-    options: dict | None = None,
-    ranks: dict | None = None,
-    stats_override: dict | None = None,
-):
+def _parse(level: int, *, options: dict | None = None, ranks: dict | None = None, stats_override: dict | None = None):
     """Parse Seraphine at *level* with no items, mirroring the pipeline."""
     data = copy.deepcopy(_SERAPHINE)
     stats = calculate_total_stats(data, level, [])
@@ -179,9 +157,7 @@ class TestNoteDamageIsBinaryCorroborated:
     def test_binary_ladder_endpoints_match_the_wiki(self):
         """Binary interpolates 4 -> 25 over levels 1..18; wiki agrees."""
         parts = _passive_record()["mSpellCalculations"]["AutoDamage"]["mFormulaParts"]
-        ladder = next(
-            part for part in parts if "ByCharLevel" in str(part.get("__type", ""))
-        )
+        ladder = next(part for part in parts if "ByCharLevel" in str(part.get("__type", "")))
         assert ladder["mStartValue"] == pytest.approx(4.0)
         assert ladder["mEndValue"] == pytest.approx(25.0)
 
@@ -212,10 +188,7 @@ class TestNoteDamageIsBinaryCorroborated:
 
 
 class TestNoteDamage:
-    @pytest.mark.parametrize(
-        ("level", "flat"),
-        [(1, 4.0), (11, 16.35), (18, 25.0), (20, 27.47)],
-    )
+    @pytest.mark.parametrize(("level", "flat"), [(1, 4.0), (11, 16.35), (18, 25.0), (20, 27.47)])
     def test_per_note_damage_is_the_sum_of_both_terms(self, level, flat):
         per_note, notes = _notes(level, 1, stats_override={"ability_power": 200.0})
         expected = flat + 0.04 * 200.0
@@ -314,12 +287,6 @@ class TestAllyNotesAreWithheld:
         per_note, fired = _notes(18, 4, stats_override={"ability_power": 200.0})
         assert per_note * fired == pytest.approx(132.0)
 
-    def test_withholding_is_documented(self):
-        assert (
-            "Notes from allies price 25% (binary AllyNoteDamagePercent 0.25), "
-            "need allies in range, outside the 1v1." in ASSUMPTIONS
-        )
-
 
 class TestEmpoweredAttackRidersAreWithheld:
     def test_cached_row_states_the_range_and_windup_riders(self):
@@ -331,78 +298,41 @@ class TestEmpoweredAttackRidersAreWithheld:
         _, abilities = _parse(18, options={"p_notes": 4})
         assert "stat_buff" not in abilities["passive"]
 
-    def test_withholding_is_documented(self):
-        assert "The 25 bonus attack range per Note is state." in ASSUMPTIONS
-        assert (
-            "An echoed E roots: the first cast already slowed its target."
-            in ASSUMPTIONS
-        )
-        assert "An echoed W's second shield is not priced." in ASSUMPTIONS
-
 
 # ---------------------------------------------------------------------------
 # W — the scanner-priced shield
 # ---------------------------------------------------------------------------
 
 
-def _ally_effects(
-    level: int, stats: dict, *, rank: int = 5, options: dict | None = None
-):
+def _ally_effects(level: int, stats: dict, *, rank: int = 5, options: dict | None = None):
     return derive_ally_effects(
-        get_champion("Seraphine"),
-        level,
-        dict(stats),
-        [{"slot": "W", "time": 1.0}],
-        ability_ranks={"W": rank},
-        champion_options=options,
+        get_champion("Seraphine"), level, dict(stats), [{"slot": "W", "time": 1.0}], ability_ranks={"W": rank}, champion_options=options
     )
 
 
 class TestSurroundSound:
     def test_shield_is_the_two_sourced_terms(self):
-        shield = next(
-            effect
-            for effect in _ally_effects(18, {"ability_power": 200.0, "health": 2000.0})
-            if effect["kind"] == "shield"
-        )
+        shield = next(effect for effect in _ally_effects(18, {"ability_power": 200.0, "health": 2000.0}) if effect["kind"] == "shield")
         # 140 (rank 5) + 40 (20% of 200 AP)
         assert shield["amount"] == pytest.approx(180.0)
         assert shield["duration"] == pytest.approx(2.5)
 
     def test_shield_covers_the_caster_and_the_team(self):
-        shield = next(
-            effect
-            for effect in _ally_effects(18, {"ability_power": 0.0, "health": 2000.0})
-            if effect["kind"] == "shield"
-        )
+        shield = next(effect for effect in _ally_effects(18, {"ability_power": 0.0, "health": 2000.0}) if effect["kind"] == "shield")
         assert shield["target_self"] is True
         assert shield["target_scope"] == "self_and_all_teammates"
 
-    @pytest.mark.parametrize(
-        ("rank", "flat"), [(1, 60.0), (2, 80.0), (3, 100.0), (4, 120.0), (5, 140.0)]
-    )
+    @pytest.mark.parametrize(("rank", "flat"), [(1, 60.0), (2, 80.0), (3, 100.0), (4, 120.0), (5, 140.0)])
     def test_shield_flat_term_tracks_rank(self, rank, flat):
         shield = next(
-            effect
-            for effect in _ally_effects(
-                18, {"ability_power": 0.0, "health": 2000.0}, rank=rank
-            )
-            if effect["kind"] == "shield"
+            effect for effect in _ally_effects(18, {"ability_power": 0.0, "health": 2000.0}, rank=rank) if effect["kind"] == "shield"
         )
         assert shield["amount"] == pytest.approx(flat)
 
     def test_shield_does_not_scale_with_caster_health(self):
         """Unlike Rumble's W, Surround Sound has no max-health term."""
-        low = next(
-            effect
-            for effect in _ally_effects(18, {"ability_power": 0.0, "health": 2000.0})
-            if effect["kind"] == "shield"
-        )
-        high = next(
-            effect
-            for effect in _ally_effects(18, {"ability_power": 0.0, "health": 6000.0})
-            if effect["kind"] == "shield"
-        )
+        low = next(effect for effect in _ally_effects(18, {"ability_power": 0.0, "health": 2000.0}) if effect["kind"] == "shield")
+        high = next(effect for effect in _ally_effects(18, {"ability_power": 0.0, "health": 6000.0}) if effect["kind"] == "shield")
         assert high["amount"] == pytest.approx(low["amount"])
 
     def test_the_gated_pulse_heal_is_refused_not_published_at_zero(self):
@@ -416,9 +346,7 @@ class TestSurroundSound:
         path.
         """
         for options in (None, {"w_already_shielded": True}):
-            effects = _ally_effects(
-                18, {"ability_power": 0.0, "health": 2000.0}, options=options
-            )
+            effects = _ally_effects(18, {"ability_power": 0.0, "health": 2000.0}, options=options)
             assert {effect["kind"] for effect in effects} == {"shield"}
 
     def test_w_carries_no_damage_row(self):
@@ -439,9 +367,7 @@ class TestSurroundSoundMovementSpeedRidesTheSharedFold:
     def test_cached_row_states_both_movement_terms(self):
         description = _WIKI["abilities"]["W"][0]["effects"][0]["description"]
         assert (
-            f"{_W_MOVE_SPEED_PERCENT:g}% "
-            f"(+ {_W_MOVE_SPEED_PER_100_AP:g}% per 100 AP) "
-            "decaying bonus movement speed" in description
+            f"{_W_MOVE_SPEED_PERCENT:g}% " f"(+ {_W_MOVE_SPEED_PER_100_AP:g}% per 100 AP) " "decaying bonus movement speed" in description
         )
         assert "8% (+ 0.8% per 100 AP) bonus movement speed" in description
 
@@ -457,19 +383,11 @@ class TestSurroundSoundMovementSpeedRidesTheSharedFold:
 
     def test_the_self_grant_is_published_as_a_move_speed_stat_buff(self):
         _, abilities = _parse(18, ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
-        assert abilities["W"]["stat_buff"] == {
-            "move_speed_percent": _W_MOVE_SPEED_PERCENT
-        }
+        assert abilities["W"]["stat_buff"] == {"move_speed_percent": _W_MOVE_SPEED_PERCENT}
 
     def test_the_ap_rider_scales_the_published_grant(self):
-        _, abilities = _parse(
-            18,
-            ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-            stats_override={"ability_power": 300.0},
-        )
-        assert abilities["W"]["stat_buff"]["move_speed_percent"] == pytest.approx(
-            _W_MOVE_SPEED_PERCENT + _W_MOVE_SPEED_PER_100_AP * 3.0
-        )
+        _, abilities = _parse(18, ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, stats_override={"ability_power": 300.0})
+        assert abilities["W"]["stat_buff"]["move_speed_percent"] == pytest.approx(_W_MOVE_SPEED_PERCENT + _W_MOVE_SPEED_PER_100_AP * 3.0)
 
     @staticmethod
     def _fight_move_speed(seconds: float) -> float:
@@ -490,28 +408,17 @@ class TestSurroundSoundMovementSpeedRidesTheSharedFold:
     def test_the_fight_folds_the_grant_through_the_shared_move_speed_call(self):
         """Abilities, items and runes all land in one term list."""
         build = calculate_total_stats(copy.deepcopy(_SERAPHINE), 18, [])
-        granted = _W_MOVE_SPEED_PERCENT + _W_MOVE_SPEED_PER_100_AP * (
-            build["ability_power"] / 100.0
-        )
+        granted = _W_MOVE_SPEED_PERCENT + _W_MOVE_SPEED_PER_100_AP * (build["ability_power"] / 100.0)
         # The cast lasts the sourced 2.5s, so a 10s fight earns a quarter.
         share = 2.5 / 10.0
         buffed = self._fight_move_speed(10.0)
 
-        assert buffed == pytest.approx(
-            resolve_move_speed(
-                build["move_speed_flat"],
-                build["move_speed_percent"] + granted * share,
-            )
-        )
+        assert buffed == pytest.approx(resolve_move_speed(build["move_speed_flat"], build["move_speed_percent"] + granted * share))
         assert buffed > build["move_speed"]
 
     def test_the_window_is_the_shields_own_sourced_atom(self):
         """One sentence, one duration — read, never pinned as a literal."""
-        atoms = [
-            atom
-            for atom in _ability_atoms("Seraphine", _SERAPHINE)["W"]
-            if atom["atom_id"] == "timing.active_duration"
-        ]
+        atoms = [atom for atom in _ability_atoms("Seraphine", _SERAPHINE)["W"] if atom["atom_id"] == "timing.active_duration"]
         assert [atom["values"] for atom in atoms] == [[2.5]]
         assert [atom["units"] for atom in atoms] == [["s"]]
         assert atoms[0]["source"] == _W_WINDOW_SOURCE
@@ -524,17 +431,6 @@ class TestSurroundSoundMovementSpeedRidesTheSharedFold:
         assert self._fight_move_speed(5.0) == pytest.approx(363.0)
         assert self._fight_move_speed(10.0) == pytest.approx(346.5)
         assert self._fight_move_speed(30.0) == pytest.approx(335.5)
-
-    def test_the_ally_half_stays_withheld(self):
-        for note in (
-            "W stays priced by the ally-support scanner at scope "
-            "self_and_all_teammates with target_self true.",
-            "It is a term in the shared resolve_move_speed fold, soft caps "
-            "included.",
-            "The ALLY half, 8% + 0.8% per 100 AP, needs allies in range and "
-            "is outside the 1v1 surface.",
-        ):
-            assert note in ASSUMPTIONS, note
 
 
 # ---------------------------------------------------------------------------

@@ -54,12 +54,7 @@ def ensure_hash_tables() -> None:
     if not HASH_FILE.exists():
         print(f"downloading {HASH_FILE.name} ...")
         _download(f"{HASH_URL_BASE}/hashes.game.txt", HASH_FILE)
-    for name in [
-        "hashes.binhashes.txt",
-        "hashes.binfields.txt",
-        "hashes.bintypes.txt",
-        "hashes.binentries.txt",
-    ]:
+    for name in ["hashes.binhashes.txt", "hashes.binfields.txt", "hashes.bintypes.txt", "hashes.binentries.txt"]:
         dest = CDTB_HASH_DIR / name
         if not dest.exists():
             print(f"downloading {name} ...")
@@ -127,13 +122,8 @@ def decompose_items(out: Path) -> tuple[Path, int, int, str]:
     if data is None:
         import requests
 
-        print(
-            "items.bin not local; fetching pinned 16.15 dump from CommunityDragon ..."
-        )
-        r = requests.get(
-            "https://raw.communitydragon.org/16.15/game/data/items/items.bin.json",
-            timeout=300,
-        )
+        print("items.bin not local; fetching pinned 16.15 dump from CommunityDragon ...")
+        r = requests.get("https://raw.communitydragon.org/16.15/game/data/items/items.bin.json", timeout=300)
         if r.status_code != 200:
             raise RuntimeError(
                 "items.bin unavailable locally and 16.15 CDN dump 404; "
@@ -189,12 +179,7 @@ def main():
 
     if args.items:
         dest, raw, parsed, source = decompose_items(out)
-        receipt["files"]["items"] = {
-            "path": str(dest),
-            "raw_bytes": raw,
-            "json_chars": parsed,
-            "source": source,
-        }
+        receipt["files"]["items"] = {"path": str(dest), "raw_bytes": raw, "json_chars": parsed, "source": source}
         print(f"items -> {dest} ({raw} raw bytes)")
 
     if args.champions:

@@ -15,9 +15,7 @@ _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 def _q_parts(**options):
     """Mortal Steel's parts for one option state."""
-    parsed = parse_champion_abilities(
-        cc_review.kit("Yone"), 18, 100.0, _RANKS, champion_options=options or None
-    )
+    parsed = parse_champion_abilities(cc_review.kit("Yone"), 18, 100.0, _RANKS, champion_options=options or None)
     return parsed["Q"]["parts"]
 
 
@@ -29,13 +27,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Yone")
-        assert yone.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "W": "none",
-            "R": "pull",
-            "P": "none",
-            "E": "none",
-        }
+        assert yone.MODULE_CC == {"Q": CC_PER_PART, "W": "none", "R": "pull", "P": "none", "E": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         r_text = cc_review.slot_text(data, "R")
         assert "pulls them towards the location yone blinked to" in r_text
@@ -43,9 +35,7 @@ class TestReviewedCrowdControl:
 
     def test_fate_sealed_damage_rides_the_gust_not_the_mark(self):
         assert yone._R_GUST_DELAY_SECONDS == 0.3
-        assert "after 0.3 seconds, a gust rushes" in cc_review.slot_text(
-            cc_review.kit("Yone"), "R"
-        )
+        assert "after 0.3 seconds, a gust rushes" in cc_review.slot_text(cc_review.kit("Yone"), "R")
 
     def test_mortal_steel_carries_the_branch_it_is_cast_on(self):
         """The whirlwind knocks up; the ordinary thrust does not.

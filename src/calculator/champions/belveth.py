@@ -1,24 +1,3 @@
-"""Bel'Veth: revision-backed slot map for the archetype engine.
-
-P (Death in Lavender) has no direct damage: ability casts grant a flat bonus
-attack speed for three seconds and permanent Lavender stacks grant a further
-share each by champion level.
-Q (Void Surge) is four directional dashes, so ``q_casts`` multiplies the cast
-count.  The dashes crit and apply item on-hits at full effectiveness, and the
-real per-direction cooldown is prose: the cached field holds the cast lockout.
-W (Above and Below) is the one generic-shaped slot, a plain "Magic Damage" read
-with its sourced knock-up.
-E (Royal Maelstrom) computes its slash count from final bonus attack speed,
-``floor(6 + bonus_as_percent / 40)``, and interpolates per-slash damage between
-the cached minimum and maximum by target missing health.  Slashes crit and apply
-item on-hits at 12 to 24%, interpolated by the same fraction.  Its monster rows
-and its "Damage Reduction" row must never parse as damage.
-R (Endless Banquet) is three components: the Void Coral explosion, the True Form
-stat buff, whose TOTAL-attack-speed multiplier needs custom engine handling and
-must NOT feed E's slash count, and a ramping every-attack true damage proc
-emitted as the synthetic ``R_onhit`` slot.  Void Remora pets are skipped.
-"""
-
 import math
 from collections.abc import Mapping
 from typing import Any
@@ -26,59 +5,29 @@ from typing import Any
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .engine import BUFF, ONHIT, SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, missing_hp_fraction, ranked_slot
 from .ranked_slots import ranked_at
 from .shared_option_keys import TARGET_MISSING_HP_OPTION
 from .slot_control import with_control
 from .slot_entries import ability_on_hit_entry, damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    extract_value,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# HARDCODED: verify on patch updates — wiki-prose values with no JSON home.
-# https://wiki.leagueoflegends.com/en-us/Bel%27Veth
 _BELVETH_P_SPELL = spell_object("Bel'Veth", "BelvethPassive")
-PASSIVE_BASIC_ATTACK_RATIO = data_value(
-    _BELVETH_P_SPELL, "AttackADRatio"
-)  # patch 26.15 restored full basic-attack damage
-PASSIVE_ON_HIT_RATIO = data_value(
-    _BELVETH_P_SPELL, "OnHitRatio"
-)  # 26.15 removed the 75% on-hit rider modifier
-PASSIVE_TEMP_BONUS_AS = 20.0  # refreshed for 3 seconds by every ability cast
-Q_DIRECTION_COOLDOWNS = (16.0, 15.0, 14.0, 13.0, 12.0)  # per-direction dash CD
-Q_ON_HIT_EFFECTIVENESS = 1.0  # 26.15 removed the 75% Q on-hit reduction
-E_BASE_SLASHES = int(  # base slash count
-    data_value(spell_object("Bel'Veth", "BelvethE"), "NumberOfStrikes")
-)
-E_BONUS_AS_PER_EXTRA_SLASH = 40.0  # +1 slash per 40% bonus attack speed
-# The frenzy's own length, which is also the slashes' schedule: "Bel'Veth
-# enters a frenzy for 1.5 seconds" and "she rapidly slashes at the nearest
-# enemy ... up to 6 (+ 1 per 40% bonus attack speed) times over the
-# duration" (data/champions.json Bel'Veth E).  A count over a duration is a
-# whole schedule, so the slashes are spaced across it evenly.
+PASSIVE_BASIC_ATTACK_RATIO = data_value(_BELVETH_P_SPELL, "AttackADRatio")
+PASSIVE_ON_HIT_RATIO = data_value(_BELVETH_P_SPELL, "OnHitRatio")
+PASSIVE_TEMP_BONUS_AS = 20.0
+Q_DIRECTION_COOLDOWNS = (16.0, 15.0, 14.0, 13.0, 12.0)
+Q_ON_HIT_EFFECTIVENESS = 1.0
+E_BASE_SLASHES = int(data_value(spell_object("Bel'Veth", "BelvethE"), "NumberOfStrikes"))
+E_BONUS_AS_PER_EXTRA_SLASH = 40.0
 E_DURATION_SECONDS = 1.5
-E_ON_HIT_MIN_EFFECTIVENESS = 0.12  # per-slash on-hits at 0% missing HP
-E_ON_HIT_MAX_EFFECTIVENESS = 0.24  # per-slash on-hits at 100% missing HP
-R_ONHIT_CADENCE = 1  # patch 26.15: R passive procs on every attack
+E_ON_HIT_MIN_EFFECTIVENESS = 0.12
+E_ON_HIT_MAX_EFFECTIVENESS = 0.24
+R_ONHIT_CADENCE = 1
 
 
-def _per_level_scaling(
-    ability: Mapping[str, Any], occurrence: int, level: int
-) -> float:
-    """Value of the N-th "Per-Level Scaling" leveling entry at *level*.
-
-    Death in Lavender stores its permanent-stack AS under this generic
-    attribute name. Arrays clamp at their last value when shorter than the
-    requested level (``sum_modifiers`` index clamping).
-    """
+def _per_level_scaling(ability: Mapping[str, Any], occurrence: int, level: int) -> float:
     seen = 0
     for effect in ability.get("effects", []):
         for leveling in effect.get("leveling", []):
@@ -91,34 +40,19 @@ def _per_level_scaling(
 
 @ability_slot()
 def _death_in_lavender(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: full basic-attack damage, full on-hits, and bonus attack speed.
-
-    BUFF phase — the bonus AS (temporary buff + permanent Lavender stacks)
-    is fed into ``ctx.stats`` so E's slash count sees it, and emitted as
-    a ``stat_buff`` so the fight engine's auto count scales too. The attack
-    override keeps attacks at full damage while scaling every on-hit rider
-    (items, spellblade, R's ramping proc).
-    """
     temp_as = PASSIVE_TEMP_BONUS_AS
     per_stack = _per_level_scaling(ability, 0, ctx.level)
     stacks = max(0, int(ctx.option("lavender_stacks")))
     bonus_as = temp_as + per_stack * stacks
 
-    # Parse-time context: E's slash count reads bonus_attack_speed.
     ctx.stats["bonus_attack_speed"] = ctx.stat("bonus_attack_speed") + bonus_as
-    ctx.stats["attack_speed"] = ctx.stat("attack_speed") + ctx.stat(
-        "attack_speed_ratio"
-    ) * (bonus_as / 100.0)
+    ctx.stats["attack_speed"] = ctx.stat("attack_speed") + ctx.stat("attack_speed_ratio") * (bonus_as / 100.0)
 
     entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical")
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
-    entry["auto_attack_override"] = {
-        "damage_ratio": PASSIVE_BASIC_ATTACK_RATIO,
-        "on_hit_effectiveness": PASSIVE_ON_HIT_RATIO,
-    }
+    entry["auto_attack_override"] = {"damage_ratio": PASSIVE_BASIC_ATTACK_RATIO, "on_hit_effectiveness": PASSIVE_ON_HIT_RATIO}
     entry["detail"] = (
-        f"+{bonus_as:.1f}% bonus attack speed; basic attacks deal full "
-        f"damage and on-hit riders deal {PASSIVE_ON_HIT_RATIO:.0%}"
+        f"+{bonus_as:.1f}% bonus attack speed; basic attacks deal full " f"damage and on-hit riders deal {PASSIVE_ON_HIT_RATIO:.0%}"
     )
     return entry
 
@@ -127,10 +61,7 @@ _death_in_lavender.phase = BUFF
 
 
 @ranked_slot
-def _void_surge(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: ``q_casts`` directional dashes, each 12-20 + 105% AD, can crit."""
+def _void_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_dash = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     casts = min(max(int(ctx.option("q_casts")), 1), 4)
     cooldown = Q_DIRECTION_COOLDOWNS[min(rank - 1, len(Q_DIRECTION_COOLDOWNS) - 1)]
@@ -141,48 +72,19 @@ def _void_surge(
         "cooldown": cooldown,
         "damage_type": "physical",
         "total_raw": per_dash * casts,
-        "parts": (
-            # Directional dashes are an explicitly ordered sequence inside
-            # the cast.  The current cache does not publish a sub-dash delay,
-            # so they share the cast boundary while retaining deterministic
-            # application order for R's carried on-hit state.
-            DamagePart(
-                "physical",
-                per_dash,
-                count=casts,
-                crit_effectiveness=1.0,
-            ),
-        ),
-        # Each dash is its own cast (per-cast item procs, e.g. Muramana).
+        "parts": (DamagePart("physical", per_dash, count=casts, crit_effectiveness=1.0),),
         "cast_instances": casts,
-        # Each dash applies item on-hit effects at 100% — Q's own
-        # modifier, independent of the passive's auto-only modifier. Q is
-        # NOT an attack: on-hit trigger only (no on-attack cadences).
-        "applies_item_on_hits": {
-            "effectiveness": Q_ON_HIT_EFFECTIVENESS,
-            "hits": casts,
-            "triggers": ("on_hit",),
-        },
+        "applies_item_on_hits": {"effectiveness": Q_ON_HIT_EFFECTIVENESS, "hits": casts, "triggers": ("on_hit",)},
     }
 
 
 @ranked_slot
-def _royal_maelstrom(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: slash count from final bonus AS; per-slash damage interpolates
-    between the JSON min/max attributes by target missing health."""
+def _royal_maelstrom(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     missing = missing_hp_fraction(ctx)
-    min_hit = extract_named(
-        ability, "Minimum Physical Damage per hit", rank, ctx.stats, ctx.target
-    )
-    max_hit = extract_named(
-        ability, "Maximum Physical Damage per hit", rank, ctx.stats, ctx.target
-    )
+    min_hit = extract_named(ability, "Minimum Physical Damage per hit", rank, ctx.stats, ctx.target)
+    max_hit = extract_named(ability, "Maximum Physical Damage per hit", rank, ctx.stats, ctx.target)
     per_slash = min_hit + (max_hit - min_hit) * missing
 
-    # Final bonus AS: items + passive (P is BUFF phase, already applied).
-    # True Form's total-AS multiplier is NOT bonus AS and never counts.
     bonus_as = ctx.stat("bonus_attack_speed")
     slashes = E_BASE_SLASHES + math.floor(bonus_as / E_BONUS_AS_PER_EXTRA_SLASH + 1e-9)
 
@@ -193,99 +95,43 @@ def _royal_maelstrom(
         "damage_type": "physical",
         "total_raw": per_slash * slashes,
         "parts": (
-            # The slash count and the frenzy's duration are both cached, so
-            # the slashes spread evenly across it: the first on the cast
-            # boundary, the rest one share of the duration apart.  Royal
-            # Maelstrom only slashes — nothing in the cached text controls
-            # what it damages.
             DamagePart(
-                "physical",
-                per_slash,
-                count=slashes,
-                crit_effectiveness=1.0,
-                time_offset=0.0,
-                hit_interval=E_DURATION_SECONDS / slashes,
+                "physical", per_slash, count=slashes, crit_effectiveness=1.0, time_offset=0.0, hit_interval=E_DURATION_SECONDS / slashes
             ),
         ),
-        # Each slash applies item on-hits at 12-24%, interpolated by the
-        # same missing-health fraction as the slash damage. Slashes are
-        # real attacks (wiki: "on-hit, on-attack, and ability effects"),
-        # so they also advance on-attack cadences (Guinsoo phantom).
         "applies_item_on_hits": {
-            "effectiveness": E_ON_HIT_MIN_EFFECTIVENESS
-            + (E_ON_HIT_MAX_EFFECTIVENESS - E_ON_HIT_MIN_EFFECTIVENESS) * missing,
+            "effectiveness": E_ON_HIT_MIN_EFFECTIVENESS + (E_ON_HIT_MAX_EFFECTIVENESS - E_ON_HIT_MIN_EFFECTIVENESS) * missing,
             "hits": slashes,
             "triggers": ("on_hit", "on_attack"),
         },
-        "detail": (
-            f"{slashes} slashes at {per_slash:.0f} each "
-            f"({missing:.0%} target missing health)"
-        ),
+        "detail": (f"{slashes} slashes at {per_slash:.0f} each " f"({missing:.0%} target missing health)"),
     }
 
 
 @ranked_slot
-def _endless_banquet(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R active: Void Coral explosion (true damage + 20% missing health),
-    plus the True Form stat buff when the ``true_form`` option is on."""
+def _endless_banquet(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     missing = missing_hp_fraction(ctx)
     max_hp = ctx.target_stat("target_max_health")
 
     def missing_health_override(unit: str, value: float) -> float | None:
-        # The JSON's missing-health modifier resolves against the shared
-        # ``target_missing_hp_pct`` option, not the parser's full-HP target.
         if "missing health" in unit:
             return value / 100.0 * max_hp * missing
         return None
 
     leveling = find_named_leveling(ability, "True Damage")
-    total = (
-        sum_modifiers(leveling, rank, ctx.stats, ctx.target, missing_health_override)
-        if leveling
-        else 0.0
-    )
+    total = sum_modifiers(leveling, rank, ctx.stats, ctx.target, missing_health_override) if leveling else 0.0
 
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "true",
-        # One explosion at the Coral ("creates an explosion at the location
-        # to deal true damage to enemies within") — one part, one hit,
-        # which carries R's reviewed slow into the event ledger.
-        event_order_certified="single_hit",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "true", event_order_certified="single_hit")
     if bool(ctx.option("true_form")):
         bonus_health = extract_named(ability, "Bonus Health", rank, ctx.stats)
         total_as = extract_value(ability, "Increased Total Attack Speed", rank)
-        entry["stat_buff"] = {
-            "health": bonus_health,
-            # Multiplier on FINAL attack speed (fight-engine handling);
-            # deliberately not bonus_attack_speed — it must not feed the
-            # base + ratio x bonus formula or E's slash count.
-            "total_attack_speed_percent": total_as,
-        }
-        entry["detail"] = (
-            f"True Form: +{bonus_health:.0f} health, "
-            f"+{total_as:.0f}% total attack speed"
-        )
+        entry["stat_buff"] = {"health": bonus_health, "total_attack_speed_percent": total_as}
+        entry["detail"] = f"True Form: +{bonus_health:.0f} health, " f"+{total_as:.0f}% total attack speed"
     return entry
 
 
 @ranked_at("R")
-def _endless_banquet_onhit(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R passive: ramping true damage on every attack and Q/E on-hit.
-
-    Hit k deals k x (2/4/6 + 3% bonus AD) — stacks accumulate on one target
-    and expire after five seconds without a hit. Emitted as a ramping on-hit;
-    the fight engine owns the hit sequence, and each carrier's on-hit
-    modifier (100% autos/Q, 12-24% E) applies to that instance.
-    """
+def _endless_banquet_onhit(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_stack = extract_named(ability, "Bonus True Damage", rank, ctx.stats, ctx.target)
     name = "Endless Banquet (ramping on-hit)"
     return ability_on_hit_entry(
@@ -305,121 +151,17 @@ def _endless_banquet_onhit(
 
 _endless_banquet_onhit.phase = ONHIT
 
-
-OPTIONS: list[dict[str, Any]] = [
-    int_option(
-        TARGET_MISSING_HP_OPTION,
-        50,
-        minimum=0,
-        maximum=100,
-        label="Target missing health %",
-        rotation={
-            "role": "execute",
-            "slot": "E",
-            "condition": "execute",
-            "kind": "execute",
-        },
-    ),
-    int_option(
-        "lavender_stacks",
-        0,
-        minimum=0,
-        maximum=200,
-        label="Permanent Lavender stacks (takedowns)",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    int_option(
-        "q_casts",
-        4,
-        minimum=1,
-        maximum=4,
-        label="Q casts (directional charges used)",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    bool_option(
-        "true_form",
-        False,
-        label="True Form active (consumed Void Coral)",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "The passive's 20% attack speed holds through the combo: every ability cast "
-    "refreshes its three seconds.",
-    "Basic attacks and crits deal 100%, and on-hit riders use Bel'Veth's sourced 100% "
-    "modifier.",
-    "Q applies item on-hit once per dash at 100%, E once per slash at 12 to 24% by "
-    "target missing health.",
-    "Each is the ability's own modifier, independent of the passive's auto-only one.",
-    "R's ramping true damage rides every basic attack and every Q or E on-hit, at the "
-    "carrier's effectiveness.",
-    "Q and E fire on-hit item damage and advance the shared stack counters (Kraken, "
-    "Hullbreaker).",
-    "A proc fires at the effectiveness of the hit that landed it.",
-    "E slashes are real attacks (wiki: on-hit, on-attack and ability effects) and "
-    "advance on-attack cadences.",
-    "A slash-fired Guinsoo phantom re-applies item on-hits at the slash's 12 to 24%.",
-    "Q is on-hit only and never advances an on-attack mechanic.",
-    "E leaves alone the on-attack mechanics the engine does not model per hit: "
-    "energized, Navori, Yun Tal, Runaan's.",
-    "Spellblade (Sheen line) is consumed by the next basic attack — "
-    "never by Q/E applications",
-    "Shared counters see rotation ability hits (cast order, recasts grouped) before "
-    "the fight's autos.",
-    "Target missing health defaults to 50% (shared option driving E slash "
-    "damage, E on-hit effectiveness, and R explosion)",
-    "Q's per-direction dash cooldown 16 to 12s is wiki prose; the JSON holds only the "
-    "1s cast lockout.",
-    "Its bonus-AS haste conversion, 0.25 haste per 1% bonus attack speed, is not "
-    "modeled.",
-    "Monster/minion-only damage components skipped (champion combat calculator)",
-    "Void Remora pets, the R heal and E's damage reduction stay outside the combat "
-    "ledger.",
-    "W's knock-up downtime is sourced and counted; its slow remains utility.",
-    "True Form's total-AS increase multiplies final attack speed and does "
-    "not count as bonus AS for E's slash count",
-    "'Based on level' scalings read the JSON per-level arrays past 18; a short array "
-    "clamps at its last entry.",
-]
-
-SOURCES = load_champion_sources("Bel'Veth")
-
 SLOTS = {
     "P": _death_in_lavender,
     "Q": _void_surge,
-    # One tail slam on one target, so one part and one hit — the
-    # certification that carries W's reviewed knockup into the ledger,
-    # with the interval read off the cached "Knock Up Duration" row
-    # (0.6-1.0s) rather than left unsourced.
     "W": with_control(
-        simple_damage(
-            attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-        ),
-        duration_attr="Knock Up Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Knock Up Duration"
     ),
     "E": _royal_maelstrom,
     "R": _endless_banquet,
     "R_onhit": _endless_banquet_onhit,
 }
 
-# Reviewed crowd control, read from the cached kit.  W (Above and Below)
-# "deals magic damage to enemies hit, knocks them up for a duration, and
-# slows them by 30% for 2 seconds" — the immobilize is the narrower answer
-# of the two.  R (Endless Banquet) consumes the Coral "slowing nearby
-# enemies by 25% : 96% (based on seconds elapsed) for the duration" before
-# its explosion.
-#
-# E's slashes are control-free ("Royal Maelstrom" only slashes) and now
-# ride the cached schedule their own row states — a count "over the
-# duration" of a 1.5-second frenzy — so that review is authored on the part
-# in ``_royal_maelstrom``.
-#
-# Q reviews to no control, and its row still lands as one coarse hit.
-# It is control-free in the cache — Void Surge "deal[s] physical damage to
-# enemies she passes through" — but its row is the four cardinal dashes in
-# one part and the cache spaces them with nothing but "incurs a cooldown
-# between casts", a cooldown it never names.
 MODULE_CC = {"W": "knockup", "E": "none", "R": "slow", "P": "none", "Q": "none"}
 
 parse_abilities = build_parser(SLOTS, "Bel'Veth", cc_kinds=MODULE_CC)

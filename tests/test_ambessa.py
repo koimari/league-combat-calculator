@@ -18,34 +18,18 @@ class TestQ1CunningSweep:
     """Tests for Q1 (Cunning Sweep) damage."""
 
     def test_q1_returns_physical_damage(self, ambessa_data, parse_at) -> None:
-        _, abilities = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"sweetspot": False},
-        )
+        _, abilities = parse_at(ambessa_data, 9, champion_options={"sweetspot": False})
         assert "Q" in abilities
         assert abilities["Q"]["damage_type"] == "physical"
 
     def test_q1_sweetspot_deals_more_damage(self, ambessa_data, parse_at) -> None:
-        _, normal = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"sweetspot": False},
-        )
-        _, sweetspot = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"sweetspot": True},
-        )
+        _, normal = parse_at(ambessa_data, 9, champion_options={"sweetspot": False})
+        _, sweetspot = parse_at(ambessa_data, 9, champion_options={"sweetspot": True})
         assert sweetspot["Q"]["total_raw"] > normal["Q"]["total_raw"]
 
     def test_q1_sweetspot_is_default(self, ambessa_data, parse_at) -> None:
         _, default = parse_at(ambessa_data, 9)
-        _, sweetspot = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"sweetspot": True},
-        )
+        _, sweetspot = parse_at(ambessa_data, 9, champion_options={"sweetspot": True})
         assert abs(default["Q"]["total_raw"] - sweetspot["Q"]["total_raw"]) < 0.1
 
     def test_q1_has_cooldown(self, ambessa_data, parse_at) -> None:
@@ -54,11 +38,7 @@ class TestQ1CunningSweep:
 
     def test_q1_rank1_normal_damage(self, ambessa_data, parse_at) -> None:
         """Verify Q1 rank 1 normal damage = base + bonus AD scaling."""
-        _, abilities = parse_at(
-            ambessa_data,
-            1,
-            champion_options={"sweetspot": False},
-        )
+        _, abilities = parse_at(ambessa_data, 1, champion_options={"sweetspot": False})
         assert abilities["Q"]["total_raw"] > 0
 
 
@@ -79,16 +59,8 @@ class TestQ2SunderingSlam:
         assert abilities["Q"]["name"] != abilities["Q2"]["name"]
 
     def test_q2_sweetspot_deals_more_damage(self, ambessa_data, parse_at) -> None:
-        _, normal = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"sweetspot": False},
-        )
-        _, sweetspot = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"sweetspot": True},
-        )
+        _, normal = parse_at(ambessa_data, 9, champion_options={"sweetspot": False})
+        _, sweetspot = parse_at(ambessa_data, 9, champion_options={"sweetspot": True})
         assert sweetspot["Q2"]["total_raw"] > normal["Q2"]["total_raw"]
 
     def test_q2_shares_q1_cooldown(self, ambessa_data, parse_at) -> None:
@@ -197,13 +169,7 @@ class TestRStatBuffInFightEngine:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert stats["armor_penetration_percent"] > original_pen
 
@@ -214,13 +180,7 @@ class TestRStatBuffInFightEngine:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         effective_armor = result.get("effective_armor", 100)
         assert effective_armor < 100
@@ -233,13 +193,7 @@ class TestRStatBuffInFightEngine:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert "Q2" in result["breakdown"]
         assert result["breakdown"]["Q2"]["total_damage"] > 0
@@ -259,9 +213,7 @@ class TestPassiveDrakehoundsStep:
     def test_passive_scales_with_level(self, ambessa_data, parse_at) -> None:
         _, low = parse_at(ambessa_data, 1)
         _, high = parse_at(ambessa_data, 18)
-        assert parts_raw_total(high["passive"]["parts"], "physical") > parts_raw_total(
-            low["passive"]["parts"], "physical"
-        )
+        assert parts_raw_total(high["passive"]["parts"], "physical") > parts_raw_total(low["passive"]["parts"], "physical")
 
     def test_passive_proc_count_default(self, ambessa_data, parse_at) -> None:
         """Default passive procs should be 4."""
@@ -270,29 +222,19 @@ class TestPassiveDrakehoundsStep:
 
     def test_passive_proc_count_custom(self, ambessa_data, parse_at) -> None:
         """Custom passive proc count should be respected."""
-        _, abilities = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"passive_procs": 6},
-        )
+        _, abilities = parse_at(ambessa_data, 9, champion_options={"passive_procs": 6})
         assert abilities["passive"]["proc_count"] == 6
         per_proc = parts_raw_total(abilities["passive"]["parts"], "physical")
         assert abs(abilities["passive"]["total_raw"] - per_proc * 6) < 0.1
 
     @pytest.mark.parametrize(("level", "restored"), [(1, 40.0), (7, 55.0), (13, 70.0)])
-    def test_passive_energy_restore_breakpoints(
-        self, ambessa_data, parse_at, level, restored
-    ) -> None:
+    def test_passive_energy_restore_breakpoints(self, ambessa_data, parse_at, level, restored) -> None:
         _, abilities = parse_at(ambessa_data, level)
         assert abilities["passive"]["resource_restore_per_proc"] == restored
 
     def test_passive_zero_procs_excluded(self, ambessa_data, parse_at) -> None:
         """Setting passive_procs to 0 should exclude passive."""
-        _, abilities = parse_at(
-            ambessa_data,
-            9,
-            champion_options={"passive_procs": 0},
-        )
+        _, abilities = parse_at(ambessa_data, 9, champion_options={"passive_procs": 0})
         assert "passive" not in abilities
 
     def test_passive_level1_base_damage(self, ambessa_data, parse_at) -> None:
@@ -308,13 +250,9 @@ class TestPassiveDrakehoundsStep:
         item = get_item_by_name("Voltaic Cyclosword")
         _, no_items = parse_at(ambessa_data, 18)
         _, with_item = parse_at(ambessa_data, 18, items=[item])
-        assert parts_raw_total(with_item["passive"]["parts"], "physical") > (
-            parts_raw_total(no_items["passive"]["parts"], "physical")
-        )
+        assert parts_raw_total(with_item["passive"]["parts"], "physical") > (parts_raw_total(no_items["passive"]["parts"], "physical"))
 
-    def test_passive_declares_the_auto_stack_certification(
-        self, ambessa_data, parse_at
-    ) -> None:
+    def test_passive_declares_the_auto_stack_certification(self, ambessa_data, parse_at) -> None:
         """Each proc rides exactly one empowered basic attack."""
         _, abilities = parse_at(ambessa_data, 9)
         passive = abilities["passive"]
@@ -345,24 +283,14 @@ class TestPassiveEventCertification:
 
     def test_timed_payload_probe_certifies_full_timeline(self) -> None:
         """The probe: bare-kit timed Ambessa has no coarse sources."""
-        result = calculate_payload(
-            {
-                "champion": "Ambessa",
-                "level": 18,
-                "items": [],
-                "fight_mode": "timed",
-                "include_auto_attacks": True,
-            }
-        )
+        result = calculate_payload({"champion": "Ambessa", "level": 18, "items": [], "fight_mode": "timed", "include_auto_attacks": True})
         coverage = result["timeline_coverage"]
         assert coverage["complete"] is True
         assert coverage["coarse_sources"] == []
         assert "passive" in coverage["exact_sources"]
 
     def test_timed_passive_events_land_on_the_swing_schedule(self) -> None:
-        result = run_fight(
-            load_public_champion("Ambessa"), 18, [], self._timed_params()
-        )
+        result = run_fight(load_public_champion("Ambessa"), 18, [], self._timed_params())
         assert result["timeline_coverage"]["complete"] is True
         passive = result["breakdown"]["passive"]
         events = passive["damage_events"]
@@ -374,26 +302,16 @@ class TestPassiveEventCertification:
         swings = result["breakdown"]["auto_attacks"]["damage_events"]
         assert times[0] == pytest.approx(swings[0]["time"])
         assert times[0] > 0.0
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            passive["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(passive["total_damage"])
 
-    def test_one_rotation_without_swings_still_prices_no_procs(
-        self, ambessa_data, parse_at
-    ) -> None:
+    def test_one_rotation_without_swings_still_prices_no_procs(self, ambessa_data, parse_at) -> None:
         """The coupling clamp survives certification: no attacks, no procs."""
         stats, abilities = parse_at(ambessa_data, 9)
         result = calculate_fight_damage(
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert "passive" not in result["breakdown"]
 
@@ -408,24 +326,12 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Ambessa")
-        assert ambessa.MODULE_CC == {
-            "Q": "none",
-            "Q2": "none",
-            "W": "none",
-            "R": "stun",
-            "P": "none",
-            "E": "slow",
-        }
+        assert ambessa.MODULE_CC == {"Q": "none", "Q2": "none", "W": "none", "R": "stun", "P": "none", "E": "slow"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
-        assert (
-            "afterwards dealing physical damage and stunning them for 0.4 seconds"
-            in cc_review.slot_text(data, "R")
-        )
+        assert "afterwards dealing physical damage and stunning them for 0.4 seconds" in cc_review.slot_text(data, "R")
 
-    def test_public_execution_lands_after_the_cached_suppression(
-        self, ambessa_data, parse_at
-    ):
+    def test_public_execution_lands_after_the_cached_suppression(self, ambessa_data, parse_at):
         text = cc_review.slot_text(cc_review.kit("Ambessa"), "R")
         assert "suppresses them for 0.75 seconds" in text
         _, abilities = parse_at(ambessa_data, 18)

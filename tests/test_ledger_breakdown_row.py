@@ -76,19 +76,11 @@ class TestEveryReaderAnswersNoneRatherThanASubstitute:
     """The other half of optional: what a reader does with a row that
     stamped nothing, which is what a converted call site now branches on."""
 
-    @pytest.mark.parametrize(
-        ("reader", "key", "stamp"),
-        READERS,
-        ids=[key for _reader, key, _stamp in READERS],
-    )
+    @pytest.mark.parametrize(("reader", "key", "stamp"), READERS, ids=[key for _reader, key, _stamp in READERS])
     def test_a_stamped_field_reads_back_as_itself(self, reader, key, stamp):
         assert reader({"name": "Q", key: stamp}) == stamp
 
-    @pytest.mark.parametrize(
-        ("reader", "key", "stamp"),
-        READERS,
-        ids=[key for _reader, key, _stamp in READERS],
-    )
+    @pytest.mark.parametrize(("reader", "key", "stamp"), READERS, ids=[key for _reader, key, _stamp in READERS])
     def test_an_unstamped_field_reads_as_none(self, reader, key, stamp):
         assert reader(INFORMATIONAL) is None
 

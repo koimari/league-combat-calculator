@@ -19,26 +19,14 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Malzahar")
-        assert malzahar.MODULE_CC == {
-            "Q": "silence",
-            "E": "none",
-            "R": "suppression",
-            "P": "none",
-            "W": "none",
-        }
-        assert "are dealt magic damage and silenced for a duration" in (
-            cc_review.slot_text(data, "Q")
-        )
+        assert malzahar.MODULE_CC == {"Q": "silence", "E": "none", "R": "suppression", "P": "none", "W": "none"}
+        assert "are dealt magic damage and silenced for a duration" in (cc_review.slot_text(data, "Q"))
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
-        assert "suppressing and revealing the target and dealing them magic" in (
-            cc_review.slot_text(data, "R")
-        )
+        assert "suppressing and revealing the target and dealing them magic" in (cc_review.slot_text(data, "R"))
 
     def test_call_of_the_void_lands_on_its_sourced_portal_delay(self):
         data = cc_review.kit("Malzahar")
-        assert "After 0.4 seconds, enemies between the portals are dealt" in (
-            data["abilities"]["Q"][0]["effects"][0]["description"]
-        )
+        assert "After 0.4 seconds, enemies between the portals are dealt" in (data["abilities"]["Q"][0]["effects"][0]["description"])
         (part,) = parse_champion_abilities(data, 18, 100.0, _RANKS)["Q"]["parts"]
         assert part.time_offset == 0.4
         assert part.cc_kind == "silence"
@@ -47,13 +35,7 @@ class TestReviewedCrowdControl:
         """W's cast authors no part; its Voidlings ride their own row."""
         data = cc_review.kit("Malzahar")
         assert malzahar.MODULE_CC["W"] == "none"
-        parsed = parse_champion_abilities(
-            data,
-            18,
-            100.0,
-            _RANKS,
-            champion_options={"fight_duration_seconds": 10.0},
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, _RANKS, champion_options={"fight_duration_seconds": 10.0})
         assert parsed["W"]["parts"] == ()
         assert parsed["voidling_attacks"]["damage_events"]
 

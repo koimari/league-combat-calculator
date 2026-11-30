@@ -57,10 +57,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from scripts.source_receipt import cache_patch
 from src.calculator.ally_packet_shape import producer_item
-from src.calculator.champions import (
-    parse_champion_abilities,
-    registered_champion_names,
-)
+from src.calculator.champions import parse_champion_abilities, registered_champion_names
 from src.calculator.data_fetcher import fetch_champion_data, fetch_item_data
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight import mitigation, resists
@@ -75,36 +72,23 @@ from src.calculator.item_behavior import (
     TemporaryLethality,
     ThresholdDefenseRule,
 )
-from src.calculator.item_behavior_catalog import (
-    behavior_rules,
-    rule_owners,
-)
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.item_behavior_catalog import behavior_rules, rule_owners
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 from src.calculator.public_response import serialize_fight_result
 from src.calculator.scenario import parse_scenario_request, resolve_scenario
 from src.calculator.stats import calculate_total_stats
-from src.calculator.trigger_stream import (
-    CAPABILITIES,
-    cross_participant_packet_source,
-)
+from src.calculator.trigger_stream import CAPABILITIES, cross_participant_packet_source
 
 FINGERPRINTS_PATH = REPO_ROOT / "docs" / "receipts" / "campaign-fingerprints.json"
-SCHEDULE_RECEIPT_PATH = (
-    REPO_ROOT / "docs" / "receipts" / "receipt-walk-retirement-schedule.json"
-)
+SCHEDULE_RECEIPT_PATH = REPO_ROOT / "docs" / "receipts" / "receipt-walk-retirement-schedule.json"
 
 # Metadata keys ``compare`` ignores.  ``git_head`` moves every commit, the
 # ``src`` tree sha moves on a comment-only edit, and the two fetch stamps move
 # on every data pull — without one named home for them, "zero diffs on a pure
 # refactor" is false for every commit and the strongest gate in the tree
 # gets routinely waived.
-COMPARE_EXCLUDED_PROVENANCE: frozenset[str] = frozenset(
-    {"git_head", "src_tree_sha", "champions_fetched_at", "items_fetched_at"}
-)
+COMPARE_EXCLUDED_PROVENANCE: frozenset[str] = frozenset({"git_head", "src_tree_sha", "champions_fetched_at", "items_fetched_at"})
 
 # ``fingerprint``'s domain is the numeric sections; ``metadata`` is excluded
 # whole, because it carries exactly the provenance above plus counts derived
@@ -187,11 +171,7 @@ def _error_entry(exc):
 
 
 def _default_target_stats():
-    return {
-        "target_max_health": SNAPSHOT_TARGET_HEALTH,
-        "target_current_health": SNAPSHOT_TARGET_HEALTH,
-        "target_missing_health": 0.0,
-    }
+    return {"target_max_health": SNAPSHOT_TARGET_HEALTH, "target_current_health": SNAPSHOT_TARGET_HEALTH, "target_missing_health": 0.0}
 
 
 def _parse_abilities_fresh(champion_data, level: int, items):
@@ -214,16 +194,7 @@ def _parse_abilities_fresh(champion_data, level: int, items):
     return stats, abilities
 
 
-def _run_fight(
-    champion_data,
-    level,
-    items,
-    *,
-    auto_attack_uptime=0.0,
-    one_rotation=True,
-    duration=ONE_ROTATION_DURATION,
-    keystone="",
-):
+def _run_fight(champion_data, level, items, *, auto_attack_uptime=0.0, one_rotation=True, duration=ONE_ROTATION_DURATION, keystone=""):
     """Fight at fixed regression target stats, mirroring evaluate_build.
 
     Default is a one-rotation burst with no autos and an empty rune page.
@@ -255,19 +226,14 @@ def _run_fight(
 def _fight_summary(result):
     summary = {
         "total_damage": round(float(result.get("total_damage", 0.0)), 2),
-        "breakdown_totals": {
-            key: round(float(entry.get("total_damage", 0.0)), 2)
-            for key, entry in result.get("breakdown", {}).items()
-        },
+        "breakdown_totals": {key: round(float(entry.get("total_damage", 0.0)), 2) for key, entry in result.get("breakdown", {}).items()},
     }
     if "dps" in result:
         summary["dps"] = round(float(result["dps"]), 2)
     return summary
 
 
-def snapshot_champion_baselines(
-    champions: dict[str, Any],
-) -> dict[str, dict[str, Any]]:
+def snapshot_champion_baselines(champions: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """Section 1: stats at levels 1/11/18 and level-11 abilities, all champions."""
     out = {}
     for key in sorted(champions):
@@ -275,9 +241,7 @@ def snapshot_champion_baselines(
         entry = {"stats": {}}
         for level in STAT_LEVELS:
             try:
-                entry["stats"][str(level)] = _rounded(
-                    calculate_total_stats(copy.deepcopy(data), level, [])
-                )
+                entry["stats"][str(level)] = _rounded(calculate_total_stats(copy.deepcopy(data), level, []))
             except Exception as exc:
                 entry["stats"][str(level)] = _error_entry(exc)
         try:
@@ -290,9 +254,7 @@ def snapshot_champion_baselines(
 
 
 def _resolve_build(
-    requested_names: Iterable[str],
-    items_by_name: Mapping[str, dict[str, Any]],
-    substitutions: list[dict[str, str | None]],
+    requested_names: Iterable[str], items_by_name: Mapping[str, dict[str, Any]], substitutions: list[dict[str, str | None]]
 ) -> list[dict[str, Any]]:
     """Resolve build item names against cached data, logging missing names."""
     build = []
@@ -306,9 +268,7 @@ def _resolve_build(
 
 
 def snapshot_registered_fights(
-    champions: Mapping[str, Any],
-    items_by_name: Mapping[str, dict[str, Any]],
-    substitutions: list[dict[str, str | None]],
+    champions: Mapping[str, Any], items_by_name: Mapping[str, dict[str, Any]], substitutions: list[dict[str, str | None]]
 ) -> dict[str, dict[str, Any]]:
     """Section 2: fights for every registered champion, 4 builds x 2 levels.
 
@@ -320,9 +280,7 @@ def snapshot_registered_fights(
         "no_items": [],
         "physical_build": _resolve_build(PHYSICAL_BUILD, items_by_name, substitutions),
         "magic_build": _resolve_build(MAGIC_BUILD, items_by_name, substitutions),
-        "spellblade_build": _resolve_build(
-            SPELLBLADE_BUILD, items_by_name, substitutions
-        ),
+        "spellblade_build": _resolve_build(SPELLBLADE_BUILD, items_by_name, substitutions),
     }
     by_display_name = {data.get("name"): data for data in champions.values()}
     out = {}
@@ -333,20 +291,12 @@ def snapshot_registered_fights(
             for build_name, build_items in builds.items():
                 champion_data = by_display_name[display_name]
                 try:
-                    fights[build_name] = _fight_summary(
-                        _run_fight(champion_data, level, build_items)
-                    )
+                    fights[build_name] = _fight_summary(_run_fight(champion_data, level, build_items))
                 except Exception as exc:
                     fights[build_name] = _error_entry(exc)
                 try:
                     fights["sustained"][build_name] = _fight_summary(
-                        _run_fight(
-                            champion_data,
-                            level,
-                            build_items,
-                            auto_attack_uptime=1.0,
-                            one_rotation=False,
-                        )
+                        _run_fight(champion_data, level, build_items, auto_attack_uptime=1.0, one_rotation=False)
                     )
                 except Exception as exc:
                     fights["sustained"][build_name] = _error_entry(exc)
@@ -356,9 +306,7 @@ def snapshot_registered_fights(
 
 
 def snapshot_keystone_fights(
-    champions: Mapping[str, Any],
-    items_by_name: Mapping[str, dict[str, Any]],
-    substitutions: list[dict[str, str | None]],
+    champions: Mapping[str, Any], items_by_name: Mapping[str, dict[str, Any]], substitutions: list[dict[str, str | None]]
 ) -> dict[str, dict[str, Any]]:
     """Section 4: the two swing-scheduling keystones, armed.
 
@@ -402,20 +350,13 @@ def snapshot_keystone_fights(
 def _sweep_entry(champion_data, item, **fight_kwargs):
     """One item's sweep reading: its total and the rows it authored."""
     try:
-        result = _run_fight(
-            champion_data, ABILITY_LEVEL, [item], auto_attack_uptime=1.0, **fight_kwargs
-        )
+        result = _run_fight(champion_data, ABILITY_LEVEL, [item], auto_attack_uptime=1.0, **fight_kwargs)
     except Exception as exc:
         return _error_entry(exc)
-    return {
-        "total_damage": round(float(result.get("total_damage", 0.0)), 2),
-        "breakdown_keys": sorted(result.get("breakdown", {})),
-    }
+    return {"total_damage": round(float(result.get("total_damage", 0.0)), 2), "breakdown_keys": sorted(result.get("breakdown", {}))}
 
 
-def snapshot_item_sweep(
-    champions: Mapping[str, Any], items: Mapping[str, Any]
-) -> dict[str, dict[str, Any]]:
+def snapshot_item_sweep(champions: Mapping[str, Any], items: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     """Section 3: every item, alone, at level 11, in two arms.
 
     The one-rotation arm runs Vayne and Ahri with auto_attack_uptime=1.0 —
@@ -432,10 +373,7 @@ def snapshot_item_sweep(
     hand-kept availability list would.
     """
     by_display_name = {data.get("name"): data for data in champions.values()}
-    sweep_champions = [
-        ("ahri", by_display_name["Ahri"]),
-        ("vayne", by_display_name["Vayne"]),
-    ]
+    sweep_champions = [("ahri", by_display_name["Ahri"]), ("vayne", by_display_name["Vayne"])]
     timed_champion = by_display_name[SWEEP_TIMED_CHAMPION]
     timed_label = SWEEP_TIMED_CHAMPION.lower().replace("'", "").replace(" ", "_")
     out = {}
@@ -444,18 +382,14 @@ def snapshot_item_sweep(
         for label, champion_data in sweep_champions:
             entry[label] = _sweep_entry(champion_data, item)
         for duration in SWEEP_TIMED_DURATIONS:
-            entry[f"{timed_label}_{duration:g}s"] = _sweep_entry(
-                timed_champion, item, one_rotation=False, duration=duration
-            )
+            entry[f"{timed_label}_{duration:g}s"] = _sweep_entry(timed_champion, item, one_rotation=False, duration=duration)
         out[item.get("name", "")] = entry
     return out
 
 
 def _git(*args: str) -> str:
     """One git command's stdout, or "" when git rejects the request."""
-    result = subprocess.run(
-        ["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False
-    )
+    result = subprocess.run(["git", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
@@ -509,25 +443,14 @@ def build_snapshot() -> dict[str, Any]:
     items_by_name = {data["name"]: data for data in items.values()}
     substitutions = []
     item_sweep = snapshot_item_sweep(champions, items)
-    sweep_errors = sum(
-        1 for entry in item_sweep.values() for side in entry.values() if "error" in side
-    )
+    sweep_errors = sum(1 for entry in item_sweep.values() for side in entry.values() if "error" in side)
     sections = {
         "champion_baselines": snapshot_champion_baselines(champions),
-        "registered_champion_fights": snapshot_registered_fights(
-            champions, items_by_name, substitutions
-        ),
+        "registered_champion_fights": snapshot_registered_fights(champions, items_by_name, substitutions),
         "item_sweep": item_sweep,
-        "keystone_fights": snapshot_keystone_fights(
-            champions, items_by_name, substitutions
-        ),
+        "keystone_fights": snapshot_keystone_fights(champions, items_by_name, substitutions),
     }
-    return {
-        **sections,
-        "metadata": snapshot_metadata(
-            champions, items, substitutions, sweep_errors, sections=sections
-        ),
-    }
+    return {**sections, "metadata": snapshot_metadata(champions, items, substitutions, sweep_errors, sections=sections)}
 
 
 # ---------------------------------------------------------------------------
@@ -544,11 +467,7 @@ FINGERPRINT_COUNT_FIELDS = ("sections", "entries", "leaves", "numeric_leaves")
 
 def numeric_sections(snapshot: Mapping[str, Any]) -> dict[str, Any]:
     """Every top-level section ``fingerprint`` counts — ``metadata`` excluded."""
-    return {
-        key: value
-        for key, value in snapshot.items()
-        if key not in FINGERPRINT_EXCLUDED_SECTIONS
-    }
+    return {key: value for key, value in snapshot.items() if key not in FINGERPRINT_EXCLUDED_SECTIONS}
 
 
 def _count_leaves(value):
@@ -582,10 +501,7 @@ def exact_values_digest(snapshot: Mapping[str, Any]) -> str:
     A test recomputes this, which is what the field it replaces lacked (SR6).
     """
     scenarios = snapshot.get("coupled_scenarios", {})
-    payload = {
-        str(scenario): dict(sorted(totals.items()))
-        for scenario, totals in sorted(scenarios.items())
-    }
+    payload = {str(scenario): dict(sorted(totals.items())) for scenario, totals in sorted(scenarios.items())}
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
     return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
@@ -604,9 +520,7 @@ def fingerprint(snapshot: Mapping[str, Any]) -> dict[str, int | str]:
     return {
         **fingerprint_counts(numeric_sections(snapshot)),
         "snapshot_kind": str(metadata.get("snapshot_kind", PAIR_SNAPSHOT_KIND)),
-        "excluded_metadata": ",".join(
-            sorted(set(metadata) & COMPARE_EXCLUDED_PROVENANCE)
-        ),
+        "excluded_metadata": ",".join(sorted(set(metadata) & COMPARE_EXCLUDED_PROVENANCE)),
         "src_tree_sha": str(metadata.get("src_tree_sha", "")),
     }
 
@@ -616,14 +530,7 @@ def fingerprint(snapshot: Mapping[str, Any]) -> dict[str, int | str]:
 # ---------------------------------------------------------------------------
 
 Transition = Literal[
-    "value",
-    "zero_to_value",
-    "value_to_zero",
-    "value_to_error",
-    "error_to_value",
-    "absent_to_value",
-    "value_to_absent",
-    "text_change",
+    "value", "zero_to_value", "value_to_zero", "value_to_error", "error_to_value", "absent_to_value", "value_to_absent", "text_change"
 ]
 
 # A leaf whose path names damage: the sections differ between the two
@@ -730,12 +637,7 @@ def _identity(member):
             return value
         origin = member.get(ORIGIN_FIELD)
         ordinal = member.get(ORDINAL_FIELD)
-        if (
-            isinstance(origin, str)
-            and origin
-            and isinstance(ordinal, int)
-            and not isinstance(ordinal, bool)
-        ):
+        if isinstance(origin, str) and origin and isinstance(ordinal, int) and not isinstance(ordinal, bool):
             return f"{origin}#{ordinal}"
     return None
 
@@ -803,20 +705,12 @@ def _identity_keyed_diffs(path: str, old, new, out):
     for identity, position in old_index.items():
         member_path = f"{path}[{position}]"
         if identity in new_index:
-            _leaf_diffs(
-                member_path,
-                old[position],
-                new[new_index[identity]],
-                out,
-                identity=identity,
-            )
+            _leaf_diffs(member_path, old[position], new[new_index[identity]], out, identity=identity)
         else:
             out.append(_leaf_diff(member_path, old[position], ABSENT, identity))
     for identity, position in new_index.items():
         if identity not in old_index:
-            out.append(
-                _leaf_diff(f"{path}[{position}]", ABSENT, new[position], identity)
-            )
+            out.append(_leaf_diff(f"{path}[{position}]", ABSENT, new[position], identity))
     return True
 
 
@@ -827,13 +721,7 @@ def _leaf_diffs(path: str, old, new, out, *, identity=None):
         return
     if isinstance(old, Mapping) and isinstance(new, Mapping):
         for key in sorted(set(old) | set(new)):
-            _leaf_diffs(
-                f"{path}/{key}",
-                old.get(key, ABSENT),
-                new.get(key, ABSENT),
-                out,
-                identity=identity,
-            )
+            _leaf_diffs(f"{path}/{key}", old.get(key, ABSENT), new.get(key, ABSENT), out, identity=identity)
         return
     if isinstance(old, list) and isinstance(new, list):
         if _identity_keyed_diffs(path, old, new, out):
@@ -884,11 +772,7 @@ def leaf_report(old: Mapping[str, Any], new: Mapping[str, Any]) -> tuple[LeafDif
     """
     diffs = []
     _leaf_diffs("", old, new, diffs)
-    return tuple(
-        sorted(
-            diffs, key=lambda d: (d.section, -abs(d.percent), d.path, d.identity or "")
-        )
-    )
+    return tuple(sorted(diffs, key=lambda d: (d.section, -abs(d.percent), d.path, d.identity or "")))
 
 
 def qualifies_for_investigation(diff: LeafDiff) -> bool:
@@ -897,9 +781,7 @@ def qualifies_for_investigation(diff: LeafDiff) -> bool:
         return True
     if abs(diff.percent) > INVESTIGATION_PERCENT:
         return True
-    return diff.abs_delta > INVESTIGATION_DAMAGE_ABS_DELTA and any(
-        token in diff.path for token in DAMAGE_LEAF_TOKENS
-    )
+    return diff.abs_delta > INVESTIGATION_DAMAGE_ABS_DELTA and any(token in diff.path for token in DAMAGE_LEAF_TOKENS)
 
 
 def receipt_numeric_leaves(kind: str) -> int | None:
@@ -942,11 +824,7 @@ class CoupledScenario:
     def equipped(self) -> frozenset[str]:
         """Every item name this scenario puts on any participant."""
         names = set()
-        for loadout in (
-            self.request,
-            *self.request.get("enemies", ()),
-            *self.request.get("allies", ()),
-        ):
+        for loadout in (self.request, *self.request.get("enemies", ()), *self.request.get("allies", ())):
             names.update(str(name) for name in loadout.get("items", ()))
             if loadout.get("boots"):
                 names.add(str(loadout["boots"]))
@@ -960,14 +838,7 @@ class CoupledScenario:
 # the committed baseline, and every consumer runs the scenario by name and
 # reads that file rather than retyping a figure.
 SYNDRA_PIN_SPLINTERS = (39, 60, 120)
-SYNDRA_PIN_ITEMS = (
-    "Luden's Echo",
-    "Shadowflame",
-    "Banshee's Veil",
-    "Zhonya's Hourglass",
-    "Void Staff",
-    "Mejai's Soulstealer",
-)
+SYNDRA_PIN_ITEMS = ("Luden's Echo", "Shadowflame", "Banshee's Veil", "Zhonya's Hourglass", "Void Staff", "Mejai's Soulstealer")
 # 600 ability power and 10 ability haste exactly, at level 18: the haste is
 # what puts Q's recast at 5.0 s and W's at 7.273 s, and no covered build
 # reaches 600 AP without Mejai's stack option carrying the last 65.
@@ -994,9 +865,7 @@ def _syndra_pin_request(splinters: int, *, cast_order):
         "champion": "Syndra",
         "level": 18,
         "items": list(SYNDRA_PIN_ITEMS),
-        "item_options": {
-            item: dict(options) for item, options in SYNDRA_PIN_ITEM_OPTIONS.items()
-        },
+        "item_options": {item: dict(options) for item, options in SYNDRA_PIN_ITEM_OPTIONS.items()},
         "fight_mode": "time_based",
         "fight_duration": 12,
         "target_health": 10000,
@@ -1017,23 +886,13 @@ def _syndra_pin_scenarios():
     scenarios = []
     for splinters in SYNDRA_PIN_SPLINTERS:
         scenarios.append(
-            CoupledScenario(
-                f"syndra_custom_order_{splinters}",
-                _syndra_pin_request(splinters, cast_order=SYNDRA_CUSTOM_ORDER),
-            )
+            CoupledScenario(f"syndra_custom_order_{splinters}", _syndra_pin_request(splinters, cast_order=SYNDRA_CUSTOM_ORDER))
         )
-        scenarios.append(
-            CoupledScenario(
-                f"syndra_derived_order_{splinters}",
-                _syndra_pin_request(splinters, cast_order=None),
-            )
-        )
+        scenarios.append(CoupledScenario(f"syndra_derived_order_{splinters}", _syndra_pin_request(splinters, cast_order=None)))
     return tuple(scenarios)
 
 
-def _roster_request(
-    champion: str, items, *, enemies, allies, enemy_cards=None, **extra
-):
+def _roster_request(champion: str, items, *, enemies, allies, enemy_cards=None, **extra):
     """A time-based roster request with the fields every scenario shares.
 
     ``enemy_cards`` equips a *defender*, keyed by champion name and carrying
@@ -1057,22 +916,11 @@ def _roster_request(
                 "champion": name,
                 "level": 18,
                 "items": [],
-                **{
-                    field: (list(value) if field == "items" else value)
-                    for field, value in cards.get(name, {}).items()
-                },
+                **{field: (list(value) if field == "items" else value) for field, value in cards.get(name, {}).items()},
             }
             for name in enemies
         ],
-        "allies": [
-            {
-                "champion": name,
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-            for name in allies
-        ],
+        "allies": [{"champion": name, "level": 18, "items": [], "ally_effects_enabled": True} for name in allies],
     }
     request.update(extra)
     return request
@@ -1098,12 +946,7 @@ COUPLED_SCENARIOS = (
     # and an authored charm to arm Command.
     CoupledScenario(
         "mandate_abyssal_curse_roster",
-        _roster_request(
-            "Ahri",
-            ("Imperial Mandate", "Abyssal Mask", "Bloodletter's Curse"),
-            enemies=("Aatrox",),
-            allies=("Pantheon",),
-        ),
+        _roster_request("Ahri", ("Imperial Mandate", "Abyssal Mask", "Bloodletter's Curse"), enemies=("Aatrox",), allies=("Pantheon",)),
     ),
     # The two stack-ledger producers: Carve reads physical damage, Expose
     # Weakness rides a spellblade proc, so this build attacks.
@@ -1124,25 +967,12 @@ COUPLED_SCENARIOS = (
     # shield onto an ally, and declares no owner.
     CoupledScenario(
         "dream_maker_roster",
-        _roster_request(
-            "Lulu",
-            ("Dream Maker",),
-            enemies=("Aatrox",),
-            allies=("Jax",),
-            role="support",
-            role_quest_complete=True,
-        ),
+        _roster_request("Lulu", ("Dream Maker",), enemies=("Aatrox",), allies=("Jax",), role="support", role_quest_complete=True),
     ),
     # The cross-pass roster: Catalyst's Eternity restores are an external,
     # timestamped input the walk consumes on a second pass.
     CoupledScenario(
-        "catalyst_roster",
-        _roster_request(
-            "Ahri",
-            ("Catalyst of Aeons",),
-            enemies=("Aatrox", "Malphite"),
-            allies=("Pantheon",),
-        ),
+        "catalyst_roster", _roster_request("Ahri", ("Catalyst of Aeons",), enemies=("Aatrox", "Malphite"), allies=("Pantheon",))
     ),
     # Both damage-ledger shapes, in score mode.  A score-only fight takes the
     # light positional *tuple* rows unless something held needs the enriched
@@ -1151,37 +981,20 @@ COUPLED_SCENARIOS = (
     #
     # 1. Nothing held reads the event stream: tuple rows.
     CoupledScenario(
-        "score_plain_tuple",
-        _roster_request(
-            "Annie",
-            ("Luden's Echo",),
-            enemies=("Aatrox",),
-            allies=("Pantheon",),
-        ),
-        score_mode=True,
+        "score_plain_tuple", _roster_request("Annie", ("Luden's Echo",), enemies=("Aatrox",), allies=("Pantheon",)), score_mode=True
     ),
     # 2. A holder that scans the per-event *view* but not the damage stream.
     #    Today the gate does not notice, so its scan is handed tuple rows —
     #    the starvation C1 corrects, visible here as a coupled diff.
     CoupledScenario(
         "score_event_view_holder",
-        _roster_request(
-            "Annie",
-            ("Luden's Echo", "Imperial Mandate"),
-            enemies=("Aatrox",),
-            allies=("Pantheon",),
-        ),
+        _roster_request("Annie", ("Luden's Echo", "Imperial Mandate"), enemies=("Aatrox",), allies=("Pantheon",)),
         score_mode=True,
     ),
     # 3. A holder that scans the damage stream: dict rows, before and after.
     CoupledScenario(
         "score_event_scan_holder",
-        _roster_request(
-            "Annie",
-            ("Luden's Echo", "Black Cleaver"),
-            enemies=("Aatrox",),
-            allies=("Pantheon",),
-        ),
+        _roster_request("Annie", ("Luden's Echo", "Black Cleaver"), enemies=("Aatrox",), allies=("Pantheon",)),
         score_mode=True,
     ),
     # The nine deferral families the baseline was blind to.  Both rosters
@@ -1202,13 +1015,7 @@ COUPLED_SCENARIOS = (
         "crit_onhit_carry_roster",
         _roster_request(
             "Caitlyn",
-            (
-                "Infinity Edge",
-                "Runaan's Hurricane",
-                "Blade of the Ruined King",
-                "Kraken Slayer",
-                "Immortal Shieldbow",
-            ),
+            ("Infinity Edge", "Runaan's Hurricane", "Blade of the Ruined King", "Kraken Slayer", "Immortal Shieldbow"),
             enemies=("Aatrox", "Malphite"),
             allies=("Lulu",),
             include_auto_attacks=True,
@@ -1367,13 +1174,7 @@ COUPLED_SCENARIOS = (
             ("Infinity Edge", "Runaan's Hurricane", "Blade of the Ruined King"),
             enemies=("Aatrox", "Malphite"),
             allies=("Lulu",),
-            enemy_cards={
-                "Aatrox": {"items": ("Randuin's Omen",)},
-                "Malphite": {
-                    "items": ("Warden's Mail",),
-                    "boots": "Plated Steelcaps",
-                },
-            },
+            enemy_cards={"Aatrox": {"items": ("Randuin's Omen",)}, "Malphite": {"items": ("Warden's Mail",), "boots": "Plated Steelcaps"}},
             include_auto_attacks=True,
             auto_attack_uptime=1.0,
         ),
@@ -1475,26 +1276,11 @@ COUPLED_SCENARIOS = (
     # The walk re-prices a missing-health packet as f(missing, max_health):
     # High Note's amplifier is one, and a captured default once took the max
     # health there while every other scenario walked none.
-    CoupledScenario(
-        "missing_health_walk_roster",
-        _roster_request(
-            "Seraphine",
-            (),
-            enemies=("Aatrox",),
-            allies=(),
-        ),
-    ),
+    CoupledScenario("missing_health_walk_roster", _roster_request("Seraphine", (), enemies=("Aatrox",), allies=())),
     # Darkin Kayn's Reaping Slash carries a max-health part through the
     # same callback, and no other scenario selects the form.
     CoupledScenario(
-        "darkin_form_walk_roster",
-        _roster_request(
-            "Kayn",
-            (),
-            enemies=("Aatrox",),
-            allies=(),
-            champion_options={"form": "darkin"},
-        ),
+        "darkin_form_walk_roster", _roster_request("Kayn", (), enemies=("Aatrox",), allies=(), champion_options={"form": "darkin"})
     ),
     *_syndra_pin_scenarios(),
 )
@@ -1514,15 +1300,10 @@ def bench_roster_scenarios() -> tuple[CoupledScenario, ...]:
     # scope, for a set only ``--exact`` reads.
     from bench_coupled_optimizer import SCENARIOS
 
-    return tuple(
-        CoupledScenario(name, dict(request))
-        for name, request in sorted(SCENARIOS.items())
-    )
+    return tuple(CoupledScenario(name, dict(request)) for name, request in sorted(SCENARIOS.items()))
 
 
-def _uncovered_producers(
-    scenarios: Collection[CoupledScenario], producers: Collection[str]
-):
+def _uncovered_producers(scenarios: Collection[CoupledScenario], producers: Collection[str]):
     """Producers no scenario equips the item for — the derived coverage."""
     equipped = frozenset().union(*(s.equipped() for s in scenarios))
     return tuple(sorted(p for p in producers if producer_item(p) not in equipped))
@@ -1535,15 +1316,10 @@ def receipt_walk_families() -> dict[str, frozenset[str]]:
     home of the family-to-owner join, so a new family reaches this guard by commit.
     """
     schedule = json.loads(SCHEDULE_RECEIPT_PATH.read_text(encoding="utf-8"))
-    return {
-        family: frozenset(entry["owners"])
-        for family, entry in schedule["families"].items()
-    }
+    return {family: frozenset(entry["owners"]) for family, entry in schedule["families"].items()}
 
 
-def covering_scenarios(
-    scenarios: Collection[CoupledScenario], families: Mapping[str, Iterable[str]]
-) -> dict[str, tuple[str, ...]]:
+def covering_scenarios(scenarios: Collection[CoupledScenario], families: Mapping[str, Iterable[str]]) -> dict[str, tuple[str, ...]]:
     """Which scenarios put one of a family's declaring items on a participant.
 
     One home for the predicate, because two readers ask it: this module's
@@ -1552,13 +1328,7 @@ def covering_scenarios(
     "covering" means would be a silent divergence.
     """
     return {
-        family: tuple(
-            sorted(
-                scenario.name
-                for scenario in scenarios
-                if scenario.equipped() & frozenset(items)
-            )
-        )
+        family: tuple(sorted(scenario.name for scenario in scenarios if scenario.equipped() & frozenset(items)))
         for family, items in families.items()
     }
 
@@ -1568,9 +1338,7 @@ def _unarmed(covering: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(sorted(member for member, names in covering.items() if not names))
 
 
-def _uncovered_families(
-    scenarios: Collection[CoupledScenario], families: Mapping[str, Iterable[str]]
-):
+def _uncovered_families(scenarios: Collection[CoupledScenario], families: Mapping[str, Iterable[str]]):
     """Deferral families no scenario equips a declaring item of."""
     return _unarmed(covering_scenarios(scenarios, families))
 
@@ -1590,9 +1358,7 @@ def holder_amp_declarations() -> dict[str, frozenset[str]]:
     return {kind: frozenset(owners) for kind, owners in sorted(kinds.items())}
 
 
-def _unarmed_amp_kinds(
-    scenarios: Collection[CoupledScenario], amps: Mapping[str, Iterable[str]]
-):
+def _unarmed_amp_kinds(scenarios: Collection[CoupledScenario], amps: Mapping[str, Iterable[str]]):
     """Static holder amps no scenario equips a declaring item of."""
     return _unarmed(covering_scenarios(scenarios, amps))
 
@@ -1603,11 +1369,7 @@ def _unarmed_amp_kinds(
 # max-health window is the defence field a lifeline writes.  A rename in
 # either declaration therefore arrives as a renamed window rather than as a
 # guard that quietly stopped matching.
-LETHALITY_WINDOW = next(
-    field.name
-    for field in fields(EmpoweredHitRule)
-    if TemporaryLethality.__name__ in str(field.type)
-)
+LETHALITY_WINDOW = next(field.name for field in fields(EmpoweredHitRule) if TemporaryLethality.__name__ in str(field.type))
 MAX_HEALTH_WINDOW = DefenseField.THRESHOLD_HEALTH_BONUS.value
 
 
@@ -1617,8 +1379,7 @@ def _temporary_lethality_holders():
         owner
         for owner in rule_owners()
         for rule in behavior_rules(owner)
-        if isinstance(rule.payload, EmpoweredHitRule)
-        and rule.payload.temporary_lethality is not None
+        if isinstance(rule.payload, EmpoweredHitRule) and rule.payload.temporary_lethality is not None
     )
 
 
@@ -1640,8 +1401,7 @@ def _threshold_health_raisers():
         owner
         for owner in rule_owners()
         for rule in behavior_rules(owner)
-        if isinstance(rule.payload, ThresholdDefenseRule)
-        and DefenseField.THRESHOLD_HEALTH_BONUS in rule.payload.writes
+        if isinstance(rule.payload, ThresholdDefenseRule) and DefenseField.THRESHOLD_HEALTH_BONUS in rule.payload.writes
     )
 
 
@@ -1667,8 +1427,7 @@ def repricing_window_declarations() -> dict[str, tuple[frozenset[str], ...]]:
 
 
 def window_covering_scenarios(
-    scenarios: Collection[CoupledScenario],
-    windows: Mapping[str, Sequence[Collection[str]]],
+    scenarios: Collection[CoupledScenario], windows: Mapping[str, Sequence[Collection[str]]]
 ) -> dict[str, tuple[str, ...]]:
     """Which scenarios equip a declaring item of *every* side of each window.
 
@@ -1686,10 +1445,7 @@ def window_covering_scenarios(
     return covering
 
 
-def _unarmed_repricing_windows(
-    scenarios: Collection[CoupledScenario],
-    windows: Mapping[str, Sequence[Collection[str]]],
-):
+def _unarmed_repricing_windows(scenarios: Collection[CoupledScenario], windows: Mapping[str, Sequence[Collection[str]]]):
     """Re-pricing windows no scenario arms."""
     return _unarmed(window_covering_scenarios(scenarios, windows))
 
@@ -1759,11 +1515,7 @@ def _swing_pricing_functions():
                 )
             continue
         reached[name] = defined[name]
-        pending.extend(
-            node.func.id
-            for node in ast.walk(defined[name])
-            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-        )
+        pending.extend(node.func.id for node in ast.walk(defined[name]) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name))
     return reached
 
 
@@ -1782,9 +1534,7 @@ def swing_target_terms() -> frozenset[DefenseField]:
         values[node.attr[len("target_") :]]
         for function in _swing_pricing_functions().values()
         for node in ast.walk(function)
-        if isinstance(node, ast.Attribute)
-        and node.attr.startswith("target_")
-        and node.attr[len("target_") :] in values
+        if isinstance(node, ast.Attribute) and node.attr.startswith("target_") and node.attr[len("target_") :] in values
     )
 
 
@@ -1819,38 +1569,26 @@ def swing_delivering_scenarios(scenarios: Iterable[CoupledScenario]) -> frozense
     return frozenset(
         scenario.name
         for scenario in scenarios
-        if FightParams.from_request(
-            dict(scenario.request), deterministic=True
-        ).auto_attack_uptime
-        > 0
+        if FightParams.from_request(dict(scenario.request), deterministic=True).auto_attack_uptime > 0
     )
 
 
-def swing_term_covering_scenarios(
-    scenarios: Collection[CoupledScenario], terms: Mapping[str, Iterable[str]]
-) -> dict[str, tuple[str, ...]]:
+def swing_term_covering_scenarios(scenarios: Collection[CoupledScenario], terms: Mapping[str, Iterable[str]]) -> dict[str, tuple[str, ...]]:
     """Which scenarios arm a swing term *and* swing at the card that holds it.
 
     Armed means met: a defender holding the item in a fight nobody swings at is the
     same emptiness with a scenario name on it.
     """
     delivering = swing_delivering_scenarios(scenarios)
-    return {
-        term: tuple(sorted(set(names) & delivering))
-        for term, names in covering_scenarios(scenarios, terms).items()
-    }
+    return {term: tuple(sorted(set(names) & delivering)) for term, names in covering_scenarios(scenarios, terms).items()}
 
 
-def _unarmed_swing_terms(
-    scenarios: Collection[CoupledScenario], terms: Mapping[str, Iterable[str]]
-):
+def _unarmed_swing_terms(scenarios: Collection[CoupledScenario], terms: Mapping[str, Iterable[str]]):
     """Target-side swing terms no scenario arms against a swing."""
     return _unarmed(swing_term_covering_scenarios(scenarios, terms))
 
 
-def _refuse_unarmed_swing_terms(
-    scenarios: Collection[CoupledScenario], terms: Mapping[str, Iterable[str]]
-):
+def _refuse_unarmed_swing_terms(scenarios: Collection[CoupledScenario], terms: Mapping[str, Iterable[str]]):
     """Refuse a capture whose scenario set swings at no holder of some term.
 
     Its own function rather than a fifth block inside :func:`capture_coupled`,
@@ -1880,9 +1618,7 @@ def _refuse_unarmed_swing_terms(
 def _coupled_receipt(parsed, resolved, *, score_mode):
     """The coupled participant receipt, mirroring calculate's own composition."""
     params = resolved.fight_params
-    main_stats = params.pre_combat_stats(
-        resolved.champion_data, parsed.level, list(resolved.items)
-    )
+    main_stats = params.pre_combat_stats(resolved.champion_data, parsed.level, list(resolved.items))
     return build_participant_timeline(
         resolved.champion_data,
         parsed.level,
@@ -1890,11 +1626,7 @@ def _coupled_receipt(parsed, resolved, *, score_mode):
         params,
         main_stats=main_stats,
         main_defenses=resolve_starting_defenses(
-            resolved.champion_data["name"],
-            parsed.level,
-            main_stats,
-            list(resolved.items),
-            item_options=params.item_options,
+            resolved.champion_data["name"], parsed.level, main_stats, list(resolved.items), item_options=params.item_options
         ),
         enemies=list(resolved.enemies),
         allies=list(resolved.allies),
@@ -1916,29 +1648,14 @@ def coupled_entry(scenario: CoupledScenario) -> dict[str, Any]:
     fights = {}
     if not resolved.enemies:
         fights["manual_target"] = serialize_fight_result(
-            run_fight(
-                resolved.champion_data,
-                parsed.level,
-                list(resolved.items),
-                resolved.fight_params,
-            )
+            run_fight(resolved.champion_data, parsed.level, list(resolved.items), resolved.fight_params)
         )
     else:
-        for index, (enemy, target_params) in enumerate(
-            zip(resolved.enemies, resolved.target_fight_params, strict=False)
-        ):
+        for index, (enemy, target_params) in enumerate(zip(resolved.enemies, resolved.target_fight_params, strict=False)):
             fights[f"{index}:{enemy.champion_data['name']}"] = serialize_fight_result(
-                run_fight(
-                    resolved.champion_data,
-                    parsed.level,
-                    list(resolved.items),
-                    target_params,
-                )
+                run_fight(resolved.champion_data, parsed.level, list(resolved.items), target_params)
             )
-    return {
-        "fights": fights,
-        "combat": _coupled_receipt(parsed, resolved, score_mode=scenario.score_mode),
-    }
+    return {"fights": fights, "combat": _coupled_receipt(parsed, resolved, score_mode=scenario.score_mode)}
 
 
 def _exact_totals(entry: Mapping[str, Any]):
@@ -1955,12 +1672,8 @@ def _exact_totals(entry: Mapping[str, Any]):
         # The index keeps the key unique for a roster-free scenario, whose
         # breakdown rows carry no participant id.
         participant = f"{index}:{actor.get('participant_id', '')}"
-        totals[f"combat/{participant}/outgoing"] = repr(
-            float(actor.get("total_damage", 0.0))
-        )
-        totals[f"combat/{participant}/incoming"] = repr(
-            float(actor.get("incoming_damage", 0.0))
-        )
+        totals[f"combat/{participant}/outgoing"] = repr(float(actor.get("total_damage", 0.0)))
+        totals[f"combat/{participant}/incoming"] = repr(float(actor.get("incoming_damage", 0.0)))
     return totals
 
 
@@ -1970,11 +1683,7 @@ def cross_participant_producers() -> frozenset[str]:
     Read from ``trigger_stream.CAPABILITIES`` through its own
     ``cross_participant_packet_source``, so the question is decided in one place.
     """
-    return frozenset(
-        source
-        for capability in CAPABILITIES.values()
-        if (source := cross_participant_packet_source(capability)) is not None
-    )
+    return frozenset(source for capability in CAPABILITIES.values() if (source := cross_participant_packet_source(capability)) is not None)
 
 
 def capture_coupled(
@@ -2022,9 +1731,7 @@ def capture_coupled(
             "to cannot be seen to re-price, so its retirement slice would "
             "declare zero qualifying occurrences and ship unseen (umbrella "
             "Amendment L, Ruling 2); add a covering scenario equipping one of "
-            "the items each family's row in "
-            + SCHEDULE_RECEIPT_PATH.name
-            + " names, before capturing the baseline"
+            "the items each family's row in " + SCHEDULE_RECEIPT_PATH.name + " names, before capturing the baseline"
         )
     amps = holder_amp_declarations() if amps is None else amps
     unarmed = _unarmed_amp_kinds(scenarios, amps)
@@ -2037,33 +1744,23 @@ def capture_coupled(
             "would drop it from every total that holds it and every amp in "
             "the capture would read 1.0, which is the case that cannot fail "
             "(umbrella Amendment M, Ruling 2); add a covering scenario "
-            "equipping one of "
-            + ", ".join(sorted({item for kind in unarmed for item in amps[kind]}))
-            + " before capturing the baseline"
+            "equipping one of " + ", ".join(sorted({item for kind in unarmed for item in amps[kind]})) + " before capturing the baseline"
         )
     windows = repricing_window_declarations() if windows is None else windows
     unarmed_windows = _unarmed_repricing_windows(scenarios, windows)
     if unarmed_windows:
         raise ValueError(
-            "the coupled scenario set arms no "
-            + ", ".join(unarmed_windows)
-            + " window — the pair engine re-prices packets it already "
+            "the coupled scenario set arms no " + ", ".join(unarmed_windows) + " window — the pair engine re-prices packets it already "
             "authored inside such a window while the walk's "
             "from-declaration price knows only the fight's published "
             "resistance, so a family retired while no scenario arms one "
             "would delete the window from every packet that met it, "
             "unseen (umbrella Amendment N, Ruling 3); add a covering "
             "scenario equipping one item from every side of "
-            + "; ".join(
-                f"{kind}: " + " + ".join(sorted(map(str, side)))
-                for kind in unarmed_windows
-                for side in windows[kind]
-            )
+            + "; ".join(f"{kind}: " + " + ".join(sorted(map(str, side))) for kind in unarmed_windows for side in windows[kind])
             + " before capturing the baseline"
         )
-    _refuse_unarmed_swing_terms(
-        scenarios, swing_term_declarations() if swing_terms is None else swing_terms
-    )
+    _refuse_unarmed_swing_terms(scenarios, swing_term_declarations() if swing_terms is None else swing_terms)
     entries = {}
     for scenario in scenarios:
         raw = coupled_entry(scenario)
@@ -2109,9 +1806,7 @@ def capture(outfile: str | Path) -> int:
     require_committed_src()
     started = time.perf_counter()
     snapshot = build_snapshot()
-    Path(outfile).write_text(
-        json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    Path(outfile).write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     meta = snapshot["metadata"]
     print(f"Captured snapshot -> {outfile}")
     print(
@@ -2135,21 +1830,11 @@ def capture_coupled_file(outfile: str | Path, *, exact: bool = False) -> int:
     """Capture the coupled roster baseline (or its exact per-attacker totals)."""
     require_committed_src()
     started = time.perf_counter()
-    snapshot = capture_coupled(
-        coupled_scenarios_for(exact=exact),
-        producers=cross_participant_producers(),
-        exact=exact,
-    )
-    Path(outfile).write_text(
-        json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-    )
+    snapshot = capture_coupled(coupled_scenarios_for(exact=exact), producers=cross_participant_producers(), exact=exact)
+    Path(outfile).write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     meta = snapshot["metadata"]
     print(f"Captured coupled snapshot -> {outfile}")
-    print(
-        f"  scenarios: {meta['scenario_count']}  "
-        f"producers covered: {meta['producer_count']}  "
-        f"exact: {meta['exact']}"
-    )
+    print(f"  scenarios: {meta['scenario_count']}  " f"producers covered: {meta['producer_count']}  " f"exact: {meta['exact']}")
     print(f"  elapsed: {time.perf_counter() - started:.1f}s")
     return 0
 
@@ -2160,11 +1845,7 @@ def rebuild_for(baseline: Mapping[str, Any]) -> dict[str, Any]:
     if metadata.get("snapshot_kind") != COUPLED_SNAPSHOT_KIND:
         return build_snapshot()
     exact = bool(metadata.get("exact", False))
-    return capture_coupled(
-        coupled_scenarios_for(exact=exact),
-        producers=cross_participant_producers(),
-        exact=exact,
-    )
+    return capture_coupled(coupled_scenarios_for(exact=exact), producers=cross_participant_producers(), exact=exact)
 
 
 def _write_report(path, diffs: tuple[LeafDiff, ...], kind):
@@ -2177,21 +1858,14 @@ def _write_report(path, diffs: tuple[LeafDiff, ...], kind):
         "qualifying_leaves": len(qualifying),
         "numeric_leaves": denominator,
         "leaf_ratio": (len(diffs) / denominator) if denominator else None,
-        "ratio_clause_triggered": (
-            bool(denominator) and len(diffs) > INVESTIGATION_LEAF_RATIO * denominator
-        ),
+        "ratio_clause_triggered": (bool(denominator) and len(diffs) > INVESTIGATION_LEAF_RATIO * denominator),
         "largest_abs_delta_per_section": {
-            section: max(
-                (d for d in diffs if d.section == section),
-                key=lambda d: d.abs_delta,
-            ).path
+            section: max((d for d in diffs if d.section == section), key=lambda d: d.abs_delta).path
             for section in sorted({d.section for d in diffs})
         },
         "diffs": [asdict(diff) for diff in diffs],
     }
-    Path(path).write_text(
-        json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8"
-    )
+    Path(path).write_text(json.dumps(report, indent=2, default=str) + "\n", encoding="utf-8")
     return report
 
 
@@ -2211,10 +1885,7 @@ def compare(baseline_path: str | Path, report_path: str | Path | None = None) ->
         print(f"{diff.path}: {old} -> {new}")
     if report_path:
         report = _write_report(report_path, diffs, kind)
-        print(
-            f"  report -> {report_path} "
-            f"({report['qualifying_leaves']} qualifying for investigation)"
-        )
+        print(f"  report -> {report_path} " f"({report['qualifying_leaves']} qualifying for investigation)")
     if diffs:
         print(f"FAIL: {len(diffs)} difference(s) vs {baseline_path}")
         return 1
@@ -2236,18 +1907,10 @@ def main() -> None:
     commands.add_parser("capture").add_argument("outfile")
     compare_parser = commands.add_parser("compare")
     compare_parser.add_argument("baseline")
-    compare_parser.add_argument(
-        "--report",
-        default=None,
-        help="write the classified LeafDiff report to this path",
-    )
+    compare_parser.add_argument("--report", default=None, help="write the classified LeafDiff report to this path")
     coupled = commands.add_parser("capture-coupled")
     coupled.add_argument("outfile")
-    coupled.add_argument(
-        "--exact",
-        action="store_true",
-        help="write repr(float) per-attacker totals instead of the 2-dp snapshot",
-    )
+    coupled.add_argument("--exact", action="store_true", help="write repr(float) per-attacker totals instead of the 2-dp snapshot")
     commands.add_parser("fingerprint").add_argument("snapshot")
     args = parser.parse_args()
     if args.command == "capture":

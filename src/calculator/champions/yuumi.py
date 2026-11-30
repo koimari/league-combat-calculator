@@ -1,87 +1,30 @@
-"""Yuumi: ally-support slot map.
-
-E (Zoomies) shields the anchor, not Yuumi: the scanner's sourced scope
-override (``support_effects._SCOPE_OVERRIDES``) is the one home for that
-transfer.  R (Final Chapter) heals the ally each wave hits.  Both are
-authored by the ally-support scanner from cached leveling at the cast,
-and both are in SLOTS so the rotation casts them.
-Two riders ride the R cast.  The Best Friend bonus, 30 to 60% by level,
-is a second heal packet, the selected teammate being the anchor.  The
-overheal conversion turns each heal's excess into a shield lasting 1.5s
-plus the channel; the heal actions still book that excess as overhealing,
-so the receipt shows both lines.
-P (Feline Friendship) is modeled through ``COVERAGE_CHANNELS`` for its
-self half only.  The heal is hit-anchored, a channel this kernel has,
-but the scanner hangs packets on casts and a passive is never cast, so
-the ally half has no anchor.
-W (You and Me!) is ``no_damage``.  Its heal-and-shield-power grant is
-withheld on its condition, being attached to a Best Friend, which no
-module-visible state establishes, not for want of a channel.
-"""
-
 from typing import Any
 
 from ..binary_roots import data_value, spell_object
 from ..cast_event_row import cast_time as _row_cast_time
-from ..healing_helpers import (
-    HealAnchor,
-    ability_json,
-    ledger_source_key,
-    parsed_rank,
-    payments,
-)
+from ..healing_helpers import HealAnchor, ability_json, ledger_source_key, parsed_rank, payments
 from .contract_vocabulary import coverage
 from .engine import SlotCtx
 from .healing_contract import SelfHealCtx, self_healing_rule
 from .inputs import champion_stat
 from .packet_module import build_packet_module, first_plus_repeats_parser
 from .shared_mechanics import ranked_packet_slot
-from .slot_extract import (
-    extract_cooldown,
-    extract_named,
-    extract_value,
-    find_named_leveling,
-)
+from .slot_extract import extract_cooldown, extract_named, extract_value, find_named_leveling
 from .stat_grants import with_attack_speed_window
 
 PACKET_SHA256 = "1795828f6486a1da27c639b301d6ebca7047735f17a173075d41d59369c82942"
 
-# Zoomies lasts the binary YuumiE.MSDuration: the buff whose shield the
-# movement speed rides ("while the shield holds"), which the cached E prose
-# puts at "bonus attack speed for 3 seconds".
 _E_ZOOMIES_SECONDS = data_value(spell_object("Yuumi", "YuumiE"), "MSDuration")
 
-# Prowling Projectile's missile "deals magic damage to the first enemy hit.
-# If the target is a champion, they are also revealed and slowed by 20% for
-# 1 second"; Final Chapter's waves hit enemies who "take magic damage and
-# are slowed by 10% for 1.25 seconds".  W (You and Me!) and E (Zoomies) are
-# out_of_scope ally rows and P heals — none authors a damage part.
 MODULE_CC = {"Q": "slow", "R": "slow", "P": "none", "W": "none", "E": "none"}
 
-# What consumes Feline Friendship's empowered attack, per the cached innate:
-# "Upon hitting them with the basic attack or Prowling Projectile ... the
-# buff is consumed to heal her".  Either damaging hit spends the one buff,
-# so the rule reads both source keys and pays the earlier one.
 _P_TRIGGER_SOURCES = frozenset({"auto_attacks", "Q"})
 
 
 def _you_and_me(packet_w):
-    """W: attachment and the Best Friend Bonus — a sourced zero-damage row.
-
-    Replaces the packet's generic "no enemy-damage formula" stub with the
-    two cached Best Friend rows read back out of the cache, so the numbers
-    in the row are the cache's rather than module literals.  Neither half is
-    published; the reason is the condition, and it is stated in ASSUMPTIONS.
-    """
-
-    def body(
-        _ctx: SlotCtx, entry: dict[str, Any], ability: dict[str, Any], rank: int
-    ) -> dict[str, Any]:
+    def body(_ctx: SlotCtx, entry: dict[str, Any], ability: dict[str, Any], rank: int) -> dict[str, Any]:
         for attribute in ("Heal and Shield Power", "Healing On-Hit"):
             if find_named_leveling(ability, attribute) is None:
-                # Fail closed: the emitted row quotes both of these, so a
-                # cache that stops carrying one must not leave a receipt
-                # citing a number nothing sources.
                 raise ValueError(
                     f"Yuumi W (You and Me!) has no cached {attribute!r} "
                     "leveling row; the slot's receipt cites that row, so it "
@@ -114,11 +57,8 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Yuumi",
     PACKET_SHA256,
     assumption_overrides=(
-        "Final Chapter prices all 5 waves (Magic Damage per Hit + 4 x "
-        "Reduced Damage per Hit == Total Magic Damage).",
+        "Final Chapter prices all 5 waves (Magic Damage per Hit + 4 x " "Reduced Damage per Hit == Total Magic Damage).",
     ),
-    # Q is one missile hitting one enemy; the packet has no travel phase
-    # to place.
     single_hit_slots=frozenset({"Q"}),
     cc_kinds=MODULE_CC,
     slot_parsers={
@@ -134,100 +74,18 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     slot_wrappers={
         "W": _you_and_me,
         "E": lambda packet_e: with_attack_speed_window(
-            packet_e,
-            duration=_E_ZOOMIES_SECONDS,
-            aside="Yuumi's own grant on the 1v1 surface, where she is unattached.",
+            packet_e, duration=_E_ZOOMIES_SECONDS, aside="Yuumi's own grant on the 1v1 surface, where she is unattached."
         ),
     },
 )
-ASSUMPTIONS = [
-    *ASSUMPTIONS,
-    "E (Zoomies) places its bonus attack speed as a 3-second window at the first E "
-    "cast.",
-    "That is the cached row's base plus its AP term, as Yuumi's own grant.",
-    "The 1v1 surface cannot attach her.",
-    "Attached, Zoomies affects the Anchor instead, a transfer outside module sight.",
-    "The shield's anchor transfer is the ally scanner's.",
-    "R (Final Chapter) emits per cast on the selected teammate, the anchor or Best "
-    "Friend.",
-    "It pays the sourced Total Heal, 150 to 350 + 60% AP.",
-    "It adds the sourced per-level Best Friend bonus packet, 30% to 60% by level.",
-    "That row, 30/35/40/45/50/55/60%, is read at the repo's clamped level index.",
-    "The wiki bracket levels are not in the cache.",
-    "One overheal-conversion shield lands per heal packet: max(0, heal - missing "
-    "health).",
-    "It holds 1.5s plus the full 3.5s channel, a lump-at-cast model.",
-    "The conversion shields are grants into the shared shield ledger.",
-    "The heal actions still book the identical excess as overhealing.",
-    "The kernel carve-out applies only to heal-compiled events.",
-    "Feline Friendship (P) pays its sourced self-heal, 20 to 120.59 by level + 30% "
-    "AP.",
-    "P's heal is assumed to fire on the first damaging hit allowed: a basic attack or "
-    "Prowling Projectile.",
-    "Its per-level recharge row, 20 to 8s, affectedByCdr false, is what allows it.",
-    "This module's healing rule authors it (COVERAGE_CHANNELS P to "
-    "self_healing_rule).",
-    "The ANCHOR half of the same heal stays unmodeled: the scanner hangs packets on "
-    "casts.",
-    "A passive is never cast, so only the self half has a channel.",
-    "You and Me!'s heal-and-shield-power amplifier is not published; the W assumption "
-    "says why.",
-    "W (You and Me!) is no_damage, NOT out_of_scope.",
-    "The cached entry carries damageType null and affects Allies.",
-    "Every effect is attachment, dash, recast or the Best Friend Bonus, with no "
-    "enemy-damage clause.",
-    "There is no damage to miss.",
-    "Its two leveling rows are both RECOVERY rows, read live into the emitted row, "
-    "not restated.",
-    "They are Heal and Shield Power 4/5/6/7/8% and Healing On-Hit 3/4/5/6/7 + 3% AP.",
-    "Neither is published, and the blocker is the CONDITION, not the channel.",
-    "heal_and_shield_power_percent is a real stat key and _apply_stat_buff_ultimates "
-    "adds any key.",
-    "healing_reduction.heal_and_shield_power_factor folds it back for the CASTER at "
-    "two call sites.",
-    "Those are pipeline._attach_display_splits and ctx.heal_power(action.attacker) in "
-    "transitions.",
-    "Live: an 8% grant moves heal_and_shield_power_percent 0.0 to 8.0 and "
-    "self_healing 570.0 to 615.6.",
-    "That is exactly x1.08.",
-    "The bonus requires Yuumi to be ATTACHED to a Best Friend.",
-    "W's own active 'dashes to the target allied champion and attaches to them', "
-    "uncastable in a 1v1.",
-    "A stat_buff is emitted from parse_abilities, which has no roster visibility.",
-    "SlotCtx exposes no teammate; the ally path is the cast-keyed support scanner and "
-    "_SCOPE_OVERRIDES.",
-    "That is how E's shield reaches the anchor, a path parse_abilities does not "
-    "model.",
-    "So the grant could not be gated on an anchor and would inflate self_healing up "
-    "to 8% in a solo fight.",
-    "It is withheld as a documented rider, the Akshan-W convention.",
-    "The Best Friend's healing on-hit is an ALLY grant with no channel either.",
-    "Attached Yuumi's untargetability and cast-from-anchor position are participant "
-    "state.",
-]
 MODULE_COVERAGE = coverage(no_damage="W")
 COVERAGE_CHANNELS = {"P": ("self_healing_rule",)}
 
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Final Chapter's five waves and Feline Friendship's on-hit heal.
-
-    "Heal per Hit" x5 == the cached "Total Heal" row; the waves land on the
-    module's own 0.7s cadence, so the heal is paid on that schedule rather
-    than inferred from the damage ledger's event count.
-
-    P (Feline Friendship) pays on a damaging hit instead: the cached innate
-    empowers the next basic attack "periodically", and the buff is consumed
-    on hitting with that attack or with Prowling Projectile.  Both gates are
-    read live from the cache — the per-level "Heal" row (20 : 120.59 by
-    level + 30% AP) and the passive's own per-level cooldown row (20 : 8s,
-    ``affectedByCdr`` false, so ability haste never shortens it).
-    """
     healing: list[dict] = []
     r_rank = parsed_rank(ctx.ability_damages, "R")
-    per_wave = extract_named(
-        ability_json(ctx.champion_data, "R"), "Heal per Hit", r_rank, ctx.champion_stats
-    )
+    per_wave = extract_named(ability_json(ctx.champion_data, "R"), "Heal per Hit", r_rank, ctx.champion_stats)
     if per_wave > 0.0:
         for cast in ctx.cast_timeline or []:
             if cast.get("slot") != "R":
@@ -243,33 +101,14 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 }
                 for index in range(5)
             )
-    healing.extend(
-        _feline_friendship_heals(
-            ctx.champion_data, ctx.champion_stats, ctx.damage_events
-        )
-    )
+    healing.extend(_feline_friendship_heals(ctx.champion_data, ctx.champion_stats, ctx.damage_events))
     return healing
 
 
-def _feline_friendship_heals(
-    champion_data: dict[str, Any],
-    champion_stats: dict[str, float],
-    damage_events: list[dict[str, Any]],
-):
-    """P's on-hit heals: one per damaging hit the recharge gate allows.
-
-    The buff is up when the fight opens (the innate recharges out of
-    combat), so the first damaging hit spends it and every payment re-arms
-    the gate by the sourced cooldown.  Hits are walked in time order with
-    the source key breaking ties, so an auto and a Prowling Projectile
-    landing on the same instant spend the one buff once, deterministically.
-    """
+def _feline_friendship_heals(champion_data: dict[str, Any], champion_stats: dict[str, float], damage_events: list[dict[str, Any]]):
     level = max(1, int(champion_stat(champion_stats, "level")))
     passive = ability_json(champion_data, "P")
     if find_named_leveling(passive, "Heal") is None:
-        # Fail closed: P is declared modeled through this rule alone, so a
-        # renamed or dropped row must not silently downgrade the slot to
-        # paying nothing while the contract still claims it is priced.
         raise ValueError(
             "Yuumi P (Feline Friendship) has no cached 'Heal' leveling row; "
             "the slot is declared modeled through this rule, so the heal is "
@@ -278,8 +117,6 @@ def _feline_friendship_heals(
     heal = extract_named(passive, "Heal", level, champion_stats, level=level)
     recharge = extract_cooldown(passive, level, level=level)
     if recharge <= 0.0:
-        # Fail closed: a heal with no recharge row would pay on EVERY hit,
-        # which is the silent overstatement the gate exists to prevent.
         raise ValueError(
             "Yuumi P (Feline Friendship) has a cached 'Heal' row but no "
             f"per-level cooldown row at level {level}; the on-hit heal "
@@ -288,8 +125,7 @@ def _feline_friendship_heals(
     paid: list[dict] = []
     ready = 0.0
     for payment in sorted(
-        payments(HealAnchor.DAMAGING_HIT, _P_TRIGGER_SOURCES, damage_events),
-        key=lambda pay: (pay.cast_time, ledger_source_key(pay.event)),
+        payments(HealAnchor.DAMAGING_HIT, _P_TRIGGER_SOURCES, damage_events), key=lambda pay: (pay.cast_time, ledger_source_key(pay.event))
     ):
         if payment.cast_time + 1e-9 < ready:
             continue

@@ -104,20 +104,11 @@ import pytest
 
 from src import app as app_module
 from src.calculator import champion_cleanses
-from src.calculator.champion_cleanses import (
-    CHAMPION_CLEANSE_DECLARATIONS,
-    CHAMPION_CLEANSE_SOURCES,
-)
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champion_cleanses import CHAMPION_CLEANSE_DECLARATIONS, CHAMPION_CLEANSE_SOURCES
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.rengar import RENGAR_FEROCITY_STACK_RULE
 from src.calculator.champions.slot_extract import extract_named
-from src.calculator.cleanse_declarations import (
-    ITEM_CLEANSE_DECLARATIONS,
-    resolve_cleanse_item,
-)
+from src.calculator.cleanse_declarations import ITEM_CLEANSE_DECLARATIONS, resolve_cleanse_item
 from src.calculator.cleanse_eligibility import CleanseEligibility
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
@@ -245,12 +236,7 @@ def _testing_client():
         yield app_module.app.test_client()
 
 
-def _app_combat(
-    option: dict | None,
-    *,
-    duration: float = 22.0,
-    enemy: str = "Garen",
-) -> dict:
+def _app_combat(option: dict | None, *, duration: float = 22.0, enemy: str = "Garen") -> dict:
     """The app-level combat payload (full pipeline + survival walk).
 
     Garen (no crowd control) keeps the W damage/heal rows observable;
@@ -272,14 +258,7 @@ def _app_combat(
                 "target_armor": 50,
                 "target_mr": 40,
                 "champion_options": option or {},
-                "enemies": [
-                    {
-                        "champion": enemy,
-                        "level": _LEVEL,
-                        "items": [],
-                        "ability_ranks": _RANKS,
-                    }
-                ],
+                "enemies": [{"champion": enemy, "level": _LEVEL, "items": [], "ability_ranks": _RANKS}],
             },
         )
     assert response.status_code == 200, response.get_data(as_text=True)[:500]
@@ -291,12 +270,7 @@ def _main_survival(combat: dict) -> dict:
 
 
 def _main_grey_heals(combat: dict) -> list[dict]:
-    return [
-        e
-        for e in combat.get("healing_events", [])
-        if e.get("attacker") == "main"
-        and e.get("source") == "Battle Roar (grey health)"
-    ]
+    return [e for e in combat.get("healing_events", []) if e.get("attacker") == "main" and e.get("source") == "Battle Roar (grey health)"]
 
 
 def _cleanse_event_count(combat: dict) -> int:
@@ -324,13 +298,7 @@ def _leveling(attribute: str, *, ferocity: bool = False) -> dict:
 
 def _w_base_flat(rank: int) -> float:
     """The base "Magic Damage" rank row (50..170) through the typed path."""
-    return extract_named(
-        _w_ability(),
-        "Magic Damage",
-        rank,
-        _stats(),
-        {"target_max_health": _TARGET_MAX_HP},
-    )
+    return extract_named(_w_ability(), "Magic Damage", rank, _stats(), {"target_max_health": _TARGET_MAX_HP})
 
 
 def _w_empowered_value(stats: dict) -> float:
@@ -355,12 +323,7 @@ def _w_empowered_value(stats: dict) -> float:
 
 
 def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -372,9 +335,7 @@ def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
     )
 
 
-def _control_packet(
-    time: float, kind: str, duration: float, *, source: str = "E"
-) -> dict:
+def _control_packet(time: float, kind: str, duration: float, *, source: str = "E") -> dict:
     return {
         "time": time,
         "damage": 0.0,
@@ -409,9 +370,7 @@ def _damage_packet(time: float, amount: float) -> dict:
     }
 
 
-def _grey_heal_event(
-    time: float, amount: float, *, cast_while_disabled: bool = False
-) -> dict:
+def _grey_heal_event(time: float, amount: float, *, cast_while_disabled: bool = False) -> dict:
     event = {
         "time": time,
         "amount": amount,
@@ -454,17 +413,9 @@ def _kernel_survival(
     main_health: float = 3000.0,
 ) -> dict:
     """Kernel-level survival run (the evidence path)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("main", "main", health=main_health),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main", health=main_health)]
     return simulate_survival(
-        combatants,
-        {"main": list(controls or [])},
-        {"main": list(heals or [])},
-        {"main": list(cleanses or [])},
-        duration,
-        annotate=False,
+        combatants, {"main": list(controls or [])}, {"main": list(heals or [])}, {"main": list(cleanses or [])}, duration, annotate=False
     )
 
 
@@ -528,17 +479,13 @@ class TestSourceAndTypedValues:
         # selector (description filter + sum_modifiers) resolves the level
         # row.  Level 18, AP 100: base 250, empowered 300.
         for rank in range(1, 6):
-            assert _w_base_flat(rank) == pytest.approx(
-                _W_BASE_FLAT[rank - 1] + _W_AP_PERCENT
-            )
+            assert _w_base_flat(rank) == pytest.approx(_W_BASE_FLAT[rank - 1] + _W_AP_PERCENT)
         stats = _stats()
         assert _w_empowered_value(stats) == pytest.approx(220.0 + _W_AP_PERCENT)
         # The 50..240 level row drives the empowered value at every level.
         for level in (1, 6, 11, 16, 20):
             idx = min(level - 1, len(_W_EMPOWERED_LEVEL) - 1)
-            assert _w_empowered_value(
-                {**_stats(ap=0.0), "level": level}
-            ) == pytest.approx(float(_W_EMPOWERED_LEVEL[idx]))
+            assert _w_empowered_value({**_stats(ap=0.0), "level": level}) == pytest.approx(float(_W_EMPOWERED_LEVEL[idx]))
 
     @pytest.mark.needs_game_files
     def test_w_game_file_evidence(self):
@@ -559,13 +506,7 @@ class TestSourceAndTypedValues:
         assert data["DamagePercentageHealed"][0] == pytest.approx(50.0)
         assert data["HealingWindow"][0] == pytest.approx(1.5)
         assert data["MonsterHealingMod"][0] == pytest.approx(100.0)
-        assert base["mSpell"]["mAmmoRechargeTime"][1:6] == [
-            16.0,
-            14.5,
-            13.0,
-            11.5,
-            10.0,
-        ]
+        assert base["mSpell"]["mAmmoRechargeTime"][1:6] == [16.0, 14.5, 13.0, 11.5, 10.0]
         assert base["mSpell"].get("canCastWhileDisabled") is None
         assert base["mSpell"].get("cannotBeSuppressed") is None
         assert empowered["mSpell"]["canCastWhileDisabled"] is True
@@ -614,14 +555,10 @@ class TestSourceAndTypedValues:
 
     def test_w_source_receipts_pin_wiki_revisions(self):
         # Source receipts pin the wiki revisions the cached rows came from.
-        sources = {
-            row["label"]: row for row in get_champion_options_meta("Rengar")["sources"]
-        }
+        sources = {row["label"]: row for row in get_champion_options_meta("Rengar")["sources"]}
         assert sources["Rengar parent entry"]["url"].endswith("/en-us/Rengar")
         assert sources["Rengar parent entry"]["revision_id"] == 3993826
-        assert sources["Rengar W ability entry"]["url"].endswith(
-            "/en-us/Template:Data_Rengar/W"
-        )
+        assert sources["Rengar W ability entry"]["url"].endswith("/en-us/Template:Data_Rengar/W")
         assert sources["Rengar W ability entry"]["revision_id"] == 2864299
 
     def test_w_typed_declaration_publishes_cleanse_contract(self):
@@ -638,14 +575,8 @@ class TestSourceAndTypedValues:
         assert rule["heal"] is None
         assert rule["cooldown_seconds"] is None
         assert rule["cooldown_source_gap"] is True
-        assert any(
-            "cleanses himself from all crowd control" in str(receipt.get("wording", ""))
-            for receipt in rule["source_receipts"]
-        )
-        assert any(
-            "canCastWhileDisabled" in str(receipt.get("game_file", ""))
-            for receipt in rule["source_receipts"]
-        )
+        assert any("cleanses himself from all crowd control" in str(receipt.get("wording", "")) for receipt in rule["source_receipts"])
+        assert any("canCastWhileDisabled" in str(receipt.get("game_file", "")) for receipt in rule["source_receipts"])
 
     @pytest.mark.needs_game_files
     def test_w_empowered_cc_immunity_mechanic(self):
@@ -655,12 +586,7 @@ class TestSourceAndTypedValues:
         # landing after the activation are untouched) is the pinned
         # behavior until the coordinator decides the immunity modeling.
         game = _game_file()
-        data = {
-            d["name"]: d["values"]
-            for d in game["Characters/Rengar/Spells/RengarWAbility/RengarW"]["mSpell"][
-                "DataValues"
-            ]
-        }
+        data = {d["name"]: d["values"] for d in game["Characters/Rengar/Spells/RengarWAbility/RengarW"]["mSpell"]["DataValues"]}
         assert data["CCImmuneDuration"][0] == pytest.approx(1.5)
         description = ""
         for effect in _w_ability().get("effects", []):
@@ -690,9 +616,7 @@ class TestBaseVsEmpowered:
         # total_raw equals the recomputed empowered value at level 18 and
         # the detail names the Ferocity branch.
         _, abilities = _parse({"p_ferocity": 4})
-        assert abilities["W"]["total_raw"] == pytest.approx(
-            _w_empowered_value(_stats())
-        )
+        assert abilities["W"]["total_raw"] == pytest.approx(_w_empowered_value(_stats()))
         assert "Ferocity-empowered" in abilities["W"]["detail"]
         assert abilities["W"]["total_raw"] > _w_base_flat(5)
 
@@ -760,11 +684,7 @@ class TestFerocityCondition:
         # in a 22s fight (all stack_events False) -> no cleanse packet is
         # authored and the fight result carries no cleanse receipt.
         result = _fight({"p_ferocity": 0})
-        w_flags = [
-            e["empowered"]
-            for e in result["breakdown"]["ferocity"]["stack_events"]
-            if e["slot"] == "W"
-        ]
+        w_flags = [e["empowered"] for e in result["breakdown"]["ferocity"]["stack_events"] if e["slot"] == "W"]
         assert w_flags == [False, False, False]
         combat = _app_combat({"p_ferocity": 0})
         survival = _main_survival(combat)
@@ -777,11 +697,7 @@ class TestFerocityCondition:
         # W@0 is BASE — the deterministic "base W never cleanses" pin
         # (no packet, no receipt) even at the empowered seed.
         result = _fight({"p_ferocity": 4}, one_rotation=True)
-        w_flags = [
-            e["empowered"]
-            for e in result["breakdown"]["ferocity"]["stack_events"]
-            if e["slot"] == "W"
-        ]
+        w_flags = [e["empowered"] for e in result["breakdown"]["ferocity"]["stack_events"] if e["slot"] == "W"]
         assert w_flags == [False]
         # The couple's own ferocity walk marks W@0 BASE (Q consumes the
         # cap first); a short window keeps only the base W@0 cast, so no
@@ -799,18 +715,10 @@ class TestFerocityCondition:
         # with the default order -> the FIRST W (0.0) is live-empowered
         # (the Q@0 gain reaches the cap, the W@0 consume lands on W).
         seeded = _fight({"p_ferocity": 4})
-        w_flags = [
-            (e["time"], e["empowered"])
-            for e in seeded["breakdown"]["ferocity"]["stack_events"]
-            if e["slot"] == "W"
-        ]
+        w_flags = [(e["time"], e["empowered"]) for e in seeded["breakdown"]["ferocity"]["stack_events"] if e["slot"] == "W"]
         assert w_flags == [(0.0, False), (10.0, True), (20.0, True)]
         seed3 = _fight({"p_ferocity": 3})
-        w_flags3 = [
-            (e["time"], e["empowered"])
-            for e in seed3["breakdown"]["ferocity"]["stack_events"]
-            if e["slot"] == "W"
-        ]
+        w_flags3 = [(e["time"], e["empowered"]) for e in seed3["breakdown"]["ferocity"]["stack_events"] if e["slot"] == "W"]
         assert w_flags3[0] == (0.0, True)
         ledger = seeded["resource_ledger"]
         assert ledger["kind"] == "ferocity"
@@ -866,11 +774,7 @@ class TestFerocityCondition:
         # at its cast time (10.0 then 20.0 — the one-use latch denies the
         # second, S6) and the BASE W@0 never authors one.
         result = _fight({"p_ferocity": 4})
-        w_flags = [
-            (e["time"], e["empowered"])
-            for e in result["breakdown"]["ferocity"]["stack_events"]
-            if e["slot"] == "W"
-        ]
+        w_flags = [(e["time"], e["empowered"]) for e in result["breakdown"]["ferocity"]["stack_events"] if e["slot"] == "W"]
         assert w_flags == [(0.0, False), (10.0, True), (20.0, True)]
         combat = _app_combat({"p_ferocity": 4})
         survival = _main_survival(combat)
@@ -928,10 +832,7 @@ class TestCrowdControlAndSuppression:
         # packet fires while the caster is crowd-controlled (utility
         # dispatch before the attacker gate — game canCastWhileDisabled)
         # and the active charm truncates at the activation.
-        result = _kernel_survival(
-            controls=[_control_packet(0.5, "immobilize", 1.8, source="E")],
-            cleanses=[_rengar_cleanse_packet(1.5, 0)],
-        )
+        result = _kernel_survival(controls=[_control_packet(0.5, "immobilize", 1.8, source="E")], cleanses=[_rengar_cleanse_packet(1.5, 0)])
         cleanse = result["main"]["cleanse"]
         assert cleanse["decision"]["eligible"] is True
         assert cleanse["decision"]["reason"] == ""
@@ -943,8 +844,7 @@ class TestCrowdControlAndSuppression:
         # (cannotBeSuppressed — the cast never happens), the interval is
         # untouched and the one use is NOT consumed.
         result = _kernel_survival(
-            controls=[_control_packet(1.0, "suppression", 2.0, source="R")],
-            cleanses=[_rengar_cleanse_packet(1.5, 0)],
+            controls=[_control_packet(1.0, "suppression", 2.0, source="R")], cleanses=[_rengar_cleanse_packet(1.5, 0)]
         )
         cleanse = result["main"]["cleanse"]
         assert cleanse["decision"]["reason"] == "caster_control_blocks_cleanse"
@@ -962,9 +862,7 @@ class TestCrowdControlAndSuppression:
         # (the walk compiler raises, see the guard below).  The contract is
         # therefore pinned at the kernel, where an interval carrying a kind
         # from nowhere is the only way to reach it.
-        decision = CleanseEligibility(
-            declaration=CHAMPION_CLEANSE_DECLARATIONS["Rengar W"]
-        ).decide(
+        decision = CleanseEligibility(declaration=CHAMPION_CLEANSE_DECLARATIONS["Rengar W"]).decide(
             SimpleNamespace(
                 time=1.5,
                 source_key="Rengar W",
@@ -972,9 +870,7 @@ class TestCrowdControlAndSuppression:
                 event_id="w:0",
                 target=0,
                 holder=0,
-                active_controls=[
-                    {"kind": "mesmerize", "start": 1.0, "end": 3.0, "source": "E"}
-                ],
+                active_controls=[{"kind": "mesmerize", "start": 1.0, "end": 3.0, "source": "E"}],
             )
         )
         assert decision.reason == "unknown_control"
@@ -987,10 +883,7 @@ class TestCrowdControlAndSuppression:
         # Battle Roar reports control_not_active rather than pretending it
         # removed something: not unknown_control, and no downtime the
         # cripple does not cause.
-        result = _kernel_survival(
-            controls=[_control_packet(1.0, "cripple", 2.0, source="E")],
-            cleanses=[_rengar_cleanse_packet(1.5, 0)],
-        )
+        result = _kernel_survival(controls=[_control_packet(1.0, "cripple", 2.0, source="E")], cleanses=[_rengar_cleanse_packet(1.5, 0)])
         cleanse = result["main"]["cleanse"]
         assert cleanse["decision"]["reason"] == "control_not_active"
         assert cleanse["removed_controls"] == []
@@ -1023,10 +916,7 @@ class TestOneUse:
         # own receipt at both cast times).
         result = _kernel_survival(
             controls=[_damage_packet(9.5, 200.0)],
-            heals=[
-                _grey_heal_event(10.0, 100.0),
-                _grey_heal_event(20.0, 100.0),
-            ],
+            heals=[_grey_heal_event(10.0, 100.0), _grey_heal_event(20.0, 100.0)],
             cleanses=[_rengar_cleanse_packet(10.0, 0), _rengar_cleanse_packet(20.0, 1)],
             main_health=1400.0,
             duration=30.0,
@@ -1050,19 +940,10 @@ class TestIntervalTruncation:
         # truncates the ACTIVE control interval at the activation — the
         # charm [0.5, 2.3] ends at 1.5, action_downtime drops, and the
         # receipt names the removed tail; historical downtime remains.
-        result = _kernel_survival(
-            controls=[_control_packet(0.5, "immobilize", 1.8, source="E")],
-            cleanses=[_rengar_cleanse_packet(1.5, 0)],
-        )
+        result = _kernel_survival(controls=[_control_packet(0.5, "immobilize", 1.8, source="E")], cleanses=[_rengar_cleanse_packet(1.5, 0)])
         cleanse = result["main"]["cleanse"]
         assert cleanse["removed_controls"] == [
-            {
-                "control_kind": "immobilize",
-                "source": "E",
-                "start": pytest.approx(1.5),
-                "end": pytest.approx(2.3),
-                "reason": "",
-            }
+            {"control_kind": "immobilize", "source": "E", "start": pytest.approx(1.5), "end": pytest.approx(2.3), "reason": ""}
         ]
         # Kept downtime = the pre-activation tail [0.5, 1.5) = 1.0 (the
         # charm started at 0.5 — historical downtime before the interval
@@ -1104,9 +985,7 @@ class TestSeparateHealAndCleanse:
         window = sum(
             float(e.get("damage", 0.0) or 0.0)
             for e in combat.get("events", [])
-            if e.get("attacker") != "main"
-            and e.get("target") == "main"
-            and float(e.get("time", 99.0)) <= 0.0
+            if e.get("attacker") != "main" and e.get("target") == "main" and float(e.get("time", 99.0)) <= 0.0
         )
         assert heal["raw_amount"] == pytest.approx(0.5 * window, rel=0.02)
 
@@ -1162,10 +1041,7 @@ class TestHealParity:
         # amounts, no duplicate heal — and the grey summary untouched.
         result = _kernel_survival(
             controls=[_damage_packet(9.5, 200.0)],
-            heals=[
-                _grey_heal_event(10.0, 100.0),
-                _grey_heal_event(20.0, 100.0),
-            ],
+            heals=[_grey_heal_event(10.0, 100.0), _grey_heal_event(20.0, 100.0)],
             cleanses=[_rengar_cleanse_packet(10.0, 0)],
             main_health=1400.0,
             duration=30.0,
@@ -1190,30 +1066,20 @@ class TestNoDuplicateDamage:
         # once per accepted cast — exactly one W event per cast_timeline
         # W row and exactly one "Battle Roar" breakdown source entry.
         combat = _app_combat({"p_ferocity": 4}, duration=22.0)
-        w_events = [
-            e
-            for e in combat.get("events", [])
-            if e.get("attacker") == "main" and e.get("source") == "W"
-        ]
+        w_events = [e for e in combat.get("events", []) if e.get("attacker") == "main" and e.get("source") == "W"]
         assert len(w_events) == 3  # W@0, W@10, W@20
         assert [e["time"] for e in w_events] == [0.0, 10.0, 20.0]
         sources = combat["breakdown"][0]["sources"]
         battle_roar = [s for s in sources if s["name"] == "Battle Roar"]
         assert len(battle_roar) == 1
         result = _fight({"p_ferocity": 4})
-        assert result["breakdown"]["W"]["casts"] == len(
-            [c for c in result["cast_timeline"] if c["slot"] == "W"]
-        )
+        assert result["breakdown"]["W"]["casts"] == len([c for c in result["cast_timeline"] if c["slot"] == "W"])
 
     def test_rengar_cleanse_adds_no_damage(self):
         # P2-6 contract: the empowered-W cleanse packet adds no damage —
         # the W damage row keeps its single live-walk price (base or
         # empowered) and the cleanse contributes zero damage events.
-        result = _kernel_survival(
-            controls=[_damage_packet(9.5, 200.0)],
-            cleanses=[_rengar_cleanse_packet(10.0, 0)],
-            main_health=1400.0,
-        )
+        result = _kernel_survival(controls=[_damage_packet(9.5, 200.0)], cleanses=[_rengar_cleanse_packet(10.0, 0)], main_health=1400.0)
         assert result["main"]["health_damage"] == pytest.approx(200.0)
 
 
@@ -1242,19 +1108,9 @@ class TestScoreFailClosed:
             "_event_id": "main:cleanse:W:1",
         }
         assert unrepresentable_template_receipt(template) is None
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "heal", "amount": 100.0, "cleanse": True}
-            )
-            is None
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "heal", "amount": 100.0}) is None
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "movement"})
-            == "support_kind=movement"
-        )
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0, "cleanse": True}) is None
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0}) is None
+        assert unrepresentable_template_receipt({"kind": "movement"}) == "support_kind=movement"
 
     def test_engine_score_w_surface_identical(self):
         # PASS today: the engine's compiled score path prices the W
@@ -1311,19 +1167,13 @@ class TestModeParity:
         for seed in (0, 2, 4):
             for one_rotation in (True, False):
                 full = _fight({"p_ferocity": seed}, one_rotation=one_rotation)
-                scored = _fight(
-                    {"p_ferocity": seed}, one_rotation=one_rotation, score_only=True
-                )
+                scored = _fight({"p_ferocity": seed}, one_rotation=one_rotation, score_only=True)
                 assert full["breakdown"]["W"] == scored["breakdown"]["W"]
                 assert full["resource_ledger"] == scored["resource_ledger"]
                 assert full["total_damage"] == scored["total_damage"]
                 shared = ("time", "slot", "name", "ordinal", "resource_cost")
-                for full_row, scored_row in zip(
-                    full["cast_timeline"], scored["cast_timeline"], strict=False
-                ):
-                    assert {k: full_row[k] for k in shared} == {
-                        k: scored_row[k] for k in shared
-                    }
+                for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                    assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_w_mode_parity_named_cleanse_divergence(self):
         # P2-6 contract: the engine surface stays byte-identical full vs
@@ -1344,10 +1194,7 @@ class TestModeParity:
         }
         assert unrepresentable_template_receipt(template) is None
         combat = _app_combat({"p_ferocity": 4})
-        assert (
-            _main_survival(combat)["cleanse"]["decision"]["reason"]
-            == "control_not_active"
-        )
+        assert _main_survival(combat)["cleanse"]["decision"]["reason"] == "control_not_active"
         assert _main_survival(combat)["cleanse"]["item"] == "Rengar W"
 
 
@@ -1391,13 +1238,9 @@ class TestUnchangedBoundaries:
         # The pipeline annotates every incoming packet with its 50% store
         # share; the pool is their sum and the consumed total equals the
         # authored W heals (the E8a pins).
-        assert survival["grey_health_stored"] == pytest.approx(
-            sum(incoming_stored), rel=0.02
-        )
+        assert survival["grey_health_stored"] == pytest.approx(sum(incoming_stored), rel=0.02)
         heals = _main_grey_heals(combat)
-        assert survival["grey_health_consumed"] == pytest.approx(
-            sum(h["raw_amount"] for h in heals), rel=0.02
-        )
+        assert survival["grey_health_consumed"] == pytest.approx(sum(h["raw_amount"] for h in heals), rel=0.02)
         assert "Battle Roar (50% of post-mitigation" in survival["grey_health_source"]
 
     def test_options_meta_exactly_p_ferocity(self):
@@ -1427,18 +1270,8 @@ class TestUnchangedBoundaries:
         # are unchanged boundaries: the declarations/sources stay exactly
         # the three items + Gangplank W; Rengar W is the coordinator's
         # ADDITION, never a mutation of the existing rows.
-        assert set(ITEM_CLEANSE_DECLARATIONS) == {
-            "Mikael's Blessing",
-            "Quicksilver Sash",
-            "Mercurial Scimitar",
-        }
-        assert set(CHAMPION_CLEANSE_DECLARATIONS) == {
-            "Gangplank W",
-            "Rengar W",
-            "Milio R",
-            "Dr. Mundo P",
-            "Olaf R",
-        }
+        assert set(ITEM_CLEANSE_DECLARATIONS) == {"Mikael's Blessing", "Quicksilver Sash", "Mercurial Scimitar"}
+        assert set(CHAMPION_CLEANSE_DECLARATIONS) == {"Gangplank W", "Rengar W", "Milio R", "Dr. Mundo P", "Olaf R"}
         assert set(CHAMPION_CLEANSE_SOURCES) == {
             "Gangplank W",
             "Gangplank W — Remove Scurvy",

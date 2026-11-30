@@ -95,15 +95,8 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
-from src.calculator.champions.slot_extract import (
-    extract_named,
-    extract_value,
-    find_named_leveling,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
+from src.calculator.champions.slot_extract import extract_named, extract_value, find_named_leveling
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.config import FightConfig
@@ -244,9 +237,7 @@ def _leveling(slot: str, attribute: str, index: int = 0) -> dict:
 
 def _extract(slot: str, attribute: str, rank: int, stats: dict) -> float:
     """Recompute one slot value through the module's OWN typed extractor."""
-    return extract_named(
-        _ability(slot), attribute, rank, stats, {"target_max_health": _TARGET_MAX_HP}
-    )
+    return extract_named(_ability(slot), attribute, rank, stats, {"target_max_health": _TARGET_MAX_HP})
 
 
 def _resist_term(attribute: str, rank: int, stats: dict) -> float:
@@ -266,9 +257,7 @@ def _resist_term(attribute: str, rank: int, stats: dict) -> float:
     per100 = [float(x) for x in re.findall(r"\+\s*(\d+(?:\.\d+)?)%\s+per\s+100", unit)]
     assert len(per100) == 2, unit
     total_percent = (
-        value
-        + per100[0] * float(stats.get("armor", 0.0)) / 100.0
-        + per100[1] * float(stats.get("magic_resistance", 0.0)) / 100.0
+        value + per100[0] * float(stats.get("armor", 0.0)) / 100.0 + per100[1] * float(stats.get("magic_resistance", 0.0)) / 100.0
     )
     return total_percent / 100.0 * _TARGET_MAX_HP
 
@@ -284,16 +273,8 @@ def _typed_w(attribute: str, rank: int, stats: dict) -> float:
     """
     flat = float(_leveling("W", attribute)["modifiers"][0]["values"][rank - 1])
     base_pct = float(_leveling("W", attribute)["modifiers"][1]["values"][rank - 1])
-    ratio = {
-        "Physical Damage": 2.0,
-        "Minimum Bonus True Damage": 0.2,
-        "Maximum Bonus True Damage": 1.6,
-    }[attribute]
-    pct = (
-        base_pct
-        + ratio * (stats.get("bonus_armor", 0.0) / 100.0)
-        + ratio * (stats.get("bonus_magic_resistance", 0.0) / 100.0)
-    )
+    ratio = {"Physical Damage": 2.0, "Minimum Bonus True Damage": 0.2, "Maximum Bonus True Damage": 1.6}[attribute]
+    pct = base_pct + ratio * (stats.get("bonus_armor", 0.0) / 100.0) + ratio * (stats.get("bonus_magic_resistance", 0.0) / 100.0)
     return flat + pct / 100.0 * _TARGET_MAX_HP
 
 
@@ -346,21 +327,11 @@ def _denial_reasons(result: dict) -> list[str]:
     if walk:
         receipts = walk.get("receipts", [])
         if isinstance(receipts, list):
-            reasons.extend(
-                str(row.get("reason", ""))
-                for row in receipts
-                if not row.get("accepted", True)
-            )
+            reasons.extend(str(row.get("reason", "")) for row in receipts if not row.get("accepted", True))
     reasons.extend(
-        str(row.get("reason", ""))
-        for row in result.get("resource_ledger", {}).get("receipts", [])
-        if not row.get("accepted", True)
+        str(row.get("reason", "")) for row in result.get("resource_ledger", {}).get("receipts", []) if not row.get("accepted", True)
     )
-    reasons.extend(
-        str(note.get("reason", note.get("message", "")))
-        for note in result.get("notes") or []
-        if isinstance(note, dict)
-    )
+    reasons.extend(str(note.get("reason", note.get("message", ""))) for note in result.get("notes") or [] if isinstance(note, dict))
     return reasons
 
 
@@ -382,33 +353,21 @@ class TestSourceAndTypedValues:
         assert physical["modifiers"][1]["values"] == [8, 8, 8, 8, 8]
         assert (
             physical["modifiers"][1]["units"]
-            == [
-                "% (+ 2% per 100 bonus armor) (+ 2% per 100 bonus magic "
-                "resistance) of target's maximum health"
-            ]
-            * 5
+            == ["% (+ 2% per 100 bonus armor) (+ 2% per 100 bonus magic " "resistance) of target's maximum health"] * 5
         )
         low = _leveling("W", "Minimum Bonus True Damage")
         assert low["modifiers"][0]["values"] == [4.5, 7.5, 10.5, 13.5, 16.5]
         assert low["modifiers"][1]["values"] == [0.8, 0.8, 0.8, 0.8, 0.8]
         assert (
             low["modifiers"][1]["units"]
-            == [
-                "% (+ 0.2% per 100 bonus armor) (+ 0.2% per 100 bonus magic "
-                "resistance) of target's maximum health"
-            ]
-            * 5
+            == ["% (+ 0.2% per 100 bonus armor) (+ 0.2% per 100 bonus magic " "resistance) of target's maximum health"] * 5
         )
         high = _leveling("W", "Maximum Bonus True Damage")
         assert high["modifiers"][0]["values"] == [36, 60, 84, 108, 132]
         assert high["modifiers"][1]["values"] == [6.4, 6.4, 6.4, 6.4, 6.4]
         assert (
             high["modifiers"][1]["units"]
-            == [
-                "% (+ 1.6% per 100 bonus armor) (+ 1.6% per 100 bonus magic "
-                "resistance) of target's maximum health"
-            ]
-            * 5
+            == ["% (+ 1.6% per 100 bonus armor) (+ 1.6% per 100 bonus magic " "resistance) of target's maximum health"] * 5
         )
         # The authored total row and the monster cap are pinned too.
         total = _leveling("W", "Total Maximum Mixed Damage")
@@ -419,16 +378,10 @@ class TestSourceAndTypedValues:
         # Cross-check: Total Maximum Mixed flat == physical flat + max true
         # flat at every rank (45+36, 75+60, ...), and 14.4 == 8 + 6.4.
         for _rank, p, h, t in zip(
-            range(1, 6),
-            physical["modifiers"][0]["values"],
-            high["modifiers"][0]["values"],
-            total["modifiers"][0]["values"],
-            strict=False,
+            range(1, 6), physical["modifiers"][0]["values"], high["modifiers"][0]["values"], total["modifiers"][0]["values"], strict=False
         ):
             assert t == p + h
-        assert total["modifiers"][1]["values"][0] == (
-            physical["modifiers"][1]["values"][0] + high["modifiers"][1]["values"][0]
-        )
+        assert total["modifiers"][1]["values"][0] == (physical["modifiers"][1]["values"][0] + high["modifiers"][1]["values"][0])
 
     def test_w_values_recomputed_through_module_typed_path(self):
         # The module prices W from the cached rows via extract_named — the
@@ -475,9 +428,7 @@ class TestSourceAndTypedValues:
         assert w["parts"][0].damage_type == "physical"
         assert w["parts"][1].damage_type == "true"
         assert w["parts"][1].time_offset == pytest.approx(_CHARGE_DEFAULT)
-        assert w["total_raw"] == pytest.approx(
-            w["parts"][0].amount + w["parts"][1].amount
-        )
+        assert w["total_raw"] == pytest.approx(w["parts"][0].amount + w["parts"][1].amount)
         assert "All Out true damage is True" in w["detail"]
 
     def test_w_public_receipt_present_in_fight_result_and_api(self):
@@ -488,8 +439,7 @@ class TestSourceAndTypedValues:
         assert row["name"] == "Path Maker"
         assert row["casts"] == 1
         assert row["total_raw"] == pytest.approx(
-            _typed_w("Physical Damage", 5, _stats())
-            + _typed_w("Maximum Bonus True Damage", 5, _stats())
+            _typed_w("Physical Damage", 5, _stats()) + _typed_w("Maximum Bonus True Damage", 5, _stats())
         )
         assert row["damage_by_type"]["physical"] > 0.0
         assert row["damage_by_type"]["true"] > 0.0
@@ -507,28 +457,14 @@ class TestSourceAndTypedValues:
         champ_stats = body["champion_stats"]
         bonus_armor = float(champ_stats["bonus_armor"])
         bonus_mr = float(champ_stats["bonus_magic_resistance"])
-        physical_raw = (
-            165.0
-            + (8.0 + 2.0 * bonus_armor / 100.0 + 2.0 * bonus_mr / 100.0)
-            / 100.0
-            * _TARGET_MAX_HP
-        )
-        true_raw = (
-            132.0
-            + (6.4 + 1.6 * bonus_armor / 100.0 + 1.6 * bonus_mr / 100.0)
-            / 100.0
-            * _TARGET_MAX_HP
-        )
+        physical_raw = 165.0 + (8.0 + 2.0 * bonus_armor / 100.0 + 2.0 * bonus_mr / 100.0) / 100.0 * _TARGET_MAX_HP
+        true_raw = 132.0 + (6.4 + 1.6 * bonus_armor / 100.0 + 1.6 * bonus_mr / 100.0) / 100.0 * _TARGET_MAX_HP
         assert body["effective_armor"] == pytest.approx(50.0)
-        assert body["breakdown"]["W"]["total_damage"] == pytest.approx(
-            physical_raw * 100.0 / 150.0 + true_raw, abs=0.1
-        )
+        assert body["breakdown"]["W"]["total_damage"] == pytest.approx(physical_raw * 100.0 / 150.0 + true_raw, abs=0.1)
 
     def test_source_receipts_pin_wiki_revisions(self):
         # Source receipts pin the wiki revisions the cached rows came from.
-        sources = {
-            row["label"]: row for row in get_champion_options_meta("K'Sante")["sources"]
-        }
+        sources = {row["label"]: row for row in get_champion_options_meta("K'Sante")["sources"]}
         assert sources["K'Sante parent entry"]["url"].endswith("/en-us/K%27Sante")
         assert sources["K'Sante parent entry"]["revision_id"] == 4011715
         assert sources["K'Sante W template"]["revision_id"] == 3471720
@@ -549,9 +485,7 @@ class TestPhysicalAndTrueDamage:
         stats, _ = _parse({})
         for rank in range(1, 6):
             _, abilities = _parse({}, ranks={**_RANKS, "W": rank})
-            assert abilities["W"]["parts"][0].amount == pytest.approx(
-                _typed_w("Physical Damage", rank, stats)
-            )
+            assert abilities["W"]["parts"][0].amount == pytest.approx(_typed_w("Physical Damage", rank, stats))
 
     def test_all_out_true_range_by_rank(self):
         # The All Out true range min/max by rank comes from the cached
@@ -563,9 +497,7 @@ class TestPhysicalAndTrueDamage:
             _, abilities = _parse({"all_out": True}, ranks={**_RANKS, "W": rank})
             parts = abilities["W"]["parts"]
             assert parts[1].amount == pytest.approx(high)  # default charge 1
-            _, abilities = _parse(
-                {"all_out": True, "w_charge": 0.0}, ranks={**_RANKS, "W": rank}
-            )
+            _, abilities = _parse({"all_out": True, "w_charge": 0.0}, ranks={**_RANKS, "W": rank})
             assert abilities["W"]["parts"][1].amount == pytest.approx(low)
 
     def test_charge_interpolation(self):
@@ -596,9 +528,7 @@ class TestPhysicalAndTrueDamage:
         assert (parts[0].damage_type, parts[1].damage_type) == ("physical", "true")
         assert parts[0].amount == pytest.approx(physical)
         assert parts[1].amount == pytest.approx(low + (high - low) * 0.5)
-        assert abilities["W"]["total_raw"] == pytest.approx(
-            physical + low + (high - low) * 0.5
-        )
+        assert abilities["W"]["total_raw"] == pytest.approx(physical + low + (high - low) * 0.5)
         _, abilities = _parse({"all_out": False, "w_charge": 0.5})
         parts = abilities["W"]["parts"]
         assert len(parts) == 1
@@ -636,9 +566,7 @@ class TestChargeTiming:
             _, abilities = _parse({"all_out": True, "w_charge": charge})
             parts = abilities["W"]["parts"]
             assert [part.damage_type for part in parts] == ["physical", "true"]
-            assert [part.time_offset for part in parts] == pytest.approx(
-                [charge, charge]
-            )
+            assert [part.time_offset for part in parts] == pytest.approx([charge, charge])
 
     def test_damage_event_times_one_rotation(self):
         # One-rotation casts land at 0.0: the W hit lands at exactly the
@@ -649,18 +577,12 @@ class TestChargeTiming:
             result = _fight({"w_charge": charge}, one_rotation=True)
             events = result["breakdown"]["W"]["damage_events"]
             assert [e["time"] for e in events] == pytest.approx([charge])
-            assert events[0]["raw_damage"] == pytest.approx(
-                result["breakdown"]["W"]["total_raw"]
-            )
-            row = _fight({"all_out": True, "w_charge": charge}, one_rotation=True)[
-                "breakdown"
-            ]["W"]
+            assert events[0]["raw_damage"] == pytest.approx(result["breakdown"]["W"]["total_raw"])
+            row = _fight({"all_out": True, "w_charge": charge}, one_rotation=True)["breakdown"]["W"]
             events = row["damage_events"]
             assert [e["damage_type"] for e in events] == ["physical", "true"]
             assert [e["time"] for e in events] == pytest.approx([charge, charge])
-            assert sum(e["raw_damage"] for e in events) == pytest.approx(
-                row["total_raw"]
-            )
+            assert sum(e["raw_damage"] for e in events) == pytest.approx(row["total_raw"])
 
     def test_damage_event_times_timed_fight(self):
         # Timed fight: the W cast starts at 0.45 (Q's 0.45 cast time), so
@@ -670,9 +592,7 @@ class TestChargeTiming:
             result = _fight({"w_charge": charge}, duration=10.0)
             events = result["breakdown"]["W"]["damage_events"]
             assert [e["time"] for e in events] == pytest.approx([want])
-            events = _fight({"all_out": True, "w_charge": charge}, duration=10.0)[
-                "breakdown"
-            ]["W"]["damage_events"]
+            events = _fight({"all_out": True, "w_charge": charge}, duration=10.0)["breakdown"]["W"]["damage_events"]
             assert [e["time"] for e in events] == pytest.approx([want, want])
 
 
@@ -703,20 +623,14 @@ class TestAllOutBranching:
         low = _typed_w("Minimum Bonus True Damage", 5, stats)
         high = _typed_w("Maximum Bonus True Damage", 5, stats)
         _, abilities = _parse({"all_out": True, "w_charge": 0.5})
-        assert abilities["W"]["total_raw"] == pytest.approx(
-            physical + low + (high - low) * 0.5
-        )
+        assert abilities["W"]["total_raw"] == pytest.approx(physical + low + (high - low) * 0.5)
         result = _fight({"all_out": True, "w_charge": 0.5}, one_rotation=True)
         row = result["breakdown"]["W"]
         assert row["total_raw"] == pytest.approx(physical + low + (high - low) * 0.5)
-        assert row["damage_by_type"]["true"] == pytest.approx(
-            (low + (high - low) * 0.5) * 100.0 / 100.0
-        )
+        assert row["damage_by_type"]["true"] == pytest.approx((low + (high - low) * 0.5) * 100.0 / 100.0)
         # The rotation casts Q,W,E,R at time 0; R's buff resolves after W,
         # so W's physical packet is mitigated at the un-penned 50 armor.
-        assert row["total_damage"] == pytest.approx(
-            physical * 100.0 / 150.0 + (low + (high - low) * 0.5)
-        )
+        assert row["total_damage"] == pytest.approx(physical * 100.0 / 150.0 + (low + (high - low) * 0.5))
 
     def test_r_terrain_unchanged_two_strikes(self):
         # r_terrain is independent of All Out: False -> the single
@@ -726,11 +640,7 @@ class TestAllOutBranching:
         stats, _ = _parse({})
         base = _extract("R", "Physical Damage", 3, stats)
         strike = _extract("R", "Strike Physical Damage", 3, stats)
-        for option, want_parts in (
-            ({}, 1),
-            ({"r_terrain": True}, 2),
-            ({"all_out": True, "r_terrain": True}, 2),
-        ):
+        for option, want_parts in (({}, 1), ({"r_terrain": True}, 2), ({"all_out": True, "r_terrain": True}, 2)):
             _, abilities = _parse(option)
             parts = abilities["R"]["parts"]
             assert len(parts) == want_parts
@@ -738,9 +648,7 @@ class TestAllOutBranching:
             assert parts[0].time_offset == pytest.approx(_R_STRIKE_FIRST_TIME_OFFSET)
             if want_parts == 2:
                 assert parts[1].amount == pytest.approx(strike)
-                assert parts[1].time_offset == pytest.approx(
-                    _R_STRIKE_SECOND_TIME_OFFSET
-                )
+                assert parts[1].time_offset == pytest.approx(_R_STRIKE_SECOND_TIME_OFFSET)
                 assert abilities["R"]["total_raw"] == pytest.approx(base + strike)
             else:
                 assert abilities["R"]["total_raw"] == pytest.approx(base)
@@ -778,15 +686,10 @@ class TestAllOutBranching:
         r = abilities["R"]
         assert "65% health threshold" in r["detail"]
         assert "state" in r["detail"]
-        assert r["total_raw"] == pytest.approx(
-            _extract("R", "Physical Damage", 3, _stats())
-        )
+        assert r["total_raw"] == pytest.approx(_extract("R", "Physical Damage", 3, _stats()))
         assert all(part.damage_type == "physical" for part in r["parts"])
         assumptions = get_champion_options_meta("K'Sante")["assumptions"]
-        assert any(
-            "health threshold" in text and "visible state" in text
-            for text in assumptions
-        )
+        assert any("health threshold" in text and "visible state" in text for text in assumptions)
 
 
 # ---------------------------------------------------------------------------
@@ -840,18 +743,9 @@ class TestOptions:
         # The brief's named 400s: w_charge 1.5/-0.2/2.5 out of range, "abc"
         # not a number; all_out "yes"/1 not a JSON boolean.
         for bad, message in (
-            (
-                {"w_charge": 1.5},
-                "champion_options.w_charge must be between 0.0 and 1.0",
-            ),
-            (
-                {"w_charge": -0.2},
-                "champion_options.w_charge must be between 0.0 and 1.0",
-            ),
-            (
-                {"w_charge": 2.5},
-                "champion_options.w_charge must be between 0.0 and 1.0",
-            ),
+            ({"w_charge": 1.5}, "champion_options.w_charge must be between 0.0 and 1.0"),
+            ({"w_charge": -0.2}, "champion_options.w_charge must be between 0.0 and 1.0"),
+            ({"w_charge": 2.5}, "champion_options.w_charge must be between 0.0 and 1.0"),
             ({"w_charge": "abc"}, "champion_options.w_charge must be a number"),
             ({"all_out": "yes"}, "champion_options.all_out must be true or false"),
             ({"all_out": 1}, "champion_options.all_out must be true or false"),
@@ -959,12 +853,7 @@ class TestResistanceState:
         # descriptive units (the AGENTS.md "units come back empty" note is
         # stale for this cache state).  The generic resolver half-parses
         # them — see the next test.
-        for attribute in (
-            "Physical Damage",
-            "Minimum Bonus True Damage",
-            "Maximum Bonus True Damage",
-            "Total Maximum Mixed Damage",
-        ):
+        for attribute in ("Physical Damage", "Minimum Bonus True Damage", "Maximum Bonus True Damage", "Total Maximum Mixed Damage"):
             row = _leveling("W", attribute)
             assert len(row["modifiers"]) == 2
             assert row["modifiers"][0]["units"] == [""] * 5
@@ -985,24 +874,15 @@ class TestResistanceState:
         physical = abilities["W"]["parts"][0].amount
         flat = float(_leveling("W", "Physical Damage")["modifiers"][0]["values"][4])
         assert physical == pytest.approx(_typed_w("Physical Damage", 5, stats))
-        assert flat + (
-            8.0 + 2.0 * 20.0 / 100.0 + 2.0 * 10.0 / 100.0
-        ) / 100.0 * _TARGET_MAX_HP == pytest.approx(physical)
-        assert (
-            pytest.approx(172.0)
-            == (8.0 + 2.0 * 20.0 / 100.0 + 2.0 * 10.0 / 100.0) / 100.0 * _TARGET_MAX_HP
-        )
+        assert flat + (8.0 + 2.0 * 20.0 / 100.0 + 2.0 * 10.0 / 100.0) / 100.0 * _TARGET_MAX_HP == pytest.approx(physical)
+        assert pytest.approx(172.0) == (8.0 + 2.0 * 20.0 / 100.0 + 2.0 * 10.0 / 100.0) / 100.0 * _TARGET_MAX_HP
         # The old total-attribution term (196) is GONE — asserting the
         # fixed price never equals it.
         assert physical != pytest.approx(flat + 196.0)
         # The true range uses the same bonus attribution.
-        assert abilities["W"]["parts"][0].amount == pytest.approx(
-            _typed_w("Physical Damage", 5, stats)
-        )
+        assert abilities["W"]["parts"][0].amount == pytest.approx(_typed_w("Physical Damage", 5, stats))
         _, abilities_ao = _parse({"all_out": True})
-        assert abilities_ao["W"]["parts"][1].amount == pytest.approx(
-            _typed_w("Maximum Bonus True Damage", 5, stats)
-        )
+        assert abilities_ao["W"]["parts"][1].amount == pytest.approx(_typed_w("Maximum Bonus True Damage", 5, stats))
 
     def test_resist_conversion_named_fail_closed_denial(self):
         # The R armor/MR-to-AD resist conversion receipts a named
@@ -1013,9 +893,7 @@ class TestResistanceState:
         result = _fight({"all_out": True}, one_rotation=True)
         reasons = " ".join(_denial_reasons(result)).lower()
         assert "resist" in reasons
-        assert result["total_damage"] == pytest.approx(
-            sum(row.get("total_damage", 0.0) for row in result["breakdown"].values())
-        )
+        assert result["total_damage"] == pytest.approx(sum(row.get("total_damage", 0.0) for row in result["breakdown"].values()))
 
     def test_w_total_raw_prices_sourced_term_no_invented_stats(self):
         # P1-4A fail-closed contract: no invented stats — the W physical
@@ -1027,19 +905,13 @@ class TestResistanceState:
         stats, _ = _parse({})
         flat = float(_leveling("W", "Physical Damage")["modifiers"][0]["values"][4])
         _, abilities = _parse({})
-        assert abilities["W"]["parts"][0].amount == pytest.approx(
-            _typed_w("Physical Damage", 5, stats)
-        )
-        assert abilities["W"]["total_raw"] == pytest.approx(
-            _typed_w("Physical Damage", 5, stats)
-        )
+        assert abilities["W"]["parts"][0].amount == pytest.approx(_typed_w("Physical Damage", 5, stats))
+        assert abilities["W"]["total_raw"] == pytest.approx(_typed_w("Physical Damage", 5, stats))
         # With the fixture's bonus 20/10 the term includes the ratios; a
         # zero-bonus caster prices flat + the 8% base only (never the
         # target's or the totals).
         zero = dict(_stats(), bonus_armor=0.0, bonus_magic_resistance=0.0)
-        assert _typed_w("Physical Damage", 5, zero) == pytest.approx(
-            flat + 8.0 / 100.0 * _TARGET_MAX_HP
-        )
+        assert _typed_w("Physical Damage", 5, zero) == pytest.approx(flat + 8.0 / 100.0 * _TARGET_MAX_HP)
 
 
 # ---------------------------------------------------------------------------
@@ -1079,9 +951,7 @@ class TestMalformedInputs:
         accepted = [r for r in walk.get("receipts", []) if r.get("accepted")]
         assert accepted
         assert all(r.get("owner") == "main" for r in accepted)
-        assert all(
-            r.get("source") or (r.get("detail") or {}).get("event_id") for r in accepted
-        )
+        assert all(r.get("source") or (r.get("detail") or {}).get("event_id") for r in accepted)
         physical = _typed_w("Physical Damage", 5, _stats())
         low = _typed_w("Minimum Bonus True Damage", 5, _stats())
         high = _typed_w("Maximum Bonus True Damage", 5, _stats())

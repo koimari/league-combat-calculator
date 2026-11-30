@@ -131,11 +131,7 @@ from src.calculator.champion_loadout import ChampionLoadout
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    target_item_model_coverage,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, target_item_model_coverage
 from src.calculator.item_effects import (
     ITEM_EFFECTS,
     ITEM_INPUT_OPTIONS,
@@ -143,10 +139,7 @@ from src.calculator.item_effects import (
     required_effect_value,
     validate_item_input_options,
 )
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 from src.calculator.stats import calculate_total_stats
 
@@ -161,13 +154,7 @@ REVIVE_COOLDOWN = 300.0
 REVIVE_MANA_RATIO = 1.0
 REVIVE_SOURCE = "Guardian Angel (Rebirth)"
 # The cached wiki branch text (riotDescription) — the exact Rebirth sentence.
-BRANCH_FRAGMENTS = (
-    "<passive>Rebirth</passive>",
-    "50% base Health",
-    "100% max Mana",
-    "4 seconds",
-    "Stasis",
-)
+BRANCH_FRAGMENTS = ("<passive>Rebirth</passive>", "50% base Health", "100% max Mana", "4 seconds", "Stasis")
 # Ahri's level-18 cadence in the auto-only fixtures (deterministic walk): one
 # cycle is 1 / 0.90175 (her attack speed) seconds, and impact k lands k cycles
 # plus her windup share in, the cached 0.3 + attackDelayOffset (-0.1).
@@ -275,17 +262,8 @@ def test_equipping_ga_yields_exactly_55_ad_and_45_armor():
     champ = get_champion("Ahri")
     base = calculate_total_stats(champ, 18, [])
     equipped = calculate_total_stats(champ, 18, [_ga_item()])
-    deltas = {
-        key: round(equipped[key] - base[key], 6)
-        for key in equipped
-        if equipped[key] != base[key]
-    }
-    assert deltas == {
-        "attack_damage": 55.0,
-        "armor": 45.0,
-        "bonus_attack_damage": 55.0,
-        "bonus_armor": 45.0,
-    }
+    deltas = {key: round(equipped[key] - base[key], 6) for key in equipped if equipped[key] != base[key]}
+    assert deltas == {"attack_damage": 55.0, "armor": 45.0, "bonus_attack_damage": 55.0, "bonus_armor": 45.0}
 
 
 # ---------------------------------------------------------------------------
@@ -307,9 +285,7 @@ def test_typed_rebirth_values_return_exact_numbers():
     assert not isinstance(cooldown, bool)
     assert ITEM_EFFECTS[ITEM_NAME]["type"] == "defensive_start"
     # The defensive layer folds the typed values into the armed revive.
-    defenses = resolve_starting_defenses(
-        "Ashe", 18, {"base_health": 400.0, "health": 400.0}, [_ga_item()]
-    )
+    defenses = resolve_starting_defenses("Ashe", 18, {"base_health": 400.0, "health": 400.0}, [_ga_item()])
     assert defenses.revive_health_amount == pytest.approx(200.0)
     assert defenses.revive_delay == pytest.approx(REVIVE_DELAY)
     assert defenses.revive_cooldown == pytest.approx(REVIVE_COOLDOWN)
@@ -335,9 +311,7 @@ def test_malformed_typed_values_fail_loudly():
     monkeypatch.setitem(ITEM_EFFECTS[ITEM_NAME], "revive_delay", "four")
     try:
         with pytest.raises((TypeError, ValueError)):
-            resolve_starting_defenses(
-                "Ashe", 18, {"base_health": 400.0, "health": 400.0}, [_ga_item()]
-            )
+            resolve_starting_defenses("Ashe", 18, {"base_health": 400.0, "health": 400.0}, [_ga_item()])
     finally:
         monkeypatch.undo()
 
@@ -353,9 +327,7 @@ def test_typed_mana_one_use_and_source_receipt_keys():
     assert effect["revive_mana_ratio"] == pytest.approx(REVIVE_MANA_RATIO)
     assert effect["one_use"] is True
     assert isinstance(effect["source_revision_id"], int)
-    assert str(effect["source_url"]).startswith(
-        "https://wiki.leagueoflegends.com/en-us/Guardian_Angel"
-    )
+    assert str(effect["source_url"]).startswith("https://wiki.leagueoflegends.com/en-us/Guardian_Angel")
 
 
 # ---------------------------------------------------------------------------
@@ -371,25 +343,13 @@ def test_untriggered_revive_leaves_the_fight_byte_identical():
     (defenses without GA) — survival, breakdown, events, healing_events and
     support_events are all byte-equal.  The revive only ever contributes the
     survival state transition on a lethal packet."""
-    stats = {
-        "health": 5000.0,
-        "base_health": 200.0,
-        "armor": 0.0,
-        "magic_resistance": 0.0,
-    }
+    stats = {"health": 5000.0, "base_health": 200.0, "armor": 0.0, "magic_resistance": 0.0}
     with_ga = _holder_fight(5.0, stats=stats)
     assert _holder_survival(with_ga)["revived"] is False
     ga_stats = dict(with_ga["participants"][1]["stats"])
-    control = _holder_fight(
-        5.0,
-        holder_items=(ITEM_NAME,),
-        stats=ga_stats,
-        arm_revive=False,
-    )
+    control = _holder_fight(5.0, holder_items=(ITEM_NAME,), stats=ga_stats, arm_revive=False)
     assert control["participants"][1]["stats"] == ga_stats
-    assert (
-        resolve_starting_defenses("Ashe", 18, ga_stats, []).revive_health_amount == 0.0
-    )
+    assert resolve_starting_defenses("Ashe", 18, ga_stats, []).revive_health_amount == 0.0
     assert _holder_survival(control) == _holder_survival(with_ga)
     assert control["breakdown"] == with_ga["breakdown"]
     assert control["events"] == with_ga["events"]
@@ -410,21 +370,12 @@ def test_lethal_death_records_window_and_revive_at_death_plus_four():
     exactly [death, revive], and the holder ends terminal "revived" with
     survived_window True when the fight ends inside the post-revive lull."""
     result = _holder_fight(
-        ALIGNED_FIGHT,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        ALIGNED_FIGHT, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = _holder_survival(result)
     assert survival["first_death_time"] == pytest.approx(_impact(0), abs=1e-3)
     assert survival["revived"] is True
-    assert survival["revive_time"] == pytest.approx(
-        survival["first_death_time"] + REVIVE_DELAY, abs=1e-3
-    )
+    assert survival["revive_time"] == pytest.approx(survival["first_death_time"] + REVIVE_DELAY, abs=1e-3)
     assert survival["revive_source"] == REVIVE_SOURCE
     assert survival["revive_health_restored"] == pytest.approx(100.0)
     assert survival["terminal_phase"] == "revived"
@@ -446,21 +397,11 @@ def test_the_death_interval_spans_the_published_death_and_revive_exactly():
     """The interval's edges and the times they span go through one precision
     owner (``program/precision.py``), so a reader can compare them as equal."""
     result = _holder_fight(
-        ALIGNED_FIGHT,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        ALIGNED_FIGHT, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = _holder_survival(result)
     (interval,) = survival["action_downtime_intervals"]
-    assert (interval["start"], interval["end"]) == (
-        survival["first_death_time"],
-        survival["revive_time"],
-    )
+    assert (interval["start"], interval["end"]) == (survival["first_death_time"], survival["revive_time"])
 
 
 def test_revive_restores_exactly_half_of_base_health_not_max():
@@ -470,22 +411,13 @@ def test_revive_restores_exactly_half_of_base_health_not_max():
     where 0.5 x max would be 500 and 0.5 x current would be 500 before the
     first hit."""
     result = _holder_fight(
-        20.0,
-        stats={
-            "health": 1000.0,
-            "base_health": 200.0,
-            "bonus_health": 800.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        20.0, stats={"health": 1000.0, "base_health": 200.0, "bonus_health": 800.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = _holder_survival(result)
     assert survival["max_health"] == pytest.approx(1000.0)
     assert survival["revived"] is True
     assert survival["revive_health_restored"] == pytest.approx(100.0)
-    assert survival["revive_health_restored"] == pytest.approx(
-        REVIVE_HEALTH_RATIO * 200.0
-    )
+    assert survival["revive_health_restored"] == pytest.approx(REVIVE_HEALTH_RATIO * 200.0)
     assert survival["revive_health_restored"] != pytest.approx(500.0)
 
 
@@ -501,24 +433,14 @@ def test_incoming_damage_during_the_window_is_ignored_not_compounded():
     health_damage counts only the lethal hit (100.0 of the 100-health
     holder), not the window hits."""
     result = _holder_fight(
-        ALIGNED_FIGHT,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        ALIGNED_FIGHT, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = _holder_survival(result)
     holder_id = result["participants"][1]["participant_id"]
     window_hits = [
         event
         for event in result["events"]
-        if str(event.get("target", "")) == holder_id
-        and survival["first_death_time"]
-        < float(event["time"])
-        < survival["revive_time"]
+        if str(event.get("target", "")) == holder_id and survival["first_death_time"] < float(event["time"]) < survival["revive_time"]
     ]
     assert window_hits, "expected authored packets inside the window"
     for event in window_hits:
@@ -534,37 +456,16 @@ def test_holder_authors_no_damage_during_the_window_and_acts_after_revival():
     skipped_reason "attacker_dead".  Immediately after the revive the holder
     acts again — its first post-revive auto lands full damage before the
     next lethal."""
-    result = _holder_fight(
-        12.0,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
-    )
+    result = _holder_fight(12.0, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     survival = _holder_survival(result)
     holder_id = result["participants"][1]["participant_id"]
-    holder_events = [
-        event
-        for event in result["events"]
-        if str(event.get("attacker", "")) == holder_id
-    ]
-    window_events = [
-        event
-        for event in holder_events
-        if survival["first_death_time"] < float(event["time"]) < survival["revive_time"]
-    ]
+    holder_events = [event for event in result["events"] if str(event.get("attacker", "")) == holder_id]
+    window_events = [event for event in holder_events if survival["first_death_time"] < float(event["time"]) < survival["revive_time"]]
     assert window_events
     for event in window_events:
         assert event["damage"] == 0.0
         assert event["skipped_reason"] == "attacker_dead"
-    post_revive = [
-        event
-        for event in holder_events
-        if survival["revive_time"] <= float(event["time"]) < survival["death_time"]
-    ]
+    post_revive = [event for event in holder_events if survival["revive_time"] <= float(event["time"]) < survival["death_time"]]
     assert post_revive, "holder must act again between revive and second lethal"
     assert all(float(event["damage"]) > 0.0 for event in post_revive)
 
@@ -578,21 +479,12 @@ def test_explicit_stasis_state_is_authored_for_the_window():
     to the typed registry (delay 4.0, cooldown 300.0, source label) plus the
     resolution (``resolved`` / ``ready_at == revive_time + 300``)."""
     result = _holder_fight(
-        ALIGNED_FIGHT,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        ALIGNED_FIGHT, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = _holder_survival(result)
     assert survival["stasis_until"] == pytest.approx(survival["revive_time"])
     assert survival["stasis_source"] == REVIVE_SOURCE
-    assert survival["stasis_started_at"] == pytest.approx(
-        survival["first_death_time"], abs=1e-3
-    )
+    assert survival["stasis_started_at"] == pytest.approx(survival["first_death_time"], abs=1e-3)
     # The receipt: exactly one armed window, spanning exactly the sourced
     # delay, resolved by the revive, with the sourced cooldown and the
     # re-arm timestamp it implies.
@@ -618,28 +510,16 @@ def test_explicit_stasis_adds_no_second_gate_and_no_row_without_a_window():
     with no armed revive emits NO ``revive_stasis`` key at all and keeps
     ``stasis_until``/``stasis_source`` at 0.0/"" — the key is fail-closed
     keyed to an actually-armed window."""
-    stats = {
-        "health": 100.0,
-        "base_health": 200.0,
-        "bonus_health": 0.0,
-        "armor": 0.0,
-        "magic_resistance": 0.0,
-    }
+    stats = {"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     result = _holder_fight(ALIGNED_FIGHT, stats=stats)
     survival = _holder_survival(result)
     holder_id = result["participants"][1]["participant_id"]
     window = (survival["first_death_time"], survival["revive_time"])
     incoming = [
-        event
-        for event in result["events"]
-        if str(event.get("target", "")) == holder_id
-        and window[0] < float(event["time"]) < window[1]
+        event for event in result["events"] if str(event.get("target", "")) == holder_id and window[0] < float(event["time"]) < window[1]
     ]
     outgoing = [
-        event
-        for event in result["events"]
-        if str(event.get("attacker", "")) == holder_id
-        and window[0] < float(event["time"]) < window[1]
+        event for event in result["events"] if str(event.get("attacker", "")) == holder_id and window[0] < float(event["time"]) < window[1]
     ]
     assert incoming
     assert outgoing
@@ -663,16 +543,7 @@ def test_stasis_window_unresolved_at_the_fight_end_claims_nothing():
     terminal "dead", survived_window False), and the death downtime interval
     stays clamped to the fight even though the window extends past it."""
     survival = _holder_survival(
-        _holder_fight(
-            2.0,
-            stats={
-                "health": 100.0,
-                "base_health": 200.0,
-                "bonus_health": 0.0,
-                "armor": 0.0,
-                "magic_resistance": 0.0,
-            },
-        )
+        _holder_fight(2.0, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     )
     assert survival["revived"] is False
     assert survival["revive_time"] is None
@@ -722,19 +593,10 @@ def test_ordinary_stasis_stacked_beyond_the_revive_window_blocks_on_its_own_term
     from src.calculator.program.compile import action_from_event
     from src.calculator.program.walk import walk as run_one_walk
     from src.calculator.roster_composition import Combatant
-    from src.calculator.survival import (
-        EVENT_SLOTS,
-        ActionKind,
-        ReceiptLedger,
-        TransitionContext,
-        TransitionRank,
-        build_states,
-    )
+    from src.calculator.survival import EVENT_SLOTS, ActionKind, ReceiptLedger, TransitionContext, TransitionRank, build_states
     from src.calculator.survival.action_families import DamageAction, StateAction
 
-    defenses = resolve_starting_defenses(
-        "Ashe", 18, {"health": 100.0, "base_health": 200.0}, [_ga_item()]
-    )
+    defenses = resolve_starting_defenses("Ashe", 18, {"health": 100.0, "base_health": 200.0}, [_ga_item()])
 
     def _combatants() -> list:
         holder = Combatant(
@@ -753,24 +615,13 @@ def test_ordinary_stasis_stacked_beyond_the_revive_window_blocks_on_its_own_term
             level=18,
             items=(),
             stats={"health": 10000.0, "is_melee": False},
-            defenses=resolve_starting_defenses(
-                "Ahri", 18, {"health": 10000.0, "base_health": 10000.0}, []
-            ),
+            defenses=resolve_starting_defenses("Ahri", 18, {"health": 10000.0, "base_health": 10000.0}, []),
         )
         return [holder, victim]
 
     def _lethal(time: float, seq: int) -> object:
         return DamageAction(
-            sort_key=(
-                time,
-                TransitionRank.DAMAGE,
-                0,
-                0,
-                seq,
-                "holder",
-                f"hit{seq}",
-                "auto_attacks",
-            ),
+            sort_key=(time, TransitionRank.DAMAGE, 0, 0, seq, "holder", f"hit{seq}", "auto_attacks"),
             time=time,
             phase=TransitionRank.DAMAGE,
             kind=ActionKind.PLAIN_DAMAGE,
@@ -787,16 +638,7 @@ def test_ordinary_stasis_stacked_beyond_the_revive_window_blocks_on_its_own_term
 
     def _ordinary_stasis(time: float, duration: float, seq: int) -> object:
         return StateAction(
-            sort_key=(
-                time,
-                TransitionRank.STATE_GRANT,
-                0,
-                0,
-                seq,
-                "holder",
-                f"stasis{seq}",
-                "stasis",
-            ),
+            sort_key=(time, TransitionRank.STATE_GRANT, 0, 0, seq, "holder", f"stasis{seq}", "stasis"),
             time=time,
             phase=TransitionRank.STATE_GRANT,
             kind=ActionKind.STASIS,
@@ -815,16 +657,7 @@ def test_ordinary_stasis_stacked_beyond_the_revive_window_blocks_on_its_own_term
         # victim: phase >= 0 so it runs the same attacker-side block-check
         # gate the engine applies to every ordinary authored packet.
         return DamageAction(
-            sort_key=(
-                time,
-                TransitionRank.DAMAGE,
-                1,
-                0,
-                seq,
-                "holder",
-                f"probe{seq}",
-                "auto_attacks",
-            ),
+            sort_key=(time, TransitionRank.DAMAGE, 1, 0, seq, "holder", f"probe{seq}", "auto_attacks"),
             time=time,
             phase=TransitionRank.DAMAGE,
             kind=ActionKind.PLAIN_DAMAGE,
@@ -848,12 +681,7 @@ def test_ordinary_stasis_stacked_beyond_the_revive_window_blocks_on_its_own_term
         states = build_states(combatants, (0.0,) * len(combatants))
         index_of = {"holder": 0, "victim": 1}
         walk_actions = [action._replace(event={}) for action in actions]
-        ledger = ReceiptLedger(
-            actions=walk_actions,
-            index_of=index_of,
-            compile_event=action_from_event,
-            annotating=False,
-        )
+        ledger = ReceiptLedger(actions=walk_actions, index_of=index_of, compile_event=action_from_event, annotating=False)
         ctx = TransitionContext(
             duration=10.0,
             states=states,
@@ -886,16 +714,7 @@ def test_second_lethal_after_revive_does_not_revive_again():
     original revive_time/restored amount, the second death is recorded
     (death_time 4.658, terminal_phase "dead"), and no second revive_time
     appears (revive_time != death_time + 4.0)."""
-    result = _holder_fight(
-        12.0,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
-    )
+    result = _holder_fight(12.0, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     survival = _holder_survival(result)
     assert survival["revived"] is True
     assert survival["revive_time"] == pytest.approx(_impact(0) + 4.0, abs=1e-3)
@@ -903,9 +722,7 @@ def test_second_lethal_after_revive_does_not_revive_again():
     assert survival["death_time"] == pytest.approx(_impact(4), abs=1e-3)
     assert survival["first_death_time"] == pytest.approx(_impact(0), abs=1e-3)
     assert survival["terminal_phase"] == "dead"
-    assert survival["revive_time"] != pytest.approx(
-        survival["death_time"] + REVIVE_DELAY, abs=1e-3
-    )
+    assert survival["revive_time"] != pytest.approx(survival["death_time"] + REVIVE_DELAY, abs=1e-3)
 
 
 def _rebirth_kernel_walk(second_lethal: float, *, receipt: bool) -> tuple[dict, list]:
@@ -925,21 +742,11 @@ def _rebirth_kernel_walk(second_lethal: float, *, receipt: bool) -> tuple[dict, 
     from src.calculator.program.views.survival import survival
     from src.calculator.program.walk import walk as run_one_walk
     from src.calculator.roster_composition import Combatant
-    from src.calculator.survival import (
-        EVENT_SLOTS,
-        ActionKind,
-        ReceiptLedger,
-        ScoreLedger,
-        TransitionContext,
-        TransitionRank,
-        build_states,
-    )
+    from src.calculator.survival import EVENT_SLOTS, ActionKind, ReceiptLedger, ScoreLedger, TransitionContext, TransitionRank, build_states
     from src.calculator.survival.action_families import DamageAction, StateAction
 
     duration = second_lethal + 60.0
-    defenses = resolve_starting_defenses(
-        "Ashe", 18, {"health": 100.0, "base_health": 200.0}, [_ga_item()]
-    )
+    defenses = resolve_starting_defenses("Ashe", 18, {"health": 100.0, "base_health": 200.0}, [_ga_item()])
     combatant = Combatant(
         participant_id="holder",
         team="enemy",
@@ -952,16 +759,7 @@ def _rebirth_kernel_walk(second_lethal: float, *, receipt: bool) -> tuple[dict, 
 
     def _lethal(time: float, seq: int) -> object:
         return DamageAction(
-            sort_key=(
-                time,
-                TransitionRank.DAMAGE,
-                0,
-                0,
-                seq,
-                "holder",
-                f"hit{seq}",
-                "auto_attacks",
-            ),
+            sort_key=(time, TransitionRank.DAMAGE, 0, 0, seq, "holder", f"hit{seq}", "auto_attacks"),
             time=time,
             phase=TransitionRank.DAMAGE,
             kind=ActionKind.PLAIN_DAMAGE,
@@ -978,16 +776,7 @@ def _rebirth_kernel_walk(second_lethal: float, *, receipt: bool) -> tuple[dict, 
 
     def _revive_candidate(time: float, seq: int) -> object:
         return StateAction(
-            sort_key=(
-                time,
-                TransitionRank.DAMAGE,
-                0,
-                0,
-                seq,
-                "holder",
-                f"rev{seq}",
-                "revive",
-            ),
+            sort_key=(time, TransitionRank.DAMAGE, 0, 0, seq, "holder", f"rev{seq}", "revive"),
             time=time,
             phase=TransitionRank.DAMAGE,
             kind=ActionKind.REVIVE,
@@ -1011,22 +800,12 @@ def _rebirth_kernel_walk(second_lethal: float, *, receipt: bool) -> tuple[dict, 
     states = build_states([combatant], (0.0,))
     if receipt:
         walk_actions = [action._replace(event={}) for action in actions]
-        ledger = ReceiptLedger(
-            actions=walk_actions,
-            index_of={"holder": 0},
-            compile_event=action_from_event,
-            annotating=False,
-        )
+        ledger = ReceiptLedger(actions=walk_actions, index_of={"holder": 0}, compile_event=action_from_event, annotating=False)
     else:
         walk_actions = actions
         ledger = ScoreLedger(len(actions))
     ctx = TransitionContext(
-        duration=duration,
-        states=states,
-        combatants=[combatant],
-        index_of={"holder": 0},
-        ledger=ledger,
-        regeneration_windows=(None,),
+        duration=duration, states=states, combatants=[combatant], index_of={"holder": 0}, ledger=ledger, regeneration_windows=(None,)
     )
     result = run_one_walk(walk_actions, ctx)
     return survival(roster_program([combatant]), result)["holder"], walk_actions
@@ -1041,16 +820,7 @@ def test_requested_fights_cannot_reach_the_300s_rebirth_cooldown():
     with pytest.raises(ValueError) as excinfo:
         _holder_fight(320.0, stats={"health": 100.0, "base_health": 200.0})
     assert "fight_duration must be between 1 and 30" in str(excinfo.value)
-    result = _holder_fight(
-        12.0,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
-    )
+    result = _holder_fight(12.0, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     survival = _holder_survival(result)
     assert survival["revive_time"] == pytest.approx(_impact(0) + 4.0, abs=1e-3)
     assert survival["death_time"] == pytest.approx(_impact(4), abs=1e-3)
@@ -1058,9 +828,7 @@ def test_requested_fights_cannot_reach_the_300s_rebirth_cooldown():
     # One armed window only: the second lethal (4.658) falls inside the 300s
     # cooldown, which re-arms at revive_time + 300 = 304.222.
     assert len(survival["revive_stasis"]) == 1
-    assert survival["revive_stasis"][0]["ready_at"] == pytest.approx(
-        survival["revive_time"] + REVIVE_COOLDOWN
-    )
+    assert survival["revive_stasis"][0]["ready_at"] == pytest.approx(survival["revive_time"] + REVIVE_COOLDOWN)
     assert survival["revive_stasis"][0]["ready_at"] > result["duration"]
 
 
@@ -1085,10 +853,7 @@ def test_second_revive_re_arms_after_the_sourced_300s_cooldown():
         pytest.approx(314.0 + REVIVE_COOLDOWN),
     ]
     assert all(row["resolved"] is True for row in late["revive_stasis"])
-    assert all(
-        row["cooldown"] == pytest.approx(REVIVE_COOLDOWN)
-        for row in late["revive_stasis"]
-    )
+    assert all(row["cooldown"] == pytest.approx(REVIVE_COOLDOWN) for row in late["revive_stasis"])
 
     # Inside the cooldown: terminal death, ONE window, no second revive.
     early, _ = _rebirth_kernel_walk(100.0, receipt=False)
@@ -1130,23 +895,11 @@ def test_post_death_damage_after_final_death_is_ignored_too():
     skipped_reason "target_dead"; damage_taken counts exactly the two
     lethal hits (2 x 104 = 208) and health_damage exactly their applied
     amounts (2 x 100 = 200) — nothing else compounds."""
-    result = _holder_fight(
-        12.0,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
-    )
+    result = _holder_fight(12.0, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     survival = _holder_survival(result)
     holder_id = result["participants"][1]["participant_id"]
     late_hits = [
-        event
-        for event in result["events"]
-        if str(event.get("target", "")) == holder_id
-        and float(event["time"]) > survival["death_time"]
+        event for event in result["events"] if str(event.get("target", "")) == holder_id and float(event["time"]) > survival["death_time"]
     ]
     assert late_hits
     for event in late_hits:
@@ -1168,33 +921,20 @@ def test_score_path_agrees_with_receipt_on_every_revive_field():
     closed and both surfaces run the shared kernel walk — equality by
     construction.  This is the score-path equality the P3-3P completion
     must preserve."""
-    stats = {
-        "health": 100.0,
-        "base_health": 200.0,
-        "bonus_health": 0.0,
-        "armor": 0.0,
-        "magic_resistance": 0.0,
-    }
+    stats = {"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     receipt = _holder_fight(12.0, stats=stats)
     score = _holder_fight(12.0, stats=stats, include_receipt=False)
     compiled_ctx = CoupledSearchContext()
-    compiled = _holder_fight(
-        12.0, stats=stats, include_receipt=False, search_context=compiled_ctx
-    )
+    compiled = _holder_fight(12.0, stats=stats, include_receipt=False, search_context=compiled_ctx)
     for surface in (score, compiled):
         # Survival rows are fully equal (same kernel state).  The receipt
         # mode's participant dicts additionally carry stats/items and its
         # breakdown carries the display-only sources/utility_outcomes
         # splits; the scoring fields must match exactly.
         assert surface["participants"][1]["survival"] == _holder_survival(receipt)
-        assert (
-            surface["participants"][0]["survival"]
-            == receipt["participants"][0]["survival"]
-        )
+        assert surface["participants"][0]["survival"] == receipt["participants"][0]["survival"]
         assert surface["duration"] == receipt["duration"]
-        for score_row, receipt_row in zip(
-            surface["breakdown"], receipt["breakdown"], strict=False
-        ):
+        for score_row, receipt_row in zip(surface["breakdown"], receipt["breakdown"], strict=False):
             assert score_row["participant_id"] == receipt_row["participant_id"]
             assert score_row["total_damage"] == receipt_row["total_damage"]
             assert score_row["incoming_damage"] == receipt_row["incoming_damage"]
@@ -1260,13 +1000,7 @@ def test_item_state_receipts_emits_exactly_one_rebirth_row():
     complementary fail-closed claim (no GA in the build -> no rebirth row at
     all, never an inert placeholder) is pinned by the absent-GA test
     below."""
-    receipts = item_state_receipts(
-        [_ga_item()],
-        {},
-        fight_duration_seconds=12.0,
-        is_melee=False,
-        base_health=200.0,
-    )
+    receipts = item_state_receipts([_ga_item()], {}, fight_duration_seconds=12.0, is_melee=False, base_health=200.0)
     (receipt,) = [row for row in receipts if row.get("item") == ITEM_NAME]
     assert receipt["state"] == "rebirth"
     assert receipt["revived"] is True
@@ -1276,9 +1010,7 @@ def test_item_state_receipts_emits_exactly_one_rebirth_row():
     assert receipt["one_use"] is True
     assert receipt["revive_mana_ratio"] == pytest.approx(REVIVE_MANA_RATIO)
     assert isinstance(receipt["source_revision_id"], int)
-    assert str(receipt["source_url"]).startswith(
-        "https://wiki.leagueoflegends.com/en-us/Guardian_Angel"
-    )
+    assert str(receipt["source_url"]).startswith("https://wiki.leagueoflegends.com/en-us/Guardian_Angel")
 
 
 # ---------------------------------------------------------------------------
@@ -1292,16 +1024,7 @@ def test_revive_adds_no_damage_and_no_healing_claim_anywhere():
     it, the holder's breakdown total comes only from "Auto Attacks", and
     healing_received stays 0.0 while revive_health_restored > 0 (the revive
     is a state transition, not healing)."""
-    result = _holder_fight(
-        12.0,
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
-    )
+    result = _holder_fight(12.0, stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     survival = _holder_survival(result)
     assert survival["revived"] is True
     assert survival["revive_health_restored"] == pytest.approx(100.0)
@@ -1309,16 +1032,11 @@ def test_revive_adds_no_damage_and_no_healing_claim_anywhere():
     revive_sources = [
         event
         for event in result["events"] + result["healing_events"]
-        if "revive" in str(event.get("source", "")).lower()
-        or "rebirth" in str(event.get("source", "")).lower()
+        if "revive" in str(event.get("source", "")).lower() or "rebirth" in str(event.get("source", "")).lower()
     ]
     assert revive_sources == []
-    holder_breakdown = next(
-        row for row in result["breakdown"] if row["participant_id"] != "main"
-    )
-    assert [source["name"] for source in holder_breakdown["sources"]] == [
-        "Auto Attacks"
-    ]
+    holder_breakdown = next(row for row in result["breakdown"] if row["participant_id"] != "main")
+    assert [source["name"] for source in holder_breakdown["sources"]] == ["Auto Attacks"]
     # The utility ledger declares the revive dimension but applies nothing:
     # dimensions ["revive"], applied_dimensions empty, no revive block count.
     outcomes = holder_breakdown["utility_outcomes"]
@@ -1338,15 +1056,7 @@ def test_absent_ga_produces_no_revive_and_no_receipt_row():
     None, death recorded, terminal "dead"), and item_state_receipts emits no
     GA row for an empty build."""
     result = _holder_fight(
-        12.0,
-        holder_items=(),
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        12.0, holder_items=(), stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = _holder_survival(result)
     assert survival["revived"] is False
@@ -1355,28 +1065,17 @@ def test_absent_ga_produces_no_revive_and_no_receipt_row():
     assert survival["revive_health_restored"] == 0.0
     assert survival["death_time"] == pytest.approx(_impact(0), abs=1e-3)
     assert survival["terminal_phase"] == "dead"
-    assert (
-        item_state_receipts([], {}, fight_duration_seconds=12.0, is_melee=False) == []
-    )
+    assert item_state_receipts([], {}, fight_duration_seconds=12.0, is_melee=False) == []
 
 
 def test_holder_without_a_valid_base_health_arms_no_revive():
     """Fail-closed source edge: without a valid base_health the typed
     restore amount is 0.0, so the walk authors no revive candidate and the
     fight makes no Rebirth claim even with GA equipped."""
-    defenses = resolve_starting_defenses(
-        "Ashe", 18, {"health": 100.0, "base_health": 0.0}, [_ga_item()]
-    )
+    defenses = resolve_starting_defenses("Ashe", 18, {"health": 100.0, "base_health": 0.0}, [_ga_item()])
     assert defenses.revive_health_amount == 0.0
     result = _holder_fight(
-        ALIGNED_FIGHT,
-        stats={
-            "health": 100.0,
-            "base_health": 0.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        ALIGNED_FIGHT, stats={"health": 100.0, "base_health": 0.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0}
     )
     survival = _holder_survival(result)
     assert survival["revived"] is False
@@ -1434,22 +1133,11 @@ def test_sustained_fight_revive_is_anchored_to_the_lethal_hit():
     own candidate applies at exactly death_time + 4.0 (here death at
     10.202, revive at 14.202), so the full sourced 4-second stasis elapses
     even in sustained fights."""
-    result = _holder_fight(
-        20.0,
-        stats={
-            "health": 1000.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
-    )
+    result = _holder_fight(20.0, stats={"health": 1000.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     survival = _holder_survival(result)
     assert survival["revived"] is True
     assert survival["revive_health_restored"] == pytest.approx(100.0)
-    assert survival["revive_time"] == pytest.approx(
-        survival["first_death_time"] + REVIVE_DELAY, abs=1e-3
-    )
+    assert survival["revive_time"] == pytest.approx(survival["first_death_time"] + REVIVE_DELAY, abs=1e-3)
     assert survival["revive_time"] >= survival["first_death_time"] + REVIVE_DELAY - 1e-3
 
 
@@ -1461,23 +1149,12 @@ def test_sustained_fight_revive_lands_exactly_four_seconds_after_the_lethal_pack
     lands at exactly 14.202 = 10.202 + the sourced 4.0s, and the armed window
     receipt spans exactly those two timestamps with the sourced 300s
     cooldown."""
-    result = _holder_fight(
-        20.0,
-        stats={
-            "health": 1000.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
-    )
+    result = _holder_fight(20.0, stats={"health": 1000.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0})
     survival = _holder_survival(result)
     assert survival["revived"] is True
     assert survival["first_death_time"] == pytest.approx(_impact(9), abs=1e-3)
     assert survival["revive_time"] == pytest.approx(_impact(9) + 4.0, abs=1e-3)
-    assert survival["revive_time"] == pytest.approx(
-        survival["first_death_time"] + REVIVE_DELAY, abs=1e-3
-    )
+    assert survival["revive_time"] == pytest.approx(survival["first_death_time"] + REVIVE_DELAY, abs=1e-3)
     (window,) = survival["revive_stasis"]
     assert window["start"] == pytest.approx(_impact(9), abs=1e-3)
     assert window["end"] == pytest.approx(_impact(9) + 4.0, abs=1e-3)
@@ -1544,25 +1221,17 @@ def test_sustained_fight_revive_lands_exactly_four_seconds_after_the_lethal_pack
 
 def test_regression_surface_guardian_angel_defensive_layer_stays_green():
     """Mirrors test_defensive_effects.py:240: sourced base-health rebirth."""
-    defenses = resolve_starting_defenses(
-        "Aatrox", 18, {"health": 1800.0, "base_health": 1800.0}, [_ga_item()]
-    )
+    defenses = resolve_starting_defenses("Aatrox", 18, {"health": 1800.0, "base_health": 1800.0}, [_ga_item()])
     assert defenses.revive_health_amount == pytest.approx(900.0)
     assert defenses.revive_delay == pytest.approx(4.0)
     assert defenses.revive_cooldown == pytest.approx(300.0)
-    assert defenses.public_summary()["revive"] == {
-        "health_amount": 900.0,
-        "delay": 4.0,
-        "cooldown": 300.0,
-    }
+    assert defenses.public_summary()["revive"] == {"health_amount": 900.0, "delay": 4.0, "cooldown": 300.0}
 
 
 def test_regression_surface_guardian_angel_item_source_label_stays_green():
     """Mirrors test_engine_hooks.py:70-76: the item keeps its own source
     label (750.0 = 50% of the 1500 base health)."""
-    defenses = resolve_starting_defenses(
-        "Ahri", 18, {"health": 1500.0, "base_health": 1500.0}, [_ga_item()]
-    )
+    defenses = resolve_starting_defenses("Ahri", 18, {"health": 1500.0, "base_health": 1500.0}, [_ga_item()])
     assert defenses.revive_health_amount == pytest.approx(750.0)
     assert defenses.revive_source == REVIVE_SOURCE
 
@@ -1574,20 +1243,12 @@ def test_regression_surface_guardian_angel_timeline_stays_green():
     result = _holder_fight(
         ALIGNED_FIGHT,
         holder="Aatrox",
-        stats={
-            "health": 100.0,
-            "base_health": 200.0,
-            "bonus_health": 0.0,
-            "armor": 0.0,
-            "magic_resistance": 0.0,
-        },
+        stats={"health": 100.0, "base_health": 200.0, "bonus_health": 0.0, "armor": 0.0, "magic_resistance": 0.0},
     )
     survival = _holder_survival(result)
     assert survival["first_death_time"] is not None
     assert survival["revived"] is True
-    assert survival["revive_time"] == pytest.approx(
-        survival["first_death_time"] + 4.0, abs=1e-3
-    )
+    assert survival["revive_time"] == pytest.approx(survival["first_death_time"] + 4.0, abs=1e-3)
     assert survival["revive_health_restored"] == pytest.approx(100.0)
     assert survival["action_downtime"] == pytest.approx(4.0, abs=1e-3)
     assert survival["terminal_phase"] == "revived"
@@ -1598,12 +1259,7 @@ def test_regression_surface_guardian_angel_coverage_and_economy_stay_green():
     the modeled posture, the revive outcome dimension, the Rebirth reason
     fragment, and the 40%-legendary sell value (1280) all stay green."""
     assert target_item_model_coverage(_ga_item())["status"] == "modeled"
-    assert (
-        "revive"
-        in item_model_coverage(str(_ga_item()["name"]), ATTACKER_LANES).as_payload()[
-            "outcome_dimensions"
-        ]
-    )
+    assert "revive" in item_model_coverage(str(_ga_item()["name"]), ATTACKER_LANES).as_payload()["outcome_dimensions"]
     # The mechanic is named on the target lane; the attacker lane publishes
     # the derived family census for a defence-only item.
     assert "Rebirth" in target_item_model_coverage(_ga_item())["reason"]

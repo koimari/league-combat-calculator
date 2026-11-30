@@ -128,12 +128,7 @@ class TestMoveQuickIsASourcedZeroDamageRow:
         share = teemo._W_ACTIVE_SECONDS / 10.0
         buffed = self._fight_move_speed(10.0)
 
-        assert buffed == pytest.approx(
-            resolve_move_speed(
-                build["move_speed_flat"],
-                build["move_speed_percent"] + 56.0 * share,
-            )
-        )
+        assert buffed == pytest.approx(resolve_move_speed(build["move_speed_flat"], build["move_speed_percent"] + 56.0 * share))
         assert buffed > build["move_speed"]
 
     def test_the_grant_is_weighted_by_the_casts_window(self):
@@ -157,16 +152,10 @@ class TestMoveQuickIsASourcedZeroDamageRow:
         active = _WIKI["abilities"]["W"][0]["effects"][1]["description"]
         assert "doubles the bonus movement speed for 3 seconds" in active
 
-        atoms = [
-            atom
-            for atom in _ability_atoms("Teemo", get_champion("Teemo"))["W"]
-            if atom["atom_id"] == "timing.active_duration"
-        ]
+        atoms = [atom for atom in _ability_atoms("Teemo", get_champion("Teemo"))["W"] if atom["atom_id"] == "timing.active_duration"]
         assert [atom["values"] for atom in atoms] == [[5.0]]
         assert atoms[0]["source"] == "Teemo.W[0].effects[0].description"
-        assert (
-            "without taking" in _WIKI["abilities"]["W"][0]["effects"][0]["description"]
-        )
+        assert "without taking" in _WIKI["abilities"]["W"][0]["effects"][0]["description"]
 
 
 class TestGuerrillaWarfareStaysReceiptedOpen:
@@ -197,16 +186,10 @@ class TestGuerrillaWarfareStaysReceiptedOpen:
         prose-only.  It is not: the blocker is the engine channel, not
         the sourcing, and this test pins the correction.
         """
-        prose = " ".join(
-            effect["description"]
-            for entry in _WIKI["abilities"]["P"]
-            for effect in entry["effects"]
-        )
+        prose = " ".join(effect["description"] for entry in _WIKI["abilities"]["P"] for effect in entry["effects"])
         assert "20% / 40% / 60% / 80%" in prose
 
-        calc = _teemo_passive_record()["mSpell"]["mSpellCalculations"][
-            "BonusAttackSpeed"
-        ]
+        calc = _teemo_passive_record()["mSpell"]["mSpellCalculations"]["BonusAttackSpeed"]
         part = calc["mFormulaParts"][0]
         assert part["__type"] == "ByCharLevelBreakpointsCalculationPart"
         assert part["mLevel1Value"] == pytest.approx(0.20, abs=1e-6)
@@ -216,10 +199,7 @@ class TestGuerrillaWarfareStaysReceiptedOpen:
 
     @pytest.mark.needs_gamefile_cache
     def test_the_window_and_stealth_delay_are_sourced_too(self):
-        values = {
-            row["name"]: row["values"]
-            for row in _teemo_passive_record()["mSpell"]["DataValues"]
-        }
+        values = {row["name"]: row["values"] for row in _teemo_passive_record()["mSpell"]["DataValues"]}
 
         assert set(values["AttackSpeedDuration"]) == {5.0}
         assert set(values["StealthCooldownDuration"]) == {1.5}
@@ -255,13 +235,7 @@ class TestGuerrillaWarfareStaysReceiptedOpen:
 
 class TestModuleCoverageRecordsTheSplitVerdict:
     def test_coverage_map(self):
-        assert teemo.MODULE_COVERAGE == {
-            "P": "out_of_scope",
-            "Q": "modeled",
-            "W": "no_damage",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert teemo.MODULE_COVERAGE == {"P": "out_of_scope", "Q": "modeled", "W": "no_damage", "E": "modeled", "R": "modeled"}
 
     def test_closing_w_did_not_move_any_priced_row(self, abilities):
         """Both adjudicated slots are zero, so the damage totals stand.
@@ -272,9 +246,7 @@ class TestModuleCoverageRecordsTheSplitVerdict:
         assert abilities["Q"]["total_raw"] == pytest.approx(260.0)
         assert abilities["E"]["total_raw"] == 0.0
         assert abilities["E"]["on_hit"]["damage_per_hit"] == pytest.approx(65.0)
-        assert abilities["E"]["stacking_dot"]["single_stack_raw"] == pytest.approx(
-            120.0
-        )
+        assert abilities["E"]["stacking_dot"]["single_stack_raw"] == pytest.approx(120.0)
         assert abilities["R"]["total_raw"] == pytest.approx(450.0)
         assert abilities["W"]["total_raw"] == 0.0
         assert abilities["passive"]["total_raw"] == 0.0

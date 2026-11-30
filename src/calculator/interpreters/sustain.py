@@ -1,28 +1,3 @@
-"""Sustain: eight shapes that put health back, sharing no arithmetic.
-
-A vampirism stat the build's stat fold sums, a flat heal one on-hit
-application pays, a share of damage dealt paid straight back, a resource
-drain that only becomes health when there is no resource left to fill, a
-heal bought with mana spent, a regeneration window a qualifying hit opens, a
-multiplier on everything the subject *receives*, and a bonus share on what it
-receives once the fight has taken it below half health.
-
-They are one family because they answer one question — where does the health
-come from — and because the alternative was what this migration replaced:
-six unrelated `if "<item name>" in names` branches in four modules, each
-reading the registry directly and none of them able to say what kind of
-restoration it was.
-
-Three lanes.  The pair engine and the roster path read the holder-side
-shapes through :func:`declared_sustain`; the defensive resolver builds the
-received-healing multiplier, because it has to run *after* every shield it
-multiplies and that position is arithmetic rather than presentation; and the
-receipt walk reads the two shapes it pays out itself — a regeneration
-window's ticks and the below-half healing bonus — through :func:`walk_slot`,
-compiled at the boundary that builds the walk because ``survival/`` may not
-reach a declaration.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
@@ -55,17 +30,7 @@ from .interpretation_error import InterpretationError
 from .rule_selection import rules_of
 
 
-def sustain_fields(
-    rule: BehaviorRule, ctx: BuildContext, lane: EngineLane
-) -> tuple[KernelField, ...]:
-    """Every sourced number one holder-side sustain declaration resolves to.
-
-    All six shapes compile to the same thing — their own declared references,
-    resolved and named after the field they were declared under — because that
-    is genuinely all they have in common.  The *shape* is what tells a caller
-    which fields exist, and asking for one a rule does not declare is a stop
-    rather than a zero.
-    """
+def sustain_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
     if not isinstance(payload, SUSTAIN_VALUE_PAYLOADS):
         raise InterpretationError(
@@ -74,35 +39,17 @@ def sustain_fields(
             "resolver, not here"
         )
     return tuple(
-        KernelField(
-            name=name,
-            value=resolve(getattr(payload, name), ctx.level),
-            lane=lane,
-            rule_id=rule.mechanic_id,
-        )
+        KernelField(name=name, value=resolve(getattr(payload, name), ctx.level), lane=lane, rule_id=rule.mechanic_id)
         for name in SUSTAIN_PAYLOAD_REFERENCES[type(payload)]
     )
 
 
-def walk_fields(
-    rule: BehaviorRule, ctx: BuildContext, lane: EngineLane
-) -> tuple[KernelField, ...]:
-    """Every sourced number the walk reads off one sustain declaration.
-    ``ctx`` is unread: the walk boundary has no level or range class."""
+def walk_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     del ctx
     return _flat_fields(rule, lane)
 
 
-def resolve_received_healing(
-    rule: BehaviorRule, subject: DefenseSubject
-) -> DefenseOutcome:
-    """The multiplier, as the one field the declaration says it writes.
-
-    Applying it is the ledger's job and deliberately not this function's: the
-    multiplier scales state three earlier mechanics wrote, so the fold belongs
-    where the state lives.  What the declaration owns is the number and the
-    field it lands in.
-    """
+def resolve_received_healing(rule: BehaviorRule, subject: DefenseSubject) -> DefenseOutcome:
     del subject
     slot = DefenseSlot(rule)
     if slot.mechanic is not DefenseMechanic.BOUNDLESS_VITALITY:
@@ -112,18 +59,11 @@ def resolve_received_healing(
             "a mechanic that would silently do nothing"
         )
     return DefenseOutcome(
-        fields=(
-            slot.grant(
-                DefenseField.HEALING_RECEIVED_MULTIPLIER,
-                slot.value("shield_received_multiplier"),
-            ),
-        ),
-        notes=(),
+        fields=(slot.grant(DefenseField.HEALING_RECEIVED_MULTIPLIER, slot.value("shield_received_multiplier")),), notes=()
     )
 
 
 def received_healing_multiplier(rule: BehaviorRule) -> float:
-    """The sourced multiplier one received-healing declaration carries."""
     payload = rule.payload
     if not isinstance(payload, ReceivedHealingRule):
         raise InterpretationError(f"{rule.mechanic_id} is not a received-healing rule")
@@ -132,33 +72,17 @@ def received_healing_multiplier(rule: BehaviorRule) -> float:
 
 @dataclass(frozen=True, slots=True)
 class SustainSlot(CompiledSlot):
-    """One holder's sustain declaration, resolved for one build.
-
-    The accessor engines hold instead of an item name.  ``value`` refuses a
-    field the declaration does not carry, which is what makes deleting a
-    reference take the number out of the fight with a named error rather
-    than leaving a reader quietly defaulting.
-    """
-
     rule: BehaviorRule
     fields: tuple[KernelField, ...]
     stop = InterpretationError
-    missing = (
-        "{mechanic_id} declares no {name!r} value; a sustain rule reads the "
-        "numbers its declaration names and no others"
-    )
+    missing = "{mechanic_id} declares no {name!r} value; a sustain rule reads the " "numbers its declaration names and no others"
 
     @property
     def owner(self) -> str:
-        """The item whose registry entry carries this sustain."""
         return self.rule.owner
 
 
 def declared_sustain(owners: Sequence[str], payload_type: type) -> SustainSlot | None:
-    """This build's sustain of one shape, from flat references alone.
-
-    A context-dependent reference stops rather than defaulting a zero into a
-    ramping magnitude.  ``None`` means no holder declares the shape."""
     rule = _sole_rule(owners, payload_type)
     if rule is None:
         return None
@@ -166,10 +90,6 @@ def declared_sustain(owners: Sequence[str], payload_type: type) -> SustainSlot |
 
 
 def walk_slot(owners: Sequence[str], payload_type: type) -> SustainSlot | None:
-    """This build's sustain of one shape, compiled for the receipt walk.
-
-    Field for field this is :func:`walk_fields`, so the registered reading and
-    the accessor cannot answer differently."""
     rule = _sole_rule(owners, payload_type)
     if rule is None:
         return None
@@ -177,32 +97,15 @@ def walk_slot(owners: Sequence[str], payload_type: type) -> SustainSlot | None:
 
 
 def _sole_rule(owners: Sequence[str], payload_type: type) -> BehaviorRule | None:
-    """The one rule of *payload_type* this build declares, or ``None``.
-
-    ``None`` is an answer and not a zero: no holder restores health this way."""
-    return sole_declared(
-        lambda held, kind: rules_of(held, RuleFamily.SUSTAIN, kind),
-        owners,
-        payload_type,
-        InterpretationError,
-    )
+    return sole_declared(lambda held, kind: rules_of(held, RuleFamily.SUSTAIN, kind), owners, payload_type, InterpretationError)
 
 
 def _flat_fields(rule: BehaviorRule, lane: EngineLane) -> tuple[KernelField, ...]:
-    """One declaration's numbers, resolved without any fight context.
-
-    The arithmetic behind both fight-free readers, so the pair engine's and
-    the walk's compiled forms of one declaration differ in the lane they are
-    stamped with and in nothing else.  A reference needing a level or a fight
-    fact is a stop naming the shape: the callers that read a declaration
-    before a fight exists have nothing to resolve one against.
-    """
     payload = rule.payload
     names = SUSTAIN_PAYLOAD_REFERENCES.get(type(payload))
     if names is None:
         raise InterpretationError(
-            f"{rule.mechanic_id} is a {rule.family.value} rule and this "
-            "accessor reads holder-side sustain declarations only"
+            f"{rule.mechanic_id} is a {rule.family.value} rule and this " "accessor reads holder-side sustain declarations only"
         )
     try:
         values = resolve_flat([getattr(payload, name) for name in names])
@@ -213,17 +116,11 @@ def _flat_fields(rule: BehaviorRule, lane: EngineLane) -> tuple[KernelField, ...
             "registry is handed the context it resolves against"
         ) from exc
     return tuple(
-        KernelField(name=name, value=value, lane=lane, rule_id=rule.mechanic_id)
-        for name, value in zip(names, values, strict=False)
+        KernelField(name=name, value=value, lane=lane, rule_id=rule.mechanic_id) for name, value in zip(names, values, strict=False)
     )
 
 
 def stat_grants(owners: Sequence[str], stat: SustainStat) -> tuple[BehaviorRule, ...]:
-    """Every declared grant of one vampirism stat, in build order.
-
-    Grants sum rather than refusing a second holder, because two life-steal
-    items stack.  This is the one place the family's fold is not a single slot.
-    """
     return tuple(
         rule
         for rule in rules_of(owners, RuleFamily.SUSTAIN, SustainStatRule)
@@ -231,49 +128,21 @@ def stat_grants(owners: Sequence[str], stat: SustainStat) -> tuple[BehaviorRule,
     )
 
 
-def saturating_stat_percent(
-    owners: Sequence[str],
-    stat: SustainStat,
-    *,
-    fight_duration_seconds: float,
-    holder_is_melee: bool,
-) -> float:
-    """What this build's ramp-armed grants of *stat* pay a fight this long.
-
-    The grants with an ``arms_at`` are exactly the ones the resolved stat
-    block does **not** carry: they are a fight state, so the engines add them
-    to a private copy once the fight is long enough.  Filtering on the
-    declared axis rather than on a holder's name is what keeps that fold from
-    double-counting the grants the block already holds — and a second such
-    item would be summed here rather than needing a second call site.
-
-    Zero is a measured answer: every held ramp was asked and none of them had
-    time to top out.
-    """
+def saturating_stat_percent(owners: Sequence[str], stat: SustainStat, *, fight_duration_seconds: float, holder_is_melee: bool) -> float:
     total = 0.0
     for rule in stat_grants(owners, stat):
         payload = rule.payload
         if not isinstance(payload, SustainStatRule) or payload.arms_at is None:
             continue
-        per_second, maximum = resolve_flat(
-            (payload.arms_at.per_second, payload.arms_at.maximum)
-        )
+        per_second, maximum = resolve_flat((payload.arms_at.per_second, payload.arms_at.maximum))
         total += item_effects.saturated_grant(
-            _split_share(payload.percent, holder_is_melee),
-            per_second=per_second,
-            maximum=maximum,
-            elapsed_seconds=fight_duration_seconds,
+            _split_share(payload.percent, holder_is_melee), per_second=per_second, maximum=maximum, elapsed_seconds=fight_duration_seconds
         )
     return total
 
 
 def _split_share(percent: object, holder_is_melee: bool) -> float:
-    """One grant's share, choosing the holder's own range class where split."""
-    chosen = (
-        (percent.melee if holder_is_melee else percent.ranged)
-        if isinstance(percent, MeleeRangedSplit)
-        else percent
-    )
+    chosen = (percent.melee if holder_is_melee else percent.ranged) if isinstance(percent, MeleeRangedSplit) else percent
     (share,) = resolve_flat((chosen,))
     return share
 

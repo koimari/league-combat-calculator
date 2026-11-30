@@ -17,13 +17,8 @@ Reference damage (wiki: https://wiki.leagueoflegends.com/en-us/Camille):
 
 import pytest
 
-from src.calculator.champions import (
-    camille,
-    get_champion_options_meta,
-)
-from src.calculator.champions import (
-    parse_champion_abilities as parse_abilities,
-)
+from src.calculator.champions import camille, get_champion_options_meta
+from src.calculator.champions import parse_champion_abilities as parse_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.fight.config import FightConfig
@@ -37,16 +32,9 @@ from tests import cc_review
 ALL_MAXED = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 # 300 total AD (100 bonus) — the spec's reference statline.
-STATS_300_AD = {
-    "attack_damage": 300.0,
-    "bonus_attack_damage": 100.0,
-}
+STATS_300_AD = {"attack_damage": 300.0, "bonus_attack_damage": 100.0}
 
-TARGET_3000 = {
-    "target_max_health": 3000.0,
-    "target_current_health": 3000.0,
-    "target_missing_health": 0.0,
-}
+TARGET_3000 = {"target_max_health": 3000.0, "target_current_health": 3000.0, "target_missing_health": 0.0}
 
 
 def _parse(data, ranks, level=18, stats=None, options=None, target=None):
@@ -124,9 +112,7 @@ class TestQPrecisionProtocol:
         entry = abilities["Q2"]
         assert entry["damage_type"] == "mixed"
         true_total = sum(p.amount for p in entry["parts"] if p.damage_type == "true")
-        phys_total = sum(
-            p.amount for p in entry["parts"] if p.damage_type == "physical"
-        )
+        phys_total = sum(p.amount for p in entry["parts"] if p.damage_type == "physical")
         assert true_total == pytest.approx(0.72 * 240.0)
         assert phys_total == pytest.approx(0.28 * 240.0)
         assert entry["spellblade_true_ratio"] == pytest.approx(0.72)
@@ -145,9 +131,7 @@ class TestQPrecisionProtocol:
         assert r5["Q"]["cooldown"] == pytest.approx(5.0)
         assert r5["Q2"]["cooldown"] == pytest.approx(5.0)
 
-    def test_one_rotation_q_rows_no_crit_at_full_crit(
-        self, camille_data, parse_at
-    ) -> None:
+    def test_one_rotation_q_rows_no_crit_at_full_crit(self, camille_data, parse_at) -> None:
         """One-rotation Q rows are exactly swing + bonus even at 100%
         crit: Q1 = 420 physical (mitigated), Q2 = 540 fully true."""
         stats, abilities = parse_at(camille_data, 18)
@@ -202,9 +186,7 @@ class TestQPrecisionProtocol:
         plain = breakdown["spellblade_Trinity Force"]
         assert converted["damage_per_hit"] > plain["damage_per_hit"]
 
-    def test_one_rotation_spellblade_procs_on_both_q_attacks(
-        self, camille_data, parse_at
-    ) -> None:
+    def test_one_rotation_spellblade_procs_on_both_q_attacks(self, camille_data, parse_at) -> None:
         """One-rotation Q1/Q2 forced swings each consume a spellblade
         proc — Q's cadence matches Trinity's 1.5s ICD in-game. Q1's proc
         stays physical, Q2's converts to true (game-verified)."""
@@ -232,9 +214,7 @@ class TestQPrecisionProtocol:
         assert converted["count"] == 1
         assert converted["damage_type"] == "true"
         # Spellblade = 200% base AD; the converted proc is unmitigated.
-        assert converted["damage_per_hit"] == pytest.approx(
-            2.0 * stats["base_attack_damage"]
-        )
+        assert converted["damage_per_hit"] == pytest.approx(2.0 * stats["base_attack_damage"])
 
 
 # ---------------------------------------------------------------------------
@@ -262,11 +242,7 @@ class TestWTacticalSweep:
     def test_w_monster_values_never_leak(self, camille_data) -> None:
         """Only inner + outer champion values: with 0 bonus AD the total
         is 160 + 9% x 3000 = 430 — any monster-effect leak breaks this."""
-        abilities = _parse(
-            camille_data,
-            ALL_MAXED,
-            stats={"attack_damage": 200.0, "bonus_attack_damage": 0.0},
-        )
+        abilities = _parse(camille_data, ALL_MAXED, stats={"attack_damage": 200.0, "bonus_attack_damage": 0.0})
         assert abilities["W"]["total_raw"] == pytest.approx(430.0)
 
     def test_w_cooldown(self, camille_data) -> None:
@@ -340,9 +316,7 @@ class TestRHextechUltimatum:
         assert abilities["R"]["parts"] == ()
         assert "detail" in abilities["R"]
 
-    @pytest.mark.parametrize(
-        ("rank", "pct", "window"), [(1, 4.0, 2.5), (2, 6.0, 3.25), (3, 8.0, 4.0)]
-    )
+    @pytest.mark.parametrize(("rank", "pct", "window"), [(1, 4.0, 2.5), (2, 6.0, 3.25), (3, 8.0, 4.0)])
     def test_r_rider_payload(self, camille_data, rank, pct, window) -> None:
         abilities = _parse(camille_data, {"Q": 0, "W": 0, "E": 0, "R": rank})
         rider = abilities["R"]["on_hit"]
@@ -377,9 +351,7 @@ class TestRHextechUltimatum:
         assert result["breakdown"]["R"]["total_damage"] == 0.0
         assert "on_hit_ability_R" not in result["breakdown"]
 
-    def test_r_rider_procs_within_zone_in_timed_mode(
-        self, camille_data, parse_at
-    ) -> None:
+    def test_r_rider_procs_within_zone_in_timed_mode(self, camille_data, parse_at) -> None:
         """Timed fight with autos: rider procs = autos landing inside the
         zone duration, each vs decaying current health from 3000 (first
         proc 8% x 3000 = 240 magic vs 0 MR)."""
@@ -403,10 +375,7 @@ class TestRHextechUltimatum:
         autos_in_fight = int(stats["attack_speed"] * 8.0)
         # A swing at index i lands at i / AS; it procs iff it lands before
         # the zone expires (landing-time rule, not a floor of rate x window).
-        autos_in_zone = max(
-            1,
-            len([i for i in range(autos_in_fight) if i / stats["attack_speed"] < 4.0]),
-        )
+        autos_in_zone = max(1, len([i for i in range(autos_in_fight) if i / stats["attack_speed"] < 4.0]))
         assert row["unit"] == "procs"
         assert row["damage_type"] == "magic"
         assert row["count"] == min(autos_in_zone, autos_in_fight)
@@ -472,19 +441,9 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Camille")
-        assert camille.MODULE_CC == {
-            "Q": "none",
-            "Q2": "none",
-            "W": "slow",
-            "E": "immobilize",
-            "R": "knockback",
-        }
-        assert "slowed by 80% decaying over 2 seconds" in " ".join(
-            cc_review.slot_text(data, "W").split()
-        )
-        assert "knocking back all nearby enemy champions" in " ".join(
-            cc_review.slot_text(data, "E").split()
-        )
+        assert camille.MODULE_CC == {"Q": "none", "Q2": "none", "W": "slow", "E": "immobilize", "R": "knockback"}
+        assert "slowed by 80% decaying over 2 seconds" in " ".join(cc_review.slot_text(data, "W").split())
+        assert "knocking back all nearby enemy champions" in " ".join(cc_review.slot_text(data, "E").split())
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
 
     def test_the_recast_mimics_a_control_free_cast(self):
@@ -528,10 +487,7 @@ def test_p_is_modeled_through_the_466_6_adaptive_defenses_shield() -> None:
     assert payload["duration"] == pytest.approx(2.0)
 
 
-@pytest.mark.parametrize(
-    ("level", "ratio"),
-    [(3, 0.10), (6, 0.10), (7, 0.15), (12, 0.15), (13, 0.20), (18, 0.20), (19, 0.25)],
-)
+@pytest.mark.parametrize(("level", "ratio"), [(3, 0.10), (6, 0.10), (7, 0.15), (12, 0.15), (13, 0.20), (18, 0.20), (19, 0.25)])
 def test_adaptive_defenses_ratio_steps_with_level(level: int, ratio: float) -> None:
     """The binary ShieldAmount bands: 10%, then +5% at levels 7, 13 and 19.
 
@@ -553,10 +509,4 @@ class TestModuleCoverage:
     def test_all_five_slots_covered(self) -> None:
         from src.calculator.champions.camille import MODULE_COVERAGE
 
-        assert MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}

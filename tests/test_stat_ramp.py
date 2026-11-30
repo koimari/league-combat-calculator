@@ -11,11 +11,7 @@ from dataclasses import replace
 import pytest
 
 from src.calculator.champions import parse_champion_abilities
-from src.calculator.champions.stat_ramp import (
-    StatRampRule,
-    declared_rule,
-    mean_stack_level,
-)
+from src.calculator.champions.stat_ramp import StatRampRule, declared_rule, mean_stack_level
 from src.calculator.data_fetcher import get_champion
 from src.calculator.pipeline import run_fight
 from src.calculator.scenario import parse_scenario_request, resolve_scenario
@@ -51,23 +47,11 @@ def _fight(champion: str, role: str, options: dict, duration: float) -> dict:
         deterministic=True,
     )
     resolved = resolve_scenario(request)
-    params = replace(
-        resolved.fight_params,
-        fight_duration_seconds=duration,
-        one_rotation=False,
-        auto_attack_uptime=1.0,
-    )
-    return run_fight(
-        resolved.champion_data, request.level, list(resolved.items), params
-    )
+    params = replace(resolved.fight_params, fight_duration_seconds=duration, one_rotation=False, auto_attack_uptime=1.0)
+    return run_fight(resolved.champion_data, request.level, list(resolved.items), params)
 
 
-_SWINGS = StatRampRule(
-    per_stack={"bonus_attack_damage": 2.0},
-    max_stacks=5,
-    stack_duration=6.0,
-    stacks_from_swings=True,
-)
+_SWINGS = StatRampRule(per_stack={"bonus_attack_damage": 2.0}, max_stacks=5, stack_duration=6.0, stacks_from_swings=True)
 
 
 class TestTheMean:
@@ -85,9 +69,7 @@ class TestTheMean:
 
     def test_seconds_in_which_nothing_lands_do_not_move_the_level(self):
         swings = [0.0, 1.0, 2.0]
-        assert mean_stack_level(_SWINGS, swings, (), 3.0) == mean_stack_level(
-            _SWINGS, swings, (), 20.0
-        )
+        assert mean_stack_level(_SWINGS, swings, (), 3.0) == mean_stack_level(_SWINGS, swings, (), 20.0)
 
     def test_a_stream_the_rule_does_not_count_stacks_nothing(self):
         """The swing rule ignores casts, so a cast-only fight holds no level."""
@@ -99,18 +81,13 @@ class TestTheMean:
     def test_a_stack_lapses_on_its_own_clock(self):
         """A swing seven seconds after the last meets none of its six-second
         stacks."""
-        assert mean_stack_level(_SWINGS, (0.0, 0.5, 7.5), (), 20.0) == pytest.approx(
-            1.0 / 3.0
-        )
+        assert mean_stack_level(_SWINGS, (0.0, 0.5, 7.5), (), 20.0) == pytest.approx(1.0 / 3.0)
 
 
 class TestTheGrant:
     def test_a_level_prices_each_stat_it_names(self):
         rule = StatRampRule(
-            per_stack={"armor": 3.0, "magic_resistance": 1.5},
-            max_stacks=8,
-            stack_duration=4.0,
-            stacks_from_ability_casts=True,
+            per_stack={"armor": 3.0, "magic_resistance": 1.5}, max_stacks=8, stack_duration=4.0, stacks_from_ability_casts=True
         )
         assert rule.grant(4.0) == {"armor": 12.0, "magic_resistance": 6.0}
 
@@ -121,23 +98,14 @@ class TestTheGrant:
         """Zaahen's shape: filled Determination doubles the whole bonus."""
         rule = replace(_SWINGS, filled_multiplier=2.0)
         assert rule.grant(5.0) == {"bonus_attack_damage": 20.0}
-        assert rule.grant(4.999) == pytest.approx(
-            {"bonus_attack_damage": 9.998}, rel=1e-9
-        )
+        assert rule.grant(4.999) == pytest.approx({"bonus_attack_damage": 9.998}, rel=1e-9)
 
 
 class TestTheDeclarationFailsClosed:
-    PAYLOAD = {
-        "per_stack": {"armor": 2.0},
-        "max_stacks": 4,
-        "stack_duration": 5.0,
-        "stacks_from_swings": True,
-    }
+    PAYLOAD = {"per_stack": {"armor": 2.0}, "max_stacks": 4, "stack_duration": 5.0, "stacks_from_swings": True}
 
     def test_a_complete_declaration_resolves(self):
-        owner, rule = declared_rule(
-            {"P": {"name": "Some Passive", "stat_ramp": dict(self.PAYLOAD)}}
-        )
+        owner, rule = declared_rule({"P": {"name": "Some Passive", "stat_ramp": dict(self.PAYLOAD)}})
         assert owner == "Some Passive"
         assert rule.per_stack == {"armor": 2.0}
         assert rule.arming_slots == frozenset()
@@ -152,10 +120,7 @@ class TestTheDeclarationFailsClosed:
     def test_two_declaring_slots_raise_rather_than_pick_one(self):
         with pytest.raises(ValueError, match="one stack count carries one"):
             declared_rule(
-                {
-                    "P": {"name": "First", "stat_ramp": dict(self.PAYLOAD)},
-                    "E": {"name": "Second", "stat_ramp": dict(self.PAYLOAD)},
-                }
+                {"P": {"name": "First", "stat_ramp": dict(self.PAYLOAD)}, "E": {"name": "Second", "stat_ramp": dict(self.PAYLOAD)}}
             )
 
     def test_a_ramp_that_names_no_stream_never_leaves_zero_and_is_refused(self):
@@ -170,12 +135,7 @@ class TestTheDeclarationFailsClosed:
 
     def test_a_ramp_granting_nothing_is_refused(self):
         with pytest.raises(ValueError, match="grants nothing per stack"):
-            StatRampRule(
-                per_stack={},
-                max_stacks=3,
-                stack_duration=4.0,
-                stacks_from_swings=True,
-            )
+            StatRampRule(per_stack={}, max_stacks=3, stack_duration=4.0, stacks_from_swings=True)
 
     def test_no_declaring_slot_is_no_rule(self):
         assert declared_rule({"P": {"name": "Some Passive"}}) is None
@@ -187,21 +147,12 @@ class TestTheKitsOnIt:
     @pytest.mark.parametrize(
         ("champion", "slot", "option", "stat", "swings", "casts"),
         [
-            (
-                "Zaahen",
-                "passive",
-                "p_determination_stacks",
-                "bonus_attack_damage",
-                True,
-                True,
-            ),
+            ("Zaahen", "passive", "p_determination_stacks", "bonus_attack_damage", True, True),
             ("Graves", "E", "e_true_grit_stacks", "armor", False, True),
             ("Wukong", "passive", "stone_skin_stacks", "armor", True, True),
         ],
     )
-    def test_unset_declares_the_ramp_over_the_streams_its_cache_names(
-        self, champion, slot, option, stat, swings, casts
-    ):
+    def test_unset_declares_the_ramp_over_the_streams_its_cache_names(self, champion, slot, option, stat, swings, casts):
         row = _parse(champion)[slot]
         ramp = row["stat_ramp"]
         assert stat in ramp["per_stack"]
@@ -222,17 +173,11 @@ class TestTheKitsOnIt:
             ("Wukong", "top", "stone_skin_stacks", 5, "armor"),
         ],
     )
-    def test_the_mean_sits_between_no_stacks_and_a_full_level(
-        self, champion, role, option, full, stat
-    ):
+    def test_the_mean_sits_between_no_stacks_and_a_full_level(self, champion, role, option, full, stat):
         none = _fight(champion, role, {option: 0}, 20.0)
         ramped = _fight(champion, role, {}, 20.0)
         declared = _fight(champion, role, {option: full}, 20.0)
-        assert (
-            none["champion_stats"][stat]
-            < ramped["champion_stats"][stat]
-            < declared["champion_stats"][stat]
-        )
+        assert none["champion_stats"][stat] < ramped["champion_stats"][stat] < declared["champion_stats"][stat]
 
     @pytest.mark.parametrize(
         ("champion", "role", "option", "full"),
@@ -242,11 +187,7 @@ class TestTheKitsOnIt:
             ("Wukong", "top", "stone_skin_stacks", 5),
         ],
     )
-    def test_a_stated_level_keeps_the_flat_grant_and_declares_no_ramp(
-        self, champion, role, option, full
-    ):
+    def test_a_stated_level_keeps_the_flat_grant_and_declares_no_ramp(self, champion, role, option, full):
         rows = _parse(champion, {option: full})
-        declaring = [
-            row for row in rows.values() if isinstance(row, dict) and "stat_ramp" in row
-        ]
+        declaring = [row for row in rows.values() if isinstance(row, dict) and "stat_ramp" in row]
         assert declaring == []

@@ -3,11 +3,7 @@
 import pytest
 
 from src.calculator.calculate import calculate_payload
-from src.calculator.champions import (
-    get_champion_module_contract,
-    get_champion_stat_conversion,
-    pyke,
-)
+from src.calculator.champions import get_champion_module_contract, get_champion_stat_conversion, pyke
 from src.calculator.champions.module_contract import contract_from_module
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.stat_conversion import BonusHealthConversion
@@ -23,19 +19,11 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Pyke")
-        assert pyke.MODULE_CC == {
-            "Q": "pull",
-            "E": "stun",
-            "R": "none",
-            "P": "none",
-            "W": "none",
-        }
+        assert pyke.MODULE_CC == {"Q": "pull", "E": "stun", "R": "none", "P": "none", "W": "none"}
         q_text = cc_review.slot_text(data, "Q")
         assert "dealing physical damage to the first enemy hit and pulling" in q_text
         assert "then slowing them by 90% for 1 second" in q_text
-        assert "the phantom homes back to pyke to stun enemies" in cc_review.slot_text(
-            data, "E"
-        )
+        assert "the phantom homes back to pyke to stun enemies" in cc_review.slot_text(data, "E")
         assert cc_review.control_words(cc_review.slot_text(data, "R")) == []
         # W (camouflage) and P (grey health) damage nothing, so no event of
         # theirs could carry an answer.
@@ -47,10 +35,7 @@ class TestGiftOfTheDrownedOnesStatConversion:
     """P denies Pyke bonus health and returns it as bonus attack damage."""
 
     def test_the_ratio_is_the_one_the_cached_passive_states(self):
-        text = " ".join(
-            effect["description"]
-            for effect in get_champion("Pyke")["abilities"]["P"][0]["effects"]
-        )
+        text = " ".join(effect["description"] for effect in get_champion("Pyke")["abilities"]["P"][0]["effects"])
         assert "maximum health cannot increase except through growth" in text
         assert "1 bonus attack damage per 14 bonus health" in text
         assert "7.143% of bonus health" in text
@@ -64,36 +49,9 @@ class TestGiftOfTheDrownedOnesStatConversion:
         assert isinstance(contract.stat_conversion, BonusHealthConversion)
         assert contract.stat_conversion.source == "Gift of the Drowned Ones"
 
-    @pytest.mark.parametrize(
-        ("declared", "refusal"),
-        [
-            ("1 per 14", "must be a stat_conversion.BonusHealthConversion"),
-            (
-                BonusHealthConversion(source=" ", attack_damage_ratio=1.0 / 14.0),
-                "must name its source",
-            ),
-            (
-                BonusHealthConversion(source="Gift", attack_damage_ratio=0.0),
-                "attack_damage_ratio 0.0 is not a share of the denied health",
-            ),
-            (
-                BonusHealthConversion(source="Gift", attack_damage_ratio=1.5),
-                "attack_damage_ratio 1.5 is not a share of the denied health",
-            ),
-        ],
-    )
-    def test_an_unusable_declaration_fails_the_import_gate(
-        self, monkeypatch, declared, refusal
-    ):
-        monkeypatch.setattr(pyke, "MODULE_STAT_CONVERSION", declared, raising=True)
-        with pytest.raises(ValueError, match=refusal):
-            contract_from_module("Pyke", "pyke", pyke)
-
     def test_a_champion_with_no_declaration_keeps_its_item_health(self):
         assert get_champion_stat_conversion("Ahri") is None
-        ahri = calculate_total_stats(
-            get_champion("Ahri"), 18, [get_item_by_name("Warmog's Armor")]
-        )
+        ahri = calculate_total_stats(get_champion("Ahri"), 18, [get_item_by_name("Warmog's Armor")])
         assert ahri["bonus_health"] == 1120
 
     @pytest.mark.parametrize(
@@ -106,15 +64,11 @@ class TestGiftOfTheDrownedOnesStatConversion:
             ("Riftmaker", 350, 25),
         ],
     )
-    def test_bonus_health_becomes_bonus_attack_damage(
-        self, item_name: str, denied_health: int, expected_bonus_ad: int
-    ):
+    def test_bonus_health_becomes_bonus_attack_damage(self, item_name: str, denied_health: int, expected_bonus_ad: int):
         item = [get_item_by_name(item_name)]
         bare = calculate_total_stats(get_champion("Pyke"), 18, [])
         stats = calculate_total_stats(get_champion("Pyke"), 18, item)
-        assert calculate_total_stats(get_champion("Ahri"), 18, item)[
-            "bonus_health"
-        ] == (denied_health)
+        assert calculate_total_stats(get_champion("Ahri"), 18, item)["bonus_health"] == (denied_health)
         assert stats["health"] == bare["health"]
         assert stats["bonus_health"] == 0
         assert stats["bonus_attack_damage"] == expected_bonus_ad

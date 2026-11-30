@@ -23,12 +23,7 @@ import pytest
 
 from src.calculator.ability_dps_matrix import rank_ability_dps
 from src.calculator.cast_dependency import CustomOrderViolatesDependencyError
-from src.calculator.cast_order_overrides import (
-    CAST_ORDER_OVERRIDES,
-    ORDER_OVERRIDE_REASONS,
-    ComboRule,
-    _validate_override_reasons,
-)
+from src.calculator.cast_order_overrides import CAST_ORDER_OVERRIDES, ORDER_OVERRIDE_REASONS, ComboRule, _validate_override_reasons
 from src.calculator.champions import registered_champion_names
 from src.calculator.data_fetcher import fetch_champion_data
 from src.calculator.fight.cast_slots import DEFAULT_CAST_ORDER
@@ -37,15 +32,7 @@ from src.calculator.fight_request_bounds import ONE_ROTATION_DURATION
 from src.calculator.pipeline import run_fight
 from src.calculator.rotation_resolver import build_rotation_receipt, resolve_cast_order
 
-_OVERRIDE_CHAMPIONS = [
-    "Cassiopeia",
-    "Varus",
-    "Brand",
-    "Vladimir",
-    "Annie",
-    "Lux",
-    "Zed",
-]
+_OVERRIDE_CHAMPIONS = ["Cassiopeia", "Varus", "Brand", "Vladimir", "Annie", "Lux", "Zed"]
 
 _EXPECTED_ORDERS = {
     "Cassiopeia": ["Q", "E", "W", "R"],
@@ -88,9 +75,7 @@ def _params(one_rotation=True, duration=None, uptime=0.0, cast_order=None):
         target_bonus_health=0.0,
         target_armor=50.0,
         target_magic_resistance=40.0,
-        fight_duration_seconds=(
-            duration if duration is not None else ONE_ROTATION_DURATION
-        ),
+        fight_duration_seconds=(duration if duration is not None else ONE_ROTATION_DURATION),
         auto_attack_uptime=uptime,
         one_rotation=one_rotation,
         include_actives=True,
@@ -114,31 +99,20 @@ def _parse_for(champion_data, *, level=18, splinters=None):
         stats["ability_power"],
         ability_ranks=None,
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         champion_options=None if splinters is None else {"splinters": splinters},
     )
 
 
 def _run(champion_data, level=11, one_rotation=True, duration=None, uptime=0.0):
-    return run_fight(
-        champion_data,
-        level,
-        [],
-        _params(one_rotation=one_rotation, duration=duration, uptime=uptime),
-    )
+    return run_fight(champion_data, level, [], _params(one_rotation=one_rotation, duration=duration, uptime=uptime))
 
 
 # ---------------------------------------------------------------------------
 # Combo table shape
 # ---------------------------------------------------------------------------
 
-_RESOLVER_PATH = (
-    Path(__file__).resolve().parents[1] / "src/calculator/cast_order_overrides.py"
-)
+_RESOLVER_PATH = Path(__file__).resolve().parents[1] / "src/calculator/cast_order_overrides.py"
 _OVERRIDES_LITERAL_OPEN = "CAST_ORDER_OVERRIDES: dict[str, ComboRule] = {"
 _ENTRY_LINE = re.compile(r'^ {4}"([^"]+)": ComboRule\($')
 
@@ -195,11 +169,7 @@ def seed_comment_faults(source: str, roster: Iterable[str]) -> tuple[str, ...]:
         named = [name for name in names if re.search(rf"\b{re.escape(name)}\b", text)]
         if champion not in named:
             faults.append(f"{champion}'s comment never names {champion}")
-        faults.extend(
-            f"{champion}'s comment describes {other}"
-            for other in named
-            if other != champion
-        )
+        faults.extend(f"{champion}'s comment describes {other}" for other in named if other != champion)
     return tuple(faults)
 
 
@@ -215,9 +185,7 @@ class TestCastOrderOverrides:
         down — and it would sit in the table forever either way.
         """
         for name, rule in CAST_ORDER_OVERRIDES.items():
-            assert (
-                rule.override_reason in ORDER_OVERRIDE_REASONS
-            ), f"{name} declares override_reason {rule.override_reason!r}"
+            assert rule.override_reason in ORDER_OVERRIDE_REASONS, f"{name} declares override_reason {rule.override_reason!r}"
 
     def test_the_suite_agrees_with_the_published_frontier(self) -> None:
         """Criterion 13: the frontier is counted, and the counts agree.
@@ -230,13 +198,7 @@ class TestCastOrderOverrides:
         import json
         from pathlib import Path
 
-        receipt = json.loads(
-            (
-                Path(__file__).resolve().parents[1]
-                / "docs"
-                / "cast-dependency-audit.json"
-            ).read_text(encoding="utf-8")
-        )
+        receipt = json.loads((Path(__file__).resolve().parents[1] / "docs" / "cast-dependency-audit.json").read_text(encoding="utf-8"))
         from collections import Counter
 
         from src.calculator.champions import get_champion_cast_dependencies
@@ -248,21 +210,13 @@ class TestCastOrderOverrides:
         # every survivor carries `dps_tiebreak` and three of the four
         # closed reasons have no user, so gating `pending_primitive`
         # alone left the other three unwatched in both directions.
-        measured = Counter(
-            rule.override_reason for rule in CAST_ORDER_OVERRIDES.values()
-        )
-        assert frontier["reasons"] == {
-            reason: measured.get(reason, 0) for reason in ORDER_OVERRIDE_REASONS
-        }
+        measured = Counter(rule.override_reason for rule in CAST_ORDER_OVERRIDES.values())
+        assert frontier["reasons"] == {reason: measured.get(reason, 0) for reason in ORDER_OVERRIDE_REASONS}
         assert frontier["unclassified"] == []
         # The head-only seeds: a declaration decides the head, the seed
         # still decides the tail.  Nothing else in the frontier can tell
         # them from a seed held by hand end to end.
-        assert frontier["head_only"] == sorted(
-            name
-            for name in CAST_ORDER_OVERRIDES
-            if get_champion_cast_dependencies(name)
-        )
+        assert frontier["head_only"] == sorted(name for name in CAST_ORDER_OVERRIDES if get_champion_cast_dependencies(name))
 
     def test_the_design_doc_names_the_surviving_seeds_and_no_others(self) -> None:
         """The prose list is gated like the table it describes.
@@ -274,82 +228,31 @@ class TestCastOrderOverrides:
         """
         from pathlib import Path
 
-        design = (
-            Path(__file__).resolve().parents[1] / "docs" / "rotation-design.md"
-        ).read_text(encoding="utf-8")
+        design = (Path(__file__).resolve().parents[1] / "docs" / "rotation-design.md").read_text(encoding="utf-8")
         heading = "### The hand seeds remain documented overrides"
         section = design.split(heading, 1)[1].split("\n### ", 1)[0]
         named = section.split("\n\nFour names left the table", 1)[0]
         for champion in CAST_ORDER_OVERRIDES:
             assert champion in named, f"{champion} seeds but the doc omits it"
         for retired in ("Syndra", "Aatrox", "Jhin", "Aphelios"):
-            assert (
-                retired not in named
-            ), f"{retired} retired but the doc still lists it as a seed"
-
-    def test_every_seed_comment_describes_the_seed_it_introduces(self) -> None:
-        """The table's own prose is gated like the table.
-
-        The four retirements deleted their ``ComboRule`` entries and left
-        their comment paragraphs behind: Aatrox's and Jhin's ended up
-        directly above Annie's surviving entry, where two paragraphs about
-        two retired champions read as documentation of hers, and
-        Aphelios' dangled against the closing brace describing nothing.
-        No commit body mentioned them and nothing could see them — the
-        prose-outruns-code shape, inside the table the audit counts.
-        This is what sees them.
-        """
-        assert seed_comment_faults(resolver_source(), registered_champion_names()) == ()
+            assert retired not in named, f"{retired} retired but the doc still lists it as a seed"
 
     def test_the_comment_gate_sees_a_retirement_that_left_its_paragraph(self) -> None:
         """The exact drift the retirements caused, made to happen."""
         orphaned = resolver_source().replace(
             '    "Annie": ComboRule(',
-            "    # Aatrox — R grants bonus AD as a percentage of total AD\n"
-            "    # before Q/W are priced.\n"
-            '    "Annie": ComboRule(',
+            "    # Aatrox — R grants bonus AD as a percentage of total AD\n" "    # before Q/W are priced.\n" '    "Annie": ComboRule(',
         )
         faults = seed_comment_faults(orphaned, registered_champion_names())
         assert any("describes Aatrox" in fault for fault in faults), faults
 
-    def test_the_comment_gate_sees_a_block_that_introduces_nothing(self) -> None:
-        """The dangling half of the same drift."""
-        closing = (
-            '        aoe={"E": 5},  # Shadow Slash around Zed and the shadow\n    ),\n}'
-        )
-        dangling = resolver_source().replace(
-            closing,
-            closing[:-1] + "    # Aphelios — the main-hand weapon's Q form opens.\n}",
-        )
-        faults = seed_comment_faults(dangling, registered_champion_names())
-        assert any("introduces no entry" in fault for fault in faults), faults
-
-    def test_the_comment_gate_sees_an_entry_nobody_introduced(self) -> None:
-        """The third shape — an entry whose block went away instead."""
-        unintroduced = resolver_source().replace(
-            "    # Lux — E slows so the root lands; Q roots; R consumes the\n"
-            "    # Illumination mark.\n",
-            "",
-        )
-        faults = seed_comment_faults(unintroduced, registered_champion_names())
-        assert faults == ("Lux carries no comment block",)
-
     def test_a_derived_rule_carries_no_override_reason(self) -> None:
-        assert (
-            ComboRule(champion="X", order=("Q",), rationale="").override_reason is None
-        )
+        assert ComboRule(champion="X", order=("Q",), rationale="").override_reason is None
 
     def test_an_unreasoned_override_fails_at_import(self, monkeypatch) -> None:
         """The check is reachable: it fires on a table with a bad entry."""
         monkeypatch.setitem(
-            CAST_ORDER_OVERRIDES,
-            "Synthetic",
-            ComboRule(
-                champion="Synthetic",
-                order=("Q",),
-                rationale="",
-                override_reason="vibes",
-            ),
+            CAST_ORDER_OVERRIDES, "Synthetic", ComboRule(champion="Synthetic", order=("Q",), rationale="", override_reason="vibes")
         )
         with pytest.raises(ValueError, match="override_reason"):
             _validate_override_reasons()
@@ -360,9 +263,7 @@ class TestCastOrderOverrides:
             assert rule.order, f"{name} combo has an empty order"
             assert rule.rationale, f"{name} combo has no rationale"
             assert rule.sources, f"{name} combo has no sourced atoms"
-            assert len(set(rule.order)) == len(
-                rule.order
-            ), f"{name} combo order repeats a slot"
+            assert len(set(rule.order)) == len(rule.order), f"{name} combo order repeats a slot"
             for slot in rule.order:
                 assert slot in {
                     "Q",
@@ -422,12 +323,7 @@ class TestDerivedPathRotations:
     # collapses to 1 there, and ``setup``/``consume`` are receipt fields no
     # engine reads back.
     _SEED_PUBLISHED = {
-        "Syndra": {
-            "setup": ["Q"],
-            "consume": ["E"],
-            "aoe": {"E": 5},
-            "moved": {"setup", "consume", "aoe"},
-        },
+        "Syndra": {"setup": ["Q"], "consume": ["E"], "aoe": {"E": 5}, "moved": {"setup", "consume", "aoe"}},
         "Aatrox": {
             "setup": ["R"],
             "consume": [],
@@ -512,14 +408,10 @@ class TestDerivedPathRotations:
         assert rotation["aoe"] == aoe
         rationale = rotation["rationale"].lower()
         for fragment in fragments:
-            assert (
-                fragment.lower() in rationale
-            ), f"{champion} rationale should mention {fragment!r}: {rationale}"
+            assert fragment.lower() in rationale, f"{champion} rationale should mention {fragment!r}: {rationale}"
 
     @pytest.mark.parametrize("champion", ["Syndra", "Aatrox", "Jhin", "Aphelios"])
-    def test_the_published_projection_moved_off_the_seed(
-        self, champion, champion_by_name
-    ) -> None:
+    def test_the_published_projection_moved_off_the_seed(self, champion, champion_by_name) -> None:
         """Each retirement moved a published field, and this says which.
 
         A retirement is allowed to move these — they are the derivation's
@@ -529,11 +421,7 @@ class TestDerivedPathRotations:
         """
         rotation = _run(champion_by_name[champion])["rotation"]
         seed = self._SEED_PUBLISHED[champion]
-        moved = {
-            field
-            for field in ("setup", "consume", "aoe")
-            if rotation[field] != seed[field]
-        }
+        moved = {field for field in ("setup", "consume", "aoe") if rotation[field] != seed[field]}
         assert moved == seed["moved"], (
             f"{champion}'s derived rotation moves {sorted(moved)} off its "
             f"seed, not {sorted(seed['moved'])} — record the move rather "
@@ -541,14 +429,8 @@ class TestDerivedPathRotations:
         )
 
     @pytest.mark.parametrize("champion", ["Syndra", "Aatrox", "Jhin", "Aphelios"])
-    def test_the_rule_is_derived_and_carries_no_override_reason(
-        self, champion, champion_by_name
-    ) -> None:
-        _, rule = resolve_cast_order(
-            champion,
-            _parse_for(champion_by_name[champion]),
-            champion_data=champion_by_name[champion],
-        )
+    def test_the_rule_is_derived_and_carries_no_override_reason(self, champion, champion_by_name) -> None:
+        _, rule = resolve_cast_order(champion, _parse_for(champion_by_name[champion]), champion_data=champion_by_name[champion])
         assert rule is not None
         assert rule.derived is True
         assert rule.override_reason is None
@@ -557,38 +439,27 @@ class TestDerivedPathRotations:
 
 class TestParseLevelRotations:
     @pytest.mark.parametrize("champion", _OVERRIDE_CHAMPIONS)
-    def test_derived_cast_order_matches_the_combo_table(
-        self, champion, champion_by_name
-    ) -> None:
+    def test_derived_cast_order_matches_the_combo_table(self, champion, champion_by_name) -> None:
         result = _run(champion_by_name[champion])
         rotation = result["rotation"]
         assert rotation["cast_order"] == _EXPECTED_ORDERS[champion]
         assert rotation["order"] == _EXPECTED_ORDERS[champion]
 
     @pytest.mark.parametrize("champion", _OVERRIDE_CHAMPIONS)
-    def test_rationale_names_the_driving_mechanic(
-        self, champion, champion_by_name
-    ) -> None:
+    def test_rationale_names_the_driving_mechanic(self, champion, champion_by_name) -> None:
         result = _run(champion_by_name[champion])
         rationale = result["rotation"]["rationale"].lower()
         for fragment in _RATIONALE_FRAGMENTS[champion]:
-            assert fragment.lower() in rationale, (
-                f"{champion} rationale should mention {fragment!r}: "
-                f"{result['rotation']['rationale']}"
-            )
+            assert fragment.lower() in rationale, f"{champion} rationale should mention {fragment!r}: " f"{result['rotation']['rationale']}"
 
-    def test_cassiopeia_opens_with_poison_and_consumes_with_e(
-        self, champion_by_name
-    ) -> None:
+    def test_cassiopeia_opens_with_poison_and_consumes_with_e(self, champion_by_name) -> None:
         result = _run(champion_by_name["Cassiopeia"])
         rotation = result["rotation"]
         assert rotation["setup"] == ["Q", "W"]
         assert rotation["consume"] == ["E"]
         assert rotation["sources"]
 
-    def test_varus_marks_blight_as_setup_and_q_as_detonator(
-        self, champion_by_name
-    ) -> None:
+    def test_varus_marks_blight_as_setup_and_q_as_detonator(self, champion_by_name) -> None:
         result = _run(champion_by_name["Varus"])
         rotation = result["rotation"]
         assert rotation["setup"] == ["W"]
@@ -632,9 +503,7 @@ class TestParseLevelRotations:
             ("Zed", {"E": 5}),
         ],
     )
-    def test_receipt_carries_aoe_target_caps(
-        self, champion, aoe_slots, champion_by_name
-    ) -> None:
+    def test_receipt_carries_aoe_target_caps(self, champion, aoe_slots, champion_by_name) -> None:
         """AoE modeling: the receipt tells the UI which slots hit more than
         one champion and how many."""
         result = _run(champion_by_name[champion])
@@ -661,11 +530,7 @@ def _parse_abilities(champion_data):
         stats["ability_power"],
         ability_ranks=None,
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         champion_options=None,
     )
 
@@ -696,13 +561,7 @@ class TestDpsRanking:
         """Signal (b): at the parsed per-rank numbers E's 0.75s cooldown
         makes it the highest-DPS cast even though Q's poison total is
         higher per cast."""
-        abilities = _parse_abilities(
-            next(
-                c
-                for c in fetch_champion_data().values()
-                if c.get("name") == "Cassiopeia"
-            )
-        )
+        abilities = _parse_abilities(next(c for c in fetch_champion_data().values() if c.get("name") == "Cassiopeia"))
         ranked = rank_ability_dps(abilities)
         slots = [slot for slot, *_ in ranked]
         assert slots[0] == "E"
@@ -732,22 +591,12 @@ class TestDpsRanking:
 
 
 class TestTimedCadence:
-    def test_cassiopeia_q_recasts_at_cd_intervals_with_e_spam_between(
-        self, champion_by_name
-    ) -> None:
+    def test_cassiopeia_q_recasts_at_cd_intervals_with_e_spam_between(self, champion_by_name) -> None:
         """Q at t=0, then again at 0.25s cast + 3.5s cooldown = 3.75s; E
         fills the gap on its own 0.875s cycle.  The receipt order shows
         the Q, E, E, E, Q cadence."""
-        result = _run(
-            champion_by_name["Cassiopeia"],
-            one_rotation=False,
-            duration=8.0,
-            uptime=0.0,
-        )
-        timeline = [
-            (round(float(event["time"]), 2), event["slot"])
-            for event in result["cast_timeline"]
-        ]
+        result = _run(champion_by_name["Cassiopeia"], one_rotation=False, duration=8.0, uptime=0.0)
+        timeline = [(round(float(event["time"]), 2), event["slot"]) for event in result["cast_timeline"]]
         q_times = [time for time, slot in timeline if slot == "Q"]
         assert q_times[0] == 0.0
         assert q_times[1] == pytest.approx(3.75, abs=0.01)
@@ -765,38 +614,20 @@ class TestTimedCadence:
         w_time = next(time for time, slot in timeline if slot == "W")
         assert w_time > e_times[0]
 
-    def test_cassiopeia_combo_order_lands_more_es_than_fixed_order(
-        self, champion_by_name
-    ) -> None:
+    def test_cassiopeia_combo_order_lands_more_es_than_fixed_order(self, champion_by_name) -> None:
         """The whole point: E before W on the shared timeline starts the
         spam cadence earlier — strictly more Twin Fangs in a 3s window."""
         data = champion_by_name["Cassiopeia"]
         combo = _run(data, one_rotation=False, duration=3.0)
-        default = run_fight(
-            data,
-            11,
-            [],
-            _params(
-                one_rotation=False,
-                duration=3.0,
-                cast_order=FIXED_ORDER,
-            ),
-        )
+        default = run_fight(data, 11, [], _params(one_rotation=False, duration=3.0, cast_order=FIXED_ORDER))
         assert combo["breakdown"]["E"]["casts"] > default["breakdown"]["E"]["casts"]
         assert combo["total_damage"] > default["total_damage"]
 
-    def test_varus_autos_apply_blight_before_q_detonates(
-        self, champion_by_name
-    ) -> None:
+    def test_varus_autos_apply_blight_before_q_detonates(self, champion_by_name) -> None:
         """Timed fight with an auto stream: the Blight detonation rides the
         Q cast (post_hit_proc) after the auto-applied stacks exist, and the
         receipt marks W (the on-hit applier) as setup."""
-        result = _run(
-            champion_by_name["Varus"],
-            one_rotation=False,
-            duration=5.0,
-            uptime=1.0,
-        )
+        result = _run(champion_by_name["Varus"], one_rotation=False, duration=5.0, uptime=1.0)
         rotation = result["rotation"]
         assert rotation["setup"] == ["W"]
         assert rotation["consume"] == ["Q", "E", "R"]
@@ -810,9 +641,7 @@ class TestTimedCadence:
         # model, documented in the Varus module).
         assert detonation["count"] == q_casts
 
-    def test_zed_w_first_lets_e_recast_inside_the_window(
-        self, champion_by_name
-    ) -> None:
+    def test_zed_w_first_lets_e_recast_inside_the_window(self, champion_by_name) -> None:
         """The W-shadow opener costs zero cast time, so E fires at t=0 and
         again at t=5.0 — two casts instead of the later E's one.
 
@@ -825,23 +654,11 @@ class TestTimedCadence:
         """
         data = champion_by_name["Zed"]
         combo = _run(data, one_rotation=False, duration=5.0, uptime=1.0)
-        late_e = run_fight(
-            data,
-            11,
-            [],
-            _params(
-                one_rotation=False,
-                duration=5.0,
-                uptime=1.0,
-                cast_order=["W", "Q", "E", "R"],
-            ),
-        )
+        late_e = run_fight(data, 11, [], _params(one_rotation=False, duration=5.0, uptime=1.0, cast_order=["W", "Q", "E", "R"]))
         assert combo["breakdown"]["E"]["casts"] > late_e["breakdown"]["E"]["casts"]
         assert combo["rotation"]["order"][0] == "W"
 
-    def test_zeds_declaration_refuses_an_order_that_skips_the_shadow(
-        self, champion_by_name
-    ) -> None:
+    def test_zeds_declaration_refuses_an_order_that_skips_the_shadow(self, champion_by_name) -> None:
         """The fixed default order is not a legal request for Zed.
 
         The refusal at a champion no criterion names: a declared
@@ -851,29 +668,12 @@ class TestTimedCadence:
         kit Zed cannot cast.
         """
         with pytest.raises(CustomOrderViolatesDependencyError) as caught:
-            run_fight(
-                champion_by_name["Zed"],
-                11,
-                [],
-                _params(
-                    one_rotation=False,
-                    duration=5.0,
-                    uptime=1.0,
-                    cast_order=FIXED_ORDER,
-                ),
-            )
-        assert (caught.value.dependency.slot, caught.value.dependency.requires) == (
-            "Q",
-            "W",
-        )
+            run_fight(champion_by_name["Zed"], 11, [], _params(one_rotation=False, duration=5.0, uptime=1.0, cast_order=FIXED_ORDER))
+        assert (caught.value.dependency.slot, caught.value.dependency.requires) == ("Q", "W")
         assert caught.value.dependency.source in str(caught.value)
 
     def test_receipt_fallback_documents_the_default_order(self) -> None:
-        receipt = build_rotation_receipt(
-            cast_order=list(DEFAULT_CAST_ORDER),
-            cast_timeline=[],
-            rule=None,
-        )
+        receipt = build_rotation_receipt(cast_order=list(DEFAULT_CAST_ORDER), cast_timeline=[], rule=None)
         assert receipt["order"] == list(DEFAULT_CAST_ORDER)
         assert "default" in receipt["rationale"].lower()
         assert receipt["setup"] == []

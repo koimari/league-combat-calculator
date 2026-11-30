@@ -1,29 +1,3 @@
-"""Which engine priced an evaluation, and — when it was not the fast one — why.
-
-The optimizer prefers the compiled panel walk and falls back to the receipt
-walk.  "Fell back" alone is not a diagnosis: a fallback the request gate
-forced, one this candidate's own loadout forced, and one a search-invariant
-failure forced have different costs and different fixes, and a histogram that
-reported only *compiled* and *not compiled* would read as uniform fallback
-with no cause.  Four rungs, so the histogram names the cause.
-
-**Two vocabularies, deliberately, and this module holds the bridge.**
-``work_counters.Rung`` is the published *label* — a ``StrEnum`` whose four
-strings are the keys of every committed bench receipt, so they may not carry
-a reason and may not change shape.  The union below is the *decision*, and
-two of its four members carry the reason the label cannot.  Projecting one
-onto the other is :func:`counter_label`, which is why there is a bridge and
-not a second registry: a decision has exactly one label, and the label a
-receipt records is derived from the decision rather than chosen beside it.
-
-The distinction between the two failure rungs is the load-bearing one.
-:class:`ReceiptWalk` is a *representation choice with a named cause* — a
-roster-held receipt-only mechanic selects it once, deterministically, at
-context setup, and the search continues.  :class:`SearchPoisoned` is reserved
-for a genuine search-invariant **error**.  Reporting a declared roster
-mechanic as poison would make a modelled build look like a broken one.
-"""
-
 from __future__ import annotations
 
 from collections import Counter
@@ -36,62 +10,27 @@ from ..work_counters import Rung as CounterRung
 
 @dataclass(frozen=True, slots=True)
 class CompiledFast:
-    """The compiled panel walk priced this evaluation from cached actions."""
+    pass
 
 
 @dataclass(frozen=True, slots=True)
 class CompiledFull:
-    """The compiled walk priced it, rebuilding actions this evaluation.
-
-    Its own member rather than a flag on :class:`CompiledFast` because the
-    two cost different amounts and the residual moves between them:
-    collapsing them would hide a cache that stopped hitting behind a
-    histogram that still reads 100% compiled.
-    """
+    pass
 
 
 class FallbackScope(Enum):
-    """Whether a receipt-walk fallback was the request's or the candidate's.
-
-    Not a fifth rung: there are four states, and these two share one — the
-    receipt walk priced the evaluation either way.  They are published under
-    different labels because they have different fixes.  A ``REQUEST_GATE``
-    fallback refused before any candidate was looked at (no roster, receipt
-    mode, Enemy Hits off), so blaming a build for it would name the wrong
-    thing; a ``CANDIDATE`` fallback is this loadout's, and the next candidate
-    may still compile.
-    """
-
     REQUEST_GATE = "request_gate"
     CANDIDATE = "candidate"
 
 
 @dataclass(frozen=True, slots=True)
 class ReceiptWalk:
-    """The receipt walk priced it, and here is the mechanic that asked for it.
-
-    ``reason`` is a receipt, not a log line: it is the sentence a fallback
-    prints, so an amp holder reports *which* declaration the compiled kernel
-    cannot represent rather than reporting an unexplained slow path.
-    ``scope`` says whose refusal it was, and it is required for the same
-    reason: "fell back" without a scope is the uniform-fallback histogram
-    the four rungs exist to replace.
-    """
-
     reason: str
     scope: FallbackScope = FallbackScope.CANDIDATE
 
 
 @dataclass(frozen=True, slots=True)
 class SearchPoisoned:
-    """A search-invariant compilation failure — every later candidate inherits it.
-
-    Never a declared roster mechanic: that is :class:`ReceiptWalk`.  This is
-    the roster or a defensive signature panel failing to compile, which is a
-    programming error in the compiler or an unmodelled loadout, and the
-    reason says which.
-    """
-
     reason: str
 
 
@@ -99,53 +38,31 @@ Rung = CompiledFast | CompiledFull | ReceiptWalk | SearchPoisoned
 
 RUNGS: tuple[type, ...] = (CompiledFast, CompiledFull, ReceiptWalk, SearchPoisoned)
 
-# One decision, one published label.  ``CompiledFast`` and ``CompiledFull``
-# share a label because the committed bench receipts have one ``compiled``
-# key and a committed baseline may not move to add a second; the split lives
-# in the decision, where a later reader can publish it without moving one.
-_LABELS = {
-    CompiledFast: CounterRung.COMPILED,
-    CompiledFull: CounterRung.COMPILED,
-    SearchPoisoned: CounterRung.SEARCH_POISONED,
-}
+_LABELS = {CompiledFast: CounterRung.COMPILED, CompiledFull: CounterRung.COMPILED, SearchPoisoned: CounterRung.SEARCH_POISONED}
 
-_FALLBACK_LABELS = {
-    FallbackScope.REQUEST_GATE: CounterRung.RECEIPT_WALK_GATE,
-    FallbackScope.CANDIDATE: CounterRung.RECEIPT_WALK_CANDIDATE,
-}
+_FALLBACK_LABELS = {FallbackScope.REQUEST_GATE: CounterRung.RECEIPT_WALK_GATE, FallbackScope.CANDIDATE: CounterRung.RECEIPT_WALK_CANDIDATE}
 
 
 def counter_label(rung: Rung) -> CounterRung:
-    """The published histogram key one decision is recorded under.
-
-    Total over the union: a fifth member added without a label raises here
-    rather than being counted as whatever the ``get`` default happened to be.
-    """
     if isinstance(rung, ReceiptWalk):
         return _FALLBACK_LABELS[rung.scope]
     try:
         return _LABELS[type(rung)]
     except KeyError:
         raise TypeError(
-            f"{type(rung).__name__} is not a Rung; the union is closed "
-            f"({', '.join(member.__name__ for member in RUNGS)})"
+            f"{type(rung).__name__} is not a Rung; the union is closed " f"({', '.join(member.__name__ for member in RUNGS)})"
         ) from None
 
 
 def reason_of(rung: Rung) -> str:
-    """The named cause a failure rung carries; ``""`` for the compiled ones."""
     return getattr(rung, "reason", "")
 
 
 def counter_entry(rung: Rung) -> tuple[CounterRung, str]:
-    """One decision as a counter sink records it: published label, and cause."""
     return counter_label(rung), reason_of(rung)
 
 
 def histogram(rungs: Iterable[Rung]) -> Counter:
-    """The four-state histogram, keyed by published label.  Every rung maps to
-    one label and :func:`counter_label` raises, so the tally is exhaustive.
-    """
     tally: Counter = Counter()
     for rung in rungs:
         tally[str(counter_label(rung))] += 1
@@ -153,7 +70,6 @@ def histogram(rungs: Iterable[Rung]) -> Counter:
 
 
 def gate_rung(reason: str) -> Rung:
-    """The rung a request whose shape excludes the compiled path takes."""
     return ReceiptWalk(reason, FallbackScope.REQUEST_GATE)
 
 

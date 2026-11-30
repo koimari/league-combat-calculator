@@ -81,15 +81,7 @@ def _champion_data(attributes=None):
         abilities[slot] = [
             {
                 "name": f"Synthetic {slot}",
-                "effects": [
-                    {
-                        "description": "",
-                        "leveling": [
-                            {"attribute": attribute}
-                            for attribute in attributes.get(slot, ())
-                        ],
-                    }
-                ],
+                "effects": [{"description": "", "leveling": [{"attribute": attribute} for attribute in attributes.get(slot, ())]}],
                 "notes": "",
                 "blurb": "",
             }
@@ -99,9 +91,7 @@ def _champion_data(attributes=None):
 
 def _edges(parsed, champion_data, *, champion="__synthetic__", option_keys=None):
     """The detector's answer for one synthetic kit."""
-    return detect_setup_consume_edges(
-        champion, parsed, champion_data, option_keys or {}
-    )
+    return detect_setup_consume_edges(champion, parsed, champion_data, option_keys or {})
 
 
 def _pairs(edges):
@@ -113,10 +103,7 @@ def _withhold(parsed, slot, marker):
     """The same parse with one marker withheld from one slot."""
     mutated = {key: dict(value) for key, value in parsed.items()}
     if marker == "cc_kind":
-        mutated[slot]["parts"] = tuple(
-            dataclasses.replace(part, cc_kind=None)
-            for part in mutated[slot].get("parts", ())
-        )
+        mutated[slot]["parts"] = tuple(dataclasses.replace(part, cc_kind=None) for part in mutated[slot].get("parts", ()))
     elif marker == "cooldown":
         mutated[slot]["cooldown"] = 0.0
     else:
@@ -131,20 +118,12 @@ def _shred_kit():
 
 def _stack_kit(**setup_markers):
     """Q applies stacks, W consumes them — a ``stack_consume`` edge."""
-    return (
-        {"Q": _entry(**setup_markers), "W": _entry()},
-        _champion_data({"W": ("Damage per stack",)}),
-    )
+    return ({"Q": _entry(**setup_markers), "W": _entry()}, _champion_data({"W": ("Damage per stack",)}))
 
 
 def _cc_kit():
     """Q stuns, W is the damage it sets up — a ``cc_setup`` fan-out."""
-    parsed = {
-        "Q": _entry(
-            parts=(DamagePart(damage_type="magic", amount=0.0, cc_kind="stun"),)
-        ),
-        "W": _entry(),
-    }
+    parsed = {"Q": _entry(parts=(DamagePart(damage_type="magic", amount=0.0, cc_kind="stun"),)), "W": _entry()}
     return parsed, _champion_data()
 
 
@@ -191,11 +170,7 @@ class TestReceipt:
 
 class TestInferredKindCoverage:
     def test_every_kind_but_the_acknowledged_gap_has_a_producer(self, receipt) -> None:
-        empty = [
-            kind
-            for kind, producers in receipt["inferred_kind_coverage"].items()
-            if not producers
-        ]
+        empty = [kind for kind, producers in receipt["inferred_kind_coverage"].items() if not producers]
         assert empty == ["enhanced_consume"]
 
     def test_the_gap_is_one_dated_reviewed_entry(self, receipt) -> None:
@@ -218,9 +193,7 @@ class TestInferredKindCoverage:
         """
         ungapped = run_audit(acknowledged_gaps=())
         assert ungapped["passed"] is False
-        assert [failure["item"] for failure in ungapped["failures"]] == [
-            "inferred_kind_coverage:enhanced_consume"
-        ]
+        assert [failure["item"] for failure in ungapped["failures"]] == ["inferred_kind_coverage:enhanced_consume"]
 
 
 class TestDeclarations:
@@ -250,11 +223,7 @@ class TestDeclarations:
         with every other check still green.
         """
         dependency = CastDependency(
-            slot="E",
-            requires="Q",
-            kind="cc_enabler",
-            reason="synthetic",
-            source="https://wiki.leagueoflegends.com/en-us/Syndra@4024662",
+            slot="E", requires="Q", kind="cc_enabler", reason="synthetic", source="https://wiki.leagueoflegends.com/en-us/Syndra@4024662"
         )
         row = {
             "champion": "Syndra",
@@ -264,9 +233,7 @@ class TestDeclarations:
             "load_bearing_routes": [],
             "source_resolution": {"resolved": True, "reviewed_revision_id": 4024662},
         }
-        reasons = [
-            failure["reason"] for failure in _declaration_failures(row, dependency)
-        ]
+        reasons = [failure["reason"] for failure in _declaration_failures(row, dependency)]
         assert any("load-bearing on nothing" in reason for reason in reasons), reasons
 
     def test_the_confirmed_by_inference_route_has_a_positive_case(self) -> None:
@@ -290,11 +257,7 @@ class TestDeclarations:
         from src.calculator.data_fetcher import fetch_champion_data
 
         assert "confirmed_by_inference" in DECLARATION_ROUTES
-        data = next(
-            entry
-            for entry in fetch_champion_data().values()
-            if entry.get("name") == "Syndra"
-        )
+        data = next(entry for entry in fetch_champion_data().values() if entry.get("name") == "Syndra")
         _label, options = option_states("Syndra")[0]
         parsed = _parse(data, 18, (), {}, options=options)
         declarations = get_champion_cast_dependencies("Syndra")
@@ -306,11 +269,7 @@ class TestDeclarations:
             parsed,
             options,
             declarations=declarations,
-            receipt=SimpleNamespace(
-                confirmed_by_inference=(
-                    "E requires Q (declared cc_enabler): the detector agrees",
-                )
-            ),
+            receipt=SimpleNamespace(confirmed_by_inference=("E requires Q (declared cc_enabler): the detector agrees",)),
             routes=confirmed,
         )
         assert "confirmed_by_inference" in confirmed[("Syndra", "E", "Q")]
@@ -318,19 +277,11 @@ class TestDeclarations:
 
         silent: dict[tuple[str, str, str], set[str]] = {}
         _record_routes(
-            "Syndra",
-            data,
-            parsed,
-            options,
-            declarations=declarations,
-            receipt=SimpleNamespace(confirmed_by_inference=()),
-            routes=silent,
+            "Syndra", data, parsed, options, declarations=declarations, receipt=SimpleNamespace(confirmed_by_inference=()), routes=silent
         )
         assert all("confirmed_by_inference" not in routes for routes in silent.values())
 
-    def test_every_source_resolves_against_the_committed_wiki_audit(
-        self, receipt
-    ) -> None:
+    def test_every_source_resolves_against_the_committed_wiki_audit(self, receipt) -> None:
         """Resolution is the gate; staleness is reported, not failed.
 
         A declaration citing an older revision than the audit's latest
@@ -347,14 +298,8 @@ class TestDeclarations:
             assert resolution["current"] is True, row
             assert resolution["revision_id"] == resolution["reviewed_revision_id"]
 
-    def test_every_cc_enabler_names_a_marker_that_reaches_the_ledger(
-        self, receipt
-    ) -> None:
-        enablers = [
-            row
-            for row in receipt["declared_dependency_activation"]
-            if row["kind"] == "cc_enabler"
-        ]
+    def test_every_cc_enabler_names_a_marker_that_reaches_the_ledger(self, receipt) -> None:
+        enablers = [row for row in receipt["declared_dependency_activation"] if row["kind"] == "cc_enabler"]
         assert enablers, "no cc_enabler declaration is audited"
         for row in enablers:
             resolution = row["cc_enabler_resolution"]
@@ -364,9 +309,7 @@ class TestDeclarations:
             assert resolution["reaches_event_ledger"] is True
             assert resolution["contract_error"] is None
 
-    def test_every_suppression_is_matched_or_latent_with_a_reason(
-        self, receipt
-    ) -> None:
+    def test_every_suppression_is_matched_or_latent_with_a_reason(self, receipt) -> None:
         for row in receipt["suppression_ledger"]:
             assert row["matched_states"] or row["latent_states"], row
             if row["latent_states"]:
@@ -404,18 +347,12 @@ class TestDeclarations:
         from src.calculator.cast_order_overrides import CAST_ORDER_OVERRIDES
         from src.calculator.champions import get_champion_cast_dependencies
 
-        declaring = sorted(
-            name
-            for name in CAST_ORDER_OVERRIDES
-            if get_champion_cast_dependencies(name)
-        )
+        declaring = sorted(name for name in CAST_ORDER_OVERRIDES if get_champion_cast_dependencies(name))
         frontier = receipt["order_override_frontier"]
         assert frontier["head_only"] == declaring
         assert set(frontier["head_only"]) <= set(frontier["champions"])
 
-    def test_head_only_follows_the_declarations_and_not_a_list(
-        self, monkeypatch
-    ) -> None:
+    def test_head_only_follows_the_declarations_and_not_a_list(self, monkeypatch) -> None:
         """The field moves when a seeded champion starts declaring.
 
         A hand-listed ``head_only`` would read identically today and stay
@@ -425,11 +362,7 @@ class TestDeclarations:
         from scripts import cast_dependency_audit as audit_module
 
         real = audit_module.get_champion_cast_dependencies
-        monkeypatch.setattr(
-            audit_module,
-            "get_champion_cast_dependencies",
-            lambda name: real("Zed") if name == "Lux" else real(name),
-        )
+        monkeypatch.setattr(audit_module, "get_champion_cast_dependencies", lambda name: real("Zed") if name == "Lux" else real(name))
         assert "Lux" in audit_module._override_frontier()["head_only"]
 
 
@@ -440,9 +373,7 @@ class TestMarkerSurfaceIsDerived:
     def test_a_new_read_grows_the_surface(self) -> None:
         """The derivation follows the resolver, not a list kept beside it."""
         source = _resolver_source().replace(
-            'if info.get("on_hit"):',
-            'if info.get("__probe_marker__"):\n        pass\n    if info.get("on_hit"):',
-            1,
+            'if info.get("on_hit"):', 'if info.get("__probe_marker__"):\n        pass\n    if info.get("on_hit"):', 1
         )
         assert "__probe_marker__" in apply_marker_keys(source)
 
@@ -458,9 +389,7 @@ class TestMarkerSurfaceIsDerived:
         claim, and a negative test the mapping does not name is evidence
         the audit cannot see.
         """
-        defined = {
-            name for name in vars(TestMarkerNegativeTests) if name.startswith("test_")
-        }
+        defined = {name for name in vars(TestMarkerNegativeTests) if name.startswith("test_")}
         assert defined == set(MARKER_NEGATIVE_TESTS.values())
 
     def test_the_audit_reads_this_module_s_mapping(self) -> None:
@@ -473,18 +402,11 @@ class TestMarkerSurfaceIsDerived:
         a negative test naming a key the interpreter does not read fails
         too — otherwise the mapping could outlive the read it describes.
         """
-        observed = {
-            "marker_authors": {"target_debuff": {"Garen"}, "__new__": {"Garen"}}
-        }
+        observed = {"marker_authors": {"target_debuff": {"Garen"}, "__new__": {"Garen"}}}
         _, failures = _marker_ledger(
-            ("target_debuff", "__new__"),
-            observed,
-            {"target_debuff": MARKER_NEGATIVE_TESTS["target_debuff"], "__gone__": "t"},
+            ("target_debuff", "__new__"), observed, {"target_debuff": MARKER_NEGATIVE_TESTS["target_debuff"], "__gone__": "t"}
         )
-        assert sorted(failure["item"] for failure in failures) == [
-            "authored_marker_reach:__gone__",
-            "authored_marker_reach:__new__",
-        ]
+        assert sorted(failure["item"] for failure in failures) == ["authored_marker_reach:__gone__", "authored_marker_reach:__new__"]
 
     def test_a_suite_without_the_mapping_raises(self) -> None:
         with pytest.raises(AuditDerivationError):
@@ -551,19 +473,9 @@ class TestMarkerNegativeTests:
 
     def test_withholding_dot_duration_drops_the_dot_consume_edge(self) -> None:
         parsed, data = _dot_kit()
-        edges = _edges(
-            parsed,
-            data,
-            champion=_DOT_CONSUME_CHAMPION,
-            option_keys=_DOT_CONSUME_OPTION,
-        )
+        edges = _edges(parsed, data, champion=_DOT_CONSUME_CHAMPION, option_keys=_DOT_CONSUME_OPTION)
         assert ("Q", "E", "dot_consume") in _pairs(edges)
-        withheld = _edges(
-            _withhold(parsed, "Q", "dot_duration"),
-            data,
-            champion=_DOT_CONSUME_CHAMPION,
-            option_keys=_DOT_CONSUME_OPTION,
-        )
+        withheld = _edges(_withhold(parsed, "Q", "dot_duration"), data, champion=_DOT_CONSUME_CHAMPION, option_keys=_DOT_CONSUME_OPTION)
         assert _pairs(withheld) == []
 
 

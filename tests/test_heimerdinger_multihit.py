@@ -89,10 +89,7 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_cast_time, find_named_leveling
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
@@ -187,15 +184,11 @@ def _leveling(slot: str, attribute: str, index: int = 0) -> dict:
     ability = _HEIMER_DATA["abilities"][slot][index]
     leveling = find_named_leveling(ability, attribute)
     if leveling is None:
-        raise AssertionError(
-            f"Heimerdinger {slot}[{index}] has no leveling {attribute!r}"
-        )
+        raise AssertionError(f"Heimerdinger {slot}[{index}] has no leveling {attribute!r}")
     return leveling
 
 
-def _resolve(
-    slot: str, attribute: str, rank: int, stats: dict, index: int = 0
-) -> float:
+def _resolve(slot: str, attribute: str, rank: int, stats: dict, index: int = 0) -> float:
     """Recompute one slot value from the cached leveling rows (flat + % AP).
 
     The degraded W/E rows carry the values with empty/descriptive units;
@@ -269,21 +262,11 @@ def _denial_reasons(result: dict) -> list[str]:
     if walk:
         receipts = walk.get("receipts", [])
         if isinstance(receipts, list):
-            reasons.extend(
-                str(row.get("reason", ""))
-                for row in receipts
-                if not row.get("accepted", True)
-            )
+            reasons.extend(str(row.get("reason", "")) for row in receipts if not row.get("accepted", True))
     reasons.extend(
-        str(row.get("reason", ""))
-        for row in result.get("resource_ledger", {}).get("receipts", [])
-        if not row.get("accepted", True)
+        str(row.get("reason", "")) for row in result.get("resource_ledger", {}).get("receipts", []) if not row.get("accepted", True)
     )
-    reasons.extend(
-        str(note.get("reason", note.get("message", "")))
-        for note in result.get("notes") or []
-        if isinstance(note, dict)
-    )
+    reasons.extend(str(note.get("reason", note.get("message", ""))) for note in result.get("notes") or [] if isinstance(note, dict))
     return reasons
 
 
@@ -321,9 +304,7 @@ class TestSourceAndTypedValues:
             assert abilities["E"]["parts"][0].amount == pytest.approx(want)
             assert abilities["E"]["total_raw"] == pytest.approx(want)
         stats, abilities = _parse({"e_upgrade": 0}, ap=100.0)
-        assert abilities["E"]["total_raw"] == pytest.approx(
-            _resolve("E", "Magic Damage", 5, stats)
-        )
+        assert abilities["E"]["total_raw"] == pytest.approx(_resolve("E", "Magic Damage", 5, stats))
 
     def test_upgraded_e_tuple_pinned_by_r_rank(self):
         # The upgraded branch is the module's hardcoded tuple beside the
@@ -350,9 +331,7 @@ class TestSourceAndTypedValues:
         assert w["damage_type"] == "magic"
         assert len(w["parts"]) == 2
         first, later = w["parts"]
-        assert (first.amount, first.count, first.time_offset) == pytest.approx(
-            (150.0, 1, 0.25)
-        )
+        assert (first.amount, first.count, first.time_offset) == pytest.approx((150.0, 1, 0.25))
         assert (later.amount, later.count) == pytest.approx((30.0, 4))
         assert later.time_offset == pytest.approx(0.35)
         assert later.hit_interval == pytest.approx(0.08)
@@ -381,12 +360,8 @@ class TestSourceAndTypedValues:
         body = response.get_json()
         assert body["breakdown"]["W"]["name"] == "Hextech Micro-Rockets"
         assert body["breakdown"]["E"]["name"] == "CH-3X Lightning Grenade"
-        assert body["breakdown"]["W"]["total_damage"] == pytest.approx(
-            270.0 * 100 / 140, abs=0.1
-        )
-        assert body["breakdown"]["E"]["total_damage"] == pytest.approx(
-            300.0 * 100 / 140, abs=0.1
-        )
+        assert body["breakdown"]["W"]["total_damage"] == pytest.approx(270.0 * 100 / 140, abs=0.1)
+        assert body["breakdown"]["E"]["total_damage"] == pytest.approx(300.0 * 100 / 140, abs=0.1)
 
     def test_wiki_prose_and_degraded_rows_pin_the_numbers(self):
         # The numbers are the cached leveling rows (empty units = the
@@ -406,30 +381,19 @@ class TestSourceAndTypedValues:
         assert base["modifiers"][1]["values"] == [60]
         assert base["modifiers"][1]["units"] == ["% AP"]
         e_upgraded = _HEIMER_DATA["abilities"]["E"][1]
-        e_prose = " ".join(
-            effect.get("description", "") for effect in e_upgraded.get("effects", [])
-        )
+        e_prose = " ".join(effect.get("description", "") for effect in e_upgraded.get("effects", []))
         assert "bounces a fixed distance 3 times" in e_prose
         assert "slow them by 35% for 2 seconds" in e_prose
         assert "additionally stunned for 1.5 seconds" in e_prose
         assert "Enemy champions can only be damaged once per cast" in e_prose
-        degraded_attrs = [
-            leveling["attribute"]
-            for effect in e_upgraded.get("effects", [])
-            for leveling in effect.get("leveling", [])
-        ]
+        degraded_attrs = [leveling["attribute"] for effect in e_upgraded.get("effects", []) for leveling in effect.get("leveling", [])]
         assert "100 / 200 / 300 (+ 60% AP)" in degraded_attrs
         for effect in e_upgraded.get("effects", []):
             for leveling in effect.get("leveling", []):
                 if leveling["attribute"] == "100 / 200 / 300 (+ 60% AP)":
                     assert leveling["modifiers"] == []
-        w_prose = " ".join(
-            effect.get("description", "") for effect in w.get("effects", [])
-        )
-        assert (
-            "Enemies can be hit by multiple rockets, but receive less damage "
-            "from ones beyond the first" in w_prose
-        )
+        w_prose = " ".join(effect.get("description", "") for effect in w.get("effects", []))
+        assert "Enemies can be hit by multiple rockets, but receive less damage " "from ones beyond the first" in w_prose
         assert "grants 20% beam charge to all turrets within 1000 range" in w_prose
         # The R-upgraded W swarm rows survive as degraded text/rows the
         # module never reads (W prices entry 0 only).
@@ -441,13 +405,8 @@ class TestSourceAndTypedValues:
         assert "135 / 180 / 225 (+ 45% AP)" in swarm_attrs
         assert "Rockets 2:5 Magic Damage" in swarm_attrs
         # Source receipts pin the wiki revisions.
-        sources = {
-            row["label"]: row
-            for row in get_champion_options_meta("Heimerdinger")["sources"]
-        }
-        assert sources["Heimerdinger parent entry"]["url"].endswith(
-            "/en-us/Heimerdinger"
-        )
+        sources = {row["label"]: row for row in get_champion_options_meta("Heimerdinger")["sources"]}
+        assert sources["Heimerdinger parent entry"]["url"].endswith("/en-us/Heimerdinger")
         assert sources["Heimerdinger parent entry"]["revision_id"] == 4025016
         assert sources["Heimerdinger W template"]["revision_id"] == 2864243
         assert sources["Heimerdinger E template"]["revision_id"] == 2864389
@@ -565,9 +524,7 @@ class TestGrenadeVariants:
         _, abilities = _parse({"e_upgrade": 0})
         e = abilities["E"]
         assert e["name"] == "CH-2 Electron Storm Grenade"
-        assert e["total_raw"] == pytest.approx(
-            _resolve("E", "Magic Damage", 5, parse_stats(_LEVEL))
-        )
+        assert e["total_raw"] == pytest.approx(_resolve("E", "Magic Damage", 5, parse_stats(_LEVEL)))
         assert len(e["parts"]) == 1
         result = _fight({"e_upgrade": 0}, one_rotation=True)
         assert result["breakdown"]["E"]["name"] == "CH-2 Electron Storm Grenade"
@@ -584,9 +541,7 @@ class TestGrenadeVariants:
             assert e["total_raw"] == pytest.approx(want)
             assert len(e["parts"]) == 1
         _, abilities = _parse({"e_upgrade": 1}, ap=100.0)
-        assert abilities["E"]["total_raw"] == pytest.approx(
-            _E_UPGRADED_VALUES[2] + _E_UPGRADED_AP_RATIO * 100.0
-        )
+        assert abilities["E"]["total_raw"] == pytest.approx(_E_UPGRADED_VALUES[2] + _E_UPGRADED_AP_RATIO * 100.0)
         result = _fight({"e_upgrade": 1}, one_rotation=True)
         assert len(result["breakdown"]["E"]["damage_events"]) == 1
         assert result["breakdown"]["E"]["total_raw"] == pytest.approx(300.0)
@@ -619,17 +574,10 @@ class TestGrenadeVariants:
         assert upgraded["E"]["cooldown"] == pytest.approx(11.0)
         assert upgraded["E"]["resource_cost"] == pytest.approx(85.0)
         result = _fight({"e_upgrade": 1}, one_rotation=True)
-        e_spend = [
-            row
-            for row in result["resource_ledger"]["receipts"]
-            if row["source"] == "ability E cast"
-        ]
+        e_spend = [row for row in result["resource_ledger"]["receipts"] if row["source"] == "ability E cast"]
         assert len(e_spend) == 1
         assert e_spend[0]["amount"] == pytest.approx(85.0)
-        r_prose = " ".join(
-            effect.get("description", "")
-            for effect in _HEIMER_DATA["abilities"]["R"][0].get("effects", [])
-        )
+        r_prose = " ".join(effect.get("description", "") for effect in _HEIMER_DATA["abilities"]["R"][0].get("effects", []))
         assert "do not have a mana cost" in r_prose
 
 
@@ -681,12 +629,7 @@ class TestOptions:
             assert response.status_code == 400
             assert response.get_json()["error"] == message
         # Boundaries pass.
-        for good in (
-            {"w_rockets": 1},
-            {"w_rockets": 5},
-            {"e_upgrade": 0},
-            {"e_upgrade": 1},
-        ):
+        for good in ({"w_rockets": 1}, {"w_rockets": 5}, {"e_upgrade": 0}, {"e_upgrade": 1}):
             response = _api(good)
             assert response.status_code == 200
 
@@ -702,10 +645,7 @@ class TestOptions:
             assert response.get_json()["error"] == message
         response = _api({"bogus": 1})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options contains unknown option bogus"
-        )
+        assert response.get_json()["error"] == "champion_options contains unknown option bogus"
 
     def test_parse_path_clamps_and_truncates_pinned_actual(self):
         # Pinned actual: the parse path clamps ONLY to the module bounds
@@ -754,13 +694,7 @@ class TestTargetPolicy:
         # single-target values only.
         for option in ({}, {"e_upgrade": 1}, {"w_rockets": 5, "e_upgrade": 1}):
             result = _fight(option, one_rotation=True)
-            assert set(result["breakdown"]) == {
-                "Q",
-                "W",
-                "E",
-                "R",
-                "auto_attacks",
-            }
+            assert set(result["breakdown"]) == {"Q", "W", "E", "R", "auto_attacks"}
 
     def test_no_invented_multi_target_damage(self):
         # The rocket fan / grenade bounce / turret targeting claims add
@@ -770,16 +704,10 @@ class TestTargetPolicy:
         assert result["breakdown"]["W"]["total_raw"] == pytest.approx(270.0)
         assert result["breakdown"]["E"]["total_raw"] == pytest.approx(300.0)
         assert result["breakdown"]["R"]["total_damage"] == 0.0
-        assert result["total_damage"] == pytest.approx(
-            sum(row["total_damage"] for row in result["breakdown"].values())
-        )
+        assert result["total_damage"] == pytest.approx(sum(row["total_damage"] for row in result["breakdown"].values()))
         _, abilities = _parse({"w_rockets": 5, "e_upgrade": 1})
-        assert result["breakdown"]["W"]["total_raw"] == pytest.approx(
-            abilities["W"]["total_raw"]
-        )
-        assert result["breakdown"]["E"]["total_raw"] == pytest.approx(
-            abilities["E"]["total_raw"]
-        )
+        assert result["breakdown"]["W"]["total_raw"] == pytest.approx(abilities["W"]["total_raw"])
+        assert result["breakdown"]["E"]["total_raw"] == pytest.approx(abilities["E"]["total_raw"])
 
     def test_module_assumptions_name_unmodeled_claims(self):
         # The named unmodeled claims live in the module ASSUMPTIONS today.
@@ -790,8 +718,7 @@ class TestTargetPolicy:
         ):
             assert note in assumptions, note
         assert any(
-            "UPGRADE!!!, stuns, slows, turret targeting and vision are "
-            "state/utility, not extra direct champion damage" in text
+            "UPGRADE!!!, stuns, slows, turret targeting and vision are " "state/utility, not extra direct champion damage" in text
             for text in assumptions
         )
 
@@ -836,9 +763,7 @@ class TestTargetPolicy:
         assert any(keyword in reasons for keyword in ("bounce", "bounces"))
         assert any(keyword in reasons for keyword in ("stun", "slow"))
         assert "turret" in reasons
-        assert result["total_damage"] == pytest.approx(
-            sum(row["total_damage"] for row in result["breakdown"].values())
-        )
+        assert result["total_damage"] == pytest.approx(sum(row["total_damage"] for row in result["breakdown"].values()))
 
     def test_upgraded_w_swarm_not_priced_named_denial(self):
         # The R-upgraded W swarm (W[1] rows "Rockets 2:5 Magic Damage" /
@@ -861,10 +786,7 @@ class TestTargetPolicy:
         response = _api({"w_rockets": 5, "e_upgrade": 1})
         assert response.status_code == 200
         blob = json.dumps(response.get_json()).lower()
-        assert any(
-            marker in blob
-            for marker in ("denied", "not modeled", "fail-closed", "unsupported")
-        )
+        assert any(marker in blob for marker in ("denied", "not modeled", "fail-closed", "unsupported"))
         assert any(keyword in blob for keyword in ("fan", "bounce", "turret"))
 
 
@@ -907,9 +829,7 @@ class TestMalformedInputs:
         accepted = [r for r in walk.get("receipts", []) if r.get("accepted")]
         assert accepted
         assert all(r.get("owner") == "main" for r in accepted)
-        assert all(
-            r.get("source") or (r.get("detail") or {}).get("event_id") for r in accepted
-        )
+        assert all(r.get("source") or (r.get("detail") or {}).get("event_id") for r in accepted)
         amounts = sorted(float(r["amount"]) for r in accepted)
         assert amounts == sorted([150.0] + [30.0] * 4 + [300.0])
 
@@ -964,10 +884,7 @@ class TestUnchangedBoundaries:
     def test_w_e_cooldowns_and_costs_unchanged(self):
         # W cooldown 11..7 and cost 50..90 by rank; E cooldown 11 and
         # cost 85 flat.
-        for rank, cd, cost in (
-            (1, 11.0, 50.0),
-            (5, 7.0, 90.0),
-        ):
+        for rank, cd, cost in ((1, 11.0, 50.0), (5, 7.0, 90.0)):
             _, abilities = _parse({}, ranks={**_RANKS, "W": rank})
             assert abilities["W"]["cooldown"] == pytest.approx(cd)
             assert abilities["W"]["resource_cost"] == pytest.approx(cost)
@@ -1003,11 +920,7 @@ class TestUnchangedBoundaries:
         result = _fight({"e_upgrade": 1}, one_rotation=True)
         ledger = result["resource_ledger"]
         assert ledger["kind"] == "mana"
-        spends = {
-            row["source"]: row
-            for row in ledger["receipts"]
-            if row["operation"] == "spend"
-        }
+        spends = {row["source"]: row for row in ledger["receipts"] if row["operation"] == "spend"}
         assert spends["ability W cast"]["amount"] == pytest.approx(90.0)
         assert spends["ability E cast"]["amount"] == pytest.approx(85.0)
         assert spends["ability Q cast"]["amount"] == pytest.approx(20.0)
@@ -1030,14 +943,7 @@ class TestScoreReceiptParity:
         # projection (time/slot/name/ordinal/resource_cost); the full
         # walk adds resource-before/restored/after on top — the shared
         # rows agree.
-        for option in (
-            {},
-            {"w_rockets": 1},
-            {"w_rockets": 3},
-            {"w_rockets": 5},
-            {"e_upgrade": 1},
-            {"w_rockets": 3, "e_upgrade": 1},
-        ):
+        for option in ({}, {"w_rockets": 1}, {"w_rockets": 3}, {"w_rockets": 5}, {"e_upgrade": 1}, {"w_rockets": 3, "e_upgrade": 1}):
             for one_rotation in (True, False):
                 full = _fight(option, one_rotation=one_rotation)
                 scored = _fight(option, one_rotation=one_rotation, score_only=True)
@@ -1049,12 +955,8 @@ class TestScoreReceiptParity:
                 assert full["breakdown"]["W"] == scored["breakdown"]["W"]
                 assert full["breakdown"]["E"] == scored["breakdown"]["E"]
                 shared = ("time", "slot", "name", "ordinal", "resource_cost")
-                for full_row, scored_row in zip(
-                    full["cast_timeline"], scored["cast_timeline"], strict=False
-                ):
-                    assert {k: full_row[k] for k in shared} == {
-                        k: scored_row[k] for k in shared
-                    }
+                for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                    assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_upgraded_branch_never_re_priced_mid_fight(self):
         # The upgraded branch is priced at parse time only: the fight's
@@ -1063,18 +965,12 @@ class TestScoreReceiptParity:
         # must document without re-pricing.
         for r_rank in (1, 2, 3):
             _, abilities = _parse({"e_upgrade": 1}, ranks={**_RANKS, "R": r_rank})
-            result = _fight(
-                {"e_upgrade": 1}, one_rotation=True, ranks={**_RANKS, "R": r_rank}
-            )
-            assert result["breakdown"]["E"]["total_raw"] == pytest.approx(
-                abilities["E"]["total_raw"]
-            )
+            result = _fight({"e_upgrade": 1}, one_rotation=True, ranks={**_RANKS, "R": r_rank})
+            assert result["breakdown"]["E"]["total_raw"] == pytest.approx(abilities["E"]["total_raw"])
         for n in (1, 2, 3, 4, 5):
             _, abilities = _parse({"w_rockets": n})
             result = _fight({"w_rockets": n}, one_rotation=True)
-            assert result["breakdown"]["W"]["total_raw"] == pytest.approx(
-                abilities["W"]["total_raw"]
-            )
+            assert result["breakdown"]["W"]["total_raw"] == pytest.approx(abilities["W"]["total_raw"])
 
 
 # ---------------------------------------------------------------------------

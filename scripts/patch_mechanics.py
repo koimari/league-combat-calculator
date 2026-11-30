@@ -36,20 +36,14 @@ NOISE_SUBSTRINGS = ("icon", "releaseDate", "patchLastChanged", "price", "salePri
 # documented in that README and deliberately NOT git-tracked — fetched here
 # for the same spot-check, reported separately, never committed.
 AUTHORITY_FILES: dict[str, dict[str, Any]] = {
-    "gnar": {
-        "url": "https://raw.communitydragon.org/{patch}/game/data/characters/gnar/gnar.bin.json",
-        "tracked": True,
-    },
+    "gnar": {"url": "https://raw.communitydragon.org/{patch}/game/data/characters/gnar/gnar.bin.json", "tracked": True},
     "gnarbig": {
         # Not its own WAD unit — data/bin/README.md's documented fallback:
         # fetched from /latest/ rather than the pinned patch tag.
         "url": "https://raw.communitydragon.org/latest/game/data/characters/gnarbig/gnarbig.bin.json",
         "tracked": True,
     },
-    "renata": {
-        "url": "https://raw.communitydragon.org/{patch}/game/data/characters/renata/renata.bin.json",
-        "tracked": False,
-    },
+    "renata": {"url": "https://raw.communitydragon.org/{patch}/game/data/characters/renata/renata.bin.json", "tracked": False},
 }
 
 
@@ -72,20 +66,13 @@ def _sha256_path(path: Path) -> str | None:
 
 def _git_head_sha256(relative_path: str) -> str | None:
     """sha256 of the LF-normalised bytes tracked at git HEAD, or None if untracked."""
-    result = subprocess.run(
-        ["git", "show", f"HEAD:{relative_path}"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        check=False,
-    )
+    result = subprocess.run(["git", "show", f"HEAD:{relative_path}"], cwd=REPO_ROOT, capture_output=True, check=False)
     if result.returncode != 0:
         return None
     return _sha256_bytes(result.stdout)
 
 
-def _git_dirty_paths(
-    relative_paths: list[str], *, repo_root: Path = REPO_ROOT
-) -> list[str]:
+def _git_dirty_paths(relative_paths: list[str], *, repo_root: Path = REPO_ROOT) -> list[str]:
     """Which of ``relative_paths`` have uncommitted index/worktree changes.
 
     Fails closed: a git invocation that cannot answer raises rather than
@@ -95,11 +82,7 @@ def _git_dirty_paths(
     if not relative_paths:
         return []
     result = subprocess.run(
-        ["git", "status", "--porcelain", "--", *relative_paths],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        check=False,
+        ["git", "status", "--porcelain", "--", *relative_paths], cwd=repo_root, capture_output=True, text=True, check=False
     )
     if result.returncode != 0:
         raise RuntimeError(
@@ -115,12 +98,7 @@ def _git_dirty_paths(
     return sorted(dirty)
 
 
-def authority_dirty_conflicts(
-    dest_dir: Path,
-    *,
-    repo_root: Path = REPO_ROOT,
-    tracked_dir: Path = DEFAULT_BIN_DIR,
-) -> list[str]:
+def authority_dirty_conflicts(dest_dir: Path, *, repo_root: Path = REPO_ROOT, tracked_dir: Path = DEFAULT_BIN_DIR) -> list[str]:
     """Tracked authority files a fetch into ``dest_dir`` would clobber while dirty.
 
     Empty for any scratch destination — only a fetch aimed at the committed
@@ -129,30 +107,18 @@ def authority_dirty_conflicts(
     if Path(dest_dir).resolve() != Path(tracked_dir).resolve():
         return []
     return _git_dirty_paths(
-        [
-            f"data/bin/characters/{name}.bin.json"
-            for name, spec in AUTHORITY_FILES.items()
-            if spec["tracked"]
-        ],
-        repo_root=repo_root,
+        [f"data/bin/characters/{name}.bin.json" for name, spec in AUTHORITY_FILES.items() if spec["tracked"]], repo_root=repo_root
     )
 
 
 def jq_validate(path: Path, jq_bin: str = "jq") -> None:
     """Validate one fetched JSON file with `jq empty` — fail closed on malformed JSON."""
     try:
-        result = subprocess.run(
-            [jq_bin, "empty", str(path)], capture_output=True, text=True, check=False
-        )
+        result = subprocess.run([jq_bin, "empty", str(path)], capture_output=True, text=True, check=False)
     except FileNotFoundError as exc:
-        raise RuntimeError(
-            f"jq is not installed / not on PATH (jq_bin={jq_bin!r}): {exc}"
-        ) from exc
+        raise RuntimeError(f"jq is not installed / not on PATH (jq_bin={jq_bin!r}): {exc}") from exc
     if result.returncode != 0:
-        raise RuntimeError(
-            f"jq validation failed for {path}: "
-            f"{result.stderr.strip() or result.stdout.strip()}"
-        )
+        raise RuntimeError(f"jq validation failed for {path}: " f"{result.stderr.strip() or result.stdout.strip()}")
 
 
 def _download_bytes(url: str) -> bytes:
@@ -222,9 +188,7 @@ def is_numeric_diff(diff: LeafChange) -> bool:
     return numeric(old) and numeric(new)
 
 
-def name_delta(
-    old_by_name: Mapping[str, Any], new_by_name: Mapping[str, Any]
-) -> tuple[list[str], list[str]]:
+def name_delta(old_by_name: Mapping[str, Any], new_by_name: Mapping[str, Any]) -> tuple[list[str], list[str]]:
     """(added, removed) name lists between two name-keyed dicts."""
     added = sorted(set(new_by_name) - set(old_by_name))
     removed = sorted(set(old_by_name) - set(new_by_name))
@@ -244,13 +208,7 @@ def _load_current(filename: str) -> dict[str, Any]:
 
 def _load_head(filename: str) -> dict[str, Any]:
     """Load the last committed version of a data file via git."""
-    result = subprocess.run(
-        ["git", "show", f"HEAD:data/{filename}"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = subprocess.run(["git", "show", f"HEAD:data/{filename}"], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
 
 
@@ -275,11 +233,7 @@ def load_old_and_new() -> tuple[NameKeyed, NameKeyed, NameKeyed, NameKeyed]:
 
 
 def refresh_authority_files(
-    patch: str,
-    *,
-    dest_dir: Path = DEFAULT_BIN_DIR,
-    downloader: Callable[[str], bytes] | None = None,
-    jq_bin: str = "jq",
+    patch: str, *, dest_dir: Path = DEFAULT_BIN_DIR, downloader: Callable[[str], bytes] | None = None, jq_bin: str = "jq"
 ) -> dict[str, Any]:
     """Refresh the Gnar/GnarBig/Renata game-file evidence, reporting sha256 deltas.
 
@@ -299,21 +253,11 @@ def refresh_authority_files(
         # regardless of dest_dir — callers (tests) may fetch into a scratch
         # directory, but the HEAD comparison is always against the real
         # tracked location.
-        head_sha = (
-            _git_head_sha256(f"data/bin/characters/{name}.bin.json")
-            if spec["tracked"]
-            else None
-        )
+        head_sha = _git_head_sha256(f"data/bin/characters/{name}.bin.json") if spec["tracked"] else None
         try:
             data = downloader(url)
         except urllib.error.HTTPError as exc:
-            failures.append(
-                {
-                    "file": name,
-                    "url": url,
-                    "reason": f"HTTP {exc.code} {exc.reason}",
-                }
-            )
+            failures.append({"file": name, "url": url, "reason": f"HTTP {exc.code} {exc.reason}"})
             continue
         except (urllib.error.URLError, OSError) as exc:
             failures.append({"file": name, "url": url, "reason": str(exc)})
@@ -324,9 +268,7 @@ def refresh_authority_files(
         try:
             json.loads(data)
         except ValueError as exc:
-            failures.append(
-                {"file": name, "url": url, "reason": f"malformed JSON: {exc}"}
-            )
+            failures.append({"file": name, "url": url, "reason": f"malformed JSON: {exc}"})
             continue
         dest.write_bytes(data)
         try:
@@ -335,20 +277,14 @@ def refresh_authority_files(
             failures.append({"file": name, "url": url, "reason": str(exc)})
             continue
         after = _sha256_path(dest)
-        dest_label = (
-            str(dest.relative_to(REPO_ROOT))
-            if dest.is_relative_to(REPO_ROOT)
-            else str(dest)
-        )
+        dest_label = str(dest.relative_to(REPO_ROOT)) if dest.is_relative_to(REPO_ROOT) else str(dest)
         files[name] = {
             "path": dest_label,
             "tracked": spec["tracked"],
             "sha256_before_fetch": before,
             "sha256_after_fetch": after,
             "changed_locally": before != after,
-            "changed_vs_git_head": (
-                (after != head_sha) if head_sha is not None else None
-            ),
+            "changed_vs_git_head": ((after != head_sha) if head_sha is not None else None),
         }
     return {"files": files, "failures": failures, "ok": not failures}
 
@@ -357,9 +293,7 @@ def _champion_names(champions_path: Path = DEFAULT_CHAMPIONS) -> list[str]:
     try:
         raw = json.loads(Path(champions_path).read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise RuntimeError(
-            f"champion cache unreadable ({champions_path}): {exc}"
-        ) from exc
+        raise RuntimeError(f"champion cache unreadable ({champions_path}): {exc}") from exc
     if not isinstance(raw, dict):
         raise RuntimeError(f"champion cache is not a mapping ({champions_path})")
     return list(raw)
@@ -389,11 +323,7 @@ def refresh_gamefiles(
     injected fake is the only thing standing between a test and a full live
     roster download into the real ``data/gamefiles/``.
     """
-    names = (
-        list(champion_names)
-        if champion_names is not None
-        else _champion_names(champions_path)
-    )
+    names = list(champion_names) if champion_names is not None else _champion_names(champions_path)
     if limit:
         names = names[:limit]
     if not names:
@@ -418,10 +348,7 @@ def refresh_gamefiles(
     try:
         download(patch, game_dir, names)
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(
-            f"game-file fetch failed for patch {patch}: HTTP {exc.code} "
-            f"{exc.reason} ({exc.url})"
-        ) from exc
+        raise RuntimeError(f"game-file fetch failed for patch {patch}: HTTP {exc.code} " f"{exc.reason} ({exc.url})") from exc
     except (urllib.error.URLError, OSError) as exc:
         raise RuntimeError(f"game-file fetch failed for patch {patch}: {exc}") from exc
 
@@ -435,11 +362,7 @@ def refresh_gamefiles(
     jq_validate(items_path, jq_bin=jq_bin)
     items_changed = _sha256_path(items_path) != items_before
 
-    game_dir_label = (
-        str(game_dir.relative_to(REPO_ROOT))
-        if game_dir.is_relative_to(REPO_ROOT)
-        else str(game_dir)
-    )
+    game_dir_label = str(game_dir.relative_to(REPO_ROOT)) if game_dir.is_relative_to(REPO_ROOT) else str(game_dir)
     return {
         "patch": patch,
         "champion_count": len(names),
@@ -507,13 +430,6 @@ def run_fetch(
     except RuntimeError as exc:
         return {"status": "error", "reason": str(exc)}, 2
 
-    authority = refresh_authority_files(
-        patch, dest_dir=bin_dir, downloader=authority_downloader, jq_bin=jq_bin
-    )
-    report = {
-        "status": "ok" if authority["ok"] else "partial",
-        "patch": patch,
-        "gamefiles": gamefiles,
-        "authority_files": authority,
-    }
+    authority = refresh_authority_files(patch, dest_dir=bin_dir, downloader=authority_downloader, jq_bin=jq_bin)
+    report = {"status": "ok" if authority["ok"] else "partial", "patch": patch, "gamefiles": gamefiles, "authority_files": authority}
     return report, (0 if authority["ok"] else 1)

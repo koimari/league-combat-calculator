@@ -11,12 +11,7 @@ from typing import Any
 import pytest
 
 from src.calculator.data_fetcher import get_champion
-from src.calculator.projectile_defense import (
-    defense_composition,
-    defense_eligibility,
-    public_defense,
-    resolve_projectile_defense,
-)
+from src.calculator.projectile_defense import defense_composition, defense_eligibility, public_defense, resolve_projectile_defense
 
 
 @dataclass(frozen=True)
@@ -37,9 +32,7 @@ class _Combatant:
 
 
 def _defense(champion: str, **options: Any):
-    return resolve_projectile_defense(
-        _Combatant(get_champion(champion), _Request(dict(options)))
-    )
+    return resolve_projectile_defense(_Combatant(get_champion(champion), _Request(dict(options))))
 
 
 ARMED = (
@@ -54,9 +47,7 @@ ARMED = (
 
 
 @pytest.mark.parametrize(("champion", "option", "kind", "duration"), ARMED)
-def test_each_declared_window_resolves_from_its_own_cached_atom(
-    champion: str, option: str, kind: str, duration: float
-) -> None:
+def test_each_declared_window_resolves_from_its_own_cached_atom(champion: str, option: str, kind: str, duration: float) -> None:
     """The window opens at 0 and its length is the ability's sourced duration."""
     defense = _defense(champion, **{option: True})
     assert defense is not None
@@ -68,9 +59,7 @@ def test_each_declared_window_resolves_from_its_own_cached_atom(
 
 
 @pytest.mark.parametrize(("champion", "option", "kind", "duration"), ARMED)
-def test_a_window_nobody_armed_is_withheld(
-    champion: str, option: str, kind: str, duration: float
-) -> None:
+def test_a_window_nobody_armed_is_withheld(champion: str, option: str, kind: str, duration: float) -> None:
     """The option is the only thing that arms one, so an empty request has none."""
     assert _defense(champion) is None
 
@@ -90,14 +79,7 @@ def test_riposte_accepts_every_delivery_and_counter_strike_only_two() -> None:
     """Acceptance is what each defense declares, not what the walk offers it."""
     riposte = defense_eligibility(_defense("Fiora", w_active=True))
     assert riposte.acceptance.accepts_unknown is True
-    assert riposte.acceptance.accepts_deliveries() == (
-        "projectile",
-        "hitscan",
-        "area",
-        "targeted",
-        "basic_attack",
-        "damage_over_time",
-    )
+    assert riposte.acceptance.accepts_deliveries() == ("projectile", "hitscan", "area", "targeted", "basic_attack", "damage_over_time")
     counter_strike = defense_eligibility(_defense("Jax", e_active=True))
     assert counter_strike.acceptance.accepts_unknown is False
     assert counter_strike.acceptance.accepts_deliveries() == ("basic_attack", "area")
@@ -122,9 +104,7 @@ def test_the_public_shape_carries_the_window_the_acceptance_and_the_atoms() -> N
     assert receipt["until"] == pytest.approx(1.5)
     assert receipt["acceptance"]["accepts_deliveries"] == ["projectile"]
     assert receipt["composition"]["full_block"]["mode"] == "all"
-    assert [atom["atom_id"] for atom in receipt["source_atoms"]] == [
-        "timing.active_duration"
-    ]
+    assert [atom["atom_id"] for atom in receipt["source_atoms"]] == ["timing.active_duration"]
 
 
 def test_no_defense_publishes_nothing_rather_than_an_empty_shape() -> None:

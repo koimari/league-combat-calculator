@@ -7,11 +7,7 @@ import pytest
 
 from src.calculator.ability_prose import effect_description
 from src.calculator.calculate import calculate_payload
-from src.calculator.champions import (
-    aphelios,
-    aphelios_weapons,
-    parse_champion_abilities,
-)
+from src.calculator.champions import aphelios, aphelios_weapons, parse_champion_abilities
 from src.calculator.stats import calculate_total_stats
 from tests import cc_review
 from tests import champion_closure as closure
@@ -23,10 +19,7 @@ _CALIBRUM_MARK_RE = re.compile(
     r"dealing (?P<flat>\d+(?:\.\d+)?) \(\+ (?P<ratio>\d+(?:\.\d+)?)% bonus AD\) "
     r"bonus physical damage to the main target for each mark consumed"
 )
-_INFERNUM_BOLT_RE = re.compile(
-    r"fire bolt deals (?P<ratio>\d+(?:\.\d+)?)% AD physical damage to the "
-    r"primary target"
-)
+_INFERNUM_BOLT_RE = re.compile(r"fire bolt deals (?P<ratio>\d+(?:\.\d+)?)% AD physical damage to the " r"primary target")
 
 WEAPONS = ("calibrum", "severum", "gravitum", "infernum", "crescendum")
 # The four weapon forms whose Q prices exactly one hit; Severum's Q is
@@ -83,13 +76,7 @@ class TestReviewedCrowdControl:
     def test_the_weapon_slots_name_themselves_per_part(self):
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert aphelios.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "E": "none",
-            "R": CC_PER_PART,
-            "P": CC_PER_PART,
-            "W": "none",
-        }
+        assert aphelios.MODULE_CC == {"Q": CC_PER_PART, "E": "none", "R": CC_PER_PART, "P": CC_PER_PART, "W": "none"}
 
     def test_only_gravitums_q_controls_what_it_damages(self):
         text = cc_review.slot_text(cc_review.kit("Aphelios"), "Q")
@@ -140,15 +127,9 @@ class TestReviewedCrowdControl:
                 "champion_options": {"aphelios_main_weapon": "severum"},
             }
         )
-        onslaught = [
-            event for event in payload["damage_events"] if event.get("source") == "Q"
-        ]
+        onslaught = [event for event in payload["damage_events"] if event.get("source") == "Q"]
         assert len(onslaught) == 6
-        heals = [
-            event
-            for event in payload["self_healing_events"]
-            if event["source"] == "Severum"
-        ]
+        heals = [event for event in payload["self_healing_events"] if event["source"] == "Severum"]
         by_time = {round(float(event["time"]), 3) for event in heals}
         assert {round(float(event["time"]), 3) for event in onslaught} <= by_time
         assert all(event["amount"] > 0.0 for event in heals)
@@ -246,10 +227,7 @@ class TestWeaponBranches:
         stated = _CALIBRUM_MARK_RE.search(effect_description(entry, 1))
         assert stated, "the cached Calibrum effect no longer states the mark bonus"
         assert float(stated["flat"]) == aphelios_weapons._CALIBRUM_MARK_FLAT
-        assert (
-            float(stated["ratio"]) / 100.0
-            == aphelios_weapons._CALIBRUM_MARK_BONUS_AD_RATIO
-        )
+        assert float(stated["ratio"]) / 100.0 == aphelios_weapons._CALIBRUM_MARK_BONUS_AD_RATIO
 
     def test_calibrums_mark_bonus_prices_both_of_its_terms(self):
         assert _parse("calibrum").get("passive", {}).get("on_hit") is None
@@ -259,19 +237,14 @@ class TestWeaponBranches:
         assert on_hit["max_procs"] == 1
         # Weapon Master's six AD points are +24 bonus AD, which is what makes
         # the ratio move a published number: 15 + 0.15 x 24 = 18.6 a mark.
-        scaled = _parse(
-            "calibrum", aphelios_calibrum_marks=2, aphelios_bonus_ad_points=6
-        )["passive"]["on_hit"]
+        scaled = _parse("calibrum", aphelios_calibrum_marks=2, aphelios_bonus_ad_points=6)["passive"]["on_hit"]
         assert scaled["damage_per_hit"] == pytest.approx(37.2)
 
     def test_infernums_primary_target_bonus_is_the_cached_sentence(self):
         entry, _ = _p_effects("Infernum")
         stated = _INFERNUM_BOLT_RE.search(effect_description(entry, 0))
         assert stated, "the cached Infernum effect no longer states the bolt's AD"
-        assert (
-            float(stated["ratio"]) / 100.0
-            == aphelios_weapons._INFERNUM_PRIMARY_AD_RATIO
-        )
+        assert float(stated["ratio"]) / 100.0 == aphelios_weapons._INFERNUM_PRIMARY_AD_RATIO
         stats = calculate_total_stats(cc_review.kit("Aphelios"), 18, [])
         on_hit = _parse("infernum")["passive"]["on_hit"]
         assert on_hit["damage_per_hit"] == pytest.approx(0.10 * stats["attack_damage"])
@@ -281,10 +254,7 @@ class TestWeaponBranches:
     def test_crescendums_chakram_bonus_has_no_cached_row_to_price(self):
         """The one branch the cache genuinely cannot support."""
         entry, text = _p_effects("Crescendum")
-        assert (
-            "0% : 138.5% (based on number of Chakrams) AD additional physical "
-            "damage" in text
-        )
+        assert "0% : 138.5% (based on number of Chakrams) AD additional physical " "damage" in text
         assert all(effect.get("leveling") == [] for effect in entry["effects"])
         assert _parse("crescendum")["passive"].get("on_hit") is None
         assert "UNPRICED" in _parse("crescendum")["passive"]["detail"]
@@ -308,27 +278,17 @@ class TestWeaponBranches:
         assert rows["Bonus Attack Damage"] == [4, 8, 12, 16, 20, 24]
         assert rows["Bonus Attack Speed"] == [9, 18, 27, 36, 45, 54]
         assert rows["Lethality"] == [4.5, 9, 13.5, 18, 22.5, 27]
-        entry = _parse(
-            "calibrum", aphelios_bonus_ad_points=6, aphelios_bonus_as_points=4
-        )["passive"]
-        assert entry["stat_buff"] == {
-            "bonus_attack_damage": 24.0,
-            "bonus_attack_speed": 36.0,
-        }
+        entry = _parse("calibrum", aphelios_bonus_ad_points=6, aphelios_bonus_as_points=4)["passive"]
+        assert entry["stat_buff"] == {"bonus_attack_damage": 24.0, "bonus_attack_speed": 36.0}
         # Spending nothing grants nothing — a rank-zero read would index the
         # row's LAST value, which is the whole six-point grant.
-        assert _parse("calibrum")["passive"]["stat_buff"] == {
-            "bonus_attack_damage": 0.0,
-            "bonus_attack_speed": 0.0,
-        }
+        assert _parse("calibrum")["passive"]["stat_buff"] == {"bonus_attack_damage": 0.0, "bonus_attack_speed": 0.0}
 
     def test_the_mark_bonus_lands_once_and_scales_with_the_marks(self):
         """One empowered attack spends every mark: one proc, N marks' worth."""
         totals = {}
         for marks in (0, 1, 3, 5):
-            row = _fight("calibrum", aphelios_calibrum_marks=marks)["breakdown"].get(
-                "on_hit_ability_passive"
-            )
+            row = _fight("calibrum", aphelios_calibrum_marks=marks)["breakdown"].get("on_hit_ability_passive")
             if marks == 0:
                 assert row is None
                 continue
@@ -358,10 +318,7 @@ class TestPhaseKeepsItsTwoNumbersApart:
 
     def test_the_swap_duration_is_stated_from_the_cache(self):
         cached = cc_review.kit("Aphelios")["abilities"]["W"][0]
-        assert (
-            "switches between his main weapon and off-hand weapon over 0.25 "
-            "seconds" in cached["effects"][0]["description"]
-        )
+        assert "switches between his main weapon and off-hand weapon over 0.25 " "seconds" in cached["effects"][0]["description"]
         assert "over 0.25 s" in _parse("calibrum")["W"]["detail"]
 
     def test_the_row_still_damages_nothing(self):
@@ -382,11 +339,7 @@ class TestDuskwaveAppliesTheOnHits:
         )
 
     def test_only_infernums_q_carries_the_on_hit_application(self):
-        assert _parse("infernum")["Q"]["applies_item_on_hits"] == {
-            "effectiveness": 1.0,
-            "hits": 1,
-            "triggers": ("on_hit",),
-        }
+        assert _parse("infernum")["Q"]["applies_item_on_hits"] == {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
         for weapon in ("calibrum", "gravitum", "crescendum"):
             assert "applies_item_on_hits" not in _parse(weapon)["Q"], weapon
 
@@ -395,9 +348,7 @@ class TestDuskwaveAppliesTheOnHits:
         from pathlib import Path
 
         matrix = json.loads(Path("data/onhit-matrix.json").read_text(encoding="utf-8"))
-        duskwave = [
-            row for row in matrix["champions"]["Aphelios"] if row["name"] == "Duskwave"
-        ]
+        duskwave = [row for row in matrix["champions"]["Aphelios"] if row["name"] == "Duskwave"]
         assert duskwave
         assert duskwave[0]["effectiveness"] == 1.0
 
@@ -409,21 +360,13 @@ class TestModuleCoverage:
     pins is that no slot is left out_of_scope."""
 
     def test_all_five_slots_covered(self) -> None:
-        assert aphelios.MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "no_damage",
-            "R": "modeled",
-        }
+        assert aphelios.MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "modeled", "E": "no_damage", "R": "modeled"}
 
 
 # One rotation at level 18 into the bare 2000-HP dummy, and the same fight
 # into an Ahri enemy, which is what produces the coupled participant ledger.
 _closure_fight = partial(closure.fight, role="mid", duration=5.0)
-_closure_enemy_fight = partial(
-    closure.fight, role="top", enemy=closure.AHRI, target_health=None
-)
+_closure_enemy_fight = partial(closure.fight, role="top", enemy=closure.AHRI, target_health=None)
 _closure_parse = closure.abilities
 
 
@@ -441,34 +384,20 @@ class TestAphelios:
         bonus_as = float(stats.get("bonus_attack_speed", 0.0))
         count = max(1, int(6 + 2 * bonus_as / 100.0))
         per_hit = 0.41 * float(stats["attack_damage"])  # level-18 ratio
-        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            per_hit * count, abs=closure.ROUNDING
-        )
+        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(per_hit * count, abs=closure.ROUNDING)
         assert data["breakdown"]["R"]["total_damage"] == pytest.approx(225.0)
 
     def test_r_detail_stamps_overheal_shield_marker(self) -> None:
-        abilities = _closure_parse(
-            "Aphelios", options={"aphelios_main_weapon": "severum"}
-        )
+        abilities = _closure_parse("Aphelios", options={"aphelios_main_weapon": "severum"})
         assert "overheal shield on" in abilities["R"]["detail"]
 
     def test_severum_overheal_converts_to_timed_shield(self) -> None:
         """At full health the heal is all excess: the sourced cap (10 : 160
         by level + 6% maximum health) converts it into a timed shield."""
-        data = _closure_enemy_fight(
-            "Aphelios",
-            options={"aphelios_main_weapon": "severum"},
-            enemy_ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
-        )
-        main = next(
-            p for p in data["combat"]["participants"] if p["participant_id"] == "main"
-        )
+        data = _closure_enemy_fight("Aphelios", options={"aphelios_main_weapon": "severum"}, enemy_ranks={"Q": 0, "W": 0, "E": 0, "R": 0})
+        main = next(p for p in data["combat"]["participants"] if p["participant_id"] == "main")
         assert main["survival"]["support_shield_received"] > 0.0
-        heals = [
-            h
-            for h in data["combat"]["healing_events"]
-            if h.get("attacker") == "main" and h.get("source") == "Severum"
-        ]
+        heals = [h for h in data["combat"]["healing_events"] if h.get("attacker") == "main" and h.get("source") == "Severum"]
         assert heals
         # Every heal is all excess (applied_amount 0) and the walk converts
         # each into the timed shield instead of wasting it (overheal 0), so
@@ -479,8 +408,7 @@ class TestAphelios:
         # The response rounds each heal to one decimal, so the tolerance
         # grows with the number of rows summed.
         assert float(main["survival"]["support_shield_received"]) == pytest.approx(
-            sum(float(heal["amount"]) for heal in heals),
-            abs=0.15 + 0.05 * len(heals),
+            sum(float(heal["amount"]) for heal in heals), abs=0.15 + 0.05 * len(heals)
         )
         # The cap: 160 (level 18 flat) + 6% maximum health.
         cap = 160.0 + 0.06 * float(main["survival"]["max_health"])
@@ -489,13 +417,8 @@ class TestAphelios:
     def test_overheal_shield_option_off(self) -> None:
         data = _closure_enemy_fight(
             "Aphelios",
-            options={
-                "aphelios_main_weapon": "severum",
-                "aphelios_overheal_shield": False,
-            },
+            options={"aphelios_main_weapon": "severum", "aphelios_overheal_shield": False},
             enemy_ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
         )
-        main = next(
-            p for p in data["combat"]["participants"] if p["participant_id"] == "main"
-        )
+        main = next(p for p in data["combat"]["participants"] if p["participant_id"] == "main")
         assert main["survival"]["support_shield_received"] == 0.0

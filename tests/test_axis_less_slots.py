@@ -29,9 +29,7 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-CHAMPIONS = json.loads(
-    (REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8")
-)
+CHAMPIONS = json.loads((REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8"))
 BINS = REPO_ROOT / "data" / "bin" / "characters"
 
 #: ``(module name in coverage_status, slot)`` -> the cache key it is stored
@@ -113,9 +111,7 @@ def test_the_watch_would_notice_a_slot_arriving_or_leaving():
 
 def test_every_watched_slot_still_declares_itself_out_of_scope():
     """The module's own claim, checked against the watch it justifies."""
-    from src.calculator.champions import (
-        get_champion_module_contract,
-    )
+    from src.calculator.champions import get_champion_module_contract
 
     for module, slot in WATCHED:
         coverage = get_champion_module_contract(module).coverage
@@ -129,9 +125,7 @@ def test_every_watched_slot_states_its_blocker_in_its_own_module(module, slot):
     The verdict has to be written where the next reader of that champion is,
     not only in a published page they may never open.
     """
-    from src.calculator.champions import (
-        get_champion_module_contract,
-    )
+    from src.calculator.champions import get_champion_module_contract
 
     stated = " ".join(get_champion_module_contract(module).assumptions)
     # Either spelling: the contract token, or the English of it. Viktor's row
@@ -150,24 +144,14 @@ class TestWukongsCloneHasNoAttackRate:
     @pytest.mark.needs_game_files
     def test_the_binary_carries_the_output_ratio_and_the_duration(self):
         """What IS sourced, so the absence below is specific rather than vague."""
-        values = _data_values(
-            _bin("monkeyking"), "MonkeyKingDecoyAbility/MonkeyKingDecoy"
-        )
+        values = _data_values(_bin("monkeyking"), "MonkeyKingDecoyAbility/MonkeyKingDecoy")
         assert values["CloneDuration"][0] == pytest.approx(4.0)
         # Ranks 1-5 of the game's 7-wide axis are the cache's 40/45/50/55/60%.
-        assert [round(v, 2) for v in values["CloneDamageMod"][1:6]] == [
-            0.4,
-            0.45,
-            0.5,
-            0.55,
-            0.6,
-        ]
+        assert [round(v, 2) for v in values["CloneDamageMod"][1:6]] == [0.4, 0.45, 0.5, 0.55, 0.6]
 
     @pytest.mark.needs_game_files
     def test_the_binary_states_no_clone_attack_rate(self):
-        values = _data_values(
-            _bin("monkeyking"), "MonkeyKingDecoyAbility/MonkeyKingDecoy"
-        )
+        values = _data_values(_bin("monkeyking"), "MonkeyKingDecoyAbility/MonkeyKingDecoy")
         assert not [name for name in values if "attack" in name.lower()]
 
     def test_no_tracked_binary_holds_a_clone_character_record(self):
@@ -178,9 +162,7 @@ class TestWukongsCloneHasNoAttackRate:
     def test_the_cached_slot_states_no_rate_either(self):
         prose = _prose("MonkeyKing", "W")
         assert "basic attack" in prose.lower(), "the probe lost its sentence"
-        assert not re.search(
-            r"attacks? (once )?every [\d.]+ second|attacks? per second", prose, re.I
-        )
+        assert not re.search(r"attacks? (once )?every [\d.]+ second|attacks? per second", prose, re.I)
 
 
 class TestViktorsAugmentsHaveNoCachedMagnitude:
@@ -198,9 +180,7 @@ class TestViktorsAugmentsHaveNoCachedMagnitude:
     def test_the_binary_states_no_augment_effect(self):
         """Every DataValue on the record is an accrual rate or a breakpoint."""
         values = _data_values(_bin("viktor"), "ViktorPassive")
-        assert all(
-            re.search(r"stacks|breakpoint|cadence", name, re.I) for name in values
-        ), sorted(values)
+        assert all(re.search(r"stacks|breakpoint|cadence", name, re.I) for name in values), sorted(values)
 
     def test_the_cached_entry_carries_no_leveling_row_at_all(self):
         for ability in CHAMPIONS["Viktor"]["abilities"]["P"]:
@@ -238,9 +218,7 @@ class TestTeemosStealthTriggerIsUnreachable:
         records = [
             key
             for key, value in payload.items()
-            if key.lower().endswith("teemopassive")
-            and isinstance(value, dict)
-            and isinstance(value.get("mSpell"), dict)
+            if key.lower().endswith("teemopassive") and isinstance(value, dict) and isinstance(value.get("mSpell"), dict)
         ]
         assert not records
 
@@ -252,21 +230,14 @@ class TestSylasHijackHasNoDamageOfItsOwn:
     def test_the_binary_record_computes_only_a_cooldown(self):
         payload = _bin("sylas")
         spell = next(
-            value["mSpell"]
-            for key, value in payload.items()
-            if key.endswith("SylasR") and isinstance(value, dict) and "mSpell" in value
+            value["mSpell"] for key, value in payload.items() if key.endswith("SylasR") and isinstance(value, dict) and "mSpell" in value
         )
         assert sorted(spell.get("mSpellCalculations", {})) == ["PerTargetCooldown"]
 
     @pytest.mark.needs_game_files
     def test_every_data_value_on_it_is_about_the_stolen_cooldown(self):
         values = _data_values(_bin("sylas"), "SylasR")
-        assert set(values) == {
-            "EnemyCooldownPercent",
-            "EnemyCooldownTooltip",
-            "MinimumEnemyCooldown",
-            "UltHoldDuration",
-        }
+        assert set(values) == {"EnemyCooldownPercent", "EnemyCooldownTooltip", "MinimumEnemyCooldown", "UltHoldDuration"}
 
     def test_the_cache_says_the_damage_is_the_other_champions_ultimate(self):
         prose = _prose("Sylas", "R")
@@ -301,9 +272,7 @@ class TestUdyrsRefundHasNoBase:
         spell = next(
             value["mSpell"]
             for key, value in payload.items()
-            if key.endswith("UdyrPassive")
-            and isinstance(value, dict)
-            and "mSpell" in value
+            if key.endswith("UdyrPassive") and isinstance(value, dict) and "mSpell" in value
         )
         assert "Cooldown" not in spell
         assert "cooldownTime" not in spell
@@ -327,8 +296,4 @@ class TestUdyrsRefundHasNoBase:
         notes = json.dumps(CHAMPIONS["Udyr"])
         assert "Awakened Spirit's cooldown is affected by" in notes
         assert "ultimate haste" in notes
-        assert not re.search(
-            r"Awakened Spirit'?s? (total )?cooldown is [\d.]+ ?(second|s)\b",
-            notes,
-            re.I,
-        )
+        assert not re.search(r"Awakened Spirit'?s? (total )?cooldown is [\d.]+ ?(second|s)\b", notes, re.I)

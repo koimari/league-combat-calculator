@@ -50,41 +50,26 @@ def load_item_atoms(path: Path | None = None) -> dict[str, list[dict]]:
     """
     atoms_file = Path(path) if path is not None else ITEM_ATOMS_FILE
     if not atoms_file.is_file():
-        raise ItemAtomError(
-            f"item atom file not found: {atoms_file}\n"
-            "Run the unified Atomizer first: python scripts/atomize.py items"
-        )
+        raise ItemAtomError(f"item atom file not found: {atoms_file}\n" "Run the unified Atomizer first: python scripts/atomize.py items")
     try:
         payload = json.loads(atoms_file.read_text(encoding="utf-8"))
     except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
         raise ItemAtomError(f"item atom file is not readable JSON: {exc}") from exc
     if not isinstance(payload, dict):
-        raise ItemAtomError(
-            f"item atom payload must be an object, got {type(payload).__name__}"
-        )
+        raise ItemAtomError(f"item atom payload must be an object, got {type(payload).__name__}")
     if payload.get("domain") != "items":
-        raise ItemAtomError(
-            f"item atom payload domain is {payload.get('domain')!r}, expected 'items'"
-        )
+        raise ItemAtomError(f"item atom payload domain is {payload.get('domain')!r}, expected 'items'")
     objects = payload.get("objects")
     if not isinstance(objects, dict):
-        raise ItemAtomError(
-            f"item atoms 'objects' must be a mapping, got {type(objects).__name__}"
-        )
+        raise ItemAtomError(f"item atoms 'objects' must be a mapping, got {type(objects).__name__}")
     for item_id, rows in objects.items():
         if not isinstance(item_id, str):
-            raise ItemAtomError(
-                f"item atom object key must be a string id, got {item_id!r}"
-            )
+            raise ItemAtomError(f"item atom object key must be a string id, got {item_id!r}")
         if not isinstance(rows, list):
-            raise ItemAtomError(
-                f"item {item_id}: atoms must be a list, got {type(rows).__name__}"
-            )
+            raise ItemAtomError(f"item {item_id}: atoms must be a list, got {type(rows).__name__}")
         for index, row in enumerate(rows):
             if not isinstance(row, dict) or not isinstance(row.get("atom_id"), str):
-                raise ItemAtomError(
-                    f"item {item_id}: atom row {index} must be a dict with a string atom_id"
-                )
+                raise ItemAtomError(f"item {item_id}: atom row {index} must be a dict with a string atom_id")
     return objects
 
 
@@ -93,9 +78,7 @@ def _family_of(atom: Mapping) -> str:
     return atom["atom_id"].split(".", 1)[0]
 
 
-def champion_receipt(
-    name: str, champ: Mapping[str, Any], audits: Mapping[str, Any]
-) -> dict[str, Any]:
+def champion_receipt(name: str, champ: Mapping[str, Any], audits: Mapping[str, Any]) -> dict[str, Any]:
     atoms = []
     atoms_file = ATOMS_DIR / f"{name.lower()}.atoms.json"
     if atoms_file.exists():
@@ -106,27 +89,18 @@ def champion_receipt(
     audit = audits.get(name, {})
     return {
         "champion": name,
-        "atoms": {
-            "count": len(atoms),
-            "families": sorted({a["family"] for a in atoms}),
-        },
+        "atoms": {"count": len(atoms), "families": sorted({a["family"] for a in atoms})},
         "module_coverage": module_coverage,
         "audit_verdict": audit.get("verdict"),
         "audit_gap": audit.get("gap_summary", "")[:200],
         "ability_damage_types": {
-            slot: (
-                abs_[0].get("damageType")
-                if abs_ and isinstance(abs_[0], dict)
-                else None
-            )
+            slot: (abs_[0].get("damageType") if abs_ and isinstance(abs_[0], dict) else None)
             for slot, abs_ in (champ.get("abilities") or {}).items()
         },
     }
 
 
-def item_receipt(
-    item_id: str, item: Mapping[str, Any], atoms: list[dict[str, Any]] | None = None
-) -> dict[str, Any]:
+def item_receipt(item_id: str, item: Mapping[str, Any], atoms: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     """One item receipt from the Atomizer item domain.
 
     ``atoms`` may be injected for tests; the default loads and validates the
@@ -142,9 +116,7 @@ def item_receipt(
             "count": len(atoms),
             "ids": [atom["atom_id"] for atom in atoms],
             "families": sorted({_family_of(atom) for atom in atoms}),
-            "effects": sorted(
-                atom["atom_id"] for atom in atoms if _family_of(atom) != "stat"
-            ),
+            "effects": sorted(atom["atom_id"] for atom in atoms if _family_of(atom) != "stat"),
         },
     }
 
@@ -176,9 +148,7 @@ def build() -> dict[str, dict[str, dict[str, Any]]]:
     # Champion atoms live in gitignored data/atoms/*.atoms.json (E-series
     # corpus); a fresh checkout carries only the tracked subset.  Report the
     # incompleteness loudly instead of silently emitting zero-atom receipts.
-    champion_atom_files = {
-        p.stem.removesuffix(".atoms") for p in ATOMS_DIR.glob("*.atoms.json")
-    }
+    champion_atom_files = {p.stem.removesuffix(".atoms") for p in ATOMS_DIR.glob("*.atoms.json")}
     if len(champion_atom_files) < len(champs):
         missing = len(champs) - len(champion_atom_files)
         print(
@@ -197,23 +167,14 @@ def build() -> dict[str, dict[str, dict[str, Any]]]:
         champion_records[cache_key] = champion_receipt(display_name, champ, audits)
     item_records: dict[str, dict] = {}
     for item_id, item in items.items():
-        item_records[item_id] = item_receipt(
-            item_id, item, item_atoms.get(str(item_id), [])
-        )
+        item_records[item_id] = item_receipt(item_id, item, item_atoms.get(str(item_id), []))
 
     for name, rec in champion_records.items():
-        summary["champions"][name] = {
-            "atoms": rec["atoms"]["count"],
-            "verdict": rec["audit_verdict"],
-        }
+        summary["champions"][name] = {"atoms": rec["atoms"]["count"], "verdict": rec["audit_verdict"]}
     total_item_atoms = 0
     for item_id, rec in item_records.items():
         total_item_atoms += rec["atoms"]["count"]
-        summary["items"][rec["name"]] = {
-            "id": item_id,
-            "atoms": rec["atoms"]["count"],
-            "effects": len(rec["atoms"]["effects"]),
-        }
+        summary["items"][rec["name"]] = {"id": item_id, "atoms": rec["atoms"]["count"], "effects": len(rec["atoms"]["effects"])}
 
     # Cross-check the summary against the authoritative Atomizer inventory.
     manifest = _manifest_items()
@@ -221,15 +182,9 @@ def build() -> dict[str, dict[str, dict[str, Any]]]:
         expected_objects = manifest["object_count"]
         expected_atoms = manifest.get("atom_count")
         if len(item_records) != expected_objects:
-            raise ItemAtomError(
-                f"item receipt count {len(item_records)} != Atomizer manifest "
-                f"object_count {expected_objects}"
-            )
+            raise ItemAtomError(f"item receipt count {len(item_records)} != Atomizer manifest " f"object_count {expected_objects}")
         if expected_atoms is not None and total_item_atoms != expected_atoms:
-            raise ItemAtomError(
-                f"item atom total {total_item_atoms} != Atomizer manifest "
-                f"atom_count {expected_atoms}"
-            )
+            raise ItemAtomError(f"item atom total {total_item_atoms} != Atomizer manifest " f"atom_count {expected_atoms}")
 
     # Publish only after every entity succeeded: build the tree in a temp dir
     # on the same filesystem, then swap it into place.
@@ -239,9 +194,7 @@ def build() -> dict[str, dict[str, dict[str, Any]]]:
         (tmp / "champions").mkdir()
         (tmp / "items").mkdir()
         for name, rec in champion_records.items():
-            (tmp / "champions" / f"{name.lower()}.json").write_text(
-                json.dumps(rec, indent=1)
-            )
+            (tmp / "champions" / f"{name.lower()}.json").write_text(json.dumps(rec, indent=1))
         for item_id, rec in item_records.items():
             (tmp / "items" / f"{item_id}.json").write_text(json.dumps(rec, indent=1))
 

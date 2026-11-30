@@ -26,9 +26,7 @@ CHAMPIONS = REPO_ROOT / "data" / "champions.json"
 BINS = REPO_ROOT / "data" / "bin" / "characters"
 
 #: What an attack rate would look like in either source, however spelled.
-RATE_WORDS = re.compile(
-    r"attack speed|attacks? per second|attack rate|attacks once every", re.I
-)
+RATE_WORDS = re.compile(r"attack speed|attacks? per second|attack rate|attacks once every", re.I)
 
 
 def _cached(champion: str) -> dict:
@@ -49,8 +47,7 @@ class TestHeimerdingerSTurretRateIsStillAbsent:
     def test_the_cached_ability_states_no_rate(self):
         prose = _ability_prose("Heimerdinger", "Q")
         assert not RATE_WORDS.search(prose), (
-            "Heimerdinger Q now states an attack rate; q_turret_attacks may "
-            "be derivable, so re-read coverage_status._BLOCKED_ON_DATA"
+            "Heimerdinger Q now states an attack rate; q_turret_attacks may " "be derivable, so re-read coverage_status._BLOCKED_ON_DATA"
         )
 
     def test_no_tracked_binary_holds_a_turret_record(self):
@@ -69,9 +66,7 @@ class TestKindredSWolfRateIsStillAbsent:
 
     def test_the_cache_states_only_the_scaling_and_not_the_base(self):
         prose = _ability_prose("Kindred", "W")
-        assert (
-            "25% of" in prose and "bonus attack speed" in prose
-        ), "Kindred W no longer states the scaling this block rests on"
+        assert "25% of" in prose and "bonus attack speed" in prose, "Kindred W no longer states the scaling this block rests on"
         assert not re.search(r"attacks (once )?every [\d.]+ seconds", prose, re.I)
         assert not re.search(r"base attack speed of [\d.]+", prose, re.I)
 
@@ -81,10 +76,7 @@ class TestKindredSWolfRateIsStillAbsent:
         assert not [name for name in names if "wolf" in name.lower()]
 
 
-@pytest.mark.parametrize(
-    ("option", "champion"),
-    [("q_turret_attacks", "Heimerdinger"), ("w_attacks", "Kindred")],
-)
+@pytest.mark.parametrize(("option", "champion"), [("q_turret_attacks", "Heimerdinger"), ("w_attacks", "Kindred")])
 def test_the_block_is_still_declared_where_the_page_reads_it(option, champion):
     """The assertion above and the published page cannot drift apart.
 
@@ -128,18 +120,14 @@ class TestTheChargeFieldCapsAreStillAbsent:
         ("Kalista", "W", "sentinel"),
     ]
 
-    FIELD_CAP = re.compile(
-        r"can be deployed at a time|may be active at a time|at a time|simultaneously",
-        re.I,
-    )
+    FIELD_CAP = re.compile(r"can be deployed at a time|may be active at a time|at a time|simultaneously", re.I)
 
     @pytest.mark.parametrize(("champion", "slot", "word"), SLOTS)
     def test_no_field_cap_sentence(self, champion, slot, word):
         prose = _ability_prose(champion, slot)
         assert prose, f"{champion} {slot} has no cached prose at all"
         assert not self.FIELD_CAP.search(prose), (
-            f"{champion} {slot} now states a field cap; its ChargeRule can "
-            f"bank more than one {word}, so re-read SR4"
+            f"{champion} {slot} now states a field cap; its ChargeRule can " f"bank more than one {word}, so re-read SR4"
         )
 
     def test_caitlyn_w_still_states_no_stock(self):
@@ -209,9 +197,7 @@ def test_no_charge_rule_waits_on_a_stock_the_binaries_already_carry():
         module = importlib.import_module(f"src.calculator.champions.{path.stem}")
         for slot, rule in getattr(module, "CHARGE_RULES", {}).items():
             why = " ".join(rule.why.split())
-            if re.search(
-                r"no cached field states|until the count is sourced", why, re.I
-            ):
+            if re.search(r"no cached field states|until the count is sourced", why, re.I):
                 waiting.append((path.stem, slot, why))
 
     assert len(waiting) == 1, [name for name, _, _ in waiting]

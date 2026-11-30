@@ -136,12 +136,12 @@
       "fights/0:Aatrox": "4144.5"
     },
     "immolate_active_bruiser_roster": {
-      "combat/0:main/incoming": "2424.1",
+      "combat/0:main/incoming": "2344.1",
       "combat/0:main/outgoing": "5362.8",
       "combat/1:ally:Lulu/incoming": "2129.0",
       "combat/1:ally:Lulu/outgoing": "926.0",
       "combat/2:enemy:Aatrox/incoming": "6288.8",
-      "combat/2:enemy:Aatrox/outgoing": "4740.0",
+      "combat/2:enemy:Aatrox/outgoing": "4659.9",
       "fights/0:Aatrox": "5702.8"
     },
     "lethality_window_assassin_roster": {
@@ -155,10 +155,10 @@
     },
     "liandry_reprice_mage_roster": {
       "combat/0:main/incoming": "736.3",
-      "combat/0:main/outgoing": "2189.8",
+      "combat/0:main/outgoing": "2255.8",
       "combat/1:ally:Pantheon/incoming": "678.9",
       "combat/1:ally:Pantheon/outgoing": "926.0",
-      "combat/2:enemy:Malphite/incoming": "3115.9",
+      "combat/2:enemy:Malphite/incoming": "3181.9",
       "combat/2:enemy:Malphite/outgoing": "1415.2",
       "fights/0:Malphite": "2282.7"
     },
@@ -308,11 +308,11 @@
       "numeric_leaves": 0,
       "sections": "coupled_scenarios"
     },
-    "git_head": "a6aaecbd3e80c1ab34b835b3797e072a81b54725",
+    "git_head": "da66fd3638fbda44ef24780d8bcdc0eb91c3f39b",
     "items_fetched_at": 1787268672.008812,
     "producer_count": 6,
     "scenario_count": 32,
     "snapshot_kind": "coupled",
-    "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
+    "src_tree_sha": "250f55f0d1d4f8f0384733011840dc9994359f01"
   }
 }

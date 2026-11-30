@@ -38,10 +38,7 @@ def invite_env(monkeypatch):
     """Auth gate on with a configured invite-code list."""
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "1")
     monkeypatch.setenv("SCRYGLASS_AUTH_SECRET", "p0c-legal-secret")
-    monkeypatch.setenv(
-        "SCRYGLASS_AUTH_USERS",
-        json.dumps({"BetaResearcher": _test_password_hash()}),
-    )
+    monkeypatch.setenv("SCRYGLASS_AUTH_USERS", json.dumps({"BetaResearcher": _test_password_hash()}))
     monkeypatch.setenv("SCRYGLASS_INVITE_CODES", "BETA-2026, PRESS-CLUB")
     return app_module
 
@@ -119,12 +116,7 @@ def test_main_page_footer_links_all_three_legal_pages(invite_env):
     client = invite_env.app.test_client()
     login = client.post(
         "/auth/login",
-        data={
-            "username": "BetaResearcher",
-            "password": "secret",
-            "invite_code": "BETA-2026",
-            "next": "/",
-        },
+        data={"username": "BetaResearcher", "password": "secret", "invite_code": "BETA-2026", "next": "/"},
         follow_redirects=False,
     )
     assert login.status_code == 302

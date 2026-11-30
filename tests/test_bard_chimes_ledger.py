@@ -73,10 +73,7 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.bard import (
     _CHIMES_PER_TIER,
     _DEFAULT_CHIMES,
@@ -252,24 +249,8 @@ class TestSourceAndTypedValues:
         assert _CHIMES_PER_TIER == 5
         assert pytest.approx(0.40) == _MEEP_AP_RATIO
         assert _DEFAULT_CHIMES == 35  # the brief's "3.5 default" is 35
-        assert _MEEP_STOCK_TIERS == (
-            (100, 9),
-            (95, 8),
-            (90, 7),
-            (80, 6),
-            (65, 5),
-            (50, 4),
-            (30, 3),
-            (10, 2),
-            (0, 1),
-        )
-        assert _MEEP_RECHARGE_TIERS == (
-            (70, 4.0),
-            (55, 5.0),
-            (40, 6.0),
-            (20, 7.0),
-            (0, 8.0),
-        )
+        assert _MEEP_STOCK_TIERS == ((100, 9), (95, 8), (90, 7), (80, 6), (65, 5), (50, 4), (30, 3), (10, 2), (0, 1))
+        assert _MEEP_RECHARGE_TIERS == ((70, 4.0), (55, 5.0), (40, 6.0), (20, 7.0), (0, 8.0))
 
     def test_meep_formula_discoverable_through_parse(self):
         # The typed parse path prices the formula: 30 + 6 per 5 chimes +
@@ -286,12 +267,7 @@ class TestSourceAndTypedValues:
         # a fight window max_procs is the stock; with a 10s window it is
         # stock + floor(10 / recharge).  Seeds 0/35/100/200 -> stock
         # 1/3/9/9, recharge 8/7/4/4, max_procs 2/4/11/11.
-        for seed, stock, recharge, windowed in (
-            (0, 1, 8.0, 2),
-            (35, 3, 7.0, 4),
-            (100, 9, 4.0, 11),
-            (200, 9, 4.0, 11),
-        ):
+        for seed, stock, recharge, windowed in ((0, 1, 8.0, 2), (35, 3, 7.0, 4), (100, 9, 4.0, 11), (200, 9, 4.0, 11)):
             _, abilities = _parse({"chimes": seed})
             assert _meep(abilities)["max_procs"] == stock
             _, abilities = _parse({"chimes": seed, "fight_duration_seconds": 10.0})
@@ -322,41 +298,30 @@ class TestSourceAndTypedValues:
         response = _api({"chimes": 35})
         assert response.status_code == 200
         body = response.get_json()
-        assert body["breakdown"]["on_hit_ability_passive"]["name"] == (
-            "Traveler's Call (Meep)"
-        )
+        assert body["breakdown"]["on_hit_ability_passive"]["name"] == ("Traveler's Call (Meep)")
         assert body["breakdown"]["on_hit_ability_passive"]["count"] == 4
 
     def test_wiki_prose_pins_the_numbers_and_boundaries(self):
         # The numbers are wiki prose in the cached data (P[0] has no
         # leveling rows — known-degraded parse) plus the module SOURCES
         # pin the wiki revision.
-        p_prose = " ".join(
-            effect.get("description", "")
-            for effect in _BARD_DATA["abilities"]["P"][0].get("effects", [])
-        )
+        p_prose = " ".join(effect.get("description", "") for effect in _BARD_DATA["abilities"]["P"][0].get("effects", []))
         assert "30 (+ 6 per 5 Chimes collected) (+ 40% AP)" in p_prose
         assert "1 : 9 (based on number of Chimes)" in p_prose
         # The recharge table (8..4s) lives in P's cooldown row units —
         # "50 • 8 : 4 (based on number of Chimes)" — beside the prose.
         p_cooldown_units = " ".join(
             str(unit)
-            for modifier in _BARD_DATA["abilities"]["P"][0]
-            .get("cooldown", {})
-            .get("modifiers", [])
+            for modifier in _BARD_DATA["abilities"]["P"][0].get("cooldown", {}).get("modifiers", [])
             for unit in modifier.get("units", [])
         )
         assert "8 : 4 (based on number of Chimes)" in p_cooldown_units
         assert "At 5 Chimes, Meeps slow damaged enemies" in p_prose
-        assert "At 15 Chimes, Meeps deal the damage to enemies within 150 units" in (
-            p_prose
-        )
+        assert "At 15 Chimes, Meeps deal the damage to enemies within 150 units" in (p_prose)
         meta = get_champion_options_meta("Bard")
         for note in (
-            "Meep autos are min(autos, stock + fight_duration / recharge), "
-            "the rest plain; one rotation uses stock only.",
-            "Meep slow and the 15+ chime AoE/cone splash are not modeled: "
-            "single target, and the splash misses the primary.",
+            "Meep autos are min(autos, stock + fight_duration / recharge), " "the rest plain; one rotation uses stock only.",
+            "Meep slow and the 15+ chime AoE/cone splash are not modeled: " "single target, and the splash misses the primary.",
         ):
             assert note in meta["assumptions"], note
         sources = {row["label"]: row for row in meta["sources"]}
@@ -384,12 +349,8 @@ class TestSeededOptionCompatibility:
             assert _meep(abilities)["max_procs"] == stock
             _, abilities = _parse({"chimes": seed, "fight_duration_seconds": 10.0})
             assert _meep(abilities)["max_procs"] == windowed
-            assert stock == next(
-                v for threshold, v in _MEEP_STOCK_TIERS if seed >= threshold
-            )
-            assert recharge == next(
-                v for threshold, v in _MEEP_RECHARGE_TIERS if seed >= threshold
-            )
+            assert stock == next(v for threshold, v in _MEEP_STOCK_TIERS if seed >= threshold)
+            assert recharge == next(v for threshold, v in _MEEP_RECHARGE_TIERS if seed >= threshold)
 
     def test_parse_clamp_lower_zero_no_upper_pinned_actual(self):
         # Pinned actual (divergence from Senna's module-level clamp): the
@@ -426,10 +387,7 @@ class TestSeededOptionCompatibility:
         for bad in (201, -1):
             response = _api({"chimes": bad})
             assert response.status_code == 400
-            assert (
-                response.get_json()["error"]
-                == "champion_options.chimes must be between 0 and 200"
-            )
+            assert response.get_json()["error"] == "champion_options.chimes must be between 0 and 200"
         response = _api({"chimes": 200})
         assert response.status_code == 200
         response = _api({"chimes": 0})
@@ -441,14 +399,10 @@ class TestSeededOptionCompatibility:
         # (no invented chimes).
         response = _api({"chimes": "abc"})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"] == "champion_options.chimes must be a number"
-        )
+        assert response.get_json()["error"] == "champion_options.chimes must be a number"
         response = _api({"chimes": 2.5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"] == "champion_options.chimes must be an integer"
-        )
+        assert response.get_json()["error"] == "champion_options.chimes must be an integer"
         stats = parse_stats(_LEVEL)
         with pytest.raises(ValueError):
             parse_champion_abilities(
@@ -500,25 +454,12 @@ class TestAcceptedLiveGains:
         assert all(r["owner"] == "main" for r in accepted)
         assert all(r["kind"] in ("chimes", "meeps") for r in accepted)
         # Event identity: each row names its source event.
-        assert all(
-            r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in accepted
-        )
-        # Ledger books balance: each row moves current by its signed
-        # amount, and closing equals opening plus the accepted deltas.
-        ordered = sorted(
-            account["receipts"], key=lambda r: (float(r["time"]), int(r["sequence"]))
-        )
-        current = float(account["opening_current"])
+        assert all(r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in accepted)
+        # Per League Wiki, spending a Meep does not decrement permanent Chimes.
+        ordered = sorted(account["receipts"], key=lambda r: (float(r["time"]), int(r["sequence"])))
         for row in ordered:
-            signed = float(row["amount"]) * (
-                -1.0 if row["operation"] in ("consume", "spend") else 1.0
-            )
-            assert float(row["current_after"]) == pytest.approx(
-                float(row["current_before"]) + signed
-            )
-            if row["accepted"]:
-                current = float(row["current_after"])
-        assert float(account["closing_current"]) == pytest.approx(current)
+            assert float(row["current_after"]) == pytest.approx(float(row["current_before"]))
+        assert float(account["closing_current"]) == pytest.approx(float(account["opening_current"]))
 
     def test_non_meep_events_gain_nothing(self):
         # A fight with no autos (no meep-consumption events) yields no
@@ -538,9 +479,7 @@ class TestAcceptedLiveGains:
         assert account is not None
         accepted = [r for r in account["receipts"] if r["accepted"]]
         assert all(r["owner"] == "main" for r in accepted)
-        assert all(
-            r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in accepted
-        )
+        assert all(r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in accepted)
 
 
 # ---------------------------------------------------------------------------
@@ -554,18 +493,11 @@ class TestPermanentCounter:
         # per-hit equals the seeded parse per-hit (mitigated by the
         # fight's 40 MR) and the meep count equals the seeded max_procs
         # (autos permitting) — never re-priced mid-fight by any ledger.
-        for seed, _per_hit, windowed in (
-            (0, 30.0, 2),
-            (35, 72.0, 4),
-            (100, 150.0, 8),
-            (200, 270.0, 8),
-        ):
+        for seed, _per_hit, windowed in ((0, 30.0, 2), (35, 72.0, 4), (100, 150.0, 8), (200, 270.0, 8)):
             _, abilities = _parse({"chimes": seed, "fight_duration_seconds": 10.0})
             result = _fight({"chimes": seed, "fight_duration_seconds": 10.0})
             row = result["breakdown"]["on_hit_ability_passive"]
-            assert row["damage_per_hit"] == pytest.approx(
-                _meep(abilities)["damage_per_hit"] * 100 / 140
-            )
+            assert row["damage_per_hit"] == pytest.approx(_meep(abilities)["damage_per_hit"] * 100 / 140)
             assert row["count"] == windowed
 
     def test_one_rotation_uses_stock_only(self):
@@ -643,11 +575,7 @@ class TestLedgerReceipts:
         assert by_slot["R"] == pytest.approx(100.0)
         assert sum(1 for s in spends if s["detail"]["slot"] == "Q") == 2
         assert sum(1 for s in spends if s["detail"]["slot"] == "W") == 2
-        assert all(
-            r["amount"] == pytest.approx(60.0)
-            for r in spends
-            if r["detail"]["slot"] == "Q"
-        )
+        assert all(r["amount"] == pytest.approx(60.0) for r in spends if r["detail"]["slot"] == "Q")
         assert result["resource_spent"] == pytest.approx(300.0)
         assert result["resource_remaining"] == pytest.approx(0.0)
 
@@ -738,11 +666,7 @@ class TestMalformedEventsFailClosed:
         assert account is not None
         denials = [r for r in account["receipts"] if not r["accepted"]]
         assert any("chime" in r["reason"].lower() for r in denials)
-        assert not [
-            r
-            for r in account["receipts"]
-            if r["accepted"] and "chime" in str(r["source"]).lower()
-        ]
+        assert not [r for r in account["receipts"] if r["accepted"] and "chime" in str(r["source"]).lower()]
 
     def test_meep_slow_and_splash_events_fail_closed(self):
         # The meep slow (5+ chimes) and the 15+ chime splash/cone are
@@ -753,10 +677,7 @@ class TestMalformedEventsFailClosed:
         account = _bard_account(result)
         assert account is not None
         denials = [r for r in account["receipts"] if not r["accepted"]]
-        assert any(
-            "slow" in r["reason"].lower() or "splash" in r["reason"].lower()
-            for r in denials
-        )
+        assert any("slow" in r["reason"].lower() or "splash" in r["reason"].lower() for r in denials)
 
     def test_event_without_identity_fails_closed(self):
         # A chime/meep event without event identity: named fail-closed
@@ -767,9 +688,7 @@ class TestMalformedEventsFailClosed:
         denials = [r for r in account["receipts"] if not r["accepted"]]
         assert any("identity" in r["reason"].lower() for r in denials)
         accepted = [r for r in account["receipts"] if r["accepted"]]
-        assert all(
-            r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in accepted
-        )
+        assert all(r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in accepted)
 
 
 # ---------------------------------------------------------------------------
@@ -787,9 +706,7 @@ class TestScoreReceiptParity:
         # and the mana ledger are identical.
         for seed in (0, 35, 100, 200):
             full = _fight({"chimes": seed, "fight_duration_seconds": 10.0})
-            scored = _fight(
-                {"chimes": seed, "fight_duration_seconds": 10.0}, score_only=True
-            )
+            scored = _fight({"chimes": seed, "fight_duration_seconds": 10.0}, score_only=True)
             assert full["breakdown"] == scored["breakdown"]
             assert full["total_damage"] == scored["total_damage"]
             assert full["resource_spent"] == scored["resource_spent"]
@@ -797,12 +714,8 @@ class TestScoreReceiptParity:
             assert full["resource_ledger"] == scored["resource_ledger"]
             assert len(full["cast_timeline"]) == len(scored["cast_timeline"])
             shared = ("time", "slot", "name", "ordinal", "resource_cost")
-            for full_row, scored_row in zip(
-                full["cast_timeline"], scored["cast_timeline"], strict=False
-            ):
-                assert {k: full_row[k] for k in shared} == {
-                    k: scored_row[k] for k in shared
-                }
+            for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_bard_ledger_score_parity(self):
         full = _fight({"chimes": 35, "fight_duration_seconds": 10.0})
@@ -819,14 +732,7 @@ class TestScoreReceiptParity:
 class TestUnchangedBoundaries:
     def test_meep_damage_formula_unchanged(self):
         # Wiki reference values at 0 AP: 30 + 6 per 5 chimes.
-        for chimes, expected in (
-            (5, 36.0),
-            (15, 48.0),
-            (25, 60.0),
-            (35, 72.0),
-            (50, 90.0),
-            (100, 150.0),
-        ):
+        for chimes, expected in ((5, 36.0), (15, 48.0), (25, 60.0), (35, 72.0), (50, 90.0), (100, 150.0)):
             _, abilities = _parse({"chimes": chimes})
             assert _meep(abilities)["damage_per_hit"] == pytest.approx(expected)
         _, abilities = _parse({"chimes": 35}, ap=100.0)
@@ -898,9 +804,7 @@ class TestUnchangedBoundaries:
         # cached leveling rows (80..240 flat + 80% AP), cooldown 7,
         # 60 mana.
         stats, abilities = _parse({"chimes": 35})
-        assert abilities["Q"]["total_raw"] == pytest.approx(
-            _resolve("Q", "Magic Damage", 4, stats)
-        )
+        assert abilities["Q"]["total_raw"] == pytest.approx(_resolve("Q", "Magic Damage", 4, stats))
         assert abilities["Q"]["total_raw"] == pytest.approx(240.0)
         assert abilities["Q"]["cooldown"] == pytest.approx(7.0)
         assert abilities["Q"]["resource_cost"] == pytest.approx(60.0)
@@ -908,9 +812,7 @@ class TestUnchangedBoundaries:
         assert abilities["Q"]["damage_type"] == "magic"
         _, abilities = _parse({"chimes": 35}, ap=100.0)
         assert abilities["Q"]["total_raw"] == pytest.approx(
-            _resolve(
-                "Q", "Magic Damage", 4, dict(parse_stats(_LEVEL), ability_power=100.0)
-            )
+            _resolve("Q", "Magic Damage", 4, dict(parse_stats(_LEVEL), ability_power=100.0))
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(320.0)
 
@@ -930,14 +832,7 @@ class TestUnchangedBoundaries:
         # and R now surface as zero-damage rows in the breakdown beside
         # the P3-3Y informational chimes row; E does not cast here and so
         # has no breakdown row of its own.
-        assert set(result["breakdown"]) == {
-            "Q",
-            "W",
-            "R",
-            "auto_attacks",
-            "on_hit_ability_passive",
-            "chimes",
-        }
+        assert set(result["breakdown"]) == {"Q", "W", "R", "auto_attacks", "on_hit_ability_passive", "chimes"}
         assert result["breakdown"]["W"]["total_damage"] == 0.0
         assert result["breakdown"]["R"]["total_damage"] == 0.0
         meta = get_champion_options_meta("Bard")

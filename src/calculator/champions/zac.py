@@ -1,18 +1,3 @@
-"""Zac: full-entry-reviewed packet module.
-
-Q, W, E and R price their cached damage rows; R (Let's Bounce!) is a
-self-movement rework, not a summon, so no summon slot exists.
-P (Cell Division) emits a named state row with no damage part.  The packet
-generator reads a ``targetMaxHp`` ratio there, but the cached prose pays it off
-ZAC, healing him for a per-level share of HIS maximum health under the same
-"Max Health Damage" attribute name ``derive_self_healing`` reads below.  A
-self-heal has no place in the damage vocabulary, so the slot publishes none.
-P is therefore modeled through the two channels ``COVERAGE_CHANNELS`` names, the
-revive and the chunk heal, rather than through a packet row of its own.  Neither
-the Goo chunks nor the resurrection changes outgoing damage, so no stack slot is
-added for them.
-"""
-
 from dataclasses import replace
 from typing import Any
 
@@ -32,62 +17,26 @@ from .slotlib import simple_damage
 
 PACKET_SHA256 = "29e792e87270f7bf57970661c6adc97beedb7fa72b05efebcbc3ac4e893107f3"
 
-
-# E8d: sourced Cell Division revive values.  Cached passive prose (data/
-# champions.json, Zac P Cell Division): "enters resurrection for 8 / 7 / 6 /
-# 5 / 4 (based on level) seconds, instantly restoring 50% of his maximum
-# health ... After the duration, Zac is revived with 10 : 50% maximum
-# health."  The binary ZacPassiveChunkDrop.ReviveCooldown corroborates the
-# 300-second cooldown; the wiki's level brackets (levels 1 / 6 / 10 / 13 / 17) map
-# to the 8 / 7 / 6 / 5 / 4 second resurrection windows, and the revive
-# restores between 10% and 50% maximum health based on how many of the four
-# bloblets survive.  The deterministic fight model assumes all four
-# bloblets survive (no bloblet damage is modeled), so the sourced revive is
-# 50% maximum health.  The engine's revive state transition consumes
-# ``StartingDefenses.revive_*`` fields; the shared defense resolver wires
-# these per champion.
 _ZAC_P_SPELL = spell_object("Zac", "ZacPassiveChunkDrop")
 REVIVE_COOLDOWN_SECONDS = data_value(_ZAC_P_SPELL, "ReviveCooldown")
 _REVIVE_MAX_HEALTH_RATIO = 0.50
-# (level, delay) brackets: 8 / 7 / 6 / 5 / 4 seconds at levels 1 / 6 / 10 / 13 / 17.
 _REVIVE_DELAY_BRACKETS = ((17, 4.0), (13, 5.0), (10, 6.0), (6, 7.0), (1, 8.0))
 
 
 def starting_revive_defense(level: int, stats: dict[str, float]) -> dict[str, float]:
-    """Return Zac's sourced Cell Division revive fields for StartingDefenses."""
     delay = next(d for threshold, d in _REVIVE_DELAY_BRACKETS if level >= threshold)
     return {
-        "revive_health_amount": float(champion_stat(stats, "health"))
-        * _REVIVE_MAX_HEALTH_RATIO,
+        "revive_health_amount": float(champion_stat(stats, "health")) * _REVIVE_MAX_HEALTH_RATIO,
         "revive_delay": delay,
         "revive_cooldown": REVIVE_COOLDOWN_SECONDS,
     }
 
 
-# P1-3: Q (Stretching Strikes) prices BOTH arm strikes.  The wiki's
-# "Total Magic Damage" row is exactly 2 x the per-hit "Magic Damage" row
-# (120-360 + 60% AP + 6% of bonus health == 2 x 60-180 + 30% AP + 3% of
-# bonus health at every rank): the cast's left-arm strike plus the
-# empowered second Stretching Strike that replaces Zac's next basic
-# attack while the tether persists.  The second strike has a sourced
-# 0.25-second cast time.
 @ranked_slot
-def _stretching_strikes(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: both Stretching Strikes — 2 x the sourced per-hit Magic Damage."""
+def _stretching_strikes(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_hit = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        per_hit * 2,
-        "magic",
-    )
-    entry["parts"] = (
-        DamagePart("magic", amount=per_hit, time_offset=0.0),
-        DamagePart("magic", amount=per_hit, time_offset=0.25),
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_hit * 2, "magic")
+    entry["parts"] = (DamagePart("magic", amount=per_hit, time_offset=0.0), DamagePart("magic", amount=per_hit, time_offset=0.25))
     entry["detail"] = (
         f"both arm strikes: 2 x {per_hit:g} (per-hit 'Magic Damage' x 2 "
         "== the wiki's 'Total Magic Damage' row); the second strike is "
@@ -97,44 +46,20 @@ def _stretching_strikes(
 
 
 def _lets_bounce(packet_r: SlotParser) -> SlotParser:
-    """R: the opening bounce displaces; the later bounces only slow.
-
-    "Each bounce deals magic damage to enemies hit, knocks them back over 1
-    second, and slows them by 20% ... ones beyond the first deal 50% damage
-    to them and do not apply the knock back" — one cast, two answers, so
-    they are authored per part instead of in ``MODULE_CC``.  The parts are
-    already the same split: the full-damage opening bounce, then the three
-    reduced ones.
-    """
-
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = packet_r(ctx)
         if entry is None:
             return None
         entry["parts"] = tuple(
-            replace(part, cc_kind="knockback" if index == 0 else "slow")
-            for index, part in enumerate(entry.get("parts") or ())
+            replace(part, cc_kind="knockback" if index == 0 else "slow") for index, part in enumerate(entry.get("parts") or ())
         )
         return entry
 
     return parse
 
 
-# Stretching Strikes catches the first enemy hit, "dealing magic damage,
-# slowing them by 40% for 0.5 seconds" (its root and knock-up need a
-# *second*, different target, which a duel does not have); Unstable Matter
-# only "explodes to deal magic damage to nearby enemies"; Elastic
-# Slingshot lands "deal[ing] magic damage to nearby enemies and knock[ing]
-# them up and stun[ning] them for 0.5 seconds".  R is not here: its opening
-# bounce and its later ones apply different control, so the kinds are
-# authored per part in ``_lets_bounce``.  P is the Goo/revive state row.
 MODULE_CC = {"Q": "slow", "W": "none", "E": "knockup", "R": CC_PER_PART, "P": "none"}
 
-
-# The packet's ``targetMaxHp`` ratio is a generation mislabel — the cached
-# prose pays it off ZAC's maximum health — so publishing it as a damage part
-# put a heal in the damage vocabulary.  Both halves of the slot are priced by
-# the channels ``COVERAGE_CHANNELS`` names.
 _cell_division = no_damage_slot(
     "Cell Division deals no enemy damage: the cached 'Max Health "
     "Damage' ratio is Zac's own Goo chunk heal (4% : 8.47% of HIS "
@@ -144,7 +69,6 @@ _cell_division = no_damage_slot(
     name="Cell Division",
 )
 
-
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Zac",
     PACKET_SHA256,
@@ -152,16 +76,9 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
         "Let's Bounce! prices the initial bounce plus 3 reduced bounces.",
         "That is per-hit + 3 x reduced per-hit == Total Magic Damage.",
     ),
-    # E's landing and W's explosion are one hit each at the cast.  W states
-    # its certification through a slot parser because it is a
-    # ``wiki_attribute`` slot, which ``single_hit_slots`` does not reach.
     single_hit_slots=frozenset({"E"}),
     slot_parsers={
-        "W": simple_damage(
-            attr="Magic Damage",
-            source=("W", 0),
-            event_order_certified="single_hit",
-        ),
+        "W": simple_damage(attr="Magic Damage", source=("W", 0), event_order_certified="single_hit"),
         "R": first_plus_repeats_parser(
             first_attr="Magic Damage Per Hit",
             repeat_attr="Reduced Damage Per Hit",
@@ -171,56 +88,16 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
             dot_duration=3.0,
         ),
         "Q": _stretching_strikes,
-        # P's packet ratio is a mislabeled SELF heal, so the slot emits no
-        # enemy-damage row at all rather than one whose only honest value
-        # is zero.  The heal itself is the healing rule's, and the revive
-        # the starting-defense channel's.
         "P": _cell_division,
     },
-    slot_wrappers={
-        "R": _lets_bounce,
-    },
+    slot_wrappers={"R": _lets_bounce},
     cc_kinds=MODULE_CC,
 )
 
-# All five slots are emitted, so the derived map already calls them
-# modeled.  P's own packet row is the one that prices nothing (its cached
-# chunk percentage is read as target-max-health damage and resolves to
-# zero); what the engine prices for the slot is the revive — 1269.0, half
-# of Zac's level-18 itemless maximum health — plus the Goo chunk heal the
-# healing rule authors, so P names both channels.
 COVERAGE_CHANNELS = {"P": ("starting_revive_defense", "self_healing_rule")}
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "Q (Stretching Strikes) prices both arm strikes: 2 x the sourced per-hit Magic "
-    "Damage row.",
-    "That equals data/champions.json Q's Total Magic Damage row, 120 to 360 + 60% AP "
-    "+ 6% bonus health at rank 5.",
-    "The second strike replaces Zac's next basic attack while the tether persists, a "
-    "0.25s cast.",
-    "P (Cell Division) is the sourced revive state: 50% maximum health after the "
-    "resurrection window.",
-    "That window is 8/7/6/5/4s at levels 1/6/10/13/17, on a 300s cooldown (cached "
-    "passive prose).",
-    "P assumes all four bloblets survive.",
-    "P emits a state row with NO damage part.",
-    "The generator's 'targetMaxHp' ratio is a mislabeled self-heal-on-chunk term.",
-    "The cache reads 'heal for 4% : 8.47% of HIS maximum health', not the target's.",
-    "So it is not published in the damage vocabulary at all.",
-    "The revive and the chunk heal are what the engine prices, through the named "
-    "COVERAGE_CHANNELS.",
-]
 
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Zac self-healing events from its authored packet.
-
-    The chunk pays a percentage of Zac's own MAXIMUM health, which the
-    build already knows, so the amount is resolved here rather than
-    deferred to the walk as an ``amount_formula``: a formula is for a live
-    reading (current health, a missing-health ratio) and this rule has
-    none, while the one-pair receipt cannot evaluate one.
-    """
     healing = []
     p = _healing.ability_json(ctx.champion_data, "P")
     level = int(champion_stat(ctx.champion_stats, "level"))
@@ -235,9 +112,7 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             "kind": "champion_passive",
             **_healing.trigger_fields(event),
         }
-        for event in _healing.attributed_events(
-            ctx.damage_events, lambda source, _event: source in {"Q", "W", "E", "R"}
-        )
+        for event in _healing.attributed_events(ctx.damage_events, lambda source, _event: source in {"Q", "W", "E", "R"})
     )
     return healing
 

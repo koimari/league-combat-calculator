@@ -8,11 +8,7 @@ import copy
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_module_contract,
-    parse_champion_abilities,
-    zilean,
-)
+from src.calculator.champions import get_champion_module_contract, parse_champion_abilities, zilean
 from src.calculator.champions.slot_cc import CC_PER_PART
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.stats import calculate_total_stats
@@ -30,24 +26,10 @@ class TestReviewedCrowdControl:
         # Q's kind depends on the second-bomb state, so it is authored PER
         # PART by ``_time_bomb`` rather than declared per slot.  E prices no
         # damage, so its slow rides the entry as a sourced ControlEvent.
-        assert zilean.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "E": "slow",
-            "P": "none",
-            "W": "none",
-            "R": "none",
-        }
-        lone = parse_champion_abilities(
-            data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        assert zilean.MODULE_CC == {"Q": CC_PER_PART, "E": "slow", "P": "none", "W": "none", "R": "none"}
+        lone = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         assert [part.cc_kind for part in lone["Q"]["parts"]] == ["none"]
-        detonated = parse_champion_abilities(
-            data,
-            18,
-            100.0,
-            {"Q": 5, "W": 5, "E": 5, "R": 3},
-            champion_options={"q_second_bomb": True},
-        )
+        detonated = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"q_second_bomb": True})
         assert [part.cc_kind for part in detonated["Q"]["parts"]] == ["stun"]
         q_text = cc_review.slot_text(data, "Q")
         assert "the bomb explodes to deal magic damage to nearby enemies" in q_text
@@ -60,9 +42,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Zilean")
         assert zilean._Q_FUSE_SECONDS == 3.0
         assert "after 3 seconds" in cc_review.slot_text(data, "Q")
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (part,) = parsed["Q"]["parts"]
         assert part.time_offset == 3.0
 
@@ -81,9 +61,7 @@ class TestReviewedCrowdControl:
         assert zilean.MODULE_CC["W"] == "none"
         for slot in ("W", "E"):
             assert coverage[slot] == "no_damage", slot
-        assert "if the target is an enemy, they are slowed" in (
-            cc_review.slot_text(data, "E")
-        )
+        assert "if the target is an enemy, they are slowed" in (cc_review.slot_text(data, "E"))
 
     def test_r_is_modeled_as_the_1100_chronoshift_revive(self):
         """R prices no damage row, so its coverage rests on the revive.

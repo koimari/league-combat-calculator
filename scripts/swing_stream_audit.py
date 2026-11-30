@@ -26,10 +26,7 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.calculator.champions import (
-    parse_champion_abilities,
-    registered_champion_names,
-)
+from src.calculator.champions import parse_champion_abilities, registered_champion_names
 from src.calculator.champions.stat_grants import ATTACK_SPEED_ROW
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.cast_slots import _base_slot
@@ -49,14 +46,10 @@ TIMED_FIGHT = {"fight_duration_seconds": 10.0, "auto_attack_uptime": 1.0}
 #: cast (Nasus Q, Udyr's stances); neither is a stream, so a sentence
 #: saying either is not a rider.
 PER_ATTACK_TEXT = re.compile(
-    r"basic attacks (?:are empowered to )?(?:deal|also deal)"
-    r"|damage on-hit(?! effects)"
-    r"|(?:each|every) basic attack[^.]{0,80}damage",
+    r"basic attacks (?:are empowered to )?(?:deal|also deal)" r"|damage on-hit(?! effects)" r"|(?:each|every) basic attack[^.]{0,80}damage",
     re.IGNORECASE,
 )
-NEXT_ATTACK_TEXT = re.compile(
-    r"next (?:\d+ |two |three )?(?:basic |empowered )?attacks?", re.IGNORECASE
-)
+NEXT_ATTACK_TEXT = re.compile(r"next (?:\d+ |two |three )?(?:basic |empowered )?attacks?", re.IGNORECASE)
 
 #: Entry keys the fight engine prices per swing.
 SWING_KEYS = frozenset(
@@ -84,70 +77,45 @@ FRONTIER: dict[tuple[str, str], str] = {
         "Ranger's Focus is active (the default); the P row carries it only when Q is off."
     ),
     ("Ekko", "W"): (
-        "Parallel Convergence's passive on-hit needs the target below 30% health, the "
-        "w_passive_ready option (default off)."
+        "Parallel Convergence's passive on-hit needs the target below 30% health, the " "w_passive_ready option (default off)."
     ),
-    ("Elise", "P"): (
-        "Spider Queen's on-hit is spider form, the spider_form option (default off: "
-        "human form)."
-    ),
+    ("Elise", "P"): ("Spider Queen's on-hit is spider form, the spider_form option (default off: " "human form)."),
     ("Elise", "W"): (
         "The W row is the human Volatile Spiderling; Skittering Frenzy's spider-form "
         "attack speed is not priced in either form (the spider stream is out of scope)."
     ),
     ("K'Sante", "R"): (
-        "All Out's attack speed rides the all_out option (default off): the state also "
-        "cuts his resistances, so it is the user's call."
+        "All Out's attack speed rides the all_out option (default off): the state also " "cuts his resistances, so it is the user's call."
     ),
-    (
-        "Sion",
-        "P",
-    ): "Glory in Death's on-hit is the post-death state, never a live fight.",
+    ("Sion", "P"): "Glory in Death's on-hit is the post-death state, never a live fight.",
     ("Twitch", "Q"): (
-        "Element of Surprise needs an Ambush to break, the q_ambush_break option "
-        "(default off); with it on the Q row places the window."
+        "Element of Surprise needs an Ambush to break, the q_ambush_break option " "(default off); with it on the Q row places the window."
     ),
     ("Vi", "W"): (
         "Denting Blows' third-hit attack speed rides the stack cadence the module "
         "documents as a gap; the shred is priced, the steroid is not."
     ),
-    ("Yuumi", "Q"): (
-        "Prowling Projectile's on-hit is her Best Friend's (an ally grant), not "
-        "Yuumi's own swing."
-    ),
+    ("Yuumi", "Q"): ("Prowling Projectile's on-hit is her Best Friend's (an ally grant), not " "Yuumi's own swing."),
 }
 
 
 def _slot_text(ability: Mapping[str, Any]) -> str:
-    return " ".join(
-        str(effect.get("description", "")) for effect in ability.get("effects", ())
-    )
+    return " ".join(str(effect.get("description", "")) for effect in ability.get("effects", ()))
 
 
 def _has_attack_speed_row(ability: Mapping[str, Any]) -> bool:
-    return any(
-        row.get("attribute") == ATTACK_SPEED_ROW
-        for effect in ability.get("effects", ())
-        for row in effect.get("leveling", ())
-    )
+    return any(row.get("attribute") == ATTACK_SPEED_ROW for effect in ability.get("effects", ()) for row in effect.get("leveling", ()))
 
 
 def _per_attack_rider(text: str) -> bool:
     """Whether a sentence of the slot's text puts damage on every basic attack."""
-    return any(
-        PER_ATTACK_TEXT.search(sentence) and not NEXT_ATTACK_TEXT.search(sentence)
-        for sentence in re.split(r"(?<=[.!])\s+", text)
-    )
+    return any(PER_ATTACK_TEXT.search(sentence) and not NEXT_ATTACK_TEXT.search(sentence) for sentence in re.split(r"(?<=[.!])\s+", text))
 
 
 def _entries_for(results: Mapping[str, Mapping[str, Any]], slot: str) -> list:
     """Every published row the slot owns: its own key and its ``<slot>_*`` rows."""
     own = "passive" if slot == "P" else slot
-    return [
-        entry
-        for key, entry in results.items()
-        if key == own or _base_slot(key) in (own, slot)
-    ]
+    return [entry for key, entry in results.items() if key == own or _base_slot(key) in (own, slot)]
 
 
 def _rides_the_swings(entries: list, *, attack_speed: bool) -> bool:
@@ -166,12 +134,7 @@ def scan(names: list[str] | None = None) -> dict[tuple[str, str], str]:
         data = get_champion(name)
         stats = calculate_total_stats(data, LEVEL, [])
         results = parse_champion_abilities(
-            data,
-            LEVEL,
-            stats.get("ability_power", 0.0),
-            FULL_RANKS,
-            champion_stats=stats,
-            champion_options=dict(TIMED_FIGHT),
+            data, LEVEL, stats.get("ability_power", 0.0), FULL_RANKS, champion_stats=stats, champion_options=dict(TIMED_FIGHT)
         )
         for slot in SLOTS:
             abilities = data.get("abilities", {}).get(slot) or ()
@@ -180,13 +143,9 @@ def scan(names: list[str] | None = None) -> dict[tuple[str, str], str]:
             rider = _per_attack_rider(text)
             if not (attack_speed or rider):
                 continue
-            if _rides_the_swings(
-                _entries_for(results, slot), attack_speed=attack_speed
-            ):
+            if _rides_the_swings(_entries_for(results, slot), attack_speed=attack_speed):
                 continue
-            hits[(name, slot)] = (
-                "attack-speed row" if attack_speed else "per-attack rider text"
-            )
+            hits[(name, slot)] = "attack-speed row" if attack_speed else "per-attack rider text"
     return hits
 
 
@@ -206,9 +165,7 @@ def main() -> int:
         print(f"STALE frontier row {champion} {slot}: the slot now rides the swings")
     if new or stale:
         return 1
-    print(
-        f"OK: {len(FRONTIER)} frontier rows, every other flagged slot rides the swings"
-    )
+    print(f"OK: {len(FRONTIER)} frontier rows, every other flagged slot rides the swings")
     return 0
 
 

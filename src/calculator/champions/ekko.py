@@ -1,5 +1,3 @@
-"""Ekko's three-hit passive, two-pass Q and target-health state."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -8,17 +6,12 @@ from .. import healing_helpers as _healing
 from .armed_procs import cached_stack_terms
 from .engine import ONHIT, SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import bool_option, float_option, int_option
 from .module_helpers import level_row, named_damage, no_damage, ranked_slot
 from .shared_mechanics import multi_pass_damage
 from .slot_cc import CC_PER_PART
 from .slot_extract import ability_name, extract_named
 from .slotlib import proc_damage
-from .source_receipts import load_champion_sources
 
-# One Z-Drive Resonance detonation: the third stack consumes all three to
-# deal the sourced bonus magic damage (30 : 150 by level, + 80% AP).  The
-# detonation is priced per completed 3-stack cycle.
 _resonance_packet = proc_damage(
     level_row("Bonus Magic Damage"),
     "magic",
@@ -31,13 +24,6 @@ _resonance_packet = proc_damage(
 
 
 def _resonance_proc(ctx: SlotCtx) -> dict[str, Any] | None:
-    """P: one detonation per completed 3-stack cycle the fight affords.
-
-    The cache says basic attacks on-hit AND damaging abilities each apply a
-    stack and the third consumes them all, so the counter walks both
-    streams (``champions/armed_procs.py``) instead of asking how many
-    detonations happened.
-    """
     entry = _resonance_packet(ctx)
     passive = ctx.ability("P")
     if entry is None or passive is None:
@@ -64,17 +50,12 @@ _timewinder = multi_pass_damage(
 
 
 @ranked_slot
-def _parallel_convergence(
-    ctx: SlotCtx, ability: dict[str, Any], _rank: int
-) -> dict[str, Any] | None:
+def _parallel_convergence(ctx: SlotCtx, ability: dict[str, Any], _rank: int) -> dict[str, Any] | None:
     ready = bool(ctx.option("w_passive_ready"))
     entry = no_damage(
         ctx,
         name=ability_name(ability),
-        reason=(
-            "Active W creates a sourced shield/stun zone; its passive on-hit is "
-            "opt-in below 30% target health."
-        ),
+        reason=("Active W creates a sourced shield/stun zone; its passive on-hit is " "opt-in below 30% target health."),
     )
     if entry is None:
         return None
@@ -82,33 +63,21 @@ def _parallel_convergence(
         target_max = float(ctx.target_stat("target_max_health") or 0.0)
         missing_ratio = float(ctx.option("w_target_missing_health"))
         missing_ratio = min(max(missing_ratio, 0.0), 1.0)
-        base = max(
-            15.0,
-            target_max
-            * (0.03 + 0.03 * ctx.stat("ability_power") / 100.0)
-            * missing_ratio,
-        )
-        entry["on_hit"] = {
-            "name": "Parallel Convergence passive",
-            "damage_per_hit": base,
-            "damage_type": "magic",
-        }
+        base = max(15.0, target_max * (0.03 + 0.03 * ctx.stat("ability_power") / 100.0) * missing_ratio)
+        entry["on_hit"] = {"name": "Parallel Convergence passive", "damage_per_hit": base, "damage_type": "magic"}
         entry["detail"] = "Passive on-hit enabled: target is below 30% max health."
     return entry
 
 
 _parallel_convergence.phase = ONHIT
 
-
 _phase_dive = named_damage(
     "Bonus Magic Damage",
     "magic",
     empowers_next_auto=True,
-    # One empowered swing, landing with that swing.
     event_order_certified="single_hit",
     detail="Empowers one basic attack; the blink and attack reset are state-only.",
 )
-
 
 _chronobreak = named_damage(
     "Magic Damage",
@@ -118,89 +87,19 @@ _chronobreak = named_damage(
     detail="Explosion at the afterimage; the sourced self-heal/stasis is not outgoing damage.",
 )
 
-
-SLOTS = {
-    "P": _resonance_proc,
-    "Q": _timewinder,
-    "W": _parallel_convergence,
-    "E": _phase_dive,
-    "R": _chronobreak,
-}
-# Cached kit review.  Q's grenade "expand[s] into a Temporal Sickness field
-# that slows nearby enemies" around the champion it hits; E's empowered
-# attack and R's arrival explosion add damage and nothing else.  W is
-# absent because it emits no damage row — its chronosphere slow and its
-# entry-triggered stun ride a zone the damage model does not price.
+SLOTS = {"P": _resonance_proc, "Q": _timewinder, "W": _parallel_convergence, "E": _phase_dive, "R": _chronobreak}
 MODULE_CC = {"Q": "slow", "E": "none", "R": "none", "P": "none", "W": CC_PER_PART}
 
 parse_abilities = build_parser(SLOTS, "Ekko", cc_kinds=MODULE_CC)
 
-OPTIONS = [
-    int_option(
-        "p_procs",
-        0,
-        minimum=0,
-        maximum=10,
-        label=(
-            "Z-Drive Resonance detonations; unset derives them from the "
-            "swings and ability hits that stack Resonance"
-        ),
-        derives=True,
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    bool_option(
-        "w_passive_ready",
-        False,
-        label="Parallel Convergence passive ready",
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    float_option(
-        "w_target_missing_health",
-        0.5,
-        minimum=0.0,
-        maximum=1.0,
-        label="W target missing-health ratio",
-        step=0.05,
-        rotation={
-            "role": "execute",
-            "slot": "W",
-            "condition": "execute",
-            "kind": "execute",
-        },
-    ),
-]
-
-ASSUMPTIONS = [
-    "Resonance detonates on the third stack for 30 to 150 by level + 80% AP, "
-    "consuming all three.",
-    "Each p_procs entry is one completed 3-stack detonation: the rotation does not "
-    "imply three prior applications.",
-    "Resonance's 4s per-target window and 270% monster multiplier are boundary state; "
-    "the value is champion-target.",
-    "Q's return is a separate authored event and W's passive is disabled unless the "
-    "target-health gate is selected.",
-    "Chronobreak's heal, stasis and movement are recorded as non-TDD state; only the "
-    "arrival explosion enters damage.",
-]
-
-SOURCES = load_champion_sources("Ekko")
-
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Ekko self-healing events from its authored packet."""
     healing = []
     r_rank = _healing.parsed_rank(ctx.ability_damages, "R")
-    r_heal = extract_named(
-        _healing.ability_json(ctx.champion_data, "R"),
-        "Minimum Heal",
-        r_rank,
-        ctx.champion_stats,
-    )
+    r_heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Minimum Heal", r_rank, ctx.champion_stats)
     for payment in ctx.payments(_healing.HealAnchor.CAST, "R"):
         event = payment.event
-        _healing.heal_from_damage(
-            healing, event, r_heal, "Chronobreak", link_to_damage=False
-        )
+        _healing.heal_from_damage(healing, event, r_heal, "Chronobreak", link_to_damage=False)
     return healing
 
 

@@ -68,16 +68,7 @@ def test_builder_cli_mains_succeed_with_a_larger_cached_roster(tmp_path):
 
     catalog_out = tmp_path / "ability-catalog.json"
     catalog = subprocess.run(
-        [
-            sys.executable,
-            "scripts/build_ability_catalog.py",
-            "--source",
-            str(source),
-            "--output",
-            str(catalog_out),
-            "--patch",
-            "26.15",
-        ],
+        [sys.executable, "scripts/build_ability_catalog.py", "--source", str(source), "--output", str(catalog_out), "--patch", "26.15"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -87,16 +78,7 @@ def test_builder_cli_mains_succeed_with_a_larger_cached_roster(tmp_path):
 
     bis_out = tmp_path / "bis-profiles.json"
     bis = subprocess.run(
-        [
-            sys.executable,
-            "scripts/build_bis_profiles.py",
-            "--source",
-            str(source),
-            "--output",
-            str(bis_out),
-            "--patch",
-            "26.15",
-        ],
+        [sys.executable, "scripts/build_bis_profiles.py", "--source", str(source), "--output", str(bis_out), "--patch", "26.15"],
         cwd=ROOT,
         capture_output=True,
         text=True,
@@ -107,10 +89,7 @@ def test_builder_cli_mains_succeed_with_a_larger_cached_roster(tmp_path):
 
 def test_registry_grows_with_a_manifest_entry(monkeypatch):
     """A new champion only needs a _CHAMPION_MODULES entry."""
-    from src.calculator.champions import (
-        _CHAMPION_MODULES,
-        registered_champion_names,
-    )
+    from src.calculator.champions import _CHAMPION_MODULES, registered_champion_names
 
     with (ROOT / "data" / "champions.json").open(encoding="utf-8") as handle:
         cache_names = {value["name"] for value in json.load(handle).values()}

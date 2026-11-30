@@ -21,14 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 #: ``Symbol.path`` claims, ``trigger_stream``'s per-family pricing homes and
 #: ``ledger_declarations``'s reader constants.  A fourth authoring home is
 #: the drift this codemod exists to make cheap.
-EVIDENCE_HOMES = tuple(
-    Path("src") / "calculator" / name
-    for name in (
-        "item_coverage.py",
-        "ledger_declarations.py",
-        "trigger_stream.py",
-    )
-)
+EVIDENCE_HOMES = tuple(Path("src") / "calculator" / name for name in ("item_coverage.py", "ledger_declarations.py", "trigger_stream.py"))
 
 
 def rewrite(text: str, old: str, new: str) -> tuple[str, int]:
@@ -41,9 +34,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("old", help="dotted path as it is written today")
     parser.add_argument("new", help="dotted path it becomes")
-    parser.add_argument(
-        "--check", action="store_true", help="report the rewrites, write nothing"
-    )
+    parser.add_argument("--check", action="store_true", help="report the rewrites, write nothing")
     args = parser.parse_args(argv)
 
     total = 0

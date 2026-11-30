@@ -27,13 +27,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import irelia
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert irelia.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "stun",
-            "R": CC_PER_PART,
-            "P": "none",
-        }
+        assert irelia.MODULE_CC == {"Q": "none", "W": "none", "E": "stun", "R": CC_PER_PART, "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["E", "stun"], ["R", "slow"]]:
@@ -44,18 +38,8 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["stun"],
-            "R": ["none", "slow"],
-        }
+        assert _CC.kinds() == {"Q": ["none"], "W": ["none"], "E": ["stun"], "R": ["none", "slow"]}
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """The barrage alone applies no immobilize."""
-        assert _CC.kinds(r_passes=1) == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["stun"],
-            "R": ["none"],
-        }
+        assert _CC.kinds(r_passes=1) == {"Q": ["none"], "W": ["none"], "E": ["stun"], "R": ["none"]}

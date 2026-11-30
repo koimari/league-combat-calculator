@@ -2,12 +2,7 @@
 
 import pytest
 
-from src.calculator.loadout_rules import (
-    conflicts_with_groups,
-    inventory_capacity,
-    required_boots_tier,
-    validate_resolved_loadout,
-)
+from src.calculator.loadout_rules import conflicts_with_groups, inventory_capacity, required_boots_tier, validate_resolved_loadout
 
 
 def test_role_state_controls_capacity_and_boot_tier() -> None:

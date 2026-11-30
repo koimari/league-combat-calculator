@@ -21,23 +21,11 @@ cannot silently break the math without a test failing:
 import pytest
 
 from src.calculator.champions.veigar import _EXECUTE_MISSING_RATIO_CAP
-from src.calculator.fight.autos.on_hit_stream import (
-    _calculate_phantom_hits,
-    _calculate_stacking_procs,
-)
+from src.calculator.fight.autos.on_hit_stream import _calculate_phantom_hits, _calculate_stacking_procs
 from src.calculator.fight.config import BASE_CRIT_MULTIPLIER
 from src.calculator.fight.rotation.dot_ticks import _periodic_damage_events
-from src.calculator.resistance import (
-    apply_armor_penetration,
-    apply_magic_penetration,
-    apply_resistance,
-    reduce_resistance,
-)
-from src.calculator.stats import (
-    apply_movement_speed_soft_caps,
-    effective_cooldown,
-    growth_stat,
-)
+from src.calculator.resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance, reduce_resistance
+from src.calculator.stats import apply_movement_speed_soft_caps, effective_cooldown, growth_stat
 
 # ─────────────────────────────────────────────────────────────────────
 # 1. Resistance: the 100/(100+R) identity
@@ -78,9 +66,7 @@ class TestResistanceIdentity:
         assert apply_resistance(100, -1e9) == pytest.approx(200.0)
 
     def test_negative_branch_continuous_at_zero(self) -> None:
-        assert apply_resistance(100, -1e-9) == pytest.approx(
-            apply_resistance(100, 1e-9), abs=1e-6
-        )
+        assert apply_resistance(100, -1e-9) == pytest.approx(apply_resistance(100, 1e-9), abs=1e-6)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -109,9 +95,7 @@ class TestPenetrationComposition:
         max(0, (R - r_flat)*(1 - r_pct)*(1 - p) - f)."""
 
         def compose(armor, r_flat, r_pct, p_pct, p_flat):
-            reduced = reduce_resistance(
-                armor, reduction_flat=r_flat, reduction_percent=r_pct
-            )
+            reduced = reduce_resistance(armor, reduction_flat=r_flat, reduction_percent=r_pct)
             return apply_armor_penetration(reduced, p_flat, p_pct)
 
         expected = max(0.0, (200.0 - 20.0) * 0.75 * 0.70 - 12.0)
@@ -121,9 +105,7 @@ class TestPenetrationComposition:
         assert reduce_resistance(200, reduction_flat=50) == 150.0
         assert reduce_resistance(200, reduction_percent=50) == 100.0
         # flat first: 200-50=150, then 50% -> 75
-        assert reduce_resistance(
-            200, reduction_flat=50, reduction_percent=50
-        ) == pytest.approx(75.0)
+        assert reduce_resistance(200, reduction_flat=50, reduction_percent=50) == pytest.approx(75.0)
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -135,9 +117,7 @@ class TestRenewalCounting:
     def test_haste_identity(self) -> None:
         """cd' = cd * 100/(100+AH)."""
         for cd, ah in ((10.0, 0.0), (10.0, 40.0), (10.0, 100.0), (7.5, 25.0)):
-            assert effective_cooldown(cd, ah) == pytest.approx(
-                cd * 100.0 / (100.0 + ah)
-            )
+            assert effective_cooldown(cd, ah) == pytest.approx(cd * 100.0 / (100.0 + ah))
 
     def test_casts_per_unit_time_affine_in_haste(self) -> None:
         """1/cd' = (100+AH)/(100*cd) is affine in AH: doubling AH doubles
@@ -151,17 +131,10 @@ class TestRenewalCounting:
     def test_every_nth_proc_count_is_floor(self) -> None:
         """Modular counting: #procs over n hits == floor(n/N)."""
         for n, n_required in ((10, 3), (9, 3), (100, 3), (7, 5)):
-            _, proc_autos = _calculate_stacking_procs(
-                n,
-                phantom_hit_autos=set(),
-                double_on_hit_procs=0,
-                hits_required=n_required,
-            )
+            _, proc_autos = _calculate_stacking_procs(n, phantom_hit_autos=set(), double_on_hit_procs=0, hits_required=n_required)
             assert len(proc_autos) == n // n_required
             # procs land on exactly the k*N-th attack (0-indexed (k*N-1))
-            assert proc_autos == [
-                k * n_required - 1 for k in range(1, n // n_required + 1)
-            ]
+            assert proc_autos == [k * n_required - 1 for k in range(1, n // n_required + 1)]
 
     def test_phantom_hit_cadence(self) -> None:
         """Guinsoo: 5 stacking attacks, then every 3rd attack phantoms."""
@@ -172,11 +145,7 @@ class TestRenewalCounting:
 
 def item_effects_phantom(stacking_autos: int, interval: int):
     """Minimal phantom-hit spec duck-typed for _calculate_phantom_hits."""
-    return type(
-        "_Phantom",
-        (),
-        {"stacking_autos": stacking_autos, "interval": interval},
-    )()
+    return type("_Phantom", (), {"stacking_autos": stacking_autos, "interval": interval})()
 
 
 # ─────────────────────────────────────────────────────────────────────
@@ -195,9 +164,7 @@ class TestDotPartition:
             (0.0, 5.0, 1.0),  # zero damage -> no ticks
         ],
     )
-    def test_ticks_conserve_total(
-        self, total: float, duration: float, interval: float
-    ) -> None:
+    def test_ticks_conserve_total(self, total: float, duration: float, interval: float) -> None:
         events = _periodic_damage_events(total, "magic", duration, interval)
         assert sum(e["damage"] for e in events) == pytest.approx(total)
         if total > 0:
@@ -239,8 +206,7 @@ class TestLinearityOfExpectation:
         p, cm, resistance, swing = 0.3, 2.0, 80.0, 150.0
         expected_raw = swing * (p * cm + (1.0 - p))
         assert apply_resistance(expected_raw, resistance) == pytest.approx(
-            p * apply_resistance(swing * cm, resistance)
-            + (1.0 - p) * apply_resistance(swing, resistance)
+            p * apply_resistance(swing * cm, resistance) + (1.0 - p) * apply_resistance(swing, resistance)
         )
 
     def test_kraken_missing_health_term_is_affine(self) -> None:
@@ -278,13 +244,7 @@ class TestExecuteQuantiles:
         assert pytest.approx(2.0 / 3.0) == _EXECUTE_MISSING_RATIO_CAP
 
         def ramp(m: float) -> float:
-            boost = max(
-                0.0,
-                min(
-                    1.0,
-                    m / _EXECUTE_MISSING_RATIO_CAP,
-                ),
-            )
+            boost = max(0.0, min(1.0, m / _EXECUTE_MISSING_RATIO_CAP))
             return 1.0 + boost  # in units of d_min
 
         assert ramp(0.0) == 1.0
@@ -300,13 +260,7 @@ class TestExecuteQuantiles:
         (documented approximation — the mirror image of a convex ramp)."""
 
         def ramp(m: float) -> float:
-            boost = max(
-                0.0,
-                min(
-                    1.0,
-                    m / _EXECUTE_MISSING_RATIO_CAP,
-                ),
-            )
+            boost = max(0.0, min(1.0, m / _EXECUTE_MISSING_RATIO_CAP))
             return 1.0 + boost
 
         # M uniform on {0.5, 1.0}: E[M] = 0.75
@@ -323,10 +277,7 @@ class TestExecuteQuantiles:
 
 
 class TestMiscIdentities:
-    @pytest.mark.parametrize(
-        ("shield", "damage"),
-        [(300.0, 200.0), (100.0, 350.0), (0.0, 10.0), (250.0, 250.0)],
-    )
+    @pytest.mark.parametrize(("shield", "damage"), [(300.0, 200.0), (100.0, 350.0), (0.0, 10.0), (250.0, 250.0)])
     def test_shield_clipping_identity(self, shield: float, damage: float) -> None:
         """absorbed = min(shield, damage); overkill = max(0, damage - absorbed);
         absorbed + overkill == damage always."""

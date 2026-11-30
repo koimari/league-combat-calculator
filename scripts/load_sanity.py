@@ -128,24 +128,9 @@ BIS_PAYLOADS = [
         "slot_index": 0,
         "slot_kind": "item",
         "objective": "overall",
-        "enemies": [
-            {
-                "champion": "Ambessa",
-                "level": 18,
-                "items": [],
-                "role": "top",
-                "ability_ranks": _RANKS,
-            }
-        ],
+        "enemies": [{"champion": "Ambessa", "level": 18, "items": [], "role": "top", "ability_ranks": _RANKS}],
         "allies": [
-            {
-                "champion": "Lulu",
-                "level": 18,
-                "items": [],
-                "role": "support",
-                "ally_effects_enabled": True,
-                "ability_ranks": _RANKS,
-            }
+            {"champion": "Lulu", "level": 18, "items": [], "role": "support", "ally_effects_enabled": True, "ability_ranks": _RANKS}
         ],
     },
     {
@@ -198,11 +183,7 @@ def _spawn_server(port: int, database: str) -> subprocess.Popen:
     )
 
 
-async def _wait_until_healthy(
-    client: httpx.AsyncClient,
-    base_url: str,
-    timeout: float = 60.0,
-) -> None:
+async def _wait_until_healthy(client: httpx.AsyncClient, base_url: str, timeout: float = 60.0) -> None:
     """Poll /healthz until the server responds."""
     deadline = time.monotonic() + timeout
     last_error = None
@@ -218,12 +199,7 @@ async def _wait_until_healthy(
     raise RuntimeError(f"server at {base_url} did not become healthy: {last_error}")
 
 
-async def _fire(
-    client: httpx.AsyncClient,
-    base_url: str,
-    endpoint: str,
-    payload: dict,
-) -> tuple[str, float, int]:
+async def _fire(client: httpx.AsyncClient, base_url: str, endpoint: str, payload: dict) -> tuple[str, float, int]:
     """POST one request; returns (endpoint, latency_seconds, status)."""
     started = time.perf_counter()
     try:
@@ -248,10 +224,7 @@ def _build_user_plan(users: int, requests: int) -> list[tuple[str, dict]]:
 
 
 async def _run_pass(
-    client: httpx.AsyncClient,
-    base_url: str,
-    plan: Iterable[tuple[str, dict]],
-    concurrency: int,
+    client: httpx.AsyncClient, base_url: str, plan: Iterable[tuple[str, dict]], concurrency: int
 ) -> list[tuple[str, float, int]]:
     """Execute the plan with a fixed worker pool; returns the result rows."""
     results: list[tuple[str, float, int]] = []
@@ -288,12 +261,7 @@ async def _cache_counters(client: httpx.AsyncClient, base_url: str) -> dict:
     return cache
 
 
-async def _run(
-    base_url: str,
-    users: int,
-    requests: int,
-    warm_concurrency: int,
-) -> dict:
+async def _run(base_url: str, users: int, requests: int, warm_concurrency: int) -> dict:
     timeout = httpx.Timeout(connect=10.0, read=120.0, write=30.0, pool=30.0)
     async with httpx.AsyncClient(timeout=timeout) as client:
         await _wait_until_healthy(client, base_url)
@@ -318,9 +286,7 @@ async def _run(
     failures = 0
     failures_detail: list[str] = []
     for endpoint, latency, status in cold + warm:
-        latencies["calculate" if endpoint == "/api/calculate" else "bis"].append(
-            latency
-        )
+        latencies["calculate" if endpoint == "/api/calculate" else "bis"].append(latency)
         if status != 200:
             failures += 1
             failures_detail.append(f"{endpoint} -> {status}")
@@ -335,11 +301,7 @@ async def _run(
         "cache_counted": counted,
         "cache_hit_ratio": hit_ratio,
         "latencies": {
-            name: {
-                "p50": statistics.median(values),
-                "p95": _percentile(values, 0.95),
-                "max": max(values),
-            }
+            name: {"p50": statistics.median(values), "p95": _percentile(values, 0.95), "max": max(values)}
             for name, values in latencies.items()
             if values
         },
@@ -361,19 +323,13 @@ def _check_budgets(summary: Mapping) -> bool:
     bis_p95 = summary["latencies"]["bis"]["p95"]
     hit_ratio = summary["cache_hit_ratio"]
     if calculate_p95 >= CALCULATE_BUDGET_SECONDS:
-        print(
-            f"FAIL: /api/calculate p95 {calculate_p95:.2f}s >= "
-            f"{CALCULATE_BUDGET_SECONDS:.1f}s budget"
-        )
+        print(f"FAIL: /api/calculate p95 {calculate_p95:.2f}s >= " f"{CALCULATE_BUDGET_SECONDS:.1f}s budget")
         ok = False
     if bis_p95 >= BIS_BUDGET_SECONDS:
         print(f"FAIL: /api/bis p95 {bis_p95:.2f}s >= {BIS_BUDGET_SECONDS:.1f}s budget")
         ok = False
     if hit_ratio < MIN_CACHE_HIT_RATIO:
-        print(
-            f"FAIL: warm-pass cache hit ratio {hit_ratio:.3f} < "
-            f"{MIN_CACHE_HIT_RATIO}"
-        )
+        print(f"FAIL: warm-pass cache hit ratio {hit_ratio:.3f} < " f"{MIN_CACHE_HIT_RATIO}")
         ok = False
     if summary["failures"]:
         print(f"FAIL: {summary['failures']} non-200 responses")
@@ -384,16 +340,10 @@ def _check_budgets(summary: Mapping) -> bool:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--url", default="", help="base URL of a running server")
-    parser.add_argument(
-        "--users", type=int, default=10, help="concurrent users (cold pass)"
-    )
+    parser.add_argument("--users", type=int, default=10, help="concurrent users (cold pass)")
     parser.add_argument("--requests", type=int, default=20, help="requests per user")
-    parser.add_argument(
-        "--warm-concurrency", type=int, default=4, help="workers for the warm pass"
-    )
-    parser.add_argument(
-        "--port", type=int, default=0, help="port for the spawned server"
-    )
+    parser.add_argument("--warm-concurrency", type=int, default=4, help="workers for the warm pass")
+    parser.add_argument("--port", type=int, default=0, help="port for the spawned server")
     args = parser.parse_args(argv)
 
     spawned = None
@@ -409,9 +359,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[load_sanity] spawned server at {base_url} (db {database})")
 
     try:
-        summary = asyncio.run(
-            _run(base_url, args.users, args.requests, args.warm_concurrency)
-        )
+        summary = asyncio.run(_run(base_url, args.users, args.requests, args.warm_concurrency))
     finally:
         if spawned is not None:
             spawned.terminate()
@@ -422,22 +370,12 @@ def main(argv: list[str] | None = None) -> int:
             with contextlib.suppress(OSError):
                 Path(database).unlink(missing_ok=True)
 
-    print(
-        f"[load_sanity] users={summary['users']} requests/user={summary['requests_per_user']}"
-    )
-    print(
-        f"[load_sanity] total requests={summary['total_requests']} failures={summary['failures']}"
-    )
+    print(f"[load_sanity] users={summary['users']} requests/user={summary['requests_per_user']}")
+    print(f"[load_sanity] total requests={summary['total_requests']} failures={summary['failures']}")
     for name in ("calculate", "bis"):
         stats = summary["latencies"][name]
-        print(
-            f"[load_sanity] {name:<10} p50={stats['p50']:.3f}s "
-            f"p95={stats['p95']:.3f}s max={stats['max']:.3f}s"
-        )
-    print(
-        f"[load_sanity] warm-pass cache: {summary['cache_counted']} counted, "
-        f"hit ratio={summary['cache_hit_ratio']:.3f}"
-    )
+        print(f"[load_sanity] {name:<10} p50={stats['p50']:.3f}s " f"p95={stats['p95']:.3f}s max={stats['max']:.3f}s")
+    print(f"[load_sanity] warm-pass cache: {summary['cache_counted']} counted, " f"hit ratio={summary['cache_hit_ratio']:.3f}")
     if summary["failures_detail"]:
         print("[load_sanity] failures:", summary["failures_detail"][:20])
 

@@ -90,14 +90,8 @@ sys.path.insert(0, str(REPO_ROOT))
 
 from scripts import patch_regression
 from scripts.build_bis_profiles import build_profiles
-from scripts.build_reviewed_modules import (
-    _wiki_revisions,
-    resolve_axword_source,
-    resolve_wiki_db,
-)
-from scripts.build_reviewed_modules import (
-    build as build_reviewed_packets,
-)
+from scripts.build_reviewed_modules import _wiki_revisions, resolve_axword_source, resolve_wiki_db
+from scripts.build_reviewed_modules import build as build_reviewed_packets
 from scripts.patch_mechanics import (
     DEFAULT_BIN_DIR,
     DEFAULT_CHAMPIONS,
@@ -113,29 +107,22 @@ from scripts.patch_mechanics import (
 from scripts.refresh_economics_data import stale_reasons
 from scripts.source_receipt import cache_patch, source_receipt
 from src.calculator.champions import registered_champion_names
-from src.calculator.item_effects import (
-    _STATIC_VALUE_KEYS_BY_ITEM,
-    ALLY_ITEM_EFFECTS,
-)
+from src.calculator.item_effects import _STATIC_VALUE_KEYS_BY_ITEM, ALLY_ITEM_EFFECTS
 from src.calculator.item_source import branch_losses, source_audit
-from src.calculator.passive_parser import _ITEM_PARSE_CONFIG
+from scripts.data_pull.passive_parser import _ITEM_PARSE_CONFIG
 from src.calculator.patch_identity import PatchIdentityError, canonical_patch
 
 GOLDEN_BASELINE = REPO_ROOT / "scripts" / "golden_baseline.json"
 REVIEWED_PACKETS = REPO_ROOT / "static" / "reviewed-packets.json"
 #: Cached-data defects whose only fix route is a re-pull, so this run is their
 #: scheduled home and the audit prints them.
-ESCALATED_CACHED_DATA = (
-    REPO_ROOT / "docs" / "receipts" / "escalated-defects-cached-data.json"
-)
+ESCALATED_CACHED_DATA = REPO_ROOT / "docs" / "receipts" / "escalated-defects-cached-data.json"
 DEFAULT_AUDIT_OUTPUT = REPO_ROOT / "docs" / "wiki-full-entry-audit.json"
 DEFAULT_STALENESS = REPO_ROOT / "data" / "staleness.json"
 DEFAULT_CENSUS_OUTPUT = REPO_ROOT / "docs" / "coverage-census.json"
 DEFAULT_BIS_OUTPUT = REPO_ROOT / "static" / "bis-profiles.json"
 ECONOMICS_TABLES = REPO_ROOT / "data" / "economics-sourced.json"
-CDRAGON_CONTENT_METADATA = (
-    "https://raw.communitydragon.org/latest/content-metadata.json"
-)
+CDRAGON_CONTENT_METADATA = "https://raw.communitydragon.org/latest/content-metadata.json"
 # The two provenance keys every hand-authored ally record carries; the rest
 # of the record is the sourced numbers patch day must re-read.
 _ALLY_SOURCE_KEYS = frozenset({"source_url", "source_revision_id"})
@@ -163,9 +150,7 @@ def _detail_lines(diffs):
     return lines
 
 
-def _flagged_diff_lines(
-    name: str, old: Mapping[str, Any], new: Mapping[str, Any]
-) -> list[str]:
+def _flagged_diff_lines(name: str, old: Mapping[str, Any], new: Mapping[str, Any]) -> list[str]:
     """One entry's audit lines, flagged for numeric change; none when unchanged."""
     diffs = drop_noise(list(leaf_diffs(old, new)))
     if not diffs:
@@ -174,15 +159,11 @@ def _flagged_diff_lines(
     return [f"  {name} ({flag}):", *_detail_lines(diffs)]
 
 
-def champion_audit_lines(
-    old_champs: Mapping[str, Any], new_champs: Mapping[str, Any]
-) -> list[str]:
+def champion_audit_lines(old_champs: Mapping[str, Any], new_champs: Mapping[str, Any]) -> list[str]:
     """Audit section for registered champions plus the roster delta."""
     lines = ["== Registered champions =="]
     for name in registered_champion_names():
-        entry_lines = _flagged_diff_lines(
-            name, old_champs.get(name), new_champs.get(name)
-        )
+        entry_lines = _flagged_diff_lines(name, old_champs.get(name), new_champs.get(name))
         if not entry_lines:
             continue
         lines.extend(entry_lines)
@@ -197,15 +178,11 @@ def champion_audit_lines(
     return lines
 
 
-def item_audit_lines(
-    old_items: Mapping[str, Any], new_items: Mapping[str, Any]
-) -> list[str]:
+def item_audit_lines(old_items: Mapping[str, Any], new_items: Mapping[str, Any]) -> list[str]:
     """Audit section for configured items plus the shop-wide add/remove delta."""
     lines = ["== Configured items =="]
     for name in sorted(_ITEM_PARSE_CONFIG):
-        entry_lines = _flagged_diff_lines(
-            name, old_items.get(name), new_items.get(name)
-        )
+        entry_lines = _flagged_diff_lines(name, old_items.get(name), new_items.get(name))
         if not entry_lines:
             continue
         lines.extend(entry_lines)
@@ -221,22 +198,14 @@ def item_audit_lines(
     added, removed = name_delta(old_items, new_items)
     if added or removed:
         lines.append("== Shop delta ==")
-        lines.extend(
-            f"  + {name} (new item — consider /add-item-effect)" for name in added
-        )
+        lines.extend(f"  + {name} (new item — consider /add-item-effect)" for name in added)
         for name in removed:
-            implemented = (
-                " ** IMPLEMENTED — code must be updated **"
-                if name in _ITEM_PARSE_CONFIG
-                else ""
-            )
+            implemented = " ** IMPLEMENTED — code must be updated **" if name in _ITEM_PARSE_CONFIG else ""
             lines.append(f"  - {name}{implemented}")
     return lines
 
 
-def item_source_lines(
-    old_items: Mapping[str, Any], new_items: Mapping[str, Any]
-) -> tuple[list[str], bool]:
+def item_source_lines(old_items: Mapping[str, Any], new_items: Mapping[str, Any]) -> tuple[list[str], bool]:
     """Source-completeness section, plus whether the patch may proceed.
 
     Two things stop a patch here. An effect branch that disappeared is almost
@@ -289,9 +258,7 @@ def _authored_keys(record: Mapping[str, Any]):
     return sorted(key for key in record if key not in _ALLY_SOURCE_KEYS)
 
 
-def ally_effect_lines(
-    old_items: Mapping[str, Any], new_items: Mapping[str, Any]
-) -> tuple[list[str], bool]:
+def ally_effect_lines(old_items: Mapping[str, Any], new_items: Mapping[str, Any]) -> tuple[list[str], bool]:
     """Audit section for the hand-authored cross-participant item values.
 
     ``ALLY_ITEM_EFFECTS`` is typed by hand from the Wiki and is where four of
@@ -314,13 +281,10 @@ def ally_effect_lines(
         if name not in new_items:
             blocking = True
             lines.append(
-                f"  BLOCKING: {name} is no longer in the cached shop, but "
-                f"ALLY_ITEM_EFFECTS still prices {_authored_keys(record)}"
+                f"  BLOCKING: {name} is no longer in the cached shop, but " f"ALLY_ITEM_EFFECTS still prices {_authored_keys(record)}"
             )
             continue
-        entry_lines = _flagged_diff_lines(
-            name, old_items.get(name), new_items.get(name)
-        )
+        entry_lines = _flagged_diff_lines(name, old_items.get(name), new_items.get(name))
         if not entry_lines:
             continue
         lines.extend(entry_lines)
@@ -333,8 +297,7 @@ def ally_effect_lines(
         lines.append("  (every hand-authored ally value's cached entry is unchanged)")
     if blocking:
         lines.append(
-            "  ** BLOCKING — an item priced by ALLY_ITEM_EFFECTS left the shop; "
-            "remove or re-source its record before continuing. **"
+            "  ** BLOCKING — an item priced by ALLY_ITEM_EFFECTS left the shop; " "remove or re-source its record before continuing. **"
         )
     return lines, not blocking
 
@@ -372,9 +335,7 @@ def escalated_cached_data_lines(receipt_path: Path | None = None) -> list[str]:
     return lines
 
 
-def economics_lines(
-    tables: Mapping[str, Any], new_items: Mapping[str, Any], ddragon_version: str | None
-) -> tuple[list[str], bool]:
+def economics_lines(tables: Mapping[str, Any], new_items: Mapping[str, Any], ddragon_version: str | None) -> tuple[list[str], bool]:
     """Audit section for the sourced gold table the purchase optimizer prices from.
 
     ``data/economics-sourced.json`` is DDragon's item gold table pinned to one
@@ -392,9 +353,7 @@ def economics_lines(
             "reviewed total divergence in its ACKNOWLEDGED_TOTAL_DIVERGENCES. **"
         )
     else:
-        lines.append(
-            f"  (current for DDragon {ddragon_version}: every ordinary item priced)"
-        )
+        lines.append(f"  (current for DDragon {ddragon_version}: every ordinary item priced)")
     return lines, not reasons
 
 
@@ -421,9 +380,7 @@ def print_audit() -> bool:
     for line in ally_lines:
         print(line)
     economics, economics_ok = economics_lines(
-        json.loads(ECONOMICS_TABLES.read_text(encoding="utf-8")),
-        new_items,
-        patch_regression.extract_ddragon_version(new_champs),
+        json.loads(ECONOMICS_TABLES.read_text(encoding="utf-8")), new_items, patch_regression.extract_ddragon_version(new_champs)
     )
     for line in economics:
         print(line)
@@ -449,9 +406,7 @@ def print_detail(names: Iterable[str]) -> None:
         if not diffs:
             print("  (no changes)")
         for path, old_v, new_v in diffs:
-            print(
-                f"  {path}:\n    OLD {_format_leaf(old_v)}\n    NEW {_format_leaf(new_v)}"
-            )
+            print(f"  {path}:\n    OLD {_format_leaf(old_v)}\n    NEW {_format_leaf(new_v)}")
 
 
 # ---------------------------------------------------------------------------
@@ -466,9 +421,7 @@ def _extract_client_patch(version_text: str) -> str:
     """
     match = re.match(r"^(\d{2})\.(\d{1,2})\b", version_text.strip())
     if not match:
-        raise RuntimeError(
-            f"unrecognized CommunityDragon version string: {version_text!r}"
-        )
+        raise RuntimeError(f"unrecognized CommunityDragon version string: {version_text!r}")
     return f"{match.group(1)}.{match.group(2)}"
 
 
@@ -488,27 +441,17 @@ def fetch_cdragon_live_patch(fetch: Callable[[], bytes] | None = None) -> str:
     try:
         payload = json.loads(fetch())
     except urllib.error.HTTPError as exc:
-        raise RuntimeError(
-            f"CommunityDragon content-metadata fetch failed: HTTP {exc.code} "
-            f"{exc.reason} ({exc.url})"
-        ) from exc
+        raise RuntimeError(f"CommunityDragon content-metadata fetch failed: HTTP {exc.code} " f"{exc.reason} ({exc.url})") from exc
     except (urllib.error.URLError, OSError, ValueError) as exc:
-        raise RuntimeError(
-            f"CommunityDragon content-metadata fetch failed: {exc}"
-        ) from exc
+        raise RuntimeError(f"CommunityDragon content-metadata fetch failed: {exc}") from exc
     version = payload.get("version") if isinstance(payload, dict) else None
     if not version:
-        raise RuntimeError(
-            f"CommunityDragon content-metadata carried no 'version' field: {payload!r}"
-        )
+        raise RuntimeError(f"CommunityDragon content-metadata carried no 'version' field: {payload!r}")
     return _extract_client_patch(str(version))
 
 
 def resolve_live_patch(
-    *,
-    cdtb_bin: str | None = None,
-    cdragon_fetch: Callable[[], bytes] | None = None,
-    cdtb_resolver: Callable[..., str] | None = None,
+    *, cdtb_bin: str | None = None, cdragon_fetch: Callable[[], bytes] | None = None, cdtb_resolver: Callable[..., str] | None = None
 ) -> tuple[str, str]:
     """The live client patch as ``(patch, source)``, cdtb first and CDragon
     content-metadata as the fallback.  ``cdtb_resolver`` is the injectable
@@ -527,18 +470,14 @@ def read_cached_patch(staleness_path: Path = DEFAULT_STALENESS) -> str:
     try:
         raw = json.loads(staleness_path.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        raise RuntimeError(
-            f"cached staleness report unreadable ({staleness_path}): {exc}"
-        ) from exc
+        raise RuntimeError(f"cached staleness report unreadable ({staleness_path}): {exc}") from exc
     patch = raw.get("patch") if isinstance(raw, dict) else None
     if not patch:
         raise RuntimeError(f"{staleness_path} carries no 'patch' field")
     return str(patch)
 
 
-def detect_report(
-    live_patch: str, live_source: str, cached_patch: str
-) -> dict[str, Any]:
+def detect_report(live_patch: str, live_source: str, cached_patch: str) -> dict[str, Any]:
     """Pure comparison: normalises both labels through patch_identity and compares."""
     try:
         live_identity = canonical_patch(live_patch)
@@ -564,11 +503,7 @@ def run_detect(
 ) -> tuple[dict[str, Any], int]:
     """Returns (report, exit_code): 0 current, 1 new patch available, 2 infra failure."""
     try:
-        live_patch, live_source = resolve_live_patch(
-            cdtb_bin=cdtb_bin,
-            cdragon_fetch=cdragon_fetch,
-            cdtb_resolver=cdtb_resolver,
-        )
+        live_patch, live_source = resolve_live_patch(cdtb_bin=cdtb_bin, cdragon_fetch=cdragon_fetch, cdtb_resolver=cdtb_resolver)
         cached_patch = read_cached_patch(staleness_path)
         report = detect_report(live_patch, live_source, cached_patch)
     except RuntimeError as exc:
@@ -597,7 +532,7 @@ def run_pull() -> str | None:
     lines, ...) is normal and does not mean data was dropped; the summary
     lines report actual skips.
     """
-    from src.calculator.data_updater import update_data
+    from scripts.data_pull.data_updater import update_data
 
     patch = None
     for event in update_data():
@@ -618,11 +553,7 @@ def run_pull() -> str | None:
 def refresh_economics() -> int:
     """Re-pull DDragon's gold table for the pulled cache; non-zero aborts the run."""
     print("== Refreshing item economics (refresh_economics_data) ==", flush=True)
-    result = subprocess.run(
-        [sys.executable, "scripts/refresh_economics_data.py"],
-        cwd=REPO_ROOT,
-        check=False,
-    )
+    result = subprocess.run([sys.executable, "scripts/refresh_economics_data.py"], cwd=REPO_ROOT, check=False)
     if result.returncode != 0:
         print(
             "\nFAIL: data/economics-sourced.json was not refreshed — DDragon may not\n"
@@ -671,9 +602,7 @@ def rebuild_static_artifacts() -> int:
         # tests/test_scoreboard_vision.py fails when it lags the caches.
         "build_icon_sprite.py",
     ):
-        result = subprocess.run(
-            [sys.executable, f"scripts/{builder}"], cwd=REPO_ROOT, check=False
-        )
+        result = subprocess.run([sys.executable, f"scripts/{builder}"], cwd=REPO_ROOT, check=False)
         if result.returncode != 0:
             print(f"FAIL: scripts/{builder} exited {result.returncode}")
             return result.returncode
@@ -739,19 +668,12 @@ def run_bis(
             baseline_doc = json.loads(baseline_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             baseline_doc = {}
-        baseline_count = int(
-            (baseline_doc.get("auxiliary_source") or {}).get("merged_damage_packets", 0)
-        )
+        baseline_count = int((baseline_doc.get("auxiliary_source") or {}).get("merged_damage_packets", 0))
 
     profiles = build(source, patch or cache_patch(), axword_source)
     if not profiles["champions"]:
-        raise RuntimeError(
-            "rebuild produced zero champions — refusing to write an empty "
-            "BIS profiles asset"
-        )
-    merged = int(
-        (profiles.get("auxiliary_source") or {}).get("merged_damage_packets", 0)
-    )
+        raise RuntimeError("rebuild produced zero champions — refusing to write an empty " "BIS profiles asset")
+    merged = int((profiles.get("auxiliary_source") or {}).get("merged_damage_packets", 0))
     if merged == 0:
         raise RuntimeError(
             "auxiliary merge produced zero Meraki damage packets — the "
@@ -767,10 +689,7 @@ def run_bis(
 
     output = Path(output)
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(
-        json.dumps(profiles, ensure_ascii=False, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
+    output.write_text(json.dumps(profiles, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     return {
         "output": str(output),
         "champion_count": profiles["champion_count"],
@@ -820,14 +739,9 @@ def _receipt_problems(asset_path: Path, sources: PacketSources) -> list[str]:
             f"{expected_champions['sha256']!r})"
         )
     if not sources.axword.is_file():
-        problems.append(
-            f"Axword Meraki kit source not found ({sources.axword}) — supply "
-            "--axword-source or LCC_AXWORD_SOURCE"
-        )
+        problems.append(f"Axword Meraki kit source not found ({sources.axword}) — supply " "--axword-source or LCC_AXWORD_SOURCE")
     else:
-        expected_axword = source_receipt(
-            sources.axword, kind="Axword Meraki ability kits"
-        )
+        expected_axword = source_receipt(sources.axword, kind="Axword Meraki ability kits")
         actual_axword = receipts.get("axword_source") or {}
         if actual_axword.get("sha256") != expected_axword["sha256"]:
             problems.append(
@@ -839,9 +753,7 @@ def _receipt_problems(asset_path: Path, sources: PacketSources) -> list[str]:
     try:
         cached_names = {
             str(entry.get("name", "")).strip()
-            for entry in json.loads(
-                sources.champions.read_text(encoding="utf-8")
-            ).values()
+            for entry in json.loads(sources.champions.read_text(encoding="utf-8")).values()
             if isinstance(entry, dict)
         }
     except (OSError, TypeError, ValueError, json.JSONDecodeError) as exc:
@@ -850,12 +762,10 @@ def _receipt_problems(asset_path: Path, sources: PacketSources) -> list[str]:
 
     asset_names = set(asset.get("champions") or {})
     problems.extend(
-        f"{name} is in data/champions.json but missing from " "reviewed-packets.json"
-        for name in sorted(cached_names - asset_names)
+        f"{name} is in data/champions.json but missing from " "reviewed-packets.json" for name in sorted(cached_names - asset_names)
     )
     problems.extend(
-        f"{name} is in reviewed-packets.json but missing from " "data/champions.json"
-        for name in sorted(asset_names - cached_names)
+        f"{name} is in reviewed-packets.json but missing from " "data/champions.json" for name in sorted(asset_names - cached_names)
     )
 
     try:
@@ -869,14 +779,7 @@ def _receipt_problems(asset_path: Path, sources: PacketSources) -> list[str]:
     for name in sorted(asset_names & cached_names):
         entry = asset["champions"][name]
         sources = entry.get("sources") or []
-        receipt = next(
-            (
-                source
-                for source in sources
-                if isinstance(source, dict) and source.get("revision_id")
-            ),
-            None,
-        )
+        receipt = next((source for source in sources if isinstance(source, dict) and source.get("revision_id")), None)
         if not receipt:
             missing_receipts.append(name)
             continue
@@ -899,9 +802,7 @@ def _receipt_problems(asset_path: Path, sources: PacketSources) -> list[str]:
     return problems
 
 
-def diff_reviewed_packets(
-    fresh: dict[str, Any], checked_in: dict[str, Any]
-) -> dict[str, Any]:
+def diff_reviewed_packets(fresh: dict[str, Any], checked_in: dict[str, Any]) -> dict[str, Any]:
     """Per-champion drift between a fresh reviewed-packet build and the checked-in asset.
 
     Compares each champion's ``slots`` sub-object only — the packet contract
@@ -911,9 +812,7 @@ def diff_reviewed_packets(
     receipts are what ``_receipt_problems`` answers for.
     """
     fresh_champs = fresh.get("champions", {}) if isinstance(fresh, dict) else {}
-    checked_champs = (
-        checked_in.get("champions", {}) if isinstance(checked_in, dict) else {}
-    )
+    checked_champs = checked_in.get("champions", {}) if isinstance(checked_in, dict) else {}
     names = sorted(set(fresh_champs) | set(checked_champs))
     drifted = []
     review_status_changes = []
@@ -930,24 +829,15 @@ def diff_reviewed_packets(
             continue
         if fresh_entry.get("review_status") != checked_entry.get("review_status"):
             review_status_changes.append(
-                {
-                    "champion": name,
-                    "checked_in": checked_entry.get("review_status"),
-                    "fresh": fresh_entry.get("review_status"),
-                }
+                {"champion": name, "checked_in": checked_entry.get("review_status"), "fresh": fresh_entry.get("review_status")}
             )
-        slot_diffs = list(
-            leaf_diffs(checked_entry.get("slots"), fresh_entry.get("slots"))
-        )
+        slot_diffs = list(leaf_diffs(checked_entry.get("slots"), fresh_entry.get("slots")))
         if slot_diffs:
             drifted.append(
                 {
                     "champion": name,
                     "diff_count": len(slot_diffs),
-                    "diffs": [
-                        {"path": path, "checked_in": old, "fresh": new}
-                        for path, old, new in slot_diffs[:20]
-                    ],
+                    "diffs": [{"path": path, "checked_in": old, "fresh": new} for path, old, new in slot_diffs[:20]],
                     "truncated": len(slot_diffs) > 20,
                 }
             )
@@ -992,18 +882,11 @@ def reviewed_packet_report(
     """
     asset_path = Path(asset_path or REVIEWED_PACKETS)
     sources = PacketSources(
-        Path(champions_source or DEFAULT_CHAMPIONS),
-        Path(axword_source or resolve_axword_source()),
-        Path(wiki_db or resolve_wiki_db()),
+        Path(champions_source or DEFAULT_CHAMPIONS), Path(axword_source or resolve_axword_source()), Path(wiki_db or resolve_wiki_db())
     )
 
     receipts = _receipt_problems(asset_path, sources)
-    report: dict[str, Any] = {
-        "asset": str(asset_path),
-        "receipt_problems": receipts,
-        "rebuild": None,
-        "rebuild_skipped": None,
-    }
+    report: dict[str, Any] = {"asset": str(asset_path), "receipt_problems": receipts, "rebuild": None, "rebuild_skipped": None}
     problems = list(receipts)
 
     if not rebuild:
@@ -1011,9 +894,7 @@ def reviewed_packet_report(
     else:
         try:
             checked_in = json.loads(asset_path.read_text(encoding="utf-8"))
-            fresh = _build_fresh_packets(
-                sources, tmp_output=tmp_output, packet_builder=packet_builder
-            )
+            fresh = _build_fresh_packets(sources, tmp_output=tmp_output, packet_builder=packet_builder)
         except (OSError, ValueError, RuntimeError) as exc:
             # The sources the rebuild needs are the same ones the receipt check
             # already named; record why it could not run rather than inventing
@@ -1040,18 +921,12 @@ def reviewed_packet_report(
 
 
 def _build_fresh_packets(
-    sources: PacketSources,
-    *,
-    tmp_output: Path | None = None,
-    packet_builder: Callable[..., Any] | None = None,
+    sources: PacketSources, *, tmp_output: Path | None = None, packet_builder: Callable[..., Any] | None = None
 ) -> dict[str, Any]:
     """Regenerate the reviewed packets to a scratch path and read them back."""
     build = packet_builder or build_reviewed_packets
     if tmp_output is None:
-        tmp_output = (
-            Path(tempfile.mkdtemp(prefix="patch-update-packets-"))
-            / "reviewed-packets.fresh.json"
-        )
+        tmp_output = Path(tempfile.mkdtemp(prefix="patch-update-packets-")) / "reviewed-packets.fresh.json"
     tmp_output = Path(tmp_output)
     # build (build_reviewed_modules.build) is already fail closed: missing
     # source/axword, or zero wiki revision receipts, raises RuntimeError naming
@@ -1069,16 +944,7 @@ def run_full_entry_audit(output: Path | None = None) -> int:
     """Run the full parent-entry audit (no --limit); non-zero aborts the run."""
     output = output or DEFAULT_AUDIT_OUTPUT
     print("== Gate: full parent-entry audit ==", flush=True)
-    result = subprocess.run(
-        [
-            sys.executable,
-            "scripts/full_entry_audit.py",
-            "--output",
-            str(output),
-        ],
-        cwd=REPO_ROOT,
-        check=False,
-    )
+    result = subprocess.run([sys.executable, "scripts/full_entry_audit.py", "--output", str(output)], cwd=REPO_ROOT, check=False)
     if result.returncode == 2:
         print(
             "\nFAIL: the full-entry audit could not run (infrastructure). Point\n"
@@ -1086,11 +952,7 @@ def run_full_entry_audit(output: Path | None = None) -> int:
             flush=True,
         )
     elif result.returncode != 0:
-        print(
-            "\nFAIL: the full-entry audit found review-pending entries — resolve\n"
-            "them before re-capturing golden.",
-            flush=True,
-        )
+        print("\nFAIL: the full-entry audit found review-pending entries — resolve\n" "them before re-capturing golden.", flush=True)
     return result.returncode
 
 
@@ -1126,11 +988,7 @@ def run_staleness_gate(out: Path | None = None, patch: str | None = None) -> int
             flush=True,
         )
     elif returncode != 0:
-        print(
-            "\nFAIL: the wiki cache is stale vs the game files — update the cache\n"
-            "before re-capturing golden.",
-            flush=True,
-        )
+        print("\nFAIL: the wiki cache is stale vs the game files — update the cache\n" "before re-capturing golden.", flush=True)
     return returncode
 
 
@@ -1144,11 +1002,7 @@ def run_coverage_census(output: Path | None = None) -> int:
     """
     output = output or DEFAULT_CENSUS_OUTPUT
     print("== Gate: coverage census (full sweep, ~10 min) ==", flush=True)
-    result = subprocess.run(
-        [sys.executable, "scripts/coverage_census.py", "run", "--output", str(output)],
-        cwd=REPO_ROOT,
-        check=False,
-    )
+    result = subprocess.run([sys.executable, "scripts/coverage_census.py", "run", "--output", str(output)], cwd=REPO_ROOT, check=False)
     if result.returncode != 0:
         print(
             "\nFAIL: the coverage census reports a frontier entry nothing acknowledges\n"
@@ -1167,21 +1021,12 @@ def run_gates() -> int:
     re-run `audit` and capture manually).
     """
     print("== Gate: pytest ==", flush=True)
-    tests = subprocess.run(
-        [sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT, check=False
-    )
+    tests = subprocess.run([sys.executable, "-m", "pytest", "-q"], cwd=REPO_ROOT, check=False)
 
-    print(
-        "== Gate: golden compare (diffs below must be explained in the commit) ==",
-        flush=True,
-    )
+    print("== Gate: golden compare (diffs below must be explained in the commit) ==", flush=True)
     # Diffs are expected after a real patch; the compare's exit code is
     # informational here, so no check.
-    subprocess.run(
-        [sys.executable, "scripts/golden_snapshot.py", "compare", str(GOLDEN_BASELINE)],
-        cwd=REPO_ROOT,
-        check=False,
-    )
+    subprocess.run([sys.executable, "scripts/golden_snapshot.py", "compare", str(GOLDEN_BASELINE)], cwd=REPO_ROOT, check=False)
 
     if tests.returncode != 0:
         print(
@@ -1192,11 +1037,7 @@ def run_gates() -> int:
         return 1
 
     print("== Re-capturing golden baseline (tests green) ==", flush=True)
-    capture = subprocess.run(
-        [sys.executable, "scripts/golden_snapshot.py", "capture", str(GOLDEN_BASELINE)],
-        cwd=REPO_ROOT,
-        check=False,
-    )
+    capture = subprocess.run([sys.executable, "scripts/golden_snapshot.py", "capture", str(GOLDEN_BASELINE)], cwd=REPO_ROOT, check=False)
     return capture.returncode
 
 
@@ -1267,10 +1108,7 @@ def run_full(
     if refresh_rc:
         return refresh_rc
     if not print_audit():
-        print(
-            "\nFAIL: the audit found BLOCKING entries. Resolve them above before\n"
-            "rebuilding artifacts or re-capturing golden."
-        )
+        print("\nFAIL: the audit found BLOCKING entries. Resolve them above before\n" "rebuilding artifacts or re-capturing golden.")
         return 1
     rebuild_failed = rebuild_static_artifacts()
     if rebuild_failed:
@@ -1307,50 +1145,24 @@ def run_full(
 
 
 def _add_run_arguments(run: argparse.ArgumentParser) -> None:
+    run.add_argument("--wiki-db", type=Path, default=None, help="Local League Wiki sqlite index (env LCC_WIKI_DB)")
+    run.add_argument("--axword-source", type=Path, default=None, help="Axword Meraki kit source (env LCC_AXWORD_SOURCE)")
     run.add_argument(
-        "--wiki-db",
-        type=Path,
-        default=None,
-        help="Local League Wiki sqlite index (env LCC_WIKI_DB)",
+        "--audit-output", type=Path, default=None, help="full-entry audit receipt path (default docs/wiki-full-entry-audit.json)"
     )
-    run.add_argument(
-        "--axword-source",
-        type=Path,
-        default=None,
-        help="Axword Meraki kit source (env LCC_AXWORD_SOURCE)",
-    )
-    run.add_argument(
-        "--audit-output",
-        type=Path,
-        default=None,
-        help="full-entry audit receipt path (default docs/wiki-full-entry-audit.json)",
-    )
-    run.add_argument(
-        "--staleness-out",
-        type=Path,
-        default=None,
-        help="staleness receipt path (default data/staleness.json)",
-    )
-    run.add_argument(
-        "--patch",
-        default=None,
-        help="pin the game-file and staleness gates to this patch instead of cdtb",
-    )
+    run.add_argument("--staleness-out", type=Path, default=None, help="staleness receipt path (default data/staleness.json)")
+    run.add_argument("--patch", default=None, help="pin the game-file and staleness gates to this patch instead of cdtb")
 
 
 def _build_parser() -> argparse.ArgumentParser:
     """The one CLI: run | detect | audit | detail | fetch | bis | packets."""
     parser = argparse.ArgumentParser(
-        description=__doc__.splitlines()[0],
-        formatter_class=argparse.RawDescriptionHelpFormatter,
-        epilog=__doc__,
+        description=__doc__.splitlines()[0], formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__
     )
     commands = parser.add_subparsers(dest="command", required=True)
     _add_run_arguments(commands.add_parser("run", help="the full day-0 pipeline"))
     commands.add_parser("audit", help="re-print the audit, no pull")
-    commands.add_parser("detail", help="full leaf diff vs HEAD").add_argument(
-        "names", nargs="+"
-    )
+    commands.add_parser("detail", help="full leaf diff vs HEAD").add_argument("names", nargs="+")
 
     detect = commands.add_parser("detect", help="is a new patch live? (read-only)")
     detect.add_argument("--cdtb-bin", default=None, help="path to the cdtb CLI")
@@ -1361,18 +1173,13 @@ def _build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("--game-dir", type=Path, default=DEFAULT_GAME_DIR)
     fetch.add_argument("--bin-dir", type=Path, default=DEFAULT_BIN_DIR)
     fetch.add_argument("--champions-path", type=Path, default=DEFAULT_CHAMPIONS)
-    fetch.add_argument(
-        "--champions", help="comma-separated champion names (default: full roster)"
-    )
+    fetch.add_argument("--champions", help="comma-separated champion names (default: full roster)")
     fetch.add_argument("--limit", type=int, default=None)
     fetch.add_argument("--jq-bin", default="jq")
     fetch.add_argument(
         "--force",
         action="store_true",
-        help=(
-            "overwrite the tracked authority pair even when it has "
-            "uncommitted changes (destroys those local edits)"
-        ),
+        help=("overwrite the tracked authority pair even when it has " "uncommitted changes (destroys those local edits)"),
     )
 
     bis = commands.add_parser("bis", help="rebuild static/bis-profiles.json")
@@ -1386,26 +1193,14 @@ def _build_parser() -> argparse.ArgumentParser:
     packets.add_argument("--axword-source", type=Path, default=None)
     packets.add_argument("--wiki-db", type=Path, default=None)
     packets.add_argument("--static-path", type=Path, default=REVIEWED_PACKETS)
-    packets.add_argument(
-        "--no-rebuild",
-        action="store_true",
-        help="check the source receipts only; skip the rebuild-and-diff half",
-    )
-    wiki = commands.add_parser(
-        "wiki-refresh", help="refresh the source vault and query index"
-    )
-    wiki.add_argument(
-        "--scryglass-root", type=Path, default=os.environ.get("LCC_SCRYGLASS_ROOT")
-    )
-    wiki.add_argument(
-        "--wiki-db", type=Path, default=REPO_ROOT / "data/wiki/league-wiki.sqlite3"
-    )
+    packets.add_argument("--no-rebuild", action="store_true", help="check the source receipts only; skip the rebuild-and-diff half")
+    wiki = commands.add_parser("wiki-refresh", help="refresh the source vault and query index")
+    wiki.add_argument("--scryglass-root", type=Path, default=os.environ.get("LCC_SCRYGLASS_ROOT"))
+    wiki.add_argument("--wiki-db", type=Path, default=REPO_ROOT / "data/wiki/league-wiki.sqlite3")
     wiki.add_argument("--seed-vault", type=Path, default=None)
     wiki.add_argument("--axword-source", type=Path, default=None)
     wiki.add_argument("--scheduled", action="store_true")
-    wiki.add_argument(
-        "--anchor-date", type=date.fromisoformat, default=date(2026, 9, 9)
-    )
+    wiki.add_argument("--anchor-date", type=date.fromisoformat, default=date(2026, 9, 9))
     return parser
 
 
@@ -1432,16 +1227,10 @@ def main(argv: list[str] | None = None) -> int:
             database=args.wiki_db,
             seed_vault=args.seed_vault,
             audit_report=run_audit,
-            packet_report=lambda **kwargs: reviewed_packet_report(
-                axword_source=args.axword_source, **kwargs
-            ),
+            packet_report=lambda **kwargs: reviewed_packet_report(axword_source=args.axword_source, **kwargs),
         )
         report = (
-            scheduled_refresh(
-                anchor=args.anchor_date,
-                state_dir=args.wiki_db.parent / "wiki-schedule",
-                action=action,
-            )
+            scheduled_refresh(anchor=args.anchor_date, state_dir=args.wiki_db.parent / "wiki-schedule", action=action)
             if args.scheduled
             else action()
         )
@@ -1463,9 +1252,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "detect":
-        report, code = run_detect(
-            cdtb_bin=args.cdtb_bin, staleness_path=args.staleness_path
-        )
+        report, code = run_detect(cdtb_bin=args.cdtb_bin, staleness_path=args.staleness_path)
         print(json.dumps(report, indent=2, sort_keys=True))
         return code
 
@@ -1485,12 +1272,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "bis":
         try:
-            report = run_bis(
-                patch=args.patch,
-                output=args.output,
-                source=args.source,
-                axword_source=args.axword_source,
-            )
+            report = run_bis(patch=args.patch, output=args.output, source=args.source, axword_source=args.axword_source)
         except RuntimeError as exc:
             print(json.dumps({"status": "error", "reason": str(exc)}, indent=2))
             return 2

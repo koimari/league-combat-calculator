@@ -56,10 +56,7 @@ def _bin_record(object_name: str) -> dict:
 
 
 def _data_values(object_name: str) -> dict[str, list]:
-    return {
-        row["name"]: row["values"]
-        for row in _bin_record(object_name)["mSpell"]["DataValues"]
-    }
+    return {row["name"]: row["values"] for row in _bin_record(object_name)["mSpell"]["DataValues"]}
 
 
 @pytest.fixture(name="abilities")
@@ -108,9 +105,7 @@ class TestRapidFireIsAModeledWindowedSteroid:
         """
         parts = abilities["Q"]["parts"]
 
-        assert [(part.damage_type, part.amount) for part in parts] == [
-            ("physical", 0.0)
-        ]
+        assert [(part.damage_type, part.amount) for part in parts] == [("physical", 0.0)]
         assert [part.zero_policy for part in parts] == [STEROID_ZERO]
 
     def test_the_override_carries_the_window_and_nothing_else(self, abilities):
@@ -129,18 +124,9 @@ class TestRapidFireIsAModeledWindowedSteroid:
             assert forbidden not in override
 
     def test_both_numbers_ride_typed_atoms(self):
-        atoms = {
-            atom["atom_id"]: atom
-            for atom in _ability_atoms("Tristana", get_champion("Tristana"))["Q"]
-        }
+        atoms = {atom["atom_id"]: atom for atom in _ability_atoms("Tristana", get_champion("Tristana"))["Q"]}
 
-        assert atoms["ability.bonus _attack _speed"]["values"] == [
-            60.0,
-            75.0,
-            90.0,
-            105.0,
-            120.0,
-        ]
+        assert atoms["ability.bonus _attack _speed"]["values"] == [60.0, 75.0, 90.0, 105.0, 120.0]
         assert atoms["timing.active_duration"]["values"] == [7.0]
         assert atoms["timing.active_duration"]["units"] == ["s"]
 
@@ -151,13 +137,7 @@ class TestRapidFireIsAModeledWindowedSteroid:
         # Riot spell DataValues are rank-0-indexed: index 0 is the
         # rank-0 placeholder, so ranks 1-5 are indices 1..5.
         assert values["AttackSpeedMod"][0] == pytest.approx(0.45, abs=1e-6)
-        assert [round(v * 100) for v in values["AttackSpeedMod"][1:6]] == [
-            60,
-            75,
-            90,
-            105,
-            120,
-        ]
+        assert [round(v * 100) for v in values["AttackSpeedMod"][1:6]] == [60, 75, 90, 105, 120]
         assert set(values["BuffDuration"]) == {7.0}
 
     def test_q_scales_by_rank(self):
@@ -205,13 +185,9 @@ class TestTheWindowSplitsTheLiveAutoCount:
 
         cycles = (buffed_as * window + base_as * (duration - window)) * uptime
 
-        assert _fight(q_rank=5)["breakdown"]["auto_attacks"]["count"] == math.ceil(
-            cycles - phase
-        )
+        assert _fight(q_rank=5)["breakdown"]["auto_attacks"]["count"] == math.ceil(cycles - phase)
         # And the base fight is the plain single-rate stream.
-        assert base_fight["breakdown"]["auto_attacks"]["count"] == math.ceil(
-            base_as * duration * uptime - phase
-        )
+        assert base_fight["breakdown"]["auto_attacks"]["count"] == math.ceil(base_as * duration * uptime - phase)
 
     def test_the_window_raises_the_count_without_changing_per_hit_damage(self):
         buffed = _fight(q_rank=5)["breakdown"]["auto_attacks"]
@@ -265,23 +241,13 @@ class TestDrawABeadIsASourcedZeroDamageRow:
         source = engine_source()
 
         assert 'is_melee = champion_stats["is_melee"]' in source
-        occurrences = [
-            line.strip() for line in source.splitlines() if "attack_range" in line
-        ]
-        assert occurrences == [
-            '"bonus_attack_range": 20.0 * (threshold_value // 20),'
-        ], occurrences
+        occurrences = [line.strip() for line in source.splitlines() if "attack_range" in line]
+        assert occurrences == ['"bonus_attack_range": 20.0 * (threshold_value // 20),'], occurrences
 
 
 class TestModuleCoverageRecordsTheSplitVerdict:
     def test_coverage_map(self):
-        assert tristana.MODULE_COVERAGE == {
-            "P": "no_damage",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert tristana.MODULE_COVERAGE == {"P": "no_damage", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}
 
     def test_no_priced_ability_row_moved(self, abilities):
         assert abilities["W"]["total_raw"] == pytest.approx(210.0)

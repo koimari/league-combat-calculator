@@ -8,14 +8,7 @@ from pathlib import Path
 
 
 def write_or_check(
-    argv: list[str] | None = None,
-    *,
-    description: str,
-    target: Path,
-    root: Path,
-    render: Callable[[], str],
-    stale: str,
-    fresh: str,
+    argv: list[str] | None = None, *, description: str, target: Path, root: Path, render: Callable[[], str], stale: str, fresh: str
 ) -> int:
     """Write the rendered file under --write; under --check, say whether it matches."""
     parser = argparse.ArgumentParser(description=description)

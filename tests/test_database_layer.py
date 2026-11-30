@@ -100,16 +100,8 @@ def test_save_and_load_build_round_trip(sqlite_database):
 def test_save_build_validation(sqlite_database):
     client = _client()
     assert client.post("/api/builds", json={}).status_code == 400
-    assert (
-        client.post("/api/builds", json=_build_payload(items="not-a-list")).status_code
-        == 400
-    )
-    assert (
-        client.post(
-            "/api/builds", json=_build_payload(ability_ranks="nope")
-        ).status_code
-        == 400
-    )
+    assert client.post("/api/builds", json=_build_payload(items="not-a-list")).status_code == 400
+    assert client.post("/api/builds", json=_build_payload(ability_ranks="nope")).status_code == 400
     assert client.post("/api/builds", json=_build_payload(level=99)).status_code == 400
 
 
@@ -199,9 +191,7 @@ def test_share_link_unknown_token_and_missing_build(sqlite_database):
 def test_share_link_slug_validation(sqlite_database):
     client = _client()
     build_id = client.post("/api/builds", json=_build_payload()).get_json()["build_id"]
-    ok = client.post(
-        "/api/share", json={"build_id": build_id, "slug": "ahri-vs-darius_1"}
-    )
+    ok = client.post("/api/share", json={"build_id": build_id, "slug": "ahri-vs-darius_1"})
     assert ok.status_code == 201
     bad = client.post("/api/share", json={"build_id": build_id, "slug": "bad slug!"})
     assert bad.status_code == 400
@@ -355,9 +345,7 @@ def _statements_touching_cached_results(action):
 def test_cache_set_writes_one_upsert_statement(sqlite_database):
     """One statement decides the row, so no reader-writer gap exists to lose."""
     key = db.stable_cache_key("calculate", {"champion": "Ahri"})
-    statements = _statements_touching_cached_results(
-        lambda: db.cache_set(key, {"total_damage": 1.0})
-    )
+    statements = _statements_touching_cached_results(lambda: db.cache_set(key, {"total_damage": 1.0}))
     assert len(statements) == 1, statements
     assert statements[0].upper().startswith("INSERT INTO CACHED_RESULTS")
     assert "ON CONFLICT" in statements[0].upper()
@@ -448,22 +436,8 @@ def test_cache_consulted_by_calculate_when_configured(sqlite_database, monkeypat
 def test_cache_bypassed_in_testing_mode(sqlite_database):
     """TESTING bypasses the result cache even with DATABASE_URL configured."""
     client = _client()
-    payload = {
-        "champion": "Ahri",
-        "level": 18,
-        "items": [],
-        "enemies": [],
-        "allies": [],
-    }
-    payload.update(
-        {
-            "target_health": 1000,
-            "target_armor": 50,
-            "target_mr": 40,
-            "fight_mode": "one_rotation",
-            "rotations": 1,
-        }
-    )
+    payload = {"champion": "Ahri", "level": 18, "items": [], "enemies": [], "allies": []}
+    payload.update({"target_health": 1000, "target_armor": 50, "target_mr": 40, "fight_mode": "one_rotation", "rotations": 1})
     first = client.post("/api/calculate", json=payload)
     assert first.status_code == 200
     assert client.post("/api/calculate", json=payload).status_code == 200

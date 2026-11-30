@@ -27,21 +27,12 @@ from src.calculator.stats import ATTACK_SPEED_CAP
 # ``_reattribute_empowered_swings`` consumes six of the seven swings, which
 # leaves a crit-roll assertion one swing to land on.  Turning the halving off
 # leaves four ordinary swings.
-_PAIR_OPTIONS: dict[str, dict[str, object]] = {
-    "Nasus": {"r_q_cooldown_halved": False},
-}
+_PAIR_OPTIONS: dict[str, dict[str, object]] = {"Nasus": {"r_q_cooldown_halved": False}}
 
 
 def _coverage(champion: str, items: list[str], **extra):
     """One timed level-18 fight's coverage block, through the public path."""
-    payload = {
-        "champion": champion,
-        "level": 18,
-        "items": items,
-        "fight_mode": "timed",
-        "include_auto_attacks": True,
-        **extra,
-    }
+    payload = {"champion": champion, "level": 18, "items": items, "fight_mode": "timed", "include_auto_attacks": True, **extra}
     if champion in _PAIR_OPTIONS and "champion_options" not in payload:
         payload["champion_options"] = dict(_PAIR_OPTIONS[champion])
     return calculate_payload(payload)["timeline_coverage"]
@@ -59,23 +50,12 @@ def _engine_rows(champion: str, items: list[str], *, deterministic: bool = False
     invariant below is about the numbers the engine authored, so this runs
     the identically resolved scenario and reads the rows themselves.
     """
-    payload = {
-        "champion": champion,
-        "level": 18,
-        "items": items,
-        "fight_mode": "timed",
-        "include_auto_attacks": True,
-    }
+    payload = {"champion": champion, "level": 18, "items": items, "fight_mode": "timed", "include_auto_attacks": True}
     if champion in _PAIR_OPTIONS:
         payload["champion_options"] = dict(_PAIR_OPTIONS[champion])
     request = parse_scenario_request(payload, deterministic=deterministic)
     resolved = resolve_scenario(request)
-    result = run_fight(
-        resolved.champion_data,
-        request.level,
-        list(resolved.items),
-        resolved.fight_params,
-    )
+    result = run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)
     return result["breakdown"]
 
 
@@ -116,10 +96,7 @@ ROLLED_CRIT_PAIRS = [
 # The same mechanism without any roll: Sundered Sky's forced first-auto
 # crit and Fiendhunter's empowered opening swings make the stream unequal
 # in deterministic pricing too.
-UNEQUAL_SWING_PAIRS = [
-    ("Fiora", "Sundered Sky"),
-    ("Jayce", "Fiendhunter Bolts"),
-]
+UNEQUAL_SWING_PAIRS = [("Fiora", "Sundered Sky"), ("Jayce", "Fiendhunter Bolts")]
 
 # The slots whose casts claim those champions' swings.
 _EMPOWERING_SLOTS = {"Fiora": ("E",), "Jayce": ("W", "R")}
@@ -142,9 +119,7 @@ class TestEmpoweredSwingReattributionPricesItsOwnLedger:
     ledger — one realization — in both modes.
     """
 
-    @pytest.mark.parametrize(
-        ("champion", "item"), ROLLED_CRIT_PAIRS + UNEQUAL_SWING_PAIRS
-    )
+    @pytest.mark.parametrize(("champion", "item"), ROLLED_CRIT_PAIRS + UNEQUAL_SWING_PAIRS)
     def test_pair_certifies_on_every_run(self, champion, item):
         for _ in range(CRIT_ROLL_RUNS):
             coverage = _coverage(champion, [item])
@@ -172,9 +147,7 @@ class TestEmpoweredSwingReattributionPricesItsOwnLedger:
             crits = [event for event in events if event["critical_strike"]]
             rolled_a_crit = rolled_a_crit or bool(crits)
             assert len(events) == row["count"]
-            assert sum(event["damage"] for event in events) == pytest.approx(
-                row["total_damage"], rel=1e-9, abs=1e-6
-            )
+            assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"], rel=1e-9, abs=1e-6)
             # The published crit split counts the swings the row kept, not
             # a proportion of the swings it started with.
             assert len(crits) == row["num_crits"]
@@ -188,14 +161,10 @@ class TestEmpoweredSwingReattributionPricesItsOwnLedger:
         breakdown = _engine_rows(champion, [item], deterministic=True)
         rows = [breakdown["auto_attacks"]]
         rows += [breakdown[slot] for slot in _EMPOWERING_SLOTS[champion]]
-        dealt = {
-            round(event["damage"], 6) for row in rows for event in row["damage_events"]
-        }
+        dealt = {round(event["damage"], 6) for row in rows for event in row["damage_events"]}
         assert len(dealt) > 1
         for row in rows:
-            assert sum(event["damage"] for event in row["damage_events"]) == (
-                pytest.approx(row["total_damage"], rel=1e-9, abs=1e-6)
-            )
+            assert sum(event["damage"] for event in row["damage_events"]) == (pytest.approx(row["total_damage"], rel=1e-9, abs=1e-6))
 
 
 class TestAbilityAttackOnHitRows:
@@ -308,22 +277,12 @@ class TestExposeWeaknessRow:
     """
 
     def test_braum_bloodsong_support_certifies_complete(self):
-        coverage = _coverage(
-            "Braum",
-            ["Bloodsong"],
-            role="support",
-            role_quest_complete=True,
-        )
+        coverage = _coverage("Braum", ["Bloodsong"], role="support", role_quest_complete=True)
         assert "expose_weakness_Bloodsong" in coverage["exact_sources"]
         assert coverage["complete"] is True
 
     def test_camille_bloodsong_support_certifies_complete(self):
-        coverage = _coverage(
-            "Camille",
-            ["Bloodsong"],
-            role="support",
-            role_quest_complete=True,
-        )
+        coverage = _coverage("Camille", ["Bloodsong"], role="support", role_quest_complete=True)
         assert "expose_weakness_Bloodsong" in coverage["exact_sources"]
         assert coverage["complete"] is True
 
@@ -404,12 +363,7 @@ def _eclipse_row(champion: str, duration: float):
         deterministic=True,
     )
     resolved = resolve_scenario(request)
-    result = run_fight(
-        resolved.champion_data,
-        request.level,
-        list(resolved.items),
-        resolved.fight_params,
-    )
+    result = run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)
     return result["breakdown"]["proc_Eclipse"]
 
 
@@ -444,22 +398,15 @@ class TestEclipseStackPairingCadence:
 
     @pytest.mark.parametrize("champion", ["Ziggs", "Skarner", "Ahri", "Aatrox"])
     @pytest.mark.parametrize("duration", [5.0, 8.0, 10.0, 20.0, 30.0])
-    def test_consecutive_procs_wait_out_the_per_target_cooldown(
-        self, champion, duration
-    ):
+    def test_consecutive_procs_wait_out_the_per_target_cooldown(self, champion, duration):
         row = _eclipse_row(champion, duration)
         times = [event["time"] for event in row["damage_events"]]
         assert times == sorted(times)
-        assert all(
-            later - earlier >= ECLIPSE_COOLDOWN - 1e-9
-            for earlier, later in itertools.pairwise(times)
-        )
+        assert all(later - earlier >= ECLIPSE_COOLDOWN - 1e-9 for earlier, later in itertools.pairwise(times))
 
     @pytest.mark.parametrize("champion", ["Ziggs", "Skarner", "Ahri", "Aatrox"])
     @pytest.mark.parametrize("duration", [5.0, 8.0, 10.0, 20.0, 30.0])
-    def test_every_proc_pairs_two_hits_inside_the_stack_window(
-        self, champion, duration
-    ):
+    def test_every_proc_pairs_two_hits_inside_the_stack_window(self, champion, duration):
         """Two distinct cast instances land in the window that armed it."""
         payload = {
             "champion": champion,
@@ -470,23 +417,12 @@ class TestEclipseStackPairingCadence:
             "fight_duration": duration,
         }
         ledger = calculate_payload(payload)["damage_events"]
-        instances = {
-            (event["source"], round(float(event["time"]), 3))
-            for event in ledger
-            if event["source"] != "proc_Eclipse"
-        }
-        procs = [
-            float(event["time"])
-            for event in ledger
-            if event["source"] == "proc_Eclipse"
-        ]
+        instances = {(event["source"], round(float(event["time"]), 3)) for event in ledger if event["source"] != "proc_Eclipse"}
+        procs = [float(event["time"]) for event in ledger if event["source"] == "proc_Eclipse"]
         ready = 0.0
         for proc in procs:
             window = [
-                time
-                for _source, time in instances
-                if proc - ECLIPSE_STACK_WINDOW - 1e-6 <= time <= proc + 1e-6
-                and time >= ready - 1e-6
+                time for _source, time in instances if proc - ECLIPSE_STACK_WINDOW - 1e-6 <= time <= proc + 1e-6 and time >= ready - 1e-6
             ]
             assert len(window) >= 2
             ready = proc + ECLIPSE_COOLDOWN
@@ -510,24 +446,13 @@ class TestEclipseStackPairingCadence:
         """
         row = _eclipse_row("Skarner", 8.0)
         assert row["count"] == 1
-        assert [event["time"] for event in row["damage_events"]] == [
-            pytest.approx(0.3448, abs=1e-4)
-        ]
+        assert [event["time"] for event in row["damage_events"]] == [pytest.approx(0.3448, abs=1e-4)]
 
 
 #: Champions whose Eclipse row was coarse before the walk was completed —
 #: one per reason a cursor can abandon a cast (an up-rounded cast
 #: time, a multi-hit cast's repeated packets, a forced-swing cast).
-ECLIPSE_COARSE_CHAMPIONS = [
-    "Ziggs",
-    "Jayce",
-    "Ambessa",
-    "Alistar",
-    "Blitzcrank",
-    "Jarvan IV",
-    "Camille",
-    "Draven",
-]
+ECLIPSE_COARSE_CHAMPIONS = ["Ziggs", "Jayce", "Ambessa", "Alistar", "Blitzcrank", "Jarvan IV", "Camille", "Draven"]
 
 
 class TestEclipseTimedCoverage:
@@ -553,9 +478,7 @@ def _hyper_charge_windup() -> float:
     return champion_windup(get_champion("Jayce")).seconds(ATTACK_SPEED_CAP)
 
 
-def _swing_schedule(
-    monkeypatch, champion: str, items: list[str], duration: float
-) -> list[float]:
+def _swing_schedule(monkeypatch, champion: str, items: list[str], duration: float) -> list[float]:
     """The whole authored swing schedule the fight priced against.
 
     The published ``auto_attacks`` row is only the swings the stream KEPT
@@ -586,12 +509,7 @@ def _swing_schedule(
         deterministic=True,
     )
     resolved = resolve_scenario(request)
-    run_fight(
-        resolved.champion_data,
-        request.level,
-        list(resolved.items),
-        resolved.fight_params,
-    )
+    run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)
     assert captured, "the fight priced no auto stream"
     longest = max(captured, key=len)
     assert all(times == longest for times in captured if times), "schedule disagreed"
@@ -611,9 +529,7 @@ class TestEmpoweredBurstSwingSchedule:
 
     @pytest.mark.parametrize("duration", BURST_DURATIONS)
     @pytest.mark.parametrize("items", [[], ["Eclipse"], ["Fiendhunter Bolts"]])
-    def test_no_swing_is_authored_past_the_end_of_the_fight(
-        self, monkeypatch, items, duration
-    ):
+    def test_no_swing_is_authored_past_the_end_of_the_fight(self, monkeypatch, items, duration):
         times = _swing_schedule(monkeypatch, "Jayce", items, duration)
         assert times
         assert max(times) <= duration + 1e-9
@@ -632,11 +548,7 @@ class TestEmpoweredBurstSwingSchedule:
                 "fight_duration": duration,
             }
         )
-        casts = [
-            float(event["time"])
-            for event in payload["cast_timeline"]
-            if event["slot"] == "W"
-        ]
+        casts = [float(event["time"]) for event in payload["cast_timeline"] if event["slot"] == "W"]
         times = _swing_schedule(monkeypatch, "Jayce", ["Eclipse"], duration)
         windup = _hyper_charge_windup()
         first_impacts = [cast + windup for cast in casts if cast + windup < duration]
@@ -666,23 +578,11 @@ class TestEmpoweredBurstSwingSchedule:
 def _breakdown(champion: str, items: list[str], **extra):
     """One timed level-18 fight's own breakdown, unrounded."""
     request = parse_scenario_request(
-        {
-            "champion": champion,
-            "level": 18,
-            "items": items,
-            "fight_mode": "timed",
-            "include_auto_attacks": True,
-            **extra,
-        },
+        {"champion": champion, "level": 18, "items": items, "fight_mode": "timed", "include_auto_attacks": True, **extra},
         deterministic=True,
     )
     resolved = resolve_scenario(request)
-    return run_fight(
-        resolved.champion_data,
-        request.level,
-        list(resolved.items),
-        resolved.fight_params,
-    )
+    return run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)
 
 
 # Every one of these is a lethality/armor-penetration build on a champion
@@ -711,9 +611,7 @@ class TestAnEmptyAutoRowIsWorthExactlyZero:
     """
 
     @pytest.mark.parametrize(("champion", "item", "duration"), GAVE_AWAY_EVERY_SWING)
-    def test_the_row_is_exactly_zero_and_the_fight_certifies(
-        self, champion, item, duration
-    ):
+    def test_the_row_is_exactly_zero_and_the_fight_certifies(self, champion, item, duration):
         fight = {"fight_duration": duration}
         row = _breakdown(champion, [item], **fight)["breakdown"]["auto_attacks"]
         assert row["count"] == 0
@@ -727,12 +625,7 @@ class TestAnEmptyAutoRowIsWorthExactlyZero:
 # Each of these declares ``empowers_next_auto`` and owns no part that emits
 # its own events, so the row's whole damage is the swing reattribution
 # moves onto it.
-EMPOWERED_ROWS = [
-    ("Leona", "Q"),
-    ("Cho'Gath", "E"),
-    ("Fiora", "E"),
-    ("Jax", "W"),
-]
+EMPOWERED_ROWS = [("Leona", "Q"), ("Cho'Gath", "E"), ("Fiora", "E"), ("Jax", "W")]
 
 
 class TestEmpoweredRowsAuthorTheSwingsTheyConsumed:
@@ -749,9 +642,7 @@ class TestEmpoweredRowsAuthorTheSwingsTheyConsumed:
         row = _breakdown(champion, ["Fimbulwinter"])["breakdown"][slot]
         events = row["damage_events"]
         assert events
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"], rel=1e-9, abs=1e-6
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"], rel=1e-9, abs=1e-6)
 
     @pytest.mark.parametrize(("champion", "slot"), EMPOWERED_ROWS)
     def test_events_land_on_the_swings_the_casts_claimed(self, champion, slot):
@@ -763,16 +654,9 @@ class TestEmpoweredRowsAuthorTheSwingsTheyConsumed:
         """
         result = _breakdown(champion, ["Fimbulwinter"])
         moved = {float(e["time"]) for e in result["breakdown"][slot]["damage_events"]}
-        kept = {
-            float(e["time"])
-            for e in result["breakdown"]["auto_attacks"]["damage_events"]
-        }
+        kept = {float(e["time"]) for e in result["breakdown"]["auto_attacks"]["damage_events"]}
         stream = sorted(moved | kept)
-        casts = [
-            float(event["time"])
-            for event in result["cast_timeline"]
-            if event["slot"] == slot
-        ]
+        casts = [float(event["time"]) for event in result["cast_timeline"] if event["slot"] == slot]
         assert casts
         assert not moved & kept
         for cast in casts:
@@ -790,17 +674,8 @@ class TestEmpoweredRowsAuthorTheSwingsTheyConsumed:
         rather than repeating the cast time once per hit.
         """
         result = _breakdown("Jayce", ["Fimbulwinter"], fight_duration=10.0)
-        times = sorted(
-            {
-                round(float(e["time"]), 3)
-                for e in result["breakdown"]["W"]["damage_events"]
-            }
-        )
-        casts = sorted(
-            round(float(event["time"]), 3)
-            for event in result["cast_timeline"]
-            if event["slot"] == "W"
-        )
+        times = sorted({round(float(e["time"]), 3) for e in result["breakdown"]["W"]["damage_events"]})
+        casts = sorted(round(float(event["time"]), 3) for event in result["cast_timeline"] if event["slot"] == "W")
         assert len(times) > len(casts)
         windup = _hyper_charge_windup()
         for cast in casts:
@@ -833,9 +708,7 @@ class TestADeclaredControlKindRidesTheConsumedSwing:
         def declared(*args, **kwargs):
             entries = parse(*args, **kwargs)
             entry = entries["E"]
-            entry["parts"] = tuple(
-                _replace(part, cc_kind="slow") for part in entry["parts"]
-            )
+            entry["parts"] = tuple(_replace(part, cc_kind="slow") for part in entry["parts"])
             return entries
 
         declared.cc_kinds = {**parse.cc_kinds, "E": "slow"}
@@ -846,11 +719,7 @@ class TestADeclaredControlKindRidesTheConsumedSwing:
         monkeypatch.setattr(champions, "_MODULE_CONTRACTS", {})
 
         result = _breakdown("Cho'Gath", ["Fimbulwinter"])
-        marked = [
-            event
-            for event in result["damage_events"]
-            if event.get("source_key") == "E" and event.get("cc_kind") == "slow"
-        ]
+        marked = [event for event in result["damage_events"] if event.get("source_key") == "E" and event.get("cc_kind") == "slow"]
         assert len(marked) == len(result["breakdown"]["E"]["damage_events"])
         assert result["timeline_coverage"]["coarse_sources"] == []
         assert result["timeline_coverage"]["complete"] is True

@@ -38,11 +38,7 @@ PUBLISHED_PHASES = [
 
 
 def test_capability_contract_exposes_named_participant_and_catalog_fields() -> None:
-    contract = public_capability_contract(
-        input_limits={"level": (1.0, 18.0)},
-        champion_option_count=2,
-        item_option_count=3,
-    )
+    contract = public_capability_contract(input_limits={"level": (1.0, 18.0)}, champion_option_count=2, item_option_count=3)
 
     assert contract["schema_version"] == 9
     assert contract["participants"]["main"]["fields"]["champion"]["supported"]
@@ -52,11 +48,7 @@ def test_capability_contract_exposes_named_participant_and_catalog_fields() -> N
 
 def test_the_contract_names_both_published_stat_surfaces() -> None:
     """The two blocks are labelled, and the label vocabulary is published."""
-    contract = public_capability_contract(
-        input_limits={"level": (1.0, 18.0)},
-        champion_option_count=0,
-        item_option_count=0,
-    )
+    contract = public_capability_contract(input_limits={"level": (1.0, 18.0)}, champion_option_count=0, item_option_count=0)
     surfaces = contract["stat_surfaces"]
     assert surfaces["label_key"] == "stats_state"
     assert set(surfaces["states"]) == {PRE_COMBAT_STATS, FIGHT_EFFECTIVE_STATS}
@@ -64,10 +56,7 @@ def test_the_contract_names_both_published_stat_surfaces() -> None:
     assert "ability stat buff" in surfaces["states"][FIGHT_EFFECTIVE_STATS]
     # A published copy, so a caller cannot edit the module's declaration.
     surfaces["states"].clear()
-    assert set(STAT_SURFACE_CONTRACT["states"]) == {
-        PRE_COMBAT_STATS,
-        FIGHT_EFFECTIVE_STATS,
-    }
+    assert set(STAT_SURFACE_CONTRACT["states"]) == {PRE_COMBAT_STATS, FIGHT_EFFECTIVE_STATS}
 
 
 def test_the_published_phase_list_is_derived_from_the_transition_ladder() -> None:
@@ -89,9 +78,7 @@ def test_the_aura_rank_publishes_its_own_name_in_ledger_order() -> None:
     assert PUBLISHED_PHASES.index("persistent_aura_arming") == 2
     assert PUBLISHED_PHASES[1] == public_phase(TransitionRank.BARRIER_GRANT)
     assert PUBLISHED_PHASES[3] == public_phase(TransitionRank.DAMAGE)
-    assert public_phase(TransitionRank.AURA_ARM) != public_phase(
-        TransitionRank.DEBUFF_ARM
-    )
+    assert public_phase(TransitionRank.AURA_ARM) != public_phase(TransitionRank.DEBUFF_ARM)
 
 
 def test_public_phase_is_total_over_the_ladder() -> None:
@@ -104,11 +91,7 @@ def test_public_phase_is_total_over_the_ladder() -> None:
 def test_the_producer_less_rank_carries_the_name_no_transition_emits() -> None:
     """``death_or_terminal_cutoff`` is published by ``TERMINAL`` alone."""
     assert public_phase(TransitionRank.TERMINAL) == "death_or_terminal_cutoff"
-    carriers = [
-        rank
-        for rank in TransitionRank
-        if public_phase(rank) == "death_or_terminal_cutoff"
-    ]
+    carriers = [rank for rank in TransitionRank if public_phase(rank) == "death_or_terminal_cutoff"]
     assert carriers == [TransitionRank.TERMINAL]
 
 
@@ -127,13 +110,7 @@ def test_no_producer_emits_the_terminal_rank() -> None:
     )
     assert namers == [PHASES.relative_to(ROOT).as_posix()]
 
-    kinds = [kind.value for kind in ActionKind] + [
-        "heal",
-        "regen",
-        "invulnerability",
-        "unlisted_kind",
-        "",
-    ]
+    kinds = [kind.value for kind in ActionKind] + ["heal", "regen", "invulnerability", "unlisted_kind", ""]
     for kind in kinds:
         assert support_transition_rank({"kind": kind}) is not TransitionRank.TERMINAL
 

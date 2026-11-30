@@ -1,18 +1,3 @@
-"""Precision's minor runes.
-
-Precision is the path that pays for a long game. Row 1 rewards a takedown or
-a kill, row 2 grows a stat with a game-long ``Legend`` counter, and row 3
-amplifies damage behind a health gate. The pair engine simulates one fight,
-so the counter is a declared option defaulting to no stacks (decision 5) and
-the row-1 rewards are receipted refusals rather than invented events.
-
-Row 3 is the conditional-damage row. Two of its runes gate on the *target's*
-health and are one shape read off the same three cached keys — Coup de Grace
-below a share, Cut Down above one. Last Stand gates on the *holder's* health,
-which the pair engine does not track, so it is a flat amplifier whose gate is
-a declared option.
-"""
-
 from collections.abc import Callable, Mapping
 from typing import Any, NamedTuple
 
@@ -42,20 +27,10 @@ from ..rune_effects import (
     stack_count_option,
 )
 
-#: ``Legend`` stacks are earned across a whole game — takedowns, epic
-#: monsters, minions — and one simulated fight earns none of them. The count
-#: is therefore a declared option (decision 5) whose default is the
-#: un-stacked state, never a typical value inferred from the fight.
 _LEGEND_STACKS = "legend_stacks"
 
 
 def _legend_stack_option(rune_name: str) -> RuneOption:
-    """The stack-count option one Legend rune declares, bounded by its cache.
-
-    The ceiling is the rune's own ``max_stacks`` — Alacrity and Haste cap at
-    ten, Bloodline at fifteen — so the control refuses a count the rune could
-    never reach instead of accepting one and quietly clamping it.
-    """
     return stack_count_option(
         rune_name,
         _LEGEND_STACKS,
@@ -66,17 +41,9 @@ def _legend_stack_option(rune_name: str) -> RuneOption:
 
 
 def _compile_legend_alacrity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Legend: Alacrity: bonus attack speed, a base plus a per-stack step.
-
-    Both halves are stated in one wiki sentence and both come out of the
-    cache; the stack count that multiplies the step is the declared option,
-    and the grant reaches the fight where every other attack-speed bonus does.
-    """
     name = "Legend: Alacrity"
     effects = RuneValues(name, entry.get("effects", {}))
-    base, per_stack, ceiling = effects.numbers(
-        "attack_speed_percent", "attack_speed_percent_per_stack", "max_stacks"
-    )
+    base, per_stack, ceiling = effects.numbers("attack_speed_percent", "attack_speed_percent_per_stack", "max_stacks")
     amount = per_stack_grant(name, base, per_stack, _LEGEND_STACKS)
 
     return RuneStatGrantEffect(
@@ -93,26 +60,13 @@ def _compile_legend_alacrity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
 
 
 def _compile_legend_bloodline(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
-    """Compile Legend: Bloodline: life steal per stack, bonus health at the last.
-
-    Both halves off one stack count, in one declaration, because that count
-    is what could otherwise drift between them. The life steal lands in the
-    channel the fight's own life-steal walk reads, so it becomes timed heal
-    packets off the holder's physical attacks exactly as an item's does; the
-    bonus health arrives whole or not at all, as the rune states it.
-    """
     name = "Legend: Bloodline"
     effects = RuneValues(name, entry.get("effects", {}))
-    health, per_stack, ceiling = effects.numbers(
-        "bonus_health", "life_steal_percent_per_stack", "max_stacks"
-    )
+    health, per_stack, ceiling = effects.numbers("bonus_health", "life_steal_percent_per_stack", "max_stacks")
 
     def amounts(context: RuneStatContext) -> Mapping[RuneStat, float]:
         stacks = context.option(name, _LEGEND_STACKS, 0.0)
-        return {
-            RuneStat.LIFESTEAL_PERCENT: per_stack * stacks,
-            RuneStat.BONUS_HEALTH: health if stacks >= ceiling else 0.0,
-        }
+        return {RuneStat.LIFESTEAL_PERCENT: per_stack * stacks, RuneStat.BONUS_HEALTH: health if stacks >= ceiling else 0.0}
 
     return RuneMultiStatGrantEffect(
         rune_name=name,
@@ -132,13 +86,6 @@ def _compile_legend_bloodline(entry: Mapping[str, Any]) -> RuneMultiStatGrantEff
 
 
 def _compile_legend_haste(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Legend: Haste: basic ability haste, one step per Legend stack.
-
-    Its own channel, not the general one: the engine reads a
-    ``basic_ability_haste`` stat for the Q/W/E cooldowns it walks and a
-    separate ultimate haste for R, and granting this rune's haste into the
-    general channel would shorten a cooldown it does not touch.
-    """
     name = "Legend: Haste"
     effects = RuneValues(name, entry.get("effects", {}))
     per_stack = effects.number("basic_ability_haste_per_stack")
@@ -164,46 +111,19 @@ def _compile_legend_haste(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
 
 
 def _target_health_amp(name: str) -> RuneConditionalAmpEffect:
-    """Compile one target-health-gated amplifier: the rune's identity, no more.
-
-    Its share, its amplifier and its side of the threshold (Coup de Grace
-    below, Cut Down above) are the amp chain's ``TARGET_HEALTH_GATE`` row."""
-    return RuneConditionalAmpEffect(
-        rune_name=name,
-        breakdown_key=breakdown_key(name),
-        display_name=display_name(name),
-    )
+    return RuneConditionalAmpEffect(rune_name=name, breakdown_key=breakdown_key(name), display_name=display_name(name))
 
 
-#: Precision's row-1 rewards: disposition, the reason that becomes the
-#: receipt, and any further half this engine refuses. Each pays out on an
-#: event one simulated fight between two champions never produces, and two of
-#: them pay in health there is no rune channel to receive.
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     "Presence of Mind": (
         Disposition.WITHHELD,
-        "it restores mana or energy, and the fight's rotation is not gated by "
-        "a resource — nothing it refills would buy another cast",
-        (
-            "Presence of Mind's takedown refund is withheld for a second "
-            "reason as well: the simulated fight scores no takedown.",
-        ),
-    ),
+        "it restores mana or energy, and the fight's rotation is not gated by " "a resource — nothing it refills would buy another cast",
+        ("Presence of Mind's takedown refund is withheld for a second " "reason as well: the simulated fight scores no takedown.",),
+    )
 }
 
 
 def _compile_absorb_life(entry: Mapping[str, Any]) -> RuneHealEffect:
-    """Compile Absorb Life: a leveled heal on a kill the fight actually scored.
-
-    Its refusal said the pair engine prices one champion against one
-    champion and there is nothing to kill. The first half was already
-    false — a fight may be run against a minion — and the second is false
-    of any fight the target does not survive, which is the exact event
-    Triumph is already paid on. So the rune rides that stream, at the same
-    dated instant, and what stays withheld is every OTHER kill: the minions
-    and monsters a lane pays it on are not in this fight, so the reading is
-    a floor.
-    """
     name = "Absorb Life"
     effects = RuneValues(name, entry.get("effects", {}))
     by_level = required_leveling(name, effects)
@@ -214,7 +134,6 @@ def _compile_absorb_life(entry: Mapping[str, Any]) -> RuneHealEffect:
     return RuneHealEffect(
         rune_name=name,
         trigger=RuneHealTrigger.TAKEDOWNS,
-        # Every kill pays; nothing gates a second one but a second kill.
         cooldown_seconds=0.0,
         delay_seconds=0.0,
         amount=amount,
@@ -233,20 +152,9 @@ def _compile_absorb_life(entry: Mapping[str, Any]) -> RuneHealEffect:
 
 
 def _compile_triumph(entry: Mapping[str, Any]) -> RuneHealEffect:
-    """Compile Triumph: a share of maximum health on a champion takedown.
-
-    Its takedown is not an option and not an invention: the fight scores one
-    exactly when the target ends at or below zero health, and a fight the
-    target survives pays nothing. What the pair engine still cannot supply
-    is the *holder's* missing health, so that half of the heal is disclosed
-    rather than estimated — and the gold is not damage and never joins a
-    total.
-    """
     name = "Triumph"
     effects = RuneValues(name, entry.get("effects", {}))
-    max_health_ratio, missing_health_ratio, gold = effects.numbers(
-        "max_health_heal_ratio", "missing_health_heal_ratio", "flat_gold"
-    )
+    max_health_ratio, missing_health_ratio, gold = effects.numbers("max_health_heal_ratio", "missing_health_heal_ratio", "flat_gold")
 
     def amount(inputs: DamageInputs) -> float:
         return max_health_ratio * champion_stat(inputs.champion_stats, "health")
@@ -254,7 +162,6 @@ def _compile_triumph(entry: Mapping[str, Any]) -> RuneHealEffect:
     return RuneHealEffect(
         rune_name=name,
         trigger=RuneHealTrigger.TAKEDOWNS,
-        # Every takedown pays; nothing gates a second one but a second kill.
         cooldown_seconds=0.0,
         delay_seconds=effects.number("proc_delay_seconds"),
         amount=amount,
@@ -273,25 +180,16 @@ def _compile_triumph(entry: Mapping[str, Any]) -> RuneHealEffect:
     )
 
 
-#: Last Stand's gate is the holder's own health, and the pair engine prices
-#: outgoing damage without tracking it — so the health it reads is an option
-#: with a disclosed default (decision 5). The default is full health, which
-#: is the un-triggered state: at 100 the rune amplifies nothing, so a fight
-#: with it selected is the fight priced without it.
 _SELF_HEALTH_PERCENT = "self_health_percent"
-#: The un-triggered default: full health, where Last Stand amplifies nothing.
 _FULL_HEALTH_PERCENT = 100.0
 
 
 class _RampEnd(NamedTuple):
-    """One end of a ramping amplifier: its gate, and what it pays there."""
-
     health: float
     ratio: float
 
 
 def _ramp_end(name: str, effects: RuneValues, prefix: str) -> _RampEnd:
-    """Read one end of a self-health-gated amplifier out of the cache."""
     gate = str(effects.value(f"{prefix}damage_amp_health_gate"))
     if gate != "self_below":
         raise KeyError(
@@ -300,21 +198,10 @@ def _ramp_end(name: str, effects: RuneValues, prefix: str) -> _RampEnd:
             "arms below a share of the holder's own health — wiki "
             "description reordered"
         )
-    return _RampEnd(
-        health=effects.number(f"{prefix}damage_amp_health_ratio"),
-        ratio=effects.number(f"{prefix}damage_amp_ratio"),
-    )
+    return _RampEnd(health=effects.number(f"{prefix}damage_amp_health_ratio"), ratio=effects.number(f"{prefix}damage_amp_ratio"))
 
 
 def _compile_last_stand(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
-    """Compile Last Stand: more damage the lower the holder's own health.
-
-    The wiki states the two ends and the direction between them — 5% on
-    arming below 60% health, rising with missing health to 11% below 30% —
-    and nothing about the shape of the rise. It is read as linear in the
-    holder's remaining health, the one reading its two endpoints determine,
-    and the rune discloses that.
-    """
     name = "Last Stand"
     effects = RuneValues(name, entry.get("effects", {}))
     armed = _ramp_end(name, effects, "")
@@ -329,9 +216,7 @@ def _compile_last_stand(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
     span = armed.health - peak.health
 
     def amp_ratio(context: RuneAmpContext) -> float:
-        health = (
-            context.option(name, _SELF_HEALTH_PERCENT, _FULL_HEALTH_PERCENT) / 100.0
-        )
+        health = context.option(name, _SELF_HEALTH_PERCENT, _FULL_HEALTH_PERCENT) / 100.0
         if health >= armed.health:
             return 0.0
         if health <= peak.health:
@@ -357,10 +242,7 @@ def _compile_last_stand(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
 
 
 COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
-    **{
-        name: no_damage_compiler(name, *declaration)
-        for name, declaration in _NO_DAMAGE.items()
-    },
+    **{name: no_damage_compiler(name, *declaration) for name, declaration in _NO_DAMAGE.items()},
     "Absorb Life": _compile_absorb_life,
     "Triumph": _compile_triumph,
     "Legend: Alacrity": _compile_legend_alacrity,
@@ -372,10 +254,7 @@ COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
 }
 
 OPTIONS: dict[str, tuple[RuneOption, ...]] = {
-    **{
-        name: (_legend_stack_option(name),)
-        for name in ("Legend: Alacrity", "Legend: Bloodline", "Legend: Haste")
-    },
+    **{name: (_legend_stack_option(name),) for name in ("Legend: Alacrity", "Legend: Bloodline", "Legend: Haste")},
     "Last Stand": (
         RuneOption(
             key=_SELF_HEALTH_PERCENT,

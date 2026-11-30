@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import heimerdinger
 
-        assert heimerdinger.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "slow",
-            "P": "none",
-            "R": "none",
-        }
+        assert heimerdinger.MODULE_CC == {"Q": "none", "W": "none", "E": "slow", "P": "none", "R": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["E", "slow"]]:
@@ -47,20 +41,14 @@ class TestReviewedCrowdControl:
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """The UPGRADE!!! grenade slows by the same 35%."""
-        assert _CC.kinds(e_upgrade=1) == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["slow"],
-        }
+        assert _CC.kinds(e_upgrade=1) == {"Q": ["none"], "W": ["none"], "E": ["slow"]}
 
 
 def test_the_turret_packet_carries_pet_damage_and_its_cadence():
     """Q is two rows — the turret's attacks and its beam — on one schedule."""
     from tests import row_review
 
-    turret = row_review.entry(
-        "Heimerdinger", "Q", q_turrets=3, q_turret_attacks=3, q_beams=1
-    )
+    turret = row_review.entry("Heimerdinger", "Q", q_turrets=3, q_turret_attacks=3, q_beams=1)
     assert turret["total_raw"] > 0
     assert turret["event_order_certified"]
     assert len(turret["parts"]) == 2
@@ -81,11 +69,7 @@ def test_the_turret_shot_follows_q_rank_not_champion_level():
     stats = calculate_total_stats(data, 11, [])
     assert get_ability_rank("Q", 11, "Heimerdinger") == 5
     parsed = parse_champion_abilities(
-        data,
-        11,
-        0.0,
-        champion_stats=dict(stats, ability_power=0.0),
-        champion_options={"q_turrets": 1, "q_turret_attacks": 1, "q_beams": 1},
+        data, 11, 0.0, champion_stats=dict(stats, ability_power=0.0), champion_options={"q_turrets": 1, "q_turret_attacks": 1, "q_beams": 1}
     )
     shot, beam = parsed["Q"]["parts"]
     assert shot.amount == 23.0

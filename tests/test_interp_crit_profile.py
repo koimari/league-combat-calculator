@@ -17,12 +17,7 @@ import pytest
 from src.calculator import item_behavior_catalog as catalog
 from src.calculator import item_effects
 from src.calculator.interpreters import INTERPRETERS
-from src.calculator.interpreters.crit_profile import (
-    COOLDOWN_REFUND_FIELD,
-    CRIT_DAMAGE_BONUS_FIELD,
-    crit_fields,
-    declared_crit_profile,
-)
+from src.calculator.interpreters.crit_profile import COOLDOWN_REFUND_FIELD, CRIT_DAMAGE_BONUS_FIELD, crit_fields, declared_crit_profile
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.item_behavior import (
     AttackCooldownRefundRule,
@@ -56,9 +51,7 @@ def _rule(owner: str, payload_type: type):
 
 def test_the_family_is_registered_on_the_lane_that_prices_it() -> None:
     """A crit multiplier is priced where the one-attacker damage model runs."""
-    assert (
-        INTERPRETERS[(RuleFamily.CRIT_PROFILE, EngineLane.PAIR_ENGINE)] is crit_fields
-    )
+    assert INTERPRETERS[(RuleFamily.CRIT_PROFILE, EngineLane.PAIR_ENGINE)] is crit_fields
     assert (RuleFamily.CRIT_PROFILE, EngineLane.RECEIPT_WALK) not in INTERPRETERS
 
 
@@ -73,9 +66,7 @@ def test_every_crit_entry_declares_a_rule() -> None:
 def test_the_damage_bonus_is_the_registry_number() -> None:
     """Infinity Edge's bonus is read, never carried."""
     profile = _profile(BONUS_HOLDER)
-    assert profile.damage_bonus == pytest.approx(
-        item_effects.required_effect_value(BONUS_HOLDER, "bonus_crit_damage")
-    )
+    assert profile.damage_bonus == pytest.approx(item_effects.required_effect_value(BONUS_HOLDER, "bonus_crit_damage"))
     assert profile.forced_crit is None
     assert profile.cooldown_refund is None
 
@@ -85,9 +76,7 @@ def test_the_cooldown_refund_names_its_holder() -> None:
     refund = _profile(REFUND_HOLDER).cooldown_refund
     assert refund is not None
     assert refund.owner == REFUND_HOLDER
-    assert refund.fraction == pytest.approx(
-        item_effects.required_effect_value(REFUND_HOLDER, "cd_refund_percent")
-    )
+    assert refund.fraction == pytest.approx(item_effects.required_effect_value(REFUND_HOLDER, "cd_refund_percent"))
 
 
 def test_the_forced_crit_carries_its_heal() -> None:
@@ -103,9 +92,7 @@ def test_the_forced_crit_carries_its_heal() -> None:
         ("heal_missing_health_ratio", "heal_missing_health_ratio"),
         ("temporary_health_duration", "temporary_health_duration"),
     ):
-        assert getattr(forced, attribute) == pytest.approx(
-            item_effects.required_effect_value(FORCED_HOLDER, key)
-        )
+        assert getattr(forced, attribute) == pytest.approx(item_effects.required_effect_value(FORCED_HOLDER, key))
     assert forced.heals is True
 
 
@@ -140,9 +127,7 @@ def test_two_refunds_stop_rather_than_compose_silently() -> None:
 def test_two_bonuses_sum_because_the_multiplier_is_additive() -> None:
     """Crit damage really does add, so two holders are folded rather than refused."""
     single = _profile(BONUS_HOLDER).damage_bonus
-    assert _profile(BONUS_HOLDER, BONUS_HOLDER).damage_bonus == pytest.approx(
-        2 * single
-    )
+    assert _profile(BONUS_HOLDER, BONUS_HOLDER).damage_bonus == pytest.approx(2 * single)
 
 
 def test_each_payload_says_who_it_acts_on_and_what_arms_it() -> None:
@@ -159,15 +144,7 @@ def test_the_compiled_field_names_are_what_the_engines_ask_for() -> None:
     rule = _rule(BONUS_HOLDER, CritDamageBonusRule)
     fields = crit_fields(
         rule,
-        catalog.build_context(
-            rule.owner,
-            FightFacts(
-                level=13,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
-        ),
+        catalog.build_context(rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)),
         EngineLane.PAIR_ENGINE,
     )
     assert [field.name for field in fields] == [CRIT_DAMAGE_BONUS_FIELD]
@@ -177,13 +154,7 @@ def test_the_compiled_field_names_are_what_the_engines_ask_for() -> None:
     refund_fields = crit_fields(
         refund_rule,
         catalog.build_context(
-            refund_rule.owner,
-            FightFacts(
-                level=13,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            refund_rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
         ),
         EngineLane.PAIR_ENGINE,
     )

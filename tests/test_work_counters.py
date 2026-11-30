@@ -27,13 +27,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 # One fully locked build, so the exact regime scores exactly one candidate:
 # the counters are then small enough to state exactly rather than bound.
-LOCKED_ITEMS = [
-    "Rabadon's Deathcap",
-    "Void Staff",
-    "Stormsurge",
-    "Rylai's Crystal Scepter",
-    "Malignance",
-]
+LOCKED_ITEMS = ["Rabadon's Deathcap", "Void Staff", "Stormsurge", "Rylai's Crystal Scepter", "Malignance"]
 LOCKED_BOOTS = "Sorcerer's Shoes"
 
 
@@ -58,20 +52,8 @@ class _Sink:
 def _enemies(count: int = 1):
     """A small enemy roster — one pair fight per evaluation per enemy."""
     roster = [
-        ChampionLoadout(
-            champion="Alistar",
-            level=13,
-            role="support",
-            boots="Plated Steelcaps",
-            items=("Randuin's Omen",),
-        ),
-        ChampionLoadout(
-            champion="Vayne",
-            level=13,
-            role="bottom",
-            boots="Berserker's Greaves",
-            items=("Kraken Slayer",),
-        ),
+        ChampionLoadout(champion="Alistar", level=13, role="support", boots="Plated Steelcaps", items=("Randuin's Omen",)),
+        ChampionLoadout(champion="Vayne", level=13, role="bottom", boots="Berserker's Greaves", items=("Kraken Slayer",)),
     ]
     return [loadout.resolve() for loadout in roster[:count]]
 
@@ -81,9 +63,7 @@ def _single_candidate_search(**overrides):
     arguments = {
         "champion_data": get_champion("Cassiopeia"),
         "level": 13,
-        "fight_params": FightParams.from_request(
-            {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-        ),
+        "fight_params": FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
         "locked_items": list(LOCKED_ITEMS),
         "locked_boots": LOCKED_BOOTS,
         "max_legendary_slots": len(LOCKED_ITEMS),
@@ -128,9 +108,7 @@ class TestCountersRideTheSearch:
             "champion_data": get_champion("Cassiopeia"),
             "level": 13,
             "items": [],
-            "fight_params": FightParams.from_request(
-                {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-            ),
+            "fight_params": FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
             "objective": "total_damage",
             "combat_context": combat_context,
             "work_counters": sink,
@@ -148,9 +126,7 @@ class TestCountersRideTheSearch:
             champion_data=get_champion("Cassiopeia"),
             level=13,
             available_gold=3000,
-            fight_params=FightParams.from_request(
-                {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-            ),
+            fight_params=FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
             locked_items=list(LOCKED_ITEMS[:3]),
             locked_boots=LOCKED_BOOTS,
             max_purchase_items=1,
@@ -179,9 +155,7 @@ class TestTheSeamChangesNoNumber:
         compiled_sink = _Sink()
         walked_sink = _Sink()
         compiled = _single_candidate_search(work_counters=compiled_sink)
-        walked = _single_candidate_search(
-            work_counters=walked_sink, use_compiled_walk=False
-        )
+        walked = _single_candidate_search(work_counters=walked_sink, use_compiled_walk=False)
 
         compiled.pop("optimization_time_ms")
         walked.pop("optimization_time_ms")
@@ -197,21 +171,16 @@ class TestRungLadder:
         record_rung(None, Rung.COMPILED)  # must not raise
 
     def test_the_poisoned_receipt_is_named_once(self):
-        source = (REPO_ROOT / "src/calculator/participant_timeline.py").read_text(
-            encoding="utf-8"
-        )
+        source = (REPO_ROOT / "src/calculator/participant_timeline.py").read_text(encoding="utf-8")
         assert source.count('"context_marked_uncompilable"') == 1, (
-            "the poisoned-context receipt is read back by the rung ladder; "
-            "spelling it twice lets the two copies drift"
+            "the poisoned-context receipt is read back by the rung ladder; " "spelling it twice lets the two copies drift"
         )
 
     def test_every_pair_fight_goes_through_the_counted_wrapper(self):
         """The residual is only a property of this module if every
         pair fight is counted, and the only way to guarantee that is for
         there to be exactly one call to ``run_fight`` in the file."""
-        source = (REPO_ROOT / "src/calculator/participant_timeline.py").read_text(
-            encoding="utf-8"
-        )
+        source = (REPO_ROOT / "src/calculator/participant_timeline.py").read_text(encoding="utf-8")
         assert source.count("run_fight(") == source.count("_pair_run_fight(") + 1
 
     def test_the_wrapper_counts_without_a_search_context(self):
@@ -252,9 +221,7 @@ def test_the_published_report_carries_the_causes_beside_the_histogram() -> None:
     import importlib.util
     import sys
 
-    spec = importlib.util.spec_from_file_location(
-        "bench_coupled_optimizer", REPO_ROOT / "scripts" / "bench_coupled_optimizer.py"
-    )
+    spec = importlib.util.spec_from_file_location("bench_coupled_optimizer", REPO_ROOT / "scripts" / "bench_coupled_optimizer.py")
     bench = importlib.util.module_from_spec(spec)
     sys.modules.setdefault("bench_coupled_optimizer", bench)
     spec.loader.exec_module(bench)

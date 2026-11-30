@@ -12,11 +12,7 @@ import pytest
 
 from src.calculator.ability_prose import extract_description_duration
 from src.calculator.champions import parse_champion_abilities, vex
-from src.calculator.champions.slot_extract import (
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
+from src.calculator.champions.slot_extract import extract_named, find_named_leveling, sum_modifiers
 from tests import cc_review
 from tests import champion_closure as closure
 
@@ -40,9 +36,7 @@ class TestShadowSurgeSplit:
         stats = {"ability_power": 100.0}
         for rank in (1, 2, 3):
             surge = extract_named(ability, "Magic Damage", rank, stats, {})
-            recast = sum_modifiers(
-                find_named_leveling(ability, "Magic Damage", 1), rank, stats, {}
-            )
+            recast = sum_modifiers(find_named_leveling(ability, "Magic Damage", 1), rank, stats, {})
             total = extract_named(ability, "Total Magic Damage", rank, stats, {})
             assert math.isclose(surge + recast, total, rel_tol=1e-9, abs_tol=1e-6)
 
@@ -57,9 +51,7 @@ class TestShadowSurgeSplit:
 
     def test_the_split_keeps_the_cached_total(self):
         entry = _parse()["R"]
-        assert sum(part.amount for part in entry["parts"]) == pytest.approx(
-            entry["total_raw"]
-        )
+        assert sum(part.amount for part in entry["parts"]) == pytest.approx(entry["total_raw"])
         assert entry["total_raw"] == pytest.approx(595.0)
 
     def test_the_authored_cadence_fits_inside_the_cached_mark(self):
@@ -81,13 +73,7 @@ class TestReviewedCrowdControl:
 
     def test_the_kit_declares_every_slot(self):
         data = cc_review.kit("Vex")
-        assert vex.MODULE_CC == {
-            "P": "none",
-            "Q": "none",
-            "W": "none",
-            "E": "slow",
-            "R": "none",
-        }
+        assert vex.MODULE_CC == {"P": "none", "Q": "none", "W": "none", "E": "slow", "R": "none"}
         passive = cc_review.slot_text(data, "P")
         assert "empowers her next basic ability to knock down and fear" in passive
         assert "flee from the epicenter instead" in passive
@@ -125,13 +111,7 @@ class TestReviewedCrowdControl:
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 
@@ -157,9 +137,7 @@ def test_vex_api_gloom_detonation_deals_sourced_bonus_damage():
     enemy_stats = closure.enemy_stats(combat)
     row = closure.main_breakdown(combat)
     gloom = next(s for s in row["sources"] if s["name"].startswith("Doom 'n Gloom"))
-    assert gloom["total_damage"] == pytest.approx(
-        closure.mitigated(150.0, "magic", enemy_stats), rel=1e-3
-    )
+    assert gloom["total_damage"] == pytest.approx(closure.mitigated(150.0, "magic", enemy_stats), rel=1e-3)
 
 
 def test_vex_p_gloom_detonation_count_option_caps_the_rider():
@@ -167,9 +145,7 @@ def test_vex_p_gloom_detonation_count_option_caps_the_rider():
     enemy_stats = closure.enemy_stats(combat)
     row = closure.main_breakdown(combat)
     gloom = next(s for s in row["sources"] if s["name"].startswith("Doom 'n Gloom"))
-    assert gloom["total_damage"] == pytest.approx(
-        3 * closure.mitigated(150.0, "magic", enemy_stats), rel=1e-3
-    )
+    assert gloom["total_damage"] == pytest.approx(3 * closure.mitigated(150.0, "magic", enemy_stats), rel=1e-3)
     # Zero detonations emits nothing.
     combat0 = _closure_fight("Vex", options={"p_gloom_detonations": 0})
     row0 = closure.main_breakdown(combat0)

@@ -20,12 +20,7 @@ from tests import cc_review, row_review
 # The mark walk reads cooldowns, so every walk test parses at zero haste
 # and with no auto stream: Q 4s, W 6s, E 6s and R 120s at maximum rank are
 # then the cached numbers themselves and the stream is hand-checkable.
-_NO_HASTE = {
-    "ability_haste": 0.0,
-    "basic_ability_haste": 0.0,
-    "attack_speed": 0.0,
-    "ability_power": 0.0,
-}
+_NO_HASTE = {"ability_haste": 0.0, "basic_ability_haste": 0.0, "attack_speed": 0.0, "ability_power": 0.0}
 _MAX_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 
@@ -86,9 +81,7 @@ class TestMarkOfTheStormWalk:
         assert "1 third-mark stun(s) at 1.50s/1.25s" in parsed["passive"]["detail"]
 
     def test_an_autos_only_window_applies_no_marks(self):
-        detail = _walk(
-            fight_duration_seconds=10.0, mark_stacks=1, auto_attacks_only=True
-        )["detail"]
+        detail = _walk(fight_duration_seconds=10.0, mark_stacks=1, auto_attacks_only=True)["detail"]
         assert "0 third-mark stun(s) (the walk ends at 1/3 marks)" in detail
 
     def test_the_empowered_surge_attack_applies_its_own_mark(self):
@@ -99,10 +92,7 @@ class TestMarkOfTheStormWalk:
             0.0,
             {"Q": 0, "W": 0, "E": 0, "R": 0},
             champion_stats={**_NO_HASTE, "attack_speed": 1.0},
-            champion_options={
-                "fight_duration_seconds": 20.0,
-                "auto_attack_uptime": 1.0,
-            },
+            champion_options={"fight_duration_seconds": 20.0, "auto_attack_uptime": 1.0},
         )
         # One swing per second, each landing 0.2s (Kennen's windup) after
         # its command: the empowered ones are at 0.2, 5.2, 10.2 and 15.2,
@@ -129,22 +119,13 @@ class TestReviewedCrowdControl:
 
     def test_the_damaging_slots_declare_per_part_because_the_mark_is_state(self):
         passive = cc_review.slot_text(cc_review.kit("Kennen"), "P")
-        assert kennen.MODULE_CC == {
-            "P": "stun",
-            "Q": "per_part",
-            "W": "per_part",
-            "E": "per_part",
-            "R": "per_part",
-        }
+        assert kennen.MODULE_CC == {"P": "stun", "Q": "per_part", "W": "per_part", "E": "per_part", "R": "per_part"}
         assert (
             "kennen's abilities apply a stack of mark of the storm to "
             "enemies hit for 6 seconds, refreshing on subsequent "
             "applications and stacking up to 3 times" in passive
         )
-        assert (
-            "the third stack against a target consumes them all to stun "
-            "them for 1.25 seconds" in passive
-        )
+        assert "the third stack against a target consumes them all to stun " "them for 1.25 seconds" in passive
 
     def test_no_damaging_slot_states_a_control_of_its_own(self):
         """Q, W and E only damage; the storm's own entry never says stun."""
@@ -163,10 +144,7 @@ class TestReviewedCrowdControl:
         """
         r_text = cc_review.slot_text(cc_review.kit("Kennen"), "R")
         assert "kennen summons a storm around himself for 3 seconds" in r_text
-        assert (
-            "the storm strikes lightning bolts down on nearby enemies "
-            "every 0.5 seconds" in r_text
-        )
+        assert "the storm strikes lightning bolts down on nearby enemies " "every 0.5 seconds" in r_text
         (bolts,) = row_review.parts("Kennen", "R")
         assert (bolts.time_offset, bolts.hit_interval, bolts.count) == (0.5, 0.5, 6)
         assert bolts.cc_kind is None

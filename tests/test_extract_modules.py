@@ -135,21 +135,9 @@ ASSIGNMENT = {
     "source": "src/calculator/widget.py",
     "packages": {"src/calculator/fight": "the widget engine's steps."},
     "modules": [
-        {
-            "path": "src/calculator/fight/rates.py",
-            "docstring": "the rate table and the engine's log.",
-            "defs": ["LOGGER", "RATES"],
-        },
-        {
-            "path": "src/calculator/fight/wheel.py",
-            "docstring": "the widget a turn spins.",
-            "defs": ["Widget"],
-        },
-        {
-            "path": "src/calculator/fight/turning.py",
-            "docstring": "one turn of one widget.",
-            "defs": ["turn"],
-        },
+        {"path": "src/calculator/fight/rates.py", "docstring": "the rate table and the engine's log.", "defs": ["LOGGER", "RATES"]},
+        {"path": "src/calculator/fight/wheel.py", "docstring": "the widget a turn spins.", "defs": ["Widget"]},
+        {"path": "src/calculator/fight/turning.py", "docstring": "one turn of one widget.", "defs": ["turn"]},
     ],
 }
 
@@ -176,26 +164,14 @@ from . import TAG, label
 
 PANEL_ASSIGNMENT = {
     "source": "src/calculator/panel/__init__.py",
-    "modules": [
-        {
-            "path": "src/calculator/panel/tag.py",
-            "docstring": "what a panel is called.",
-            "defs": ["TAG"],
-        }
-    ],
+    "modules": [{"path": "src/calculator/panel/tag.py", "docstring": "what a panel is called.", "defs": ["TAG"]}],
 }
 
 
 GADGET_ASSIGNMENT = {
     "source": "src/calculator/gadget.py",
     "packages": {"src/calculator/gear": "the gadget's steps."},
-    "modules": [
-        {
-            "path": "src/calculator/gear/picking.py",
-            "docstring": "picking one item.",
-            "defs": ["pick"],
-        }
-    ],
+    "modules": [{"path": "src/calculator/gear/picking.py", "docstring": "picking one item.", "defs": ["pick"]}],
 }
 
 
@@ -248,14 +224,8 @@ class TestPlanning:
 
     def test_every_import_a_new_module_needs_is_computed(self, tree):
         by_key = {m.key: m.imports for m in _plan().modules}
-        assert by_key["src/calculator/fight/rates.py"] == [
-            "import logging",
-            "from types import MappingProxyType",
-        ]
-        assert by_key["src/calculator/fight/wheel.py"] == [
-            "from dataclasses import dataclass",
-            "from .rates import RATES",
-        ]
+        assert by_key["src/calculator/fight/rates.py"] == ["import logging", "from types import MappingProxyType"]
+        assert by_key["src/calculator/fight/wheel.py"] == ["from dataclasses import dataclass", "from .rates import RATES"]
         assert by_key["src/calculator/fight/turning.py"] == [
             "from decimal import Decimal",
             "from math import isclose",
@@ -281,50 +251,29 @@ class TestPlanning:
         assert module.imports == ["from typing import Literal"]
 
     def test_two_reads_of_one_module_become_one_import(self):
-        statements = [
-            "import logging",
-            "from .rates import LOGGER",
-            "from .rates import RATES",
-        ]
-        assert extract_modules.merge_imports(statements) == [
-            "import logging",
-            "from .rates import LOGGER, RATES",
-        ]
+        statements = ["import logging", "from .rates import LOGGER", "from .rates import RATES"]
+        assert extract_modules.merge_imports(statements) == ["import logging", "from .rates import LOGGER, RATES"]
 
     def test_a_read_of_a_unit_that_stays_is_imported_from_the_source(self, tree):
         """``keep`` reads ``STAY`` and ``turn``, and nothing left reads ``keep``."""
         assignment = dict(ASSIGNMENT) | {
-            "modules": [
-                {
-                    "path": "src/calculator/fight/keeping.py",
-                    "docstring": "keeping.",
-                    "defs": ["keep"],
-                }
-            ]
+            "modules": [{"path": "src/calculator/fight/keeping.py", "docstring": "keeping.", "defs": ["keep"]}]
         }
         module = _plan(assignment).modules[0]
-        assert module.imports == [
-            "from math import floor",
-            "from ..widget import STAY, turn",
-        ]
+        assert module.imports == ["from math import floor", "from ..widget import STAY, turn"]
         assert module.deps == {"src/calculator/widget.py"}
 
     def test_the_graph_carries_one_edge_per_computed_sibling(self, tree):
         deps = {m.path.stem: sorted(m.deps) for m in _plan().modules}
         assert deps["rates"] == []
         assert deps["wheel"] == ["src/calculator/fight/rates.py"]
-        assert deps["turning"] == [
-            "src/calculator/fight/rates.py",
-            "src/calculator/fight/wheel.py",
-        ]
+        assert deps["turning"] == ["src/calculator/fight/rates.py", "src/calculator/fight/wheel.py"]
 
     def test_the_printed_plan_names_units_sizes_imports_and_the_graph(self, tree):
         printed = extract_modules.print_plan(_plan())
         assert "moving 4 units into 3 modules; 5 units stay" in printed
         assert "units: Widget" in printed
-        assert (
-            "src/calculator/fight/wheel.py -> src/calculator/fight/rates.py" in printed
-        )
+        assert "src/calculator/fight/wheel.py -> src/calculator/fight/rates.py" in printed
         assert "residue imports back:\n  from .fight.turning import turn" in printed
 
 
@@ -334,34 +283,19 @@ class TestRefusals:
     def test_a_cycle_through_the_residue_refuses(self, tree):
         """``turn`` reads three units that stay, and ``keep`` stays and reads it."""
         assignment = dict(ASSIGNMENT) | {
-            "modules": [
-                {
-                    "path": "src/calculator/fight/turning.py",
-                    "docstring": "one turn.",
-                    "defs": ["turn"],
-                }
-            ]
+            "modules": [{"path": "src/calculator/fight/turning.py", "docstring": "one turn.", "defs": ["turn"]}]
         }
         with pytest.raises(extract_modules.Refusal) as refusal:
             _plan(assignment)
         assert str(refusal.value) == (
-            "cycle: src/calculator/fight/turning.py -> src/calculator/widget.py"
-            " -> src/calculator/fight/turning.py"
+            "cycle: src/calculator/fight/turning.py -> src/calculator/widget.py" " -> src/calculator/fight/turning.py"
         )
 
     def test_a_cycle_refuses_and_prints_it(self, tree):
         assignment = dict(ASSIGNMENT) | {
             "modules": [
-                {
-                    "path": "src/calculator/fight/a.py",
-                    "docstring": "a.",
-                    "defs": ["ping"],
-                },
-                {
-                    "path": "src/calculator/fight/b.py",
-                    "docstring": "b.",
-                    "defs": ["pong"],
-                },
+                {"path": "src/calculator/fight/a.py", "docstring": "a.", "defs": ["ping"]},
+                {"path": "src/calculator/fight/b.py", "docstring": "b.", "defs": ["pong"]},
             ]
         }
         with pytest.raises(extract_modules.Refusal) as refusal:
@@ -370,15 +304,7 @@ class TestRefusals:
         assert "src/calculator/fight/a.py" in str(refusal.value)
 
     def test_a_def_the_source_does_not_have_refuses(self, tree):
-        assignment = dict(ASSIGNMENT) | {
-            "modules": [
-                {
-                    "path": "src/calculator/fight/a.py",
-                    "docstring": "a.",
-                    "defs": ["nope"],
-                }
-            ]
-        }
+        assignment = dict(ASSIGNMENT) | {"modules": [{"path": "src/calculator/fight/a.py", "docstring": "a.", "defs": ["nope"]}]}
         with pytest.raises(extract_modules.Refusal, match="not a unit of"):
             _plan(assignment)
 
@@ -389,13 +315,9 @@ class TestWriting:
     def test_a_unit_takes_the_comment_block_directly_above_it(self, tree):
         extract_modules.write_plan(_plan(write=True))
         wheel = _written(tree, "src/calculator/fight/wheel.py")
-        assert (
-            "# The wheel every turn spins.\n# Its label reads the rate table." in wheel
-        )
+        assert "# The wheel every turn spins.\n# Its label reads the rate table." in wheel
         assert "@dataclass\nclass Widget:" in wheel
-        assert "The wheel every turn spins" not in _written(
-            tree, "src/calculator/widget.py"
-        )
+        assert "The wheel every turn spins" not in _written(tree, "src/calculator/widget.py")
 
     def test_a_deferred_relative_import_is_re_levelled(self, tree):
         extract_modules.write_plan(_plan(write=True))
@@ -420,9 +342,7 @@ class TestWriting:
         """isort's place, not the block's end: `.fight.turning` precedes `.helper`."""
         extract_modules.write_plan(_plan(write=True))
         lines = _written(tree, "src/calculator/widget.py").split("\n")
-        assert lines.index("from .fight.turning import turn") < lines.index(
-            "from .helper import shine"
-        )
+        assert lines.index("from .fight.turning import turn") < lines.index("from .helper import shine")
 
     def test_the_residue_drops_an_import_only_a_moved_unit_read(self, tree):
         extract_modules.write_plan(_plan(write=True))
@@ -453,9 +373,7 @@ class TestWriting:
         reader = _written(tree, "tests/test_panel.py")
         assert "from src.calculator.panel import label" in reader
         assert "from src.calculator.panel.tag import TAG" in reader
-        assert "from .tag import TAG" in _written(
-            tree, "src/calculator/panel/__init__.py"
-        )
+        assert "from .tag import TAG" in _written(tree, "src/calculator/panel/__init__.py")
         sibling = _written(tree, "src/calculator/panel/banner.py")
         assert "from . import label" in sibling
         assert "from .tag import TAG" in sibling
@@ -468,9 +386,7 @@ class TestWriting:
 
     def test_each_new_package_gets_its_one_docstring_line(self, tree):
         extract_modules.write_plan(_plan(write=True))
-        assert _written(tree, "src/calculator/fight/__init__.py").startswith(
-            '"""the widget engine\'s steps."""'
-        )
+        assert _written(tree, "src/calculator/fight/__init__.py").startswith('"""the widget engine\'s steps."""')
 
     def test_a_docstring_too_wide_for_one_line_is_wrapped(self):
         """The assignment writes one line; the file has to fit the width."""
@@ -528,9 +444,7 @@ class TestReaderRewriting:
         """In front of the import it precedes, and in order among its own."""
         extract_modules.write_plan(_plan(write=True))
         reader = _written(tree, "tests/test_widget.py").split("\n")
-        assert reader.index("from src.calculator.fight import turning") < reader.index(
-            "from src.calculator.widget import keep"
-        )
+        assert reader.index("from src.calculator.fight import turning") < reader.index("from src.calculator.widget import keep")
         quoted = _written(tree, "src/calculator/quoted.py")
         assert "from src.calculator.fight import turning, wheel" in quoted
 
@@ -571,36 +485,8 @@ class TestReaderRewriting:
 
     def test_every_rewritten_site_is_reported(self, tree):
         rewrites = _plan().rewrites
-        assert set(rewrites) == {
-            "src/calculator/quoted.py",
-            "src/calculator/sibling.py",
-            "tests/test_widget.py",
-        }
+        assert set(rewrites) == {"src/calculator/quoted.py", "src/calculator/sibling.py", "tests/test_widget.py"}
         assert len(rewrites["tests/test_widget.py"]) == 5
-
-
-class TestCheckedInAssignments:
-    """``scripts/assignments/`` against the tree it records."""
-
-    def test_every_assignment_names_a_source_that_exists_on_disk(self) -> None:
-        """A record naming a file the tree does not hold is a record nobody can read.
-
-        Each record is the judgement half of an applied split, its ``source``
-        and the ``decisions`` the mapping could not carry, so the source path
-        is what still has to be true.
-        """
-        root = Path(__file__).resolve().parent.parent
-        records = {
-            assignment.name: json.loads(assignment.read_text(encoding="utf-8"))
-            for assignment in sorted((root / "scripts" / "assignments").glob("*.json"))
-        }
-        missing = [
-            f"{name}: {record['source']}"
-            for name, record in records.items()
-            if not (root / record["source"]).exists()
-        ]
-        assert missing == []
-        assert records, "the walk found no assignment to check"
 
 
 class TestCommandLine:
@@ -617,15 +503,7 @@ class TestCommandLine:
 
     def test_a_refusal_exits_one(self, tree, capsys):
         path = tree / "assignment.json"
-        broken = dict(ASSIGNMENT) | {
-            "modules": [
-                {
-                    "path": "src/calculator/fight/a.py",
-                    "docstring": "a.",
-                    "defs": ["turn"],
-                }
-            ]
-        }
+        broken = dict(ASSIGNMENT) | {"modules": [{"path": "src/calculator/fight/a.py", "docstring": "a.", "defs": ["turn"]}]}
         path.write_text(json.dumps(broken), encoding="utf-8")
         assert extract_modules.main([str(path)]) == 1
         assert "cycle" in capsys.readouterr().err

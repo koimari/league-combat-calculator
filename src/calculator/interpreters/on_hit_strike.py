@@ -1,20 +1,3 @@
-"""On-hit strikes, interpreted: a declared formula becomes the engine's row.
-
-Eight items add damage to every on-hit application of a basic attack.  The
-number registry owns the numbers and the declaration owns the shape:
-:func:`per_hit_effects` reads what a build declares and hands the fight
-engine ``PerHitEffect`` records built from that declaration rather than from
-a formula name.  Two facts ride the declaration instead of a name
-comparison: whether the strike is re-priced as the target's health falls,
-and whether an ability carrying the on-hit application pays this number or
-the item's ability-hit number instead.
-
-Nothing here is memoized, deliberately and for the same reason the catalog is
-not: ``refresh_item_effects()`` has to move the answer, and a build projection
-cached across a patch-day refresh is the stale literal one layer up.  The
-amp chain resolves its slots per fight on exactly this basis.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -38,88 +21,36 @@ from . import damage_formula
 from .interpretation_error import InterpretationError
 from .rule_selection import rules_of
 
-# The field a strike rule compiles to for inspection: its term count.  A
-# strike's *number* is not a build-time value — it depends on the target's
-# live pools — so what the lane can compile is the formula's shape, and
-# claiming otherwise would be a build-time number the mechanic cannot have.
 STRIKE_TERM_COUNT_FIELD = "strike_terms"
 
-# How an on-hit strike's breakdown row is named.  Presentation, kept beside
-# the interpreter that builds the row rather than in the registry.
 ON_HIT_SUFFIX = "on-hit"
 ON_HIT_BREAKDOWN_PREFIX = "on_hit_"
 
-# How a class-restricted on-hit row is named and labelled.  Both carry the
-# packet's own target class, so the row of an item that has a champion-class
-# strike as well can never collide with it, and a channel armed for another
-# class would name that class rather than borrow this one's.
 CLASS_RESTRICTED_BREAKDOWN_KEY = "{prefix}{target_class}_{owner}"
 CLASS_RESTRICTED_SUFFIX = "{mechanic} vs {target_class}s"
 
 
-def strike_fields(
-    rule: BehaviorRule, ctx: BuildContext, lane: EngineLane
-) -> tuple[KernelField, ...]:
-    """One on-hit strike's compiled numbers, stamped with *lane*.
-
-    The shape a strike compiles to, and the proof its bases resolve.
-    Compiling here is what makes a formula's *build-time* failures — a
-    missing registry key, a basis with no reading — surface when the build
-    is made rather than on whichever event first asks for the number.
-
-    Registered for both the pair engine and the receipt walk: the lane is the
-    only thing that differs between them, so one body is what makes "the walk
-    reads the same declaration the pair engine reads" a property of the tree
-    rather than a claim two functions could drift out of.
-    """
+def strike_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
     if not isinstance(payload, OnHitStrikeRule):
         raise InterpretationError(f"{rule.mechanic_id} is not an on-hit strike rule")
     damage_formula.compile_formula(payload.formula, ctx)
-    return (
-        KernelField(
-            name=STRIKE_TERM_COUNT_FIELD,
-            value=len(payload.formula.terms),
-            lane=lane,
-            rule_id=rule.mechanic_id,
-        ),
-    )
+    return (KernelField(name=STRIKE_TERM_COUNT_FIELD, value=len(payload.formula.terms), lane=lane, rule_id=rule.mechanic_id),)
 
 
-# The mechanic slug a class-restricted on-hit row previews.  One prefix and
-# the declaration's own target class, so the id follows the declaration
-# instead of being a second spelling of it.
 CLASS_RESTRICTED_MECHANIC_PREFIX = "class_restricted_on_hit"
 
 
-def class_restricted_packets(
-    owners: Sequence[str],
-) -> tuple[tuple[BehaviorRule, RestrictedPacket], ...]:
-    """Every declared on-hit packet *owners* pay only against one target class.
-
-    Read off :class:`~..item_behavior.RestrictedChannelRule` — a stat
-    derivation by family, because it answers where a sourced number goes, and
-    interpreted here, because where this one goes is an on-hit row.  Every
-    entry routing a number down the channel pays it, in build order.
-    """
+def class_restricted_packets(owners: Sequence[str]) -> tuple[tuple[BehaviorRule, RestrictedPacket], ...]:
     return tuple(
         (rule, packet)
         for owner in owners
         for rule in behavior_rules(owner)
-        if isinstance(rule.payload, RestrictedChannelRule)
-        and (packet := RESTRICTED_CHANNEL_PACKETS[rule.payload.channel]) is not None
+        if isinstance(rule.payload, RestrictedChannelRule) and (packet := RESTRICTED_CHANNEL_PACKETS[rule.payload.channel]) is not None
     )
 
 
-# Which declaration prices its cached clause at the FIGHT's target class, and
-# the clause it prices, named as the cache names it.  A restricted channel
-# answers that from its own packet; this is the reviewed rest, where the class
-# reading lives in a ledger no declaration can carry — a Manaflow ledger is
-# handed the fight's class, so a minion is paid the trigger amount and not the
 # champion one.  Keyed by mechanic id and not by payload type: each holder is
-# reviewed on its own, and a holder joins only once the ledger runs every
-# trigger its cached clause names (the three on-hit holders spend a charge on
-# a basic attack too, and did not join until that stream ran).
 CLASS_READING_MECHANICS: Mapping[str, str] = {
     "archangels_staff.mana_charge": "Manaflow",
     "manamune.mana_charge": "Manaflow",
@@ -130,57 +61,30 @@ CLASS_READING_MECHANICS: Mapping[str, str] = {
 
 
 def adjudicated_target_class_mechanics(owner: str) -> frozenset[str]:
-    """Every cached clause of *owner* the fight model prices at the fight's
-    own target class, named as the cache names it.
-
-    The reader ``item_effects.target_class_denials`` is handed.  Per clause,
-    so an item's unpriced clause cannot ride in on a priced sibling's
-    admission."""
     return frozenset(
         {packet.mechanic for _, packet in class_restricted_packets([owner])}
-        | {
-            mechanic
-            for rule in behavior_rules(owner)
-            if (mechanic := CLASS_READING_MECHANICS.get(rule.mechanic_id)) is not None
-        }
+        | {mechanic for rule in behavior_rules(owner) if (mechanic := CLASS_READING_MECHANICS.get(rule.mechanic_id)) is not None}
     )
 
 
-def class_restricted_per_hit_effects(
-    owners: Sequence[str], *, target_class: str
-) -> tuple[PerHitEffect, ...]:
-    """The class-restricted on-hits a *target_class* fight arms, in build order.
-
-    A champion-class fight arms nothing: no declaration names it, which is
-    the enum's whole claim.  The amount is resolved from the declaration's
-    own reference, so the registry stays the number's one home.
-    """
+def class_restricted_per_hit_effects(owners: Sequence[str], *, target_class: str) -> tuple[PerHitEffect, ...]:
     effects: list[PerHitEffect] = []
     for rule, packet in class_restricted_packets(owners):
         if packet.target_class != target_class:
             continue
         amount = resolve(rule.payload.amount)
         if amount <= 0.0:
-            raise InterpretationError(
-                f"{rule.mechanic_id} resolved a non-positive class-restricted "
-                f"on-hit value {amount!r}"
-            )
+            raise InterpretationError(f"{rule.mechanic_id} resolved a non-positive class-restricted " f"on-hit value {amount!r}")
         effects.append(
             PerHitEffect(
                 damage_source(
                     rule.owner,
                     packet.damage_class.value,
                     lambda _inputs, amount=amount: amount,
-                    mechanic_id=(
-                        f"{CLASS_RESTRICTED_MECHANIC_PREFIX}.{packet.target_class}"
-                    ),
-                    suffix=CLASS_RESTRICTED_SUFFIX.format(
-                        mechanic=packet.mechanic, target_class=packet.target_class
-                    ),
+                    mechanic_id=(f"{CLASS_RESTRICTED_MECHANIC_PREFIX}.{packet.target_class}"),
+                    suffix=CLASS_RESTRICTED_SUFFIX.format(mechanic=packet.mechanic, target_class=packet.target_class),
                     breakdown_key=CLASS_RESTRICTED_BREAKDOWN_KEY.format(
-                        prefix=ON_HIT_BREAKDOWN_PREFIX,
-                        target_class=packet.target_class,
-                        owner=rule.owner,
+                        prefix=ON_HIT_BREAKDOWN_PREFIX, target_class=packet.target_class, owner=rule.owner
                     ),
                 ),
                 target_class=packet.target_class,
@@ -190,7 +94,6 @@ def class_restricted_per_hit_effects(
 
 
 def per_hit_effect(rule: BehaviorRule, ctx: BuildContext) -> PerHitEffect:
-    """One declared strike as the record the fight engine consumes."""
     payload = rule.payload
     if not isinstance(payload, OnHitStrikeRule):
         raise InterpretationError(f"{rule.mechanic_id} is not an on-hit strike rule")
@@ -203,22 +106,13 @@ def per_hit_effect(rule: BehaviorRule, ctx: BuildContext) -> PerHitEffect:
             suffix=ON_HIT_SUFFIX,
             breakdown_key=f"{ON_HIT_BREAKDOWN_PREFIX}{rule.owner}",
         ),
-        tracks_current_health=damage_formula.reads_target_current_health(
-            payload.formula
-        ),
+        tracks_current_health=damage_formula.reads_target_current_health(payload.formula),
         superseded_by_ability_proc=payload.superseded_by_ability_proc,
     )
 
 
-def per_hit_effects(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> tuple[PerHitEffect, ...]:
-    """Every on-hit strike this build declares, its facts threaded, not defaulted."""
-    return built_per_rule(
-        rules_of(owners, RuleFamily.ON_HIT_STRIKE), per_hit_effect, facts=facts
-    )
+def per_hit_effects(owners: Sequence[str], *, facts: FightFacts) -> tuple[PerHitEffect, ...]:
+    return built_per_rule(rules_of(owners, RuleFamily.ON_HIT_STRIKE), per_hit_effect, facts=facts)
 
 
 __all__ = [

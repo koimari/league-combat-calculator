@@ -20,9 +20,7 @@ def _events(combat: dict, *, attacker: str, target: str, source: str) -> list[di
     return [
         event
         for event in combat["events"]
-        if event.get("attacker") == attacker
-        and event.get("target") == target
-        and event.get("source") == source
+        if event.get("attacker") == attacker and event.get("target") == target and event.get("source") == source
     ]
 
 
@@ -61,23 +59,14 @@ def test_amumu_tantrum_reduction_reaches_the_survival_receipt():
             "fight_mode": "one_rotation",
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 0, "E": 0, "R": 0},
-            "enemies": [
-                {
-                    "champion": "Amumu",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                }
-            ],
+            "enemies": [{"champion": "Amumu", "level": 18, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0}}],
         }
     )
 
     reduction = survival_of(combat, "enemy:Amumu")["physical_damage_reduction"]
     assert reduction["source"] == "Amumu E · Tantrum"
     assert reduction["per_instance_cap"] == pytest.approx(0.5)
-    assert reduction["source_atoms"][-1]["source"] == (
-        "Amumu.E[0].effects[0].description"
-    )
+    assert reduction["source_atoms"][-1]["source"] == ("Amumu.E[0].effects[0].description")
 
 
 def test_braum_e_blocks_one_selected_skillshot_then_reduces_later_hits():
@@ -95,11 +84,7 @@ def test_braum_e_blocks_one_selected_skillshot_then_reduces_later_hits():
                     "champion": "Braum",
                     "level": 18,
                     "items": [],
-                    "champion_options": {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    },
+                    "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]},
                 }
             ],
         }
@@ -115,21 +100,14 @@ def test_braum_e_blocks_one_selected_skillshot_then_reduces_later_hits():
     assert later["damage"] > 0.0
     assert later["projectile_defense"]["mode"] == "reduced"
     assert later["projectile_defense"]["reduction"] == pytest.approx(0.55)
-    assert [
-        atom["source"]
-        for atom in survival_of(combat, "enemy:Braum")["projectile_defense"][
-            "source_atoms"
-        ]
-    ] == [
+    assert [atom["source"] for atom in survival_of(combat, "enemy:Braum")["projectile_defense"]["source_atoms"]] == [
         "Braum.E[0].effects[0].leveling[1].modifiers[0]",
         "Braum.E[0].effects[0].leveling[0].modifiers[0]",
     ]
 
     survival = survival_of(combat, "enemy:Braum")
     assert survival["projectile_defense"]["until"] == pytest.approx(4.0)
-    assert survival["projectile_defense_blocked"] == [
-        {"time": first["time"], "source": "Q", "mode": "full_block"}
-    ]
+    assert survival["projectile_defense_blocked"] == [{"time": first["time"], "source": "Q", "mode": "full_block"}]
 
 
 def test_braum_e_blocks_control_with_the_projectile():
@@ -146,11 +124,7 @@ def test_braum_e_blocks_control_with_the_projectile():
                     "champion": "Braum",
                     "level": 18,
                     "items": [],
-                    "champion_options": {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["E"],
-                    },
+                    "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["E"]},
                 }
             ],
         }
@@ -178,11 +152,7 @@ def test_yasuo_w_blocks_selected_skillshots_only_during_active_window():
                     "champion": "Yasuo",
                     "level": 18,
                     "items": [],
-                    "champion_options": {
-                        "w_active": True,
-                        "w_active_seconds": 1.0,
-                        "w_blocked_skillshots": ["Q"],
-                    },
+                    "champion_options": {"w_active": True, "w_active_seconds": 1.0, "w_blocked_skillshots": ["Q"]},
                 }
             ],
         }
@@ -199,12 +169,8 @@ def test_yasuo_w_blocks_selected_skillshots_only_during_active_window():
 
     survival = survival_of(combat, "enemy:Yasuo")
     assert survival["projectile_defense"]["until"] == pytest.approx(1.0)
-    assert survival["projectile_defense"]["source_atoms"][0]["source"] == (
-        "Yasuo.W[0].effects[0].description"
-    )
-    assert survival["projectile_defense_blocked"] == [
-        {"time": first["time"], "source": "Q", "mode": "destroyed"}
-    ]
+    assert survival["projectile_defense"]["source_atoms"][0]["source"] == ("Yasuo.W[0].effects[0].description")
+    assert survival["projectile_defense_blocked"] == [{"time": first["time"], "source": "Q", "mode": "destroyed"}]
 
 
 def test_sivir_e_blocks_one_effect_and_schedules_its_sourced_heal():
@@ -218,45 +184,25 @@ def test_sivir_e_blocks_one_effect_and_schedules_its_sourced_heal():
             "include_auto_attacks": False,
             "cast_order": ["E", "Q", "R", "W"],
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-                }
-            ],
+            "enemies": [{"champion": "Ahri", "level": 18, "items": [], "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}],
         }
     )
 
-    state_events = [
-        event
-        for event in combat["support_events"]
-        if event.get("source") == "Spell Shield"
-    ]
+    state_events = [event for event in combat["support_events"] if event.get("source") == "Spell Shield"]
     assert len(state_events) == 1
     assert state_events[0]["kind"] == "spell_shield"
     assert state_events[0]["time"] == pytest.approx(0.0)
     assert state_events[0]["duration"] == pytest.approx(1.5)
-    assert not any(
-        event.get("source") == "Spell Shield · Heal"
-        for event in combat["support_events"]
-    )
+    assert not any(event.get("source") == "Spell Shield · Heal" for event in combat["support_events"])
 
     blocked = next(
         event
         for event in combat["events"]
-        if event.get("attacker") == "enemy:Ahri"
-        and event.get("target") == "main"
-        and event.get("source") == "E"
+        if event.get("attacker") == "enemy:Ahri" and event.get("target") == "main" and event.get("source") == "E"
     )
     assert blocked["skipped_reason"] == "spell_shield"
     assert blocked["spell_shield_source"] == "Spell Shield"
-    heals = [
-        event
-        for event in combat["healing_events"]
-        if event.get("source") == "Spell Shield · Heal"
-    ]
+    heals = [event for event in combat["healing_events"] if event.get("source") == "Spell Shield · Heal"]
     assert len(heals) == 1
     assert heals[0]["attacker"] == "main"
     assert heals[0]["time"] == pytest.approx(0.25)
@@ -275,48 +221,22 @@ def test_morgana_black_shield_selects_one_ally_and_blocks_magic_cc():
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
             "support_target_selections": {"shield:E:0": 1},
-            "enemies": [
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                }
-            ],
+            "enemies": [{"champion": "Ahri", "level": 18, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0}}],
             "allies": [
-                {
-                    "champion": "Jinx",
-                    "level": 18,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                },
-                {
-                    "champion": "Lux",
-                    "level": 18,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                },
+                {"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True},
+                {"champion": "Lux", "level": 18, "items": [], "ally_effects_enabled": True},
             ],
         }
     )
 
-    shield = next(
-        event
-        for event in combat["support_events"]
-        if event.get("source") == "Black Shield · Magic Shield Strength"
-    )
+    shield = next(event for event in combat["support_events"] if event.get("source") == "Black Shield · Magic Shield Strength")
     assert shield["target"] == "ally:Lux"
     assert shield["target_selection_key"] == "shield:E:0"
     assert shield["shield_pool"] == "magic"
     assert shield["duration"] == pytest.approx(5.0)
     assert shield["crowd_control_immunity_while_shield"] is True
 
-    charm = _events(
-        combat,
-        attacker="enemy:Ahri",
-        target="ally:Lux",
-        source="E",
-    )[0]
+    charm = _events(combat, attacker="enemy:Ahri", target="ally:Lux", source="E")[0]
     assert charm["damage"] > 0.0
     assert charm["crowd_control_blocked"]["source"] == "Black Shield"
     lux_survival = survival_of(combat, "ally:Lux")
@@ -336,40 +256,22 @@ def test_summon_aery_follows_the_selected_support_recipient():
             "fight_mode": "time_based",
             "fight_duration": 2.0,
             "include_auto_attacks": False,
-            "support_target_selections": {
-                "shield:W:0": 1,
-                "heal:W:1": 1,
-            },
+            "support_target_selections": {"shield:W:0": 1, "heal:W:1": 1},
             "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
             "allies": [
-                {
-                    "champion": "Jinx",
-                    "level": 18,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                },
-                {
-                    "champion": "Lux",
-                    "level": 18,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                },
+                {"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True},
+                {"champion": "Lux", "level": 18, "items": [], "ally_effects_enabled": True},
             ],
         }
     )
 
-    sona_support = [
-        event for event in combat["support_events"] if event.get("attacker") == "main"
-    ]
+    sona_support = [event for event in combat["support_events"] if event.get("attacker") == "main"]
     selected_shield = next(
         event
         for event in sona_support
-        if event.get("source") == "Aria of Perseverance · Shield Strength"
-        and event.get("target") == "ally:Lux"
+        if event.get("source") == "Aria of Perseverance · Shield Strength" and event.get("target") == "ally:Lux"
     )
-    aery = next(
-        event for event in sona_support if event.get("source") == "Summon Aery · Shield"
-    )
+    aery = next(event for event in sona_support if event.get("source") == "Summon Aery · Shield")
     assert selected_shield["target_selection_key"] == "shield:W:0"
     assert aery["target"] == "ally:Lux"
     assert aery["time"] == pytest.approx(0.35)
@@ -390,30 +292,12 @@ def test_glacial_zone_reduces_only_the_immobilized_enemy_damage_to_allies():
             "include_auto_attacks": True,
             "auto_attack_uptime": 1.0,
             "ability_ranks": {"Q": 5, "W": 0, "E": 0, "R": 0},
-            "enemies": [
-                {
-                    "champion": "Aatrox",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-                }
-            ],
-            "allies": [
-                {
-                    "champion": "Jinx",
-                    "level": 18,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                }
-            ],
+            "enemies": [{"champion": "Aatrox", "level": 18, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}],
+            "allies": [{"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True}],
         }
     )
 
-    zone = next(
-        event
-        for event in combat["support_events"]
-        if event["source"] == "Glacial Augment · Icy zone"
-    )
+    zone = next(event for event in combat["support_events"] if event["source"] == "Glacial Augment · Icy zone")
     assert zone["target"] == "enemy:Aatrox"
     assert zone["amount"] == pytest.approx(20.0)
     assert zone["duration"] == pytest.approx(6.0)
@@ -421,11 +305,7 @@ def test_glacial_zone_reduces_only_the_immobilized_enemy_damage_to_allies():
     assert zone["glacial_zone_radius_units"] == pytest.approx(700.0)
     assert zone["glacial_zone_width_units"] == pytest.approx(80.0)
 
-    reduction = next(
-        event
-        for event in combat["support_events"]
-        if event["source"] == "Glacial Augment · Ally damage reduction"
-    )
+    reduction = next(event for event in combat["support_events"] if event["source"] == "Glacial Augment · Ally damage reduction")
     assert reduction["target"] == "ally:Jinx"
     assert reduction["source_participant"] == "enemy:Aatrox"
     assert reduction["multiplier"] == pytest.approx(0.85)
@@ -433,16 +313,10 @@ def test_glacial_zone_reduces_only_the_immobilized_enemy_damage_to_allies():
     reduced_hits = [
         event
         for event in combat["events"]
-        if event["attacker"] == "enemy:Aatrox"
-        and event["target"] == "ally:Jinx"
-        and event["time"] >= 3.0
-        and event["damage"] > 0.0
+        if event["attacker"] == "enemy:Aatrox" and event["target"] == "ally:Jinx" and event["time"] >= 3.0 and event["damage"] > 0.0
     ]
     assert reduced_hits
-    assert all(
-        event["support_damage_multiplier"]["multiplier"] == pytest.approx(0.85)
-        for event in reduced_hits
-    )
+    assert all(event["support_damage_multiplier"]["multiplier"] == pytest.approx(0.85) for event in reduced_hits)
 
 
 def test_stormraider_authors_target_window_movement_and_slow_resistance():
@@ -459,22 +333,11 @@ def test_stormraider_authors_target_window_movement_and_slow_resistance():
             "target_armor": 0.0,
             "target_mr": 0.0,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                {
-                    "champion": "Aatrox",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-                }
-            ],
+            "enemies": [{"champion": "Aatrox", "level": 18, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}}],
         }
     )
 
-    burst = next(
-        event
-        for event in combat["support_events"]
-        if event["source"] == "Stormraider's Surge · Movement burst"
-    )
+    burst = next(event for event in combat["support_events"] if event["source"] == "Stormraider's Surge · Movement burst")
     assert burst["target"] == "main"
     assert burst["amount"] == pytest.approx(36.0)
     assert burst["bonus_move_speed_percent"] == pytest.approx(36.0)
@@ -482,10 +345,7 @@ def test_stormraider_authors_target_window_movement_and_slow_resistance():
     assert burst["duration"] == pytest.approx(4.0)
     assert burst["stormraider_damage_threshold_ratio"] == pytest.approx(0.25)
     assert burst["stormraider_damage_window_seconds"] == pytest.approx(3.0)
-    assert (
-        burst["stormraider_trigger_damage"]
-        >= burst["stormraider_target_max_health"] * 0.25
-    )
+    assert burst["stormraider_trigger_damage"] >= burst["stormraider_target_max_health"] * 0.25
     utility = combat["utility_outcomes"]["focus"]
     assert utility["applied_dimensions"] == ["movement", "slow_resistance"]
     assert utility["slow_resistance"]["event_count"] == 1
@@ -496,30 +356,14 @@ def test_stormraider_authors_target_window_movement_and_slow_resistance():
     [
         ("Samira", "W", "w_blocked_skillshots", "destroyed", "samira_blade_whirl"),
         ("Gwen", "W", "w_blocked_skillshots", "destroyed", "gwen_hallowed_mist"),
-        (
-            "Pantheon",
-            "E",
-            "e_blocked_skillshots",
-            "full_block",
-            "pantheon_aegis_assault",
-        ),
+        ("Pantheon", "E", "e_blocked_skillshots", "full_block", "pantheon_aegis_assault"),
         ("Fiora", "W", "w_blocked_sources", "full_block", "fiora_riposte"),
     ],
 )
-def test_additional_defensive_windows_use_selected_sources_and_expire(
-    defender: str, slot: str, source_key: str, mode: str, reason: str
-):
-    option = {
-        "w_active": True,
-        "w_active_seconds": 0.75,
-        source_key: ["Q"],
-    }
+def test_additional_defensive_windows_use_selected_sources_and_expire(defender: str, slot: str, source_key: str, mode: str, reason: str):
+    option = {"w_active": True, "w_active_seconds": 0.75, source_key: ["Q"]}
     if slot == "E":
-        option = {
-            "e_active": True,
-            "e_active_seconds": 1.0,
-            source_key: ["Q"],
-        }
+        option = {"e_active": True, "e_active_seconds": 1.0, source_key: ["Q"]}
     combat = _calculate(
         {
             "champion": "Ezreal",
@@ -537,9 +381,7 @@ def test_additional_defensive_windows_use_selected_sources_and_expire(
                     "champion_options": option,
                     # Only the defending slot: a defender whose kit stuns
                     # Ezreal first would push his Q past the window.
-                    "ability_ranks": {
-                        key: (5 if key == slot else 0) for key in ("Q", "W", "E", "R")
-                    },
+                    "ability_ranks": {key: (5 if key == slot else 0) for key in ("Q", "W", "E", "R")},
                 }
             ],
         }
@@ -547,12 +389,7 @@ def test_additional_defensive_windows_use_selected_sources_and_expire(
     q_events = _events(combat, attacker="main", target=f"enemy:{defender}", source="Q")
     assert len(q_events) >= 2
     first = q_events[0]
-    later = next(
-        event
-        for event in q_events
-        if event["time"]
-        >= option.get("w_active_seconds", option.get("e_active_seconds", 0.0))
-    )
+    later = next(event for event in q_events if event["time"] >= option.get("w_active_seconds", option.get("e_active_seconds", 0.0)))
     assert first["damage"] == pytest.approx(0.0)
     assert first["projectile_defense"]["mode"] == mode
     if mode == "destroyed":
@@ -562,9 +399,7 @@ def test_additional_defensive_windows_use_selected_sources_and_expire(
     survival = survival_of(combat, f"enemy:{defender}")
     until = option.get("w_active_seconds", option.get("e_active_seconds", 0.0))
     assert survival["projectile_defense"]["until"] == pytest.approx(until)
-    assert survival["projectile_defense_blocked"] == [
-        {"time": first["time"], "source": "Q", "mode": mode}
-    ]
+    assert survival["projectile_defense_blocked"] == [{"time": first["time"], "source": "Q", "mode": mode}]
 
 
 def test_yasuo_q3_carries_knockup_duration_into_target_downtime():
@@ -584,11 +419,7 @@ def test_yasuo_q3_carries_knockup_duration_into_target_downtime():
     q_event = _events(combat, attacker="main", target="enemy:Aatrox", source="Q")[0]
     assert q_event["cc_kind"] == "knockup"
     assert q_event["cc_duration"] == pytest.approx(0.9)
-    assert q_event["crowd_control"] == {
-        "kind": "knockup",
-        "duration": pytest.approx(0.9),
-        "until": pytest.approx(0.9),
-    }
+    assert q_event["crowd_control"] == {"kind": "knockup", "duration": pytest.approx(0.9), "until": pytest.approx(0.9)}
     assert survival_of(combat, "enemy:Aatrox")["action_downtime"] == pytest.approx(0.9)
 
 
@@ -609,10 +440,7 @@ def test_jax_e_blocks_basic_attacks_only_during_the_sourced_window():
                     "level": 18,
                     "items": [],
                     "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                    "champion_options": {
-                        "e_active": True,
-                        "e_active_seconds": 1.0,
-                    },
+                    "champion_options": {"e_active": True, "e_active_seconds": 1.0},
                 }
             ],
         }
@@ -621,9 +449,7 @@ def test_jax_e_blocks_basic_attacks_only_during_the_sourced_window():
     autos = [
         event
         for event in combat["events"]
-        if event.get("attacker") == "main"
-        and event.get("target") == "enemy:Jax"
-        and event.get("source") == "auto_attacks"
+        if event.get("attacker") == "main" and event.get("target") == "enemy:Jax" and event.get("source") == "auto_attacks"
     ]
     assert len(autos) >= 2
     first = autos[0]
@@ -636,9 +462,7 @@ def test_jax_e_blocks_basic_attacks_only_during_the_sourced_window():
     survival = survival_of(combat, "enemy:Jax")
     assert survival["projectile_defense"]["until"] == pytest.approx(1.0)
     assert survival["projectile_defense"]["blocks_basic_attacks"] is True
-    assert survival["projectile_defense"]["source_atoms"][0]["source"] == (
-        "Jax.E[0].effects[0].description"
-    )
+    assert survival["projectile_defense"]["source_atoms"][0]["source"] == ("Jax.E[0].effects[0].description")
 
 
 def test_jax_e_reduces_marked_area_ability_damage_during_the_sourced_window():
@@ -656,10 +480,7 @@ def test_jax_e_reduces_marked_area_ability_damage_during_the_sourced_window():
                     "level": 18,
                     "items": [],
                     "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                    "champion_options": {
-                        "e_active": True,
-                        "e_active_seconds": 1.0,
-                    },
+                    "champion_options": {"e_active": True, "e_active_seconds": 1.0},
                 }
             ],
         }
@@ -684,19 +505,12 @@ def test_control_only_ability_is_an_ordered_survival_action():
         }
     )
 
-    controls = _events(
-        combat,
-        attacker="main",
-        target="enemy:Aatrox",
-        source="E",
-    )
+    controls = _events(combat, attacker="main", target="enemy:Aatrox", source="E")
     assert len(controls) == 1
     assert controls[0]["damage"] == pytest.approx(0.0)
     assert controls[0]["cc_kind"] == "stun"
     assert controls[0]["cc_duration"] == pytest.approx(2.5)
-    assert controls[0]["crowd_control"]["until"] == pytest.approx(
-        controls[0]["time"] + 2.5
-    )
+    assert controls[0]["crowd_control"]["until"] == pytest.approx(controls[0]["time"] + 2.5)
     assert survival_of(combat, "enemy:Aatrox")["action_downtime"] == pytest.approx(2.5)
 
 
@@ -706,11 +520,7 @@ def _assert_control_window(survival, kind, duration):
     root records its full crowd-control window and no downtime."""
     if kind in ("root", "snare"):
         assert survival["action_downtime"] == pytest.approx(0.0)
-        windows = [
-            interval["end"] - interval["start"]
-            for interval in survival["crowd_control_intervals"]
-            if interval["kind"] == kind
-        ]
+        windows = [interval["end"] - interval["start"] for interval in survival["crowd_control_intervals"] if interval["kind"] == kind]
         assert windows == [pytest.approx(duration)]
     else:
         assert survival["action_downtime"] == pytest.approx(duration)
@@ -811,9 +621,7 @@ _CONTROL_CASE_OPTIONS = {("Lulu", "W"): {"lulu_whimsy_target": "enemy"}}
         ("Twisted Fate", "W", "stun", 2.0),
     ],
 )
-def test_structured_control_atoms_create_action_downtime(
-    champion: str, slot: str, kind: str, duration: float
-):
+def test_structured_control_atoms_create_action_downtime(champion: str, slot: str, kind: str, duration: float):
     ranks = {"Q": 0, "W": 0, "E": 0, "R": 0}
     ranks[slot] = 3 if slot == "R" else 5
     payload = {
@@ -835,41 +643,21 @@ def test_structured_control_atoms_create_action_downtime(
     # every part of that cast carries the reviewed kind (Amumu's Q and R
     # each price a magic hit and a Cursed Touch true hit).  Exactly one of
     # them carries the sourced interval; the rest restate the kind.
-    controls = [
-        event
-        for event in _events(
-            combat, attacker="main", target="enemy:Aatrox", source=slot
-        )
-        if event.get("cc_kind") == kind
-    ]
+    controls = [event for event in _events(combat, attacker="main", target="enemy:Aatrox", source=slot) if event.get("cc_kind") == kind]
     assert controls
     timed = [event for event in controls if event.get("cc_duration")]
     assert len(timed) == 1
     controls = timed
     assert controls[0]["cc_duration"] == pytest.approx(duration)
     assert controls[0]["control_source_atoms"]
-    assert controls[0]["control_source_atoms"][0]["behavior"] in {
-        "ability",
-        "timing",
-    }
+    assert controls[0]["control_source_atoms"][0]["behavior"] in {"ability", "timing"}
     assert controls[0]["control_source_atoms"][0]["units"]
-    assert all(
-        str(unit).strip().lower() in {"seconds", "s"}
-        for unit in controls[0]["control_source_atoms"][0]["units"]
-    )
+    assert all(str(unit).strip().lower() in {"seconds", "s"} for unit in controls[0]["control_source_atoms"][0]["units"])
     _assert_control_window(survival_of(combat, "enemy:Aatrox"), kind, duration)
 
 
-@pytest.mark.parametrize(
-    ("champion", "slot", "kind", "duration"),
-    [
-        ("Cho'Gath", "W", "silence", 2.0),
-        ("Malzahar", "Q", "silence", 2.0),
-    ],
-)
-def test_silence_atoms_are_reported_without_full_action_downtime(
-    champion: str, slot: str, kind: str, duration: float
-):
+@pytest.mark.parametrize(("champion", "slot", "kind", "duration"), [("Cho'Gath", "W", "silence", 2.0), ("Malzahar", "Q", "silence", 2.0)])
+def test_silence_atoms_are_reported_without_full_action_downtime(champion: str, slot: str, kind: str, duration: float):
     ranks = {"Q": 0, "W": 0, "E": 0, "R": 0}
     ranks[slot] = 5
     combat = _calculate(
@@ -883,13 +671,7 @@ def test_silence_atoms_are_reported_without_full_action_downtime(
             "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
         }
     )
-    event = next(
-        event
-        for event in _events(
-            combat, attacker="main", target="enemy:Aatrox", source=slot
-        )
-        if event.get("cc_kind") == kind
-    )
+    event = next(event for event in _events(combat, attacker="main", target="enemy:Aatrox", source=slot) if event.get("cc_kind") == kind)
     assert event["cc_duration"] == pytest.approx(duration)
     assert survival_of(combat, "enemy:Aatrox")["action_downtime"] == pytest.approx(0.0)
 
@@ -907,11 +689,7 @@ def test_zilean_q_second_bomb_emits_sourced_stun():
             "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
         }
     )
-    event = next(
-        event
-        for event in _events(combat, attacker="main", target="enemy:Aatrox", source="Q")
-        if event.get("cc_kind") == "stun"
-    )
+    event = next(event for event in _events(combat, attacker="main", target="enemy:Aatrox", source="Q") if event.get("cc_kind") == "stun")
     assert event["time"] == pytest.approx(0.0)
     assert event["cc_duration"] == pytest.approx(1.5)
     assert survival_of(combat, "enemy:Aatrox")["action_downtime"] == pytest.approx(1.5)
@@ -929,11 +707,7 @@ def test_delayed_control_atoms_keep_their_authored_hit_time():
             "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
         }
     )
-    root = next(
-        event
-        for event in _events(karma, attacker="main", target="enemy:Aatrox", source="W")
-        if event.get("cc_kind") == "root"
-    )
+    root = next(event for event in _events(karma, attacker="main", target="enemy:Aatrox", source="W") if event.get("cc_kind") == "root")
     assert root["time"] == pytest.approx(2.0)
     assert root["cc_duration"] == pytest.approx(2.0)
     _assert_control_window(survival_of(karma, "enemy:Aatrox"), "root", 2.0)
@@ -948,18 +722,11 @@ def test_evelynn_allure_requires_an_explicit_matured_mark_trigger_for_charm():
             "fight_mode": "one_rotation",
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 0, "W": 5, "E": 0, "R": 0},
-            "champion_options": {
-                "w_charmed": True,
-                "w_charm_triggered": True,
-            },
+            "champion_options": {"w_charmed": True, "w_charm_triggered": True},
             "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
         }
     )
-    charm = next(
-        event
-        for event in _events(combat, attacker="main", target="enemy:Aatrox", source="W")
-        if event.get("cc_kind") == "charm"
-    )
+    charm = next(event for event in _events(combat, attacker="main", target="enemy:Aatrox", source="W") if event.get("cc_kind") == "charm")
     assert charm["time"] == pytest.approx(2.5)
     assert charm["cc_duration"] == pytest.approx(2.25)
     assert survival_of(combat, "enemy:Aatrox")["action_downtime"] == pytest.approx(2.25)
@@ -1024,9 +791,7 @@ def test_soraka_e_root_is_a_delayed_control_only_event():
         ("Zyra", "E", "root", 2.0),
     ],
 )
-def test_additional_structured_cc_rows_emit_typed_duration(
-    champion: str, slot: str, kind: str, duration: float
-):
+def test_additional_structured_cc_rows_emit_typed_duration(champion: str, slot: str, kind: str, duration: float):
     data = get_champion(champion)
     stats = calculate_total_stats(data, 18, [])
     parsed = parse_champion_abilities(
@@ -1035,10 +800,7 @@ def test_additional_structured_cc_rows_emit_typed_duration(
         stats["ability_power"],
         ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0},
     )
     part = next(part for part in parsed[slot]["parts"] if part.cc_duration > 0.0)
     assert part.cc_kind == kind
@@ -1085,10 +847,7 @@ def test_conditional_control_branches_are_reviewed_and_withheld(
         stats["ability_power"],
         ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0},
     )
     assert all(part.cc_duration == 0.0 for part in parsed[slot]["parts"])
     assert not parsed[slot].get("control_events")
@@ -1098,13 +857,8 @@ def test_conditional_control_branches_are_reviewed_and_withheld(
         assert withheld_duration_attr in text
 
 
-@pytest.mark.parametrize(
-    ("variant", "kind", "duration"),
-    [(0, "fear", 1.5), (1, "root", 2.0)],
-)
-def test_hwei_torment_variants_emit_their_selected_control(
-    variant: int, kind: str, duration: float
-):
+@pytest.mark.parametrize(("variant", "kind", "duration"), [(0, "fear", 1.5), (1, "root", 2.0)])
+def test_hwei_torment_variants_emit_their_selected_control(variant: int, kind: str, duration: float):
     data = get_champion("Hwei")
     stats = calculate_total_stats(data, 18, [])
     parsed = parse_champion_abilities(
@@ -1114,10 +868,7 @@ def test_hwei_torment_variants_emit_their_selected_control(
         ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0},
         champion_options={"e_variant": variant},
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0},
     )
     part = next(part for part in parsed["E"]["parts"] if part.cc_duration > 0.0)
     assert part.cc_kind == kind
@@ -1135,13 +886,7 @@ def test_hwei_torment_variants_emit_their_selected_control(
         ("Xayah", "E", "root", 1.25, {"bladecaller_feathers": 3}),
     ],
 )
-def test_stateful_control_atoms_create_timed_downtime(
-    champion: str,
-    slot: str,
-    kind: str,
-    duration: float,
-    options: dict,
-):
+def test_stateful_control_atoms_create_timed_downtime(champion: str, slot: str, kind: str, duration: float, options: dict):
     ranks = {"Q": 0, "W": 0, "E": 0, "R": 0}
     ranks[slot] = 3 if slot == "R" else 5
     combat = _calculate(
@@ -1158,9 +903,7 @@ def test_stateful_control_atoms_create_timed_downtime(
     )
     control = next(
         event
-        for event in _events(
-            combat, attacker="main", target="enemy:Aatrox", source=slot
-        )
+        for event in _events(combat, attacker="main", target="enemy:Aatrox", source=slot)
         # Nocturne's E prices the tether hit at 0.5s and lands its fear as
         # a separate control-only event at the break; both rows carry the
         # slot's declared kind, and the later one carries the interval.

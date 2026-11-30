@@ -22,8 +22,8 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.calculator.data_updater import DEFAULT_DATA_DIR
-from src.calculator.rune_pull import reparse_cached_rune_effects
+from scripts.data_pull.data_updater import DEFAULT_DATA_DIR
+from scripts.data_pull.rune_pull import reparse_cached_rune_effects
 
 _COMPARED = ("effects", "parse_warnings")
 
@@ -38,21 +38,13 @@ def drifted_runes(data_dir: Path = DEFAULT_DATA_DIR) -> list[str]:
         reparsed = reparse_cached_rune_effects(scratch)
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
-    return sorted(
-        name
-        for name, entry in reparsed.items()
-        if any(entry.get(key) != committed.get(name, {}).get(key) for key in _COMPARED)
-    )
+    return sorted(name for name, entry in reparsed.items() if any(entry.get(key) != committed.get(name, {}).get(key) for key in _COMPARED))
 
 
 def main() -> int:
     """CLI entry point: rewrite the cache, or report its drift."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="report drift without writing the cache",
-    )
+    parser.add_argument("--check", action="store_true", help="report drift without writing the cache")
     args = parser.parse_args()
 
     if not args.check:

@@ -1,24 +1,3 @@
-"""Blitzcrank: slot map for the archetype engine.
-
-W (Overdrive) is a TIMED attack-speed steroid and ``stat_buff`` can only express
-a full-fight buff, so a custom BUFF-phase function time-averages the bonus over
-the window read from the reserved ``fight_duration_seconds`` option.  Without
-that option, a one-rotation or direct parse, it is the per-cast model at full
-bonus.
-E (Power Fist) has no cached leveling at all, so its 100% total AD (+ 25% AP)
-bonus is hand-authored below.  It rides the next basic attack through
-``empowers_next_auto``, so the empowered swing is one of the fight's autos and
-already applies item on-hits, and the bonus crits at full effectiveness.
-R (Static Field) carries two "Magic Damage" entries, the passive lightning and
-the active burst, and ``extract_named`` would return the passive first.  A
-custom function selects the active by the ABSENCE of the passive's
-"% maximum mana" modifier, which survives a re-ordering on a data pull.  The
-passive lightning is skipped by design: casting R disables it.
-Q (Rocket Grab) is a clean generic read.
-P (Mana Barrier) has no cast of its own, so it is absent from the slot map and
-Q's ``with_self_shield`` hangs the sourced shield on Q's damage event.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
@@ -30,43 +9,24 @@ from .shared_mechanics import with_self_shield
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_value, sum_modifiers
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# HARDCODED: verify on patch updates — wiki prose, not in the JSON.
-# https://wiki.leagueoflegends.com/en-us/Blitzcrank
-# E (Power Fist) has zero leveling data: the next basic attack deals
-# 100% total AD (+ 25% AP) bonus physical damage, rank-independent
-# (only the cooldown scales). W's buff duration is prose too.
 POWER_FIST_TOTAL_AD_RATIO = 1.0
 POWER_FIST_AP_RATIO = 0.25
-OVERDRIVE_DURATION_SECONDS = data_value(
-    spell_object("Blitzcrank", "Overdrive"), "Duration"
-)
-# Mana Barrier's cached passive prose is corroborated by its dedicated
-# ManaBarrierIcon record: 35% maximum mana for 10 seconds.
+OVERDRIVE_DURATION_SECONDS = data_value(spell_object("Blitzcrank", "Overdrive"), "Duration")
 _MANA_BARRIER_SPELL = spell_object("Blitzcrank", "ManaBarrierIcon")
 MANA_BARRIER_SHIELD_RATIO = data_value(_MANA_BARRIER_SPELL, "ManaPercent")
 MANA_BARRIER_DURATION_SECONDS = data_value(_MANA_BARRIER_SPELL, "ShieldDuration")
 
 
 @ranked_slot
-def _overdrive(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: bonus AS for the fight's first 5s, time-averaged over the window."""
+def _overdrive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     bonus_as = extract_value(ability, "Bonus Attack Speed", rank)
     duration = ctx.options.get("fight_duration_seconds")
     if duration and duration > OVERDRIVE_DURATION_SECONDS:
         bonus_as *= OVERDRIVE_DURATION_SECONDS / duration
 
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        0.0,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic")
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     return entry
 
@@ -75,14 +35,9 @@ _overdrive.phase = BUFF
 
 
 @ranked_slot
-def _power_fist(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: hand-authored 100% AD + 25% AP bonus riding the next auto."""
+def _power_fist(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    bonus = POWER_FIST_TOTAL_AD_RATIO * ctx.stat(
-        "attack_damage"
-    ) + POWER_FIST_AP_RATIO * ctx.stat("ability_power")
+    bonus = POWER_FIST_TOTAL_AD_RATIO * ctx.stat("attack_damage") + POWER_FIST_AP_RATIO * ctx.stat("ability_power")
 
     return {
         "name": ability_name(ability),
@@ -90,92 +45,36 @@ def _power_fist(
         "cooldown": extract_cooldown(ability, rank),
         "damage_type": "physical",
         "total_raw": bonus,
-        # "This damage is affected by critical strike modifiers" (wiki).
         "parts": (DamagePart("physical", bonus, crit_effectiveness=1.0),),
-        # One empowered swing, landing when it lands: the certified
-        # boundary the knock-up in MODULE_CC rides into the ledger.
         "event_order_certified": "single_hit",
-        # Damage lands only through the empowered basic attack: casts
-        # are capped by the auto count; the attack reset costs no attack
-        # time, so the auto stream (which already applies item on-hits
-        # and readies/consumes spellblade) is unchanged.
         "empowers_next_auto": True,
     }
 
 
 @ranked_slot
-def _static_field(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: active burst only — the passive bolt entry is skipped by design."""
+def _static_field(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    # Both R damage entries are named "Magic Damage"; only the skipped
-    # passive carries a '% maximum mana' modifier.
     active = None
     for effect in ability.get("effects", []):
         for leveling in effect.get("leveling", []):
             if leveling.get("attribute", "") != "Magic Damage":
                 continue
-            units = (
-                unit
-                for modifier in leveling.get("modifiers", [])
-                for unit in modifier.get("units", [])
-            )
+            units = (unit for modifier in leveling.get("modifiers", []) for unit in modifier.get("units", []))
             if any("maximum mana" in unit for unit in units):
-                continue  # passive lightning — not modeled
+                continue
             active = leveling
             break
         if active is not None:
             break
 
-    total = (
-        sum_modifiers(active, rank, ctx.stats, ctx.target)
-        if active is not None
-        else 0.0
-    )
-    return damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-        # One detonation around Blitzcrank, no travel or tick phase.
-        event_order_certified="single_hit",
-    )
+    total = sum_modifiers(active, rank, ctx.stats, ctx.target) if active is not None else 0.0
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit")
 
 
-OPTIONS: list[dict[str, Any]] = []
-
-# Static Field is an ordinary repeatable cast: a burst around Blitzcrank on
-# a flat 100 mana cost and a cooldown the cache marks ``affectedByCdr``
-# (60/40/20 s), with no form, stance, charge pool or escalating cost the
-# engine would have to simulate to repeat it.  Certified, so the timed
-# scheduler recasts it on its hasted cooldown instead of once per fight.
 ULTIMATE_RECASTS = True
-
-ASSUMPTIONS = [
-    "P (Mana Barrier) rides the first Q cast: 35% of maximum mana for 10s, 90s "
-    "cooldown, approximating the trigger.",
-    "That in-game trigger is damage taken below 30% maximum health, a documented "
-    "boundary.",
-    "W (Overdrive) gives 30 to 70% attack speed for the fight's first 5 seconds.",
-    "Its movement speed and post-buff slow are ignored.",
-    "E (Power Fist) fires once per cast on the next auto, applying item on-hits and "
-    "spellblade.",
-    "Its 100% AD + 25% AP bonus takes the expected crit scaling.",
-    "R (Static Field) passive lightning is not modeled: casting R disables it, and "
-    "only the active burst counts.",
-    "R recasts on its cooldown in a timed window: cached 60/40/20s affectedByCdr, 100 "
-    "flat mana, a plain burst.",
-    "Ultimate haste shortens it as ability haste does; every other kit keeps the "
-    "one-cast-per-fight rule.",
-]
-
 
 SLOTS = {
     "W": _overdrive,
-    # Mana Barrier has no cast of its own, so its shield rides the first Q
-    # damage event (t=0 in one-rotation and timed fights).
     "Q": with_self_shield(
         simple_damage(attr="Magic Damage", dmg_type="magic"),
         shield=lambda ctx: MANA_BARRIER_SHIELD_RATIO * ctx.stat("max_mana"),
@@ -192,20 +91,9 @@ SLOTS = {
     "R": _static_field,
 }
 
-# Cached kit review.  Q applies two immobilizes at once ("stunning them for
-# 0.65 seconds, and pulling them towards Blitzcrank"), which is what the
-# un-narrowed kind states; E "knock[s] up the target for 1 second"; R's
-# active "silences them for 0.5 seconds" — real control, but neither an
-# immobilizing effect nor a slow.  W deals no damage.
 MODULE_CC = {"Q": "immobilize", "E": "knockup", "R": "silence", "W": "none"}
 
 parse_abilities = build_parser(SLOTS, "Blitzcrank", cc_kinds=MODULE_CC)
 
-
-SOURCES = load_champion_sources("Blitzcrank")
-
-# P emits no cast row, so the derivation would call it out_of_scope; the
-# shield Q carries is what the engine prices (331.45 for 10s at level 18
-# with no items, 35% of max mana).
 MODULE_COVERAGE = coverage()
 COVERAGE_CHANNELS = {"P": ("self_shield_events",)}

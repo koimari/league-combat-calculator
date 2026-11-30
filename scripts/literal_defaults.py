@@ -96,11 +96,7 @@ def _text(node: ast.AST, source: str) -> str:
 
 def _is_get_call(node: ast.AST) -> bool:
     """True for any ``<expr>.get(...)`` call."""
-    return (
-        isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "get"
-    )
+    return isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) and node.func.attr == "get"
 
 
 def _receiver_name(func: ast.Attribute) -> str:
@@ -131,11 +127,7 @@ def _string_constants(tree: ast.Module) -> dict[str, str]:
             target, value = node.target, node.value
         else:
             continue
-        if (
-            isinstance(target, ast.Name)
-            and isinstance(value, ast.Constant)
-            and isinstance(value.value, str)
-        ):
+        if isinstance(target, ast.Name) and isinstance(value, ast.Constant) and isinstance(value.value, str):
             found[target.id] = value.value
     return found
 
@@ -168,9 +160,7 @@ def _named_keys(path: Path, tree: ast.Module) -> dict[str, str]:
         module = _imported_module(path, node)
         if module is None:
             continue
-        constants = _string_constants(
-            ast.parse(module.read_text(encoding="utf-8"), filename=str(module))
-        )
+        constants = _string_constants(ast.parse(module.read_text(encoding="utf-8"), filename=str(module)))
         for alias in node.names:
             if alias.name in constants:
                 names[alias.asname or alias.name] = constants[alias.name]
@@ -187,16 +177,10 @@ def _resolved_key(key: ast.AST | None, names: Mapping[str, str]) -> ast.AST | No
 def _indexing(get_call: ast.Call, key: ast.AST | None, default: ast.AST) -> bool:
     """True when the read is an index into an accumulator, not a field read."""
     named = isinstance(key, ast.Constant) and isinstance(key.value, str)
-    return (
-        not named
-        and _identity_element(default)
-        and _receiver_name(get_call.func) not in _PAYLOAD_RECEIVERS
-    )
+    return not named and _identity_element(default) and _receiver_name(get_call.func) not in _PAYLOAD_RECEIVERS
 
 
-def _flagged(
-    node: ast.AST, names: Mapping[str, str]
-) -> tuple[str, ast.AST | None, ast.AST] | None:
+def _flagged(node: ast.AST, names: Mapping[str, str]) -> tuple[str, ast.AST | None, ast.AST] | None:
     """The (kind, key, default) this node reads behind a literal fallback.
 
     A key spelled by a named string constant is judged and reported as the
@@ -211,20 +195,10 @@ def _flagged(
     if (
         isinstance(node, ast.Call)
         and isinstance(node.func, ast.Name)
-        and (
-            node.func.id == "getattr"
-            and len(node.args) == 3
-            and not node.keywords
-            and _is_literal(node.args[2])
-        )
+        and (node.func.id == "getattr" and len(node.args) == 3 and not node.keywords and _is_literal(node.args[2]))
     ):
         return "getattr", node.args[1], node.args[2]
-    if (
-        isinstance(node, ast.BoolOp)
-        and isinstance(node.op, ast.Or)
-        and _is_literal(node.values[-1])
-        and _is_get_call(node.values[-2])
-    ):
+    if isinstance(node, ast.BoolOp) and isinstance(node.op, ast.Or) and _is_literal(node.values[-1]) and _is_get_call(node.values[-2]):
         coalesced = node.values[-2]
         key = _resolved_key(coalesced.args[0], names) if coalesced.args else None
         if not _indexing(coalesced, key, node.values[-1]):
@@ -278,12 +252,7 @@ def targets(raw_paths: Iterable[str]) -> Iterator[Path]:
 
 def frozen_key(finding: Finding) -> tuple[str, str, str, str]:
     """A site's identity in the baseline: module, function, kind, key."""
-    return (
-        Path(finding.path).resolve().relative_to(PACKAGE).as_posix(),
-        finding.enclosing,
-        finding.kind,
-        finding.key,
-    )
+    return (Path(finding.path).resolve().relative_to(PACKAGE).as_posix(), finding.enclosing, finding.kind, finding.key)
 
 
 def scanned_rows(paths: Iterable[Path]) -> frozenset[tuple[str, str, str, str, int]]:
@@ -325,13 +294,7 @@ class Baseline(NamedTuple):
     def er5_tail(self) -> tuple[str, ...]:
         """Every package module the covered roots do not reach."""
         covered = {path.resolve() for path in self.covered_files()}
-        return tuple(
-            sorted(
-                path.relative_to(PACKAGE).as_posix()
-                for path in PACKAGE.rglob("*.py")
-                if path.resolve() not in covered
-            )
-        )
+        return tuple(sorted(path.relative_to(PACKAGE).as_posix() for path in PACKAGE.rglob("*.py") if path.resolve() not in covered))
 
     def frozen_rows(self) -> frozenset[tuple[str, str, str, str, int]]:
         """The frozen sites keyed the way ``scanned_rows`` keys a fresh scan."""
@@ -358,12 +321,7 @@ def _reasons(lines: Iterable[str]) -> dict[str, str]:
 def load_baseline(path: Path = BASELINE) -> Baseline:
     """Parse the baseline file: covered roots, pinned zeros, frozen sites."""
     lines = path.read_text(encoding="utf-8").splitlines()
-    declared: dict[str, list[str]] = {
-        "root": [],
-        "payload-receiver": [],
-        "payload-scope": [],
-        "er5-tail-ceiling": [],
-    }
+    declared: dict[str, list[str]] = {"root": [], "payload-receiver": [], "payload-scope": [], "er5-tail-ceiling": []}
     sites: set[Site] = set()
     for line in lines:
         if line.startswith("#") or not line.strip():

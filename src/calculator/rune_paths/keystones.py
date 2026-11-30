@@ -1,21 +1,3 @@
-"""The keystones' compilers — row 0 of every path, in one table.
-
-Decision 3 puts a rune's compiler one file per path; the keystones are the
-declared exception. They share the ``_UNPRICED_KEYSTONES`` receipt table and
-the ``_KEYSTONE_COMPILERS`` roster ``rune_effects.resolve_rune`` dispatches
-on, and splitting them five ways would copy both into five files for two
-runes each. So the sixteen compiled keystones live here, in the same two
-mappings a path module declares — ``COMPILERS`` and (for these) ``NO_DAMAGE``,
-the damageless table it builds compilers from.
-
-Every number comes out of the cached ``data/runes.json`` record through the
-typed accessors ``rune_effects`` exports, and a missing key raises naming the
-rune and the key (CLAUDE.md rule 5). The effect *types* these compile into,
-the accessors they read through and the resolver that dispatches on this
-table all stay in ``rune_effects``: this module is the compilation and
-nothing else.
-"""
-
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
 from typing import Any
@@ -56,66 +38,52 @@ from ..rune_effects import (
     zero_receipts,
 )
 
-#: What a dedicated keystone publishes when a fight books it no row: the
-#: disposition, the reason that becomes the receipt, and any further half
-#: this engine refuses.  Their values are all sourced and compiled — this
-#: says only what *this* fight could not do with them, which is why it
-#: lives beside the compilers rather than in ``_NO_DAMAGE_KEYSTONES``.
-_UNPRICED_KEYSTONES: Mapping[str, tuple[Disposition, str, tuple[str, ...]]] = (
-    MappingProxyType(
-        {
-            "Glacial Augment": (
-                Disposition.STRUCTURAL_ZERO,
-                "its zones slow, and the damage reduction they apply protects "
-                "the holder's allies while explicitly excluding the holder",
-                (),
+_UNPRICED_KEYSTONES: Mapping[str, tuple[Disposition, str, tuple[str, ...]]] = MappingProxyType(
+    {
+        "Glacial Augment": (
+            Disposition.STRUCTURAL_ZERO,
+            "its zones slow, and the damage reduction they apply protects " "the holder's allies while explicitly excluding the holder",
+            (),
+        ),
+        "Stormraider's Surge": (
+            Disposition.STRUCTURAL_ZERO,
+            "it grants movement speed and slow resist, neither of which " "the engine's damage model reads",
+            (
+                "Stormraider's Surge's zero is exact only while the "
+                "holder owns no Swiftmarch, whose passive converts "
+                "movement speed into adaptive force "
+                "(item_effects.swiftmarch_adaptive_force); that coupling "
+                "is disclosed, not modeled.",
             ),
-            "Stormraider's Surge": (
-                Disposition.STRUCTURAL_ZERO,
-                "it grants movement speed and slow resist, neither of which "
-                "the engine's damage model reads",
-                (
-                    "Stormraider's Surge's zero is exact only while the "
-                    "holder owns no Swiftmarch, whose passive converts "
-                    "movement speed into adaptive force "
-                    "(item_effects.swiftmarch_adaptive_force); that coupling "
-                    "is disclosed, not modeled.",
-                ),
+        ),
+        "Guardian": (
+            Disposition.WITHHELD,
+            "it shields the holder or a guarded ally against incoming " "damage, and this fight priced no shield for it",
+            (),
+        ),
+        "Aftershock": (
+            Disposition.WITHHELD,
+            "its shockwave fires only after the holder immobilizes a "
+            "champion, and no reviewed crowd-control event landed in "
+            "this fight",
+            (
+                "Aftershock's bonus resistances are withheld with it and "
+                "are defensive besides: the pair engine prices outgoing "
+                "damage.",
             ),
-            "Guardian": (
-                Disposition.WITHHELD,
-                "it shields the holder or a guarded ally against incoming "
-                "damage, and this fight priced no shield for it",
-                (),
-            ),
-            "Aftershock": (
-                Disposition.WITHHELD,
-                "its shockwave fires only after the holder immobilizes a "
-                "champion, and no reviewed crowd-control event landed in "
-                "this fight",
-                (
-                    "Aftershock's bonus resistances are withheld with it and "
-                    "are defensive besides: the pair engine prices outgoing "
-                    "damage.",
-                ),
-            ),
-            "Dark Harvest": (
-                Disposition.WITHHELD,
-                "its reap fires only against a champion below a share of "
-                "maximum health, and the target never fell below it in this "
-                "fight",
-                (
-                    "Dark Harvest's soul count is unknowable in one fight and "
-                    "is priced at the souls the request declares.",
-                ),
-            ),
-        }
-    )
+        ),
+        "Dark Harvest": (
+            Disposition.WITHHELD,
+            "its reap fires only against a champion below a share of "
+            "maximum health, and the target never fell below it in this "
+            "fight",
+            ("Dark Harvest's soul count is unknowable in one fight and " "is priced at the souls the request declares.",),
+        ),
+    }
 )
 
 
 def _unpriced_receipts(name: str) -> tuple[str, ...]:
-    """One keystone's no-row receipt, or none when it always books."""
     declaration = _UNPRICED_KEYSTONES.get(name)
     if declaration is None:
         return ()
@@ -124,7 +92,6 @@ def _unpriced_receipts(name: str) -> tuple[str, ...]:
 
 
 def _compile_electrocute(entry: Mapping[str, Any]) -> RuneProcEffect:
-    """Compile Electrocute: 3 stacks in 3s strike for leveled adaptive damage."""
     name = "Electrocute"
     effects = RuneValues(name, entry.get("effects", {}))
     formula = adaptive_formula(name, effects)
@@ -144,7 +111,6 @@ def _compile_electrocute(entry: Mapping[str, Any]) -> RuneProcEffect:
 
 
 def _compile_first_strike(entry: Mapping[str, Any]) -> RuneWindowAmpEffect:
-    """Compile First Strike: 7% bonus true damage in a 3s opening window."""
     name = "First Strike"
     effects = RuneValues(name, entry.get("effects", {}))
     melee_ratio, ranged_ratio = required_pair(name, effects, "gold_conversion_ratios")
@@ -159,7 +125,6 @@ def _compile_first_strike(entry: Mapping[str, Any]) -> RuneWindowAmpEffect:
 
 
 def _compile_press_the_attack(entry: Mapping[str, Any]) -> RuneProcAmpEffect:
-    """Compile Press the Attack: 3 autos proc leveled damage plus a lasting amp."""
     name = "Press the Attack"
     effects = RuneValues(name, entry.get("effects", {}))
     raw = leveled_damage(name, effects)
@@ -177,26 +142,15 @@ def _compile_press_the_attack(entry: Mapping[str, Any]) -> RuneProcAmpEffect:
     )
 
 
-# Modeling assumption, not a wiki value: how far the average comet flies
-# before landing. The wiki's damage table spans 0-750 units; 375 is a
-# mid-range poke distance and sits exactly halfway up the table (+50%).
 ARCANE_COMET_ASSUMED_TRAVEL_DISTANCE = 375.0
 
 
-def _distance_amp_ratio(
-    name: str, scaling: Mapping[str, Any], distance: float
-) -> float:
-    """Interpolate a distance-keyed percent table at one travel distance.
-
-    The table's values are evenly spaced across ``distance_range``;
-    distances beyond the span clamp to its ends.
-    """
+def _distance_amp_ratio(name: str, scaling: Mapping[str, Any], distance: float) -> float:
     values = [float(value) for value in scaling["values"]]
     span_start, span_end = (float(value) for value in scaling["distance_range"])
     if len(values) < 2 or span_end <= span_start:
         raise KeyError(
-            f"RUNE_EFFECTS[{name!r}] distance_scaling is degenerate — "
-            "wiki parse degraded; check rune_parser and data/runes.json"
+            f"RUNE_EFFECTS[{name!r}] distance_scaling is degenerate — " "wiki parse degraded; check rune_parser and data/runes.json"
         )
     fraction = min(1.0, max(0.0, (distance - span_start) / (span_end - span_start)))
     position = fraction * (len(values) - 1)
@@ -206,25 +160,14 @@ def _distance_amp_ratio(
     return percent / 100.0
 
 
-def _certify_comet_leveling_order(
-    name: str, effects: "RuneValues", scaling: Mapping[str, Any]
-) -> None:
-    """Certify leveling[0] is the minimum-damage table, not the max-range one.
-
-    The comet is the first rune with two level tables, chosen by sentence
-    order — a reworded wiki description leading with the max-range table
-    would silently double every proc. The wiki prices maximum-range damage
-    at exactly (1 + full amp) × minimum, which also certifies folding one
-    multiplier over base and ratios together.
-    """
+def _certify_comet_leveling_order(name: str, effects: "RuneValues", scaling: Mapping[str, Any]) -> None:
     leveling = effects.value("leveling")
     base_by_level = [float(value) for value in leveling[0]]
     span_end = float(scaling["distance_range"][1])
     full_amp = _distance_amp_ratio(name, scaling, span_end)
     max_by_level = [float(value) for value in leveling[1]] if len(leveling) > 1 else []
     if len(max_by_level) != len(base_by_level) or any(
-        abs(max_value - base_value * (1.0 + full_amp)) > 1e-6
-        for base_value, max_value in zip(base_by_level, max_by_level, strict=False)
+        abs(max_value - base_value * (1.0 + full_amp)) > 1e-6 for base_value, max_value in zip(base_by_level, max_by_level, strict=False)
     ):
         raise KeyError(
             f"RUNE_EFFECTS[{name!r}] leveling tables are not minimum then "
@@ -234,12 +177,6 @@ def _certify_comet_leveling_order(
 
 
 def _compile_arcane_comet(entry: Mapping[str, Any]) -> RuneAbilityProcEffect:
-    """Compile Arcane Comet: ability casts hurl a leveled adaptive comet.
-
-    The wiki prices the comet as a minimum-damage formula amplified by
-    travel distance (up to +100% at 750 units); base and ratios grow
-    together, so one multiplier at the assumed distance covers both.
-    """
     name = "Arcane Comet"
     effects = RuneValues(name, entry.get("effects", {}))
     formula = adaptive_formula(name, effects)
@@ -264,12 +201,9 @@ def _compile_arcane_comet(entry: Mapping[str, Any]) -> RuneAbilityProcEffect:
 
 
 def _compile_summon_aery(entry: Mapping[str, Any]) -> KeystoneAeryEffect:
-    """Compile Summon Aery's sourced damage and shielding tables."""
     name = "Summon Aery"
     effects = RuneValues(name, entry.get("effects", {}))
-    damage_by_level, shield_by_level = required_leveling_pair(
-        name, effects, "damage and shield"
-    )
+    damage_by_level, shield_by_level = required_leveling_pair(name, effects, "damage and shield")
     bonus_ad_ratio = effects.number("bonus_ad_ratio")
     ap_ratio = effects.number("ap_ratio")
 
@@ -290,12 +224,9 @@ def _compile_summon_aery(entry: Mapping[str, Any]) -> KeystoneAeryEffect:
 
 
 def _compile_guardian(entry: Mapping[str, Any]) -> KeystoneGuardianEffect:
-    """Compile Guardian's threshold, paired shield, and cooldown tables."""
     name = "Guardian"
     effects = RuneValues(name, entry.get("effects", {}))
-    threshold_by_level, shield_by_level = required_leveling_pair(
-        name, effects, "threshold and shield"
-    )
+    threshold_by_level, shield_by_level = required_leveling_pair(name, effects, "threshold and shield")
     return KeystoneGuardianEffect(
         rune_name=name,
         breakdown_key=breakdown_key(name),
@@ -312,12 +243,9 @@ def _compile_guardian(entry: Mapping[str, Any]) -> KeystoneGuardianEffect:
 
 
 def _compile_aftershock(entry: Mapping[str, Any]) -> KeystoneAftershockEffect:
-    """Compile Aftershock's resistance cap and delayed shockwave tables."""
     name = "Aftershock"
     effects = RuneValues(name, entry.get("effects", {}))
-    cap_by_level, shockwave_by_level = required_leveling_pair(
-        name, effects, "resistance cap and shockwave"
-    )
+    cap_by_level, shockwave_by_level = required_leveling_pair(name, effects, "resistance cap and shockwave")
     return KeystoneAftershockEffect(
         rune_name=name,
         breakdown_key=breakdown_key(name),
@@ -337,22 +265,15 @@ def _compile_aftershock(entry: Mapping[str, Any]) -> KeystoneAftershockEffect:
 
 
 def _compile_grasp(entry: Mapping[str, Any]) -> KeystoneGraspEffect:
-    """Compile Grasp's timed stacks and maximum-health attack rider."""
     name = "Grasp of the Undying"
     effects = RuneValues(name, entry.get("effects", {}))
     return KeystoneGraspEffect(
         rune_name=name,
         breakdown_key=breakdown_key(name),
         display_name=display_name(name),
-        damage_melee_ranged_ratios=required_pair(
-            name, effects, "grasp_damage_melee_ranged_ratios"
-        ),
-        heal_melee_ranged_ratios=required_pair(
-            name, effects, "grasp_heal_melee_ranged_ratios"
-        ),
-        bonus_health_melee_ranged=required_pair(
-            name, effects, "grasp_bonus_health_melee_ranged"
-        ),
+        damage_melee_ranged_ratios=required_pair(name, effects, "grasp_damage_melee_ranged_ratios"),
+        heal_melee_ranged_ratios=required_pair(name, effects, "grasp_heal_melee_ranged_ratios"),
+        bonus_health_melee_ranged=required_pair(name, effects, "grasp_bonus_health_melee_ranged"),
         stack_cadence_seconds=effects.number("combat_stack_cadence_seconds"),
         stack_generation_seconds=effects.number("combat_stack_generation_seconds"),
         max_stacks=int(effects.number("max_stacks")),
@@ -361,7 +282,6 @@ def _compile_grasp(entry: Mapping[str, Any]) -> KeystoneGraspEffect:
 
 
 def _compile_hail_of_blades(entry: Mapping[str, Any]) -> KeystoneHailOfBladesEffect:
-    """Compile Hail of Blades' sourced temporary swing window."""
     name = "Hail of Blades"
     effects = RuneValues(name, entry.get("effects", {}))
     return KeystoneHailOfBladesEffect(
@@ -371,9 +291,7 @@ def _compile_hail_of_blades(entry: Mapping[str, Any]) -> KeystoneHailOfBladesEff
         damage_by_level=tuple(required_leveling(name, effects)),
         bonus_ad_ratio=effects.number("bonus_ad_ratio"),
         ap_ratio=effects.number("ap_ratio"),
-        bonus_attack_speed_melee_ranged=required_pair(
-            name, effects, "hail_bonus_attack_speed_melee_ranged"
-        ),
+        bonus_attack_speed_melee_ranged=required_pair(name, effects, "hail_bonus_attack_speed_melee_ranged"),
         initial_stacks=int(effects.number("hail_initial_stacks")),
         stack_duration_seconds=effects.number("hail_stack_duration_seconds"),
         reset_stack_limit=int(effects.number("hail_reset_stack_limit")),
@@ -382,7 +300,6 @@ def _compile_hail_of_blades(entry: Mapping[str, Any]) -> KeystoneHailOfBladesEff
 
 
 def _compile_lethal_tempo(entry: Mapping[str, Any]) -> KeystoneLethalTempoEffect:
-    """Compile Lethal Tempo's stacked attack schedule and bolt tables."""
     name = "Lethal Tempo"
     effects = RuneValues(name, entry.get("effects", {}))
 
@@ -393,18 +310,10 @@ def _compile_lethal_tempo(entry: Mapping[str, Any]) -> KeystoneLethalTempoEffect
         rune_name=name,
         breakdown_key=breakdown_key(name),
         display_name=display_name(name),
-        bolt_damage_melee_by_level=level_table(
-            "lethal_tempo_bolt_damage_melee_by_level"
-        ),
-        bolt_damage_ranged_by_level=level_table(
-            "lethal_tempo_bolt_damage_ranged_by_level"
-        ),
-        attack_speed_percent_melee_ranged=required_pair(
-            name, effects, "lethal_tempo_attack_speed_percent_melee_ranged"
-        ),
-        bolt_damage_increase_ratio_melee_ranged=required_pair(
-            name, effects, "lethal_tempo_bolt_damage_increase_ratio_melee_ranged"
-        ),
+        bolt_damage_melee_by_level=level_table("lethal_tempo_bolt_damage_melee_by_level"),
+        bolt_damage_ranged_by_level=level_table("lethal_tempo_bolt_damage_ranged_by_level"),
+        attack_speed_percent_melee_ranged=required_pair(name, effects, "lethal_tempo_attack_speed_percent_melee_ranged"),
+        bolt_damage_increase_ratio_melee_ranged=required_pair(name, effects, "lethal_tempo_bolt_damage_increase_ratio_melee_ranged"),
         max_stacks=int(effects.number("max_stacks")),
         stack_duration_seconds=effects.number("lethal_tempo_stack_duration_seconds"),
         expiry_step_seconds=effects.number("lethal_tempo_expiry_step_seconds"),
@@ -413,7 +322,6 @@ def _compile_lethal_tempo(entry: Mapping[str, Any]) -> KeystoneLethalTempoEffect
 
 
 def _compile_glacial(entry: Mapping[str, Any]) -> KeystoneGlacialEffect:
-    """Compile Glacial Augment's sourced zone and reduction values."""
     name = "Glacial Augment"
     effects = RuneValues(name, entry.get("effects", {}))
     return KeystoneGlacialEffect(
@@ -427,20 +335,15 @@ def _compile_glacial(entry: Mapping[str, Any]) -> KeystoneGlacialEffect:
         zone_base_duration_seconds=effects.number("glacial_zone_base_duration_seconds"),
         zone_duration_cc_ratio=effects.number("glacial_zone_duration_cc_ratio"),
         slow_base_ratio=effects.number("glacial_slow_base_ratio"),
-        slow_bonus_ad_ratio_per_100=effects.number(
-            "glacial_slow_bonus_ad_ratio_per_100"
-        ),
+        slow_bonus_ad_ratio_per_100=effects.number("glacial_slow_bonus_ad_ratio_per_100"),
         slow_ap_ratio_per_100=effects.number("glacial_slow_ap_ratio_per_100"),
-        slow_heal_shield_ratio_per_10=effects.number(
-            "glacial_slow_heal_shield_ratio_per_10"
-        ),
+        slow_heal_shield_ratio_per_10=effects.number("glacial_slow_heal_shield_ratio_per_10"),
         damage_reduction_ratio=effects.number("glacial_damage_reduction_ratio"),
         unpriced_receipts=_unpriced_receipts(name),
     )
 
 
 def _compile_stormraider(entry: Mapping[str, Any]) -> KeystoneStormraiderEffect:
-    """Compile Stormraider's sourced threshold and movement burst."""
     name = "Stormraider's Surge"
     effects = RuneValues(name, entry.get("effects", {}))
     return KeystoneStormraiderEffect(
@@ -450,9 +353,7 @@ def _compile_stormraider(entry: Mapping[str, Any]) -> KeystoneStormraiderEffect:
         cooldown_by_level=required_cooldown_by_level(name, entry),
         damage_threshold_ratio=effects.number("stormraider_damage_threshold_ratio"),
         damage_window_seconds=effects.number("stormraider_damage_window_seconds"),
-        bonus_move_speed_melee_ranged=required_pair(
-            name, effects, "stormraider_bonus_move_speed_melee_ranged"
-        ),
+        bonus_move_speed_melee_ranged=required_pair(name, effects, "stormraider_bonus_move_speed_melee_ranged"),
         slow_resist_ratio=effects.number("stormraider_slow_resist_ratio"),
         unpriced_receipts=_unpriced_receipts(name),
         duration_seconds=effects.number("stormraider_duration_seconds"),
@@ -460,7 +361,6 @@ def _compile_stormraider(entry: Mapping[str, Any]) -> KeystoneStormraiderEffect:
 
 
 def _compile_fleet(entry: Mapping[str, Any]) -> KeystoneFleetEffect:
-    """Compile Fleet Footwork's sourced heal and Energized window."""
     name = "Fleet Footwork"
     effects = RuneValues(name, entry.get("effects", {}))
 
@@ -473,15 +373,9 @@ def _compile_fleet(entry: Mapping[str, Any]) -> KeystoneFleetEffect:
         display_name=display_name(name),
         heal_melee_by_level=level_table("fleet_heal_melee_by_level"),
         heal_ranged_by_level=level_table("fleet_heal_ranged_by_level"),
-        bonus_ad_ratio_melee_ranged=required_pair(
-            name, effects, "fleet_bonus_ad_ratio_melee_ranged"
-        ),
-        ap_ratio_melee_ranged=required_pair(
-            name, effects, "fleet_ap_ratio_melee_ranged"
-        ),
-        bonus_move_speed_melee_ranged=required_pair(
-            name, effects, "fleet_bonus_move_speed_melee_ranged"
-        ),
+        bonus_ad_ratio_melee_ranged=required_pair(name, effects, "fleet_bonus_ad_ratio_melee_ranged"),
+        ap_ratio_melee_ranged=required_pair(name, effects, "fleet_ap_ratio_melee_ranged"),
+        bonus_move_speed_melee_ranged=required_pair(name, effects, "fleet_bonus_move_speed_melee_ranged"),
         minion_heal_effectiveness=effects.number("fleet_minion_heal_effectiveness"),
         charge_cap=int(effects.number("fleet_charge_cap")),
         move_speed_duration_seconds=effects.number("fleet_move_speed_duration_seconds"),
@@ -489,7 +383,6 @@ def _compile_fleet(entry: Mapping[str, Any]) -> KeystoneFleetEffect:
 
 
 def _compile_conqueror(entry: Mapping[str, Any]) -> KeystoneConquerorEffect:
-    """Compile Conqueror's adaptive-force stack and healing receipts."""
     name = "Conqueror"
     effects = RuneValues(name, entry.get("effects", {}))
 
@@ -501,23 +394,16 @@ def _compile_conqueror(entry: Mapping[str, Any]) -> KeystoneConquerorEffect:
         breakdown_key=breakdown_key(name),
         display_name=display_name(name),
         adaptive_force_by_level=level_table("conqueror_adaptive_force_by_level"),
-        adaptive_force_max_by_level=level_table(
-            "conqueror_adaptive_force_max_by_level"
-        ),
+        adaptive_force_max_by_level=level_table("conqueror_adaptive_force_max_by_level"),
         max_stacks=int(effects.number("max_stacks")),
         stacks_per_application=int(effects.number("conqueror_stacks_per_application")),
         stack_duration_seconds=effects.number("conqueror_stack_duration_seconds"),
-        cast_instance_interval_seconds=effects.number(
-            "conqueror_cast_instance_interval_seconds"
-        ),
-        heal_melee_ranged_ratios=required_pair(
-            name, effects, "conqueror_heal_melee_ranged_ratios"
-        ),
+        cast_instance_interval_seconds=effects.number("conqueror_cast_instance_interval_seconds"),
+        heal_melee_ranged_ratios=required_pair(name, effects, "conqueror_heal_melee_ranged_ratios"),
     )
 
 
 def _compile_deathfire(entry: Mapping[str, Any]) -> KeystoneDeathfireEffect:
-    """Compile Deathfire Touch's typed burn tables and durations."""
     name = "Deathfire Touch"
     effects = RuneValues(name, entry.get("effects", {}))
 
@@ -543,13 +429,7 @@ def _compile_deathfire(entry: Mapping[str, Any]) -> KeystoneDeathfireEffect:
             f"RUNE_EFFECTS[{name!r}] is missing typed burn duration categories "
             "— wiki parse degraded; check rune_parser and data/runes.json"
         )
-    required_categories = (
-        "spell_damage",
-        "area_damage",
-        "persistent_damage",
-        "persistent_area_damage",
-        "pet_damage",
-    )
+    required_categories = ("spell_damage", "area_damage", "persistent_damage", "persistent_area_damage", "pet_damage")
     durations: dict[str, float] = {}
     for category in required_categories:
         if category not in duration_values:
@@ -565,9 +445,7 @@ def _compile_deathfire(entry: Mapping[str, Any]) -> KeystoneDeathfireEffect:
         display_name=display_name(name),
         damage_by_level=tables[0],
         amplified_damage_by_level=tables[1],
-        bonus_ad_ratios_by_state=required_pair(
-            name, effects, "deathfire_bonus_ad_ratios_by_state"
-        ),
+        bonus_ad_ratios_by_state=required_pair(name, effects, "deathfire_bonus_ad_ratios_by_state"),
         ap_ratios_by_state=required_pair(name, effects, "deathfire_ap_ratios_by_state"),
         tick_interval_seconds=effects.number("deathfire_tick_interval_seconds"),
         amp_delay_seconds=effects.number("deathfire_amp_delay_seconds"),
@@ -577,7 +455,6 @@ def _compile_deathfire(entry: Mapping[str, Any]) -> KeystoneDeathfireEffect:
 
 
 def _compile_dark_harvest(entry: Mapping[str, Any]) -> KeystoneDarkHarvestEffect:
-    """Compile Dark Harvest's sourced threshold and Soul damage formula."""
     name = "Dark Harvest"
     effects = RuneValues(name, entry.get("effects", {}))
     top = RuneValues(name, entry)
@@ -599,11 +476,6 @@ def _compile_dark_harvest(entry: Mapping[str, Any]) -> KeystoneDarkHarvestEffect
     )
 
 
-# The keystones that book no damage: disposition, the reason that becomes
-# the receipt, and any further half this engine refuses. A table rather than
-# a compiler each, because these differ only in their words — and a
-# difference that is only words belongs in a table beside its reader, which
-# is what ``COMPILERS`` itself is.
 NO_DAMAGE: Mapping[str, tuple[Disposition, str, tuple[str, ...]]] = {
     "Unsealed Spellbook": (
         Disposition.STRUCTURAL_ZERO,
@@ -611,13 +483,9 @@ NO_DAMAGE: Mapping[str, tuple[Disposition, str, tuple[str, ...]]] = {
         "equipped and swapped spells, each summoner spell has its own "
         "effect, and no source states a combat number for the rune itself",
         (),
-    ),
+    )
 }
 
-
-# The compiled keystone roster — this module's half of the resolver's
-# table. Every name in ``data/runes.json`` not listed here fails closed in
-# ``rune_effects.resolve_rune`` with a named reason.
 COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     "Electrocute": _compile_electrocute,
     "First Strike": _compile_first_strike,
@@ -635,8 +503,5 @@ COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     "Conqueror": _compile_conqueror,
     "Deathfire Touch": _compile_deathfire,
     "Dark Harvest": _compile_dark_harvest,
-    **{
-        name: no_damage_compiler(name, *declaration)
-        for name, declaration in NO_DAMAGE.items()
-    },
+    **{name: no_damage_compiler(name, *declaration) for name, declaration in NO_DAMAGE.items()},
 }

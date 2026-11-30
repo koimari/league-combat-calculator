@@ -15,10 +15,7 @@ def test_effect_catalog_preserves_wiki_order_signals():
     assert "healing_reduction" in catalog["items"]["3165"]["tags"]
     assert "damage_over_time" in catalog["items"]["6653"]["tags"]
     assert catalog["items"]["6653"]["eventOrder"]
-    assert (
-        "apply healing reduction after the triggering damage"
-        in catalog["items"]["3165"]["eventOrder"]
-    )
+    assert "apply healing reduction after the triggering damage" in catalog["items"]["3165"]["eventOrder"]
 
 
 def test_checked_in_effect_catalog_is_not_stale():
@@ -28,9 +25,7 @@ def test_checked_in_effect_catalog_is_not_stale():
     byte of data/items.json and so reported staleness for any patch that
     touched an unrelated item field. app.js fetches this file at runtime.
     """
-    checked_in = json.loads(
-        (ROOT / "static" / "effect-catalog.json").read_text(encoding="utf-8")
-    )
+    checked_in = json.loads((ROOT / "static" / "effect-catalog.json").read_text(encoding="utf-8"))
     fresh = build_catalog(ROOT / "data" / "items.json", PATCH)
 
     assert checked_in["item_count"] == fresh["item_count"]
@@ -43,12 +38,8 @@ def test_checked_in_effect_catalog_records_the_data_it_was_built_from():
     Uses source_sha256 so the digest is the same on Windows and macOS/Linux;
     git rewrites line endings on checkout.
     """
-    checked_in = json.loads(
-        (ROOT / "static" / "effect-catalog.json").read_text(encoding="utf-8")
-    )
+    checked_in = json.loads((ROOT / "static" / "effect-catalog.json").read_text(encoding="utf-8"))
     source = ROOT / "data" / "items.json"
 
     assert checked_in["source"]["path"] == "data/items.json"
-    assert checked_in["source"]["sha256"] == source_sha256(
-        source
-    ), f"provenance hash does not match data/items.json — {REBUILD}"
+    assert checked_in["source"]["sha256"] == source_sha256(source), f"provenance hash does not match data/items.json — {REBUILD}"

@@ -69,11 +69,7 @@ def _parse(briar_data, level=18, *, options=None, ranks=MAX_RANKS, **stat_overri
         ability_ranks=ranks,
         champion_stats=champion_stats,
         champion_options=options,
-        target_stats={
-            "target_max_health": 3000.0,
-            "target_current_health": 3000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 3000.0, "target_current_health": 3000.0, "target_missing_health": 0.0},
     )
 
 
@@ -132,12 +128,8 @@ class TestCrimsonCurse:
         five_stack = passive_json["effects"][0]["leveling"][4]["modifiers"][0]
         for level in range(1, 19):
             flat_base = 10.0 + 40.0 * (level - 1) / 17.0
-            assert extract_value(
-                passive_json, "Per-Level Scaling", level
-            ) == pytest.approx(flat_base, abs=0.01)
-            assert five_stack["values"][level - 1] == pytest.approx(
-                2.0 * flat_base, abs=0.01
-            )
+            assert extract_value(passive_json, "Per-Level Scaling", level) == pytest.approx(flat_base, abs=0.01)
+            assert five_stack["values"][level - 1] == pytest.approx(2.0 * flat_base, abs=0.01)
 
 
 class TestHeadRush:
@@ -160,11 +152,7 @@ class TestHeadRush:
     def test_shred_debuff(self, briar_data):
         """20% armor AND MR shred at rank 5 (10% at rank 1)."""
         q5 = _parse(briar_data, 18)["Q"]
-        assert q5["target_debuff"] == {
-            "armor_reduction_percent": 20.0,
-            "mr_reduction_percent": 20.0,
-            "duration": 5.0,
-        }
+        assert q5["target_debuff"] == {"armor_reduction_percent": 20.0, "mr_reduction_percent": 20.0, "duration": 5.0}
         q1 = _parse(briar_data, 18, ranks={"Q": 1})["Q"]
         assert q1["target_debuff"]["armor_reduction_percent"] == 10.0
 
@@ -172,11 +160,7 @@ class TestHeadRush:
         """Q applies item on-hits at 100% and counts as an attack
         (advances on-hit counters AND on-attack cadences)."""
         q = _parse(briar_data, 18)["Q"]
-        assert q["applies_item_on_hits"] == {
-            "effectiveness": 1.0,
-            "hits": 1,
-            "triggers": ("on_hit", "on_attack"),
-        }
+        assert q["applies_item_on_hits"] == {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")}
         assert q["applies_dot_stack"] is True
 
 
@@ -187,10 +171,7 @@ class TestBloodFrenzy:
         """+95% bonus attack speed and +60% movement speed at rank 5."""
         frenzy = _parse(briar_data, 18)["W_frenzy"]
         assert frenzy["total_raw"] == 0.0
-        assert frenzy["stat_buff"] == {
-            "bonus_attack_speed": 95.0,
-            "movement_speed_percent": 60.0,
-        }
+        assert frenzy["stat_buff"] == {"bonus_attack_speed": 95.0, "movement_speed_percent": 60.0}
         assert frenzy["cooldown"] == pytest.approx(10.0)
 
     def test_rank1_stat_buff(self, briar_data):
@@ -228,12 +209,7 @@ class TestSnackAttack:
     def test_bonus_ad_raises_the_missing_hp_ratio(self, briar_data):
         """+2.5% per 100 bonus AD: at 200 bonus AD (300 total) the ratio
         is 9% + 5% = 14% of 1500 missing -> 65 + 15 + 210 = 290."""
-        w = _parse(
-            briar_data,
-            18,
-            attack_damage=300.0,
-            bonus_attack_damage=200.0,
-        )["W"]
+        w = _parse(briar_data, 18, attack_damage=300.0, bonus_attack_damage=200.0)["W"]
         assert w["total_raw"] == pytest.approx(65.0 + 15.0 + 0.14 * 1500.0)
 
 
@@ -260,9 +236,7 @@ class TestChillingScream:
         e_json = briar_data["abilities"]["E"][0]
         stats = {"bonus_attack_damage": 100.0, "ability_power": 150.0}
         for rank in range(1, 6):
-            combined = extract_named(
-                e_json, "Maximum Magic Damage", rank, stats
-            ) + extract_named(e_json, "Bonus Magic Damage", rank, stats)
+            combined = extract_named(e_json, "Maximum Magic Damage", rank, stats) + extract_named(e_json, "Bonus Magic Damage", rank, stats)
             total = extract_named(e_json, "Total Magic Damage", rank, stats)
             assert combined == pytest.approx(total)
 
@@ -340,18 +314,8 @@ class TestFightIntegration:
         the order; R's hit at t=0 meets it only when R is cast after Q.
         """
         params = {"target_armor": 100.0, "target_magic_resistance": 100.0}
-        q_first = run_fight(
-            briar_data,
-            18,
-            [],
-            _fight_params(cast_order=["Q", "W", "E", "R"], **params),
-        )
-        q_last = run_fight(
-            briar_data,
-            18,
-            [],
-            _fight_params(cast_order=["E", "W", "R", "Q"], **params),
-        )
+        q_first = run_fight(briar_data, 18, [], _fight_params(cast_order=["Q", "W", "E", "R"], **params))
+        q_last = run_fight(briar_data, 18, [], _fight_params(cast_order=["E", "W", "R", "Q"], **params))
 
         def met(result, slot):
             events = result["breakdown"][slot]["damage_events"]
@@ -362,13 +326,9 @@ class TestFightIntegration:
         assert met(q_first, "R") == [(0.0, 80.0)]
         assert met(q_last, "R") == [(0.0, 100.0)]
         for slot in ("Q", "E"):
-            assert q_first["breakdown"][slot]["total_damage"] == pytest.approx(
-                q_last["breakdown"][slot]["total_damage"]
-            )
+            assert q_first["breakdown"][slot]["total_damage"] == pytest.approx(q_last["breakdown"][slot]["total_damage"])
         # The same R raw at 80 MR against 100: (100 + 100) / (100 + 80).
-        assert q_first["breakdown"]["R"]["total_damage"] == pytest.approx(
-            q_last["breakdown"]["R"]["total_damage"] * 200.0 / 180.0
-        )
+        assert q_first["breakdown"]["R"]["total_damage"] == pytest.approx(q_last["breakdown"]["R"]["total_damage"] * 200.0 / 180.0)
 
     def test_r_stat_buffs_reach_the_stats_panel(self, briar_data):
         """run_fight's champion_stats reflect R's +20% total AD armor/MR
@@ -378,40 +338,22 @@ class TestFightIntegration:
         expected_bonus = 0.20 * base["attack_damage"]
         panel = result["champion_stats"]
         assert panel["armor"] == pytest.approx(base["armor"] + expected_bonus)
-        assert panel["magic_resistance"] == pytest.approx(
-            base["magic_resistance"] + expected_bonus
-        )
+        assert panel["magic_resistance"] == pytest.approx(base["magic_resistance"] + expected_bonus)
         assert panel["life_steal"] == 15.0  # R rank 2 at level 11
 
     def test_blood_frenzy_buffs_attack_speed_in_fights(self, briar_data):
         """Frenzy ON (default) raises fight attack speed via the W buff;
         OFF drops both the buff and the Snack Attack row."""
         on = run_fight(briar_data, 18, [], _fight_params())
-        off = run_fight(
-            briar_data,
-            18,
-            [],
-            _fight_params(champion_options={"blood_frenzy_active": False}),
-        )
-        assert (
-            on["champion_stats"]["attack_speed"] > off["champion_stats"]["attack_speed"]
-        )
+        off = run_fight(briar_data, 18, [], _fight_params(champion_options={"blood_frenzy_active": False}))
+        assert on["champion_stats"]["attack_speed"] > off["champion_stats"]["attack_speed"]
         assert "W" in on["breakdown"]
         assert "W" not in off["breakdown"]
 
     def test_timed_fight_bleed_counts_autos_and_ability_casts(self, briar_data):
         """10s timed fight with autos: bleed applications = every auto
         (Snack rides the auto stream) + Q recasts + E + R."""
-        result = run_fight(
-            briar_data,
-            18,
-            [],
-            _fight_params(
-                one_rotation=False,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=1.0,
-            ),
-        )
+        result = run_fight(briar_data, 18, [], _fight_params(one_rotation=False, fight_duration_seconds=10.0, auto_attack_uptime=1.0))
         # W's empowered swings are reported on the W row, so the auto row
         # counts only the PLAIN autos — every attack still bleeds.
         autos = result["breakdown"]["auto_attacks"]["count"]
@@ -434,38 +376,19 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Briar")
-        assert briar.MODULE_CC == {
-            "Q": "stun",
-            "W": "none",
-            "E": "knockback",
-            "R": "none",
-            "P": "none",
-        }
-        assert "stuns them for 0.85 seconds" in " ".join(
-            cc_review.slot_text(data, "Q").split()
-        )
+        assert briar.MODULE_CC == {"Q": "stun", "W": "none", "E": "knockback", "R": "none", "P": "none"}
+        assert "stuns them for 0.85 seconds" in " ".join(cc_review.slot_text(data, "Q").split())
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
-        assert cc_review.control_words(cc_review.slot_text(data, "R")) == [
-            "fear",
-            "slow",
-        ]
+        assert cc_review.control_words(cc_review.slot_text(data, "R")) == ["fear", "slow"]
         # R fears "all non-marked targets"; the marked one is the target
         # its explosion damages, and it is not feared.
         assert "fears all non-marked targets" in cc_review.slot_text(data, "R")
 
-    def test_chilling_scream_lands_at_the_end_of_its_cached_charge(
-        self, briar_data, parse_at
-    ):
+    def test_chilling_scream_lands_at_the_end_of_its_cached_charge(self, briar_data, parse_at):
         """The scream is the recast, one cached second after the cast."""
         text = cc_review.slot_text(cc_review.kit("Briar"), "E")
-        assert (
-            "briar prepares to unleash a scream in the target direction, "
-            "charging for up to 1 second" in text
-        )
-        assert (
-            "if chilling scream was charged for its full duration, enemies hit "
-            "are also knocked back 575 units" in text
-        )
+        assert "briar prepares to unleash a scream in the target direction, " "charging for up to 1 second" in text
+        assert "if chilling scream was charged for its full duration, enemies hit " "are also knocked back 575 units" in text
         _, abilities = parse_at(briar_data, 18)
         (part,) = abilities["E"]["parts"]
         assert part.time_offset == briar.E_FULL_CHARGE_SECONDS == 1.0
@@ -483,25 +406,11 @@ class TestReviewedCrowdControl:
         from src.calculator.calculate import calculate_payload
 
         payload = calculate_payload(
-            {
-                "champion": "Briar",
-                "level": 18,
-                "items": ["Fimbulwinter"],
-                "fight_mode": "timed",
-                "include_auto_attacks": True,
-            }
+            {"champion": "Briar", "level": 18, "items": ["Fimbulwinter"], "fight_mode": "timed", "include_auto_attacks": True}
         )
-        ticks = [
-            round(float(event["time"]), 3)
-            for event in payload["self_healing_events"]
-            if event["source"] == "Chilling Scream"
-        ]
+        ticks = [round(float(event["time"]), 3) for event in payload["self_healing_events"] if event["source"] == "Chilling Scream"]
         assert ticks[:4] == [0.25, 0.5, 0.75, 1.0]
-        scream = [
-            round(float(event["time"]), 3)
-            for event in payload["damage_events"]
-            if event.get("source") == "E"
-        ]
+        scream = [round(float(event["time"]), 3) for event in payload["damage_events"] if event.get("source") == "E"]
         assert scream
         assert min(scream) == 1.0
         assert max(ticks[:4]) <= min(scream)
@@ -532,63 +441,35 @@ class TestBriar:
         data = _closure_fight("Briar")
         stats = closure.fight_stats(data)
         target = closure.target_stats(data)
-        assert closure.slot_total(data, "Q") == pytest.approx(
-            closure.expected("Briar", "Q", "Physical Damage", 5, stats, target)
-        )
-        assert closure.slot_total(data, "E") == pytest.approx(
-            closure.expected("Briar", "E", "Maximum Magic Damage", 5, stats, target)
-        )
-        assert closure.slot_total(data, "R") == pytest.approx(
-            closure.expected("Briar", "R", "Magic Damage", 3, stats, target)
-        )
+        assert closure.slot_total(data, "Q") == pytest.approx(closure.expected("Briar", "Q", "Physical Damage", 5, stats, target))
+        assert closure.slot_total(data, "E") == pytest.approx(closure.expected("Briar", "E", "Maximum Magic Damage", 5, stats, target))
+        assert closure.slot_total(data, "R") == pytest.approx(closure.expected("Briar", "R", "Magic Damage", 3, stats, target))
 
     def test_bleed_self_heal_is_25_percent_of_bleed_damage(self):
         """'The bleed always heals Briar for 25% of the pre-mitigation
         damage dealt' (cached P prose): every bleed tick pays 25% of its
         pre-mitigation amount."""
-        data = _closure_fight(
-            "Briar", mode="time_based", duration=6, include_autos=True
-        )
-        bleed_raw = sum(
-            float(event["damage"])
-            for event in data["damage_events"]
-            if event.get("source") == "stacking_dot_passive"
-        )
+        data = _closure_fight("Briar", mode="time_based", duration=6, include_autos=True)
+        bleed_raw = sum(float(event["damage"]) for event in data["damage_events"] if event.get("source") == "stacking_dot_passive")
         heals = closure.response_heals(data, "Crimson Curse")
         assert len(heals) >= 5
-        assert sum(float(h["amount"]) for h in heals) == pytest.approx(
-            0.25 * bleed_raw, abs=closure.ROUNDING
-        )
+        assert sum(float(h["amount"]) for h in heals) == pytest.approx(0.25 * bleed_raw, abs=closure.ROUNDING)
 
     def test_snack_attack_heal_is_5_percent_max_health_plus_heal_percent(self):
         """Snack Attack heals 5% of max health + the sourced Heal
         Percentage (40% at rank 5) of the bite's post-mitigation damage."""
-        data = _closure_fight(
-            "Briar", mode="time_based", duration=6, include_autos=True
-        )
-        w_event = next(
-            event for event in data["damage_events"] if event.get("source") == "W"
-        )
+        data = _closure_fight("Briar", mode="time_based", duration=6, include_autos=True)
+        w_event = next(event for event in data["damage_events"] if event.get("source") == "W")
         heal = closure.response_heals(data, "Snack Attack")
         assert len(heal) == 1
-        expected = 0.05 * float(data["champion_stats"]["health"]) + 0.40 * float(
-            w_event["damage"]
-        )
+        expected = 0.05 * float(data["champion_stats"]["health"]) + 0.40 * float(w_event["damage"])
         assert float(heal[0]["amount"]) == pytest.approx(expected, abs=0.11)
 
     def test_r_life_steal_heals_from_basic_attacks(self):
         """Certain Death grants 20% life steal at rank 3; autos heal for
         that share of their post-mitigation damage."""
-        data = _closure_fight(
-            "Briar", mode="time_based", duration=6, include_autos=True
-        )
-        auto_events = [
-            event
-            for event in data["damage_events"]
-            if event.get("source") == "auto_attacks" and event.get("damage") > 0
-        ]
+        data = _closure_fight("Briar", mode="time_based", duration=6, include_autos=True)
+        auto_events = [event for event in data["damage_events"] if event.get("source") == "auto_attacks" and event.get("damage") > 0]
         heals = closure.response_heals(data, "Certain Death")
         assert len(heals) == len(auto_events)
-        assert sum(float(h["amount"]) for h in heals) == pytest.approx(
-            0.20 * sum(float(e["damage"]) for e in auto_events), abs=0.6
-        )
+        assert sum(float(h["amount"]) for h in heals) == pytest.approx(0.20 * sum(float(e["damage"]) for e in auto_events), abs=0.6)

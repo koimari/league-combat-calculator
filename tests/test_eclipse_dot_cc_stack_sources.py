@@ -106,27 +106,14 @@ def _damage_and_control(name: str) -> dict:
         "rank": 1,
         "cooldown": 5.0,
         "physical_damage": 100.0,
-        "parts": (
-            DamagePart(
-                "physical",
-                100.0,
-                time_offset=0.0,
-                cc_kind="root",
-                cc_duration=1.0,
-            ),
-        ),
+        "parts": (DamagePart("physical", 100.0, time_offset=0.0, cc_kind="root", cc_duration=1.0),),
         "total_raw": 100.0,
         "damage_type": "physical",
         "cc_reviewed": True,
     }
 
 
-def _fight(
-    abilities: dict,
-    *,
-    duration: float = 3.0,
-    score_only: bool = False,
-) -> dict:
+def _fight(abilities: dict, *, duration: float = 3.0, score_only: bool = False) -> dict:
     return calculate_fight_damage(
         _stats(),
         abilities,
@@ -153,13 +140,7 @@ def _eclipse_proc():
     return next(
         proc
         for proc in cast_proc.resolve_slots(
-            ("Eclipse",),
-            facts=FightFacts(
-                level=11,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            ("Eclipse",), facts=FightFacts(level=11, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
         ).cooldown_procs
         if proc.source.item_name == "Eclipse"
     )
@@ -176,9 +157,7 @@ class TestCertifiedDamageAndDotSources:
         row = result["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1
         assert [event["time"] for event in row["damage_events"]] == [0.0]
-        assert [
-            transition["kind"] for transition in row["state_transitions"]["transitions"]
-        ] == ["gain", "proc", "cooldown_start"]
+        assert [transition["kind"] for transition in row["state_transitions"]["transitions"]] == ["gain", "proc", "cooldown_start"]
 
     # NOTE: the alternate "DoT application adds one cast stack" variant
     # (asserting the generic Poison packet's per-tick damage_events feed
@@ -230,12 +209,7 @@ class TestCertifiedDamageAndDotSources:
         assert "proc_Eclipse" not in result["breakdown"]
 
     def test_two_stack_window_expiry_restarts_without_proc(self) -> None:
-        result = _fight(
-            {
-                "Q": _direct("Q"),
-                "W": _direct("W", time_offset=2.5),
-            }
-        )
+        result = _fight({"Q": _direct("Q"), "W": _direct("W", time_offset=2.5)})
 
         assert "proc_Eclipse" not in result["breakdown"]
 
@@ -250,9 +224,7 @@ class TestFailClosedIdentityAndMetadata:
             cast_order=["Q"],
         )
         rotation = SimpleNamespace(
-            cast_events=({"time": 0.0, "slot": "Q", "target_id": "target:0"},),
-            control_events=(),
-            forced_basic_attacks=0,
+            cast_events=({"time": 0.0, "slot": "Q", "target_id": "target:0"},), control_events=(), forced_basic_attacks=0
         )
 
         timing = _stacked_champion_proc_times(state, rotation, _eclipse_effect())
@@ -265,10 +237,7 @@ class TestFailClosedIdentityAndMetadata:
         row = result["breakdown"]["proc_Eclipse"]
         assert row["event_phase"] == "coarse"
         assert row["withheld_reason"] == "malformed_proc_receipt"
-        assert (
-            row["shield_withheld_reason"]
-            == "self_shield_attached_only_to_certified_proc_events"
-        )
+        assert row["shield_withheld_reason"] == "self_shield_attached_only_to_certified_proc_events"
         assert "damage_events" not in row
 
     def test_a_total_no_arithmetic_made_withholds_the_item(self) -> None:
@@ -283,16 +252,7 @@ class TestFailClosedIdentityAndMetadata:
             cast_order=["Q"],
         )
         rotation = SimpleNamespace(
-            cast_events=(
-                {
-                    "time": 0.0,
-                    "slot": "Q",
-                    "cast_id": "Q:1",
-                    "target_id": "target:0",
-                },
-            ),
-            control_events=(),
-            forced_basic_attacks=0,
+            cast_events=({"time": 0.0, "slot": "Q", "cast_id": "Q:1", "target_id": "target:0"},), control_events=(), forced_basic_attacks=0
         )
 
         assert _stacked_champion_proc_times(state, rotation, _eclipse_effect()) is None
@@ -311,9 +271,7 @@ class TestFailClosedIdentityAndMetadata:
             spellblade_attack_speed_percent=0.0,
             spellblade_proc_times=(),
         )
-        rotation = SimpleNamespace(
-            cast_events=(), control_events=(), forced_basic_attacks=0
-        )
+        rotation = SimpleNamespace(cast_events=(), control_events=(), forced_basic_attacks=0)
 
         assert _stacked_champion_proc_times(state, rotation, _eclipse_effect()) is None
 
@@ -325,11 +283,7 @@ class TestFailClosedIdentityAndMetadata:
             roster_target_index=0,
             cast_order=["Q"],
         )
-        rotation = SimpleNamespace(
-            cast_events=({"time": 0.0, "slot": "Q", "cast_id": "Q:1"},),
-            control_events=(),
-            forced_basic_attacks=0,
-        )
+        rotation = SimpleNamespace(cast_events=({"time": 0.0, "slot": "Q", "cast_id": "Q:1"},), control_events=(), forced_basic_attacks=0)
 
         timing = _stacked_champion_proc_times(state, rotation, _eclipse_effect())
         assert timing.events == []
@@ -381,24 +335,14 @@ class TestFailClosedIdentityAndMetadata:
 
 class TestCertifiedCrowdControlSources:
     def test_direct_damage_plus_control_only_cc_completes_pair(self) -> None:
-        result = _fight(
-            {
-                "Q": _direct("Q"),
-                "W": _control_only("W"),
-            }
-        )
+        result = _fight({"Q": _direct("Q"), "W": _control_only("W")})
 
         row = result["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1
         assert row["state_transitions"]["procs"][0]["time"] == 0.0
 
     def test_two_distinct_control_only_casts_complete_pair(self) -> None:
-        result = _fight(
-            {
-                "Q": _control_only("Q"),
-                "W": _control_only("W", time_offset=0.5),
-            }
-        )
+        result = _fight({"Q": _control_only("Q"), "W": _control_only("W", time_offset=0.5)})
 
         row = result["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1

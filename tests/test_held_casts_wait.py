@@ -39,14 +39,7 @@ def _lux_versus_amumu(items=(), item_options=None):
             "fight_mode": "time_based",
             "fight_duration": 8,
             "ability_ranks": dict(_RANKS),
-            "enemies": [
-                {
-                    "champion": "Amumu",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": dict(_RANKS),
-                }
-            ],
+            "enemies": [{"champion": "Amumu", "level": 18, "items": [], "ability_ranks": dict(_RANKS)}],
         },
         deterministic=True,
     )
@@ -78,10 +71,7 @@ def test_a_hold_another_stun_extends_moves_the_rotation_once_with_its_spacing():
 def test_a_cleanse_that_ends_the_hold_brings_the_rotation_back():
     """Quicksilver Sash at 0.5 s frees Lux, so the casts the hold had moved
     land from 0.5 s, not from where the hold would have ended."""
-    payload = _lux_versus_amumu(
-        items=("Quicksilver Sash",),
-        item_options={"Quicksilver Sash": {"active_seconds": 0.5}},
-    )
+    payload = _lux_versus_amumu(items=("Quicksilver Sash",), item_options={"Quicksilver Sash": {"active_seconds": 0.5}})
     assert _main_casts(payload, "Q", "R")[:2] == [(0.5, "Q"), (0.75, "R")]
 
 
@@ -99,12 +89,8 @@ def test_a_cast_made_at_the_holds_own_instant_still_lands_inside_it():
     what keeps the walk's three adapters from deciding it by read order."""
     combat = _versus_ahri("Fiddlesticks")["combat"]
     mine, theirs = (row["survival"] for row in combat["participants"][:2])
-    assert [(row["start"], row["end"]) for row in mine["action_downtime_intervals"]][
-        :1
-    ] == [(0.0, 1.2)]
-    fear = next(
-        row for row in theirs["crowd_control_intervals"] if row["source"] == "Q"
-    )
+    assert [(row["start"], row["end"]) for row in mine["action_downtime_intervals"]][:1] == [(0.0, 1.2)]
+    fear = next(row for row in theirs["crowd_control_intervals"] if row["source"] == "Q")
     assert fear["kind"] == "fear"
     assert fear["start"] == pytest.approx(0.35)
 

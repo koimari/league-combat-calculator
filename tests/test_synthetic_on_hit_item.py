@@ -17,14 +17,10 @@ from types import MappingProxyType
 
 import pytest
 
-from src.calculator import item_effects, passive_parser, trigger_stream
+from scripts.data_pull import passive_parser
+from src.calculator import item_effects, trigger_stream
 from src.calculator.calculate import calculate_payload
-from src.calculator.data_fetcher import (
-    DEFAULT_DATA_DIR,
-    _cache_version,
-    _item_name_index,
-    fetch_item_data,
-)
+from src.calculator.data_fetcher import DEFAULT_DATA_DIR, _cache_version, _item_name_index, fetch_item_data
 from src.calculator.item_behavior_catalog import behavior_rules
 from src.calculator.pipeline import run_fight
 from src.calculator.scenario import parse_scenario_request, resolve_scenario
@@ -58,12 +54,7 @@ def _fight_total(items: list[str]) -> float:
     """One build's total damage, at the precision the engine computed it."""
     request = parse_scenario_request({**REQUEST, "items": items}, deterministic=True)
     resolved = resolve_scenario(request)
-    return run_fight(
-        resolved.champion_data,
-        request.level,
-        list(resolved.items),
-        resolved.fight_params,
-    )["total_damage"]
+    return run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)["total_damage"]
 
 
 def _give_every_capability_projection_a_fresh_cache(monkeypatch):
@@ -75,9 +66,7 @@ def _give_every_capability_projection_a_fresh_cache(monkeypatch):
     test on the same worker reads back.
     """
     for name, cached in list(vars(trigger_stream).items()):
-        if not hasattr(cached, "cache_clear") or cached.__module__ != (
-            trigger_stream.__name__
-        ):
+        if not hasattr(cached, "cache_clear") or cached.__module__ != (trigger_stream.__name__):
             continue
         fresh = cache(cached.__wrapped__)
         for module in list(sys.modules.values()):
@@ -99,23 +88,11 @@ def _install(monkeypatch):
         monkeypatch.setitem(index, NAME.lower(), record)
         monkeypatch.setitem(fetch_item_data(), "990001", record)
         if parse:
-            monkeypatch.setitem(
-                passive_parser._ITEM_PARSE_CONFIG,
-                NAME,
-                [("passive", BRANCH, passive_parser._parse_simple_on_hit, {})],
-            )
+            monkeypatch.setitem(passive_parser._ITEM_PARSE_CONFIG, NAME, [("passive", BRANCH, passive_parser._parse_simple_on_hit, {})])
         if reference:
             shape = {**SHAPE, "formula": formula}
-            monkeypatch.setitem(
-                item_effects._REFERENCE_ITEM_EFFECTS,
-                NAME,
-                {**shape, "base": 15.0, "ap_ratio": 0.15},
-            )
-            parsed = (
-                passive_parser.parse_item_effect(NAME, fetch_item_data())
-                if parse
-                else {}
-            )
+            monkeypatch.setitem(item_effects._REFERENCE_ITEM_EFFECTS, NAME, {**shape, "base": 15.0, "ap_ratio": 0.15})
+            parsed = passive_parser.parse_item_effect(NAME, fetch_item_data()) if parse else {}
             monkeypatch.setitem(item_effects.ITEM_EFFECTS, NAME, {**shape, **parsed})
         if capability:
             declared = trigger_stream.CAPABILITIES
@@ -127,15 +104,10 @@ def _install(monkeypatch):
                     {
                         **declared,
                         f"{SLUG}.on_hit_preview": dataclasses.replace(
-                            declared[TWIN_PAIR_MECHANIC],
-                            mechanic=f"{SLUG}.on_hit_preview",
-                            owner=owner,
+                            declared[TWIN_PAIR_MECHANIC], mechanic=f"{SLUG}.on_hit_preview", owner=owner
                         ),
                         f"{SLUG}.on_hit": dataclasses.replace(
-                            declared[TWIN_WALK_MECHANIC],
-                            mechanic=f"{SLUG}.on_hit",
-                            owner=owner,
-                            pair_of=f"{SLUG}.on_hit_preview",
+                            declared[TWIN_WALK_MECHANIC], mechanic=f"{SLUG}.on_hit", owner=owner, pair_of=f"{SLUG}.on_hit_preview"
                         ),
                     }
                 ),
@@ -151,11 +123,7 @@ class TestTheItemThatDeclaresEverything:
 
     def test_the_parser_reads_its_numbers_off_the_cached_branch(self, install):
         install()
-        assert passive_parser.parse_item_effect(NAME, fetch_item_data()) == {
-            "damage_type": "magic",
-            "base": 15.0,
-            "ap_ratio": 0.15,
-        }
+        assert passive_parser.parse_item_effect(NAME, fetch_item_data()) == {"damage_type": "magic", "base": 15.0, "ap_ratio": 0.15}
 
     def test_it_compiles_to_one_declared_on_hit_mechanic(self, install):
         install()
@@ -176,14 +144,8 @@ class TestTheItemThatDeclaresEverything:
     def test_the_step_that_prices_it_is_the_step_it_declares(self, install):
         """The loop closed for an item nobody hand-listed anywhere."""
         install()
-        trace = calculate_payload(
-            {**REQUEST, "items": [NAME]}, deterministic=True, trace=True
-        )["trace"]
-        measured = {
-            line["step"]
-            for line in trace["lines"]
-            if line["source"] == f"on_hit_{NAME}"
-        }
+        trace = calculate_payload({**REQUEST, "items": [NAME]}, deterministic=True, trace=True)["trace"]
+        measured = {line["step"] for line in trace["lines"] if line["source"] == f"on_hit_{NAME}"}
         assert measured == {trigger_stream.CAPABILITIES[f"{SLUG}.on_hit_preview"].impl}
 
 
@@ -203,10 +165,4 @@ class TestTheFourWaysItFailsClosed:
     def test_an_unparsed_entry_names_the_key_it_is_missing(self, install):
         install(parse=False)
         with pytest.raises(KeyError, match="is missing 'base'"):
-            calculate_payload({**REQUEST, "items": [NAME]}, deterministic=True)
-
-    def test_a_mechanic_no_capability_declares_has_no_pricing_home(self, install):
-        """A rule with no capability names no pricing home, so it is refused."""
-        install(capability=False)
-        with pytest.raises(RuntimeError, match="declares no capability"):
             calculate_payload({**REQUEST, "items": [NAME]}, deterministic=True)

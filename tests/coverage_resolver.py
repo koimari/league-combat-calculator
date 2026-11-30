@@ -164,12 +164,7 @@ class CollectedNode:
 
     @classmethod
     def from_node_id(
-        cls,
-        node_id: str,
-        *,
-        markers: Iterable[str] = (),
-        fixtures: Iterable[str] = (),
-        occurrences: int = 1,
+        cls, node_id: str, *, markers: Iterable[str] = (), fixtures: Iterable[str] = (), occurrences: int = 1
     ) -> "CollectedNode":
         """Build the record from an id plus the facts only collection knows."""
         module_path, parents, function_name, parametrization = split_node_id(node_id)
@@ -250,10 +245,7 @@ def record_session(config: pytest.Config) -> None:
 def _session() -> pytest.Config:
     """The recorded session, or a failure that says who was supposed to set it."""
     if _SESSION_CONFIG is None:
-        raise RuntimeError(
-            "no pytest session recorded; tests/conftest.py's "
-            "pytest_collection_modifyitems calls record_session"
-        )
+        raise RuntimeError("no pytest session recorded; tests/conftest.py's " "pytest_collection_modifyitems calls record_session")
     return _SESSION_CONFIG
 
 
@@ -279,11 +271,7 @@ def live_context() -> ResolverContext:
     A fresh record every call, so nothing here can answer one mutation with
     another mutation's tree.
     """
-    return ResolverContext(
-        importer=importlib.import_module,
-        read_source=read_repo_file,
-        nodes=collected_nodes(),
-    )
+    return ResolverContext(importer=importlib.import_module, read_source=read_repo_file, nodes=collected_nodes())
 
 
 def node_facts(items: Iterable[object]) -> dict[str, CollectedNode]:
@@ -299,16 +287,11 @@ def node_facts(items: Iterable[object]) -> dict[str, CollectedNode]:
         node_id = getattr(item, "nodeid", "")
         if not node_id:
             continue
-        markers = {
-            marker.name for marker in getattr(item, "iter_markers", lambda: ())()
-        }
+        markers = {marker.name for marker in getattr(item, "iter_markers", lambda: ())()}
         fixtures = set(getattr(item, "fixturenames", ()))
         seen = facts.get(node_id)
         facts[node_id] = CollectedNode.from_node_id(
-            node_id,
-            markers=markers,
-            fixtures=fixtures,
-            occurrences=1 if seen is None else seen.occurrences + 1,
+            node_id, markers=markers, fixtures=fixtures, occurrences=1 if seen is None else seen.occurrences + 1
         )
     return facts
 
@@ -322,12 +305,7 @@ def split_node_id(node_id: str) -> tuple[str, tuple[str, ...], str, str]:
     parts = [part for part in remainder.split("::") if part] if remainder else []
     last = parts[-1] if parts else ""
     name, bracket, argument = last.partition("[")
-    return (
-        module_path,
-        tuple(parts[:-1]),
-        name,
-        f"[{argument}" if bracket else "",
-    )
+    return (module_path, tuple(parts[:-1]), name, f"[{argument}" if bracket else "")
 
 
 def _mark_name(node: ast.AST) -> str | None:
@@ -376,14 +354,7 @@ def _locate_function(
     marks = set(_pytestmark_marks(tree.body))
     body: list[ast.stmt] = list(tree.body)
     for parent in parents:
-        found = next(
-            (
-                statement
-                for statement in body
-                if isinstance(statement, ast.ClassDef) and statement.name == parent
-            ),
-            None,
-        )
+        found = next((statement for statement in body if isinstance(statement, ast.ClassDef) and statement.name == parent), None)
         if found is None:
             return None, frozenset(marks)
         for decorator in found.decorator_list:
@@ -391,13 +362,7 @@ def _locate_function(
         marks |= _pytestmark_marks(found.body)
         body = list(found.body)
     function = next(
-        (
-            statement
-            for statement in body
-            if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef))
-            and statement.name == name
-        ),
-        None,
+        (statement for statement in body if isinstance(statement, (ast.FunctionDef, ast.AsyncFunctionDef)) and statement.name == name), None
     )
     if function is not None:
         for decorator in function.decorator_list:
@@ -413,9 +378,7 @@ def _is_fixture_decorator(node: ast.AST) -> bool:
     return isinstance(target, ast.Name) and target.id == "fixture"
 
 
-def _fixture_defs(
-    tree: ast.Module,
-) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
+def _fixture_defs(tree: ast.Module) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
     """Every ``@pytest.fixture`` in a module, keyed by the name it registers."""
     found: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
     for node in ast.walk(tree):
@@ -428,9 +391,7 @@ def _fixture_defs(
             registered = node.name
             if isinstance(decorator, ast.Call):
                 for keyword in decorator.keywords:
-                    if keyword.arg == "name" and isinstance(
-                        keyword.value, ast.Constant
-                    ):
+                    if keyword.arg == "name" and isinstance(keyword.value, ast.Constant):
                         registered = str(keyword.value.value)
         if registered is not None:
             found[registered] = node
@@ -460,15 +421,10 @@ def _conftest_candidates(module_path: str) -> tuple[str, ...]:
     """
     directory = Path(module_path).parent
     directories = [directory, *directory.parents]
-    return tuple(
-        (candidate / "conftest.py").as_posix().removeprefix("./")
-        for candidate in reversed(directories)
-    )
+    return tuple((candidate / "conftest.py").as_posix().removeprefix("./") for candidate in reversed(directories))
 
 
-def _fixture_sources(
-    ctx: ResolverContext, module_path: str
-) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
+def _fixture_sources(ctx: ResolverContext, module_path: str) -> dict[str, ast.FunctionDef | ast.AsyncFunctionDef]:
     """Fixture definitions visible to a test module: its conftests, then its own."""
     visible: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] = {}
     for path in (*_conftest_candidates(module_path), module_path):
@@ -485,8 +441,7 @@ def _fixture_sources(
 
 
 def _declared_closure(
-    function: ast.FunctionDef | ast.AsyncFunctionDef,
-    visible: Mapping[str, ast.FunctionDef | ast.AsyncFunctionDef],
+    function: ast.FunctionDef | ast.AsyncFunctionDef, visible: Mapping[str, ast.FunctionDef | ast.AsyncFunctionDef]
 ) -> frozenset[str]:
     """The fixture closure a filtered session can derive from source alone.
 
@@ -508,8 +463,7 @@ def _declared_closure(
 
 
 def _closure_skip_report(
-    closure: Iterable[str],
-    visible: Mapping[str, ast.FunctionDef | ast.AsyncFunctionDef],
+    closure: Iterable[str], visible: Mapping[str, ast.FunctionDef | ast.AsyncFunctionDef]
 ) -> tuple[tuple[str, ...], frozenset[str]]:
     """Rule 4 over a fixture closure: its failures and what it could not read."""
     failures: list[str] = []
@@ -524,8 +478,7 @@ def _closure_skip_report(
         calls = _skip_calls_in(fixture)
         if calls:
             failures.append(
-                f"fixture {name!r} in its closure calls {sorted(calls)}; the "
-                "node can report green without executing its assertions"
+                f"fixture {name!r} in its closure calls {sorted(calls)}; the " "node can report green without executing its assertions"
             )
     return tuple(failures), frozenset(unscanned)
 
@@ -546,12 +499,7 @@ class _SourceScan:
 
 
 def _scan_source(
-    ctx: ResolverContext,
-    module_path: str,
-    parents: tuple[str, ...],
-    name: str,
-    *,
-    closure: frozenset[str] | None,
+    ctx: ResolverContext, module_path: str, parents: tuple[str, ...], name: str, *, closure: frozenset[str] | None
 ) -> _SourceScan:
     """Read one node out of the tree: its marks, its skips, its unread fixtures.
 
@@ -564,38 +512,22 @@ def _scan_source(
         text = ctx.read_source(module_path)
     except OSError:
         return _SourceScan(
-            found=False,
-            marks=frozenset(),
-            failures=(f"names {module_path!r}, which this tree does not have",),
-            unscanned=frozenset(),
+            found=False, marks=frozenset(), failures=(f"names {module_path!r}, which this tree does not have",), unscanned=frozenset()
         )
     function, marks = _locate_function(ast.parse(text), parents, name)
     if function is None:
         located = "::".join((*parents, name))
         return _SourceScan(
-            found=False,
-            marks=frozenset(),
-            failures=(f"names {located!r}, which {module_path} does not define",),
-            unscanned=frozenset(),
+            found=False, marks=frozenset(), failures=(f"names {located!r}, which {module_path} does not define",), unscanned=frozenset()
         )
     failures: list[str] = []
     calls = _skip_calls_in(function)
     if calls:
-        failures.append(
-            f"its body calls {sorted(calls)}; the node can report green "
-            "without executing its assertions"
-        )
+        failures.append(f"its body calls {sorted(calls)}; the node can report green " "without executing its assertions")
     visible = _fixture_sources(ctx, module_path)
-    resolved_closure = (
-        _declared_closure(function, visible) if closure is None else frozenset(closure)
-    )
+    resolved_closure = _declared_closure(function, visible) if closure is None else frozenset(closure)
     closure_failures, unscanned = _closure_skip_report(resolved_closure, visible)
-    return _SourceScan(
-        found=True,
-        marks=marks,
-        failures=(*failures, *closure_failures),
-        unscanned=unscanned,
-    )
+    return _SourceScan(found=True, marks=marks, failures=(*failures, *closure_failures), unscanned=unscanned)
 
 
 # ── the five TestRef rules ────────────────────────────────────────────────
@@ -608,10 +540,7 @@ def _marker_failures(marks: frozenset[str]) -> tuple[str, ...]:
     if skipping:
         failures.append(f"carries the {skipping} marker; a skipped node backs no claim")
     if marks & _XFAIL_MARKS:
-        failures.append(
-            "carries the xfail marker, strict or not; a node expected to fail "
-            "cannot be evidence that something works"
-        )
+        failures.append("carries the xfail marker, strict or not; a node expected to fail " "cannot be evidence that something works")
     return tuple(failures)
 
 
@@ -625,32 +554,15 @@ def _full_session_verdict(ref: TestRef, ctx: ResolverContext) -> TestRefVerdict:
     node = ctx.nodes.get(ref.node_id)
     if node is None:
         return TestRefVerdict(
-            node_id=ref.node_id,
-            tier="full_session",
-            failures=("names no collected node",),
-            unscanned_fixtures=frozenset(),
+            node_id=ref.node_id, tier="full_session", failures=("names no collected node",), unscanned_fixtures=frozenset()
         )
     failures: list[str] = []
     if node.occurrences != 1:
-        failures.append(
-            f"resolves to {node.occurrences} collected nodes; a duplicated id "
-            "backs whichever of them ran"
-        )
+        failures.append(f"resolves to {node.occurrences} collected nodes; a duplicated id " "backs whichever of them ran")
     failures.extend(_marker_failures(node.markers))
-    scan = _scan_source(
-        ctx,
-        node.module_path,
-        node.parents,
-        node.function_name,
-        closure=node.fixtures,
-    )
+    scan = _scan_source(ctx, node.module_path, node.parents, node.function_name, closure=node.fixtures)
     failures.extend(scan.failures)
-    return TestRefVerdict(
-        node_id=ref.node_id,
-        tier="full_session",
-        failures=tuple(failures),
-        unscanned_fixtures=scan.unscanned,
-    )
+    return TestRefVerdict(node_id=ref.node_id, tier="full_session", failures=tuple(failures), unscanned_fixtures=scan.unscanned)
 
 
 def _resolution_verdict(ref: TestRef, ctx: ResolverContext) -> TestRefVerdict:
@@ -666,22 +578,11 @@ def _resolution_verdict(ref: TestRef, ctx: ResolverContext) -> TestRefVerdict:
     """
     module_path, parents, name, _ = split_node_id(ref.node_id)
     scan = _scan_source(ctx, module_path, parents, name, closure=None)
-    failures = (
-        list(scan.failures)
-        if not scan.found
-        else [*_marker_failures(scan.marks), *scan.failures]
-    )
-    return TestRefVerdict(
-        node_id=ref.node_id,
-        tier="resolution",
-        failures=tuple(failures),
-        unscanned_fixtures=scan.unscanned,
-    )
+    failures = list(scan.failures) if not scan.found else [*_marker_failures(scan.marks), *scan.failures]
+    return TestRefVerdict(node_id=ref.node_id, tier="resolution", failures=tuple(failures), unscanned_fixtures=scan.unscanned)
 
 
-def test_ref_verdict(
-    ref: TestRef, ctx: ResolverContext, *, full_session: bool
-) -> TestRefVerdict:
+def test_ref_verdict(ref: TestRef, ctx: ResolverContext, *, full_session: bool) -> TestRefVerdict:
     """The four skip/xfail rules; downgrades to a source-defined check when filtered."""
     if full_session:
         return _full_session_verdict(ref, ctx)
@@ -706,13 +607,7 @@ def relevance_tokens(claim: Claim) -> tuple[str, ...]:
             tokens.update(member.source.split("{}"))
         elif isinstance(member, EffectKey):
             tokens.update((member.item, member.key))
-    return tuple(
-        sorted(
-            token.strip()
-            for token in tokens
-            if len(token.strip()) >= _MIN_RELEVANCE_TOKEN
-        )
-    )
+    return tuple(sorted(token.strip() for token in tokens if len(token.strip()) >= _MIN_RELEVANCE_TOKEN))
 
 
 def relevance_failure(ref: TestRef, claim: Claim, ctx: ResolverContext) -> str | None:
@@ -725,10 +620,7 @@ def relevance_failure(ref: TestRef, claim: Claim, ctx: ResolverContext) -> str |
     """
     tokens = relevance_tokens(claim)
     if not tokens:
-        return (
-            "carries no string long enough to establish relevance; the claim "
-            "names nothing a test could mention"
-        )
+        return "carries no string long enough to establish relevance; the claim " "names nothing a test could mention"
     module_path, _, _, parametrization = split_node_id(ref.node_id)
     node = ctx.nodes.get(ref.node_id)
     if node is not None:
@@ -745,9 +637,7 @@ def relevance_failure(ref: TestRef, claim: Claim, ctx: ResolverContext) -> str |
     )
 
 
-def resolve_test_ref(
-    ref: TestRef, claim: Claim, ctx: ResolverContext, *, full_session: bool
-) -> None:
+def resolve_test_ref(ref: TestRef, claim: Claim, ctx: ResolverContext, *, full_session: bool) -> None:
     """All five ``TestRef`` rules, raising :class:`EvidenceUnresolved` on any.
 
     The fifth rule needs the whole claim rather than only its name, which is
@@ -761,11 +651,7 @@ def resolve_test_ref(
     if irrelevant is not None:
         failures.append(irrelevant)
     if failures:
-        raise EvidenceUnresolved(
-            claim=claim_name(claim),
-            evidence=ref,
-            detail=f"{ref.node_id} " + "; ".join(failures),
-        )
+        raise EvidenceUnresolved(claim=claim_name(claim), evidence=ref, detail=f"{ref.node_id} " + "; ".join(failures))
 
 
 # ── the package, read through the seams ───────────────────────────────────
@@ -834,9 +720,7 @@ def import_symbol(path: str, ctx: ResolverContext) -> tuple[str, object]:
             try:
                 found = getattr(found, attribute)
             except AttributeError as missing:
-                raise LookupError(
-                    f"{path!r} names no {attribute!r} in {PACKAGE}.{name}"
-                ) from missing
+                raise LookupError(f"{path!r} names no {attribute!r} in {PACKAGE}.{name}") from missing
         return name, found
     raise LookupError(f"{path!r} names no importable module under {PACKAGE}")
 
@@ -899,10 +783,7 @@ def packet_sites(module_text: str) -> tuple[PacketSite, ...]:
         keywords = {keyword.arg for keyword in node.keywords if keyword.arg}
         if "source" not in keywords:
             continue
-        argument = next(
-            (keyword.value for keyword in node.keywords if keyword.arg == "source"),
-            None,
-        )
+        argument = next((keyword.value for keyword in node.keywords if keyword.arg == "source"), None)
         rendered = render_source_argument(argument) if argument is not None else None
         if rendered is not None:
             sites.append(PacketSite(source=rendered, keywords=frozenset(keywords)))
@@ -915,9 +796,7 @@ def packet_sites(module_text: str) -> tuple[PacketSite, ...]:
 PACKET_SOURCE_SEPARATOR = " — "
 
 
-def unquoted_packet_sources(
-    claims: Mapping[Any, Claim], frontier: Mapping[str, str], module_text: str
-) -> tuple[str, ...]:
+def unquoted_packet_sources(claims: Mapping[Any, Claim], frontier: Mapping[str, str], module_text: str) -> tuple[str, ...]:
     """Every walk-packet literal the corpus neither quotes nor withholds.
 
     :class:`PacketSource` proves one direction — that the builder a claim
@@ -940,12 +819,7 @@ def unquoted_packet_sources(
 
     Reported literals are sorted and the empty tuple is the pass condition.
     """
-    quoted = {
-        evidence.source
-        for claim in claims.values()
-        for evidence in claim.evidence
-        if isinstance(evidence, PacketSource)
-    }
+    quoted = {evidence.source for claim in claims.values() for evidence in claim.evidence if isinstance(evidence, PacketSource)}
     withheld_holders = tuple(
         key.removeprefix("item:").removesuffix("@support_packet")
         for key in frontier
@@ -978,11 +852,7 @@ def tag_dispatch_branches(module_text: str, qualname: str) -> frozenset[str]:
             continue
         if node.name != wanted:
             continue
-        return frozenset(
-            inner.value
-            for inner in ast.walk(node)
-            if isinstance(inner, ast.Constant) and isinstance(inner.value, str)
-        )
+        return frozenset(inner.value for inner in ast.walk(node) if isinstance(inner, ast.Constant) and isinstance(inner.value, str))
     return frozenset()
 
 
@@ -1002,11 +872,7 @@ def audit_entries(ctx: ResolverContext) -> tuple[Mapping[str, Any], ...]:
         payload = json.loads(text)
     except json.JSONDecodeError:
         return ()
-    return tuple(
-        entry
-        for entry in payload.get("entries", ())
-        if isinstance(entry, Mapping) and entry.get("kind") == "item"
-    )
+    return tuple(entry for entry in payload.get("entries", ()) if isinstance(entry, Mapping) and entry.get("kind") == "item")
 
 
 # ── the eight remaining evidence kinds ────────────────────────────────────
@@ -1045,9 +911,7 @@ def _builder_modules(claim: Claim, ctx: ResolverContext) -> tuple[str, ...]:
     return tuple(modules)
 
 
-def resolve_packet_source(
-    packet: PacketSource, claim: Claim, ctx: ResolverContext
-) -> None:
+def resolve_packet_source(packet: PacketSource, claim: Claim, ctx: ResolverContext) -> None:
     """The ``source=`` literal is built by the module the claim names.
 
     A packet source is proved against the builder the same claim points at,
@@ -1063,8 +927,7 @@ def resolve_packet_source(
         raise _unresolved(
             claim,
             packet,
-            f"{packet.source!r} names no builder; a packet source is proved "
-            "against the walk_packet_builder Symbol on its own claim",
+            f"{packet.source!r} names no builder; a packet source is proved " "against the walk_packet_builder Symbol on its own claim",
         )
     for module in modules:
         try:
@@ -1074,16 +937,11 @@ def resolve_packet_source(
         if any(site.source == packet.source for site in packet_sites(text)):
             return
     raise _unresolved(
-        claim,
-        packet,
-        f"{packet.source!r} is not a source= argument in "
-        f"{', '.join(module_path_of(module) for module in modules)}",
+        claim, packet, f"{packet.source!r} is not a source= argument in " f"{', '.join(module_path_of(module) for module in modules)}"
     )
 
 
-def _owner_declaring_sites(
-    claim: Claim, ctx: ResolverContext, source: str
-) -> tuple[bool, bool]:
+def _owner_declaring_sites(claim: Claim, ctx: ResolverContext, source: str) -> tuple[bool, bool]:
     """Whether the named packet exists, and whether it declares ``owner=``."""
     found = declares_owner = False
     for module in _builder_modules(claim, ctx):
@@ -1105,14 +963,10 @@ def _owner_declaring_sites(
 # and the pair half is a preview of it.  ``COUPLED_ONLY`` is deliberately not
 # here: it names a second engine that has no pricer at all, so there is no
 # second half for a dual-sided claim to point at.
-_DUAL_SIDED_AUTHORITIES = frozenset(
-    {"SPLIT", "COUPLED_AUTHORITATIVE_WITH_PAIR_PREVIEW"}
-)
+_DUAL_SIDED_AUTHORITIES = frozenset({"SPLIT", "COUPLED_AUTHORITATIVE_WITH_PAIR_PREVIEW"})
 
 
-def resolve_paired_sides(
-    sides: PairedSides, claim: Claim, ctx: ResolverContext
-) -> None:
+def resolve_paired_sides(sides: PairedSides, claim: Claim, ctx: ResolverContext) -> None:
     """Both engine halves exist, pair back, and the handshake is declared.
 
     The incident shipped with one half present and a hand list that agreed
@@ -1133,9 +987,7 @@ def resolve_paired_sides(
     capabilities = _capabilities(sides, claim, ctx)
     walk = capabilities.get(sides.mechanic)
     if walk is None:
-        raise _unresolved(
-            claim, sides, f"{sides.mechanic!r} is not a declared capability"
-        )
+        raise _unresolved(claim, sides, f"{sides.mechanic!r} is not a declared capability")
     if walk.authority.name not in _DUAL_SIDED_AUTHORITIES:
         raise _unresolved(
             claim,
@@ -1145,28 +997,20 @@ def resolve_paired_sides(
             "single-engine mechanic",
         )
     if walk.pair_of is None:
-        raise _unresolved(
-            claim, sides, f"{sides.mechanic} declares no pair_of; one half is missing"
-        )
+        raise _unresolved(claim, sides, f"{sides.mechanic} declares no pair_of; one half is missing")
     pair = capabilities.get(walk.pair_of)
     if pair is None:
-        raise _unresolved(
-            claim, sides, f"{walk.pair_of!r} is not a declared capability"
-        )
+        raise _unresolved(claim, sides, f"{walk.pair_of!r} is not a declared capability")
     _resolve_pair_half(sides, claim, walk, pair, capabilities)
     for half in (walk, pair):
         try:
             import_symbol(half.impl, ctx)
         except LookupError as missing:
-            raise _unresolved(
-                claim, sides, f"{half.mechanic} implements {missing}"
-            ) from missing
+            raise _unresolved(claim, sides, f"{half.mechanic} implements {missing}") from missing
     _resolve_owner_policy(sides, claim, ctx, walk)
 
 
-def _capabilities(
-    sides: PairedSides, claim: Claim, ctx: ResolverContext
-) -> Mapping[str, Any]:
+def _capabilities(sides: PairedSides, claim: Claim, ctx: ResolverContext) -> Mapping[str, Any]:
     """The capability registry, through the importer seam."""
     try:
         trigger_stream = ctx.importer(f"{PACKAGE}.trigger_stream")
@@ -1175,21 +1019,10 @@ def _capabilities(
     return getattr(trigger_stream, "CAPABILITIES", {})
 
 
-def _resolve_pair_half(
-    sides: PairedSides,
-    claim: Claim,
-    walk: Any,
-    pair: Any,
-    capabilities: Mapping[str, Any],
-) -> None:
+def _resolve_pair_half(sides: PairedSides, claim: Claim, walk: Any, pair: Any, capabilities: Mapping[str, Any]) -> None:
     """The pair half is the other engine's, the same holder's, and only ours."""
     if pair.authority.name not in _DUAL_SIDED_AUTHORITIES:
-        raise _unresolved(
-            claim,
-            sides,
-            f"{walk.pair_of} declares authority {pair.authority.name}, which "
-            "names no second engine",
-        )
+        raise _unresolved(claim, sides, f"{walk.pair_of} declares authority {pair.authority.name}, which " "names no second engine")
     if pair.authority.name != walk.authority.name:
         raise _unresolved(
             claim,
@@ -1203,33 +1036,20 @@ def _resolve_pair_half(
         raise _unresolved(
             claim,
             sides,
-            f"{sides.mechanic} and {walk.pair_of} are both on "
-            f"{walk.engine.name}; a split mechanic has one half per engine",
+            f"{sides.mechanic} and {walk.pair_of} are both on " f"{walk.engine.name}; a split mechanic has one half per engine",
         )
     if pair.owner != walk.owner:
         raise _unresolved(
             claim,
             sides,
-            f"{sides.mechanic} is owned by {walk.owner} and {walk.pair_of} by "
-            f"{pair.owner}; the two halves price one holder's mechanic",
+            f"{sides.mechanic} is owned by {walk.owner} and {walk.pair_of} by " f"{pair.owner}; the two halves price one holder's mechanic",
         )
-    back = sorted(
-        key
-        for key, capability in capabilities.items()
-        if capability.pair_of == walk.pair_of
-    )
+    back = sorted(key for key, capability in capabilities.items() if capability.pair_of == walk.pair_of)
     if back != [sides.mechanic]:
-        raise _unresolved(
-            claim,
-            sides,
-            f"{walk.pair_of} is paired back by {back}, not by "
-            f"{sides.mechanic} alone",
-        )
+        raise _unresolved(claim, sides, f"{walk.pair_of} is paired back by {back}, not by " f"{sides.mechanic} alone")
 
 
-def _resolve_owner_policy(
-    sides: PairedSides, claim: Claim, ctx: ResolverContext, walk: Any
-) -> None:
+def _resolve_owner_policy(sides: PairedSides, claim: Claim, ctx: ResolverContext, walk: Any) -> None:
     """The declared handshake against the packet the walk half emits.
 
     ``owner_skips_holder`` is the only policy that shows up in the source as
@@ -1243,17 +1063,11 @@ def _resolve_owner_policy(
         raise _unresolved(
             claim,
             sides,
-            f"{sides.mechanic} declares no packet_source; the walk half of a "
-            "split mechanic emits the packet the owner policy is about",
+            f"{sides.mechanic} declares no packet_source; the walk half of a " "split mechanic emits the packet the owner policy is about",
         )
     found, declares_owner = _owner_declaring_sites(claim, ctx, walk.packet_source)
     if not found:
-        raise _unresolved(
-            claim,
-            sides,
-            f"{walk.packet_source!r} is emitted by no site in the claim's "
-            "builder module",
-        )
+        raise _unresolved(claim, sides, f"{walk.packet_source!r} is emitted by no site in the claim's " "builder module")
     wanted = sides.owner_policy == "owner_skips_holder"
     if declares_owner is not wanted:
         raise _unresolved(
@@ -1276,16 +1090,12 @@ def resolve_effect_key(key: EffectKey, claim: Claim, ctx: ResolverContext) -> No
     try:
         registry = getattr(ctx.importer(f"{PACKAGE}.{module}"), key.registry)
     except (ImportError, AttributeError) as missing:
-        raise _unresolved(
-            claim, key, f"{module}.{key.registry} does not resolve"
-        ) from missing
+        raise _unresolved(claim, key, f"{module}.{key.registry} does not resolve") from missing
     entry = registry.get(key.item)
     if entry is None:
         raise _unresolved(claim, key, f"{key.registry} has no {key.item!r} entry")
     if key.key not in entry:
-        raise _unresolved(
-            claim, key, f"{key.registry}[{key.item!r}] has no {key.key!r} key"
-        )
+        raise _unresolved(claim, key, f"{key.registry}[{key.item!r}] has no {key.key!r} key")
 
 
 def resolve_effect_tag(tag: EffectTag, claim: Claim, ctx: ResolverContext) -> None:
@@ -1298,13 +1108,9 @@ def resolve_effect_tag(tag: EffectTag, claim: Claim, ctx: ResolverContext) -> No
     try:
         known = ctx.importer(f"{PACKAGE}.item_effects")._KNOWN_EFFECT_TYPES
     except (ImportError, AttributeError) as missing:
-        raise _unresolved(
-            claim, tag, "item_effects._KNOWN_EFFECT_TYPES does not resolve"
-        ) from missing
+        raise _unresolved(claim, tag, "item_effects._KNOWN_EFFECT_TYPES does not resolve") from missing
     if tag.tag not in known:
-        raise _unresolved(
-            claim, tag, f"{tag.tag!r} is not an item_effects._KNOWN_EFFECT_TYPES member"
-        )
+        raise _unresolved(claim, tag, f"{tag.tag!r} is not an item_effects._KNOWN_EFFECT_TYPES member")
     try:
         module, _ = import_symbol(tag.handler, ctx)
     except LookupError as missing:
@@ -1312,21 +1118,12 @@ def resolve_effect_tag(tag: EffectTag, claim: Claim, ctx: ResolverContext) -> No
     try:
         text = ctx.read_source(module_path_of(module))
     except OSError as missing:
-        raise _unresolved(
-            claim, tag, f"{module_path_of(module)} is not readable"
-        ) from missing
+        raise _unresolved(claim, tag, f"{module_path_of(module)} is not readable") from missing
     if tag.tag not in tag_dispatch_branches(text, tag.handler):
-        raise _unresolved(
-            claim,
-            tag,
-            f"{tag.handler} does not branch on {tag.tag!r}; the tag is declared "
-            "and nothing reads it",
-        )
+        raise _unresolved(claim, tag, f"{tag.handler} does not branch on {tag.tag!r}; the tag is declared " "and nothing reads it")
 
 
-def resolve_option_schema(
-    option: OptionSchema, claim: Claim, ctx: ResolverContext
-) -> None:
+def resolve_option_schema(option: OptionSchema, claim: Claim, ctx: ResolverContext) -> None:
     """The control exists and is bounded at both ends.
 
     ``modeled_state`` says the item's state is supplied rather than assumed,
@@ -1336,17 +1133,10 @@ def resolve_option_schema(
     try:
         options = ctx.importer(f"{PACKAGE}.item_effects").ITEM_INPUT_OPTIONS
     except (ImportError, AttributeError) as missing:
-        raise _unresolved(
-            claim, option, "item_effects.ITEM_INPUT_OPTIONS does not resolve"
-        ) from missing
+        raise _unresolved(claim, option, "item_effects.ITEM_INPUT_OPTIONS does not resolve") from missing
     control = options.get(option.item, {}).get("options", {}).get(option.option)
     if control is None:
-        raise _unresolved(
-            claim,
-            option,
-            f"ITEM_INPUT_OPTIONS[{option.item!r}] declares no {option.option!r} "
-            "control",
-        )
+        raise _unresolved(claim, option, f"ITEM_INPUT_OPTIONS[{option.item!r}] declares no {option.option!r} " "control")
     missing_bounds = _OPTION_BOUNDS - set(control)
     if missing_bounds:
         raise _unresolved(
@@ -1357,26 +1147,15 @@ def resolve_option_schema(
         )
     if control["type"] not in _OPTION_TYPES:
         raise _unresolved(
-            claim,
-            option,
-            f"control {option.option!r} declares type {control['type']!r}, which "
-            f"is not one of {sorted(_OPTION_TYPES)}",
+            claim, option, f"control {option.option!r} declares type {control['type']!r}, which " f"is not one of {sorted(_OPTION_TYPES)}"
         )
     if not control["min"] <= control["default"] <= control["max"]:
         raise _unresolved(
-            claim,
-            option,
-            f"control {option.option!r} defaults to {control['default']} outside "
-            f"[{control['min']}, {control['max']}]",
+            claim, option, f"control {option.option!r} defaults to {control['default']} outside " f"[{control['min']}, {control['max']}]"
         )
 
 
-def resolve_source_ref(
-    source: SourceRef,
-    claim: Claim,
-    ctx: ResolverContext,
-    entries: Sequence[Mapping[str, Any]] | None = None,
-) -> None:
+def resolve_source_ref(source: SourceRef, claim: Claim, ctx: ResolverContext, entries: Sequence[Mapping[str, Any]] | None = None) -> None:
     """The citation is an entry of the committed full-entry audit.
 
     The revision is what makes it reproducible, so url and revision are
@@ -1387,25 +1166,11 @@ def resolve_source_ref(
     """
     found = tuple(entries if entries is not None else audit_entries(ctx))
     if not found:
-        raise _unresolved(
-            claim, source, f"{FULL_ENTRY_AUDIT} holds no item entries to cite"
-        )
-    matches = [
-        entry
-        for entry in found
-        if entry.get("source_url") == source.url
-        and entry.get("revision_id") == source.revision_id
-    ]
+        raise _unresolved(claim, source, f"{FULL_ENTRY_AUDIT} holds no item entries to cite")
+    matches = [entry for entry in found if entry.get("source_url") == source.url and entry.get("revision_id") == source.revision_id]
     if not matches:
-        raise _unresolved(
-            claim,
-            source,
-            f"{source.url} at revision {source.revision_id} is not an entry of "
-            f"{FULL_ENTRY_AUDIT}",
-        )
-    if claim.subject_kind == "item" and all(
-        entry.get("name") != claim.subject for entry in matches
-    ):
+        raise _unresolved(claim, source, f"{source.url} at revision {source.revision_id} is not an entry of " f"{FULL_ENTRY_AUDIT}")
+    if claim.subject_kind == "item" and all(entry.get("name") != claim.subject for entry in matches):
         raise _unresolved(
             claim,
             source,
@@ -1431,10 +1196,7 @@ def resolve_absence(absence: Absence, claim: Claim, ctx: ResolverContext) -> Non
         published = tuple(coverage.review_issue_refs(claim.subject))
         if tuple(absence.issue_refs) != published:
             raise _unresolved(
-                claim,
-                absence,
-                f"names issues {list(absence.issue_refs)} where the public "
-                f"payload publishes {list(published)}",
+                claim, absence, f"names issues {list(absence.issue_refs)} where the public " f"payload publishes {list(published)}"
             )
         return
     tracked = {40}
@@ -1442,9 +1204,7 @@ def resolve_absence(absence: Absence, claim: Claim, ctx: ResolverContext) -> Non
         tracked |= set(refs)
     stray = sorted(set(absence.issue_refs) - tracked)
     if stray:
-        raise _unresolved(
-            claim, absence, f"names issues {stray}, which no item's refs track"
-        )
+        raise _unresolved(claim, absence, f"names issues {stray}, which no item's refs track")
 
 
 # ── one dispatch over the nine kinds ──────────────────────────────────────
@@ -1467,12 +1227,7 @@ _RESOLVERS: Mapping[type, Callable[..., None]] = {
 
 
 def resolve(
-    ev: object,
-    claim: Claim,
-    ctx: ResolverContext,
-    *,
-    full_session: bool = False,
-    entries: Sequence[Mapping[str, Any]] | None = None,
+    ev: object, claim: Claim, ctx: ResolverContext, *, full_session: bool = False, entries: Sequence[Mapping[str, Any]] | None = None
 ) -> None:
     """Single dispatch over the nine kinds; raises EvidenceUnresolved naming both.
 
@@ -1492,17 +1247,12 @@ def resolve(
         return
     resolver = _RESOLVERS.get(type(ev))
     if resolver is None:
-        raise _unresolved(
-            claim, ev, "is not one of the nine evidence kinds this tier resolves"
-        )
+        raise _unresolved(claim, ev, "is not one of the nine evidence kinds this tier resolves")
     resolver(ev, claim, ctx)
 
 
 def resolve_table(
-    claims: Mapping[tuple[str, str, str], Claim],
-    ctx: ResolverContext,
-    *,
-    full_session: bool = False,
+    claims: Mapping[tuple[str, str, str], Claim], ctx: ResolverContext, *, full_session: bool = False
 ) -> list[EvidenceUnresolved]:
     """Collect-all, report-all — one run names every broken member, not the first.
 
@@ -1553,16 +1303,10 @@ def imported_package_modules(module_text: str) -> frozenset[str]:
     found: set[str] = set()
     for node in ast.walk(ast.parse(module_text)):
         if isinstance(node, ast.Import):
-            found.update(
-                alias.name[len(PACKAGE) + 1 :]
-                for alias in node.names
-                if alias.name.startswith(f"{PACKAGE}.")
-            )
+            found.update(alias.name[len(PACKAGE) + 1 :] for alias in node.names if alias.name.startswith(f"{PACKAGE}."))
         elif isinstance(node, ast.ImportFrom):
             module = node.module or ""
-            if node.level or (
-                module != PACKAGE and not module.startswith(f"{PACKAGE}.")
-            ):
+            if node.level or (module != PACKAGE and not module.startswith(f"{PACKAGE}.")):
                 continue
             if module == PACKAGE:
                 found.update(alias.name for alias in node.names)

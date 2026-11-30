@@ -1,22 +1,3 @@
-"""How many times a summoned unit attacks inside the fight it was summoned in.
-
-A pet's attack count is arithmetic on two numbers a module already sources:
-how fast it attacks, and how long it is around for. Freezing that count at
-one window's reading prices the same six Daisy swings in a five-second fight
-and in a thirty-second one, which is wrong in both directions depending on
-which fight the reader asked for.
-
-So the count is derived from the fight's own clock, and the module's option
-becomes an override for the thing the clock cannot know: whether the pet was
-in range, alive and attacking the target the whole time. A request that names
-the count gets the count it named.
-
-The lifetime is the pet's own when the cache states one (a Thorn Spitter
-"lasts for 8 seconds"); with no cached lifetime the fight window is the bound,
-which is the conservative reading for a pet that is around until something
-kills it.
-"""
-
 from __future__ import annotations
 
 import math
@@ -24,20 +5,8 @@ from .slot_context import SlotCtx
 
 
 def derived_attack_count(
-    ctx: SlotCtx,
-    option_key: str,
-    *,
-    attack_speed: float,
-    fallback_window: float,
-    lifetime: float | None = None,
-    maximum: int,
+    ctx: SlotCtx, option_key: str, *, attack_speed: float, fallback_window: float, lifetime: float | None = None, maximum: int
 ) -> int:
-    """The pet's attacks in this fight, or the count the request named.
-
-    ``fallback_window`` is what a clockless parse reads: a direct
-    ``parse_abilities`` call and a one-rotation fight carry no duration, and
-    inventing one there would move every module-level reading.
-    """
     requested = ctx.options.get(option_key)
     if requested is not None:
         return min(max(int(requested), 0), maximum)

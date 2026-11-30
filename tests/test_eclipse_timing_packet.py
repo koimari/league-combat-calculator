@@ -74,26 +74,16 @@ from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight.config import FightConfig
 from src.calculator.fight_params import FightParams
-from src.calculator.interpreters import (
-    cast_proc,
-    compilability_for,
-    uncompilable_item_receipt,
-)
+from src.calculator.interpreters import cast_proc, compilability_for, uncompilable_item_receipt
 from src.calculator.item_behavior import FightFacts, ReceiptOnly, ReceiptScope
-from src.calculator.item_effects import (
-    eclipse_trigger_gate,
-    required_effect_value,
-)
+from src.calculator.item_effects import eclipse_trigger_gate, required_effect_value
 from src.calculator.participant_timeline import Combatant, build_participant_timeline
 from src.calculator.pipeline import run_fight
 from src.calculator.starting_defenses import StartingDefenses
 from src.calculator.stats import calculate_total_stats
 from src.calculator.survival.classify import SUPPORT_RANK_KEY
 from src.calculator.survival.phases import TransitionRank
-from src.calculator.timeline_coverage import (
-    EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES,
-    applicability_exclusion_sources,
-)
+from src.calculator.timeline_coverage import EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES, applicability_exclusion_sources
 from tests.survival_probe import simulate_survival
 
 # ---------------------------------------------------------------------------
@@ -132,9 +122,7 @@ def _stats(*, is_melee: bool = False, bonus_ad: float = 0.0) -> dict:
     }
 
 
-def _ability(
-    name: str, cooldown: float = 5.0, time_offset: float | None = None
-) -> dict:
+def _ability(name: str, cooldown: float = 5.0, time_offset: float | None = None) -> dict:
     return {
         "name": name,
         "rank": 1,
@@ -146,26 +134,13 @@ def _ability(
     }
 
 
-def _fight(
-    stats: dict,
-    abilities: dict,
-    *,
-    duration: float,
-    score_only: bool = False,
-    **kwargs,
-) -> dict:
+def _fight(stats: dict, abilities: dict, *, duration: float, score_only: bool = False, **kwargs) -> dict:
     kwargs.setdefault("auto_attack_uptime", 0.0)
     return calculate_fight_damage(
         stats,
         abilities,
         [{"name": "Eclipse"}],
-        FightConfig(
-            target_health=2000.0,
-            target_armor=0.0,
-            target_magic_resistance=0.0,
-            fight_duration_seconds=duration,
-            **kwargs,
-        ),
+        FightConfig(target_health=2000.0, target_armor=0.0, target_magic_resistance=0.0, fight_duration_seconds=duration, **kwargs),
         score_only=score_only,
     )
 
@@ -180,13 +155,7 @@ def _eclipse_proc():
     return next(
         proc
         for proc in cast_proc.resolve_slots(
-            ("Eclipse",),
-            facts=FightFacts(
-                level=11,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            ("Eclipse",), facts=FightFacts(level=11, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
         ).cooldown_procs
         if proc.source.item_name == "Eclipse"
     )
@@ -236,24 +205,13 @@ def _ziggs_timeline(*, duration: float = 4.0, ranks: dict | None = None) -> dict
 
 def _proc_event_id(result: dict) -> str:
     """The public event id of the proc_Eclipse damage event."""
-    proc_events = [
-        event
-        for event in result["events"]
-        if event.get("source") == "proc_Eclipse" and event.get("event_id")
-    ]
+    proc_events = [event for event in result["events"] if event.get("source") == "proc_Eclipse" and event.get("event_id")]
     assert len(proc_events) == 1
     return str(proc_events[0]["event_id"])
 
 
-def _dummy_combatant(
-    participant_id: str, team: str, health: float = 1000.0
-) -> Combatant:
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+def _dummy_combatant(participant_id: str, team: str, health: float = 1000.0) -> Combatant:
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -265,9 +223,7 @@ def _dummy_combatant(
     )
 
 
-def _eclipse_support_event(
-    *, time: float = 1.0, amount: float = 50.0, duration: float = 2.0
-) -> dict:
+def _eclipse_support_event(*, time: float = 1.0, amount: float = 50.0, duration: float = 2.0) -> dict:
     """The internal support packet shape the builder emits for a proc."""
     return {
         "time": time,
@@ -296,12 +252,7 @@ def _hit(time: float, damage: float, event_id: str = "h1") -> dict:
 
 
 def _survival(
-    hits: list[dict],
-    *,
-    with_trigger: bool = True,
-    shield_time: float = 1.0,
-    amount: float = 50.0,
-    duration: float = 2.0,
+    hits: list[dict], *, with_trigger: bool = True, shield_time: float = 1.0, amount: float = 50.0, duration: float = 2.0
 ) -> dict:
     """Run the survival kernel with one Eclipse-shaped shield packet.
 
@@ -310,11 +261,7 @@ def _survival(
     harness always authors the matching proc packet on the other
     participant unless ``with_trigger=False``.
     """
-    support = {
-        "source": [
-            _eclipse_support_event(time=shield_time, amount=amount, duration=duration)
-        ]
-    }
+    support = {"source": [_eclipse_support_event(time=shield_time, amount=amount, duration=duration)]}
     incoming = {"source": hits}
     if with_trigger:
         incoming["target"] = [
@@ -328,13 +275,7 @@ def _survival(
                 "_event_id": "proc",
             }
         ]
-    result = simulate_survival(
-        [_dummy_combatant("source", "main"), _dummy_combatant("target", "enemy")],
-        incoming,
-        {},
-        support,
-        4.0,
-    )
+    result = simulate_survival([_dummy_combatant("source", "main"), _dummy_combatant("target", "enemy")], incoming, {}, support, 4.0)
     return result["source"]
 
 
@@ -379,12 +320,7 @@ class TestStackGain:
     def test_two_distinct_damaging_casts_complete_one_pair(self) -> None:
         # Q's authored hit (0.3) and W's cast boundary (0.0): the pair lands
         # at the LATER hit, still inside the 2s window.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", time_offset=0.3), "W": _ability("W")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", time_offset=0.3), "W": _ability("W")}, duration=1.0, one_rotation=True)
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1
         assert row["damage_events"] == [
@@ -405,14 +341,7 @@ class TestStackGain:
         # 2s window but the per-target cooldown has started, so it is
         # receipted as trigger_skipped, not as a new pair.
         fight = _fight(
-            _stats(),
-            {
-                "Q": _ability("Q"),
-                "W": _ability("W"),
-                "E": _ability("E", time_offset=0.5),
-            },
-            duration=1.0,
-            one_rotation=True,
+            _stats(), {"Q": _ability("Q"), "W": _ability("W"), "E": _ability("E", time_offset=0.5)}, duration=1.0, one_rotation=True
         )
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1
@@ -429,11 +358,7 @@ class TestStackGain:
         # later E hit at 3.0 pairs with W inside a fresh window.
         fight = _fight(
             _stats(),
-            {
-                "Q": _ability("Q"),
-                "W": _ability("W", time_offset=2.5),
-                "E": _ability("E", time_offset=3.0),
-            },
+            {"Q": _ability("Q"), "W": _ability("W", time_offset=2.5), "E": _ability("E", time_offset=3.0)},
             duration=4.0,
             one_rotation=True,
         )
@@ -454,12 +379,7 @@ class TestStackGain:
     def test_window_lapse_alone_authors_no_proc_row(self) -> None:
         # Q at 0, W at 2.5: no pair ever completes, so the engine authors
         # no proc row (and no aggregate substitute).
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q"), "W": _ability("W", time_offset=2.5)},
-            duration=3.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q"), "W": _ability("W", time_offset=2.5)}, duration=3.0, one_rotation=True)
         assert "proc_Eclipse" not in fight["breakdown"]
 
     def test_window_lapse_transitions_kernel_level(self) -> None:
@@ -485,35 +405,20 @@ class TestTriggerTiming:
     def test_pair_lands_at_second_hit_timestamp(self) -> None:
         # W (cast boundary, t=0) then Q (authored hit, t=0.3): the pair
         # event rides the SECOND hit's time and precision.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", time_offset=0.3), "W": _ability("W")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", time_offset=0.3), "W": _ability("W")}, duration=1.0, one_rotation=True)
         event = fight["breakdown"]["proc_Eclipse"]["damage_events"][0]
         assert event["time"] == 0.3
         assert event["event_precision"] == "hit"
 
     def test_two_casts_at_same_time_complete_one_pair_at_zero(self) -> None:
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q"), "W": _ability("W")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True)
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1
         assert row["damage_events"][0]["time"] == 0.0
         assert row["damage_events"][0]["event_precision"] == "exact"
         proc = row["state_transitions"]["procs"][0]
         # The proc is sequenced on the SECOND trigger of the same instant.
-        assert proc == {
-            "time": 0.0,
-            "sequence": 1,
-            "precision": "exact",
-            "target": "target:0",
-        }
+        assert proc == {"time": 0.0, "sequence": 1, "precision": "exact", "target": "target:0"}
 
     def test_kernel_proc_precision_propagates_from_feed(self) -> None:
         gate = _eclipse_gate()
@@ -527,20 +432,11 @@ class TestTriggerTiming:
     def test_shield_rides_each_proc_event_at_the_same_time(self) -> None:
         # Two completed pairs author two damage events and two self-shield
         # entries, each aligned to its own proc event (ledger payload).
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)},
-            duration=7.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)}, duration=7.0, one_rotation=False)
         row = fight["breakdown"]["proc_Eclipse"]
         assert len(row["damage_events"]) == 2
         assert len(row["self_shield_events"]) == 2
-        ledger = [
-            event
-            for event in fight["damage_events"]
-            if event.get("source_key") == "proc_Eclipse"
-        ]
+        ledger = [event for event in fight["damage_events"] if event.get("source_key") == "proc_Eclipse"]
         assert [event["time"] for event in ledger] == [0.0, 7.0]
         assert all(event["self_shield"]["amount"] == 75.0 for event in ledger)
         assert all(event["self_shield"]["duration"] == 2.0 for event in ledger)
@@ -548,9 +444,7 @@ class TestTriggerTiming:
         # event it rides, so a blocked proc is a shield the fight did not
         # earn.  Only ``slotlib.attach_self_shield`` declares the ability-hit
         # re-bind the walk applies (``transitions._rebind_self_shields``).
-        assert all(
-            "rebind_on_ability_hit" not in event["self_shield"] for event in ledger
-        )
+        assert all("rebind_on_ability_hit" not in event["self_shield"] for event in ledger)
 
 
 # ---------------------------------------------------------------------------
@@ -563,19 +457,10 @@ class TestPerTargetCooldown:
         # W recasts at 5.0 (inside the cooldown): the second pair can never
         # complete before 6, so only the t=0 proc fires and every later
         # trigger carries the per_target_cooldown skip receipt.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)},
-            duration=5.9,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)}, duration=5.9, one_rotation=False)
         row = fight["breakdown"]["proc_Eclipse"]
         assert [event["time"] for event in row["damage_events"]] == [0.0]
-        skips = [
-            t
-            for t in row["state_transitions"]["transitions"]
-            if t["kind"] == "trigger_skipped"
-        ]
+        skips = [t for t in row["state_transitions"]["transitions"] if t["kind"] == "trigger_skipped"]
         assert skips
         assert all(t["detail"]["reason"] == "per_target_cooldown" for t in skips)
         assert all(t["detail"]["cooldown_until"] == pytest.approx(6.0) for t in skips)
@@ -583,12 +468,7 @@ class TestPerTargetCooldown:
     def test_exactly_six_is_inclusive_engine_level(self) -> None:
         # W recasts at 3 and 6: the W hit at exactly 6.0 (cooldown_until)
         # pairs with the Q hit at 6.0 — inclusive boundary.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=3.0)},
-            duration=7.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=3.0)}, duration=7.0, one_rotation=False)
         row = fight["breakdown"]["proc_Eclipse"]
         assert [event["time"] for event in row["damage_events"]] == [0.0, 6.0]
 
@@ -603,11 +483,7 @@ class TestPerTargetCooldown:
         # is 6.5, set by the 0.5 proc).
         for t in (5.0, 5.5, 6.0):
             assert gate.feed(t, sequence=4, target="A") == []
-        skips = [
-            t
-            for t in gate.timeline.transitions()
-            if t.kind == "trigger_skipped" and t.detail["target"] == "A"
-        ]
+        skips = [t for t in gate.timeline.transitions() if t.kind == "trigger_skipped" and t.detail["target"] == "A"]
         assert len(skips) == 3
         assert all(t.detail["reason"] == "per_target_cooldown" for t in skips)
         assert all(t.detail["cooldown_until"] == pytest.approx(6.5) for t in skips)
@@ -616,23 +492,11 @@ class TestPerTargetCooldown:
         assert [p.time for p in gate.feed(7.0, sequence=6, target="A")] == [7.0]
 
     def test_engine_uses_the_one_v_one_target_identity(self) -> None:
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q"), "W": _ability("W")},
-            duration=1.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True)
         row = fight["breakdown"]["proc_Eclipse"]
         # The cast receipt identifies the selected 1v1 target.  The same
         # identity keys the per-target cooldown receipt.
-        assert row["state_transitions"]["procs"] == [
-            {
-                "time": 0.0,
-                "sequence": 1,
-                "precision": "exact",
-                "target": "target:0",
-            }
-        ]
+        assert row["state_transitions"]["procs"] == [{"time": 0.0, "sequence": 1, "precision": "exact", "target": "target:0"}]
         assert row["state_transitions"]["rule"]["per_target"] is True
 
 
@@ -645,10 +509,7 @@ class TestShieldPacket:
     def test_melee_and_ranged_shield_amounts_with_bonus_ad(self) -> None:
         for is_melee, expected in ((True, 176.0), (False, 88.0)):
             fight = _fight(
-                _stats(is_melee=is_melee, bonus_ad=65.0),
-                {"Q": _ability("Q"), "W": _ability("W")},
-                duration=1.0,
-                one_rotation=True,
+                _stats(is_melee=is_melee, bonus_ad=65.0), {"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True
             )
             row = fight["breakdown"]["proc_Eclipse"]
             assert row["self_shield_events"] == [
@@ -664,12 +525,7 @@ class TestShieldPacket:
             ]
 
     def test_exactly_one_shield_entry_per_completed_pair(self) -> None:
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)},
-            duration=7.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)}, duration=7.0, one_rotation=False)
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["count"] == 2
         assert len(row["damage_events"]) == 2
@@ -680,15 +536,12 @@ class TestShieldPacket:
         shields = [
             event
             for event in result["support_events"]
-            if event.get("kind") == "shield"
-            and event.get("source") == "Eclipse (Ever Rising Moon)"
+            if event.get("kind") == "shield" and event.get("source") == "Eclipse (Ever Rising Moon)"
         ]
         assert len(shields) == 1  # one completed pair -> exactly one packet
         shield = shields[0]
         proc_id = _proc_event_id(result)
-        proc_event = next(
-            event for event in result["events"] if event.get("source") == "proc_Eclipse"
-        )
+        proc_event = next(event for event in result["events"] if event.get("source") == "proc_Eclipse")
         assert shield["time"] == pytest.approx(proc_event["time"])
         assert shield["trigger_event_id"] == proc_id
         assert shield["event_id"] == f"{proc_id}:shield"
@@ -699,42 +552,24 @@ class TestShieldPacket:
         # bonus AD (the timeline recomputes stats with the role quest, so
         # re-derive the expectation from the same fight, not from the raw
         # loadout stats).
-        engine = run_fight(
-            load_public_champion("Ziggs"),
-            12,
-            [get_item_by_name("Eclipse")],
-            _ziggs_params(),
-        )
-        expected = engine["breakdown"]["proc_Eclipse"]["self_shield_events"][0][
-            "amount"
-        ]
-        assert expected == pytest.approx(
-            75.0 + 0.20 * float(engine["champion_stats"]["bonus_attack_damage"])
-        )
+        engine = run_fight(load_public_champion("Ziggs"), 12, [get_item_by_name("Eclipse")], _ziggs_params())
+        expected = engine["breakdown"]["proc_Eclipse"]["self_shield_events"][0]["amount"]
+        assert expected == pytest.approx(75.0 + 0.20 * float(engine["champion_stats"]["bonus_attack_damage"]))
         assert shield["amount"] == pytest.approx(expected)
         assert shield["expires_at"] == pytest.approx(float(proc_event["time"]) + 2.0)
 
-    def test_internal_support_event_priority_and_trigger_link(
-        self, monkeypatch
-    ) -> None:
+    def test_internal_support_event_priority_and_trigger_link(self, monkeypatch) -> None:
         captured: list[dict] = []
         real = participant_timeline._simulate_survival
 
         def capture(combatants, incoming, healing, support_effects, duration, **kwargs):
             for events in support_effects.values():
                 captured.extend(dict(event) for event in events)
-            return real(
-                combatants, incoming, healing, support_effects, duration, **kwargs
-            )
+            return real(combatants, incoming, healing, support_effects, duration, **kwargs)
 
         monkeypatch.setattr(participant_timeline, "_simulate_survival", capture)
         result = _ziggs_timeline()
-        shield = [
-            event
-            for event in captured
-            if event.get("kind") == "shield"
-            and event.get("source_key") == "shield_Eclipse"
-        ]
+        shield = [event for event in captured if event.get("kind") == "shield" and event.get("source_key") == "shield_Eclipse"]
         assert len(shield) == 1
         shield = shield[0]
         proc_id = _proc_event_id(result)
@@ -746,13 +581,7 @@ class TestShieldPacket:
         assert shield["_event_id"] == f"{proc_id}:shield"
         assert shield["target_scope"] == "self"
         assert shield["time"] == pytest.approx(
-            float(
-                next(
-                    event
-                    for event in result["events"]
-                    if event.get("source") == "proc_Eclipse"
-                )["time"]
-            )
+            float(next(event for event in result["events"] if event.get("source") == "proc_Eclipse")["time"])
         )
 
     def test_survival_receives_absorbs_expires_in_order(self) -> None:
@@ -771,9 +600,7 @@ class TestShieldPacket:
         assert state["health_damage"] == pytest.approx(0.0)
         assert state["support_shield_expired"] == pytest.approx(20.0)
 
-    def test_survival_expiry_boundary_is_exclusive_and_same_time_is_damage_first(
-        self,
-    ) -> None:
+    def test_survival_expiry_boundary_is_exclusive_and_same_time_is_damage_first(self) -> None:
         # A hit at exactly time + duration (3.0) is NOT absorbed: the timed
         # shield ends before the boundary (expired in full).
         state = _survival([_hit(3.0, 80.0)])
@@ -812,27 +639,15 @@ class TestParityAndOptimizer:
         # A candidate whose ONLY coarse source is proc_Eclipse is eligible
         # for the applicability exclusion (the optimizer's
         # ``excluded_sources`` receipt).
-        assert applicability_exclusion_sources(
-            {"coarse_sources": ["proc_Eclipse"]}
-        ) == ["proc_Eclipse"]
+        assert applicability_exclusion_sources({"coarse_sources": ["proc_Eclipse"]}) == ["proc_Eclipse"]
         # Mixing an un-audited coarse source must NOT be rescued.
-        assert (
-            applicability_exclusion_sources(
-                {"coarse_sources": ["proc_Eclipse", "periodic_Unending Despair"]}
-            )
-            == []
-        )
+        assert applicability_exclusion_sources({"coarse_sources": ["proc_Eclipse", "periodic_Unending Despair"]}) == []
         # Exact-only coverage has nothing to exclude.
         assert applicability_exclusion_sources({"coarse_sources": []}) == []
 
     def test_compiled_score_walk_fails_closed_with_named_receipt(self) -> None:
-        assert isinstance(
-            compilability_for("Eclipse", ReceiptScope.SURVIVAL_LEDGER_TRANSITION),
-            ReceiptOnly,
-        )
-        assert uncompilable_item_receipt([{"name": "Eclipse"}]) == (
-            "item_mechanic=Eclipse"
-        )
+        assert isinstance(compilability_for("Eclipse", ReceiptScope.SURVIVAL_LEDGER_TRANSITION), ReceiptOnly)
+        assert uncompilable_item_receipt([{"name": "Eclipse"}]) == ("item_mechanic=Eclipse")
         assert uncompilable_item_receipt([]) is None
 
 
@@ -849,10 +664,7 @@ class TestFailClosedMetadata:
         # receipt; the coverage goes coarse.
         fight = _fight(
             _stats(),
-            {
-                "Q": _ability("Q", time_offset=float("nan")),
-                "W": _ability("W", time_offset=float("nan")),
-            },
+            {"Q": _ability("Q", time_offset=float("nan")), "W": _ability("W", time_offset=float("nan"))},
             duration=3.0,
             one_rotation=True,
         )
@@ -866,22 +678,12 @@ class TestFailClosedMetadata:
         assert coverage["complete"] is False
         assert "proc_Eclipse" in coverage["coarse_sources"]
 
-    def test_missing_slot_branch_withholds_proc_event_precision(
-        self, monkeypatch
-    ) -> None:
+    def test_missing_slot_branch_withholds_proc_event_precision(self, monkeypatch) -> None:
         # The missing-slot / non-mapping cast-event branch returns None
         # exactly like the non-finite time branch; pin the caller's
         # withheld handling through that branch.
-        monkeypatch.setattr(
-            "src.calculator.fight.items.cast_procs._stacked_champion_proc_times",
-            lambda *args, **kwargs: None,
-        )
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q"), "W": _ability("W")},
-            duration=3.0,
-            one_rotation=True,
-        )
+        monkeypatch.setattr("src.calculator.fight.items.cast_procs._stacked_champion_proc_times", lambda *args, **kwargs: None)
+        fight = _fight(_stats(), {"Q": _ability("Q"), "W": _ability("W")}, duration=3.0, one_rotation=True)
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1
         assert "damage_events" not in row
@@ -895,58 +697,34 @@ class TestFailClosedMetadata:
         # with a NAMED withheld reason and the shield loss is receipted —
         # callers can distinguish a malformed ledger from a passive that
         # never fired without re-deriving the coverage.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", time_offset=float("nan"))},
-            duration=3.0,
-            one_rotation=True,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", time_offset=float("nan"))}, duration=3.0, one_rotation=True)
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["withheld_reason"] == "malformed_proc_receipt"
         assert row["event_phase"] == "coarse"
-        assert (
-            row["shield_withheld_reason"]
-            == "self_shield_attached_only_to_certified_proc_events"
-        )
+        assert row["shield_withheld_reason"] == "self_shield_attached_only_to_certified_proc_events"
         assert "self_shield_events" not in row
         assert "state_transitions" not in row
 
     def test_non_numeric_shield_amount_produces_no_packet(self, monkeypatch) -> None:
-        result = _ziggs_timeline_with_broken_shield(
-            monkeypatch, {"amount": "not-a-number", "duration": 2.0}
-        )
-        shields = [
-            event for event in result["support_events"] if event.get("kind") == "shield"
-        ]
+        result = _ziggs_timeline_with_broken_shield(monkeypatch, {"amount": "not-a-number", "duration": 2.0})
+        shields = [event for event in result["support_events"] if event.get("kind") == "shield"]
         assert shields == []
         survival = result["participants"][0]["survival"]
         assert survival["support_shield_received"] == pytest.approx(0.0)
         assert survival["health_damage"] > 0.0  # damage still flows
 
     def test_non_numeric_shield_duration_produces_no_packet(self, monkeypatch) -> None:
-        result = _ziggs_timeline_with_broken_shield(
-            monkeypatch, {"amount": 93.0, "duration": "two-seconds"}
-        )
-        shields = [
-            event for event in result["support_events"] if event.get("kind") == "shield"
-        ]
+        result = _ziggs_timeline_with_broken_shield(monkeypatch, {"amount": 93.0, "duration": "two-seconds"})
+        shields = [event for event in result["support_events"] if event.get("kind") == "shield"]
         assert shields == []
         survival = result["participants"][0]["survival"]
         assert survival["support_shield_received"] == pytest.approx(0.0)
 
-    def test_unreadable_shield_payload_is_receipted_not_silent(
-        self, monkeypatch
-    ) -> None:
+    def test_unreadable_shield_payload_is_receipted_not_silent(self, monkeypatch) -> None:
         # P3-3C: an unreadable self_shield payload drops the shield but the
         # loss is a NAMED denial receipt in the timeline's public section.
-        result = _ziggs_timeline_with_broken_shield(
-            monkeypatch, {"amount": "not-a-number", "duration": 2.0}
-        )
-        denials = [
-            row
-            for row in result["item_denial_receipts"]
-            if row["source"] == "Eclipse (Ever Rising Moon)"
-        ]
+        result = _ziggs_timeline_with_broken_shield(monkeypatch, {"amount": "not-a-number", "duration": 2.0})
+        denials = [row for row in result["item_denial_receipts"] if row["source"] == "Eclipse (Ever Rising Moon)"]
         assert len(denials) == 1
         assert denials[0]["reason"] == "self_shield_payload_unreadable"
         assert denials[0]["time"] > 0.0
@@ -961,24 +739,12 @@ class TestDeterminism:
     def test_no_duplicate_damage_events_per_completed_pair(self) -> None:
         # Three hits, one pair: exactly one damage event.
         fight = _fight(
-            _stats(),
-            {
-                "Q": _ability("Q"),
-                "W": _ability("W"),
-                "E": _ability("E", time_offset=0.5),
-            },
-            duration=1.0,
-            one_rotation=True,
+            _stats(), {"Q": _ability("Q"), "W": _ability("W"), "E": _ability("E", time_offset=0.5)}, duration=1.0, one_rotation=True
         )
         row = fight["breakdown"]["proc_Eclipse"]
         assert len(row["damage_events"]) == 1
         # Two pairs: exactly two events at distinct times.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)},
-            duration=7.0,
-            one_rotation=False,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)}, duration=7.0, one_rotation=False)
         row = fight["breakdown"]["proc_Eclipse"]
         times = [event["time"] for event in row["damage_events"]]
         assert times == [0.0, 7.0]

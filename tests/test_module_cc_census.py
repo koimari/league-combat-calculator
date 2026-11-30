@@ -24,12 +24,7 @@ from pathlib import Path
 
 import pytest
 
-from src.calculator.champions import (
-    _CHAMPION_MODULES,
-    get_champion_cast_echo,
-    get_champion_module_contract,
-    parse_abilities,
-)
+from src.calculator.champions import _CHAMPION_MODULES, get_champion_cast_echo, get_champion_module_contract, parse_abilities
 from src.calculator.champions.contract_vocabulary import REQUIRED_CHAMPION_SLOTS
 from src.calculator.champions.slot_cc import CC_PER_PART
 from src.calculator.data_fetcher import get_champion
@@ -208,14 +203,7 @@ def _parsed_variants(name: str) -> list[dict]:
     champion = get_champion(name)
     stats = calculate_total_stats(champion, 18, [])
     return [
-        parse_abilities(
-            name,
-            champion,
-            18,
-            stats["ability_power"],
-            champion_stats=stats,
-            champion_options=variant,
-        )
+        parse_abilities(name, champion, 18, stats["ability_power"], champion_stats=stats, champion_options=variant)
         for variant in _variants(contract)
     ]
 
@@ -227,12 +215,7 @@ def _slot_entries(parsed: list[dict], slot: str) -> list[dict]:
 
 def _authored_kinds(entries: list[dict]) -> set[str]:
     """Every kind these entries state, on a part or on an authored event."""
-    return {
-        part.cc_kind
-        for entry in entries
-        for part in entry.get("parts") or ()
-        if part.cc_kind
-    } | {
+    return {part.cc_kind for entry in entries for part in entry.get("parts") or () if part.cc_kind} | {
         str(row.get("cc_kind"))
         for entry in entries
         for row in entry.get("damage_events") or ()
@@ -247,8 +230,7 @@ def test_every_module_names_every_slot_it_emits():
         (name, slot)
         for name in CHAMPIONS
         for slot in REQUIRED_CHAMPION_SLOTS
-        if slot in (contract := get_champion_module_contract(name)).slots
-        and slot not in contract.cc_kinds
+        if slot in (contract := get_champion_module_contract(name)).slots and slot not in contract.cc_kinds
     }
     assert unnamed == set()
     declared = sum(len(get_champion_module_contract(n).cc_kinds) for n in CHAMPIONS)
@@ -279,9 +261,7 @@ def test_a_timed_fimbulwinter_fight_is_fully_certified(name):
     all name a kind certifies, and the nine that leave a slot unreviewed
     take the shield's own row coarse with them."""
     coverage = cc_review.fimbulwinter_coverage(name)
-    assert coverage["coarse_sources"] == (
-        ["fimbulwinter_everlasting"] if name in UNREVIEWED else []
-    )
+    assert coverage["coarse_sources"] == (["fimbulwinter_everlasting"] if name in UNREVIEWED else [])
     assert coverage["complete"] is (name not in UNREVIEWED)
 
 
@@ -292,9 +272,7 @@ def test_only_a_per_part_slot_authors_a_kind_on_its_parts(name):
     contract = get_champion_module_contract(name)
     champion = get_champion(name)
     stats = calculate_total_stats(champion, 18, [])
-    parsed = parse_abilities(
-        name, champion, 18, stats["ability_power"], champion_stats=stats
-    )
+    parsed = parse_abilities(name, champion, 18, stats["ability_power"], champion_stats=stats)
     per_part = {slot for slot, kind in contract.cc_kinds.items() if kind == CC_PER_PART}
     assert per_part == PER_PART.get(name, set()), name
     for slot, kind in contract.cc_kinds.items():
@@ -304,10 +282,7 @@ def test_only_a_per_part_slot_authors_a_kind_on_its_parts(name):
         entry = parsed.get(result_key)
         if entry is None:
             continue
-        assert {part.cc_kind for part in entry.get("parts") or ()} <= {kind}, (
-            name,
-            slot,
-        )
+        assert {part.cc_kind for part in entry.get("parts") or ()} <= {kind}, (name, slot)
 
 
 @pytest.mark.parametrize("name", sorted(PER_PART))
@@ -324,9 +299,7 @@ def test_a_per_part_slot_authors_its_kind_or_is_pinned_as_silent(name):
     parsed = _parsed_variants(name)
     for slot in PER_PART[name]:
         entries = _slot_entries(parsed, slot)
-        authored = bool(_authored_kinds(entries)) or any(
-            entry.get("control_events") for entry in entries
-        )
+        authored = bool(_authored_kinds(entries)) or any(entry.get("control_events") for entry in entries)
         assert authored is ((name, slot) not in SILENT_PER_PART), (name, slot)
 
 
@@ -341,27 +314,17 @@ def test_a_live_declaration_reaches_the_fight_or_is_pinned_as_uncarried(name):
     say whether the marker arrived with it.
     """
     contract = get_champion_module_contract(name)
-    live = {
-        slot: kind
-        for slot, kind in contract.cc_kinds.items()
-        if kind not in (CC_PER_PART, "none")
-    }
+    live = {slot: kind for slot, kind in contract.cc_kinds.items() if kind not in (CC_PER_PART, "none")}
     pinned = {slot for champion, slot in UNCARRIED if champion == name}
     if not live:
         assert pinned == set(), name
         return
-    carried = {
-        (str(row.get("source_key")), str(row.get("cc_kind")))
-        for row in cc_review.fight_ledger(name)
-    }
+    carried = {(str(row.get("source_key")), str(row.get("cc_kind"))) for row in cc_review.fight_ledger(name)}
     echo = get_champion_cast_echo(name)
     uncarried = {
         slot
         for slot, kind in live.items()
-        if not any(
-            (("passive" if slot == "P" else slot), each) in carried
-            for each in _landing_kinds(echo, slot, kind)
-        )
+        if not any((("passive" if slot == "P" else slot), each) in carried for each in _landing_kinds(echo, slot, kind))
     }
     assert uncarried == pinned, name
 

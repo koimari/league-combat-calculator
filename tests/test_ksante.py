@@ -32,13 +32,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import ksante
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert ksante.MODULE_CC == {
-            "Q": "slow",
-            "W": CC_PER_PART,
-            "R": "stun",
-            "P": "none",
-            "E": "none",
-        }
+        assert ksante.MODULE_CC == {"Q": "slow", "W": CC_PER_PART, "R": "stun", "P": "none", "E": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["Q", "slow"], ["W", "stun"], ["R", "stun"]]:
@@ -46,18 +40,8 @@ class TestReviewedCrowdControl:
 
     def test_every_reviewed_part_carries_its_kind(self):
         """E prices no damage part, so its declaration lands nowhere."""
-        assert _CC.kinds() == {
-            "Q": ["slow"],
-            "W": ["stun"],
-            "R": ["stun"],
-            "passive": ["none"],
-        }
+        assert _CC.kinds() == {"Q": ["slow"], "W": ["stun"], "R": ["stun"], "passive": ["none"]}
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """All Out: Path Maker does not apply its knock back and stun, so W is 'none'."""
-        assert _CC.kinds(all_out=True) == {
-            "Q": ["slow"],
-            "W": ["none"],
-            "R": ["stun"],
-            "passive": ["none"],
-        }
+        assert _CC.kinds(all_out=True) == {"Q": ["slow"], "W": ["none"], "R": ["stun"], "passive": ["none"]}

@@ -2,13 +2,7 @@
 
 import pytest
 
-from src.calculator.role_quests import (
-    BOOT_UPGRADES,
-    boot_upgrade_contract,
-    level_cap,
-    role_quest_meta,
-    support_quest_item_contract,
-)
+from src.calculator.role_quests import BOOT_UPGRADES, boot_upgrade_contract, level_cap, role_quest_meta, support_quest_item_contract
 
 
 class TestLevelCap:
@@ -32,9 +26,7 @@ def test_boot_upgrade_contract_covers_every_tier_two_pair() -> None:
     contract = boot_upgrade_contract()
 
     assert set(contract) == set(BOOT_UPGRADES)
-    assert {pair["upgraded"] for pair in contract.values()} == set(
-        BOOT_UPGRADES.values()
-    )
+    assert {pair["upgraded"] for pair in contract.values()} == set(BOOT_UPGRADES.values())
 
 
 def test_support_quest_contract_separates_progression_stages() -> None:

@@ -1,5 +1,3 @@
-"""Rengar's Ferocity timeline."""
-
 from typing import Any
 
 from ...ability_atoms import ability_field
@@ -14,33 +12,8 @@ from ..state import FightState
 from .account import walks_for
 
 
-def _build_ferocity_timeline(
-    state: FightState, plan: CastPlan
-) -> FerocityTimeline | None:
-    """Walk Rengar's accepted basic-ability casts against the kernel rule.
-
-    The module prices live empowered casts from the typed rule; this
-    timeline (a) seeds the kernel stack state from the same ``p_ferocity``
-    option the module parse consumed, (b) applies one gain per accepted
-    Q/W/E cast at its cast time (the kernel owns the 1-second per-stack
-    no-refresh expiry, the 10-second combat freeze, and the cap), and
-    (c) marks the cast that consumes the cap as empowered.  Returns None
-    for any champion whose module does not emit ``ferocity_parts``.
-
-    The wiki's freeze is "10 seconds after dealing or taking damage", not
-    "after a gain", so every auto-attack swing re-arms it through
-    ``note_activity`` as well.  The swings come from
-    ``_restore_stream_attack_timestamps``, the schedule a reader placed
-    before the installers gets, which is why a Lich Bane holder's
-    proc-timed speedup does not move the freeze.  Damage TAKEN is out of
-    this walk's reach and is the remaining gap: a Rengar who only takes
-    damage holds his stacks in game and loses them here after one second.
-    """
-    if not any(
-        "ferocity_parts" in info
-        for info in state.ability_damages.values()
-        if isinstance(info, dict)
-    ):
+def _build_ferocity_timeline(state: FightState, plan: CastPlan) -> FerocityTimeline | None:
+    if not any("ferocity_parts" in info for info in state.ability_damages.values() if isinstance(info, dict)):
         return None
 
     rule = RENGAR_FEROCITY_STACK_RULE
@@ -59,9 +32,7 @@ def _build_ferocity_timeline(
     swing_index = 0
     for cast_time, ability_key, ordinal in casts:
         while swing_index < len(swings) and swings[swing_index] <= cast_time:
-            stack.note_activity(
-                EventStamp(swings[swing_index], sequence), kind="auto_attack"
-            )
+            stack.note_activity(EventStamp(swings[swing_index], sequence), kind="auto_attack")
             swing_index += 1
             sequence += 1
         before = stack.stacks
@@ -91,13 +62,8 @@ def _build_ferocity_timeline(
             }
         )
         if denied:
-            # At the cap the cast is EMPOWERED: consume the four stacks
-            # and price the module's ferocity parts.
             consume_before = stack.stacks
-            stack.consume(
-                EventStamp(cast_time, sequence),
-                meta={"source": f"{ability_key} cast"},
-            )
+            stack.consume(EventStamp(cast_time, sequence), meta={"source": f"{ability_key} cast"})
             sequence += 1
             receipts.append(
                 {
@@ -120,32 +86,14 @@ def _build_ferocity_timeline(
     for swing_time in swings[swing_index:]:
         stack.note_activity(EventStamp(swing_time, sequence), kind="auto_attack")
         sequence += 1
-    return FerocityTimeline(
-        stack=stack,
-        starting_stacks=seeded,
-        _empowered_by_cast=empowered,
-        receipts=receipts,
-    )
+    return FerocityTimeline(stack=stack, starting_stacks=seeded, _empowered_by_cast=empowered, receipts=receipts)
 
 
 def _slot_ordinals(rotation: RotationResult, slot: str) -> list[int]:
-    """The accepted-cast ordinals of one basic-ability slot."""
-    return [
-        int(event["ordinal"]) - 1
-        for event in rotation.cast_events
-        if str(event["slot"]) == slot
-    ]
+    return [int(event["ordinal"]) - 1 for event in rotation.cast_events if str(event["slot"]) == slot]
 
 
 def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
-    """Add Rengar's live Ferocity stack timeline receipt (P3 package 3V).
-
-    The stack machine already ran inside the rotation (``_build_ferocity_
-    timeline`` priced the empowered casts); this walk publishes the same
-    accepted Q/W/E cast stream as the breakdown's ``ferocity`` row with
-    the kernel's stack_events and state_transitions, mirroring the
-    Conqueror receipt shape.
-    """
     if not walks_for(state, "Rengar"):
         return
     timeline = state.ferocity_timeline
@@ -153,20 +101,12 @@ def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
         return
     stack = timeline.stack
     rule = stack.rule
-    cast_events = [
-        event for event in rotation.cast_events if str(event["slot"]) in {"Q", "W", "E"}
-    ]
-    # P3 package 3V fail-closed: a requested cast slot that is not one of
-    # the champion's known slots authors a named denial receipt instead of
-    # being silently dropped (the counter ledger's accepted=False row).
+    cast_events = [event for event in rotation.cast_events if str(event["slot"]) in {"Q", "W", "E"}]
     known_slots = set(state.ability_damages)
     for slot in state.cast_order:
         if slot in {"Q", "W", "E"} or slot in known_slots:
             continue
-        if not any(
-            str(receipt["reason"]).startswith("unknown_cast_slot")
-            for receipt in timeline.receipts
-        ):
+        if not any(str(receipt["reason"]).startswith("unknown_cast_slot") for receipt in timeline.receipts):
             timeline.receipts.append(
                 {
                     "operation": "gain",
@@ -191,10 +131,7 @@ def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
         "event_phase": "effect",
         "count": len(cast_events),
         "starting_stacks": timeline.starting_stacks,
-        "state": (
-            f"{timeline.starting_stacks}/4 Ferocity stacks (seeded); "
-            f"{stack.stacks}/4 at fight end"
-        ),
+        "state": (f"{timeline.starting_stacks}/4 Ferocity stacks (seeded); " f"{stack.stacks}/4 at fight end"),
         "max_stacks": rule.max_stacks,
         "stack_duration_seconds": rule.duration_seconds,
         "combat_extension_seconds": rule.combat_extension_seconds,
@@ -203,9 +140,7 @@ def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
                 "time": round(float(event["time"]), 3),
                 "slot": event.get("slot"),
                 "ordinal": event.get("ordinal"),
-                "empowered": timeline.cast_empowered(
-                    str(event["slot"]), int(event["ordinal"]) - 1
-                ),
+                "empowered": timeline.cast_empowered(str(event["slot"]), int(event["ordinal"]) - 1),
             }
             for event in cast_events
         ],
@@ -214,24 +149,10 @@ def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
     if not cast_events:
         state.notes.append("Rengar Ferocity recorded no accepted basic-ability casts.")
     else:
-        state.notes.append(
-            f"Rengar Ferocity: {stack.stacks}/4 stacks at fight end "
-            f"({len(cast_events)} accepted basic-ability casts)."
-        )
-    # P3 package 3V: the live empowered cast consumes the cap; later
-    # casts of the same slot price the base values.  The module's static
-    # detail describes the seeded branch — append the live consumption
-    # note so the public breakdown reflects the actual first-cast-only
-    # empowerment.
+        state.notes.append(f"Rengar Ferocity: {stack.stacks}/4 stacks at fight end " f"({len(cast_events)} accepted basic-ability casts).")
     for slot in ("Q", "W", "E"):
-        empowered_any = any(
-            timeline.cast_empowered(slot, ordinal)
-            for ordinal in _slot_ordinals(rotation, slot)
-        )
-        base_any = any(
-            not timeline.cast_empowered(slot, ordinal)
-            for ordinal in _slot_ordinals(rotation, slot)
-        )
+        empowered_any = any(timeline.cast_empowered(slot, ordinal) for ordinal in _slot_ordinals(rotation, slot))
+        base_any = any(not timeline.cast_empowered(slot, ordinal) for ordinal in _slot_ordinals(rotation, slot))
         info = state.ability_damages.get(slot)
         row = state.breakdown.get(slot)
         if isinstance(row, dict):
@@ -244,10 +165,7 @@ def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
         if not detail or not empowered_any or not base_any:
             continue
         if "consuming all 4 stacks" in detail and "later casts" not in detail:
-            note = (
-                "  (Live: only the first basic-ability cast at the cap is "
-                "empowered; later casts price the base values.)"
-            )
+            note = "  (Live: only the first basic-ability cast at the cap is " "empowered; later casts price the base values.)"
             if isinstance(row, dict):
                 row["detail"] = detail + note
             elif info is not None:

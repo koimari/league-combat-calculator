@@ -11,9 +11,7 @@ from tests import cc_review
 def _q_parts(charge: float):
     """Decimating Smash's parts at a charge fraction, through the module."""
     data = cc_review.kit("Sion")
-    results = sion.parse_abilities(
-        data, 18, 0.0, champion_options={"q_charge_fraction": charge}
-    )
+    results = sion.parse_abilities(data, 18, 0.0, champion_options={"q_charge_fraction": charge})
     return results["Q"]["parts"]
 
 
@@ -22,13 +20,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Sion")
-        assert sion.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "W": "none",
-            "E": "slow",
-            "R": "slow",
-            "P": "none",
-        }
+        assert sion.MODULE_CC == {"Q": CC_PER_PART, "W": "none", "E": "slow", "R": "slow", "P": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         # E's stun and knock-back reach only "a minion or non-epic monster";
         # R's pull and stun reach only "enemies in a smaller radius".  The

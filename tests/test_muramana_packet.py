@@ -81,10 +81,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.calculator.ability_spec import DamagePart
-from src.calculator.bis_objective import (
-    BIS_UNMODELED_DEFENSIVE_EFFECTS,
-    bis_defensive_effect_receipt,
-)
+from src.calculator.bis_objective import BIS_UNMODELED_DEFENSIVE_EFFECTS, bis_defensive_effect_receipt
 from src.calculator.champions import parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_item_by_name
@@ -93,18 +90,9 @@ from src.calculator.fight.items.muramana import _muramana_proc_events
 from src.calculator.fight.results import RotationResult
 from src.calculator.interpreters import on_hit_strike
 from src.calculator.item_behavior import FightFacts
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    DamageInputs,
-    muramana_bonus_ad,
-    required_effect_value,
-    resolve_damage_effects,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, DamageInputs, muramana_bonus_ad, required_effect_value, resolve_damage_effects
 from src.calculator.stats import calculate_total_stats
-from src.calculator.timeline_coverage import (
-    EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES,
-    applicability_exclusion_sources,
-)
+from src.calculator.timeline_coverage import EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES, applicability_exclusion_sources
 
 MURAMANA = "Muramana"
 ABILITY_ROW = "muramana_ability"
@@ -124,13 +112,7 @@ def _per_hits():
     zero with nothing saying so -- so they come off their interpreter.
     """
     return on_hit_strike.per_hit_effects(
-        (MURAMANA,),
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=False,
-        ),
+        (MURAMANA,), facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=False)
     )
 
 
@@ -166,12 +148,7 @@ def _stats(*, is_melee: bool = False, max_mana: float = 1500.0) -> dict:
     }
 
 
-def _ability(
-    name: str,
-    cooldown: float = 7.0,
-    time_offset: float | None = None,
-    **extra,
-) -> dict:
+def _ability(name: str, cooldown: float = 7.0, time_offset: float | None = None, **extra) -> dict:
     return {
         "name": name,
         "rank": 1,
@@ -184,13 +161,7 @@ def _ability(
 
 
 def _fight(
-    stats: dict,
-    abilities: dict,
-    *,
-    duration: float,
-    score_only: bool = False,
-    cast_order: list[str] | None = None,
-    **kwargs,
+    stats: dict, abilities: dict, *, duration: float, score_only: bool = False, cast_order: list[str] | None = None, **kwargs
 ) -> dict:
     kwargs.setdefault("auto_attack_uptime", 0.0)
     target_armor = float(kwargs.pop("target_armor", 0.0))
@@ -229,12 +200,7 @@ def _proc_state(*, cast_instances: int = 1, damage_events=None):
     return SimpleNamespace(
         # A realistic ability packet carries its damage parts; Shock's
         # damaging-cast gate reads them (P3 package 3E).
-        ability_damages={
-            "Q": {
-                "cast_instances": cast_instances,
-                "parts": (DamagePart("magic", 100.0),),
-            }
-        },
+        ability_damages={"Q": {"cast_instances": cast_instances, "parts": (DamagePart("magic", 100.0),)}},
         breakdown=breakdown,
         cast_order=None,
     )
@@ -249,10 +215,7 @@ class TestTypedContract:
     def test_cached_item_name_resolves(self) -> None:
         item = get_item_by_name(MURAMANA)
         assert item.get("name") == MURAMANA
-        assert [passive.get("name") for passive in item.get("passives", [])] == [
-            "Awe",
-            "Shock",
-        ]
+        assert [passive.get("name") for passive in item.get("passives", [])] == ["Awe", "Shock"]
 
     def test_typed_accessor_values_match_expected_constants(self) -> None:
         assert required_effect_value(MURAMANA, "max_mana_ratio_on_hit") == 0.012
@@ -270,9 +233,7 @@ class TestTypedContract:
         # revision receipt (docs/wiki-full-entry-audit.json page 747852,
         # rev 4005926), so a parser refresh cannot silently adopt new
         # Shock values without a pinned revision to diff.
-        assert required_effect_value("Muramana", "source_url") == (
-            "https://wiki.leagueoflegends.com/en-us/Muramana"
-        )
+        assert required_effect_value("Muramana", "source_url") == ("https://wiki.leagueoflegends.com/en-us/Muramana")
         assert required_effect_value("Muramana", "source_revision_id") == 4005926
 
     def test_compiled_effect_contract_ability_branch(self) -> None:
@@ -308,14 +269,7 @@ class TestTypedContract:
 
 class TestAbilityBranch:
     def test_single_cast_ability_procs_once(self) -> None:
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0)
         row = _ability_row(fight)
         assert len(row["damage_events"]) == 1
         assert row["event_phase"] == "ability"
@@ -345,33 +299,17 @@ class TestAbilityBranch:
         assert len(row["damage_events"]) == 3
         assert [event["time"] for event in row["damage_events"]] == [0.0, 0.0, 0.0]
         # Three per-instance events, one per instance, each 22.5 mitigated.
-        assert all(
-            event["damage"] == pytest.approx(22.5) for event in row["damage_events"]
-        )
+        assert all(event["damage"] == pytest.approx(22.5) for event in row["damage_events"])
         assert row["total_damage"] == pytest.approx(67.5)
 
     def test_melee_formula_is_4_percent_max_mana(self) -> None:
-        fight = _fight(
-            _stats(is_melee=True),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
+        fight = _fight(_stats(is_melee=True), {"Q": _ability("Q")}, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0)
         row = _ability_row(fight)
         # Melee 0.04 * 1500 = 60 raw, mitigated by 100 armor (50%) = 30.
         assert row["total_damage"] == pytest.approx(30.0)
 
     def test_ranged_formula_is_3_percent_max_mana(self) -> None:
-        fight = _fight(
-            _stats(is_melee=False),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
+        fight = _fight(_stats(is_melee=False), {"Q": _ability("Q")}, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0)
         row = _ability_row(fight)
         # Ranged 0.03 * 1500 = 45 raw, mitigated by 100 armor (50%) = 22.5.
         assert row["total_damage"] == pytest.approx(22.5)
@@ -398,10 +336,7 @@ class TestAbilityBranch:
         assert _ability_row(armor)["total_damage"] == pytest.approx(22.5)
         assert _ability_row(no_armor)["total_damage"] == pytest.approx(45.0)
         assert _ability_row(armor)["damage_type"] == "physical"
-        assert all(
-            event["damage_type"] == "physical"
-            for event in _ability_row(armor)["damage_events"]
-        )
+        assert all(event["damage_type"] == "physical" for event in _ability_row(armor)["damage_events"])
 
     def test_damage_events_are_one_per_instance_in_the_ledger(self) -> None:
         fight = _fight(
@@ -421,23 +356,12 @@ class TestAbilityBranch:
             cast_order=["R"],
             target_armor=100.0,
         )
-        ledger = [
-            event
-            for event in fight["damage_events"]
-            if event.get("source_key") == ABILITY_ROW
-        ]
+        ledger = [event for event in fight["damage_events"] if event.get("source_key") == ABILITY_ROW]
         assert len(ledger) == 3
         assert all(event["damage"] == pytest.approx(22.5) for event in ledger)
 
     def _zero_damage_ability(self, name: str) -> dict:
-        return {
-            "name": name,
-            "rank": 1,
-            "cooldown": 7.0,
-            "parts": (DamagePart("magic", 0.0),),
-            "total_raw": 0.0,
-            "damage_type": "magic",
-        }
+        return {"name": name, "rank": 1, "cooldown": 7.0, "parts": (DamagePart("magic", 0.0),), "total_raw": 0.0, "damage_type": "magic"}
 
     def test_zero_damage_casts_never_proc_shock(self) -> None:
         # P3-3E (runtime-audit finding): Shock is gated on "Dealing ability
@@ -446,28 +370,19 @@ class TestAbilityBranch:
         # fight with only zero-damage abilities authors no ability row.
         fight = _fight(
             _stats(),
-            {
-                "E": self._zero_damage_ability("E"),
-                "R": self._zero_damage_ability("R"),
-            },
+            {"E": self._zero_damage_ability("E"), "R": self._zero_damage_ability("R")},
             duration=1.0,
             one_rotation=True,
             cast_order=["E", "R"],
         )
         assert ABILITY_ROW not in fight["breakdown"]
 
-    def test_mixed_damaging_and_zero_damage_casts_count_only_damaging(
-        self,
-    ) -> None:
+    def test_mixed_damaging_and_zero_damage_casts_count_only_damaging(self) -> None:
         # A damaging Q plus a zero-damage E/R: exactly ONE Shock proc per
         # damaging cast — the zero-damage slots never mint events.
         fight = _fight(
             _stats(),
-            {
-                "Q": _ability("Q"),
-                "E": self._zero_damage_ability("E"),
-                "R": self._zero_damage_ability("R"),
-            },
+            {"Q": _ability("Q"), "E": self._zero_damage_ability("E"), "R": self._zero_damage_ability("R")},
             duration=1.0,
             one_rotation=True,
             cast_order=["Q", "E", "R"],
@@ -503,12 +418,7 @@ class TestAuthoredHitTiming:
         # A generic (uncertified) ability with an authored hit packet
         # still rides the packet: precision "hit" at 0.25.
         fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", time_offset=0.25)},
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
+            _stats(), {"Q": _ability("Q", time_offset=0.25)}, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0
         )
         event = _ability_row(fight)["damage_events"][0]
         assert event["time"] == 0.25
@@ -518,12 +428,7 @@ class TestAuthoredHitTiming:
         # A DoT cast has no authored sub-hit packet: the Shock rides
         # the cast boundary at t=0, marked "cast_boundary" and coarse.
         fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", dot_duration=3.0)},
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
+            _stats(), {"Q": _ability("Q", dot_duration=3.0)}, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0
         )
         row = _ability_row(fight)
         assert row["damage_events"] == [
@@ -550,15 +455,9 @@ class TestAuthoredHitTiming:
                 {"time": 0.30, "damage": 100.0, "event_precision": "exact"},
             ]
         )
-        rotation = RotationResult(
-            total_muramana_procs=2,
-            cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 0.1}],
-        )
+        rotation = RotationResult(total_muramana_procs=2, cast_events=[{"slot": "Q", "time": 0.0}, {"slot": "Q", "time": 0.1}])
         events = _muramana_proc_events(state, rotation)
-        assert [(event["time"], event["event_precision"]) for event in events] == [
-            (0.25, "exact"),
-            (0.30, "exact"),
-        ]
+        assert [(event["time"], event["event_precision"]) for event in events] == [(0.25, "exact"), (0.30, "exact")]
 
 
 # ---------------------------------------------------------------------------
@@ -569,55 +468,30 @@ class TestAuthoredHitTiming:
 class TestMalformedLedgerWithholding:
     @pytest.mark.parametrize(
         "cast_events",
-        [
-            [{"slot": "Q", "time": float("nan")}],
-            [{"slot": "Q", "time": "0"}],
-            [{"slot": "Q", "time": -1.0}],
-            [{"time": 0.0}],
-            [("Q", 0.0)],
-        ],
+        [[{"slot": "Q", "time": float("nan")}], [{"slot": "Q", "time": "0"}], [{"slot": "Q", "time": -1.0}], [{"time": 0.0}], [("Q", 0.0)]],
     )
     def test_malformed_cast_receipt_withholds_proc_events(self, cast_events) -> None:
         # A malformed cast ledger (non-finite/non-numeric time, missing
         # slot, negative time, non-mapping event) withholds the event
         # list: no timestamp is invented.
         state = _proc_state()
-        assert (
-            _muramana_proc_events(
-                state, RotationResult(total_muramana_procs=1, cast_events=cast_events)
-            )
-            is None
-        )
+        assert _muramana_proc_events(state, RotationResult(total_muramana_procs=1, cast_events=cast_events)) is None
 
     def test_count_mismatch_withholds_proc_events(self) -> None:
         # Expected procs (1) disagree with the built events (2 from a
         # 2-instance ability): the ledger is incomplete, so the event
         # list is withheld rather than half-priced.
         state = _proc_state(cast_instances=2)
-        rotation = RotationResult(
-            total_muramana_procs=1, cast_events=[{"slot": "Q", "time": 0.0}]
-        )
+        rotation = RotationResult(total_muramana_procs=1, cast_events=[{"slot": "Q", "time": 0.0}])
         assert _muramana_proc_events(state, rotation) is None
 
-    def test_malformed_ledger_yields_aggregate_only_row_without_events(
-        self, monkeypatch
-    ) -> None:
+    def test_malformed_ledger_yields_aggregate_only_row_without_events(self, monkeypatch) -> None:
         # With the proc ledger withheld, the row keeps its aggregate price
         # (per-proc mitigated damage x expected procs) but authors NO
         # damage_events; it is stamped with the NAMED withheld reason and
         # the coverage classifier marks it coarse.
-        monkeypatch.setattr(
-            "src.calculator.fight.items.muramana._muramana_proc_events",
-            lambda *args, **kwargs: None,
-        )
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
+        monkeypatch.setattr("src.calculator.fight.items.muramana._muramana_proc_events", lambda *args, **kwargs: None)
+        fight = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0)
         row = _ability_row(fight)
         assert row["name"] == "Muramana (Shock - abilities)"
         assert row["total_damage"] == pytest.approx(22.5)
@@ -637,18 +511,8 @@ class TestMalformedLedgerWithholding:
         # re-deriving the coverage.  The aggregate price is preserved (the
         # proc count is the trusted cast receipt) but the events are
         # withheld with the named reason.
-        monkeypatch.setattr(
-            "src.calculator.fight.items.muramana._muramana_proc_events",
-            lambda *args, **kwargs: None,
-        )
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q")},
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
+        monkeypatch.setattr("src.calculator.fight.items.muramana._muramana_proc_events", lambda *args, **kwargs: None)
+        fight = _fight(_stats(), {"Q": _ability("Q")}, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0)
         row = _ability_row(fight)
         assert row["withheld_reason"] == "malformed_proc_receipt"
         assert row["event_phase"] == "coarse"
@@ -666,14 +530,7 @@ class TestOnHitVsAbilityNonConflation:
     def test_real_autos_apply_1_2_percent_on_hit(self) -> None:
         # Autos-only fight, max_mana 1500, armor 0: 0.012 * 1500 = 18 per
         # auto, one application per auto.
-        fight = _fight(
-            _stats(),
-            {},
-            duration=5.0,
-            one_rotation=False,
-            auto_attack_uptime=1.0,
-            target_armor=0.0,
-        )
+        fight = _fight(_stats(), {}, duration=5.0, one_rotation=False, auto_attack_uptime=1.0, target_armor=0.0)
         autos = fight["breakdown"]["auto_attacks"]
         row = fight["breakdown"][ON_HIT_ROW]
         assert autos["count"] > 0
@@ -687,14 +544,7 @@ class TestOnHitVsAbilityNonConflation:
         # damage: the passive never fired, so no ``muramana_ability`` row
         # is authored at all (P3-3E; the Shaped-Charge never-fired
         # precedent).
-        fight = _fight(
-            _stats(),
-            {},
-            duration=5.0,
-            one_rotation=False,
-            auto_attack_uptime=1.0,
-            target_armor=0.0,
-        )
+        fight = _fight(_stats(), {}, duration=5.0, one_rotation=False, auto_attack_uptime=1.0, target_armor=0.0)
         assert ABILITY_ROW not in fight["breakdown"]
         coverage = fight["timeline_coverage"]
         assert ABILITY_ROW not in coverage["coarse_sources"]
@@ -705,14 +555,7 @@ class TestOnHitVsAbilityNonConflation:
         # ability Shock, so no ``muramana_ability`` row is authored (the
         # Shaped-Charge precedent authors no row for a passive that never
         # fired).
-        fight = _fight(
-            _stats(),
-            {},
-            duration=5.0,
-            one_rotation=False,
-            auto_attack_uptime=1.0,
-            target_armor=0.0,
-        )
+        fight = _fight(_stats(), {}, duration=5.0, one_rotation=False, auto_attack_uptime=1.0, target_armor=0.0)
         assert ABILITY_ROW not in fight["breakdown"]
 
     def test_ezreal_q_deals_only_the_ability_shock_per_cast(self, ezreal_data) -> None:
@@ -728,19 +571,8 @@ class TestOnHitVsAbilityNonConflation:
             champion_stats=_stats(max_mana=1500.0),
             target_stats={"target_max_health": 2000.0},
         )
-        assert abilities["Q"]["applies_item_on_hits"] == {
-            "effectiveness": 1.0,
-            "hits": 1,
-            "triggers": ("on_hit", "on_attack"),
-        }
-        fight = _fight(
-            _stats(),
-            abilities,
-            duration=4.0,
-            one_rotation=True,
-            auto_attack_uptime=0.0,
-            target_armor=0.0,
-        )
+        assert abilities["Q"]["applies_item_on_hits"] == {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")}
+        fight = _fight(_stats(), abilities, duration=4.0, one_rotation=True, auto_attack_uptime=0.0, target_armor=0.0)
         row = _ability_row(fight)
         assert len(row["damage_events"]) == 1
         assert row["total_damage"] == pytest.approx(45.0)
@@ -749,9 +581,7 @@ class TestOnHitVsAbilityNonConflation:
         assert on_hit["total_damage"] == 0.0
         assert on_hit["count"] == 0
 
-    def test_no_double_count_when_ability_damages_and_applies_on_hits(
-        self, ezreal_data
-    ) -> None:
+    def test_no_double_count_when_ability_damages_and_applies_on_hits(self, ezreal_data) -> None:
         # Q + autos in one fight: the ability Shock fires once per Q cast
         # and the on-hit Shock once per REAL auto — Q's application never
         # stacks a second on-hit copy.
@@ -763,14 +593,7 @@ class TestOnHitVsAbilityNonConflation:
             champion_stats=_stats(max_mana=1500.0),
             target_stats={"target_max_health": 2000.0},
         )
-        fight = _fight(
-            _stats(),
-            abilities,
-            duration=4.0,
-            one_rotation=False,
-            auto_attack_uptime=1.0,
-            target_armor=0.0,
-        )
+        fight = _fight(_stats(), abilities, duration=4.0, one_rotation=False, auto_attack_uptime=1.0, target_armor=0.0)
         q_casts = fight["breakdown"]["Q"]["casts"]
         autos = fight["breakdown"]["auto_attacks"]["count"]
         assert q_casts == 2
@@ -804,9 +627,7 @@ class TestAweSeparation:
         # stats.py rounds the bonus-AD bundle (``round(final_bonus_ad)``).
         expected_bonus = 35.0 + muramana_bonus_ad([mura], max_mana)
         assert with_item["bonus_attack_damage"] == round(expected_bonus)
-        assert with_item["attack_damage"] == without_item["attack_damage"] + round(
-            expected_bonus
-        )
+        assert with_item["attack_damage"] == without_item["attack_damage"] + round(expected_bonus)
 
     def test_awe_is_absent_from_shock_damage_rows(self) -> None:
         # Shock formulas read max_mana only: identical max_mana with
@@ -816,22 +637,8 @@ class TestAweSeparation:
         high_ad = _stats(max_mana=1500.0)
         high_ad["bonus_attack_damage"] = 200.0
         abilities = {"Q": _ability("Q")}
-        fight_low = _fight(
-            low_ad,
-            abilities,
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=0.0,
-        )
-        fight_high = _fight(
-            high_ad,
-            abilities,
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=0.0,
-        )
+        fight_low = _fight(low_ad, abilities, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=0.0)
+        fight_high = _fight(high_ad, abilities, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=0.0)
         assert _ability_row(fight_low) == _ability_row(fight_high)
 
 
@@ -851,24 +658,11 @@ class TestNoCooldown:
     def test_repeated_ability_casts_each_proc(self) -> None:
         # Q with a 0.5s cooldown over 2.1s casts 5 times; every cast
         # procs — no internal Shock cooldown gate.
-        fight = _fight(
-            _stats(),
-            {"Q": _ability("Q", cooldown=0.5)},
-            duration=2.1,
-            one_rotation=False,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
+        fight = _fight(_stats(), {"Q": _ability("Q", cooldown=0.5)}, duration=2.1, one_rotation=False, cast_order=["Q"], target_armor=100.0)
         row = _ability_row(fight)
         assert fight["breakdown"]["Q"]["casts"] == 5
         assert len(row["damage_events"]) == 5
-        assert [event["time"] for event in row["damage_events"]] == [
-            0.0,
-            0.5,
-            1.0,
-            1.5,
-            2.0,
-        ]
+        assert [event["time"] for event in row["damage_events"]] == [0.0, 0.5, 1.0, 1.5, 2.0]
         assert row["total_damage"] == pytest.approx(5 * 22.5)
 
     def test_three_instance_r_at_one_timestamp_procs_three_times(self) -> None:
@@ -910,17 +704,10 @@ class TestOptimizerExclusion:
         # A candidate whose ONLY coarse source is the ability Shock
         # packet is eligible for the applicability exclusion (the
         # optimizer's ``excluded_sources`` receipt).
-        assert applicability_exclusion_sources({"coarse_sources": [ABILITY_ROW]}) == [
-            ABILITY_ROW
-        ]
+        assert applicability_exclusion_sources({"coarse_sources": [ABILITY_ROW]}) == [ABILITY_ROW]
 
     def test_mixed_coarse_source_is_never_rescued(self) -> None:
-        assert (
-            applicability_exclusion_sources(
-                {"coarse_sources": [ABILITY_ROW, "periodic_Unending Despair"]}
-            )
-            == []
-        )
+        assert applicability_exclusion_sources({"coarse_sources": [ABILITY_ROW, "periodic_Unending Despair"]}) == []
 
     def test_exact_only_coverage_has_nothing_to_exclude(self) -> None:
         assert applicability_exclusion_sources({"coarse_sources": []}) == []
@@ -934,10 +721,7 @@ class TestOptimizerExclusion:
 
         assert MURAMANA not in survival_ledger_certifications()
         assert MURAMANA not in BIS_UNMODELED_DEFENSIVE_EFFECTS
-        assert bis_defensive_effect_receipt(MURAMANA, {}) == {
-            "status": "no_special_defensive_effect",
-            "sources": [],
-        }
+        assert bis_defensive_effect_receipt(MURAMANA, {}) == {"status": "no_special_defensive_effect", "sources": []}
 
 
 # ---------------------------------------------------------------------------
@@ -948,26 +732,10 @@ class TestOptimizerExclusion:
 class TestDeterminism:
     def test_identical_fights_produce_identical_rows(self) -> None:
         abilities = {"Q": _ability("Q", time_offset=0.25)}
-        first = _fight(
-            _stats(),
-            abilities,
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
-        second = _fight(
-            _stats(),
-            abilities,
-            duration=1.0,
-            one_rotation=True,
-            cast_order=["Q"],
-            target_armor=100.0,
-        )
+        first = _fight(_stats(), abilities, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0)
+        second = _fight(_stats(), abilities, duration=1.0, one_rotation=True, cast_order=["Q"], target_armor=100.0)
         assert _ability_row(first) == _ability_row(second)
-        assert json.dumps(_ability_row(first), sort_keys=True) == json.dumps(
-            _ability_row(second), sort_keys=True
-        )
+        assert json.dumps(_ability_row(first), sort_keys=True) == json.dumps(_ability_row(second), sort_keys=True)
 
     def test_no_duplicate_events_for_multi_instance_cast(self) -> None:
         # Three instances at one timestamp -> exactly three events, one
@@ -991,9 +759,5 @@ class TestDeterminism:
         )
         row = _ability_row(fight)
         assert len(row["damage_events"]) == 3
-        ledger = [
-            event
-            for event in fight["damage_events"]
-            if event.get("source_key") == ABILITY_ROW
-        ]
+        ledger = [event for event in fight["damage_events"] if event.get("source_key") == ABILITY_ROW]
         assert len(ledger) == 3

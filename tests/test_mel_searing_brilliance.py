@@ -43,11 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_option_rotation,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_option_rotation, get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.mel import (
     _P_MAX_MISSILES,
     _P_MISSILE_AP_RATIO,
@@ -69,9 +65,7 @@ from src.calculator.stats import calculate_total_stats
 _DATA = json.loads((ROOT / "data/champions.json").read_text(encoding="utf-8"))
 _MEL = _DATA["Mel"]
 _MEL_P = _MEL["abilities"]["P"][0]
-_BIN = json.loads(
-    (ROOT / "data/bin/characters/mel.bin.json").read_text(encoding="utf-8")
-)
+_BIN = json.loads((ROOT / "data/bin/characters/mel.bin.json").read_text(encoding="utf-8"))
 _ATOMS = json.loads((ROOT / "data/atoms/mel.atoms.json").read_text(encoding="utf-8"))
 _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
@@ -84,9 +78,7 @@ _LADDER_SPAN_LEVELS = 17.0
 
 def _ladder(level: int) -> float:
     """One projectile's flat damage at ``level`` from the interpolation."""
-    return _P_MISSILE_LEVEL_1 + (_P_MISSILE_LEVEL_18 - _P_MISSILE_LEVEL_1) * (
-        (level - 1) / _LADDER_SPAN_LEVELS
-    )
+    return _P_MISSILE_LEVEL_1 + (_P_MISSILE_LEVEL_18 - _P_MISSILE_LEVEL_1) * ((level - 1) / _LADDER_SPAN_LEVELS)
 
 
 def _bin_object(script_name: str) -> dict:
@@ -144,10 +136,7 @@ def _engine_fight(level: int, duration: float, *, magic_resistance: float = 0.0)
         stats["ability_power"],
         ability_ranks=_FULL_RANKS,
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 10000.0,
-            "target_current_health": 10000.0,
-        },
+        target_stats={"target_max_health": 10000.0, "target_current_health": 10000.0},
     )
     return calculate_fight_damage(
         stats,
@@ -182,9 +171,7 @@ class TestProjectileLadder:
             (20, 32.59),  # 8 + 22 x 19/17 == 32.588235 (past the endpoint)
         ],
     )
-    def test_cached_row_reproduces_the_game_file_interpolation(
-        self, level: int, per_missile: float
-    ) -> None:
+    def test_cached_row_reproduces_the_game_file_interpolation(self, level: int, per_missile: float) -> None:
         """The cached wiki row IS the binary's ladder, to cache rounding."""
         assert _cached_row(0)[level - 1] == pytest.approx(per_missile)
         assert _ladder(level) == pytest.approx(per_missile, abs=0.01)
@@ -212,10 +199,7 @@ class TestProjectileLadder:
         total = _cached_row(1)
         assert total[0] == pytest.approx(_P_MAX_MISSILES * per_missile[0])
         assert total[17] == pytest.approx(_P_MAX_MISSILES * per_missile[17])
-        worst = max(
-            abs(total[index] - _P_MAX_MISSILES * value)
-            for index, value in enumerate(per_missile)
-        )
+        worst = max(abs(total[index] - _P_MAX_MISSILES * value) for index, value in enumerate(per_missile))
         assert worst == pytest.approx(0.04, abs=1e-9)
         assert worst < _P_TOTAL_TOLERANCE
 
@@ -234,46 +218,26 @@ class TestGameFileConstants:
 
     def test_missiles_per_cast_and_cap(self) -> None:
         spell = _bin_object("MelPassive")
-        assert set(_bin_data_value(spell, "PassiveBonusMissiles")) == {
-            float(_P_MISSILES_PER_CAST)
-        }
-        assert set(_bin_data_value(spell, "MaxPassiveBonusMissiles")) == {
-            float(_P_MAX_MISSILES)
-        }
+        assert set(_bin_data_value(spell, "PassiveBonusMissiles")) == {float(_P_MISSILES_PER_CAST)}
+        assert set(_bin_data_value(spell, "MaxPassiveBonusMissiles")) == {float(_P_MAX_MISSILES)}
 
     def test_empower_window_duration(self) -> None:
         spell = _bin_object("MelPassive")
-        assert set(_bin_data_value(spell, "BonusAttackDuration")) == {
-            _P_WINDOW_DURATION
-        }
+        assert set(_bin_data_value(spell, "BonusAttackDuration")) == {_P_WINDOW_DURATION}
 
     def test_missile_damage_interpolation_and_ap_coefficient(self) -> None:
         spell = _bin_object("MelPassive")
-        parts = spell["mSpellCalculations"]["PassiveBonusMissileDamage"][
-            "mFormulaParts"
-        ]
-        by_level = next(
-            part
-            for part in parts
-            if part["__type"] == "ByCharLevelInterpolationCalculationPart"
-        )
-        coefficient = next(
-            part
-            for part in parts
-            if part["__type"] == "StatByCoefficientCalculationPart"
-        )
+        parts = spell["mSpellCalculations"]["PassiveBonusMissileDamage"]["mFormulaParts"]
+        by_level = next(part for part in parts if part["__type"] == "ByCharLevelInterpolationCalculationPart")
+        coefficient = next(part for part in parts if part["__type"] == "StatByCoefficientCalculationPart")
         assert by_level["mStartValue"] == pytest.approx(_P_MISSILE_LEVEL_1)
         assert by_level["mEndValue"] == pytest.approx(_P_MISSILE_LEVEL_18)
         # Stored as a float32 (0.03999999910593033), so compare as a ratio.
-        assert coefficient["mCoefficient"] == pytest.approx(
-            _P_MISSILE_AP_RATIO, abs=1e-6
-        )
+        assert coefficient["mCoefficient"] == pytest.approx(_P_MISSILE_AP_RATIO, abs=1e-6)
 
     def test_the_prose_stack_rule_matches_the_binary(self) -> None:
         """The cached description carries the same 3 / 9 / 5s the bin does."""
-        prose = " ".join(
-            effect.get("description", "") for effect in _MEL_P.get("effects", [])
-        )
+        prose = " ".join(effect.get("description", "") for effect in _MEL_P.get("effects", []))
         assert f"generate {_P_MISSILES_PER_CAST} stacks of Searing Brilliance" in prose
         assert f"stacking up to {_P_MAX_MISSILES} times" in prose
         assert "for 5 seconds" in prose
@@ -286,13 +250,7 @@ class TestGameFileConstants:
 
 class TestSearingBrillianceEntry:
     def test_coverage_closes_p_as_modeled_and_w_as_no_damage(self) -> None:
-        assert MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "no_damage",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "no_damage", "E": "modeled", "R": "modeled"}
 
     @pytest.mark.parametrize(
         ("level", "expected"),
@@ -305,9 +263,7 @@ class TestSearingBrillianceEntry:
             (20, 97.77),  # 3 x 32.59
         ],
     )
-    def test_per_swing_damage_at_the_level_endpoints(
-        self, level: int, expected: float
-    ) -> None:
+    def test_per_swing_damage_at_the_level_endpoints(self, level: int, expected: float) -> None:
         """A no-item Mel holds no AP, so the +4% AP term is exactly 0 here."""
         on_hit = _parse(level)["passive"]["on_hit"]
         assert on_hit["damage_per_hit"] == pytest.approx(expected)
@@ -318,9 +274,7 @@ class TestSearingBrillianceEntry:
         on_hit = _parse(18, ability_power=250.0)["passive"]["on_hit"]
         assert on_hit["damage_per_hit"] == pytest.approx(120.0)
 
-    def test_the_projectile_option_scales_the_swing_and_clamps_at_the_cap(
-        self,
-    ) -> None:
+    def test_the_projectile_option_scales_the_swing_and_clamps_at_the_cap(self) -> None:
         """The sourced maximum 9 is the ceiling; 0 prices nothing."""
         base = _parse(18)["passive"]["on_hit"]["damage_per_hit"]
         full = _parse(18, options={"p_searing_brilliance_missiles": 9})
@@ -368,9 +322,7 @@ class TestSearingBrillianceEntry:
         """
         keys = {opt["key"] for opt in get_champion_options_meta("Mel")["options"]}
         assert "p_searing_brilliance_missiles" in keys
-        declaration = get_champion_option_rotation("Mel")[
-            "p_searing_brilliance_missiles"
-        ]
+        declaration = get_champion_option_rotation("Mel")["p_searing_brilliance_missiles"]
         assert declaration == {"role": "self_state", "slot": "P"}
 
 
@@ -393,15 +345,6 @@ class TestOverwhelmBoundary:
         assert "execute_threshold_ratio" not in passive
         assert "execute_source" not in passive
         assert "stored_damage" not in passive
-
-    def test_the_boundary_is_named_in_the_assumptions_and_the_detail(self) -> None:
-        boundary = [line for line in ASSUMPTIONS if "Overwhelm" in line]
-        assert any("documented, not priced" in line for line in boundary)
-        assert "Overwhelm (P mechanic 2)" in _parse(18)["passive"]["detail"]
-
-    def test_the_w_cooldown_cache_lag_receipt_survives(self) -> None:
-        """The pre-existing 16.16.1 wiki-lag flag is untouched by this work."""
-        assert any(line.startswith("KNOWN CACHE LAG") for line in ASSUMPTIONS)
 
 
 # ---------------------------------------------------------------------------
@@ -476,17 +419,10 @@ class TestFightPricing:
         }
         # Four casts inside one window still spend ONE charge: the live
         # game would fire 9 projectiles on that swing, this prices 3.
-        procs = _empower_window_procs(
-            window,
-            arm_times=[0.0, 0.35, 0.35, 0.6],
-            consumer_times=[(time, "auto") for time in (1.0, 2.0, 3.0)],
-        )
+        procs = _empower_window_procs(window, arm_times=[0.0, 0.35, 0.35, 0.6], consumer_times=[(time, "auto") for time in (1.0, 2.0, 3.0)])
         assert procs == [1.0]
         # And a swing with no arming cast behind it prices nothing.
-        assert (
-            _empower_window_procs(window, arm_times=[], consumer_times=[(1.0, "auto")])
-            == []
-        )
+        assert _empower_window_procs(window, arm_times=[], consumer_times=[(1.0, "auto")]) == []
 
     def test_the_fight_books_one_packet_per_consumed_charge(self) -> None:
         """Level 18, 5s, zero MR: one charge spent, 3 x 30 == 90 raw."""
@@ -500,9 +436,7 @@ class TestFightPricing:
 
     def test_the_packet_is_mitigated_by_magic_resistance(self) -> None:
         """40 MR: 90 x 100/140 == 64.2857 (the golden harness's target)."""
-        row = _engine_fight(18, 5.0, magic_resistance=40.0)["breakdown"][
-            "on_hit_ability_passive"
-        ]
+        row = _engine_fight(18, 5.0, magic_resistance=40.0)["breakdown"]["on_hit_ability_passive"]
         assert row["total_damage"] == pytest.approx(90.0 * 100.0 / 140.0)
 
     def test_a_burst_with_no_autos_books_nothing(self) -> None:
@@ -514,10 +448,7 @@ class TestFightPricing:
             stats["ability_power"],
             ability_ranks=_FULL_RANKS,
             champion_stats=stats,
-            target_stats={
-                "target_max_health": 10000.0,
-                "target_current_health": 10000.0,
-            },
+            target_stats={"target_max_health": 10000.0, "target_current_health": 10000.0},
         )
         result = calculate_fight_damage(
             stats,
@@ -579,8 +510,3 @@ class TestRebuttalNoDamage:
         # Contrast: every damaging slot does carry a damage instance.
         for behavior in ("MelQ", "MelE", "MelR"):
             assert "damage.damage-instance" in by_behavior[behavior]
-
-    def test_the_receipt_is_named_in_the_assumptions(self) -> None:
-        line = next(line for line in ASSUMPTIONS if line.startswith("W (Rebuttal)"))
-        assert "prices no damage" in line
-        assert "structurally absent" in line

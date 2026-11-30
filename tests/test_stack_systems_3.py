@@ -46,21 +46,9 @@ from src.calculator.champions import parse_champion_abilities
 from src.calculator.healing_helpers import modifier_at_rank
 from src.calculator.stats import calculate_total_stats
 
-_DATA = json.loads(
-    Path(__file__)
-    .resolve()
-    .parents[1]
-    .joinpath("data", "champions.json")
-    .read_text(encoding="utf-8")
-)
+_DATA = json.loads(Path(__file__).resolve().parents[1].joinpath("data", "champions.json").read_text(encoding="utf-8"))
 
-_ENEMY = {
-    "champion": "Ahri",
-    "level": 18,
-    "items": [],
-    "role": "mid",
-    "ability_ranks": {"Q": 5, "W": 5, "E": 0, "R": 3},
-}
+_ENEMY = {"champion": "Ahri", "level": 18, "items": [], "role": "mid", "ability_ranks": {"Q": 5, "W": 5, "E": 0, "R": 3}}
 _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 _TARGET_2000 = {"target_max_health": 2000.0, "target_current_health": 2000.0}
@@ -104,20 +92,10 @@ def _main_sources(combat: dict) -> dict[str, float]:
 
 def _main_events(combat: dict, source: str) -> list[dict]:
     """The main actor's events for one source."""
-    return [
-        e
-        for e in combat["events"]
-        if e.get("attacker") == "main" and e.get("source") == source
-    ]
+    return [e for e in combat["events"] if e.get("attacker") == "main" and e.get("source") == source]
 
 
-def _value(
-    champion: str,
-    slot: str,
-    attribute: str,
-    rank: int,
-    modifier_index: int = 0,
-) -> float:
+def _value(champion: str, slot: str, attribute: str, rank: int, modifier_index: int = 0) -> float:
     """Read one modifier's raw value at rank from data/champions.json."""
     ability = _DATA[champion]["abilities"][slot][0]
     for effect in ability.get("effects", []):
@@ -152,13 +130,7 @@ def _parse(
         stats["bonus_attack_damage"] = bonus_ad_override
         stats["attack_damage"] = stats["base_attack_damage"] + bonus_ad_override
     abilities = parse_champion_abilities(
-        _DATA[champion],
-        level,
-        ap,
-        ability_ranks=ranks,
-        champion_stats=stats,
-        target_stats=dict(target),
-        champion_options=options or {},
+        _DATA[champion], level, ap, ability_ranks=ranks, champion_stats=stats, target_stats=dict(target), champion_options=options or {}
     )
     return stats, abilities
 
@@ -221,9 +193,7 @@ class TestVolibear:
 
     def test_p_stat_buff_fully_stacked(self) -> None:
         stats, abilities = _parse("Volibear", options={"relentless_storm_stacks": 5})
-        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            25.0
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(25.0)
         assert stats["attack_damage"] == 124.0  # sanity for W base below
 
     def test_p_unset_walks_the_ramp_and_arms_the_claws_at_the_threshold(self) -> None:
@@ -238,18 +208,12 @@ class TestVolibear:
 
     def test_p_stat_buff_partial_stacks(self) -> None:
         _, abilities = _parse("Volibear", options={"relentless_storm_stacks": 3})
-        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            15.0
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(15.0)
 
     def test_p_stat_buff_scales_with_ap(self) -> None:
-        _, abilities = _parse(
-            "Volibear", ap=100.0, options={"relentless_storm_stacks": 5}
-        )
+        _, abilities = _parse("Volibear", ap=100.0, options={"relentless_storm_stacks": 5})
         # 5 stacks x (5% + 3% per 100 AP) = 5 x 8% = 40%.
-        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            40.0
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(40.0)
 
     def test_p_lightning_claws_on_hit_only_at_five_stacks(self) -> None:
         _, abilities = _parse("Volibear", options={"relentless_storm_stacks": 4})
@@ -264,9 +228,7 @@ class TestVolibear:
     def test_w_wounded_bite_increases_damage(self) -> None:
         """Rank 5 vs no items: base 105 + 110% AD; the 2nd bite adds 50%."""
         stats, abilities = _parse("Volibear")
-        base = (
-            _value("Volibear", "W", "Physical Damage", 5) + 1.1 * stats["attack_damage"]
-        )
+        base = _value("Volibear", "W", "Physical Damage", 5) + 1.1 * stats["attack_damage"]
         assert abilities["W"]["total_raw"] == pytest.approx(base * 1.5, abs=0.1)
         assert len(abilities["W"]["parts"]) == 2  # base + Wounded bonus
 
@@ -282,15 +244,11 @@ class TestVolibear:
         events = _main_events(combat, "W")
         assert len(events) == 2
         ad = _stats("Volibear")["attack_damage"]
-        assert sum(float(event["raw_damage"]) for event in events) == pytest.approx(
-            (105.0 + 1.1 * ad) * 1.5, abs=0.2
-        )
+        assert sum(float(event["raw_damage"]) for event in events) == pytest.approx((105.0 + 1.1 * ad) * 1.5, abs=0.2)
         assert {round(float(event["time"]), 3) for event in events} == {0.25}
 
     def test_fight_lightning_claws_ride_autos(self) -> None:
-        combat = _fight(
-            "Volibear", fight_mode="timed", duration=5, include_auto_attacks=True
-        )
+        combat = _fight("Volibear", fight_mode="timed", duration=5, include_auto_attacks=True)
         sources = _main_sources(combat)
         assert "Lightning Claws (on-hit)" in sources
         assert sources["Lightning Claws (on-hit)"] > 0.0
@@ -334,18 +292,14 @@ class TestSenna:
         assert on_hit["damage_per_hit"] == pytest.approx(100.0)
 
     def test_fight_prices_mist_and_mark(self) -> None:
-        combat = _fight(
-            "Senna", fight_mode="timed", duration=5, include_auto_attacks=True
-        )
+        combat = _fight("Senna", fight_mode="timed", duration=5, include_auto_attacks=True)
         sources = _main_sources(combat)
         assert "Weakened Soul (mark consume)" in sources
         assert sources["Weakened Soul (mark consume)"] > 0.0
         # Q benefits from the Mist AD buff: 130 + 0.6 x 30 bonus AD.
         q_events = _main_events(combat, "Q")
         assert len(q_events) == 1
-        assert float(q_events[0]["raw_damage"]) == pytest.approx(
-            130.0 + 0.6 * (0.75 * 40), abs=0.5
-        )
+        assert float(q_events[0]["raw_damage"]) == pytest.approx(130.0 + 0.6 * (0.75 * 40), abs=0.5)
         mark_events = _main_events(combat, "on_hit_ability_passive")
         auto_events = _main_events(combat, "auto_attacks")
         assert len(mark_events) >= len(auto_events) // 2
@@ -380,9 +334,7 @@ class TestThresh:
         combat = _fight("Thresh")
         events = _main_events(combat, "Q")
         assert len(events) == 1
-        assert float(events[0]["raw_damage"]) == pytest.approx(
-            300.0 + 0.9 * 40.0, abs=0.5
-        )
+        assert float(events[0]["raw_damage"]) == pytest.approx(300.0 + 0.9 * 40.0, abs=0.5)
 
 
 # ---------------------------------------------------------------------------
@@ -445,9 +397,7 @@ class TestKatarina:
         events = _main_events(combat, "passive")
         assert len(events) == 2
         flat = _value("Katarina", "P", "Bonus Magic Damage", 18)
-        assert all(
-            float(e["raw_damage"]) == pytest.approx(flat, abs=0.5) for e in events
-        )
+        assert all(float(e["raw_damage"]) == pytest.approx(flat, abs=0.5) for e in events)
 
 
 # ---------------------------------------------------------------------------
@@ -488,9 +438,7 @@ class TestXayah:
         control = abilities["E"]["control_events"][0]
         assert control.kind == "root"
         assert control.duration == pytest.approx(1.25)
-        assert abilities["E"]["control_source_atoms"][0]["atom_id"] == (
-            "timing.control_duration"
-        )
+        assert abilities["E"]["control_source_atoms"][0]["atom_id"] == ("timing.control_duration")
 
     def test_e_without_three_feathers_has_no_root(self) -> None:
         _, abilities = _parse("Xayah", options={"bladecaller_feathers": 2})
@@ -502,9 +450,7 @@ class TestXayah:
         damage_events = [event for event in events if float(event["damage"]) > 0.0]
         assert len(damage_events) == 1  # the multi-Feather part aggregates at the cast
         per_feather = _value("Xayah", "E", "Physical Damage Per Feather", 5)
-        assert float(damage_events[0]["raw_damage"]) == pytest.approx(
-            per_feather * 7, abs=0.5
-        )
+        assert float(damage_events[0]["raw_damage"]) == pytest.approx(per_feather * 7, abs=0.5)
         control = next(event for event in events if event.get("cc_kind") == "root")
         assert control["cc_duration"] == pytest.approx(1.25)
 
@@ -589,20 +535,14 @@ class TestMasterYi:
         assert on_hit["stacks_required"] == 3
         assert on_hit["damage_type"] == "physical"
         # 50% of total AD spread across the 3 stacking hits.
-        assert on_hit["damage_per_hit"] == pytest.approx(
-            0.5 * stats["attack_damage"] / 3, abs=0.5
-        )
+        assert on_hit["damage_per_hit"] == pytest.approx(0.5 * stats["attack_damage"] / 3, abs=0.5)
 
     def test_double_strike_scales_with_ad(self) -> None:
         _, abilities = _parse("MasterYi", ad_override=200.0)
-        assert abilities["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(
-            0.5 * 200.0 / 3, abs=0.5
-        )
+        assert abilities["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(0.5 * 200.0 / 3, abs=0.5)
 
     def test_fight_second_strike_tracks_autos(self) -> None:
-        combat = _fight(
-            "MasterYi", fight_mode="timed", duration=5, include_auto_attacks=True
-        )
+        combat = _fight("MasterYi", fight_mode="timed", duration=5, include_auto_attacks=True)
         sources = _main_sources(combat)
         assert "Double Strike (second strike)" in sources
         assert sources["Double Strike (second strike)"] > 0.0
@@ -654,9 +594,7 @@ class TestJinx:
         subsequent = _value("Jinx", "Q", "Attack Speed per Subsequent Stack", 5)
         assert first == pytest.approx(65.0)
         assert subsequent == pytest.approx(32.5)
-        assert q["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            first + 2 * subsequent
-        )
+        assert q["stat_buff"]["bonus_attack_speed"] == pytest.approx(first + 2 * subsequent)
 
     def test_rev_up_zero_stacks(self) -> None:
         _, abilities = _parse("Jinx", options={"jinx_rev_up_stacks": 0})
@@ -664,19 +602,11 @@ class TestJinx:
 
     def test_get_excited_five_stacks(self) -> None:
         _, abilities = _parse("Jinx", options={"jinx_get_excited_stacks": 5})
-        assert abilities["passive"]["stat_buff"]["total_attack_speed_percent"] == (
-            pytest.approx(125.0)
-        )
+        assert abilities["passive"]["stat_buff"]["total_attack_speed_percent"] == (pytest.approx(125.0))
 
     def test_fight_get_excited_raises_autos(self) -> None:
         base = _fight("Jinx", fight_mode="timed", duration=5, include_auto_attacks=True)
-        excited = _fight(
-            "Jinx",
-            fight_mode="timed",
-            duration=5,
-            include_auto_attacks=True,
-            options={"jinx_get_excited_stacks": 5},
-        )
+        excited = _fight("Jinx", fight_mode="timed", duration=5, include_auto_attacks=True, options={"jinx_get_excited_stacks": 5})
         base_autos = len(_main_events(base, "auto_attacks"))
         excited_autos = len(_main_events(excited, "auto_attacks"))
         assert excited_autos > base_autos

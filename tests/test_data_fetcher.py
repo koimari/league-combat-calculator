@@ -6,42 +6,25 @@ from pathlib import Path
 
 import pytest
 
-from src.calculator.data_fetcher import (
-    _read_cache,
-    _validate_cache,
-    fetch_champion_data,
-    fetch_item_data,
-)
+from src.calculator.data_fetcher import _read_cache, _validate_cache, fetch_champion_data, fetch_item_data
 from src.calculator.data_registry import write_runtime_cache
 
 SAMPLE_CHAMPION_DATA = {
     "Aatrox": {
         "name": "Aatrox",
-        "stats": {
-            "health": {"flat": 650, "perLevel": 114},
-            "attackDamage": {"flat": 60, "perLevel": 5},
-        },
+        "stats": {"health": {"flat": 650, "perLevel": 114}, "attackDamage": {"flat": 60, "perLevel": 5}},
         "abilities": {},
     },
     "Ahri": {
         "name": "Ahri",
-        "stats": {
-            "health": {"flat": 590, "perLevel": 104},
-            "attackDamage": {"flat": 53, "perLevel": 3},
-        },
+        "stats": {"health": {"flat": 590, "perLevel": 104}, "attackDamage": {"flat": 53, "perLevel": 3}},
         "abilities": {},
     },
 }
 
 SAMPLE_ITEM_DATA = {
-    "1001": {
-        "name": "Boots",
-        "stats": {"flatMovementSpeed": 25},
-    },
-    "1036": {
-        "name": "Long Sword",
-        "stats": {"flatAttackDamage": 10},
-    },
+    "1001": {"name": "Boots", "stats": {"flatMovementSpeed": 25}},
+    "1036": {"name": "Long Sword", "stats": {"flatAttackDamage": 10}},
 }
 
 

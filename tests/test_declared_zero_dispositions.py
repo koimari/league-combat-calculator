@@ -23,9 +23,7 @@ if str(ROOT) not in sys.path:
 
 def _golden_snapshot():
     """The capture instrument, imported by path exactly as its own tests do."""
-    spec = importlib.util.spec_from_file_location(
-        "golden_snapshot", ROOT / "scripts" / "golden_snapshot.py"
-    )
+    spec = importlib.util.spec_from_file_location("golden_snapshot", ROOT / "scripts" / "golden_snapshot.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules.setdefault("golden_snapshot", module)
     spec.loader.exec_module(module)
@@ -35,25 +33,17 @@ def _golden_snapshot():
 #: The row keys a refusal zeroes, per panel.  ``ReceiptLedger.skip`` writes
 #: exactly these, which is why they are the fields whose zero belongs to the
 #: refusal rather than to a rule that ran.
-_REFUSAL_ZEROED = {
-    "events": ("damage", "overkill"),
-    "healing_events": ("applied_amount",),
-    "support_events": ("applied_amount",),
-}
+_REFUSAL_ZEROED = {"events": ("damage", "overkill"), "healing_events": ("applied_amount",), "support_events": ("applied_amount",)}
 
 
 def _combat(scenario: str) -> dict:
     """One committed coupled scenario's combat receipt, from a live run."""
     snapshot = _golden_snapshot()
-    definition = next(
-        item for item in snapshot.COUPLED_SCENARIOS if item.name == scenario
-    )
+    definition = next(item for item in snapshot.COUPLED_SCENARIOS if item.name == scenario)
     return snapshot.coupled_entry(definition)["combat"]
 
 
-@pytest.mark.parametrize(
-    "scenario", ["mandate_abyssal_curse_roster", "cleaver_bloodsong_roster"]
-)
+@pytest.mark.parametrize("scenario", ["mandate_abyssal_curse_roster", "cleaver_bloodsong_roster"])
 def test_a_refused_row_publishes_a_declared_zero(scenario: str) -> None:
     """The reproducer, inverted, against a live run.
 
@@ -90,11 +80,7 @@ def test_a_live_walk_fills_the_ledger_the_site_builds() -> None:
     from src.calculator.survival.receipt_ledger import ReceiptLedger
 
     snapshot = _golden_snapshot()
-    definition = next(
-        item
-        for item in snapshot.COUPLED_SCENARIOS
-        if item.name == "cleaver_bloodsong_roster"
-    )
+    definition = next(item for item in snapshot.COUPLED_SCENARIOS if item.name == "cleaver_bloodsong_roster")
     built: list[ReceiptLedger] = []
 
     class Capturing(ReceiptLedger):
@@ -113,11 +99,7 @@ def test_a_live_walk_fills_the_ledger_the_site_builds() -> None:
     finally:
         participant_timeline.ReceiptLedger = original
     assert built, "the coupled walk built no receipt ledger"
-    assert any(
-        ledger.outcomes.get(slot).skipped_reason is not None
-        for ledger in built
-        for slot in ledger.outcomes.slots()
-    )
+    assert any(ledger.outcomes.get(slot).skipped_reason is not None for ledger in built for slot in ledger.outcomes.slots())
 
 
 def test_the_serializer_can_nevertheless_express_all_four() -> None:
@@ -131,13 +113,8 @@ def test_the_serializer_can_nevertheless_express_all_four() -> None:
     from src.calculator.program.views.view_tag import ViewTag
     from src.calculator.quantity import StructuralZero, Withheld
 
-    withheld = serialize_leaf(
-        "x", Withheld(receipts=("coverage refused",)), ViewTag.APPLIED
-    )
+    withheld = serialize_leaf("x", Withheld(receipts=("coverage refused",)), ViewTag.APPLIED)
     assert withheld.present is False
     assert withheld.entry["disposition"] == Disposition.WITHHELD.value
     zero = serialize_leaf("y", StructuralZero(reason="declared"), ViewTag.APPLIED)
-    assert (zero.value, zero.entry["disposition"]) == (
-        0.0,
-        Disposition.STRUCTURAL_ZERO.value,
-    )
+    assert (zero.value, zero.entry["disposition"]) == (0.0, Disposition.STRUCTURAL_ZERO.value)

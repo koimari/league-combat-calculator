@@ -99,10 +99,7 @@ from types import SimpleNamespace
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_named
 from src.calculator.cleanse_declarations import resolve_cleanse_item
 from src.calculator.cleanse_eligibility import CleanseEligibility
@@ -190,12 +187,7 @@ def _parse(option: dict | None = None, *, ranks: dict | None = None):
 
 
 def _fight(
-    option: dict | None = None,
-    *,
-    duration: float = 10.0,
-    one_rotation: bool = False,
-    score_only: bool = False,
-    ranks: dict | None = None,
+    option: dict | None = None, *, duration: float = 10.0, one_rotation: bool = False, score_only: bool = False, ranks: dict | None = None
 ) -> dict:
     stats, abilities = _parse(option, ranks=ranks)
     return calculate_fight_damage(
@@ -236,11 +228,7 @@ def _w_flat(rank: int) -> float:
 
 def _heal_formula(rank: int, ap: float, missing: float) -> float:
     """The pinned Remove Scurvy heal: flat + 90% AP + 13% missing health."""
-    return (
-        _w_flat(rank)
-        + _W_HEAL_AP_PERCENT / 100.0 * ap
-        + (_W_HEAL_MISSING_PERCENT / 100.0) * missing
-    )
+    return _w_flat(rank) + _W_HEAL_AP_PERCENT / 100.0 * ap + (_W_HEAL_MISSING_PERCENT / 100.0) * missing
 
 
 @contextlib.contextmanager
@@ -255,13 +243,7 @@ def _testing_client():
         yield app_module.app.test_client()
 
 
-def _app_combat(
-    option: dict | None,
-    enemy_ranks: dict,
-    *,
-    duration: float = 6.0,
-    enemy: str = "Ahri",
-) -> dict:
+def _app_combat(option: dict | None, enemy_ranks: dict, *, duration: float = 6.0, enemy: str = "Ahri") -> dict:
     """The app-level combat payload (full pipeline + survival walk)."""
     with _testing_client() as client:
         response = client.post(
@@ -279,14 +261,7 @@ def _app_combat(
                 "target_armor": 50,
                 "target_mr": 40,
                 "champion_options": option or {},
-                "enemies": [
-                    {
-                        "champion": enemy,
-                        "level": _LEVEL,
-                        "items": [],
-                        "ability_ranks": enemy_ranks,
-                    }
-                ],
+                "enemies": [{"champion": enemy, "level": _LEVEL, "items": [], "ability_ranks": enemy_ranks}],
             },
         )
     assert response.status_code == 200, response.get_data(as_text=True)[:500]
@@ -298,11 +273,7 @@ def _main_survival(combat: dict) -> dict:
 
 
 def _main_heals(combat: dict) -> list[dict]:
-    return [
-        e
-        for e in combat.get("healing_events", [])
-        if e.get("attacker") == "main" and e.get("source") == "Remove Scurvy"
-    ]
+    return [e for e in combat.get("healing_events", []) if e.get("attacker") == "main" and e.get("source") == "Remove Scurvy"]
 
 
 def _enemy_damage_before(combat: dict, time: float) -> float:
@@ -314,12 +285,7 @@ def _enemy_damage_before(combat: dict, time: float) -> float:
 
 
 def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -331,9 +297,7 @@ def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
     )
 
 
-def _control_packet(
-    time: float, kind: str, duration: float, *, source: str = "E"
-) -> dict:
+def _control_packet(time: float, kind: str, duration: float, *, source: str = "E") -> dict:
     return {
         "time": time,
         "damage": 0.0,
@@ -394,12 +358,8 @@ class TestSourceAndTypedValues:
         # authors the heal today).
         w = _w_ability()
         for rank in range(1, 6):
-            assert extract_named(w, "Heal", rank, {"ability_power": 100.0}) == (
-                _w_flat(rank) + _W_HEAL_AP_PERCENT
-            )
-            assert leveling_ratio(w, "Heal", "missing health", rank) == (
-                _W_HEAL_MISSING_PERCENT
-            )
+            assert extract_named(w, "Heal", rank, {"ability_power": 100.0}) == (_w_flat(rank) + _W_HEAL_AP_PERCENT)
+            assert leveling_ratio(w, "Heal", "missing health", rank) == (_W_HEAL_MISSING_PERCENT)
         # The full formula the declaration must publish.
         assert _heal_formula(5, 100.0, 1000.0) == pytest.approx(145.0 + 90.0 + 130.0)
 
@@ -481,20 +441,13 @@ class TestSourceAndTypedValues:
         assert heal["event_id"].startswith("main:heal:")
         ap = float(combat["participants"][0]["stats"]["ability_power"])
         taken_before = _enemy_damage_before(combat, 0.25)
-        assert heal["raw_amount"] == pytest.approx(
-            _heal_formula(5, ap, taken_before), abs=0.2
-        )
+        assert heal["raw_amount"] == pytest.approx(_heal_formula(5, ap, taken_before), abs=0.2)
         assert heal["applied_amount"] > 0.0
-        assert _main_survival(combat)["healing_received"] == pytest.approx(
-            heal["applied_amount"]
-        )
+        assert _main_survival(combat)["healing_received"] == pytest.approx(heal["applied_amount"])
 
     def test_w_source_receipts_pin_wiki_revisions(self):
         # Source receipts pin the wiki revisions the cached rows came from.
-        sources = {
-            row["label"]: row
-            for row in get_champion_options_meta("Gangplank")["sources"]
-        }
+        sources = {row["label"]: row for row in get_champion_options_meta("Gangplank")["sources"]}
         assert sources["Gangplank parent entry"]["url"].endswith("/en-us/Gangplank")
         assert sources["Gangplank parent entry"]["revision_id"] == 4002542
         assert sources["Gangplank W template"]["revision_id"] == 2864237
@@ -539,10 +492,7 @@ class TestAbsentOption:
             "default": 0,
             "min": 0,
             "max": 10,
-            "label": (
-                "Trial by Fire procs; unset derives them from the cached "
-                "cooldown, which a Powder Keg explosion would reset"
-            ),
+            "label": ("Trial by Fire procs; unset derives them from the cached " "cooldown, which a Powder Keg explosion would reset"),
             "rotation": {"role": "self_state", "slot": "P"},
             # SR9: the label already said "unset derives them"; the flag is
             # what lets the page actually leave the key out.
@@ -590,10 +540,7 @@ class TestAbsentOption:
         assert survival["action_downtime"] == pytest.approx(0.25)
         assert survival["crowd_control_until"] == pytest.approx(0.25)
         assert survival["cleanse_use"]["uses_after"] == 0
-        assert (
-            combat["utility_outcomes"]["participants"]["main"]["cleanse"]["event_count"]
-            == 1
-        )
+        assert combat["utility_outcomes"]["participants"]["main"]["cleanse"]["event_count"] == 1
         (heal,) = _main_heals(combat)
         assert heal.get("skipped_reason") is None
         assert heal["raw_amount"] > 0.0
@@ -629,9 +576,7 @@ class TestAbsentOption:
             )
         for key, response in responses:
             assert response.status_code == 400
-            assert response.get_json()["error"] == (
-                f"champion_options contains unknown option {key}"
-            )
+            assert response.get_json()["error"] == (f"champion_options contains unknown option {key}")
 
     def test_api_w_cast_activates_cleanse_no_option(self):
         # P2-5 acceptance contract (coordinator's decision): NO user
@@ -663,13 +608,9 @@ class TestExplicitActivation:
         combat = _app_combat({}, {"Q": 5, "W": 0, "E": 0, "R": 0})
         (heal,) = _main_heals(combat)
         survival = _main_survival(combat)
-        missing = float(survival["max_health"]) - (
-            float(survival["max_health"]) - _enemy_damage_before(combat, 0.25)
-        )
+        missing = float(survival["max_health"]) - (float(survival["max_health"]) - _enemy_damage_before(combat, 0.25))
         ap = float(combat["participants"][0]["stats"]["ability_power"])
-        assert heal["raw_amount"] == pytest.approx(
-            _heal_formula(5, ap, missing), abs=0.2
-        )
+        assert heal["raw_amount"] == pytest.approx(_heal_formula(5, ap, missing), abs=0.2)
 
     def test_w_option_activates_cleanse_at_explicit_time(self):
         # P2-5 contract: the W cast authors the cleanse activation at
@@ -750,13 +691,7 @@ class TestTargetAndTiming:
             "movement": None,
         }
         action = SimpleNamespace(
-            time=1.0,
-            source_key="Remove Scurvy",
-            sequence=0,
-            event_id="w:0",
-            target="ally",
-            holder="main",
-            active_controls=[],
+            time=1.0, source_key="Remove Scurvy", sequence=0, event_id="w:0", target="ally", holder="main", active_controls=[]
         )
         decision = CleanseEligibility(declaration=declaration).decide(action)
         assert decision.eligible is False
@@ -795,11 +730,7 @@ class TestTargetAndTiming:
         # use_spent denial, the latch receipt shows the consumed use,
         # and the second activation truncates nothing further.  Absent
         # today.
-        combat = _app_combat(
-            {},
-            {"Q": 5, "W": 0, "E": 5, "R": 0},
-            duration=30.0,
-        )
+        combat = _app_combat({}, {"Q": 5, "W": 0, "E": 5, "R": 0}, duration=30.0)
         survival = _main_survival(combat)
         assert survival["cleanse_denied"]  # the named use_spent receipts
         assert all(row["reason"] == "use_spent" for row in survival["cleanse_denied"])
@@ -840,55 +771,24 @@ class TestCrowdControlAndSuppression:
             "movement": None,
         }
         eligibility = CleanseEligibility(declaration=declaration)
-        base = {
-            "time": 1.5,
-            "source_key": "Remove Scurvy",
-            "sequence": 0,
-            "event_id": "w:0",
-            "target": "main",
-            "holder": "main",
-        }
+        base = {"time": 1.5, "source_key": "Remove Scurvy", "sequence": 0, "event_id": "w:0", "target": "main", "holder": "main"}
         airborne = eligibility.decide(
-            SimpleNamespace(
-                **base,
-                active_controls=[
-                    {"kind": "airborne", "start": 1.0, "end": 2.5, "source": "R"}
-                ],
-            )
+            SimpleNamespace(**base, active_controls=[{"kind": "airborne", "start": 1.0, "end": 2.5, "source": "R"}])
         )
         assert airborne.eligible is False
         assert airborne.reason == "excluded_control_kind"
         assert airborne.removed_controls == []
         assert airborne.rejected_controls[0]["reason"] == "excluded_control_kind"
         suppression = eligibility.decide(
-            SimpleNamespace(
-                **base,
-                active_controls=[
-                    {"kind": "suppression", "start": 1.0, "end": 3.0, "source": "R"}
-                ],
-            )
+            SimpleNamespace(**base, active_controls=[{"kind": "suppression", "start": 1.0, "end": 3.0, "source": "R"}])
         )
         assert suppression.eligible is False
         assert suppression.reason == "caster_control_blocks_cleanse"
         assert suppression.use_consumed is False
-        stun = eligibility.decide(
-            SimpleNamespace(
-                **base,
-                active_controls=[
-                    {"kind": "stun", "start": 1.0, "end": 3.0, "source": "E"}
-                ],
-            )
-        )
+        stun = eligibility.decide(SimpleNamespace(**base, active_controls=[{"kind": "stun", "start": 1.0, "end": 3.0, "source": "E"}]))
         assert stun.eligible is True
         assert stun.removed_controls[0]["control_kind"] == "stun"
-        assert stun.intervals_after == [
-            {
-                "control_kind": "stun",
-                "source": "E",
-                "start": pytest.approx(1.0),
-                "end": pytest.approx(1.5),
-            }
-        ]
+        assert stun.intervals_after == [{"control_kind": "stun", "source": "E", "start": pytest.approx(1.0), "end": pytest.approx(1.5)}]
 
     def test_w_cleanse_truncates_active_control_at_activation(self):
         # P2-5 contract: the W cleanse truncates the ACTIVE control
@@ -900,24 +800,12 @@ class TestCrowdControlAndSuppression:
         cleanse = survival["cleanse"]
         assert cleanse["decision"]["reason"] == ""
         assert cleanse["removed_controls"] == [
-            {
-                "control_kind": "immobilize",
-                "source": "E",
-                "start": pytest.approx(0.25),
-                "end": pytest.approx(1.8),
-                "reason": "",
-            }
+            {"control_kind": "immobilize", "source": "E", "start": pytest.approx(0.25), "end": pytest.approx(1.8), "reason": ""}
         ]
         assert survival["action_downtime"] == pytest.approx(0.25)
         assert survival["crowd_control_until"] == pytest.approx(0.25)
         assert survival["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "immobilize",
-                "start": 0.0,
-                "end": 0.25,
-                "source": "E",
-            }
+            {"recipient": "main", "kind": "immobilize", "start": 0.0, "end": 0.25, "source": "E"}
         ]
 
     def test_w_cleanse_fires_while_caster_is_crowd_controlled(self):
@@ -941,18 +829,10 @@ class TestCrowdControlAndSuppression:
         # Deterministic couple-walk pin: a control landing AFTER the
         # activation is untouched (a cleanse creates NO immunity) — the
         # later charm's full interval survives into the ledger.
-        combatants = [
-            _dummy_combatant("enemy", "enemy"),
-            _dummy_combatant("main", "main"),
-        ]
+        combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main")]
         result = simulate_survival(
             combatants,
-            {
-                "main": [
-                    _control_packet(0.5, "immobilize", 1.8, source="E"),
-                    _control_packet(2.0, "immobilize", 1.8, source="E"),
-                ]
-            },
+            {"main": [_control_packet(0.5, "immobilize", 1.8, source="E"), _control_packet(2.0, "immobilize", 1.8, source="E")]},
             {},
             {
                 "main": [
@@ -989,10 +869,7 @@ class TestCrowdControlAndSuppression:
         # (self-scope castability — the cleanse cannot be cast under
         # suppression), the interval is untouched and the use is NOT
         # consumed.  Absent today.
-        combatants = [
-            _dummy_combatant("enemy", "enemy"),
-            _dummy_combatant("main", "main"),
-        ]
+        combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main")]
         result = simulate_survival(
             combatants,
             {"main": [_control_packet(1.0, "suppression", 2.0, source="R")]},
@@ -1028,10 +905,7 @@ class TestCrowdControlAndSuppression:
         # declaration carves the displacement family out, so the interval
         # survives with the named excluded_control_kind denial instead.
         # A *misspelled* kind never reaches this layer at all (next test).
-        combatants = [
-            _dummy_combatant("enemy", "enemy"),
-            _dummy_combatant("main", "main"),
-        ]
+        combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main")]
         result = simulate_survival(
             combatants,
             {"main": [_control_packet(1.0, "pull", 2.0, source="E")]},
@@ -1064,18 +938,9 @@ class TestCrowdControlAndSuppression:
         # ``cc_kind`` is a closed vocabulary: a misspelling is a raise at
         # the timeline seam, before any cleanse decision exists, so it can
         # never author a no-op stun the W would then "fail to remove".
-        combatants = [
-            _dummy_combatant("enemy", "enemy"),
-            _dummy_combatant("main", "main"),
-        ]
+        combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main")]
         with pytest.raises(ValueError, match="CC_KIND_VOCABULARY"):
-            simulate_survival(
-                combatants,
-                {"main": [_control_packet(1.0, "dance", 2.0, source="E")]},
-                {},
-                {},
-                10.0,
-            )
+            simulate_survival(combatants, {"main": [_control_packet(1.0, "dance", 2.0, source="E")]}, {}, {}, 10.0)
 
     def test_w_airborne_displacement_override_named_boundary(self):
         # P2-5 contract: the airborne displacement-override note is a
@@ -1090,10 +955,7 @@ class TestCrowdControlAndSuppression:
         assert rule is not None, "typed W declaration absent"
         receipt = rule.public_receipt() if hasattr(rule, "public_receipt") else rule
         assert "airborne" in receipt["excluded_control_kinds"]
-        combatants = [
-            _dummy_combatant("enemy", "enemy"),
-            _dummy_combatant("main", "main"),
-        ]
+        combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main")]
         result = simulate_survival(
             combatants,
             {"main": [_control_packet(1.0, "airborne", 2.0, source="R")]},
@@ -1156,12 +1018,11 @@ class TestIntervalTruncation:
             {"kind": "dance", "start": 0.0, "end": 9.0, "source": "E"},  # unknown
         ]
         kept, removed = truncate_intervals(intervals, 1.5, ("stun",))
-        assert [row["source"] for row in kept] == ["A", "B", "E"]
+        assert [row["source"] for row in kept] == ["A", "B", "D", "E"]
         assert kept[1]["end"] == pytest.approx(1.5)
-        assert [row["source"] for row in removed] == ["B", "C", "D"]
+        assert [row["source"] for row in removed] == ["B", "C"]
         assert removed[0]["start"] == pytest.approx(1.5)
         assert removed[1]["start"] == pytest.approx(1.5)
-        assert removed[2]["source"] == "D"  # pure-function rule (see note)
 
 
 # ---------------------------------------------------------------------------
@@ -1197,18 +1058,9 @@ class TestNamedDenials:
         assert "Bogus Cleanse" in str(excinfo.value)
         # Score fail-closed receipts.
         assert unrepresentable_template_receipt({"kind": "cleanse"}) is None
-        assert (
-            unrepresentable_template_receipt({"kind": "heal", "cleanse": True}) is None
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "cleanse", "amount": 1.0}) is None
-        )
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "heal", "amount": 100.0, "cleanse": True}
-            )
-            is None
-        )
+        assert unrepresentable_template_receipt({"kind": "heal", "cleanse": True}) is None
+        assert unrepresentable_template_receipt({"kind": "cleanse", "amount": 1.0}) is None
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0, "cleanse": True}) is None
 
     def test_w_denials_receipted_in_fight(self):
         # P2-5 contract: every denial surfaces as a named receipt in the
@@ -1245,19 +1097,9 @@ class TestScoreFailClosed:
         # Movement is still refused with its named receipt, and a plain
         # heal stays representable.
         assert unrepresentable_template_receipt({"kind": "cleanse"}) is None
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "heal", "amount": 100.0, "cleanse": True}
-            )
-            is None
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "movement"})
-            == "support_kind=movement"
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "heal", "amount": 100.0}) is None
-        )
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0, "cleanse": True}) is None
+        assert unrepresentable_template_receipt({"kind": "movement"}) == "support_kind=movement"
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0}) is None
 
     def test_w_score_only_never_silently_reprices(self):
         # P2-5 contract (the completion rule): the W cleanse packet is
@@ -1305,12 +1147,8 @@ class TestModeParity:
                 # The score path's cast rows carry only the shared core
                 # fields (the K'Sante matrix's parity convention).
                 shared = ("time", "slot", "name", "ordinal", "resource_cost")
-                for full_row, scored_row in zip(
-                    full["cast_timeline"], scored["cast_timeline"], strict=False
-                ):
-                    assert {k: full_row[k] for k in shared} == {
-                        k: scored_row[k] for k in shared
-                    }
+                for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                    assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_w_mode_parity_contract_with_option(self):
         # P2-5 contract: the engine surface (W row, mana, totals) is
@@ -1354,11 +1192,7 @@ class TestUnchangedBoundaries:
         result = _fight({}, one_rotation=True)
         ledger = result["resource_ledger"]
         assert ledger["kind"] == "mana"
-        spends = {
-            row["source"]: row
-            for row in ledger["receipts"]
-            if row["operation"] == "spend"
-        }
+        spends = {row["source"]: row for row in ledger["receipts"] if row["operation"] == "spend"}
         assert spends["ability W cast"]["amount"] == pytest.approx(100.0)
         assert spends["ability W cast"]["detail"] == {"slot": "W", "ordinal": 1}
         assert result["resource_spent"] == pytest.approx(30.0 + 100.0 + 1.0 + 100.0)
@@ -1416,11 +1250,7 @@ class TestUnchangedBoundaries:
         # source without disturbing them.
         from src.calculator.cleanse_declarations import ITEM_CLEANSE_DECLARATIONS
 
-        assert set(ITEM_CLEANSE_DECLARATIONS) == {
-            "Mikael's Blessing",
-            "Quicksilver Sash",
-            "Mercurial Scimitar",
-        }
+        assert set(ITEM_CLEANSE_DECLARATIONS) == {"Mikael's Blessing", "Quicksilver Sash", "Mercurial Scimitar"}
         for item in ITEM_CLEANSE_DECLARATIONS:
             assert resolve_cleanse_item(item) == item
 

@@ -17,13 +17,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Zeri")
-        assert zeri.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert zeri.MODULE_CC == {"Q": "none", "W": "slow", "E": "none", "R": "none", "P": "none"}
         assert "slows them for 2 seconds" in cc_review.slot_text(data, "W")
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "R")) == []
@@ -35,16 +29,11 @@ class TestReviewedCrowdControl:
         assert "empowering Burst Fire to deal bonus magic damage" in " ".join(
             effect["description"] for effect in data["abilities"]["E"][0]["effects"]
         )
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (rider,) = parsed["E"]["parts"]
         (burst,) = parsed["Q"]["parts"]
         assert rider.count == zeri._E_LIGHTNING_ROUNDS_ROUNDS == burst.count
-        assert (rider.time_offset, rider.hit_interval) == (
-            burst.time_offset,
-            burst.hit_interval,
-        )
+        assert (rider.time_offset, rider.hit_interval) == (burst.time_offset, burst.hit_interval)
         assert rider.cc_kind == "none"
 
     def test_the_reviewed_kit_clears_the_control_armed_scan(self):

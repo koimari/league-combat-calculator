@@ -35,17 +35,9 @@ except ImportError:  # imported as scripts.item_umbrella_audit in tests
     from scripts.gate_receipt import build_receipt, emit_receipt
 
 from src.calculator.data_fetcher import fetch_item_data
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    target_item_model_coverage,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, target_item_model_coverage
 from src.calculator.item_source import is_ordinary_sr_item, source_audit
-from src.calculator.optimizer_candidates import (
-    get_eligible_boots,
-    get_eligible_legendaries,
-    get_selectable_items,
-)
+from src.calculator.optimizer_candidates import get_eligible_boots, get_eligible_legendaries, get_selectable_items
 
 RECEIPT_PATH = ROOT / "docs" / "item-umbrella-audit.json"
 
@@ -67,15 +59,11 @@ def _keyed_by_item(receipt: Mapping[str, Any]) -> dict[str, Any]:
     """
 
     keyed = dict(receipt)
-    keyed["entries"] = {
-        str(entry.get("name", "")): entry for entry in receipt.get("entries", [])
-    }
+    keyed["entries"] = {str(entry.get("name", "")): entry for entry in receipt.get("entries", [])}
     return keyed
 
 
-def receipt_diff(
-    committed: Mapping[str, Any], fresh: Mapping[str, Any]
-) -> tuple[tuple[str, object, object], ...]:
+def receipt_diff(committed: Mapping[str, Any], fresh: Mapping[str, Any]) -> tuple[tuple[str, object, object], ...]:
     """Every ``(path, committed, fresh)`` where two audit receipts disagree.
 
     The committed receipt is a coverage answer for 209 items, refreshed by
@@ -102,18 +90,11 @@ def run_audit() -> dict[str, Any]:
     """Return the deterministic item-umbrella audit receipt."""
 
     cached = fetch_item_data()
-    ordinary = sorted(
-        (item for item in cached.values() if is_ordinary_sr_item(item)),
-        key=lambda item: str(item.get("name", "")),
-    )
+    ordinary = sorted((item for item in cached.values() if is_ordinary_sr_item(item)), key=lambda item: str(item.get("name", "")))
     by_name = {str(item["name"]): item for item in ordinary}
 
     manual_names = _names(get_selectable_items()) | _names(get_eligible_boots(None))
-    optimizer_names = (
-        _names(get_eligible_legendaries())
-        | _names(get_eligible_boots(2))
-        | _names(get_eligible_boots(3))
-    )
+    optimizer_names = _names(get_eligible_legendaries()) | _names(get_eligible_boots(2)) | _names(get_eligible_boots(3))
     runtime_names = manual_names | optimizer_names
 
     entries: list[dict[str, Any]] = []
@@ -122,28 +103,16 @@ def run_audit() -> dict[str, Any]:
     path_mismatches: list[dict[str, Any]] = []
     for name in sorted(by_name):
         item = by_name[name]
-        attacker = item_model_coverage(
-            str(item.get("name", "")), ATTACKER_LANES
-        ).as_payload()
+        attacker = item_model_coverage(str(item.get("name", "")), ATTACKER_LANES).as_payload()
         target = target_item_model_coverage(item)
-        if (
-            attacker["status"] == "review_pending"
-            or target["status"] == "review_pending"
-        ):
+        if attacker["status"] == "review_pending" or target["status"] == "review_pending":
             review_pending.append(name)
         for path, coverage in (("attacker", attacker), ("target", target)):
-            if (
-                coverage["status"] in {"withheld", "review_pending"}
-                and not str(coverage.get("reason", "")).strip()
-            ):
+            if coverage["status"] in {"withheld", "review_pending"} and not str(coverage.get("reason", "")).strip():
                 unexplained_blocks.append({"item": name, "path": path})
         manual = name in manual_names
         optimizer = name in optimizer_names
-        if (
-            manual
-            and optimizer
-            and attacker["calculation_eligible"] != attacker["optimizer_eligible"]
-        ):
+        if manual and optimizer and attacker["calculation_eligible"] != attacker["optimizer_eligible"]:
             path_mismatches.append(
                 {
                     "item": name,
@@ -152,26 +121,13 @@ def run_audit() -> dict[str, Any]:
                     "reason": attacker["reason"],
                 }
             )
-        entries.append(
-            {
-                "name": name,
-                "manual": manual,
-                "optimizer": optimizer,
-                "attacker": attacker,
-                "target": target,
-            }
-        )
+        entries.append({"name": name, "manual": manual, "optimizer": optimizer, "attacker": attacker, "target": target})
 
     source = source_audit(cached.values())
     unresolved_source = [
-        {"item": entry["item"], "effect": entry["effect"]}
-        for entry in source.get("conflicts", [])
-        if not entry.get("acknowledged")
+        {"item": entry["item"], "effect": entry["effect"]} for entry in source.get("conflicts", []) if not entry.get("acknowledged")
     ]
-    unresolved_source.extend(
-        {"item": entry["item"], "effect": entry["effect"]}
-        for entry in source.get("open_conflicts", [])
-    )
+    unresolved_source.extend({"item": entry["item"], "effect": entry["effect"]} for entry in source.get("open_conflicts", []))
 
     counts = {
         "ordinary_source_items": len(ordinary),
@@ -182,21 +138,10 @@ def run_audit() -> dict[str, Any]:
         "unexplained_blocks": len(unexplained_blocks),
         "path_mismatches": len(path_mismatches),
         "unresolved_source_conflicts": len(unresolved_source),
-        "attacker_blocked": sum(
-            entry["attacker"]["status"] == "withheld" for entry in entries
-        ),
-        "target_blocked": sum(
-            entry["target"]["status"] == "withheld" for entry in entries
-        ),
+        "attacker_blocked": sum(entry["attacker"]["status"] == "withheld" for entry in entries),
+        "target_blocked": sum(entry["target"]["status"] == "withheld" for entry in entries),
     }
-    passed = not any(
-        (
-            review_pending,
-            unexplained_blocks,
-            path_mismatches,
-            unresolved_source,
-        )
-    )
+    passed = not any((review_pending, unexplained_blocks, path_mismatches, unresolved_source))
 
     # Envelope: one unit per failing *distinct* item, deduped
     # across the four checks so the sums cannot double-count.  Source
@@ -215,10 +160,7 @@ def run_audit() -> dict[str, Any]:
     ordinary_names = {entry["name"] for entry in entries}
     failed = len(failing)
     total = len(entries) + len(set(failing) - ordinary_names)
-    failures = [
-        {"item": name, "reason": "; ".join(sorted(reasons))}
-        for name, reasons in sorted(failing.items())
-    ]
+    failures = [{"item": name, "reason": "; ".join(sorted(reasons))} for name, reasons in sorted(failing.items())]
     report = build_receipt(
         matrix="item_umbrella_runtime_coverage",
         passed=passed,
@@ -265,11 +207,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--json", action="store_true", help="emit the full receipt")
     parser.add_argument("--output", type=Path, help="write the full receipt to a file")
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="compare the committed receipt against a fresh run",
-    )
+    parser.add_argument("--check", action="store_true", help="compare the committed receipt against a fresh run")
     args = parser.parse_args()
     if args.check:
         return check_committed_receipt()

@@ -16,13 +16,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Yorick")
-        assert yorick.MODULE_CC == {
-            "Q": "none",
-            "E": "slow",
-            "R": "none",
-            "P": "none",
-            "W": "per_part",
-        }
+        assert yorick.MODULE_CC == {"Q": "none", "E": "slow", "R": "none", "P": "none", "W": "per_part"}
         assert "slowed by 30% for 1.5 seconds" in cc_review.slot_text(data, "E")
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "R")) == []

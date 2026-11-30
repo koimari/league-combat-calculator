@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Master Yi")
-        assert master_yi.MODULE_CC == {
-            "Q": "none",
-            "P": "none",
-            "W": "none",
-            "E": "none",
-            "R": "none",
-        }
+        assert master_yi.MODULE_CC == {"Q": "none", "P": "none", "W": "none", "E": "none", "R": "none"}
         # Alpha Strike's only "unable to act" clause is about Master Yi.
         q_text = cc_review.slot_text(data, "Q")
         assert "master yi vanishes and becomes unable to act" in q_text
@@ -41,12 +35,8 @@ class TestReviewedCrowdControl:
     def test_alpha_strike_lands_when_master_yi_reappears(self):
         data = cc_review.kit("Master Yi")
         entry = data["abilities"]["Q"][0]
-        assert "1.087 seconds total after the start of the cast" in (
-            entry["effects"][1]["description"]
-        )
-        assert "Alpha Strike's primary damage applies after Master Yi reappears" in (
-            entry["notes"]
-        )
+        assert "1.087 seconds total after the start of the cast" in (entry["effects"][1]["description"])
+        assert "Alpha Strike's primary damage applies after Master Yi reappears" in (entry["notes"])
         (part,) = parse_champion_abilities(data, 18, 100.0, _RANKS)["Q"]["parts"]
         assert part.time_offset == 1.087
         assert part.cc_kind == "none"
@@ -56,9 +46,7 @@ class TestReviewedCrowdControl:
         no part; its reviewed "none" is the rider's."""
         data = cc_review.kit("Master Yi")
         assert master_yi.MODULE_CC["E"] == "none"
-        assert "empowers his basic attacks within the next 5 seconds" in (
-            cc_review.slot_text(data, "E")
-        )
+        assert "empowers his basic attacks within the next 5 seconds" in (cc_review.slot_text(data, "E"))
         entry = parse_champion_abilities(data, 18, 100.0, _RANKS)["E"]
         assert entry["parts"] == ()
         assert entry["total_raw"] == 0.0
@@ -83,11 +71,7 @@ class TestDoubleStrikeCrits:
         notes = cc_review.kit("Master Yi")["abilities"]["P"][0]["notes"].lower()
         assert "the second strike separately rolls a" in notes
         on_hit = row_review.entry("Master Yi", "passive")["on_hit"]
-        assert (
-            on_hit["crit_effectiveness"]
-            == master_yi._SECOND_STRIKE_CRIT_EFFECTIVENESS
-            == 1.0
-        )
+        assert on_hit["crit_effectiveness"] == master_yi._SECOND_STRIKE_CRIT_EFFECTIVENESS == 1.0
 
     def test_the_second_strike_crits_in_a_real_fight(self):
         """Cloak of Agility: 15% crit chance, no other stat moved.
@@ -96,16 +80,10 @@ class TestDoubleStrikeCrits:
         1 - 0.15 + 0.15 x 2.0 == 1.15 on the rider's own row.
         """
         plain = rider_probe.fight("Master Yi", deterministic=True)
-        crit = rider_probe.fight(
-            "Master Yi", items=["Cloak of Agility"], deterministic=True
-        )
+        crit = rider_probe.fight("Master Yi", items=["Cloak of Agility"], deterministic=True)
         assert crit["champion_stats"]["critical_strike_chance"] == pytest.approx(15.0)
-        assert crit["champion_stats"]["attack_damage"] == pytest.approx(
-            plain["champion_stats"]["attack_damage"]
-        )
-        assert crit["breakdown"][rider_probe.RIDER_ROW][
-            "total_damage"
-        ] == pytest.approx(
+        assert crit["champion_stats"]["attack_damage"] == pytest.approx(plain["champion_stats"]["attack_damage"])
+        assert crit["breakdown"][rider_probe.RIDER_ROW]["total_damage"] == pytest.approx(
             1.15 * plain["breakdown"][rider_probe.RIDER_ROW]["total_damage"], abs=0.1
         )
 
@@ -113,9 +91,7 @@ class TestDoubleStrikeCrits:
 # One rotation at level 18 into the bare 2000-HP dummy, and the same fight
 # into an Ahri enemy, which is what produces the coupled participant ledger.
 _closure_fight = partial(closure.fight, role="mid", duration=5.0)
-_closure_enemy_fight = partial(
-    closure.fight, role="top", enemy=closure.AHRI, target_health=None
-)
+_closure_enemy_fight = partial(closure.fight, role="top", enemy=closure.AHRI, target_health=None)
 _closure_parse = closure.abilities
 
 
@@ -130,25 +106,11 @@ class TestMasterYi:
     def test_meditate_heal_rule_emits_eight_ticks(self) -> None:
         stats = closure.stats("MasterYi")
         heals = derive_self_healing(
-            get_champion("MasterYi"),
-            stats,
-            {"W": {"rank": 5}},
-            [],
-            cast_timeline=[{"time": 0.0, "slot": "W"}],
-            fight_duration_seconds=4.0,
+            get_champion("MasterYi"), stats, {"W": {"rank": 5}}, [], cast_timeline=[{"time": 0.0, "slot": "W"}], fight_duration_seconds=4.0
         )
         meditate = [h for h in heals if h.get("source") == "Meditate"]
         assert len(meditate) == 8
-        assert [round(float(h["time"]), 2) for h in meditate] == [
-            0.5,
-            1.0,
-            1.5,
-            2.0,
-            2.5,
-            3.0,
-            3.5,
-            4.0,
-        ]
+        assert [round(float(h["time"]), 2) for h in meditate] == [0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0]
         # At full health the tick pays the Minimum Heal Per Tick row
         # (55 + 12.5% AP at rank 5).
         formula = meditate[0]["amount_formula"]
@@ -156,17 +118,9 @@ class TestMasterYi:
 
     def test_meditate_heals_in_fight(self) -> None:
         data = _closure_enemy_fight(
-            "MasterYi",
-            mode="time_based",
-            duration=4.0,
-            include_autos=False,
-            enemy_ranks={"Q": 5, "W": 5, "E": 0, "R": 3},
+            "MasterYi", mode="time_based", duration=4.0, include_autos=False, enemy_ranks={"Q": 5, "W": 5, "E": 0, "R": 3}
         )
-        heals = [
-            h
-            for h in data["combat"]["healing_events"]
-            if h.get("attacker") == "main" and h.get("source") == "Meditate"
-        ]
+        heals = [h for h in data["combat"]["healing_events"] if h.get("attacker") == "main" and h.get("source") == "Meditate"]
         assert len(heals) == 8
         assert all(float(h["raw_amount"]) >= 55.0 - 0.2 for h in heals)
 
@@ -178,9 +132,4 @@ class TestMasterYi:
 def test_the_closed_slots_are_declared_modeled() -> None:
     """Every slot this module closed says so in its MODULE_COVERAGE."""
     coverage = closure.module_coverage("master_yi")
-    assert {slot: coverage[slot] for slot in ("P", "W", "Q", "E")} == {
-        "P": "modeled",
-        "W": "modeled",
-        "Q": "modeled",
-        "E": "modeled",
-    }
+    assert {slot: coverage[slot] for slot in ("P", "W", "Q", "E")} == {"P": "modeled", "W": "modeled", "Q": "modeled", "E": "modeled"}

@@ -46,9 +46,7 @@ class TestTheGuardGoesRedOnDemand:
 
         report = process_state.restore_and_report(before)
 
-        assert report == [
-            "src.app.app.config['PROPAGATE_EXCEPTIONS']: None -> <absent>"
-        ]
+        assert report == ["src.app.app.config['PROPAGATE_EXCEPTIONS']: None -> <absent>"]
         assert app_module.app.config["PROPAGATE_EXCEPTIONS"] is None
 
     def test_an_equal_value_counts_as_given_back(self):
@@ -86,9 +84,7 @@ class TestTheBorrowRestoresAbsentAndNoneApart:
 
         assert app_module.app.config["RATE_LIMIT_ENABLED"] is True
 
-    def test_deleting_the_key_turns_the_next_route_error_into_a_key_error(
-        self, monkeypatch
-    ):
+    def test_deleting_the_key_turns_the_next_route_error_into_a_key_error(self, monkeypatch):
         """Why the distinction has teeth: Flask reads the key by subscript.
 
         ``handle_exception`` does ``self.config["PROPAGATE_EXCEPTIONS"]``, so

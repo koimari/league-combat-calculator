@@ -17,12 +17,7 @@ status check every request shares.
 """
 
 from src import app as app_module
-from src.calculator.champions import (
-    _CHAMPION_MODULES,
-    get_champion_module_contract,
-    module_basename,
-    parse_champion_abilities,
-)
+from src.calculator.champions import _CHAMPION_MODULES, get_champion_module_contract, module_basename, parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_named
 from src.calculator.data_fetcher import get_champion
 from src.calculator.stats import calculate_total_stats
@@ -46,26 +41,13 @@ AHRI = {
     "ability_ranks": {"Q": 5, "W": 5, "E": 0, "R": 3},
 }
 
-TARGET_2000 = {
-    "target_max_health": 2000.0,
-    "target_current_health": 2000.0,
-    "target_missing_health": 0.0,
-}
+TARGET_2000 = {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0}
 
-TARGET_3000 = {
-    "target_max_health": 3000.0,
-    "target_current_health": 3000.0,
-    "target_missing_health": 0.0,
-}
+TARGET_3000 = {"target_max_health": 3000.0, "target_current_health": 3000.0, "target_missing_health": 0.0}
 
 #: A fixed stat block, so a row that scales resolves against known inputs
 #: rather than against whatever the champion's own level-18 sheet holds.
-REFERENCE_STATS = {
-    "ability_power": 0.0,
-    "health": 2000.0,
-    "attack_damage": 100.0,
-    "bonus_attack_damage": 0.0,
-}
+REFERENCE_STATS = {"ability_power": 0.0, "health": 2000.0, "attack_damage": 100.0, "bonus_attack_damage": 0.0}
 
 
 def fight(
@@ -106,9 +88,7 @@ def fight(
         payload["target_armor"] = 0
         payload["target_mr"] = 0
     if enemy is not None:
-        payload["enemies"] = [
-            enemy if enemy_ranks is None else {**enemy, "ability_ranks": enemy_ranks}
-        ]
+        payload["enemies"] = [enemy if enemy_ranks is None else {**enemy, "ability_ranks": enemy_ranks}]
     if cast_order is not None:
         payload["cast_order"] = cast_order
     response = app_module.app.test_client().post("/api/calculate", json=payload)
@@ -165,11 +145,7 @@ def reference_abilities(champion: str, *, stats: dict | None = None, **kwargs) -
 
 def module_coverage(basename: str) -> dict:
     """The declared coverage map of one champion module, by its file name."""
-    display = next(
-        name
-        for name, module in _CHAMPION_MODULES.items()
-        if module_basename(module) == basename
-    )
+    display = next(name for name, module in _CHAMPION_MODULES.items() if module_basename(module) == basename)
     return get_champion_module_contract(display).coverage
 
 
@@ -178,9 +154,7 @@ def ability_row(champion: str, slot: str) -> dict:
     return get_champion(champion)["abilities"][slot][0]
 
 
-def expected(
-    champion: str, slot: str, attr: str, rank: int, stats: dict, target: dict
-) -> float:
+def expected(champion: str, slot: str, attr: str, rank: int, stats: dict, target: dict) -> float:
     """One cached leveling row resolved against the fight's own stats."""
     return extract_named(ability_row(champion, slot), attr, rank, stats, target)
 
@@ -200,11 +174,7 @@ def fight_stats(response: dict) -> dict:
 def target_stats(response: dict) -> dict:
     """The target block matching the fight's own effective max health."""
     max_health = float(response["target_effective_max_health"])
-    return {
-        "target_max_health": max_health,
-        "target_current_health": max_health,
-        "target_missing_health": 0.0,
-    }
+    return {"target_max_health": max_health, "target_current_health": max_health, "target_missing_health": 0.0}
 
 
 def main_breakdown(combat: dict) -> dict:
@@ -214,36 +184,22 @@ def main_breakdown(combat: dict) -> dict:
 
 def main_survival(combat: dict) -> dict:
     """The main participant's survival block."""
-    return next(
-        row for row in combat["participants"] if row["participant_id"] == "main"
-    )["survival"]
+    return next(row for row in combat["participants"] if row["participant_id"] == "main")["survival"]
 
 
 def enemy_stats(combat: dict) -> dict:
     """The enemy participant's own stat sheet, which mitigation is read from."""
-    return next(
-        row["stats"]
-        for row in combat["participants"]
-        if row["participant_id"].startswith("enemy")
-    )
+    return next(row["stats"] for row in combat["participants"] if row["participant_id"].startswith("enemy"))
 
 
 def main_damage_events(combat: dict, source: str) -> list[dict]:
     """Every damage event the main participant authored from one source."""
-    return [
-        event
-        for event in combat.get("events", [])
-        if event.get("attacker") == "main" and event.get("source") == source
-    ]
+    return [event for event in combat.get("events", []) if event.get("attacker") == "main" and event.get("source") == source]
 
 
 def main_heals(combat: dict, source: str) -> list[dict]:
     """Every heal the main participant received from one source."""
-    return [
-        heal
-        for heal in combat.get("healing_events", [])
-        if heal.get("attacker") == "main" and heal.get("source") == source
-    ]
+    return [heal for heal in combat.get("healing_events", []) if heal.get("attacker") == "main" and heal.get("source") == source]
 
 
 def shield_rows(combat: dict, *, source_startswith: str) -> list[dict]:
@@ -251,8 +207,7 @@ def shield_rows(combat: dict, *, source_startswith: str) -> list[dict]:
     return [
         event
         for event in combat.get("support_events", [])
-        if event.get("kind") == "shield"
-        and str(event.get("source", "")).startswith(source_startswith)
+        if event.get("kind") == "shield" and str(event.get("source", "")).startswith(source_startswith)
     ]
 
 
@@ -261,8 +216,7 @@ def main_support(response: dict, source_substring: str) -> list[dict]:
     return [
         event
         for event in response["combat"].get("support_events", [])
-        if event.get("attacker") == "main"
-        and source_substring.lower() in str(event.get("source", "")).lower()
+        if event.get("attacker") == "main" and source_substring.lower() in str(event.get("source", "")).lower()
     ]
 
 
@@ -274,15 +228,8 @@ def response_heals(response: dict, source: str) -> list[dict]:
     """
     events = response["combat"].get("healing_events")
     if not events:
-        events = [
-            dict(heal, attacker="main")
-            for heal in (response.get("self_healing_events") or [])
-        ]
-    return [
-        heal
-        for heal in events
-        if heal.get("source") == source and heal.get("attacker", "main") == "main"
-    ]
+        events = [dict(heal, attacker="main") for heal in (response.get("self_healing_events") or [])]
+    return [heal for heal in events if heal.get("source") == source and heal.get("attacker", "main") == "main"]
 
 
 def response_shields(response: dict, source_startswith: str) -> list[dict]:
@@ -292,9 +239,5 @@ def response_shields(response: dict, source_startswith: str) -> list[dict]:
 
 def mitigated(raw: float, damage_type: str, enemy_stats: dict) -> float:
     """One raw number through the enemy's own resistance."""
-    resist = (
-        enemy_stats["armor"]
-        if damage_type == "physical"
-        else enemy_stats["magic_resistance"]
-    )
+    resist = enemy_stats["armor"] if damage_type == "physical" else enemy_stats["magic_resistance"]
     return raw * 100.0 / (100.0 + resist)

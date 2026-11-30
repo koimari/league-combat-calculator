@@ -16,11 +16,7 @@ from operator import itemgetter
 import pytest
 
 from src.app import app
-from src.calculator.delivery_eligibility import (
-    DefenseEligibility,
-    DeliveryAcceptance,
-    SourceSelection,
-)
+from src.calculator.delivery_eligibility import DefenseEligibility, DeliveryAcceptance, SourceSelection
 from tests.survival_probe import survival_of
 
 _BY_TIME = itemgetter("time")
@@ -33,11 +29,7 @@ def _calculate(payload: dict) -> dict:
 
 
 def _events(combat: dict, *, target: str, source: str) -> list[dict]:
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target and event.get("source") == source
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and event.get("source") == source]
 
 
 def _ezreal_timed(duration: float = 8.0) -> dict:
@@ -68,27 +60,16 @@ class TestNewReceiptFields:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                        "champion_options": {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": ["Q"],
-                        },
+                        "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]},
                     }
                 ],
             }
         )
-        q_events = sorted(
-            _events(combat, target="enemy:Braum", source="Q"),
-            key=_BY_TIME,
-        )
+        q_events = sorted(_events(combat, target="enemy:Braum", source="Q"), key=_BY_TIME)
         first, later = q_events[0], q_events[1]
         assert first["damage"] == pytest.approx(0.0)
         assert first["projectile_defense"]["mode"] == "full_block"
-        assert first["projectile_defense"]["delivery"] == {
-            "classes": ["projectile"],
-            "unknown": False,
-            "unknown_markers": [],
-        }
+        assert first["projectile_defense"]["delivery"] == {"classes": ["projectile"], "unknown": False, "unknown_markers": []}
         assert first["projectile_defense"]["eligible"] is True
         assert first["projectile_defense"]["remaining_uses"] == 0
         assert later["projectile_defense"]["mode"] == "reduced"
@@ -119,11 +100,7 @@ class TestNewReceiptFields:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 5, "E": 0, "R": 0},
-                        "champion_options": {
-                            "w_active": True,
-                            "w_active_seconds": 4.0,
-                            "w_blocked_skillshots": ["Q"],
-                        },
+                        "champion_options": {"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]},
                     }
                 ],
             }
@@ -152,11 +129,7 @@ class TestNewReceiptFields:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                        "champion_options": {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": ["Never-Matched"],
-                        },
+                        "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Never-Matched"]},
                     }
                 ],
             }
@@ -194,14 +167,8 @@ class TestEventIdSelection:
                 ],
             }
         )
-        q_events = sorted(
-            _events(combat, target="enemy:Braum", source="Q"),
-            key=_BY_TIME,
-        )
-        assert [event["event_id"] for event in q_events] == [
-            "main:enemy:Braum:1",
-            "main:enemy:Braum:4",
-        ]
+        q_events = sorted(_events(combat, target="enemy:Braum", source="Q"), key=_BY_TIME)
+        assert [event["event_id"] for event in q_events] == ["main:enemy:Braum:1", "main:enemy:Braum:4"]
         first, selected = q_events
         # The first Q is NOT selected (its id is not in the list).
         assert first["damage"] > 0.0
@@ -211,9 +178,7 @@ class TestEventIdSelection:
         assert selected["projectile_defense"]["mode"] == "full_block"
         assert selected["projectile_defense"]["remaining_uses"] == 0
         blocked = survival_of(combat, "enemy:Braum")["projectile_defense_blocked"]
-        assert blocked == [
-            {"time": selected["time"], "source": "Q", "mode": "full_block"}
-        ]
+        assert blocked == [{"time": selected["time"], "source": "Q", "mode": "full_block"}]
 
     def test_yasuo_destroys_selected_event_ids_only(self):
         combat = _calculate(
@@ -235,10 +200,7 @@ class TestEventIdSelection:
                 ],
             }
         )
-        q_events = sorted(
-            _events(combat, target="enemy:Yasuo", source="Q"),
-            key=_BY_TIME,
-        )
+        q_events = sorted(_events(combat, target="enemy:Yasuo", source="Q"), key=_BY_TIME)
         first, selected = q_events
         assert first["damage"] > 0.0
         assert "projectile_defense" not in first
@@ -266,22 +228,13 @@ class TestEventIdSelection:
                 ],
             }
         )
-        events = [
-            event
-            for event in combat["events"]
-            if event.get("target") == "enemy:Braum"
-            and event.get("source") in ("W", "Q")
-        ]
+        events = [event for event in combat["events"] if event.get("target") == "enemy:Braum" and event.get("source") in ("W", "Q")]
         selected = [event for event in events if event.get("projectile_defense")]
         sources = sorted(event["source"] for event in selected)
         # W matches the slot; the second Q matches the event id.  The
         # first Q (id 1) is not selected and passes with full damage.
         assert sources == ["Q", "W"]
-        q_first = next(
-            event
-            for event in events
-            if event["source"] == "Q" and event["time"] == 0.25
-        )
+        q_first = next(event for event in events if event["source"] == "Q" and event["time"] == 0.25)
         assert "projectile_defense" not in q_first
         assert q_first["damage"] > 0.0
 
@@ -299,31 +252,21 @@ class TestEventIdSelection:
                             "e_active": True,
                             "e_active_seconds": 4.0,
                             "e_blocked_skillshots": [],
-                            "e_blocked_event_ids": [
-                                "main:enemy:Braum:4",
-                                "main:enemy:Braum:999",
-                            ],
+                            "e_blocked_event_ids": ["main:enemy:Braum:4", "main:enemy:Braum:999"],
                         },
                     }
                 ],
             }
         )
         row = survival_of(combat, "enemy:Braum")["projectile_defense"]
-        assert row["blocked_event_ids"] == [
-            "main:enemy:Braum:4",
-            "main:enemy:Braum:999",
-        ]
+        assert row["blocked_event_ids"] == ["main:enemy:Braum:4", "main:enemy:Braum:999"]
         assert row["blocked_event_ids_unmatched"] == ["main:enemy:Braum:999"]
 
     def test_event_id_options_are_declared_in_champion_metadata(self):
         from src.calculator.champions import get_champion_options_meta
 
-        braum_keys = {
-            option["key"] for option in get_champion_options_meta("Braum")["options"]
-        }
-        yasuo_keys = {
-            option["key"] for option in get_champion_options_meta("Yasuo")["options"]
-        }
+        braum_keys = {option["key"] for option in get_champion_options_meta("Braum")["options"]}
+        yasuo_keys = {option["key"] for option in get_champion_options_meta("Yasuo")["options"]}
         assert "e_blocked_event_ids" in braum_keys
         assert "w_blocked_event_ids" in yasuo_keys
 
@@ -354,10 +297,7 @@ class TestWindowBoundaries:
                 ],
             }
         )
-        q_events = sorted(
-            _events(combat, target="enemy:Braum", source="Q"),
-            key=_BY_TIME,
-        )
+        q_events = sorted(_events(combat, target="enemy:Braum", source="Q"), key=_BY_TIME)
         assert q_events[0]["projectile_defense"]["mode"] == "full_block"
 
     def test_end_exclusive(self):
@@ -370,19 +310,12 @@ class TestWindowBoundaries:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                        "champion_options": {
-                            "e_active": True,
-                            "e_active_seconds": 0.25,
-                            "e_blocked_skillshots": [],
-                        },
+                        "champion_options": {"e_active": True, "e_active_seconds": 0.25, "e_blocked_skillshots": []},
                     }
                 ],
             }
         )
-        q_events = sorted(
-            _events(combat, target="enemy:Braum", source="Q"),
-            key=_BY_TIME,
-        )
+        q_events = sorted(_events(combat, target="enemy:Braum", source="Q"), key=_BY_TIME)
         # Q at 0.25 is exactly at the end (exclusive) -> passes.
         assert q_events[0]["damage"] > 0.0
         assert "projectile_defense" not in q_events[0]
@@ -405,25 +338,13 @@ class TestAreaSkillshotFix:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                        "champion_options": {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": [],
-                        },
+                        "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []},
                     }
                 ],
             }
         )
-        r_events = [
-            event
-            for event in combat["events"]
-            if event.get("target") == "enemy:Braum" and event.get("source") == "R"
-        ]
-        reduced = next(
-            event
-            for event in r_events
-            if event.get("projectile_defense", {}).get("mode") == "reduced"
-        )
+        r_events = [event for event in combat["events"] if event.get("target") == "enemy:Braum" and event.get("source") == "R"]
+        reduced = next(event for event in r_events if event.get("projectile_defense", {}).get("mode") == "reduced")
         assert reduced["skillshot"] is True
         assert reduced["area_damage"] is True
         # 449.1 x (1 - 0.55) = 202.1 — the projectile reduction, not 0.0.
@@ -446,23 +367,13 @@ class TestAreaSkillshotFix:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                        "champion_options": {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": ["E", "Q"],
-                        },
+                        "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["E", "Q"]},
                     }
                 ],
             }
         )
-        q_events = [
-            event
-            for event in combat["events"]
-            if event.get("target") == "enemy:Braum" and event.get("source") == "Q"
-        ]
-        magic_part = next(
-            event for event in q_events if event["damage_type"] == "magic"
-        )
+        q_events = [event for event in combat["events"] if event.get("target") == "enemy:Braum" and event.get("source") == "Q"]
+        magic_part = next(event for event in q_events if event["damage_type"] == "magic")
         true_part = next(event for event in q_events if event["damage_type"] == "true")
         assert magic_part["projectile_defense"]["mode"] == "reduced"
         assert magic_part["projectile_defense"]["reduction"] == pytest.approx(0.55)
@@ -491,11 +402,7 @@ class TestOrderingAndUses:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                        "champion_options": {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": [],
-                        },
+                        "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []},
                     }
                 ],
             }
@@ -518,11 +425,7 @@ class TestOrderingAndUses:
                         "level": 18,
                         "items": [],
                         "ability_ranks": {"Q": 0, "W": 5, "E": 0, "R": 0},
-                        "champion_options": {
-                            "w_active": True,
-                            "w_active_seconds": 4.0,
-                            "w_blocked_skillshots": [],
-                        },
+                        "champion_options": {"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": []},
                     }
                 ],
             }
@@ -557,13 +460,7 @@ class TestKernelStateWiring:
             # A build stat block is what ``stats.calculate_total_stats``
             # writes, so every name it stamps is present: the kernel reads
             # ``health`` for the shield pools and refuses a block without it.
-            stats = {
-                "health": 2000.0,
-                "armor": 50.0,
-                "magic_resistance": 40.0,
-                "bonus_armor": 0.0,
-                "bonus_magic_resistance": 0.0,
-            }
+            stats = {"health": 2000.0, "armor": 50.0, "magic_resistance": 40.0, "bonus_armor": 0.0, "bonus_magic_resistance": 0.0}
             items = []
             defenses = neutral_defenses
 
@@ -574,11 +471,7 @@ class TestKernelStateWiring:
                     (),
                     {
                         "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                        "champion_options": {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": ["Q"],
-                        },
+                        "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]},
                     },
                 )()
 

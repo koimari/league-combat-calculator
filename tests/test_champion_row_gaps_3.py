@@ -38,9 +38,7 @@ def _leveling(champion: str, slot: str, attribute: str, occurrence: int = 0) -> 
     ability = _CHAMPION_DATA[_CACHE_KEY_BY_DISPLAY[champion]]["abilities"][slot][0]
     leveling = find_named_leveling(ability, attribute, occurrence=occurrence)
     if leveling is None:
-        raise AssertionError(
-            f"no {attribute!r} leveling row (occurrence {occurrence}) for {champion} {slot}"
-        )
+        raise AssertionError(f"no {attribute!r} leveling row (occurrence {occurrence}) for {champion} {slot}")
     return leveling
 
 
@@ -63,26 +61,18 @@ def _leveling_at(
     use are handled; an unexpected unit fails loudly.
     """
     total = 0.0
-    for modifier in _leveling(champion, slot, attribute, occurrence).get(
-        "modifiers", []
-    ):
+    for modifier in _leveling(champion, slot, attribute, occurrence).get("modifiers", []):
         values = modifier.get("values", [])
         units = modifier.get("units", [])
         if not values:
             continue
-        idx = (
-            min(LEVEL - 1, len(values) - 1)
-            if level_index
-            else min(rank - 1, len(values) - 1)
-        )
+        idx = min(LEVEL - 1, len(values) - 1) if level_index else min(rank - 1, len(values) - 1)
         value = float(values[idx])
         unit = re.sub(r"\s+", " ", str(units[idx]).strip()) if idx < len(units) else ""
         unit = unit_override.get(unit, unit) if unit_override else unit
         if unit in ("", "%"):
             total += value
-        elif unit.startswith(
-            "% :"
-        ):  # Shyvana W Heal: "% : 8.47% (based on level" prose
+        elif unit.startswith("% :"):  # Shyvana W Heal: "% : 8.47% (based on level" prose
             total += 0.0
         elif unit == "% AP":
             total += value / 100.0 * float(stats.get("ability_power", 0.0))
@@ -94,25 +84,14 @@ def _leveling_at(
             total += value / 100.0 * target_max_health
         elif unit == "% of her maximum health":
             total += value / 100.0 * float(stats.get("health", 0.0))
-        elif (
-            unit == "% of target's missing health"
-            or "of target's missing health" in unit
-        ):
+        elif unit == "% of target's missing health" or "of target's missing health" in unit:
             total += 0.0  # full-health parse context (missing 0)
         elif "of expended Grit" in unit:
             total += value / 100.0 * 0.0  # grit term priced by the option
         elif "per 100 AD" in unit:
-            total += (
-                value
-                / 100.0
-                * float(stats.get("attack_damage", 0.0))
-                / 100.0
-                * target_max_health
-            )
+            total += value / 100.0 * float(stats.get("attack_damage", 0.0)) / 100.0 * target_max_health
         else:
-            raise AssertionError(
-                f"unhandled unit {unit!r} for {champion} {slot} {attribute}"
-            )
+            raise AssertionError(f"unhandled unit {unit!r} for {champion} {slot} {attribute}")
     return total
 
 
@@ -131,12 +110,7 @@ def _parse(champion: str, options: dict | None = None, target: dict | None = Non
         stats["ability_power"],
         ability_ranks=_FULL_RANKS,
         champion_stats=stats,
-        target_stats=target
-        or {
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats=target or {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         champion_options=options or None,
     )
 
@@ -198,16 +172,10 @@ def test_shyvana_dragon_recast_heals_from_missing_health():
     8.47% (based on level) of missing health, when the explosion hits a
     champion — a live amount_formula keyed on the W damage event."""
     combat = _fight("Shyvana", options={"dragon_form": True}, enemy="Aatrox")["combat"]
-    heals = [
-        event
-        for event in combat["healing_events"]
-        if event.get("attacker") == "main" and event.get("source") == "Inferno Aegis"
-    ]
+    heals = [event for event in combat["healing_events"] if event.get("attacker") == "main" and event.get("source") == "Inferno Aegis"]
     assert len(heals) == 1
     flat = _leveling_at("Shyvana", "W", "Heal", 1, {}, 0.0, level_index=True)
-    missing_pct = _leveling_at(
-        "Shyvana", "W", "Missing Health Damage", 1, {}, 0.0, level_index=True
-    )
+    missing_pct = _leveling_at("Shyvana", "W", "Missing Health Damage", 1, {}, 0.0, level_index=True)
     # The 20-value "based on level" arrays span levels 1-20: level 18
     # indexes values[17] == 100.0 flat and 8.0% missing health.
     assert flat == pytest.approx(100.0)
@@ -224,17 +192,11 @@ def test_shyvana_human_form_does_not_heal_and_scanner_defers():
     healing rule), so no scanner-derived 'Inferno Aegis · Heal' or
     '· Shield Strength' rows appear."""
     combat = _fight("Shyvana", enemy="Aatrox")["combat"]
-    main_heals = [
-        event
-        for event in combat["healing_events"]
-        if event.get("attacker") == "main" and event.get("source") == "Inferno Aegis"
-    ]
+    main_heals = [event for event in combat["healing_events"] if event.get("attacker") == "main" and event.get("source") == "Inferno Aegis"]
     assert main_heals == []
     supports = combat["support_events"]
     assert not any("· Heal" in str(event.get("source", "")) for event in supports)
-    assert not any(
-        "· Shield Strength" in str(event.get("source", "")) for event in supports
-    )
+    assert not any("· Shield Strength" in str(event.get("source", "")) for event in supports)
     shields = [e for e in supports if e.get("kind") == "shield"]
     assert len(shields) == 1
     assert shields[0]["amount"] == pytest.approx(182.0)
@@ -251,12 +213,8 @@ def test_sejuani_w_prices_both_flail_swings():
     (5-85 + 60% AP + 8% max HP) == the cached Total Physical Damage row
     (10-130 + 90% AP + 12% of Sejuani's maximum health)."""
     stats, abilities = _parse("Sejuani")
-    first = _leveling_at(
-        "Sejuani", "W", "Physical Damage", 5, stats, 2000.0, occurrence=0
-    )
-    second = _leveling_at(
-        "Sejuani", "W", "Physical Damage", 5, stats, 2000.0, occurrence=1
-    )
+    first = _leveling_at("Sejuani", "W", "Physical Damage", 5, stats, 2000.0, occurrence=0)
+    second = _leveling_at("Sejuani", "W", "Physical Damage", 5, stats, 2000.0, occurrence=1)
     total = _leveling_at("Sejuani", "W", "Total Physical Damage", 5, stats, 2000.0)
     assert first == pytest.approx(45.0 + 0.04 * stats["health"])
     assert second == pytest.approx(85.0 + 0.08 * stats["health"])
@@ -265,9 +223,7 @@ def test_sejuani_w_prices_both_flail_swings():
     assert abilities["W"]["total_raw"] == pytest.approx(438.16)
     # The fight prices both swings per cast (2 casts in the 6s window).
     data = _fight("Sejuani")
-    _api_total(
-        data["breakdown"]["W"], (first + second) * data["breakdown"]["W"]["casts"]
-    )
+    _api_total(data["breakdown"]["W"], (first + second) * data["breakdown"]["W"]["casts"])
 
 
 # ---------------------------------------------------------------------------
@@ -280,9 +236,7 @@ def test_sivir_q_prices_the_two_way_boomerang():
     bonus AD + 120% AP == 2 x the single-pass row): the blade deals the
     same damage on the way out and back."""
     stats, abilities = _parse("Sivir")
-    total = _leveling_at(
-        "Sivir", "Q", "Total Maximum Champion Damage", 5, stats, 2000.0
-    )
+    total = _leveling_at("Sivir", "Q", "Total Maximum Champion Damage", 5, stats, 2000.0)
     single = _leveling_at("Sivir", "Q", "Physical Damage", 5, stats, 2000.0)
     assert total == pytest.approx(2 * single)
     assert total == pytest.approx(320.0)  # rank 5, no items, 0 AP
@@ -318,13 +272,9 @@ def test_xerath_r_arcane_perfection_stacks_bonus():
     stats, abilities = _parse("Xerath", options={"r_arcane_perfection": 5})
     recasts = round(_leveling_at("Xerath", "R", "Number of Recasts", 3, stats, 2000.0))
     per_shot = _leveling_at("Xerath", "R", "Magic Damage", 3, stats, 2000.0)
-    per_stack = _leveling_at(
-        "Xerath", "R", "Increased Damage per Stack", 3, stats, 2000.0
-    )
+    per_stack = _leveling_at("Xerath", "R", "Increased Damage per Stack", 3, stats, 2000.0)
     maximum = round(_leveling_at("Xerath", "R", "Maximum Stacks", 3, stats, 2000.0))
-    expected = sum(
-        per_shot + min(index, 5, maximum) * per_stack for index in range(recasts)
-    )
+    expected = sum(per_shot + min(index, 5, maximum) * per_stack for index in range(recasts))
     assert expected == pytest.approx(2070.0)
     assert abilities["R"]["total_raw"] == pytest.approx(expected)
     data = _fight("Xerath", options={"r_arcane_perfection": 5})
@@ -346,12 +296,8 @@ def test_viego_q_prices_the_active_thrust():
     # The %current-health on-hit rides every auto (engine current-health
     # on-hit simulation with the 10-30 minimum floor).
     on_hit = abilities["Q"]["on_hit"]
-    assert on_hit["current_health_percent"] == pytest.approx(
-        _leveling("Viego", "Q", "Bonus Physical Damage")["modifiers"][0]["values"][4]
-    )
-    assert on_hit["min_damage"] == pytest.approx(
-        _leveling("Viego", "Q", "Minimum Bonus Damage")["modifiers"][0]["values"][4]
-    )
+    assert on_hit["current_health_percent"] == pytest.approx(_leveling("Viego", "Q", "Bonus Physical Damage")["modifiers"][0]["values"][4])
+    assert on_hit["min_damage"] == pytest.approx(_leveling("Viego", "Q", "Minimum Bonus Damage")["modifiers"][0]["values"][4])
     stats2, abilities2 = _parse("Viego", options={"q_second_strike": 2})
     bonus = 2 * (0.20 * stats2["attack_damage"] + 0.15 * stats2["ability_power"])
     assert abilities2["Q"]["total_raw"] == pytest.approx(active + bonus)
@@ -389,10 +335,7 @@ def test_sett_q_prices_both_empowered_attacks():
     flat = row["modifiers"][0]["values"][4]
     base_pct = row["modifiers"][1]["values"][4]  # 2 (cached constant)
     per_100 = float(re.findall(r"\d+(?:\.\d+)?", row["modifiers"][1]["units"][4])[4])
-    expected = (
-        flat
-        + (base_pct / 100.0 + per_100 / 100.0 * stats["attack_damage"] / 100.0) * 2000.0
-    )
+    expected = flat + (base_pct / 100.0 + per_100 / 100.0 * stats["attack_damage"] / 100.0) * 2000.0
     assert expected == pytest.approx(293.6)
     assert abilities["Q"]["total_raw"] == pytest.approx(expected)
     data = _fight("Sett")
@@ -435,10 +378,7 @@ def test_poppy_r_charged_branch():
     data = _fight("Poppy")
     _api_total(data["breakdown"]["R"], uncharged * data["breakdown"]["R"]["casts"])
     data_charged = _fight("Poppy", options={"r_charged": True})
-    _api_total(
-        data_charged["breakdown"]["R"],
-        charged * data_charged["breakdown"]["R"]["casts"],
-    )
+    _api_total(data_charged["breakdown"]["R"], charged * data_charged["breakdown"]["R"]["casts"])
 
 
 # ---------------------------------------------------------------------------
@@ -463,14 +403,8 @@ def test_yone_e_prices_the_stored_damage():
     assert abilities["E"]["stored_damage"]["ratio"] == pytest.approx(ratio)
     assert abilities["E"]["damage_type"] == "true"
     data = _fight("Yone")
-    e_start = next(
-        event["time"] for event in data["cast_timeline"] if event["slot"] == "E"
-    )
-    e_recast = next(
-        event
-        for event in data["damage_events"]
-        if event["source"] == "E" and event["damage_type"] == "true"
-    )
+    e_start = next(event["time"] for event in data["cast_timeline"] if event["slot"] == "E")
+    e_recast = next(event for event in data["damage_events"] if event["source"] == "E" and event["damage_type"] == "true")
     stored_sources = [
         event
         for event in data["damage_events"]
@@ -480,21 +414,12 @@ def test_yone_e_prices_the_stored_damage():
     ]
     assert stored_sources
     assert e_recast["time"] == pytest.approx(e_start + 5.0)
-    _api_total(
-        data["breakdown"]["E"], ratio * sum(event["damage"] for event in stored_sources)
-    )
-    _api_total(
-        data["breakdown"]["W"], (w_physical + w_magic) * data["breakdown"]["W"]["casts"]
-    )
-    _api_total(
-        data["breakdown"]["R"], (r_physical + r_magic) * data["breakdown"]["R"]["casts"]
-    )
+    _api_total(data["breakdown"]["E"], ratio * sum(event["damage"] for event in stored_sources))
+    _api_total(data["breakdown"]["W"], (w_physical + w_magic) * data["breakdown"]["W"]["casts"])
+    _api_total(data["breakdown"]["R"], (r_physical + r_magic) * data["breakdown"]["R"]["casts"])
 
     resisted = _fight("Yone", target_armor=100.0, target_mr=100.0)
-    _api_total(
-        resisted["breakdown"]["R"],
-        r_physical * 0.5 + r_magic * 0.5,
-    )
+    _api_total(resisted["breakdown"]["R"], r_physical * 0.5 + r_magic * 0.5)
 
 
 # ---------------------------------------------------------------------------
@@ -516,9 +441,7 @@ def test_velkoz_r_prices_the_full_13_tick_channel():
     data = _fight("Vel'Koz")
     # 13 x 71.15 == 924.95 (the wiki's Maximum Damage row rounds to 925);
     # compare the unrounded sourced product against the serialized row.
-    assert data["breakdown"]["R"]["total_damage"] == pytest.approx(
-        13 * per_tick * data["breakdown"]["R"]["casts"], abs=0.06
-    )
+    assert data["breakdown"]["R"]["total_damage"] == pytest.approx(13 * per_tick * data["breakdown"]["R"]["casts"], abs=0.06)
 
 
 # ---------------------------------------------------------------------------

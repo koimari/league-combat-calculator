@@ -16,11 +16,7 @@ def _e_part(ferocity):
     answer per-branch rather than per-slot.
     """
     abilities = parse_champion_abilities(
-        get_champion("Rengar"),
-        18,
-        0.0,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        champion_options={"p_ferocity": ferocity},
+        get_champion("Rengar"), 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"p_ferocity": ferocity}
     )
     key = "ferocity_parts" if ferocity >= 4 else "parts"
     (part,) = abilities["E"][key]
@@ -35,13 +31,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Rengar")
-        assert rengar.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": CC_PER_PART,
-            "P": "none",
-            "R": "none",
-        }
+        assert rengar.MODULE_CC == {"Q": "none", "W": "none", "E": CC_PER_PART, "P": "none", "R": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         # R's damage row is the empowered attack's armour-reduction rider

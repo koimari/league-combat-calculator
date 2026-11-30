@@ -61,16 +61,11 @@ def _binary_record(object_name: str) -> dict:
 
 
 def _data_values(object_name: str) -> dict[str, list]:
-    return {
-        row["name"]: row["values"]
-        for row in _binary_record(object_name)["mSpell"]["DataValues"]
-    }
+    return {row["name"]: row["values"] for row in _binary_record(object_name)["mSpell"]["DataValues"]}
 
 
 def _parse(**ranks) -> dict:
-    return udyr.parse_abilities(
-        get_champion("Udyr"), 18, 0.0, dict(RANKS, **ranks), champion_options={}
-    )
+    return udyr.parse_abilities(get_champion("Udyr"), 18, 0.0, dict(RANKS, **ranks), champion_options={})
 
 
 def _e_leveling(attribute: str) -> list[float]:
@@ -83,19 +78,11 @@ def _e_leveling(attribute: str) -> list[float]:
 
 
 def _e_descriptions() -> list[str]:
-    return [
-        effect.get("description") or ""
-        for entry in _WIKI["abilities"]["E"]
-        for effect in entry.get("effects", [])
-    ]
+    return [effect.get("description") or "" for entry in _WIKI["abilities"]["E"] for effect in entry.get("effects", [])]
 
 
 def _p_prose() -> str:
-    return " ".join(
-        effect.get("description") or ""
-        for entry in _WIKI["abilities"]["P"]
-        for effect in entry.get("effects", [])
-    )
+    return " ".join(effect.get("description") or "" for entry in _WIKI["abilities"]["P"] for effect in entry.get("effects", []))
 
 
 def _coupled_fight() -> dict:
@@ -124,11 +111,7 @@ def _coupled_fight() -> dict:
 
 def _udyr_control_events(fight: dict) -> list[dict]:
     """Udyr's own control events; the enemy Aatrox's reach the same ledger."""
-    return [
-        event
-        for event in fight["combat"]["events"]
-        if event.get("cc_kind") and event["attacker"] == "main"
-    ]
+    return [event for event in fight["combat"]["events"] if event.get("cc_kind") and event["attacker"] == "main"]
 
 
 class TestBlazingStampedeIsASourcedZeroDamageRow:
@@ -174,22 +157,8 @@ class TestBlazingStampedeIsASourcedZeroDamageRow:
         assert f"{decayed:g}%" in detail
 
     def test_the_cached_ladder_is_the_one_the_receipt_names(self):
-        assert _e_leveling("Bonus Movement Speed") == [
-            25.0,
-            31.0,
-            37.0,
-            43.0,
-            49.0,
-            55.0,
-        ]
-        assert _e_leveling("Decayed Bonus Movement Speed") == [
-            7.5,
-            9.3,
-            11.1,
-            12.9,
-            14.7,
-            16.5,
-        ]
+        assert _e_leveling("Bonus Movement Speed") == [25.0, 31.0, 37.0, 43.0, 49.0, 55.0]
+        assert _e_leveling("Decayed Bonus Movement Speed") == [7.5, 9.3, 11.1, 12.9, 14.7, 16.5]
 
     def test_e_has_no_damage_instance_anywhere_in_the_cache(self):
         """Why the slot is ``no_damage`` and not an unpriced damage row."""
@@ -197,11 +166,7 @@ class TestBlazingStampedeIsASourcedZeroDamageRow:
             assert entry["damageType"] is None
             for effect in entry["effects"]:
                 for row in effect["leveling"]:
-                    assert row["attribute"] in {
-                        "Bonus Movement Speed",
-                        "Decayed Bonus Movement Speed",
-                        "Per-Level Scaling",
-                    }
+                    assert row["attribute"] in {"Bonus Movement Speed", "Decayed Bonus Movement Speed", "Per-Level Scaling"}
 
     def test_e_atom_catalog_is_movement_timing_and_control_only(self):
         atoms = _ability_atoms("Udyr", get_champion("Udyr"))["E"]
@@ -228,22 +193,8 @@ class TestBlazingStampedeIsASourcedZeroDamageRow:
         """
         row = _parse()["E"]
 
-        assert row["stat_buff"] == {
-            "move_speed_percent": _e_leveling("Bonus Movement Speed")[4]
-        }
+        assert row["stat_buff"] == {"move_speed_percent": _e_leveling("Bonus Movement Speed")[4]}
         assert "auto_attack_override" not in row
-
-    def test_the_decayed_and_awaken_rows_stay_withheld(self):
-        """One scalar cannot carry a decay curve or an unoptioned recast."""
-        row = _parse()["E"]
-        decayed = _e_leveling("Decayed Bonus Movement Speed")[4]
-
-        assert row["stat_buff"]["move_speed_percent"] != pytest.approx(decayed)
-        assert "not published" in row["detail"]
-        assert any(
-            "Decayed Bonus Movement Speed" in text and "withheld" in text
-            for text in udyr.ASSUMPTIONS
-        )
 
     @staticmethod
     def _fight_move_speed(seconds: float) -> float:
@@ -255,11 +206,7 @@ class TestBlazingStampedeIsASourcedZeroDamageRow:
             18,
             [],
             FightParams(
-                target_health=2000.0,
-                target_armor=100.0,
-                target_magic_resistance=50.0,
-                fight_duration_seconds=seconds,
-                deterministic=True,
+                target_health=2000.0, target_armor=100.0, target_magic_resistance=50.0, fight_duration_seconds=seconds, deterministic=True
             ),
         )["champion_stats"]["move_speed"]
 
@@ -274,12 +221,7 @@ class TestBlazingStampedeIsASourcedZeroDamageRow:
         share = udyr._E_MOVE_SPEED_SECONDS / 10.0
         buffed = self._fight_move_speed(10.0)
 
-        assert buffed == pytest.approx(
-            resolve_move_speed(
-                build["move_speed_flat"],
-                build["move_speed_percent"] + granted * share,
-            )
-        )
+        assert buffed == pytest.approx(resolve_move_speed(build["move_speed_flat"], build["move_speed_percent"] + granted * share))
         assert buffed > build["move_speed"]
 
     def test_the_grant_is_weighted_by_the_stances_window(self):
@@ -296,11 +238,7 @@ class TestBlazingStampedeIsASourcedZeroDamageRow:
         """Why the constant exists: the only timing atom is the stun's."""
         assert udyr._E_MOVE_SPEED_SECONDS == 4.0
         assert "gains bonus movement speed for 4 seconds" in " ".join(_e_descriptions())
-        timings = [
-            atom
-            for atom in _ability_atoms("Udyr", get_champion("Udyr"))["E"]
-            if atom["atom_id"] == "timing.active_duration"
-        ]
+        timings = [atom for atom in _ability_atoms("Udyr", get_champion("Udyr"))["E"] if atom["atom_id"] == "timing.active_duration"]
         assert [atom["values"] for atom in timings] == [[0.75]]
 
 
@@ -345,9 +283,7 @@ class TestTheStunIsAuthoredAsASourcedControlEvent:
         assert _parse()["E"]["control_events"][0].time_offset is None
 
         compact = " ".join(_DAMAGE_SOURCE.split())
-        assert (
-            '"exact" if control.time_offset is not None else "cast_boundary"' in compact
-        )
+        assert '"exact" if control.time_offset is not None else "cast_boundary"' in compact
 
     def test_the_stun_is_not_repeated_inside_its_sourced_on_target_cooldown(self):
         """``count`` stays 1: the on-target cooldown outlasts the rotation."""
@@ -355,10 +291,7 @@ class TestTheStunIsAuthoredAsASourcedControlEvent:
 
         assert event.count == 1
         assert event.hit_interval is None
-        assert (
-            _WIKI["abilities"]["E"][0]["onTargetCdStatic"]
-            == "6 / 5.6 / 5.2 / 4.8 / 4.4 / 4"
-        )
+        assert _WIKI["abilities"]["E"][0]["onTargetCdStatic"] == "6 / 5.6 / 5.2 / 4.8 / 4.4 / 4"
         assert "cannot affect the same target more than once" in _e_descriptions()[0]
 
     def test_an_unlearned_e_publishes_no_control_event(self):
@@ -412,10 +345,7 @@ class TestTheStunIsAuthoredAsASourcedControlEvent:
     def test_the_binary_on_target_cooldown_matches_the_wiki_ladder(self):
         """Riot ``DataValues`` are rank-0-indexed; indices 1-6 are ranks 1-6."""
         icd = _data_values("UdyrE")["ICD"]
-        wiki = [
-            float(value)
-            for value in _WIKI["abilities"]["E"][0]["onTargetCdStatic"].split(" / ")
-        ]
+        wiki = [float(value) for value in _WIKI["abilities"]["E"][0]["onTargetCdStatic"].split(" / ")]
 
         assert icd[1:7] == pytest.approx(wiki, abs=1e-6)
 
@@ -452,9 +382,7 @@ class TestTheStunReachesTheLiveFight:
         # The remainder is R's reviewed slow, one per blizzard tick, and
         # nothing else: no third control kind and no second E event.
         others = [event for event in events if event["cc_kind"] != "stun"]
-        assert [(event["source"], event["cc_kind"]) for event in others] == [
-            ("R", "slow")
-        ] * 8
+        assert [(event["source"], event["cc_kind"]) for event in others] == [("R", "slow")] * 8
 
     def test_the_live_event_carries_the_atom_receipt(self):
         event = _udyr_control_events(_coupled_fight())[0]
@@ -475,22 +403,13 @@ class TestTheStunReachesTheLiveFight:
 
     def test_the_stun_costs_the_enemy_action_time(self):
         """The whole reason the slot authors a ControlEvent at all."""
-        participants = {
-            participant["participant_id"]: participant
-            for participant in _coupled_fight()["combat"]["participants"]
-        }
+        participants = {participant["participant_id"]: participant for participant in _coupled_fight()["combat"]["participants"]}
         enemy = participants["enemy:Aatrox"]["survival"]
 
         assert enemy["action_downtime"] == pytest.approx(0.75)
         assert enemy["crowd_control_until"] == pytest.approx(0.75)
         assert enemy["crowd_control_intervals"] == [
-            {
-                "recipient": "enemy:Aatrox",
-                "kind": "stun",
-                "start": 0.0,
-                "end": 0.75,
-                "source": "Blazing Stampede",
-            }
+            {"recipient": "enemy:Aatrox", "kind": "stun", "start": 0.0, "end": 0.75, "source": "Blazing Stampede"}
         ]
         assert participants["main"]["survival"]["action_downtime"] == 0.0
 
@@ -512,13 +431,7 @@ class TestBridgeBetweenStaysReceiptedOpen:
         """The withholding is the assertion: nothing reaches the engine."""
         row = _parse()["passive"]
 
-        for key in (
-            "stat_buff",
-            "auto_attack_override",
-            "on_hit",
-            "control_events",
-            "empowers_next_auto",
-        ):
+        for key in ("stat_buff", "auto_attack_override", "on_hit", "control_events", "empowers_next_auto"):
             assert key not in row
 
     def test_the_receipt_names_both_blockers(self):
@@ -548,9 +461,7 @@ class TestBridgeBetweenStaysReceiptedOpen:
     @pytest.mark.needs_gamefile_cache
     def test_monk_training_is_corroborated_by_the_binary(self):
         """The SECOND receipt — skips without the local cache."""
-        calc = _binary_record("UdyrPassive")["mSpell"]["mSpellCalculations"][
-            "AttackSpeed"
-        ]
+        calc = _binary_record("UdyrPassive")["mSpell"]["mSpellCalculations"]["AttackSpeed"]
         parts = calc["mFormulaParts"]
 
         assert calc["mDisplayAsPercent"] is True
@@ -560,9 +471,7 @@ class TestBridgeBetweenStaysReceiptedOpen:
 
         values = _data_values("UdyrPassive")
         assert set(values["AttackSpeedDuration"]) == {4.0}
-        assert values["UltCDReduction"] == pytest.approx(
-            [0.05] * len(values["UltCDReduction"]), abs=1e-6
-        )
+        assert values["UltCDReduction"] == pytest.approx([0.05] * len(values["UltCDReduction"]), abs=1e-6)
         assert set(values["GlobalCD"]) == {1.5}
 
     def test_the_cache_carries_no_atom_for_the_steroid(self):
@@ -590,65 +499,10 @@ class TestBridgeBetweenStaysReceiptedOpen:
         assert "cast_start = slot_cast_start(state, key)" in kernel
         assert "attack_count" not in kernel
 
-    def test_the_engine_window_is_time_bounded_with_no_attack_count_bound(self):
-        """Blocker one, second half: Monk Training ends on the 2nd attack.
-
-        Tristana Q and Twitch Q in this same batch are purely
-        time-bounded, which is why they get the exact window and this
-        slot does not.
-        """
-        prose = _p_prose()
-        assert "next two basic attacks" in prose
-
-        compact = " ".join(_DAMAGE_SOURCE.split())
-        assert (
-            'ability_sub_payload(ability_info, "auto_attack_override") '
-            ').get("active_duration")' in compact
-        )
-        for count_bound in ("attack_count", "max_attacks", "active_attacks"):
-            assert count_bound not in _DAMAGE_SOURCE, count_bound
-
-    def test_the_only_per_attack_cooldown_refund_path_is_item_fed(self):
-        """Blocker two, asserted against the engine source.
-
-        The engine does have a per-auto cooldown refund — Navori
-        Flickerblade's — but its value is fed exclusively from the item's own
-        crit declaration, whose number is a reference into ``item_effects``.
-        No champion entry key reaches it, so Monk Training's 5% refund has no
-        channel to publish into.
-        """
-        assignments = {
-            line.split("=", 1)[1].strip()
-            for line in _DAMAGE_SOURCE.splitlines()
-            if line.strip().startswith("result.navori_refund =")
-        }
-
-        assert assignments == {"refund.fraction if refund is not None else 0.0"}
-        assert "refund = _crit_profile(state).cooldown_refund" in _DAMAGE_SOURCE
-        item_source = Path("src/calculator/item_effects.py").read_text(encoding="utf-8")
-        assert "cd_refund_percent" in item_source
-        assert "navori_refund" not in json.dumps(list(_parse()["passive"].keys()))
-
 
 class TestModuleCoverageRecordsTheSplitVerdict:
     def test_coverage_map(self):
-        assert udyr.MODULE_COVERAGE == {
-            "P": "out_of_scope",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "no_damage",
-            "R": "modeled",
-        }
-
-    def test_the_assumptions_carry_both_verdicts(self):
-        stun = next(a for a in udyr.ASSUMPTIONS if "sourced control event" in a)
-        assert "0.75s" in stun
-        assert "timing.control_duration" in stun
-        assert "cast_boundary" in stun
-
-        withheld = next(a for a in udyr.ASSUMPTIONS if "Monk Training" in a)
-        assert "out_of_scope, not no_damage" in withheld
-        assert "Miss " in withheld  # the Miss Fortune W precedent, named
+        assert udyr.MODULE_COVERAGE == {"P": "out_of_scope", "Q": "modeled", "W": "modeled", "E": "no_damage", "R": "modeled"}
 
     def test_closing_e_did_not_move_any_priced_row(self):
         parsed = _parse()

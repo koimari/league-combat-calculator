@@ -8,7 +8,7 @@ import pytest
 import requests
 
 from scripts.reparse_runes import drifted_runes
-from src.calculator import data_updater, rune_pull, vendor_path
+from scripts.data_pull import data_updater, rune_pull, vendor_path
 
 
 def test_importing_the_vendor_leaf_is_what_puts_the_checkout_on_the_path():
@@ -29,10 +29,7 @@ def test_missing_auxiliary_ability_page_does_not_drop_champion(monkeypatch):
     """A stale ChampionData spell alias may 404 without hiding its champion."""
     response = Mock(status_code=404)
     error = requests.HTTPError(response=response)
-    monkeypatch.setattr(
-        "lolstaticdata.champions.pull_champions_wiki.download_soup",
-        Mock(side_effect=error),
-    )
+    monkeypatch.setattr("lolstaticdata.champions.pull_champions_wiki.download_soup", Mock(side_effect=error))
     handler = data_updater.LolWikiDataHandler(use_cache=False)
 
     assert handler._pull_champion_ability("Milio", "Cozy Campfire 2") is None
@@ -42,10 +39,7 @@ def test_non_404_ability_source_failure_still_fails_closed(monkeypatch):
     """Only known-absent auxiliary pages are skippable during a refresh."""
     response = Mock(status_code=503)
     error = requests.HTTPError(response=response)
-    monkeypatch.setattr(
-        "lolstaticdata.champions.pull_champions_wiki.download_soup",
-        Mock(side_effect=error),
-    )
+    monkeypatch.setattr("lolstaticdata.champions.pull_champions_wiki.download_soup", Mock(side_effect=error))
     handler = data_updater.LolWikiDataHandler(use_cache=False)
 
     with pytest.raises(requests.HTTPError) as caught:

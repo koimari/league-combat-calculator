@@ -1,20 +1,9 @@
-"""The record an action is built as: the core, plus what its kinds' transitions read.
-
-One family per group of :class:`ActionKind` members the walk treats alike.  A
-family stores every field the walk reads on its kinds' path, read off the walk
-stages below, so a field it does not store is one no transition of its kinds
-reads and :class:`SurvivalAction` answers its neutral value.  Naming such a
-field to a family's constructor or ``_replace`` raises.  ``FAMILY_OF`` is the
-kind-to-record table every producer builds through.
-"""
-
 from __future__ import annotations
 
 from collections import namedtuple
 
 from .typed_action import ACTION_FIELDS, ActionKind, SurvivalAction
 
-#: What every kind reads, and every record's leading fields, ``sort_key`` first.
 CORE = (
     "sort_key",
     "time",
@@ -34,29 +23,8 @@ CORE = (
     "redirected",
 )
 
-# The walk stages a kind passes, each named by the fields it reads.  Every
-# kind the walk does not dispatch before its trigger gate meets ``_GATED``;
-# ``_LATE`` is the deferral, reactive and cleanse gates after the utility
-# dispatch; ``_DELIVERY`` is what the spell-shield and projectile gates read;
-# ``_PACKET`` is the live packet chain and the resistance a price meets.
-_GATED = frozenset(
-    (
-        "rebinds_on_ability_hit",
-        "defy_trigger_slot",
-        "cast_blocked_by_attacker_control",
-        "cast_while_disabled",
-    )
-)
-_LATE = frozenset(
-    (
-        "deferred",
-        "deferred_batch_slot",
-        "reactive",
-        "cleanse",
-        "cleanse_item",
-        "cleanse_group",
-    )
-)
+_GATED = frozenset(("rebinds_on_ability_hit", "defy_trigger_slot", "cast_blocked_by_attacker_control", "cast_while_disabled"))
+_LATE = frozenset(("deferred", "deferred_batch_slot", "reactive", "cleanse", "cleanse_item", "cleanse_group"))
 _DELIVERY = frozenset(
     (
         "is_ability",
@@ -70,19 +38,10 @@ _DELIVERY = frozenset(
         "damage_over_time",
     )
 )
-_PACKET = frozenset(
-    (
-        "damage_type",
-        "declared",
-        "live_amp",
-        "baseline_effective_armor",
-        "baseline_effective_mr",
-    )
-)
+_PACKET = frozenset(("damage_type", "declared", "live_amp", "baseline_effective_armor", "baseline_effective_mr"))
 
 
 def _record(name: str, kind: ActionKind, extras: frozenset[str]) -> type:
-    """A namedtuple over the core and *extras*, every default the neutral value."""
     unknown = extras.difference(ACTION_FIELDS)
     if unknown:
         raise TypeError(f"{name} names undeclared fields {sorted(unknown)}")
@@ -115,18 +74,9 @@ class DamageAction(
     ),
     SurvivalAction,
 ):
-    """A packet that lands as damage, with its execute, deferral and redirect facts."""
 
     __slots__ = ()
-    kinds = frozenset(
-        {
-            ActionKind.PLAIN_DAMAGE,
-            ActionKind.DAMAGE,
-            ActionKind.EXECUTE,
-            ActionKind.DEFER,
-            ActionKind.REDIRECT,
-        }
-    )
+    kinds = frozenset({ActionKind.PLAIN_DAMAGE, ActionKind.DAMAGE, ActionKind.EXECUTE, ActionKind.DEFER, ActionKind.REDIRECT})
 
 
 class HealAction(
@@ -158,12 +108,9 @@ class HealAction(
     ),
     SurvivalAction,
 ):
-    """A recovery packet with its gates and what its overheal becomes."""
 
     __slots__ = ()
-    kinds = frozenset(
-        {ActionKind.HEAL, ActionKind.OVERHEAL_SHIELD, ActionKind.ICHOR_CONVERT}
-    )
+    kinds = frozenset({ActionKind.HEAL, ActionKind.OVERHEAL_SHIELD, ActionKind.ICHOR_CONVERT})
 
 
 class BarrierAction(
@@ -174,19 +121,10 @@ class BarrierAction(
         | _LATE
         | _DELIVERY
         | _PACKET
-        | frozenset(
-            (
-                "amount_formula",
-                "duration",
-                "shield_pool",
-                "crowd_control_immunity_while_shield",
-                "crowd_control_immunity_source",
-            )
-        ),
+        | frozenset(("amount_formula", "duration", "shield_pool", "crowd_control_immunity_while_shield", "crowd_control_immunity_source")),
     ),
     SurvivalAction,
 ):
-    """A shield or temporary health grant, its pool and its lifetime."""
 
     __slots__ = ()
     kinds = frozenset({ActionKind.SHIELD, ActionKind.TEMP_HEALTH})
@@ -213,7 +151,6 @@ class StatBuffAction(
     ),
     SurvivalAction,
 ):
-    """A timed stat grant."""
 
     __slots__ = ()
     kinds = frozenset({ActionKind.STAT_BUFF})
@@ -246,7 +183,6 @@ class ModifierAction(
     ),
     SurvivalAction,
 ):
-    """An armed damage modifier, its classes and its holder."""
 
     __slots__ = ()
     kinds = frozenset({ActionKind.DAMAGE_MODIFIER})
@@ -256,22 +192,10 @@ class UtilityAction(
     _record(
         "UtilityRecord",
         ActionKind.UTILITY,
-        _GATED
-        | frozenset(
-            (
-                "cleanse",
-                "cleanse_item",
-                "cleanse_group",
-                "duration",
-                "duration_set",
-                "next_event_only",
-                "utility_kind",
-            )
-        ),
+        _GATED | frozenset(("cleanse", "cleanse_item", "cleanse_group", "duration", "duration_set", "next_event_only", "utility_kind")),
     ),
     SurvivalAction,
 ):
-    """On-hit magic and the utility kinds, the cleanse activation among them."""
 
     __slots__ = ()
     kinds = frozenset({ActionKind.ON_HIT_MAGIC, ActionKind.UTILITY})
@@ -284,19 +208,10 @@ class ControlAction(
         _GATED
         | _LATE
         | _DELIVERY
-        | frozenset(
-            (
-                "damage_type",
-                "baseline_effective_armor",
-                "baseline_effective_mr",
-                "cc_duration",
-                "duration",
-            )
-        ),
+        | frozenset(("damage_type", "baseline_effective_armor", "baseline_effective_mr", "cc_duration", "duration")),
     ),
     SurvivalAction,
 ):
-    """Crowd control landing on the subject, and the arm that resists it."""
 
     __slots__ = ()
     kinds = frozenset({ActionKind.CROWD_CONTROL, ActionKind.CROWD_CONTROL_RESIST})
@@ -306,31 +221,13 @@ class StateAction(
     _record(
         "StateRecord",
         ActionKind.STASIS,
-        frozenset(
-            (
-                "duration",
-                "delay",
-                "health_ratio",
-                "on_block_heal_amount",
-                "on_block_heal_delay",
-                "on_block_heal_source",
-            )
-        ),
+        frozenset(("duration", "delay", "health_ratio", "on_block_heal_amount", "on_block_heal_delay", "on_block_heal_source")),
     ),
     SurvivalAction,
 ):
-    """The transitions the walk dispatches before its trigger gate."""
 
     __slots__ = ()
-    kinds = frozenset(
-        {
-            ActionKind.REVIVE,
-            ActionKind.STASIS,
-            ActionKind.INVULNERABLE,
-            ActionKind.UNTARGETABLE,
-            ActionKind.SPELL_SHIELD,
-        }
-    )
+    kinds = frozenset({ActionKind.REVIVE, ActionKind.STASIS, ActionKind.INVULNERABLE, ActionKind.UNTARGETABLE, ActionKind.SPELL_SHIELD})
 
 
 FAMILIES: tuple[type[SurvivalAction], ...] = (
@@ -343,6 +240,4 @@ FAMILIES: tuple[type[SurvivalAction], ...] = (
     ControlAction,
     StateAction,
 )
-FAMILY_OF: dict[ActionKind, type[SurvivalAction]] = {
-    kind: family for family in FAMILIES for kind in family.kinds
-}
+FAMILY_OF: dict[ActionKind, type[SurvivalAction]] = {kind: family for family in FAMILIES for kind in family.kinds}

@@ -33,11 +33,7 @@ class TestTheAuraRank:
     """The one new member of the ladder, and where it sits."""
 
     def test_the_aura_arms_between_the_barriers_and_the_damage(self):
-        assert (
-            TransitionRank.BARRIER_GRANT
-            < TransitionRank.AURA_ARM
-            < TransitionRank.DAMAGE
-        )
+        assert TransitionRank.BARRIER_GRANT < TransitionRank.AURA_ARM < TransitionRank.DAMAGE
         assert ordering_slot(TransitionRank.AURA_ARM) is TransitionRank.AURA_ARM
 
     def test_the_kind_ladder_still_calls_an_untriggered_modifier_a_debuff(self):
@@ -47,14 +43,8 @@ class TestTheAuraRank:
         damage at its own timestamp; only the packet's own declaration says
         otherwise, which is why C4 moves one packet and not six.
         """
-        assert (
-            support_transition_rank({"kind": "damage_modifier"})
-            is TransitionRank.DEBUFF_ARM
-        )
-        declared = {
-            "kind": "damage_modifier",
-            SUPPORT_RANK_KEY: TransitionRank.AURA_ARM,
-        }
+        assert support_transition_rank({"kind": "damage_modifier"}) is TransitionRank.DEBUFF_ARM
+        declared = {"kind": "damage_modifier", SUPPORT_RANK_KEY: TransitionRank.AURA_ARM}
         assert support_transition_rank(declared) is TransitionRank.AURA_ARM
 
 
@@ -64,11 +54,7 @@ class TestUnmakeDeclaresIt:
     def _unmake(self):
         holder = _actor("main", "main", ("Abyssal Mask",))
         enemy = _actor("enemy:Aatrox", "enemy", ())
-        return [
-            packet
-            for packet in derive_item_support_effects(holder, {}, [holder, enemy])
-            if packet["source"] == UNMAKE
-        ]
+        return [packet for packet in derive_item_support_effects(holder, {}, [holder, enemy]) if packet["source"] == UNMAKE]
 
     def test_the_derived_packet_declares_the_aura_rank(self):
         packets = self._unmake()
@@ -109,15 +95,11 @@ class TestAPersistentModifierMustSayItIsAnAura:
         assert self._modifier()[SUPPORT_RANK_KEY] is TransitionRank.AURA_ARM
 
     def test_a_persistent_modifier_with_no_rank_raises(self):
-        with pytest.raises(
-            ValueError, match=re.escape("must declare TransitionRank.AURA_ARM")
-        ):
+        with pytest.raises(ValueError, match=re.escape("must declare TransitionRank.AURA_ARM")):
             self._modifier(rank=None)
 
     def test_a_persistent_modifier_declaring_another_rank_raises(self):
-        with pytest.raises(
-            ValueError, match=re.escape("must declare TransitionRank.AURA_ARM")
-        ):
+        with pytest.raises(ValueError, match=re.escape("must declare TransitionRank.AURA_ARM")):
             self._modifier(rank=TransitionRank.DEBUFF_ARM)
 
     def test_a_triggered_modifier_is_untouched(self):
@@ -131,9 +113,7 @@ class TestTheAuraPricesItsOwnTimestamp:
     """C4's observable, end to end: damage at exactly ``t = 0`` gains the curse."""
 
     def _events(self):
-        response = app_module.app.test_client().post(
-            "/api/calculate", json=_ABYSSAL_ROSTER
-        )
+        response = app_module.app.test_client().post("/api/calculate", json=_ABYSSAL_ROSTER)
         assert response.status_code == 200
         return response.get_json()["combat"]["events"]
 
@@ -154,11 +134,7 @@ class TestTheAuraPricesItsOwnTimestamp:
 
     def test_the_holder_s_own_opening_damage_is_still_skipped(self):
         """The owner handshake survives being armed earlier."""
-        opening = [
-            event
-            for event in self._events()
-            if float(event["time"]) == 0.0 and event["attacker"] == "main"
-        ]
+        opening = [event for event in self._events() if float(event["time"]) == 0.0 and event["attacker"] == "main"]
         assert opening
         assert not any(self._amped(event) for event in opening)
 
@@ -167,9 +143,7 @@ class TestTheAuraPricesItsOwnTimestamp:
         opening = [
             event
             for event in self._events()
-            if float(event["time"]) == 0.0
-            and event["attacker"] == "ally:Ahri"
-            and event["damage_type"] == "true"
+            if float(event["time"]) == 0.0 and event["attacker"] == "ally:Ahri" and event["damage_type"] == "true"
         ]
         assert not any(self._amped(event) for event in opening)
 
@@ -180,10 +154,5 @@ class TestThePublishedLedgerGainsItsSeventhPhase:
     def test_the_aura_slot_is_published_between_the_barriers_and_the_damage(self):
         phases = PARTICIPANT_LEDGER_CONTRACT["phases"]
         assert public_phase(TransitionRank.AURA_ARM) == "persistent_aura_arming"
-        assert (
-            phases.index("persistent_aura_arming")
-            == phases.index(public_phase(TransitionRank.BARRIER_GRANT)) + 1
-        )
-        assert phases.index("persistent_aura_arming") + 1 == phases.index(
-            public_phase(TransitionRank.DAMAGE)
-        )
+        assert phases.index("persistent_aura_arming") == phases.index(public_phase(TransitionRank.BARRIER_GRANT)) + 1
+        assert phases.index("persistent_aura_arming") + 1 == phases.index(public_phase(TransitionRank.DAMAGE))

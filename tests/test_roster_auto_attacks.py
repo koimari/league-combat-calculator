@@ -8,18 +8,11 @@ from src.calculator.scenario import ChampionLoadout
 
 @pytest.mark.parametrize(
     "field,value",
-    [
-        ("include_auto_attacks", 1),
-        ("auto_attack_uptime_mode", "manual"),
-        ("auto_attack_uptime", 1.1),
-        ("auto_attack_uptime", True),
-    ],
+    [("include_auto_attacks", 1), ("auto_attack_uptime_mode", "manual"), ("auto_attack_uptime", 1.1), ("auto_attack_uptime", True)],
 )
 def test_roster_rejects_invalid_attack_controls(field, value):
     with pytest.raises(ValueError):
-        ChampionLoadout.from_request(
-            {"champion": "Ashe", field: value}, field="enemies[0]"
-        )
+        ChampionLoadout.from_request({"champion": "Ashe", field: value}, field="enemies[0]")
 
 
 def test_each_actor_can_disable_its_own_attacks():
@@ -46,11 +39,7 @@ def test_each_actor_can_disable_its_own_attacks():
             }
         )["combat"]["events"]
 
-    for enabled_id, switches in [
-        ("main", (True, False, False)),
-        ("ally:Ashe", (False, True, False)),
-        ("enemy:Ashe", (False, False, True)),
-    ]:
+    for enabled_id, switches in [("main", (True, False, False)), ("ally:Ashe", (False, True, False)), ("enemy:Ashe", (False, False, True))]:
         events = run(*switches)
         attacks = [event for event in events if event["source"] == "auto_attacks"]
         assert attacks
@@ -69,14 +58,7 @@ def test_roster_explicit_uptime_changes_only_that_actor():
                 "include_auto_attacks": False,
                 "fight_mode": "time_based",
                 "fight_duration": 8,
-                "enemies": [
-                    {
-                        "champion": "Ashe",
-                        "level": 1,
-                        "ability_ranks": zero,
-                        "include_auto_attacks": False,
-                    }
-                ],
+                "enemies": [{"champion": "Ashe", "level": 1, "ability_ranks": zero, "include_auto_attacks": False}],
                 "allies": [
                     {
                         "champion": "Ashe",

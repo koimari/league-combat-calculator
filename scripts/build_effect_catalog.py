@@ -26,11 +26,7 @@ NUMBER_RE = re.compile(r"(?<![A-Za-z])\d+(?:\.\d+)?%?")
 
 def _text(item: Mapping[str, Any]) -> str:
     parts = [str(item.get("simpleDescription") or ""), str(item.get("active") or "")]
-    parts.extend(
-        effect_text(effect)
-        for effect in item.get("passives", [])
-        if isinstance(effect, dict)
-    )
+    parts.extend(effect_text(effect) for effect in item.get("passives", []) if isinstance(effect, dict))
     return " ".join(parts).replace("\n", " ").strip()
 
 
@@ -42,43 +38,20 @@ def _effect(item: dict[str, Any]) -> dict[str, Any]:
     tags: list[str] = []
     checks = (
         ("healing_reduction", "wounds" in text or "grievous" in text),
-        (
-            "damage_over_time",
-            any(
-                token in text
-                for token in ("burn", "per second", "per tick", "over 3 seconds")
-            ),
-        ),
-        (
-            "damage_amp",
-            any(
-                token in text
-                for token in ("bonus damage", "more damage", "damage taken")
-            ),
-        ),
+        ("damage_over_time", any(token in text for token in ("burn", "per second", "per tick", "over 3 seconds"))),
+        ("damage_amp", any(token in text for token in ("bonus damage", "more damage", "damage taken"))),
         ("on_hit", "on-hit" in text or "on hit" in text),
         ("basic_attack", "basic attack" in text or "attacks" in text),
         ("ability_hit", "ability" in text or "spell" in text),
         ("shield", "shield" in text),
-        (
-            "healing",
-            bool(re.search(r"\bheal(?:ing)?\b|lifesteal|omnivamp|regenerat", text)),
-        ),
+        ("healing", bool(re.search(r"\bheal(?:ing)?\b|lifesteal|omnivamp|regenerat", text))),
         ("armor_penetration", "armor penetration" in text or "lethality" in text),
         ("magic_penetration", "magic penetration" in text or "magic resist" in text),
         ("active", bool(item.get("active"))),
     )
     tags.extend(name for name, enabled in checks if enabled)
     order: list[str] = []
-    if any(
-        token in text
-        for token in (
-            "damaging ability",
-            "ability hits",
-            "dealing damage",
-            "attacks deal",
-        )
-    ):
+    if any(token in text for token in ("damaging ability", "ability hits", "dealing damage", "attacks deal")):
         order.append("trigger damage resolves")
     if "wounds" in text or "grievous" in text:
         order.append("apply healing reduction after the triggering damage")
@@ -86,9 +59,7 @@ def _effect(item: dict[str, Any]) -> dict[str, Any]:
         order.append("apply periodic damage after the hit, then tick over its duration")
     if "after" in text or "within" in text or "for 3 seconds" in text:
         order.append("respect the stated delay, duration, and cooldown")
-    if "shield" in text or re.search(
-        r"\bheal(?:ing)?\b|lifesteal|omnivamp|regenerat", text
-    ):
+    if "shield" in text or re.search(r"\bheal(?:ing)?\b|lifesteal|omnivamp|regenerat", text):
         order.append("resolve healing/shield modification with the recipient event")
     if "when hit" in text or "being hit" in text:
         order.insert(0, "incoming damage resolves")
@@ -106,8 +77,7 @@ def _effect(item: dict[str, Any]) -> dict[str, Any]:
         "passives": [
             {"name": effect.get("name") or "", "text": effect_text(effect)}
             for effect in item.get("passives", [])
-            if isinstance(effect, dict)
-            and (effect.get("name") or effect.get("branches"))
+            if isinstance(effect, dict) and (effect.get("name") or effect.get("branches"))
         ],
         "active": item.get("active") or None,
     }
@@ -115,11 +85,7 @@ def _effect(item: dict[str, Any]) -> dict[str, Any]:
 
 def build_catalog(source: Path, patch: str) -> dict[str, Any]:
     raw = json.loads(source.read_text(encoding="utf-8"))
-    items = {
-        _effect(item)["id"]: _effect(item)
-        for item in raw.values()
-        if isinstance(item, dict) and not item.get("removed")
-    }
+    items = {_effect(item)["id"]: _effect(item) for item in raw.values() if isinstance(item, dict) and not item.get("removed")}
     return {
         "schema_version": 1,
         "patch": patch,
@@ -132,10 +98,7 @@ def build_catalog(source: Path, patch: str) -> dict[str, Any]:
 def main() -> None:
     args = catalog_arguments(__doc__, source="items.json", output="effect-catalog.json")
     catalog = build_catalog(args.source.resolve(), args.patch or cache_patch())
-    args.output.write_text(
-        json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
+    args.output.write_text(json.dumps(catalog, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"wrote {args.output} ({catalog['item_count']} items)")
 
 

@@ -49,9 +49,7 @@ def test_round_field_rounds_at_the_declared_precision() -> None:
 
 def test_round_field_refuses_a_field_it_has_no_precision_for() -> None:
     """``round_field`` is ``digits_for`` plus a call; it fails the same way."""
-    with pytest.raises(
-        KeyError, match=r"'a_field_nobody_declared' has no declared precision"
-    ):
+    with pytest.raises(KeyError, match=r"'a_field_nobody_declared' has no declared precision"):
         precision.round_field("a_field_nobody_declared", 1.0)
 
 
@@ -59,11 +57,7 @@ def _round_call_sites(path: Path) -> list[int]:
     """Every ``round(...)`` call expression in one module."""
     tree = ast.parse(path.read_text(encoding="utf-8"))
     return [
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "round"
+        node.lineno for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "round"
     ]
 
 
@@ -97,11 +91,7 @@ class TestTheSumPlanCountsEachEventOnce:
     """
 
     def test_the_declared_panels_are_the_receipts_three(self) -> None:
-        assert sums.SUM_PANELS == (
-            "events",
-            "healing_events",
-            "support_events",
-        )
+        assert sums.SUM_PANELS == ("events", "healing_events", "support_events")
 
     def test_members_arrive_in_panel_order_then_walk_order(self) -> None:
         """The ordering is declared, because float addition is not associative."""
@@ -116,26 +106,17 @@ class TestTheSumPlanCountsEachEventOnce:
 
     def test_an_id_on_two_panels_is_summed_once_by_the_first(self) -> None:
         """The double count, made unrepresentable rather than tested for."""
-        plan = sums.sum_plan(
-            {
-                "events": [{"event_id": "shared"}],
-                "support_events": [{"event_id": "shared"}, {"event_id": "s1"}],
-            }
-        )
+        plan = sums.sum_plan({"events": [{"event_id": "shared"}], "support_events": [{"event_id": "shared"}, {"event_id": "s1"}]})
         assert plan.ids == ("shared", "s1")
         assert plan.shared == (("shared", ("events", "support_events")),)
 
     def test_a_fight_with_no_overlap_shares_nothing(self) -> None:
-        plan = sums.sum_plan(
-            {"events": [{"event_id": "d0"}], "healing_events": [{"event_id": "h0"}]}
-        )
+        plan = sums.sum_plan({"events": [{"event_id": "d0"}], "healing_events": [{"event_id": "h0"}]})
         assert plan.shared == ()
         assert plan.ids == ("d0", "h0")
 
     def test_one_panels_contribution_is_readable_on_its_own(self) -> None:
-        plan = sums.sum_plan(
-            {"events": [{"event_id": "d0"}], "healing_events": [{"event_id": "h0"}]}
-        )
+        plan = sums.sum_plan({"events": [{"event_id": "d0"}], "healing_events": [{"event_id": "h0"}]})
         assert plan.of("healing_events") == ("h0",)
         assert plan.of("support_events") == ()
 
@@ -170,20 +151,10 @@ class TestTheReceiptBuildsItsPlan:
         source = (PROGRAM_ROOT / "views" / "receipt.py").read_text(encoding="utf-8")
         tree = ast.parse(source)
         calls = [
-            node
-            for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "sum_plan"
+            node for node in ast.walk(tree) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "sum_plan"
         ]
         assert len(calls) == 1
-        keys = {
-            key.value
-            for arg in calls[0].args
-            if isinstance(arg, ast.Dict)
-            for key in arg.keys
-            if isinstance(key, ast.Constant)
-        }
+        keys = {key.value for arg in calls[0].args if isinstance(arg, ast.Dict) for key in arg.keys if isinstance(key, ast.Constant)}
         assert keys == set(sums.SUM_PANELS)
 
     @staticmethod
@@ -203,15 +174,10 @@ class TestTheReceiptBuildsItsPlan:
             champion,
             18,
             item_data,
-            FightParams.from_request(
-                {"fight_mode": "time_based", "fight_duration": 8, "role": "mid"},
-                deterministic=True,
-            ),
+            FightParams.from_request({"fight_mode": "time_based", "fight_duration": 8, "role": "mid"}, deterministic=True),
             main_stats=stats,
             main_defenses=resolve_starting_defenses("Ahri", 18, stats, item_data),
-            enemies=[
-                ChampionLoadout(champion="Aatrox", level=18, role="top").resolve()
-            ],
+            enemies=[ChampionLoadout(champion="Aatrox", level=18, role="top").resolve()],
             allies=list(allies),
         )
 
@@ -219,13 +185,8 @@ class TestTheReceiptBuildsItsPlan:
         """Measured, not assumed: the property holds on a real payload."""
         from src.calculator.champion_loadout import ChampionLoadout
 
-        combat = self._combat(
-            ["Imperial Mandate"],
-            [ChampionLoadout(champion="Pantheon", level=18, role="support").resolve()],
-        )
-        plan = sums.sum_plan(
-            {panel: combat.get(panel, []) for panel in sums.SUM_PANELS}
-        )
+        combat = self._combat(["Imperial Mandate"], [ChampionLoadout(champion="Pantheon", level=18, role="support").resolve()])
+        plan = sums.sum_plan({panel: combat.get(panel, []) for panel in sums.SUM_PANELS})
         assert plan.ids, "a fixture with no identified rows would pass vacuously"
         assert len(plan.ids) == len(set(plan.ids))
         assert plan.shared == ()

@@ -24,15 +24,16 @@ import copy
 
 import pytest
 
-from src.calculator.champions import dr_mundo, parse_champion_abilities
+from src.calculator.champions import dr_mundo, get_champion_module_meta, parse_champion_abilities
 from src.calculator.champions.dr_mundo import (
     E_MAX_AMP_MISSING_HEALTH_PERCENT,
     E_MAX_DAMAGE_AMP,
-    OPTIONS,
     R_NEARBY_CHAMPION_BONUS,
     W_CHARGE_TICKS,
     W_DURATION,
 )
+
+OPTIONS = get_champion_module_meta("Dr. Mundo")["options"]
 from src.calculator.champions.skill_orders import get_ability_rank
 from src.calculator.champions.slot_extract import extract_named, extract_value
 from src.calculator.data_fetcher import get_item_by_name
@@ -85,13 +86,7 @@ def _stats(bonus_health: float = BONUS_HEALTH) -> dict[str, float]:
     }
 
 
-def _abilities(
-    dr_mundo_data,
-    *,
-    bonus_health: float = BONUS_HEALTH,
-    target_health: float = TARGET_HEALTH,
-    **options,
-) -> dict:
+def _abilities(dr_mundo_data, *, bonus_health: float = BONUS_HEALTH, target_health: float = TARGET_HEALTH, **options) -> dict:
     """Parse Dr. Mundo at the reference build, with optional options."""
     return parse_champion_abilities(
         dr_mundo_data,
@@ -131,9 +126,7 @@ class TestQ:
         abilities = _abilities(dr_mundo_data, target_health=900.0)
         assert abilities["Q"]["total_raw"] == pytest.approx(280.0)
 
-    def test_floor_crossover_is_where_the_two_branches_meet(
-        self, dr_mundo_data
-    ) -> None:
+    def test_floor_crossover_is_where_the_two_branches_meet(self, dr_mundo_data) -> None:
         """The floor takes over below ~933 target health at rank 5."""
         crossover = 280.0 / 0.30
         just_above = _abilities(dr_mundo_data, target_health=crossover + 100.0)
@@ -151,11 +144,7 @@ class TestQ:
         """Mundo has no AP scaling anywhere; 500 AP must change nothing."""
         base = _abilities(dr_mundo_data)["Q"]["total_raw"]
         with_ap = parse_champion_abilities(
-            dr_mundo_data,
-            LEVEL,
-            500.0,
-            champion_stats=_stats(),
-            target_stats={"target_max_health": TARGET_HEALTH},
+            dr_mundo_data, LEVEL, 500.0, champion_stats=_stats(), target_stats={"target_max_health": TARGET_HEALTH}
         )["Q"]["total_raw"]
         assert with_ap == pytest.approx(base)
 
@@ -224,22 +213,14 @@ class TestEPassive:
 
     def test_bonus_ad_is_percent_of_total_health(self, dr_mundo_data) -> None:
         """3.2% of MAX health at rank 5 — 76.5 naked, 140.5 stacked."""
-        naked = _abilities(
-            dr_mundo_data, bonus_health=0.0, mundo_missing_health_percent=0
-        )
+        naked = _abilities(dr_mundo_data, bonus_health=0.0, mundo_missing_health_percent=0)
         stacked = _abilities(dr_mundo_data, mundo_missing_health_percent=0)
-        assert naked["E"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(
-            0.032 * BASE_HEALTH
-        )
-        assert stacked["E"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(
-            0.032 * MAX_HEALTH
-        )
+        assert naked["E"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(0.032 * BASE_HEALTH)
+        assert stacked["E"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(0.032 * MAX_HEALTH)
 
     def test_bonus_ad_is_not_percent_of_bonus_health(self, dr_mundo_data) -> None:
         """A naked Mundo still gets +76.5 AD; % bonus health would give 0."""
-        naked = _abilities(
-            dr_mundo_data, bonus_health=0.0, mundo_missing_health_percent=0
-        )
+        naked = _abilities(dr_mundo_data, bonus_health=0.0, mundo_missing_health_percent=0)
         assert naked["E"]["stat_buff"]["bonus_attack_damage"] > 0.0
 
     def test_buff_reaches_the_parse_context(self, dr_mundo_data) -> None:
@@ -263,9 +244,7 @@ class TestEActive:
     def test_base_bonus_before_amp(self, dr_mundo_data) -> None:
         """The un-amped bonus is 45 + 5% bonus health at rank 5."""
         ability = dr_mundo_data["abilities"]["E"][0]
-        base = extract_named(
-            ability, "Minimum Bonus Physical Damage", 5, _stats(), None
-        )
+        base = extract_named(ability, "Minimum Bonus Physical Damage", 5, _stats(), None)
         assert base == pytest.approx(45.0 + 0.05 * BONUS_HEALTH)
 
     @pytest.mark.parametrize("missing", [0, 35, 70, 100])
@@ -277,12 +256,7 @@ class TestEActive:
 
     def test_amp_plateaus_above_seventy_percent(self, dr_mundo_data) -> None:
         """70%, 85% and 100% missing all give the SAME damage."""
-        totals = {
-            missing: _abilities(dr_mundo_data, mundo_missing_health_percent=missing)[
-                "E"
-            ]["total_raw"]
-            for missing in (70, 85, 100)
-        }
+        totals = {missing: _abilities(dr_mundo_data, mundo_missing_health_percent=missing)["E"]["total_raw"] for missing in (70, 85, 100)}
         assert totals[70] == pytest.approx(totals[85])
         assert totals[70] == pytest.approx(totals[100])
         assert totals[70] == pytest.approx(203.0)
@@ -292,9 +266,7 @@ class TestEActive:
         at_70 = _abilities(dr_mundo_data, mundo_missing_health_percent=70)["E"]
         at_40 = _abilities(dr_mundo_data, mundo_missing_health_percent=40)["E"]
         assert at_40["total_raw"] < at_70["total_raw"]
-        assert at_40["total_raw"] == pytest.approx(
-            (45.0 + 0.05 * BONUS_HEALTH) * _amp(40)
-        )
+        assert at_40["total_raw"] == pytest.approx((45.0 + 0.05 * BONUS_HEALTH) * _amp(40))
 
     def test_max_damage_identity_matches_the_wiki_row(self, dr_mundo_data) -> None:
         """(minimum) x 1.4 must reproduce the wiki's "Maximum" row exactly.
@@ -306,28 +278,18 @@ class TestEActive:
         """
         ability = dr_mundo_data["abilities"]["E"][0]
         for rank in range(1, 6):
-            minimum = extract_named(
-                ability, "Minimum Bonus Physical Damage", rank, _stats(), None
-            )
-            maximum = extract_named(
-                ability, "Maximum Bonus Physical Damage", rank, _stats(), None
-            )
+            minimum = extract_named(ability, "Minimum Bonus Physical Damage", rank, _stats(), None)
+            maximum = extract_named(ability, "Maximum Bonus Physical Damage", rank, _stats(), None)
             assert minimum * (1.0 + E_MAX_DAMAGE_AMP) == pytest.approx(maximum)
 
         # And the module reproduces it: rank 5, no bonus health, 70% missing.
-        entry = _abilities(
-            dr_mundo_data, bonus_health=0.0, mundo_missing_health_percent=70
-        )["E"]
+        entry = _abilities(dr_mundo_data, bonus_health=0.0, mundo_missing_health_percent=70)["E"]
         assert entry["total_raw"] == pytest.approx(63.0)
 
     def test_default_missing_health_is_thirty_percent(self, dr_mundo_data) -> None:
         """The declared OPTIONS default must match the parse fallback."""
-        explicit = _abilities(
-            dr_mundo_data, mundo_missing_health_percent=DEFAULT_MISSING_PERCENT
-        )
-        assert _abilities(dr_mundo_data)["E"]["total_raw"] == pytest.approx(
-            explicit["E"]["total_raw"]
-        )
+        explicit = _abilities(dr_mundo_data, mundo_missing_health_percent=DEFAULT_MISSING_PERCENT)
+        assert _abilities(dr_mundo_data)["E"]["total_raw"] == pytest.approx(explicit["E"]["total_raw"])
         assert _abilities(dr_mundo_data)["E"]["total_raw"] == pytest.approx(169.857142)
 
     def test_empowers_next_auto_once_per_cast(self, dr_mundo_data) -> None:
@@ -367,9 +329,7 @@ class TestR:
     def test_nearby_champions_only_help_at_rank_three(self, dr_mundo_data) -> None:
         """+5% per nearby champion, rank 3 only."""
         alone = _abilities(dr_mundo_data)["R"]["stat_buff"]["base_health"]
-        crowded = _abilities(dr_mundo_data, r_nearby_champions=2)["R"]["stat_buff"][
-            "base_health"
-        ]
+        crowded = _abilities(dr_mundo_data, r_nearby_champions=2)["R"]["stat_buff"]["base_health"]
         assert crowded == pytest.approx(alone * (1.0 + 2 * R_NEARBY_CHAMPION_BONUS))
         assert crowded == pytest.approx(362.2575)
 
@@ -381,16 +341,8 @@ class TestR:
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 1},
         }
         alone = parse_champion_abilities(dr_mundo_data, LEVEL, 0.0, **params)
-        crowded = parse_champion_abilities(
-            dr_mundo_data,
-            LEVEL,
-            0.0,
-            champion_options={"r_nearby_champions": 4},
-            **params,
-        )
-        assert alone["R"]["stat_buff"]["base_health"] == pytest.approx(
-            crowded["R"]["stat_buff"]["base_health"]
-        )
+        crowded = parse_champion_abilities(dr_mundo_data, LEVEL, 0.0, champion_options={"r_nearby_champions": 4}, **params)
+        assert alone["R"]["stat_buff"]["base_health"] == pytest.approx(crowded["R"]["stat_buff"]["base_health"])
 
     def test_cooldown(self, dr_mundo_data) -> None:
         assert _abilities(dr_mundo_data)["R"]["cooldown"] == pytest.approx(120.0)
@@ -435,9 +387,7 @@ class TestBuffOrdering:
             ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
         )
         assert "R" not in abilities
-        assert abilities["E"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(
-            0.032 * MAX_HEALTH
-        )
+        assert abilities["E"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(0.032 * MAX_HEALTH)
 
 
 # ---------------------------------------------------------------------------
@@ -454,23 +404,15 @@ class TestMissingHealthIsOneInput:
     """
 
     def test_only_two_options_exist(self) -> None:
-        assert {option["key"] for option in OPTIONS} == {
-            "mundo_missing_health_percent",
-            "r_nearby_champions",
-            "e_reset_throughput",
-        }
+        assert {option["key"] for option in OPTIONS} == {"mundo_missing_health_percent", "r_nearby_champions", "e_reset_throughput"}
 
     @pytest.mark.parametrize("missing", range(0, 101, 5))
-    def test_both_consumers_track_the_single_option(
-        self, dr_mundo_data, missing
-    ) -> None:
+    def test_both_consumers_track_the_single_option(self, dr_mundo_data, missing) -> None:
         abilities = _abilities(dr_mundo_data, mundo_missing_health_percent=missing)
         base_bonus = 45.0 + 0.05 * BONUS_HEALTH
 
         assert abilities["E"]["total_raw"] == pytest.approx(base_bonus * _amp(missing))
-        assert abilities["R"]["stat_buff"]["base_health"] == pytest.approx(
-            R_RANK_3_PERCENT * MAX_HEALTH * missing / 100.0
-        )
+        assert abilities["R"]["stat_buff"]["base_health"] == pytest.approx(R_RANK_3_PERCENT * MAX_HEALTH * missing / 100.0)
 
     def test_both_move_together_monotonically(self, dr_mundo_data) -> None:
         """More missing health never means less E damage or less R health."""
@@ -512,13 +454,7 @@ class TestSlots:
 
     def test_skill_order_is_q_then_e_then_w(self, dr_mundo_data) -> None:
         """Q maxed at 9, E at 13, W at 18, R at 6/11/16."""
-        ranks = {
-            level: {
-                slot: get_ability_rank(slot, level, "Dr. Mundo")
-                for slot in ("Q", "W", "E", "R")
-            }
-            for level in (9, 13, 16, 18)
-        }
+        ranks = {level: {slot: get_ability_rank(slot, level, "Dr. Mundo") for slot in ("Q", "W", "E", "R")} for level in (9, 13, 16, 18)}
         assert ranks[9]["Q"] == 5
         assert ranks[13]["E"] == 5
         assert ranks[18]["W"] == 5
@@ -575,9 +511,7 @@ class TestFightIntegration:
         stats = result["champion_stats"]
         e_row = result["breakdown"]["E"]["total_damage"]
 
-        expected_bonus = (45.0 + 0.05 * pre_buff["bonus_health"]) * _amp(
-            DEFAULT_MISSING_PERCENT
-        )
+        expected_bonus = (45.0 + 0.05 * pre_buff["bonus_health"]) * _amp(DEFAULT_MISSING_PERCENT)
         assert e_row == pytest.approx(expected_bonus + stats["attack_damage"])
         assert e_row > expected_bonus
         # There is no auto stream here, so that swing can only be E's own.
@@ -592,16 +526,12 @@ class TestFightIntegration:
         assert grant > 0.0
         assert stats["health"] == pytest.approx(buffed_health)
         assert stats["bonus_attack_damage"] == pytest.approx(0.032 * buffed_health)
-        assert stats["attack_damage"] == pytest.approx(
-            pre_buff["base_attack_damage"] + 0.032 * buffed_health
-        )
+        assert stats["attack_damage"] == pytest.approx(pre_buff["base_attack_damage"] + 0.032 * buffed_health)
 
     def test_r_base_health_does_not_become_bonus_health(self, dr_mundo_data) -> None:
         """Bonus health must be untouched by R — Bloodmail must not grow."""
         result, pre_buff, _ = self._reference(dr_mundo_data)
-        assert result["champion_stats"]["bonus_health"] == pytest.approx(
-            pre_buff["bonus_health"]
-        )
+        assert result["champion_stats"]["bonus_health"] == pytest.approx(pre_buff["bonus_health"])
 
     def test_bloodmail_does_not_convert_rs_base_health(self, dr_mundo_data) -> None:
         """The base-vs-bonus split, tested against the item that cares.
@@ -617,9 +547,7 @@ class TestFightIntegration:
         stats = _one_rotation(dr_mundo_data, items)["champion_stats"]
 
         assert pre_buff["bonus_attack_damage"] > 0.0  # the item conversion fired
-        assert stats["bonus_attack_damage"] == pytest.approx(
-            pre_buff["bonus_attack_damage"] + 0.032 * (pre_buff["health"] + grant)
-        )
+        assert stats["bonus_attack_damage"] == pytest.approx(pre_buff["bonus_attack_damage"] + 0.032 * (pre_buff["health"] + grant))
 
     def test_r_contributes_no_damage_to_the_rotation(self, dr_mundo_data) -> None:
         assert _one_rotation(dr_mundo_data)["breakdown"]["R"]["total_damage"] == 0.0
@@ -630,9 +558,7 @@ class TestFightIntegration:
         breakdown = result["breakdown"]
         assert breakdown["Q"]["total_damage"] > 0.0
         assert breakdown["W"]["total_damage"] > 0.0
-        assert result["damage_by_type"]["magic"] == pytest.approx(
-            breakdown["Q"]["total_damage"] + breakdown["W"]["total_damage"]
-        )
+        assert result["damage_by_type"]["magic"] == pytest.approx(breakdown["Q"]["total_damage"] + breakdown["W"]["total_damage"])
 
 
 class TestReviewedCrowdControl:
@@ -643,12 +569,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Dr. Mundo")
-        assert dr_mundo.MODULE_CC == {
-            "Q": "slow",
-            "W": "none",
-            "E": "none",
-            "R": "none",
-        }
+        assert dr_mundo.MODULE_CC == {"Q": "slow", "W": "none", "E": "none", "R": "none"}
         assert "slows them by 40% for 2 seconds" in cc_review.slot_text(data, "Q")
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
 

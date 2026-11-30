@@ -28,13 +28,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert lucian.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "R": "none",
-            "P": "none",
-            "E": "none",
-        }
+        assert lucian.MODULE_CC == {"Q": "none", "W": "none", "R": "none", "P": "none", "E": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 

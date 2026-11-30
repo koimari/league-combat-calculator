@@ -14,13 +14,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Renata Glasc")
         # A cc-only slot states its kind in MODULE_CC like any other and
         # publishes the sourced interval as a ControlEvent (CF8).
-        assert renata_glasc.MODULE_CC == {
-            "Q": "root",
-            "E": "slow",
-            "R": "berserk",
-            "P": "none",
-            "W": "none",
-        }
+        assert renata_glasc.MODULE_CC == {"Q": "root", "E": "slow", "R": "berserk", "P": "none", "W": "none"}
         q_text = cc_review.slot_text(data, "Q")
         assert "deals magic damage to the first enemy hit and roots them" in q_text
         # The recast's stun lands on the enemies the thrown target passes

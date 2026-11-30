@@ -30,10 +30,7 @@ from src.calculator.item_source import is_ordinary_sr_item
 from src.calculator.item_stat_block import get_item_stats
 from src.calculator.stats import calculate_total_stats
 from tests import item_probe
-from tests.fixtures.stats_only_certified_effect_text import (
-    CERTIFIED_EFFECT_TEXT,
-    effect_fingerprint,
-)
+from tests.fixtures.stats_only_certified_effect_text import CERTIFIED_EFFECT_TEXT, effect_fingerprint
 
 # The SR-admitted items whose current cached data classifies as stats_only.
 # Computed live, behind the same predicate the optimizer's candidate pool
@@ -46,11 +43,7 @@ from tests.fixtures.stats_only_certified_effect_text import (
 def _all_stats_only_items() -> list[dict]:
     items = fetch_item_data()
     sr_items = [item for item in items.values() if is_ordinary_sr_item(item)]
-    return [
-        item
-        for item in sr_items
-        if item_probe.attacker_coverage(item)["status"] == "stats_only"
-    ]
+    return [item for item in sr_items if item_probe.attacker_coverage(item)["status"] == "stats_only"]
 
 
 _CERTIFIED_ITEMS = _all_stats_only_items()
@@ -108,9 +101,7 @@ def test_fingerprint_registry_matches_the_described_subset_exactly():
     fingerprinted, and nothing else -- an item cannot silently join or leave
     the described subset without this registry being updated alongside it.
     """
-    described_names = {
-        name for name, item in _ITEMS_BY_NAME.items() if effect_fingerprint(item)
-    }
+    described_names = {name for name, item in _ITEMS_BY_NAME.items() if effect_fingerprint(item)}
 
     assert described_names == set(CERTIFIED_EFFECT_TEXT)
 
@@ -161,22 +152,13 @@ _ISOLATED_STAT_FIELDS: dict[str, str] = {
     "gold_per_10": "gold_per_10",
     "critical_strike_damage_percent": "critical_strike_damage_percent",
 }
-_ROUNDED_ISOLATED_FIELDS = {
-    "bonus_health",
-    "bonus_attack_damage",
-    "ability_power",
-    "bonus_armor",
-    "bonus_magic_resistance",
-    "bonus_mana",
-}
+_ROUNDED_ISOLATED_FIELDS = {"bonus_health", "bonus_attack_damage", "ability_power", "bonus_armor", "bonus_magic_resistance", "bonus_mana"}
 
 # attack_speed_percent is not isolated on its own (the output field also
 # carries the champion's level-based AS growth), so it is checked as a
 # before/after delta instead -- the field itself is never rounded, so the
 # delta is exact regardless of the champion's base attack speed.
-_DELTA_STAT_FIELDS: dict[str, str] = {
-    "attack_speed_percent": "bonus_attack_speed",
-}
+_DELTA_STAT_FIELDS: dict[str, str] = {"attack_speed_percent": "bonus_attack_speed"}
 
 _FIXTURE_CHAMPION_NAME = "Ashe"
 _FIXTURE_LEVEL = 18
@@ -195,11 +177,7 @@ def test_certified_item_stat_contribution_matches_cached_stat_block(item_name):
         if not expected_value:
             continue
         tolerance = 0.5 if output_field in _ROUNDED_ISOLATED_FIELDS else 1e-6
-        assert equipped[output_field] == pytest.approx(expected_value, abs=tolerance), (
-            item_name,
-            stat_key,
-            output_field,
-        )
+        assert equipped[output_field] == pytest.approx(expected_value, abs=tolerance), (item_name, stat_key, output_field)
 
     if any(expected.get(key) for key in _DELTA_STAT_FIELDS):
         baseline = calculate_total_stats(champion, _FIXTURE_LEVEL, [])
@@ -208,10 +186,7 @@ def test_certified_item_stat_contribution_matches_cached_stat_block(item_name):
             if not expected_value:
                 continue
             delta = equipped[output_field] - baseline[output_field]
-            assert delta == pytest.approx(expected_value, abs=1e-6), (
-                item_name,
-                stat_key,
-            )
+            assert delta == pytest.approx(expected_value, abs=1e-6), (item_name, stat_key)
 
 
 def test_a_meaningful_number_of_certified_items_carry_a_checkable_stat():
@@ -224,8 +199,6 @@ def test_a_meaningful_number_of_certified_items_carry_a_checkable_stat():
     checked = 0
     for item in _CERTIFIED_ITEMS:
         stats = get_item_stats(item)
-        if any(
-            stats.get(key) for key in {**_ISOLATED_STAT_FIELDS, **_DELTA_STAT_FIELDS}
-        ):
+        if any(stats.get(key) for key in {**_ISOLATED_STAT_FIELDS, **_DELTA_STAT_FIELDS}):
             checked += 1
     assert checked >= 40

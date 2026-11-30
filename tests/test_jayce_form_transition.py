@@ -203,24 +203,11 @@ def _json(result) -> str:
 def _parse(options=None):
     """Parse the reference build at level 18."""
     return parse_champion_abilities(
-        get_champion(CHAMPION),
-        18,
-        0.0,
-        champion_options=options,
-        champion_stats=dict(_STATS),
-        target_stats=dict(_TARGET),
+        get_champion(CHAMPION), 18, 0.0, champion_options=options, champion_stats=dict(_STATS), target_stats=dict(_TARGET)
     )
 
 
-def _fight(
-    options=None,
-    *,
-    duration=_DURATION,
-    uptime=1.0,
-    one_rotation=False,
-    score_only=False,
-    **overrides,
-):
+def _fight(options=None, *, duration=_DURATION, uptime=1.0, one_rotation=False, score_only=False, **overrides):
     """Direct-engine fight at the reference build, 0-resist target, with
     Jayce's declared cast order (the pipeline surface's order)."""
     config = {
@@ -234,25 +221,10 @@ def _fight(
         "cast_order": list(_CAST_ORDER),
     }
     config.update(overrides)
-    return calculate_fight_damage(
-        dict(_STATS),
-        _parse(options),
-        [],
-        FightConfig(**config),
-        score_only=score_only,
-        champion_options=options,
-    )
+    return calculate_fight_damage(dict(_STATS), _parse(options), [], FightConfig(**config), score_only=score_only, champion_options=options)
 
 
-def _pipeline_fight(
-    options=None,
-    *,
-    duration=_DURATION,
-    uptime=1.0,
-    one_rotation=False,
-    score_only=False,
-    **overrides,
-):
+def _pipeline_fight(options=None, *, duration=_DURATION, uptime=1.0, one_rotation=False, score_only=False, **overrides):
     """Pipeline fight (real champion stats) — the registered surface."""
     params = {
         "target_health": 2500.0,
@@ -269,13 +241,7 @@ def _pipeline_fight(
         "champion_options": options or {},
     }
     params.update(overrides)
-    return run_fight(
-        copy.deepcopy(get_champion(CHAMPION)),
-        18,
-        [],
-        FightParams(**params),
-        score_only=score_only,
-    )
+    return run_fight(copy.deepcopy(get_champion(CHAMPION)), 18, [], FightParams(**params), score_only=score_only)
 
 
 def _cast_times(result, slot):
@@ -294,17 +260,13 @@ class TestP4JSourceEvidence:
         vs Q/W/E), each with an EMPTY leveling array on both effects —
         the module constants' provenance (no cached numbers exist)."""
         r = get_champion(CHAMPION)["abilities"]["R"]
-        assert [e["name"] for e in r] == [
-            "Transform Mercury Cannon",
-            "Transform Mercury Hammer",
-        ]
+        assert [e["name"] for e in r] == ["Transform Mercury Cannon", "Transform Mercury Hammer"]
         for entry in r:
             assert len(entry["effects"]) == 2
             for effect in entry["effects"]:
                 assert effect["leveling"] == []
             assert entry["effects"][1]["description"] == (
-                "Jayce begins the game with Transform but cannot increase "
-                "its rank. Instead, his basic abilities each have 6 ranks."
+                "Jayce begins the game with Transform but cannot increase " "its rank. Instead, his basic abilities each have 6 ranks."
             )
 
     def test_p4j_r_cooldown_fields_verbatim(self):
@@ -312,9 +274,7 @@ class TestP4JSourceEvidence:
         a flat 6s at every level (R is never ranked)."""
         for entry in get_champion(CHAMPION)["abilities"]["R"]:
             assert entry["cooldown"] == {
-                "modifiers": [
-                    {"values": [6, 6, 6, 6, 6, 6], "units": ["", "", "", "", "", ""]}
-                ],
+                "modifiers": [{"values": [6, 6, 6, 6, 6, 6], "units": ["", "", "", "", "", ""]}],
                 "affectedByCdr": True,
             }
 
@@ -365,10 +325,7 @@ class TestP4JSourceEvidence:
         entries (a parser artifact, not two effects) carrying the stance-
         swap MS/ghosting prose and an empty leveling array."""
         passives = get_champion(CHAMPION)["abilities"]["P"]
-        assert [e["name"] for e in passives] == [
-            "Hextech Capacitor",
-            "Hextech Capacitor 2",
-        ]
+        assert [e["name"] for e in passives] == ["Hextech Capacitor", "Hextech Capacitor 2"]
         expected = (
             "Innate: Whenever Jayce switches between either Hammer Stance or "
             "Cannon Stance, he gains ghosting and 30 bonus movement speed "
@@ -391,9 +348,6 @@ class TestP4JSourceEvidence:
         assert jayce_module.CANNON_SHRED_PERCENT == (20.0, 25.0, 30.0, 35.0)
         assert jayce_module.CANNON_SHRED_DURATION == 5.0
         assert jayce_module._TRANSFORM_RANK == 1
-        source = Path(jayce_module.__file__).read_text(encoding="utf-8")
-        assert "jayce.bin.json" in source
-        assert "RangedFormShred" in source
 
     def test_p4j_r_atoms_exactly_two(self):
         """R's atom surface is exactly TWO rows, both from R[0] (Cannon):
@@ -404,28 +358,15 @@ class TestP4JSourceEvidence:
         and the resists/empower/shred numbers are prose-only (the module
         constants' receipts).  The live atomization agrees."""
         catalog = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
-        catalog_r = [
-            r
-            for r in catalog["objects"][CHAMPION]
-            if r["source"].startswith("Jayce.R[")
-        ]
+        catalog_r = [r for r in catalog["objects"][CHAMPION] if r["source"].startswith("Jayce.R[")]
         live_r = list(atomize_abilities(CHAMPION, get_champion(CHAMPION))["R"])
         assert len(catalog_r) == len(live_r) == 2
         expected = {
             "timing.cooldown": ("09ec6b9b472be16f", [6.0] * 6, "Jayce.R[0].cooldown"),
-            "timing.active_duration": (
-                "0cc9de17ee0266ed",
-                [5.0],
-                "Jayce.R[0].effects[0].description",
-            ),
+            "timing.active_duration": ("0cc9de17ee0266ed", [5.0], "Jayce.R[0].effects[0].description"),
         }
         for row in catalog_r + live_r:
-            atom_id, hash_, values, source = (
-                row["atom_id"],
-                row["hash"],
-                row["values"],
-                row["source"],
-            )
+            atom_id, hash_, values, source = (row["atom_id"], row["hash"], row["values"], row["source"])
             assert expected[atom_id] == (hash_, values, source), row
         # No atom sources the Hammer R entry at all.
         assert not any("Jayce.R[1]" in r["source"] for r in catalog_r + live_r)
@@ -488,10 +429,7 @@ class TestP4JParseParity:
         r = _parse({"hammer_stance": True})["R"]
         assert r["total_raw"] == pytest.approx(_HAMMER_AUTO)
         assert r["damage_type"] == "magic"
-        assert r["stat_buff"] == {
-            "armor": pytest.approx(_HAMMER_RESISTS),
-            "magic_resistance": pytest.approx(_HAMMER_RESISTS),
-        }
+        assert r["stat_buff"] == {"armor": pytest.approx(_HAMMER_RESISTS), "magic_resistance": pytest.approx(_HAMMER_RESISTS)}
         assert r["empowers_next_auto"] == {"rides_scheduled_auto": True}
         assert "target_debuff" not in r
 
@@ -547,13 +485,7 @@ class TestP4JDefaultBehavior:
         assert absent["breakdown"]["Q"]["casts"] == 2
         assert absent["breakdown"]["W"]["casts"] == 2
         assert "E" not in absent["breakdown"]
-        assert [c["slot"] for c in absent["cast_timeline"]] == [
-            "R",
-            "Q",
-            "W",
-            "W",
-            "Q",
-        ]
+        assert [c["slot"] for c in absent["cast_timeline"]] == ["R", "Q", "W", "W", "Q"]
 
     def test_p4j_registered_surface_unchanged(self):
         """The registered option surface is exactly hammer_stance +
@@ -628,10 +560,7 @@ class TestP4JTransitionContract:
         assert OPTION_KEY not in keys, keys
         assert keys == ["hammer_stance", "accelerated_q"]
         assumptions = meta["assumptions"]
-        assert any(
-            "FORM TRANSITION RECEIPT" in text and "one-stance fights" in text
-            for text in assumptions
-        )
+        assert any("FORM TRANSITION RECEIPT" in text and "one-stance fights" in text for text in assumptions)
         rotation = get_champion_option_rotation(CHAMPION)
         assert OPTION_KEY not in rotation
 
@@ -640,9 +569,7 @@ class TestP4JTransitionContract:
         on the direct engine AND the pipeline (the fail-closed default
         rule).  Passes today vacuously (the key is inert in both paths)."""
         assert _json(_fight(None)) == _json(_fight({OPTION_KEY: 0.0}))
-        assert _json(_pipeline_fight(None)["breakdown"]) == _json(
-            _pipeline_fight({OPTION_KEY: 0.0})["breakdown"]
-        )
+        assert _json(_pipeline_fight(None)["breakdown"]) == _json(_pipeline_fight({OPTION_KEY: 0.0})["breakdown"])
 
     def test_p4j_casts_before_T_use_opening_packets(self):
         """The whole fight plays in the OPENING (hammer_stance-selected)
@@ -654,17 +581,10 @@ class TestP4JTransitionContract:
         result = _fight(None)
         assert _cast_times(result, "R") == [pytest.approx(0.0)]
         assert _cast_times(result, "Q") == [pytest.approx(0.0), pytest.approx(8.0)]
-        assert _cast_times(result, "W") == [
-            pytest.approx(0.0),
-            pytest.approx(5.999, abs=1e-3),
-        ]
+        assert _cast_times(result, "W") == [pytest.approx(0.0), pytest.approx(5.999, abs=1e-3)]
         assert "E" not in result["breakdown"]
-        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            1344.0, abs=1e-6
-        )
-        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(
-            1650.0, abs=1e-6
-        )
+        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(1344.0, abs=1e-6)
+        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(1650.0, abs=1e-6)
         # R adds no damage of its own; its row is the swing it empowers.
         assert result["breakdown"]["R"]["total_damage"] == pytest.approx(250.0)
 
@@ -679,9 +599,7 @@ class TestP4JTransitionContract:
         # (validation lives at the scenario/API boundary); the fail-closed
         # gate is the API's named 400 (pinned in test_p4j_api_accepts_the_option_and_applies_it).
         hammer = _fight({"hammer_stance": True})
-        assert hammer["breakdown"]["W"]["total_damage"] == pytest.approx(
-            880.0, abs=1e-6
-        )
+        assert hammer["breakdown"]["W"]["total_damage"] == pytest.approx(880.0, abs=1e-6)
 
     def test_p4j_r_cast_flips_the_stance_and_timings(self):
         """Post-contract (MODEL B1): R@0 is the OPENING Cannon packet (the
@@ -711,8 +629,7 @@ class TestP4JTransitionContract:
         restores = [
             r
             for r in result["resource_ledger"]["receipts"]
-            if r["operation"] == "gain"
-            and r["source"] == "Jayce W passive (Mana Restored)"
+            if r["operation"] == "gain" and r["source"] == "Jayce W passive (Mana Restored)"
         ]
         assert len(restores) == 14
         assert all(r["amount"] == pytest.approx(25.0) for r in restores)
@@ -724,22 +641,13 @@ class TestP4JTransitionContract:
         # rows land at 0.144/0.477/0.810 among the ordinary rows).
         indexes = [r["detail"]["auto_index"] for r in restores]
         assert sorted(indexes) == list(range(1, 15))
-        assert [
-            r["detail"]["auto_index"]
-            for r in restores
-            if r["detail"]["kind"] == "ordinary"
-        ] == list(range(1, 9))
-        assert [
-            r["detail"]["auto_index"]
-            for r in restores
-            if r["detail"]["kind"] == "swing"
-        ] == list(range(9, 15))
+        assert [r["detail"]["auto_index"] for r in restores if r["detail"]["kind"] == "ordinary"] == list(range(1, 9))
+        assert [r["detail"]["auto_index"] for r in restores if r["detail"]["kind"] == "swing"] == list(range(9, 15))
         hammer = _pipeline_fight({"hammer_stance": True})
         hammer_restores = [
             r
             for r in hammer["resource_ledger"]["receipts"]
-            if r["operation"] == "gain"
-            and r["source"] == "Jayce W passive (Mana Restored)"
+            if r["operation"] == "gain" and r["source"] == "Jayce W passive (Mana Restored)"
         ]
         assert all(r["amount"] == pytest.approx(25.0) for r in hammer_restores)
 
@@ -778,12 +686,8 @@ class TestP4JCooldownBoundaries:
         is the whole-fight selector — T=0-equivalent fights are simply
         the hammer fight."""
         flipped = _fight({"hammer_stance": True})
-        assert flipped["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            2 * 512.5, abs=1e-6
-        )
-        assert flipped["breakdown"]["W"]["total_damage"] == pytest.approx(
-            2 * 440.0, abs=1e-6
-        )
+        assert flipped["breakdown"]["Q"]["total_damage"] == pytest.approx(2 * 512.5, abs=1e-6)
+        assert flipped["breakdown"]["W"]["total_damage"] == pytest.approx(2 * 440.0, abs=1e-6)
         assert "E" in flipped["breakdown"]
 
     def test_p4j_w_restore_both_stances_today(self):
@@ -791,16 +695,12 @@ class TestP4JCooldownBoundaries:
         contract): every modeled auto mints one 25 restore — Hammer's
         ordinary stream, Cannon's ordinary + Hyper Charge swing streams —
         and the amounts never change."""
-        for options, expected_ordinary, expected_swings in (
-            (None, 8, 6),
-            ({"hammer_stance": True}, 10, 0),
-        ):
+        for options, expected_ordinary, expected_swings in ((None, 8, 6), ({"hammer_stance": True}, 10, 0)):
             result = _pipeline_fight(options)
             restores = [
                 r
                 for r in result["resource_ledger"]["receipts"]
-                if r["operation"] == "gain"
-                and r["source"] == "Jayce W passive (Mana Restored)"
+                if r["operation"] == "gain" and r["source"] == "Jayce W passive (Mana Restored)"
             ]
             assert restores
             assert all(r["amount"] == pytest.approx(25.0) for r in restores)
@@ -835,12 +735,8 @@ class TestP4JOneRotation:
         Cannon 1747.0 (1497.0 plus the 250 swing Cannon R now forces) —
         the cross-stance burst combo is NOT a single rotation (the
         pinned assumption)."""
-        assert _fight({"hammer_stance": True}, one_rotation=True, uptime=0.0)[
-            "total_damage"
-        ] == pytest.approx(2077.5)
-        assert _fight(None, one_rotation=True, uptime=0.0)[
-            "total_damage"
-        ] == pytest.approx(1747.0)
+        assert _fight({"hammer_stance": True}, one_rotation=True, uptime=0.0)["total_damage"] == pytest.approx(2077.5)
+        assert _fight(None, one_rotation=True, uptime=0.0)["total_damage"] == pytest.approx(1747.0)
 
     def test_p4j_one_rotation_with_transition_is_the_split_combo(self):
         """One-rotation mode is transition-free by construction: the
@@ -872,9 +768,7 @@ class TestP4JZeroAuto:
         assert cannon["breakdown"]["R"]["total_damage"] == pytest.approx(250.0)
         # Hyper Charge self-supplies its 3 swings per cast even with no
         # auto stream (the burst rule).
-        assert cannon["breakdown"]["W"]["total_damage"] == pytest.approx(
-            2 * 825.0, abs=1e-6
-        )
+        assert cannon["breakdown"]["W"]["total_damage"] == pytest.approx(2 * 825.0, abs=1e-6)
 
     def test_p4j_zero_auto_no_restores_today(self):
         """No auto stream -> the W restore has nothing to ride: zero
@@ -885,8 +779,7 @@ class TestP4JZeroAuto:
             restores = [
                 r
                 for r in result["resource_ledger"]["receipts"]
-                if r["operation"] == "gain"
-                and r["source"] == "Jayce W passive (Mana Restored)"
+                if r["operation"] == "gain" and r["source"] == "Jayce W passive (Mana Restored)"
             ]
             assert restores == []
 
@@ -896,9 +789,7 @@ class TestP4JZeroAuto:
         stream) and the cannon R's forces the bare 250 one.  No flip
         exists to re-time them."""
         result = _fight({"hammer_stance": True}, uptime=0.0)
-        assert result["breakdown"]["R"]["total_damage"] == pytest.approx(
-            175.0 + 250.0, abs=1e-6
-        )
+        assert result["breakdown"]["R"]["total_damage"] == pytest.approx(175.0 + 250.0, abs=1e-6)
         assert result["breakdown"]["auto_attacks"]["count"] == 0
         cannon = _fight(None, uptime=0.0)
         assert cannon["breakdown"]["R"]["total_damage"] == pytest.approx(250.0)

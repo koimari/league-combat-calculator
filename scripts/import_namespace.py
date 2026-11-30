@@ -48,18 +48,12 @@ _DOCSTRING = re.compile(r'""".*?"""', re.DOTALL)
 
 def _modules(root: Path = SRC) -> list[Path]:
     """Every `.py` under the source root, in tree order."""
-    return [
-        path for path in sorted(root.rglob("*.py")) if "__pycache__" not in path.parts
-    ]
+    return [path for path in sorted(root.rglob("*.py")) if "__pycache__" not in path.parts]
 
 
 def _named(path: Path) -> str:
     """A module's path under the repo, or its own path when it is elsewhere."""
-    return (
-        path.relative_to(ROOT).as_posix()
-        if path.is_relative_to(ROOT)
-        else path.as_posix()
-    )
+    return path.relative_to(ROOT).as_posix() if path.is_relative_to(ROOT) else path.as_posix()
 
 
 def _code_lines(text: str) -> list[str]:
@@ -110,10 +104,7 @@ def growth_formula_sites(root: Path = SRC) -> list[str]:
 def cooldown_reimplementations(root: Path = ROOT) -> list[str]:
     """The DPS matrix taking the cooldown helper rather than writing it again."""
     source = (root / COOLDOWN_BORROWER).read_text(encoding="utf-8")
-    imported = next(
-        (line for line in source.splitlines() if line.startswith("from .stats import")),
-        "",
-    )
+    imported = next((line for line in source.splitlines() if line.startswith("from .stats import")), "")
     findings = []
     if "effective_cooldown" not in imported:
         findings.append(f"{COOLDOWN_BORROWER} does not import effective_cooldown")
@@ -127,12 +118,7 @@ def cooldown_reimplementations(root: Path = ROOT) -> list[str]:
 
 def check() -> list[str]:
     """Every finding across the four rules."""
-    return [
-        *bare_calculator_imports(),
-        *sys_path_inserts(),
-        *growth_formula_sites(),
-        *cooldown_reimplementations(),
-    ]
+    return [*bare_calculator_imports(), *sys_path_inserts(), *growth_formula_sites(), *cooldown_reimplementations()]
 
 
 if __name__ == "__main__":

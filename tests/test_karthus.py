@@ -5,12 +5,7 @@ from functools import partial
 import pytest
 
 from src.calculator.calculate import calculate_payload
-from src.calculator.champions import (
-    get_champion_cast_order,
-    get_champion_options_meta,
-    karthus,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_cast_order, get_champion_options_meta, karthus, parse_champion_abilities
 from src.calculator.stats import calculate_total_stats
 from tests import cc_review
 from tests import champion_closure as closure
@@ -19,35 +14,18 @@ from tests.ability_math import parts_raw_total
 RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 
-def _parse(
-    karthus_data,
-    parse_at,
-    *,
-    wall=True,
-    isolated=True,
-    ticks=5,
-    roster_count=1,
-):
+def _parse(karthus_data, parse_at, *, wall=True, isolated=True, ticks=5, roster_count=1):
     return parse_at(
         karthus_data,
         18,
         ap=200,
         ability_ranks=RANKS,
-        target_stats={
-            "target_max_health": 2500.0,
-            "roster_target_count": float(roster_count),
-        },
-        champion_options={
-            "wall_contact": wall,
-            "q_isolated": isolated,
-            "e_ticks": ticks,
-        },
+        target_stats={"target_max_health": 2500.0, "roster_target_count": float(roster_count)},
+        champion_options={"wall_contact": wall, "q_isolated": isolated, "e_ticks": ticks},
     )
 
 
-def test_alive_rotation_uses_isolated_q_selected_e_ticks_and_channelled_r(
-    karthus_data, parse_at
-):
+def test_alive_rotation_uses_isolated_q_selected_e_ticks_and_channelled_r(karthus_data, parse_at):
     _, abilities = _parse(karthus_data, parse_at)
 
     # Q5 isolated @ 200 AP: 232 + 140 = 372.
@@ -71,16 +49,10 @@ def test_q_isolation_fails_closed_for_a_multi_target_hit(karthus_data, parse_at)
     assert "multi-target" in multiple["Q"]["detail"]
 
 
-def test_wall_reduction_applies_before_every_damage_source(
-    karthus_data, parse_at, fight
-):
+def test_wall_reduction_applies_before_every_damage_source(karthus_data, parse_at, fight):
     stats, with_wall = _parse(karthus_data, parse_at, wall=True)
     _, without_wall = _parse(karthus_data, parse_at, wall=False)
-    config = {
-        "target_magic_resistance": 100,
-        "cast_order": get_champion_cast_order("Karthus"),
-        "enforce_resource_limits": True,
-    }
+    config = {"target_magic_resistance": 100, "cast_order": get_champion_cast_order("Karthus"), "enforce_resource_limits": True}
     reduced = fight(stats, with_wall, **config)
     normal = fight(stats, without_wall, **config)
 
@@ -105,11 +77,7 @@ def test_defile_tick_count_controls_damage_time_and_mana(karthus_data, parse_at)
 def test_public_metadata_keeps_the_certified_sequence():
     meta = get_champion_options_meta("Karthus")
 
-    assert {option["key"] for option in meta["options"]} == {
-        "wall_contact",
-        "q_isolated",
-        "e_ticks",
-    }
+    assert {option["key"] for option in meta["options"]} == {"wall_contact", "q_isolated", "e_ticks"}
     # The certified W -> Q -> E -> R sequence itself stays unreorderable.
     assert karthus.CAST_ORDER == ("W", "Q", "E", "R")
     assert karthus.CUSTOM_CAST_ORDER_REFUSAL
@@ -125,14 +93,7 @@ def test_public_metadata_keeps_the_certified_sequence():
 def _timed_payload(duration, **extra):
     """One real timed fight through the public payload path (no items)."""
     return calculate_payload(
-        {
-            "champion": "Karthus",
-            "level": 18,
-            "items": [],
-            "fight_mode": "time_based",
-            "fight_duration": float(duration),
-            **extra,
-        }
+        {"champion": "Karthus", "level": 18, "items": [], "fight_mode": "time_based", "fight_duration": float(duration), **extra}
     )
 
 
@@ -168,10 +129,7 @@ def test_defile_pulses_stop_at_mana_exhaustion():
     assert ticks_20 == ticks_30 == 28  # exhaustion: no growth past 20s
     assert ticks_30 < 3 * ticks_10  # honest cutoff, not duration scaling
     # The engine names the dropped pulses in its receipt.
-    assert any(
-        "insufficient resource omitted" in note and "E" in note
-        for note in thirty["notes"]
-    )
+    assert any("insufficient resource omitted" in note and "E" in note for note in thirty["notes"])
 
 
 def test_lay_waste_recasts_on_its_cooldown_across_the_window():
@@ -191,15 +149,10 @@ def test_lay_waste_recasts_on_its_cooldown_across_the_window():
 def test_timed_defile_ignores_the_one_rotation_tick_selector():
     """`e_ticks` is one-rotation-only; timed ticks come from the window."""
     default = _timed_payload(10)
-    maxed = _timed_payload(
-        10,
-        champion_options={"wall_contact": True, "q_isolated": True, "e_ticks": 40},
-    )
+    maxed = _timed_payload(10, champion_options={"wall_contact": True, "q_isolated": True, "e_ticks": 40})
 
     assert _defile_tick_count(default) == _defile_tick_count(maxed)
-    assert default["breakdown"]["E"]["total_damage"] == pytest.approx(
-        maxed["breakdown"]["E"]["total_damage"]
-    )
+    assert default["breakdown"]["E"]["total_damage"] == pytest.approx(maxed["breakdown"]["E"]["total_damage"])
 
 
 def test_timed_timeline_coverage_is_complete_with_no_coarse_sources():
@@ -210,14 +163,7 @@ def test_timed_timeline_coverage_is_complete_with_no_coarse_sources():
 
 
 def test_comparison_curve_returns_populated_windows():
-    payload = calculate_payload(
-        {
-            "champion": "Karthus",
-            "level": 18,
-            "items": [],
-            "include_crossover": True,
-        }
-    )
+    payload = calculate_payload({"champion": "Karthus", "level": 18, "items": [], "include_crossover": True})
 
     assert payload["comparison_curve_status"] == {"available": True}
     curve = payload["comparison_curve"]
@@ -231,9 +177,7 @@ def test_comparison_curve_returns_populated_windows():
     assert totals[-1] > totals[0]
 
 
-def test_timed_defile_pulse_prices_the_sourced_drain_and_fixed_cadence(
-    karthus_data,
-):
+def test_timed_defile_pulse_prices_the_sourced_drain_and_fixed_cadence(karthus_data):
     """One pulse = the sourced DPS row, drain/s, and a haste-proof 1s beat."""
     stats = calculate_total_stats(karthus_data, 18, [])
 
@@ -246,10 +190,7 @@ def test_timed_defile_pulse_prices_the_sourced_drain_and_fixed_cadence(
             200.0,
             champion_stats=parse_stats,
             ability_ranks=RANKS,
-            champion_options={
-                "fight_duration_seconds": 10.0,
-                "auto_attack_uptime": 0.0,
-            },
+            champion_options={"fight_duration_seconds": 10.0, "auto_attack_uptime": 0.0},
         )["E"]
 
     no_haste = parse_e(0.0)
@@ -272,13 +213,7 @@ class TestReviewedCrowdControl:
     """Lay Waste and Requiem control nothing; Defile's timed branch withholds."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert karthus.MODULE_CC == {
-            "Q": "none",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-            "W": "slow",
-        }
+        assert karthus.MODULE_CC == {"Q": "none", "E": "none", "R": "none", "P": "none", "W": "slow"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Karthus")
@@ -297,8 +232,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Karthus")
         assert (
             "karthus surrounds himself in a necrotic aura that deals magic "
-            "damage every 0.25 seconds to all nearby enemies"
-            in cc_review.slot_text(data, "E")
+            "damage every 0.25 seconds to all nearby enemies" in cc_review.slot_text(data, "E")
         )
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
         assert karthus.MODULE_CC["E"] == "none"
@@ -309,10 +243,7 @@ class TestReviewedCrowdControl:
             200.0,
             champion_stats=calculate_total_stats(data, 18, []),
             ability_ranks=RANKS,
-            champion_options={
-                "fight_duration_seconds": 10.0,
-                "auto_attack_uptime": 0.0,
-            },
+            champion_options={"fight_duration_seconds": 10.0, "auto_attack_uptime": 0.0},
         )["E"]
         (part,) = entry["parts"]
         assert part.count == 4
@@ -330,9 +261,7 @@ class TestReviewedCrowdControl:
 # One rotation at level 18 into the bare 2000-HP dummy, and the same fight
 # into an Ahri enemy, which is what produces the coupled participant ledger.
 _closure_fight = partial(closure.fight, role="mid", duration=5.0)
-_closure_enemy_fight = partial(
-    closure.fight, role="top", enemy=closure.AHRI, target_health=None
-)
+_closure_enemy_fight = partial(closure.fight, role="top", enemy=closure.AHRI, target_health=None)
 _closure_parse = closure.abilities
 
 

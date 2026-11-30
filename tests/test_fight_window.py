@@ -63,9 +63,7 @@ def _landed(payload: dict, source: str, duration: float) -> list[dict]:
     """*source*'s traced packets, asserted inside the window and summing to its row."""
     lines = [line for line in payload["trace"]["lines"] if line["source"] == source]
     assert all(float(line["time"]) <= duration + 1e-9 for line in lines)
-    assert payload["breakdown"][source]["total_damage"] == pytest.approx(
-        sum(float(line["mitigated"]) for line in lines), abs=_ROUNDING
-    )
+    assert payload["breakdown"][source]["total_damage"] == pytest.approx(sum(float(line["mitigated"]) for line in lines), abs=_ROUNDING)
     return lines
 
 
@@ -95,9 +93,7 @@ class TestTheDefaultCountsWhatTheWindowLit:
 
 class TestClippingToTheWindow:
     @pytest.mark.parametrize("duration", [1.0, 2.5, _ZILEAN_FUSE - 0.1])
-    def test_a_bomb_still_fused_at_the_fight_end_deals_nothing(
-        self, duration: float
-    ) -> None:
+    def test_a_bomb_still_fused_at_the_fight_end_deals_nothing(self, duration: float) -> None:
         payload = _fight("Zilean", duration, count=False)
         assert _events(payload, "Q") == []
         assert payload["breakdown"].get("Q", {}).get("total_damage", 0.0) == 0.0
@@ -107,9 +103,7 @@ class TestClippingToTheWindow:
         short = _fight("Zilean", _ZILEAN_FUSE, count=False)
         long = _fight("Zilean", 8.0, count=False)
         assert [event["time"] for event in _events(short, "Q")] == [_ZILEAN_FUSE]
-        assert short["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            long["breakdown"]["Q"]["total_damage"]
-        )
+        assert short["breakdown"]["Q"]["total_damage"] == pytest.approx(long["breakdown"]["Q"]["total_damage"])
 
     def test_a_one_rotation_fight_never_clips(self) -> None:
         payload = _fight("Zilean", 1.0, count=False, mode="one_rotation")
@@ -121,19 +115,10 @@ class TestClippingToTheWindow:
         before_pull = _fight("Kled", _KLED_PULL - 0.25, count=False)
         after_pull = _fight("Kled", _KLED_PULL + 0.25, count=False)
         assert [event["time"] for event in _events(before_pull, "Q")] == [0.0]
-        assert [event["time"] for event in _events(after_pull, "Q")] == [
-            0.0,
-            _KLED_PULL,
-        ]
+        assert [event["time"] for event in _events(after_pull, "Q")] == [0.0, _KLED_PULL]
 
-    @pytest.mark.parametrize(
-        ("champion", "slot"),
-        [("Karthus", "R"), ("Vladimir", "R")],
-        ids=["requiem-channel", "hemoplague-infection"],
-    )
-    def test_a_channel_or_infection_still_running_deals_nothing(
-        self, champion: str, slot: str
-    ) -> None:
+    @pytest.mark.parametrize(("champion", "slot"), [("Karthus", "R"), ("Vladimir", "R")], ids=["requiem-channel", "hemoplague-infection"])
+    def test_a_channel_or_infection_still_running_deals_nothing(self, champion: str, slot: str) -> None:
         short = _fight(champion, 2.0, count=False)
         long = _fight(champion, 8.0, count=False)
         assert _events(short, slot) == []
@@ -147,10 +132,7 @@ class TestClippingToTheWindow:
         late = [event for event in _events(counted, "E") if event["time"] > 2.0]
         assert late, "the default keeps ticks past the end"
         assert all(event["time"] <= 2.0 + 1e-9 for event in _events(clipped, "E"))
-        assert (
-            clipped["breakdown"]["E"]["total_damage"]
-            < counted["breakdown"]["E"]["total_damage"]
-        )
+        assert clipped["breakdown"]["E"]["total_damage"] < counted["breakdown"]["E"]["total_damage"]
 
     def test_a_stacking_dot_stops_at_the_fight_end(self) -> None:
         counted = _fight("Briar", 3.0, count=True, **_MAXED)
@@ -163,15 +145,8 @@ class TestClippingToTheWindow:
         counted = _fight("Cassiopeia", 3.0, count=True, **kwargs)
         clipped = _fight("Cassiopeia", 3.0, count=False, **kwargs)
         burn = next(key for key in counted["breakdown"] if "Blackfire" in key)
-        assert (
-            clipped["breakdown"][burn]["total_damage"]
-            < counted["breakdown"][burn]["total_damage"]
-        )
-        assert all(
-            event["time"] <= 3.0 + 1e-9
-            for event in clipped["damage_events"]
-            if event["source"] == burn
-        )
+        assert clipped["breakdown"][burn]["total_damage"] < counted["breakdown"][burn]["total_damage"]
+        assert all(event["time"] <= 3.0 + 1e-9 for event in clipped["damage_events"] if event["source"] == burn)
 
     @pytest.mark.parametrize(
         ("items", "rows"),
@@ -179,16 +154,11 @@ class TestClippingToTheWindow:
             (("Essence Reaver",), ("spellblade_Essence Reaver",)),
             (("Iceborn Gauntlet",), ("spellblade_Iceborn Gauntlet",)),
             (("Trinity Force",), ("spellblade_Trinity Force",)),
-            (
-                ("Dusk and Dawn", "Wit's End"),
-                ("spellblade_Dusk and Dawn", "double_on_hit_Dusk and Dawn"),
-            ),
+            (("Dusk and Dawn", "Wit's End"), ("spellblade_Dusk and Dawn", "double_on_hit_Dusk and Dawn")),
         ],
         ids=["essence-reaver", "iceborn", "trinity-force", "dusk-and-dawn-on-hit"],
     )
-    def test_a_spellblade_proc_past_the_end_drops_with_its_count(
-        self, items: tuple[str, ...], rows: tuple[str, ...]
-    ) -> None:
+    def test_a_spellblade_proc_past_the_end_drops_with_its_count(self, items: tuple[str, ...], rows: tuple[str, ...]) -> None:
         """Briar spends her last charge after an 8 s fight ends, and every row
         riding that proc drops it."""
         build = {**_MAXED, "items": items, "uptime": 1.0}
@@ -198,11 +168,7 @@ class TestClippingToTheWindow:
             late = [event for event in _events(counted, row) if event["time"] > 8.0]
             assert late, "the default spends the charge after the end"
             landed = _landed(clipped, row, 8.0)
-            assert (
-                clipped["breakdown"][row]["count"]
-                == len(landed)
-                == counted["breakdown"][row]["count"] - len(late)
-            )
+            assert clipped["breakdown"][row]["count"] == len(landed) == counted["breakdown"][row]["count"] - len(late)
 
     def test_a_walked_proc_past_the_end_drops_with_its_count(self) -> None:
         """Vi's third Denting Blows stack rides a Vault Breaker hit that lands
@@ -212,11 +178,7 @@ class TestClippingToTheWindow:
         late = [event for event in _events(counted, "W") if event["time"] > 8.25]
         assert late, "the default keeps the proc past the end"
         landed = _landed(clipped, "W", 8.25)
-        assert (
-            clipped["breakdown"]["W"]["count"]
-            == len(landed)
-            == counted["breakdown"]["W"]["count"] - len(late)
-        )
+        assert clipped["breakdown"]["W"]["count"] == len(landed) == counted["breakdown"]["W"]["count"] - len(late)
 
     def test_a_blaze_ticks_only_until_the_fight_end(self) -> None:
         """Brand's Blaze, lit inside a 3 s fight, keeps its one application."""
@@ -225,10 +187,7 @@ class TestClippingToTheWindow:
         assert any(event["time"] > 3.0 for event in _events(counted, "passive"))
         _landed(clipped, "passive", 3.0)
         assert clipped["breakdown"]["passive"]["count"] == 1
-        assert (
-            clipped["breakdown"]["passive"]["total_damage"]
-            < counted["breakdown"]["passive"]["total_damage"]
-        )
+        assert clipped["breakdown"]["passive"]["total_damage"] < counted["breakdown"]["passive"]["total_damage"]
 
     def test_stored_damage_released_after_the_end_deals_nothing(self) -> None:
         """Yone's Soul Unbound returns to his body 5 s after a cast at 0.85 s."""

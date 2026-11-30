@@ -17,14 +17,7 @@ from types import SimpleNamespace
 import pytest
 
 from src.calculator import ability_spec, quantity
-from src.calculator.ability_spec import (
-    AttackClass,
-    Authority,
-    DamageClass,
-    DamagePart,
-    Disposition,
-    part_damage_types,
-)
+from src.calculator.ability_spec import AttackClass, Authority, DamageClass, DamagePart, Disposition, part_damage_types
 from src.calculator.fight.rotation.cast_parts import _evaluate_cast_parts
 from src.calculator.resistance import apply_resistance
 from tests import ability_math
@@ -53,9 +46,7 @@ def _stub_state(
         target_champion_damage_flat_reduction=0.0,
         target_champion_dot_damage_flat_reduction=0.0,
         resists=SimpleNamespace(
-            effective_armor=effective_armor,
-            physical_damage_flat_reduction=0.0,
-            physical_damage_flat_reduction_cap=0.0,
+            effective_armor=effective_armor, physical_damage_flat_reduction=0.0, physical_damage_flat_reduction_cap=0.0
         ),
     )
 
@@ -68,17 +59,13 @@ class TestClosedVocabularies:
     """The four vocabularies every later phase spells by symbol, not by string."""
 
     @pytest.mark.parametrize("vocabulary", [Disposition, Authority])
-    def test_receipt_spellings_equal_their_symbols(
-        self, vocabulary: type[Enum]
-    ) -> None:
+    def test_receipt_spellings_equal_their_symbols(self, vocabulary: type[Enum]) -> None:
         # These members are serialized as receipt strings and reason
         # prefixes, so symbol and spelling must be one string.
         for member in vocabulary:
             assert member.value == member.name
 
-    @pytest.mark.parametrize(
-        "vocabulary", [DamageClass, AttackClass, Disposition, Authority]
-    )
+    @pytest.mark.parametrize("vocabulary", [DamageClass, AttackClass, Disposition, Authority])
     def test_vocabulary_is_closed(self, vocabulary: type[Enum]) -> None:
         with pytest.raises(ValueError):
             vocabulary("not_a_declared_member")
@@ -93,21 +80,12 @@ class TestClosedVocabularies:
     def test_the_damage_type_strings_have_exactly_one_home(self) -> None:
         """No literal spelling of the three types survives outside the enum."""
         tree = _module_tree()
-        declaration = next(
-            node
-            for node in ast.walk(tree)
-            if isinstance(node, ast.ClassDef) and node.name == "DamageClass"
-        )
+        declaration = next(node for node in ast.walk(tree) if isinstance(node, ast.ClassDef) and node.name == "DamageClass")
         declared = {id(node) for node in ast.walk(declaration)}
         for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Constant)
-                and node.value in {"magic", "physical", "true"}
-                and id(node) not in declared
-            ):
+            if isinstance(node, ast.Constant) and node.value in {"magic", "physical", "true"} and id(node) not in declared:
                 raise AssertionError(
-                    f"{node.value!r} is spelled at ability_spec.py:{node.lineno} "
-                    "outside DamageClass; the vocabulary has one home"
+                    f"{node.value!r} is spelled at ability_spec.py:{node.lineno} " "outside DamageClass; the vocabulary has one home"
                 )
 
     def test_the_vocabulary_leaf_imports_no_sibling_module(self) -> None:
@@ -159,9 +137,7 @@ class TestClosedVocabularies:
         what "dependency-free leaf" means and what an AST rule can only
         approximate.
         """
-        spec = importlib.util.spec_from_file_location(
-            "ability_spec_standalone", ability_spec.__file__
-        )
+        spec = importlib.util.spec_from_file_location("ability_spec_standalone", ability_spec.__file__)
         assert spec is not None
         assert spec.loader is not None
         standalone = importlib.util.module_from_spec(spec)
@@ -176,9 +152,7 @@ class TestClosedVocabularies:
             del sys.modules[spec.name]
         policy = standalone.ZeroPolicy(standalone.Disposition.MEASURED, "probe")
         assert policy.reason == "probe"
-        assert [member.name for member in standalone.Disposition] == [
-            member.name for member in Disposition
-        ]
+        assert [member.name for member in standalone.Disposition] == [member.name for member in Disposition]
 
 
 # One row per DamageClass: the member, whether a resistance answers for it,
@@ -200,9 +174,7 @@ class TestResistanceAxis:
         assert [row[0] for row in _RESISTANCE_AXIS] == list(DamageClass)
 
     @pytest.mark.parametrize("row", _RESISTANCE_AXIS)
-    def test_each_class_answers_its_own_row(
-        self, row: tuple[DamageClass, bool, str | None, float | None]
-    ) -> None:
+    def test_each_class_answers_its_own_row(self, row: tuple[DamageClass, bool, str | None, float | None]) -> None:
         member, is_mitigable, resistance_name, term = row
         assert member.is_mitigable is is_mitigable
         assert member.resistance_term(armor=30.0, magic_resistance=70.0) == term
@@ -217,9 +189,7 @@ class TestResistanceAxis:
             assert DamageClass.named(member.value) is member
 
     @pytest.mark.parametrize("spelling", ["adaptive", ""])
-    def test_named_refuses_a_spelling_outside_the_vocabulary(
-        self, spelling: str
-    ) -> None:
+    def test_named_refuses_a_spelling_outside_the_vocabulary(self, spelling: str) -> None:
         assert DamageClass.named(spelling) is None
 
 
@@ -243,51 +213,32 @@ class TestDamagePartValidation:
 class TestEvaluateCastParts:
     def test_single_magic_part_mitigated_and_amped(self) -> None:
         state = _stub_state(magic_amp=1.1)
-        priced = _evaluate_cast_parts(
-            state, (DamagePart("magic", 200.0),), 1, 40.0, 0.0
-        )
+        priced = _evaluate_cast_parts(state, (DamagePart("magic", 200.0),), 1, 40.0, 0.0)
         expected = apply_resistance(200.0, 40.0) * 1.1
         assert priced.total == pytest.approx(expected)
         assert priced.first_part_first_cast == pytest.approx(expected)
 
     def test_true_part_ignores_resists_and_amp(self) -> None:
         state = _stub_state(magic_amp=1.5)
-        total = _evaluate_cast_parts(
-            state, (DamagePart("true", 100.0),), 1, 40.0, 0.0
-        ).total
+        total = _evaluate_cast_parts(state, (DamagePart("true", 100.0),), 1, 40.0, 0.0).total
         assert total == 100.0
 
     def test_physical_part_uses_armor_without_magic_amp(self) -> None:
         state = _stub_state(effective_armor=100.0, magic_amp=2.0)
-        total = _evaluate_cast_parts(
-            state, (DamagePart("physical", 100.0),), 1, 0.0, 0.0
-        ).total
+        total = _evaluate_cast_parts(state, (DamagePart("physical", 100.0),), 1, 0.0, 0.0).total
         assert total == pytest.approx(apply_resistance(100.0, 100.0))
 
     def test_count_multiplies_one_part(self) -> None:
         state = _stub_state()
-        single = _evaluate_cast_parts(
-            state, (DamagePart("magic", 90.0),), 1, 0.0, 0.0
-        ).total
-        tripled = _evaluate_cast_parts(
-            state, (DamagePart("magic", 90.0, count=3),), 1, 0.0, 0.0
-        ).total
+        single = _evaluate_cast_parts(state, (DamagePart("magic", 90.0),), 1, 0.0, 0.0).total
+        tripled = _evaluate_cast_parts(state, (DamagePart("magic", 90.0, count=3),), 1, 0.0, 0.0).total
         assert tripled == pytest.approx(single * 3)
 
     def test_authored_part_timing_emits_absolute_hit_events(self) -> None:
         state = _stub_state()
         events = _evaluate_cast_parts(
             state,
-            (
-                DamagePart("magic", 50.0, time_offset=0.25),
-                DamagePart(
-                    "magic",
-                    20.0,
-                    count=3,
-                    time_offset=0.75,
-                    hit_interval=0.5,
-                ),
-            ),
+            (DamagePart("magic", 50.0, time_offset=0.25), DamagePart("magic", 20.0, count=3, time_offset=0.75, hit_interval=0.5)),
             1,
             0.0,
             0.0,
@@ -308,13 +259,7 @@ class TestEvaluateCastParts:
             seen_ratios.append(missing_ratio)
             return 100.0 + span * missing_ratio
 
-        total = _evaluate_cast_parts(
-            state,
-            (DamagePart("magic", r1), DamagePart("magic", hp_scaled_damage=r2)),
-            1,
-            0.0,
-            0.0,
-        ).total
+        total = _evaluate_cast_parts(state, (DamagePart("magic", r1), DamagePart("magic", hp_scaled_damage=r2)), 1, 0.0, 0.0).total
         assert seen_ratios == [pytest.approx(0.3)]  # 300 of 1000 missing
         assert total == pytest.approx(r1 + 100.0 + span * 0.3)
 
@@ -327,9 +272,7 @@ class TestEvaluateCastParts:
             seen.append(round(missing_ratio, 3))
             return 100.0
 
-        _evaluate_cast_parts(
-            state, (DamagePart("magic", hp_scaled_damage=scaled),), 3, 0.0, 0.0
-        )
+        _evaluate_cast_parts(state, (DamagePart("magic", hp_scaled_damage=scaled),), 3, 0.0, 0.0)
         assert seen == [0.0, 0.1, 0.2]
 
     def test_running_damage_offsets_missing_ratio(self) -> None:
@@ -340,49 +283,25 @@ class TestEvaluateCastParts:
             seen.append(missing_ratio)
             return 0.0
 
-        _evaluate_cast_parts(
-            state,
-            (DamagePart("magic", hp_scaled_damage=scaled),),
-            1,
-            0.0,
-            250.0,  # damage dealt earlier in the rotation
-        )
+        _evaluate_cast_parts(state, (DamagePart("magic", hp_scaled_damage=scaled),), 1, 0.0, 250.0)  # damage dealt earlier in the rotation
         assert seen == [pytest.approx(0.25)]
 
     def test_crit_effectiveness_scales_raw(self) -> None:
         # Akshan R: raw × (1 + eff·cc + eff·(cm-2)·cc), physical.
         state = _stub_state(effective_armor=0.0, crit_chance=0.5, crit_multiplier=2.3)
-        total = _evaluate_cast_parts(
-            state,
-            (DamagePart("physical", 100.0, crit_effectiveness=0.3),),
-            1,
-            0.0,
-            0.0,
-        ).total
+        total = _evaluate_cast_parts(state, (DamagePart("physical", 100.0, crit_effectiveness=0.3),), 1, 0.0, 0.0).total
         expected = 100.0 * (1 + 0.3 * 0.5 + 0.3 * 0.3 * 0.5)
         assert total == pytest.approx(expected)
 
     def test_first_return_is_first_part_first_cast(self) -> None:
         state = _stub_state()
-        first = _evaluate_cast_parts(
-            state,
-            (DamagePart("magic", 100.0), DamagePart("true", 40.0)),
-            2,
-            0.0,
-            0.0,
-        ).first_part_first_cast
+        first = _evaluate_cast_parts(state, (DamagePart("magic", 100.0), DamagePart("true", 40.0)), 2, 0.0, 0.0).first_part_first_cast
         assert first == pytest.approx(apply_resistance(100.0, 0.0))
 
     def test_by_type_return_splits_mixed_parts(self) -> None:
         # Ahri Q shape: magic outgoing + true return, over 2 casts.
         state = _stub_state(magic_amp=1.1)
-        priced = _evaluate_cast_parts(
-            state,
-            (DamagePart("magic", 100.0), DamagePart("true", 40.0)),
-            2,
-            50.0,
-            0.0,
-        )
+        priced = _evaluate_cast_parts(state, (DamagePart("magic", 100.0), DamagePart("true", 40.0)), 2, 50.0, 0.0)
         by_type = priced.by_type
         expected_magic = apply_resistance(100.0, 50.0) * 1.1 * 2
         assert by_type["magic"] == pytest.approx(expected_magic)
@@ -397,9 +316,7 @@ class TestEvaluateCastParts:
             seen.append(missing_ratio)
             return 0.0
 
-        _evaluate_cast_parts(
-            state, (DamagePart("magic", hp_scaled_damage=scaled),), 1, 0.0, 0.0
-        )
+        _evaluate_cast_parts(state, (DamagePart("magic", hp_scaled_damage=scaled),), 1, 0.0, 0.0)
         assert seen == [1.0]
 
 
@@ -414,23 +331,14 @@ STRUCTURAL = quantity.StructuralZero(reason="no immobilize in this rotation")
 STRUCTURAL_OTHER = quantity.StructuralZero(reason="holder is not on this team")
 WITHHELD = quantity.Withheld(receipts=("coverage: Bandlepipes is unmodelled",))
 WITHHELD_OTHER = quantity.Withheld(receipts=("coverage: Dream Maker is unmodelled",))
-STARVED = quantity.Starved(
-    field="cc", producer="Imperial Mandate", reason="tuple ledger carries no cc stream"
-)
+STARVED = quantity.Starved(field="cc", producer="Imperial Mandate", reason="tuple ledger carries no cc stream")
 
 
 def test_the_union_has_exactly_the_four_dispositions() -> None:
     """One member per ``Disposition``, and the tag projection is total."""
-    members = (
-        quantity.Measured,
-        quantity.StructuralZero,
-        quantity.Withheld,
-        quantity.Starved,
-    )
+    members = (quantity.Measured, quantity.StructuralZero, quantity.Withheld, quantity.Starved)
     assert set(quantity.Quantity.__args__) == set(members)
-    assert {
-        quantity.disposition for quantity in (MEASURED, STRUCTURAL, WITHHELD, STARVED)
-    } == set(Disposition)
+    assert {quantity.disposition for quantity in (MEASURED, STRUCTURAL, WITHHELD, STARVED)} == set(Disposition)
 
 
 def test_disposition_survives_as_the_tag_projection() -> None:
@@ -529,22 +437,13 @@ def test_a_withheld_member_makes_the_total_withheld_naming_it() -> None:
 def test_two_withheld_members_name_both_receipts_once_each() -> None:
     """A withheld total names every member it swallowed, deduplicated."""
     total = WITHHELD + WITHHELD_OTHER
-    assert total.receipts == (
-        "coverage: Bandlepipes is unmodelled",
-        "coverage: Dream Maker is unmodelled",
-    )
+    assert total.receipts == ("coverage: Bandlepipes is unmodelled", "coverage: Dream Maker is unmodelled")
     assert (WITHHELD + WITHHELD).receipts == WITHHELD.receipts
 
 
 def test_a_starved_member_raises_from_every_side_of_a_fold() -> None:
     """Folding is reading, and a starved read is a programming error."""
-    for left, right in (
-        (MEASURED, STARVED),
-        (STARVED, MEASURED),
-        (STRUCTURAL, STARVED),
-        (STARVED, STRUCTURAL),
-        (STARVED, STARVED),
-    ):
+    for left, right in ((MEASURED, STARVED), (STARVED, MEASURED), (STRUCTURAL, STARVED), (STARVED, STRUCTURAL), (STARVED, STARVED)):
         with pytest.raises(quantity.ProjectionStarvation):
             _ = left + right
 
@@ -586,19 +485,13 @@ def test_folding_with_a_non_quantity_is_not_implemented() -> None:
 def test_quantity_sum_folds_a_whole_set_through_the_algebra() -> None:
     """The aggregate helper is the fold, not a second implementation of it."""
     assert ability_math.quantity_sum(()) == quantity.Measured(amount=0.0)
-    assert ability_math.quantity_sum((MEASURED, MEASURED_OTHER, STRUCTURAL)) == (
-        quantity.Measured(amount=7.0)
-    )
+    assert ability_math.quantity_sum((MEASURED, MEASURED_OTHER, STRUCTURAL)) == (quantity.Measured(amount=7.0))
     assert ability_math.quantity_sum((MEASURED, WITHHELD, MEASURED_OTHER)) == WITHHELD
 
 
-def test_five_measured_components_and_one_withheld_do_not_make_a_measured_total() -> (
-    None
-):
+def test_five_measured_components_and_one_withheld_do_not_make_a_measured_total() -> None:
     """Criterion 19's motivating case, as the unit the roster fixture backs."""
-    components = [
-        quantity.Measured(amount=value) for value in (1.0, 2.0, 3.0, 4.0, 5.0)
-    ]
+    components = [quantity.Measured(amount=value) for value in (1.0, 2.0, 3.0, 4.0, 5.0)]
     total = ability_math.quantity_sum([*components, WITHHELD])
     assert total.disposition is Disposition.WITHHELD
     assert total.receipts == WITHHELD.receipts
@@ -634,7 +527,7 @@ DECLARED_QUANTITY_READS: dict[str, int] = {
     # One leaf, at the moment it is published.  ``serialize_leaf`` is the one
     # producer of a payload number and its entry, so this is where a quantity
     # legitimately becomes a float.
-    "calculator/program/views/leaf.py": 1,
+    "calculator/program/views/leaf.py": 2,
 }
 
 
@@ -652,9 +545,7 @@ def _quantity_read_sites() -> dict[str, list[int]]:
         source = path.read_text(encoding="utf-8")
         if "quantity import" not in source and path.name != "quantity.py":
             continue
-        if not any(
-            name in source for name in ("Quantity", "Measured", "Withheld", "Starved")
-        ):
+        if not any(name in source for name in ("Quantity", "Measured", "Withheld", "Starved")):
             continue
         lines = [
             node.lineno
@@ -695,9 +586,7 @@ def test_only_the_algebra_folds_two_quantities_into_one_expression() -> None:
             reads = [
                 child
                 for child in ast.walk(node)
-                if isinstance(child, ast.Call)
-                and isinstance(child.func, ast.Attribute)
-                and child.func.attr == "read"
+                if isinstance(child, ast.Call) and isinstance(child.func, ast.Attribute) and child.func.attr == "read"
             ]
             if reads:
                 offenders.append((module, node.lineno))

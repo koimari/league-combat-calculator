@@ -63,10 +63,7 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.slot_extract import find_named_leveling
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
@@ -240,22 +237,14 @@ class TestSourceAndTypedValues:
         # The numbers are wiki prose in the cached data + module
         # assumptions; the module SOURCES pin the wiki revisions.
         ability = _CHAMPION_DATA["Senna"]["abilities"]["P"][0]
-        prose = " ".join(
-            effect.get("description", "") for effect in ability.get("effects", [])
-        )
+        prose = " ".join(effect.get("description", "") for effect in ability.get("effects", []))
         assert "0.75 bonus attack damage" in prose
         assert "every 20 stacks" in prose
         assert "20 bonus attack range" in prose
         assert "10% critical strike chance" in prose
         meta = get_champion_options_meta("Senna")
-        assert any(
-            "0.75 bonus AD" in text and "20 bonus attack range" in text
-            for text in meta["assumptions"]
-        )
-        assert any(
-            "Wraith-farming and mark-consume Mist generation are not simulated" in text
-            for text in meta["assumptions"]
-        )
+        assert any("0.75 bonus AD" in text and "20 bonus attack range" in text for text in meta["assumptions"])
+        assert any("Wraith-farming and mark-consume Mist generation are not simulated" in text for text in meta["assumptions"])
         sources = {row["label"]: row for row in meta["sources"]}
         assert sources["Senna parent entry"]["url"].endswith("/en-us/Senna")
         assert sources["Senna parent entry"]["revision_id"] == 4025085
@@ -266,13 +255,10 @@ class TestSourceAndTypedValues:
         # The P public receipt: the Mist stat detail at parse level.
         _, abilities = _parse({"senna_mist_stacks": 40})
         assert abilities["passive"]["detail"] == (
-            "40 Mist stack(s): +30 bonus AD, +20% crit, +40 range; "
-            "mark consume 10% of target max health per 2 hits"
+            "40 Mist stack(s): +30 bonus AD, +20% crit, +40 range; " "mark consume 10% of target max health per 2 hits"
         )
         _, abilities = _parse({"senna_mist_stacks": 0})
-        assert "0 Mist stack(s): +0 bonus AD, +0% crit, +0 range" in (
-            abilities["passive"]["detail"]
-        )
+        assert "0 Mist stack(s): +0 bonus AD, +0% crit, +0 range" in (abilities["passive"]["detail"])
 
     def test_p_public_receipt_present_in_fight_result(self):
         # The Mist stat receipt is visible in the fight result: the API
@@ -285,10 +271,7 @@ class TestSourceAndTypedValues:
         assert body["champion_stats"]["critical_strike_chance"] == pytest.approx(20.0)
         assert "150% of 40 Mist stacks" in json.dumps(body["breakdown"], default=str)
         result = _fight({"senna_mist_stacks": 40}, one_rotation=True)
-        assert (
-            result["breakdown"]["on_hit_ability_passive"]["name"]
-            == "Weakened Soul (mark consume)"
-        )
+        assert result["breakdown"]["on_hit_ability_passive"]["name"] == "Weakened Soul (mark consume)"
 
 
 # ---------------------------------------------------------------------------
@@ -312,14 +295,10 @@ class TestSeededOptionCompatibility:
         # 0/20/40 -> 0/10/20 and 0/40/80 -> 0/20/40.
         for seed, want_crit in ((0, 0.0), (20, 10.0), (40, 20.0)):
             _, abilities = _parse({"senna_mist_stacks": seed})
-            assert abilities["passive"]["stat_buff"][
-                "critical_strike_chance"
-            ] == pytest.approx(want_crit)
+            assert abilities["passive"]["stat_buff"]["critical_strike_chance"] == pytest.approx(want_crit)
         for seed, want_crit in ((0, 0.0), (40, 20.0), (80, 40.0)):
             _, abilities = _parse({"senna_mist_stacks": seed})
-            assert abilities["passive"]["stat_buff"][
-                "critical_strike_chance"
-            ] == pytest.approx(want_crit)
+            assert abilities["passive"]["stat_buff"]["critical_strike_chance"] == pytest.approx(want_crit)
             assert f"+{want_crit:g}% crit" in abilities["passive"]["detail"]
 
     def test_parse_clamps_300(self):
@@ -339,10 +318,7 @@ class TestSeededOptionCompatibility:
         for bad in (301, -1):
             response = _api({"senna_mist_stacks": bad})
             assert response.status_code == 400
-            assert (
-                response.get_json()["error"]
-                == "champion_options.senna_mist_stacks must be between 0 and 300"
-            )
+            assert response.get_json()["error"] == "champion_options.senna_mist_stacks must be between 0 and 300"
         response = _api({"senna_mist_stacks": 300})
         assert response.status_code == 200
         response = _api({"senna_mist_stacks": 0})
@@ -353,16 +329,10 @@ class TestSeededOptionCompatibility:
         # receipts at the API; the parse path raises (no invented stacks).
         response = _api({"senna_mist_stacks": "abc"})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.senna_mist_stacks must be a number"
-        )
+        assert response.get_json()["error"] == "champion_options.senna_mist_stacks must be a number"
         response = _api({"senna_mist_stacks": 2.5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.senna_mist_stacks must be an integer"
-        )
+        assert response.get_json()["error"] == "champion_options.senna_mist_stacks must be an integer"
         stats = parse_stats(_LEVEL)
         with pytest.raises(ValueError):
             parse_champion_abilities(
@@ -405,42 +375,25 @@ class TestAcceptedSoulGains:
         result = _fight({"senna_mist_stacks": 0}, duration=10.0, target_health=500.0)
         account = _souls_account(result)
         assert account is not None
-        gains = [
-            r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]
-        ]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         assert gains
         assert all(g["owner"] == "main" for g in gains)
         assert all(g["kind"] in ("souls", "mist") for g in gains)
         assert all(g["amount"] >= 1.0 for g in gains)
         # Event identity: each gain names its source event.
-        assert all(
-            g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains
-        )
-        assert account["closing_current"] == pytest.approx(
-            account["opening_current"] + sum(g["amount"] for g in gains)
-        )
+        assert all(g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains)
+        assert account["closing_current"] == pytest.approx(account["opening_current"] + sum(g["amount"] for g in gains))
 
     def test_non_soul_events_gain_nothing(self):
         # P/R/auto events that are NOT soul sources gain nothing: a fight
         # whose event stream carries only Q/W/R casts and autos yields no
         # soul gains and an unchanged counter.
-        result = _fight(
-            {"senna_mist_stacks": 0},
-            duration=10.0,
-            cast_order=["Q", "W", "R"],
-            auto_attack_uptime=1.0,
-        )
+        result = _fight({"senna_mist_stacks": 0}, duration=10.0, cast_order=["Q", "W", "R"], auto_attack_uptime=1.0)
         account = _souls_account(result)
         assert account is not None
-        accepted_gains = [
-            r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]
-        ]
+        accepted_gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         assert accepted_gains == []
-        assert any(
-            r["reason"] == "no_takedown_event"
-            for r in account["receipts"]
-            if not r["accepted"]
-        )
+        assert any(r["reason"] == "no_takedown_event" for r in account["receipts"] if not r["accepted"])
         assert account["closing_current"] == account["opening_current"]
 
 
@@ -474,9 +427,7 @@ class TestPermanentCounter:
         # in the stats, while the souls account starts from the seed and
         # documents the fight's gains on top.
         _stats, abilities = _parse({"senna_mist_stacks": 40})
-        assert abilities["passive"]["stat_buff"]["bonus_attack_damage"] == (
-            pytest.approx(30.0)
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_damage"] == (pytest.approx(30.0))
         result = _fight({"senna_mist_stacks": 40}, duration=10.0)
         account = _souls_account(result)
         assert account is not None
@@ -519,9 +470,7 @@ class TestThresholdTransitions:
         # Mist-buffed value, never re-priced mid-fight.
         result = _fight({"senna_mist_stacks": 40}, one_rotation=True)
         _, abilities = _parse({"senna_mist_stacks": 40})
-        q_raw = next(
-            e["raw_damage"] for e in result["damage_events"] if e["source_key"] == "Q"
-        )
+        q_raw = next(e["raw_damage"] for e in result["damage_events"] if e["source_key"] == "Q")
         assert q_raw == pytest.approx(abilities["Q"]["total_raw"])
 
 
@@ -590,9 +539,7 @@ class TestMalformedSoulEventsFailClosed:
         assert any("identity" in r["reason"].lower() for r in denials)
         # No invented gain can carry an empty identity.
         gains = [r for r in account["receipts"] if r["operation"] == "gain"]
-        assert all(
-            g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains
-        )
+        assert all(g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains)
 
     def test_unsupported_soul_sources_fail_closed(self):
         # Minion-drop simulation and Wraith-farming are NOT simulated
@@ -604,19 +551,12 @@ class TestMalformedSoulEventsFailClosed:
         denials = [r for r in account["receipts"] if not r["accepted"]]
         assert denials
         assert any(
-            "unsupported" in r["reason"].lower()
-            or "wraith" in r["reason"].lower()
-            or "minion" in r["reason"].lower()
-            for r in denials
+            "unsupported" in r["reason"].lower() or "wraith" in r["reason"].lower() or "minion" in r["reason"].lower() for r in denials
         )
         assert not [
             r
             for r in account["receipts"]
-            if r["accepted"]
-            and (
-                "wraith" in str(r["source"]).lower()
-                or "minion" in str(r["source"]).lower()
-            )
+            if r["accepted"] and ("wraith" in str(r["source"]).lower() or "minion" in str(r["source"]).lower())
         ]
 
     def test_every_gain_row_carries_owner_and_identity(self):
@@ -625,9 +565,7 @@ class TestMalformedSoulEventsFailClosed:
         assert account is not None
         gains = [r for r in account["receipts"] if r["operation"] == "gain"]
         assert all(r["owner"] == "main" for r in gains)
-        assert all(
-            r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in gains
-        )
+        assert all(r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in gains)
 
 
 # ---------------------------------------------------------------------------
@@ -645,9 +583,7 @@ class TestScoreReceiptParity:
         # top — the shared rows and the ledger itself are identical.
         for seed in (0, 40, 80):
             full = _fight({"senna_mist_stacks": seed}, one_rotation=True)
-            scored = _fight(
-                {"senna_mist_stacks": seed}, one_rotation=True, score_only=True
-            )
+            scored = _fight({"senna_mist_stacks": seed}, one_rotation=True, score_only=True)
             assert full["breakdown"] == scored["breakdown"]
             assert full["total_damage"] == scored["total_damage"]
             assert full["resource_spent"] == scored["resource_spent"]
@@ -655,12 +591,8 @@ class TestScoreReceiptParity:
             assert full["resource_ledger"] == scored["resource_ledger"]
             assert len(full["cast_timeline"]) == len(scored["cast_timeline"])
             shared = ("time", "slot", "name", "ordinal", "resource_cost")
-            for full_row, scored_row in zip(
-                full["cast_timeline"], scored["cast_timeline"], strict=False
-            ):
-                assert {k: full_row[k] for k in shared} == {
-                    k: scored_row[k] for k in shared
-                }
+            for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_souls_ledger_score_parity(self):
         full = _fight({"senna_mist_stacks": 0}, duration=10.0)
@@ -686,67 +618,34 @@ class TestUnchangedBoundaries:
         assert on_hit["count_ability_hits"] is True
         percent = _resolve("P", "Current Health Damage", _LEVEL - 1, {})
         assert percent == pytest.approx(10.0)  # 1% : 10% by level, level 18
-        assert on_hit["damage_per_hit"] == pytest.approx(
-            percent / 100.0 * 2000.0 / on_hit["stacks_required"]
-        )
-        prose = " ".join(
-            effect.get("description", "")
-            for effect in _CHAMPION_DATA["Senna"]["abilities"]["P"][0].get(
-                "effects", []
-            )
-        )
+        assert on_hit["damage_per_hit"] == pytest.approx(percent / 100.0 * 2000.0 / on_hit["stacks_required"])
+        prose = " ".join(effect.get("description", "") for effect in _CHAMPION_DATA["Senna"]["abilities"]["P"][0].get("effects", []))
         assert "4 seconds" in prose
         assert "current health" in prose
-        assert any(
-            "priced against the target's MAX health" in text
-            for text in get_champion_options_meta("Senna")["assumptions"]
-        )
+        assert any("priced against the target's MAX health" in text for text in get_champion_options_meta("Senna")["assumptions"])
 
     def test_relic_cannon_q_unchanged(self):
         # Q rank 5: 130 : 130 + 60% bonus AD; Mist's 30 AD rides the
         # ratio (70 bonus AD -> 172.0).  Relic Cannon's own on-hit 20% AD
         # stays unmodeled (named assumption).
         _, abilities = _parse({"senna_mist_stacks": 40})
-        expected = _resolve(
-            "Q",
-            "Physical Damage",
-            _RANKS["Q"] - 1,
-            {"bonus_attack_damage": 70.0, "ability_power": 0.0},
-        )
+        expected = _resolve("Q", "Physical Damage", _RANKS["Q"] - 1, {"bonus_attack_damage": 70.0, "ability_power": 0.0})
         assert expected == pytest.approx(172.0)
         assert abilities["Q"]["total_raw"] == pytest.approx(expected)
         _, abilities = _parse({"senna_mist_stacks": 0})
         assert abilities["Q"]["total_raw"] == pytest.approx(
-            _resolve(
-                "Q",
-                "Physical Damage",
-                _RANKS["Q"] - 1,
-                {"bonus_attack_damage": 40.0, "ability_power": 0.0},
-            )
+            _resolve("Q", "Physical Damage", _RANKS["Q"] - 1, {"bonus_attack_damage": 40.0, "ability_power": 0.0})
         )
-        assert any(
-            "MODELED as 20% of TOTAL AD" in text
-            for text in get_champion_options_meta("Senna")["assumptions"]
-        )
+        assert any("MODELED as 20% of TOTAL AD" in text for text in get_champion_options_meta("Senna")["assumptions"])
 
     def test_dawning_shadow_r_unchanged(self):
         # R rank 3: 250 : 550 + 115% bonus AD + 70% AP; the self-shield is
         # flat + 50% AP + 150% Mist for 3s (260 at 40 stacks, 0 AP).
         _, abilities = _parse({"senna_mist_stacks": 40})
-        expected_damage = _resolve(
-            "R",
-            "Physical Damage",
-            _RANKS["R"] - 1,
-            {"bonus_attack_damage": 70.0, "ability_power": 0.0},
-        )
+        expected_damage = _resolve("R", "Physical Damage", _RANKS["R"] - 1, {"bonus_attack_damage": 70.0, "ability_power": 0.0})
         assert expected_damage == pytest.approx(630.5)
         assert abilities["R"]["total_raw"] == pytest.approx(expected_damage)
-        flat_ap = _resolve(
-            "R",
-            "Shield Strength",
-            _RANKS["R"] - 1,
-            {"bonus_attack_damage": 0.0, "ability_power": 0.0},
-        )
+        flat_ap = _resolve("R", "Shield Strength", _RANKS["R"] - 1, {"bonus_attack_damage": 0.0, "ability_power": 0.0})
         assert flat_ap == pytest.approx(200.0)  # 200 + 50% AP (0)
         (shield,) = abilities["R"]["self_shield_events"]
         assert shield["amount"] == pytest.approx(flat_ap + 1.5 * 40)
@@ -764,12 +663,7 @@ class TestUnchangedBoundaries:
         # W rank 5: 230 + 90% bonus AD; the root is the sourced Root
         # Duration row (2.25s at rank 5) riding the damage event.
         _, abilities = _parse({"senna_mist_stacks": 40})
-        expected = _resolve(
-            "W",
-            "Physical Damage",
-            _RANKS["W"] - 1,
-            {"bonus_attack_damage": 70.0, "ability_power": 0.0},
-        )
+        expected = _resolve("W", "Physical Damage", _RANKS["W"] - 1, {"bonus_attack_damage": 70.0, "ability_power": 0.0})
         assert expected == pytest.approx(293.0)
         assert abilities["W"]["total_raw"] == pytest.approx(expected)
         root = _resolve("W", "Root Duration", _RANKS["W"] - 1, {})

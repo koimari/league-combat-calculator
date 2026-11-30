@@ -53,16 +53,7 @@ def test_advanced_workspace_keeps_its_calculator_contract():
     assert soup.select_one("#damageBreakdown").find_parent(class_="canvas") is not None
     assert soup.select_one("#defenseReceipts").find_parent(class_="canvas") is not None
     assert soup.select_one("#feedbackWidget").find_parent(class_="canvas") is not None
-    for removed_id in (
-        "builder",
-        "winnerVisual",
-        "scoreGrid",
-        "resistanceOutput",
-        "rotationTable",
-        "tableA",
-        "tableB",
-        "baseDamage",
-    ):
+    for removed_id in ("builder", "winnerVisual", "scoreGrid", "resistanceOutput", "rotationTable", "tableA", "tableB", "baseDamage"):
         assert f'id="{removed_id}"' not in page, removed_id
 
 
@@ -97,27 +88,17 @@ def test_password_auth_accepts_only_configured_accounts(monkeypatch):
     monkeypatch.setenv(
         "SCRYGLASS_AUTH_USERS",
         '{{"LSAccessAccount":"{}","SkywayAccessAccount":"{}","KoiAccessAccount":"{}"}}'.format(
-            _test_password_hash(),
-            _test_password_hash("skyway-secret"),
-            _test_password_hash("koi-secret"),
+            _test_password_hash(), _test_password_hash("skyway-secret"), _test_password_hash("koi-secret")
         ),
     )
     client = app_module.app.test_client()
     assert client.get("/", follow_redirects=False).status_code == 302
-    bad = client.post(
-        "/auth/login", data={"username": "LSAccessAccount", "password": "wrong"}
-    )
+    bad = client.post("/auth/login", data={"username": "LSAccessAccount", "password": "wrong"})
     assert bad.status_code == 401
-    good = client.post(
-        "/auth/login",
-        data={"username": "LSAccessAccount", "password": "secret", "next": "/"},
-        follow_redirects=False,
-    )
+    good = client.post("/auth/login", data={"username": "LSAccessAccount", "password": "secret", "next": "/"}, follow_redirects=False)
     assert good.status_code == 302
     assert good.headers["Location"].endswith("/")
-    assert (
-        client.get("/auth/status").get_json()["user"]["username"] == "LSAccessAccount"
-    )
+    assert client.get("/auth/status").get_json()["user"]["username"] == "LSAccessAccount"
     page = client.get("/advanced")
     assert page.status_code == 200
     body = page.get_data(as_text=True)
@@ -130,22 +111,10 @@ def test_password_auth_accepts_only_configured_accounts(monkeypatch):
     assert 'aria-label="Theme"' in body
 
     client = app_module.app.test_client()
-    koi = client.post(
-        "/auth/login",
-        data={"username": "KoiAccessAccount", "password": "koi-secret", "next": "/"},
-        follow_redirects=False,
-    )
+    koi = client.post("/auth/login", data={"username": "KoiAccessAccount", "password": "koi-secret", "next": "/"}, follow_redirects=False)
     assert koi.status_code == 302
-    assert (
-        client.get("/auth/status").get_json()["user"]["username"] == "KoiAccessAccount"
-    )
-    assert (
-        client.post(
-            "/auth/login",
-            data={"username": "Admin", "password": "koi-secret"},
-        ).status_code
-        == 401
-    )
+    assert client.get("/auth/status").get_json()["user"]["username"] == "KoiAccessAccount"
+    assert client.post("/auth/login", data={"username": "Admin", "password": "koi-secret"}).status_code == 401
 
 
 def test_calculate_and_optimize_share_fight_request_semantics(monkeypatch):
@@ -204,14 +173,8 @@ def test_calculate_and_optimize_share_fight_request_semantics(monkeypatch):
         ("/api/optimize", {"champion": "Aatrox", "level": "nope"}),
         ("/api/calculate", {"champion": {}, "level": 18}),
         ("/api/optimize", {"champion": {}, "level": 18}),
-        (
-            "/api/calculate",
-            {"champion": "Aatrox", "fight_mode": "timed", "fight_duration": 31},
-        ),
-        (
-            "/api/optimize",
-            {"champion": "Aatrox", "fight_mode": "timed", "fight_duration": 31},
-        ),
+        ("/api/calculate", {"champion": "Aatrox", "fight_mode": "timed", "fight_duration": 31}),
+        ("/api/optimize", {"champion": "Aatrox", "fight_mode": "timed", "fight_duration": 31}),
         ("/api/calculate", {"champion": "Aatrox", "target_health": "nan"}),
         ("/api/optimize", {"champion": "Aatrox", "target_health": "inf"}),
         ("/api/calculate", {"champion": "Aatrox", "ability_ranks": []}),
@@ -219,27 +182,12 @@ def test_calculate_and_optimize_share_fight_request_semantics(monkeypatch):
         ("/api/calculate", {"champion": "Aatrox", "include_crossover": "yes"}),
         ("/api/calculate", {"champion": "Aatrox", "cast_order": [{}, "W", "E", "R"]}),
         ("/api/calculate", {"champion": "Aatrox", "ability_ranks": {"Q": 1.5}}),
-        (
-            "/api/calculate",
-            {"champion": "Aatrox", "champion_options": {"unknown": True}},
-        ),
-        (
-            "/api/calculate",
-            {"champion": "Aatrox", "champion_options": {"sweetspot": "false"}},
-        ),
-        (
-            "/api/calculate",
-            {"champion": "Kai'Sa", "champion_options": {"q_evolved": "maybe"}},
-        ),
-        (
-            "/api/optimize",
-            {"champion": "Kai'Sa", "champion_options": {"w_evolved": 1}},
-        ),
+        ("/api/calculate", {"champion": "Aatrox", "champion_options": {"unknown": True}}),
+        ("/api/calculate", {"champion": "Aatrox", "champion_options": {"sweetspot": "false"}}),
+        ("/api/calculate", {"champion": "Kai'Sa", "champion_options": {"q_evolved": "maybe"}}),
+        ("/api/optimize", {"champion": "Kai'Sa", "champion_options": {"w_evolved": 1}}),
         ("/api/calculate", {"champion": "Aatrox", "items": "Kraken Slayer"}),
-        (
-            "/api/calculate",
-            {"champion": "Aatrox", "items": ["Kraken Slayer"] * 7},
-        ),
+        ("/api/calculate", {"champion": "Aatrox", "items": ["Kraken Slayer"] * 7}),
         ("/api/optimize", {"champion": "Aatrox", "locked_items": "Kraken Slayer"}),
     ],
 )
@@ -252,10 +200,7 @@ def test_public_post_routes_reject_malformed_or_unbounded_input(endpoint, payloa
 
 
 def test_public_post_routes_reject_request_bodies_over_32_kib():
-    response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={"champion": "Aatrox", "padding": "x" * 33_000},
-    )
+    response = app_module.app.test_client().post("/api/calculate", json={"champion": "Aatrox", "padding": "x" * 33_000})
 
     assert response.status_code == 413
     assert response.get_json() == {"error": "Request body exceeds 32 KiB"}
@@ -285,12 +230,7 @@ def test_public_bounds_accept_the_existing_ui_maxima():
 
 def test_loadout_stats_returns_champion_derived_full_matrix():
     response = app_module.app.test_client().post(
-        "/api/loadout-stats",
-        json={
-            "champion": "Galio",
-            "level": 12,
-            "items": ["Hollow Radiance"],
-        },
+        "/api/loadout-stats", json={"champion": "Galio", "level": 12, "items": ["Hollow Radiance"]}
     )
 
     assert response.status_code == 200
@@ -321,11 +261,7 @@ def test_calculate_exposes_immolate_cadence_in_the_shared_frontend_ledger():
     data = response.get_json()
     assert data["timeline_coverage"]["complete"] is True
     assert "immolate_Bami's Cinder" in data["timeline_coverage"]["exact_sources"]
-    events = [
-        event
-        for event in data["combat"]["events"]
-        if event["source"] == "immolate_Bami's Cinder"
-    ]
+    events = [event for event in data["combat"]["events"] if event["source"] == "immolate_Bami's Cinder"]
     assert [event["time"] for event in events] == [1.0, 2.0, 3.0, 4.0, 5.0]
 
 
@@ -333,14 +269,7 @@ def test_solo_combat_breakdown_publishes_no_unattributed_row():
     """A manual-target fight has no coupled opponent, so it has no rows."""
     response = app_module.app.test_client().post(
         "/api/calculate",
-        json={
-            "champion": "Ahri",
-            "level": 11,
-            "items": ["Luden's Echo"],
-            "target_health": 2000,
-            "target_armor": 60,
-            "target_mr": 50,
-        },
+        json={"champion": "Ahri", "level": 11, "items": ["Luden's Echo"], "target_health": 2000, "target_armor": 60, "target_mr": 50},
     )
 
     assert response.status_code == 200
@@ -364,38 +293,22 @@ def test_roster_combat_breakdown_keeps_every_named_participant():
 
     assert response.status_code == 200
     combat = response.get_json()["combat"]
-    assert [row["participant_id"] for row in combat["breakdown"]] == [
-        "main",
-        "ally:Lulu",
-        "enemy:Garen",
-    ]
+    assert [row["participant_id"] for row in combat["breakdown"]] == ["main", "ally:Lulu", "enemy:Garen"]
     assert all(row["participant_id"] for row in combat["breakdown"])
 
 
 def test_calculate_applies_self_granted_annie_molten_shield():
     response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={
-            "champion": "Annie",
-            "level": 12,
-            "enemies": [{"champion": "Ahri", "level": 12}],
-        },
+        "/api/calculate", json={"champion": "Annie", "level": 12, "enemies": [{"champion": "Ahri", "level": 12}]}
     )
 
     assert response.status_code == 200
-    main = next(
-        row
-        for row in response.get_json()["combat"]["participants"]
-        if row["participant_id"] == "main"
-    )
+    main = next(row for row in response.get_json()["combat"]["participants"] if row["participant_id"] == "main")
     assert main["survival"]["support_shield_received"] == 60.0
 
 
 def test_loadout_stats_exposes_target_item_coverage_without_hiding_the_card():
-    response = app_module.app.test_client().post(
-        "/api/loadout-stats",
-        json={"champion": "Galio", "level": 12, "items": ["Banshee's Veil"]},
-    )
+    response = app_module.app.test_client().post("/api/loadout-stats", json={"champion": "Galio", "level": 12, "items": ["Banshee's Veil"]})
 
     assert response.status_code == 200
     coverage = response.get_json()["target_model_coverage"]
@@ -406,50 +319,28 @@ def test_loadout_stats_exposes_target_item_coverage_without_hiding_the_card():
 def test_calculate_applies_an_opening_enemy_spell_shield():
     response = app_module.app.test_client().post(
         "/api/calculate",
-        json={
-            "champion": "Ziggs",
-            "level": 12,
-            "enemies": [
-                {"champion": "Galio", "level": 12, "items": ["Banshee's Veil"]}
-            ],
-        },
+        json={"champion": "Ziggs", "level": 12, "enemies": [{"champion": "Galio", "level": 12, "items": ["Banshee's Veil"]}]},
     )
 
     assert response.status_code == 200
     body = response.get_json()
-    galio = next(
-        row for row in body["combat"]["participants"] if row["champion"] == "Galio"
-    )
+    galio = next(row for row in body["combat"]["participants"] if row["champion"] == "Galio")
     assert galio["survival"]["spell_shield_used"] is True
-    blocked = [
-        event
-        for event in body["combat"]["events"]
-        if event.get("skipped_reason") == "spell_shield"
-    ]
+    blocked = [event for event in body["combat"]["events"] if event.get("skipped_reason") == "spell_shield"]
     assert blocked
-    assert all(
-        event["spell_shield_source"] == "Banshee's Veil — Annul" for event in blocked
-    )
+    assert all(event["spell_shield_source"] == "Banshee's Veil — Annul" for event in blocked)
 
 
 def test_calculate_applies_kaenic_starting_magic_shield():
     response = app_module.app.test_client().post(
         "/api/calculate",
-        json={
-            "champion": "Ziggs",
-            "level": 12,
-            "enemies": [
-                {"champion": "Kai'Sa", "level": 14, "items": ["Kaenic Rookern"]}
-            ],
-        },
+        json={"champion": "Ziggs", "level": 12, "enemies": [{"champion": "Kai'Sa", "level": 14, "items": ["Kaenic Rookern"]}]},
     )
 
     assert response.status_code == 200
     target = response.get_json()["targets"][0]
     expected_shield = target["target"]["stats"]["health"] * 0.15
-    assert target["target"]["starting_defenses"]["magic_shield"] == pytest.approx(
-        expected_shield, abs=0.1
-    )
+    assert target["target"]["starting_defenses"]["magic_shield"] == pytest.approx(expected_shield, abs=0.1)
     assert target["result"]["magic_shield_absorbed"] > 0
 
 
@@ -460,13 +351,7 @@ def test_calculate_applies_shieldbow_lifeline_in_one_rotation():
             "champion": "Ziggs",
             "level": 18,
             "items": ["Rabadon's Deathcap", "Shadowflame"],
-            "enemies": [
-                {
-                    "champion": "Kai'Sa",
-                    "level": 18,
-                    "items": ["Immortal Shieldbow"],
-                }
-            ],
+            "enemies": [{"champion": "Kai'Sa", "level": 18, "items": ["Immortal Shieldbow"]}],
         },
     )
 
@@ -485,13 +370,7 @@ def test_calculate_prices_steraks_lifeline_in_certified_timed_fight():
             "items": ["Liandry's Torment", "Shadowflame", "Rabadon's Deathcap"],
             "fight_mode": "timed",
             "fight_duration": 10,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 18,
-                    "items": ["Sterak's Gage"],
-                }
-            ],
+            "enemies": [{"champion": "Galio", "level": 18, "items": ["Sterak's Gage"]}],
         },
     )
 
@@ -535,13 +414,7 @@ def test_calculate_withholds_uncertified_timed_fight_against_lifeline(monkeypatc
             "items": [],
             "fight_mode": "timed",
             "fight_duration": 10,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 18,
-                    "items": ["Sterak's Gage"],
-                }
-            ],
+            "enemies": [{"champion": "Galio", "level": 18, "items": ["Sterak's Gage"]}],
         },
     )
 
@@ -600,13 +473,7 @@ def test_crossover_curve_fails_closed_for_uncertified_lifeline_enemy(monkeypatch
             "level": 18,
             "items": [],
             "include_crossover": True,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 18,
-                    "items": ["Sterak's Gage"],
-                }
-            ],
+            "enemies": [{"champion": "Galio", "level": 18, "items": ["Sterak's Gage"]}],
         },
     )
 
@@ -628,13 +495,7 @@ def test_crossover_curve_stays_available_for_certified_lifeline_enemy():
             "level": 18,
             "items": ["Liandry's Torment", "Shadowflame", "Rabadon's Deathcap"],
             "include_crossover": True,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 18,
-                    "items": ["Sterak's Gage"],
-                }
-            ],
+            "enemies": [{"champion": "Galio", "level": 18, "items": ["Sterak's Gage"]}],
         },
     )
 
@@ -650,14 +511,7 @@ def test_calculate_can_sum_one_damage_package_across_enemy_roster():
         "champion": "Ziggs",
         "level": 12,
         "items": ["Luden's Echo"],
-        "enemies": [
-            {
-                "champion": "Galio",
-                "level": 12,
-                "items": ["Hollow Radiance"],
-            },
-            {"champion": "Kai'Sa", "level": 14, "items": []},
-        ],
+        "enemies": [{"champion": "Galio", "level": 12, "items": ["Hollow Radiance"]}, {"champion": "Kai'Sa", "level": 14, "items": []}],
         "allies": [{"champion": "Orianna", "level": 12, "items": []}],
     }
 
@@ -667,20 +521,12 @@ def test_calculate_can_sum_one_damage_package_across_enemy_roster():
     data = response.get_json()
     assert data["scenario"]["target_count"] == 2
     assert data["scenario"]["primary_target"] == "Galio"
-    assert [row["target"]["champion"] for row in data["targets"]] == [
-        "Galio",
-        "Kai'Sa",
-    ]
+    assert [row["target"]["champion"] for row in data["targets"]] == ["Galio", "Kai'Sa"]
     assert data["targets"][0]["target"]["stats"]["bonus_health"] == 400
     assert data["allies"][0]["champion"] == "Orianna"
     assert data["scenario"]["ally_effects"]["unmodeled"] == ["Orianna"]
-    assert data["total_damage"] == round(
-        sum(row["result"]["total_damage"] for row in data["targets"]), 1
-    )
-    assert data["damage_by_type"]["magic"] == round(
-        sum(row["result"]["damage_by_type"]["magic"] for row in data["targets"]),
-        1,
-    )
+    assert data["total_damage"] == round(sum(row["result"]["total_damage"] for row in data["targets"]), 1)
+    assert data["damage_by_type"]["magic"] == round(sum(row["result"]["damage_by_type"]["magic"] for row in data["targets"]), 1)
     assert data["timeline_coverage"]["complete"] is True
     assert "passive" in data["timeline_coverage"]["exact_sources"]
     assert "proc_Luden's Echo" in data["timeline_coverage"]["exact_sources"]
@@ -695,16 +541,7 @@ def test_calculate_applies_guardians_horn_to_enemy_ability_packets():
         "ability_ranks": {"Q": 5, "W": 0, "E": 0, "R": 0},
         "enemies": [{"champion": "Ahri", "level": 18, "items": []}],
     }
-    guarded_payload = {
-        **base_payload,
-        "enemies": [
-            {
-                "champion": "Ahri",
-                "level": 18,
-                "items": ["Guardian's Horn"],
-            }
-        ],
-    }
+    guarded_payload = {**base_payload, "enemies": [{"champion": "Ahri", "level": 18, "items": ["Guardian's Horn"]}]}
 
     base = client.post("/api/calculate", json=base_payload)
     guarded = client.post("/api/calculate", json=guarded_payload)
@@ -725,13 +562,7 @@ def test_calculate_comparison_curve_recomputes_six_timed_windows():
             "level": 12,
             "items": ["Liandry's Torment"],
             "include_crossover": True,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 12,
-                    "items": ["Hollow Radiance"],
-                }
-            ],
+            "enemies": [{"champion": "Galio", "level": 12, "items": ["Hollow Radiance"]}],
         },
     )
 
@@ -751,13 +582,7 @@ def test_calculate_models_protoplasm_as_health_and_healing_not_a_shield():
             "champion": "Ziggs",
             "level": 12,
             "items": ["Liandry's Torment"],
-            "enemies": [
-                {
-                    "champion": "Shen",
-                    "level": 7,
-                    "items": ["Protoplasm Harness"],
-                }
-            ],
+            "enemies": [{"champion": "Shen", "level": 7, "items": ["Protoplasm Harness"]}],
         },
     )
 
@@ -765,12 +590,7 @@ def test_calculate_models_protoplasm_as_health_and_healing_not_a_shield():
     target = response.get_json()["targets"][0]
     defense = target["target"]["starting_defenses"]
     assert defense["threshold_shield"]["amount"] == 0
-    assert defense["threshold_health"] == {
-        "bonus_health": 170.6,
-        "healing": 205.9,
-        "health_ratio": 0.3,
-        "duration": 5.0,
-    }
+    assert defense["threshold_health"] == {"bonus_health": 170.6, "healing": 205.9, "health_ratio": 0.3, "duration": 5.0}
     result = target["result"]
     assert result["threshold_health_triggered"] is False
     assert result["target_healing_received"] == 0
@@ -790,14 +610,7 @@ def test_optimizer_scores_every_selected_enemy(monkeypatch):
         json={
             "champion": "Ziggs",
             "level": 12,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 12,
-                    "items": ["Hollow Radiance"],
-                },
-                {"champion": "Kai'Sa", "level": 14},
-            ],
+            "enemies": [{"champion": "Galio", "level": 12, "items": ["Hollow Radiance"]}, {"champion": "Kai'Sa", "level": 14}],
         },
     )
 
@@ -814,22 +627,13 @@ def test_optimizer_scores_every_selected_enemy(monkeypatch):
 
 def test_enabled_ally_staff_buff_changes_attacker_stats_and_damage():
     client = app_module.app.test_client()
-    base = client.post(
-        "/api/calculate", json={"champion": "Ziggs", "level": 12}
-    ).get_json()
+    base = client.post("/api/calculate", json={"champion": "Ziggs", "level": 12}).get_json()
     buffed_response = client.post(
         "/api/calculate",
         json={
             "champion": "Ziggs",
             "level": 12,
-            "allies": [
-                {
-                    "champion": "Nami",
-                    "level": 12,
-                    "items": ["Staff of Flowing Water"],
-                    "ally_effects_enabled": True,
-                }
-            ],
+            "allies": [{"champion": "Nami", "level": 12, "items": ["Staff of Flowing Water"], "ally_effects_enabled": True}],
         },
     )
 
@@ -838,15 +642,10 @@ def test_enabled_ally_staff_buff_changes_attacker_stats_and_damage():
     assert buffed["champion_stats"]["ability_power"] == 40
     assert buffed["champion_stats"]["ability_haste"] == 15
     assert buffed["total_damage"] > base["total_damage"]
-    assert buffed["scenario"]["ally_effects"]["modeled"] == [
-        "Staff of Flowing Water — Rapids"
-    ]
+    assert buffed["scenario"]["ally_effects"]["modeled"] == ["Staff of Flowing Water — Rapids"]
     # The buff is priced on a premise the request never stated, so the
     # response publishes it beside the number (A6).
-    assert buffed["notes"] == [
-        "Staff of Flowing Water — Rapids: The ally healed or shielded the "
-        "attacker immediately before combat."
-    ]
+    assert buffed["notes"] == ["Staff of Flowing Water — Rapids: The ally healed or shielded the " "attacker immediately before combat."]
     assert base["notes"] == []
 
 
@@ -857,10 +656,7 @@ def test_ludens_charges_are_shared_across_selected_targets():
             "champion": "Ziggs",
             "level": 12,
             "items": ["Luden's Echo"],
-            "enemies": [
-                {"champion": "Ahri", "level": 1},
-                {"champion": "Lux", "level": 1},
-            ],
+            "enemies": [{"champion": "Ahri", "level": 1}, {"champion": "Lux", "level": 1}],
         },
     )
 
@@ -870,25 +666,18 @@ def test_ludens_charges_are_shared_across_selected_targets():
     secondary = targets[1]["result"]["breakdown"]["proc_Luden's Echo"]
     # Two targets: primary + four repeated 20% charges = 1.8x; the
     # secondary receives one full charge. Solo pricing is 2.0x.
-    assert primary["total_damage"] / secondary["total_damage"] == pytest.approx(
-        1.8, rel=0.02
-    )
+    assert primary["total_damage"] / secondary["total_damage"] == pytest.approx(1.8, rel=0.02)
 
 
 def test_optimize_rejects_unknown_locked_items_as_client_input():
-    response = app_module.app.test_client().post(
-        "/api/optimize",
-        json={"champion": "Aatrox", "locked_items": ["Definitely Not An Item"]},
-    )
+    response = app_module.app.test_client().post("/api/optimize", json={"champion": "Aatrox", "locked_items": ["Definitely Not An Item"]})
 
     assert response.status_code == 404
     assert response.get_json() == {"error": "Item 'Definitely Not An Item' not found"}
 
 
 @pytest.mark.parametrize("endpoint", ["/api/calculate", "/api/optimize"])
-def test_public_post_routes_accept_all_dedicated_champion_modules(
-    monkeypatch, endpoint
-):
+def test_public_post_routes_accept_all_dedicated_champion_modules(monkeypatch, endpoint):
     class RecordingLimiter:
         calls = 0
 
@@ -923,25 +712,13 @@ def test_public_post_routes_accept_all_dedicated_champion_modules(
 
 def test_optimizer_global_bucket_returns_json_429(monkeypatch, tmp_path):
     monkeypatch.setattr(loadout_module, "get_champion", lambda _name: {"name": "Ahri"})
-    monkeypatch.setattr(
-        app_module,
-        "optimize_build",
-        _empty_optimizer_result,
-    )
-    monkeypatch.setattr(
-        app_module,
-        "_rate_limiter",
-        TokenBucketStore(tmp_path / "rate-limits.sqlite3"),
-        raising=False,
-    )
+    monkeypatch.setattr(app_module, "optimize_build", _empty_optimizer_result)
+    monkeypatch.setattr(app_module, "_rate_limiter", TokenBucketStore(tmp_path / "rate-limits.sqlite3"), raising=False)
     # The limiter no-ops under TESTING, which the session holds on, so a test
     # of the limiter itself borrows both keys.
     with app_config(TESTING=False, RATE_LIMIT_ENABLED=True):
         client = app_module.app.test_client()
-        responses = [
-            client.post("/api/optimize", json={"champion": "Ahri", "level": 18})
-            for _ in range(3)
-        ]
+        responses = [client.post("/api/optimize", json={"champion": "Ahri", "level": 18}) for _ in range(3)]
 
     assert [response.status_code for response in responses] == [200, 200, 429]
     assert responses[-1].get_json() == {"error": "Optimizer is busy; retry shortly"}
@@ -963,9 +740,7 @@ def test_rate_limit_store_failure_fails_closed(monkeypatch):
     monkeypatch.setattr(app_module, "_rate_limiter", BrokenLimiter())
 
     with app_config(TESTING=False, RATE_LIMIT_ENABLED=True):
-        response = app_module.app.test_client().post(
-            "/api/calculate", json={"champion": "Aatrox"}
-        )
+        response = app_module.app.test_client().post("/api/calculate", json={"champion": "Aatrox"})
 
     assert response.status_code == 503
     assert response.get_json() == {"error": "Rate-limit service unavailable"}
@@ -994,15 +769,11 @@ def test_malformed_requests_do_not_spend_the_expensive_work_budget(monkeypatch):
 def test_security_headers_cover_html_json_and_errors(path):
     response = app_module.app.test_client().get(path)
 
-    assert response.headers["Strict-Transport-Security"] == (
-        "max-age=31536000; includeSubDomains"
-    )
+    assert response.headers["Strict-Transport-Security"] == ("max-age=31536000; includeSubDomains")
     assert response.headers["X-Content-Type-Options"] == "nosniff"
     assert response.headers["X-Frame-Options"] == "DENY"
     assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
-    assert response.headers["Permissions-Policy"] == (
-        "camera=(), geolocation=(), microphone=()"
-    )
+    assert response.headers["Permissions-Policy"] == ("camera=(), geolocation=(), microphone=()")
     assert response.headers["Cross-Origin-Opener-Policy"] == "same-origin"
     assert response.headers["Cross-Origin-Resource-Policy"] == "same-origin"
     policy = response.headers["Content-Security-Policy"]
@@ -1016,13 +787,9 @@ def test_security_headers_cover_html_json_and_errors(path):
 
 
 def test_local_http_csp_does_not_upgrade_its_own_static_assets():
-    response = app_module.app.test_client().get(
-        "/", environ_base={"REMOTE_ADDR": "127.0.0.1", "wsgi.url_scheme": "http"}
-    )
+    response = app_module.app.test_client().get("/", environ_base={"REMOTE_ADDR": "127.0.0.1", "wsgi.url_scheme": "http"})
 
-    assert (
-        "upgrade-insecure-requests" not in response.headers["Content-Security-Policy"]
-    )
+    assert "upgrade-insecure-requests" not in response.headers["Content-Security-Policy"]
 
 
 def test_frontend_item_options_contract_preserves_stridebreaker_active_seconds_effect():
@@ -1036,32 +803,14 @@ def test_frontend_item_options_contract_preserves_stridebreaker_active_seconds_e
         "fight_duration": 5,
         "enemies": [{"champion": "Annie", "level": 18, "items": []}],
     }
-    live_payload = {
-        **zero_payload,
-        "item_options": {"Stridebreaker": {"active_seconds": 1.0}},
-    }
+    live_payload = {**zero_payload, "item_options": {"Stridebreaker": {"active_seconds": 1.0}}}
 
     baseline = client.post("/api/calculate", json=zero_payload).get_json()
     with_effect = client.post("/api/calculate", json=live_payload).get_json()
 
-    assert (
-        baseline["combat"]["utility_outcomes"]["participants"]["main"]["slow"][
-            "event_count"
-        ]
-        == 0
-    )
-    assert (
-        with_effect["combat"]["utility_outcomes"]["participants"]["main"]["slow"][
-            "event_count"
-        ]
-        > 0
-    )
-    assert (
-        with_effect["combat"]["utility_outcomes"]["participants"]["main"]["movement"][
-            "event_count"
-        ]
-        > 0
-    )
+    assert baseline["combat"]["utility_outcomes"]["participants"]["main"]["slow"]["event_count"] == 0
+    assert with_effect["combat"]["utility_outcomes"]["participants"]["main"]["slow"]["event_count"] > 0
+    assert with_effect["combat"]["utility_outcomes"]["participants"]["main"]["movement"]["event_count"] > 0
 
 
 def test_config_exposes_one_authoritative_capability_contract_for_every_participant():
@@ -1071,30 +820,16 @@ def test_config_exposes_one_authoritative_capability_contract_for_every_particip
     contract = response.get_json()["capabilities"]
     assert contract["schema_version"] == 9
     assert set(contract["participants"]) == {"main", "enemy", "ally"}
-    assert (
-        contract["participants"]["enemy"]["fields"]["champion"]["state_path"]
-        == "targets.*.champion"
-    )
-    assert (
-        contract["participants"]["ally"]["fields"]["ally_effects_enabled"]["supported"]
-        is True
-    )
-    assert (
-        contract["participants"]["main"]["fields"]["ally_effects_enabled"]["supported"]
-        is False
-    )
+    assert contract["participants"]["enemy"]["fields"]["champion"]["state_path"] == "targets.*.champion"
+    assert contract["participants"]["ally"]["fields"]["ally_effects_enabled"]["supported"] is True
+    assert contract["participants"]["main"]["fields"]["ally_effects_enabled"]["supported"] is False
     assert contract["participants"]["main"]["fields"]["ally_effects_enabled"]["reason"]
     assert contract["scenario"]["fields"]["window"]["payload_field"] == "fight_duration"
-    assert (
-        contract["scenario"]["fields"]["auto_attack_uptime_mode"]["payload_field"]
-        == "auto_attack_uptime_mode"
-    )
+    assert contract["scenario"]["fields"]["auto_attack_uptime_mode"]["payload_field"] == "auto_attack_uptime_mode"
 
 
 def test_config_exposes_the_champion_review_boundary():
-    engine = (
-        app_module.app.test_client().get("/api/config").get_json()["champion_engine"]
-    )
+    engine = app_module.app.test_client().get("/api/config").get_json()["champion_engine"]
 
     from src.calculator.champions import registered_champion_names
 
@@ -1124,22 +859,8 @@ def test_roster_boots_are_labeled_serialized_and_applied_to_enemy_and_ally_stats
         json={
             "champion": "Ziggs",
             "level": 12,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 12,
-                    "role": "mid",
-                    "boots": "Sorcerer's Shoes",
-                }
-            ],
-            "allies": [
-                {
-                    "champion": "Nami",
-                    "level": 12,
-                    "role": "support",
-                    "boots": "Ionian Boots of Lucidity",
-                }
-            ],
+            "enemies": [{"champion": "Galio", "level": 12, "role": "mid", "boots": "Sorcerer's Shoes"}],
+            "allies": [{"champion": "Nami", "level": 12, "role": "support", "boots": "Ionian Boots of Lucidity"}],
         },
     )
 
@@ -1160,22 +881,8 @@ def test_roster_role_quest_control_round_trips_enemy_and_ally_state():
         json={
             "champion": "Ziggs",
             "level": 12,
-            "enemies": [
-                {
-                    "champion": "Galio",
-                    "level": 12,
-                    "role": "mid",
-                    "role_quest_complete": True,
-                }
-            ],
-            "allies": [
-                {
-                    "champion": "Nami",
-                    "level": 12,
-                    "role": "support",
-                    "role_quest_complete": True,
-                }
-            ],
+            "enemies": [{"champion": "Galio", "level": 12, "role": "mid", "role_quest_complete": True}],
+            "allies": [{"champion": "Nami", "level": 12, "role": "support", "role_quest_complete": True}],
         },
     )
 
@@ -1206,20 +913,10 @@ def test_support_quest_transition_clears_stale_item_state_and_backend_gate_match
         complete = client.post("/api/calculate", json=complete_payload)
         assert complete.status_code == 200
 
-        incomplete_payload = {
-            **complete_payload,
-            root: [
-                {
-                    **complete_payload[root][0],
-                    "role_quest_complete": False,
-                }
-            ],
-        }
+        incomplete_payload = {**complete_payload, root: [{**complete_payload[root][0], "role_quest_complete": False}]}
         incomplete = client.post("/api/calculate", json=incomplete_payload)
         assert incomplete.status_code == 400
-        assert (
-            "not legal for this support quest state" in incomplete.get_json()["error"]
-        )
+        assert "not legal for this support quest state" in incomplete.get_json()["error"]
 
 
 def test_calculate_aggregates_backend_shield_receipts_across_targets():
@@ -1237,9 +934,7 @@ def test_calculate_aggregates_backend_shield_receipts_across_targets():
 
     assert response.status_code == 200
     body = response.get_json()
-    assert body["magic_shield_absorbed"] == pytest.approx(
-        sum(target["result"]["magic_shield_absorbed"] for target in body["targets"])
-    )
+    assert body["magic_shield_absorbed"] == pytest.approx(sum(target["result"]["magic_shield_absorbed"] for target in body["targets"]))
 
 
 @pytest.mark.parametrize(
@@ -1310,45 +1005,23 @@ def test_frontend_consumes_every_backend_item_option_and_its_stat_metadata():
         "Stridebreaker",
         "Knight's Vow",
     } <= set(options)
-    assert (
-        options["Heartsteel"]["stat_effects"]["bonus_health"]["bonus_health_per_unit"]
-        == 1.0
-    )
-    assert (
-        options["Rod of Ages"]["stat_effects"]["timeless_stacks"]["bonus_mana_per_unit"]
-        == 30.0
-    )
+    assert options["Heartsteel"]["stat_effects"]["bonus_health"]["bonus_health_per_unit"] == 1.0
+    assert options["Rod of Ages"]["stat_effects"]["timeless_stacks"]["bonus_mana_per_unit"] == 30.0
     assert options["Yun Tal Wildarrows"]["derived"]["crit_chance_cap"] == 0.25
-    assert (
-        options["Overlord's Bloodmail"]["options"]["missing_health_percent"]["max"]
-        == 70
-    )
-    assert (
-        options["Zhonya's Hourglass"]["options"]["stasis_active_seconds"]["max"] == 2.5
-    )
+    assert options["Overlord's Bloodmail"]["options"]["missing_health_percent"]["max"] == 70
+    assert options["Zhonya's Hourglass"]["options"]["stasis_active_seconds"]["max"] == 2.5
     # P3-3G: Mikael's Purify schema is served with the full bounded
     # step-validated control and its source revision.
     mikael_option = options["Mikael's Blessing"]["options"]["active_seconds"]
-    assert mikael_option == {
-        "type": "float",
-        "label": "Purify active seconds",
-        "default": 0.0,
-        "min": 0.0,
-        "max": 30.0,
-        "step": 0.5,
-    }
+    assert mikael_option == {"type": "float", "label": "Purify active seconds", "default": 0.0, "min": 0.0, "max": 30.0, "step": 0.5}
     assert options["Mikael's Blessing"]["source_revision_id"] == 3984364
-    assert (
-        options["Locket of the Iron Solari"]["options"]["active_seconds"]["max"] == 30.0
-    )
+    assert options["Locket of the Iron Solari"]["options"]["active_seconds"]["max"] == 30.0
     assert options["Knight's Vow"]["options"]["worthy_target_index"]["max"] == 4
     assert options["Stridebreaker"]["options"]["active_seconds"]["max"] == 30.0
 
 
 def test_config_exclusivity_groups_cover_frontend_optimizer_families():
-    groups = (
-        app_module.app.test_client().get("/api/config").get_json()["exclusivity_groups"]
-    )
+    groups = app_module.app.test_client().get("/api/config").get_json()["exclusivity_groups"]
 
     assert {"Spellblade", "Hydra", "Fatality", "Glory"} <= set(groups)
     assert "Lich Bane" in groups["Spellblade"]
@@ -1381,12 +1054,7 @@ def test_config_exposes_all_request_defaults():
 
     assert response.status_code == 200
     data = response.get_json()
-    assert data["default_target"] == {
-        "health": 1000.0,
-        "bonus_health": 0.0,
-        "armor": 100.0,
-        "mr": 100.0,
-    }
+    assert data["default_target"] == {"health": 1000.0, "bonus_health": 0.0, "armor": 100.0, "mr": 100.0}
     assert data["fight_defaults"] == {
         "mode": "one_rotation",
         "duration_seconds": 8.0,
@@ -1410,10 +1078,7 @@ def test_config_exposes_all_request_defaults():
         "target_mr": [0.0, 500.0],
     }
     assert data["item_options"]["Dark Seal"]["options"]["glory_stacks"]["max"] == 10
-    assert (
-        data["item_options"]["Mejai's Soulstealer"]["options"]["glory_stacks"]["max"]
-        == 25
-    )
+    assert data["item_options"]["Mejai's Soulstealer"]["options"]["glory_stacks"]["max"] == 25
 
 
 def test_calculated_auto_uptime_is_sourced_and_used_for_jinx_one_rotation():
@@ -1517,16 +1182,7 @@ class TestIconUrlsAreHttps:
         assert doran_blade["omnivamp"] == 0.0
         assert all(
             key in bloodthirster
-            for key in (
-                "lifesteal",
-                "omnivamp",
-                "healAndShieldPower",
-                "healthRegen",
-                "tenacity",
-                "manaRegen",
-                "goldPer10",
-                "critDamage",
-            )
+            for key in ("lifesteal", "omnivamp", "healAndShieldPower", "healthRegen", "tenacity", "manaRegen", "goldPer10", "critDamage")
         )
         fimbulwinter = next(item for item in items if item["name"] == "Fimbulwinter")
         assert fimbulwinter["statConversions"]["bonus_mana_to_health_ratio"] == 0.15
@@ -1536,9 +1192,7 @@ class TestIconUrlsAreHttps:
         assert archangel["statConversions"]["bonus_mana_to_ap_ratio"] == 0.01
         riftmaker = next(item for item in items if item["name"] == "Riftmaker")
         assert riftmaker["statConversions"]["bonus_health_to_ap_ratio"] == 0.02
-        bloodmail = next(
-            item for item in items if item["name"] == "Overlord's Bloodmail"
-        )
+        bloodmail = next(item for item in items if item["name"] == "Overlord's Bloodmail")
         assert bloodmail["statConversions"]["bonus_health_to_ad_ratio"] == 0.025
         steraks = next(item for item in items if item["name"] == "Sterak's Gage")
         assert steraks["statConversions"]["base_ad_to_bonus_ad_ratio"] == 0.5
@@ -1577,13 +1231,8 @@ class TestIconUrlsAreHttps:
         items = {item["name"]: item for item in client.get("/api/items").get_json()}
         boots = {item["name"]: item for item in client.get("/api/boots").get_json()}
 
-        assert (
-            items["Runaan's Hurricane"]["model_coverage"]["status"] == "modeled_effect"
-        )
-        assert (
-            "copied_on_hit"
-            in items["Runaan's Hurricane"]["model_coverage"]["outcome_dimensions"]
-        )
+        assert items["Runaan's Hurricane"]["model_coverage"]["status"] == "modeled_effect"
+        assert "copied_on_hit" in items["Runaan's Hurricane"]["model_coverage"]["outcome_dimensions"]
         assert items["Void Staff"]["model_coverage"]["status"] == "stats_only"
         assert items["Essence Reaver"]["model_coverage"]["status"] == "modeled_effect"
         assert items["Essence Reaver"]["model_coverage"]["optimizer_eligible"] is True
@@ -1592,17 +1241,13 @@ class TestIconUrlsAreHttps:
         assert items["Heartsteel"]["model_coverage"]["optimizer_eligible"] is True
         assert items["Rod of Ages"]["model_coverage"]["optimizer_eligible"] is True
         assert boots["Immortal Path"]["model_coverage"]["status"] == "modeled_state"
-        assert items["Guardian Angel"]["model_coverage"]["outcome_dimensions"] == [
-            "revive"
-        ]
+        assert items["Guardian Angel"]["model_coverage"]["outcome_dimensions"] == ["revive"]
         # Guardian Angel declares only defences, so the attacker card now
         # says the mechanic changes durability rather than naming Rebirth;
         # the target card is where Rebirth is priced and named.
         assert items["Guardian Angel"]["model_coverage"]["status"] == "stats_only"
         assert "Rebirth" in items["Guardian Angel"]["target_model_coverage"]["reason"]
-        assert items["Zhonya's Hourglass"]["model_coverage"]["outcome_dimensions"] == [
-            "stasis"
-        ]
+        assert items["Zhonya's Hourglass"]["model_coverage"]["outcome_dimensions"] == ["stasis"]
         # Same shape: Zhonya's declares only defences, so the attacker card
         # states the rule that decided it and Time Stop's bounded control
         # is a scenario input rather than a sentence in the coverage payload.
@@ -1640,45 +1285,23 @@ class TestIconUrlsAreHttps:
             "enemies": [{"champion": "Galio", "level": 12, "role": "mid"}],
         }
         no_boots = client.post("/api/calculate", json=base).get_json()
-        attack_speed_boots = client.post(
-            "/api/calculate",
-            json={**base, "boots": "Berserker's Greaves"},
-        ).get_json()
-        omnivamp_boots = client.post(
-            "/api/calculate",
-            json={**base, "boots": "Gluttonous Greaves"},
-        ).get_json()
+        attack_speed_boots = client.post("/api/calculate", json={**base, "boots": "Berserker's Greaves"}).get_json()
+        omnivamp_boots = client.post("/api/calculate", json={**base, "boots": "Gluttonous Greaves"}).get_json()
         gunmetal_response = client.post(
-            "/api/calculate",
-            json={
-                **base,
-                "role": "mid",
-                "role_quest_complete": True,
-                "boots": "Gunmetal Greaves",
-            },
+            "/api/calculate", json={**base, "role": "mid", "role_quest_complete": True, "boots": "Gunmetal Greaves"}
         )
         gunmetal_boots = gunmetal_response.get_json()
 
         assert attack_speed_boots["total_damage"] > no_boots["total_damage"]
-        assert (
-            attack_speed_boots["champion_stats"]["attack_speed"]
-            > no_boots["champion_stats"]["attack_speed"]
-        )
+        assert attack_speed_boots["champion_stats"]["attack_speed"] > no_boots["champion_stats"]["attack_speed"]
         assert omnivamp_boots["champion_stats"]["omnivamp_percent"] == 4.0
-        main = next(
-            row
-            for row in omnivamp_boots["combat"]["participants"]
-            if row["participant_id"] == "main"
-        )
+        main = next(row for row in omnivamp_boots["combat"]["participants"] if row["participant_id"] == "main")
         assert main["survival"]["healing_received"] > 0
         # Recovery lives only on the participant ledger (what app.js reads).
         assert "healing_received" not in omnivamp_boots
         assert "support_shield_received" not in omnivamp_boots
         assert gunmetal_response.status_code == 200
-        assert (
-            gunmetal_boots["champion_stats"]["attack_speed"]
-            > no_boots["champion_stats"]["attack_speed"]
-        )
+        assert gunmetal_boots["champion_stats"]["attack_speed"] > no_boots["champion_stats"]["attack_speed"]
         assert gunmetal_boots["champion_stats"]["lifesteal_percent"] == 5.0
 
     def test_completed_mid_quest_accepts_upgraded_magic_penetration_boots(self):
@@ -1713,13 +1336,8 @@ class TestIconUrlsAreHttps:
 
         assert len(champions) == len(registered_champion_names())
         assert all(champion["ability_ingestion"]["complete"] for champion in champions)
-        assert all(
-            set(champion["abilities"]) == {"P", "Q", "W", "E", "R"}
-            for champion in champions
-        )
-        assert sum(
-            champion["engine_registration"] is not None for champion in champions
-        ) == len(registered_champion_names())
+        assert all(set(champion["abilities"]) == {"P", "Q", "W", "E", "R"} for champion in champions)
+        assert sum(champion["engine_registration"] is not None for champion in champions) == len(registered_champion_names())
         by_name = {champion["name"]: champion for champion in champions}
         assert by_name["Aatrox"]["engine_registration"] == "reviewed_module"
         assert by_name["Zoe"]["engine_registration"] == "reviewed_module"
@@ -1751,19 +1369,14 @@ def test_headline_total_is_the_attacker_row_in_a_roster_fight():
 
     assert response.status_code == 200
     data = response.get_json()
-    main = next(
-        row for row in data["combat"]["breakdown"] if row["participant_id"] == "main"
-    )
+    main = next(row for row in data["combat"]["breakdown"] if row["participant_id"] == "main")
     assert data["headline_total"] == main["total_damage"]
     assert data["headline_total"] != data["total_damage"]
     assert data["dispositions"]["headline_total"]["disposition"] == "MEASURED"
 
 
 def test_headline_total_is_the_rotation_total_without_a_coupled_row():
-    response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={"champion": "Ahri", "level": 11, "target_health": 2000},
-    )
+    response = app_module.app.test_client().post("/api/calculate", json={"champion": "Ahri", "level": 11, "target_health": 2000})
 
     assert response.status_code == 200
     data = response.get_json()
@@ -1773,12 +1386,7 @@ def test_headline_total_is_the_rotation_total_without_a_coupled_row():
 def test_loadout_summary_carries_the_registry_once():
     """The summary emitted the same fact three times; one field now."""
     response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={
-            "champion": "Ahri",
-            "level": 11,
-            "enemies": [{"champion": "Garen", "level": 11}],
-        },
+        "/api/calculate", json={"champion": "Ahri", "level": 11, "enemies": [{"champion": "Garen", "level": 11}]}
     )
 
     assert response.status_code == 200
@@ -1825,11 +1433,7 @@ class TestChampionRegistrationField:
     def test_each_group_is_alphabetical(self):
         champs = app_module.app.test_client().get("/api/champions").get_json()
         for registered in (True, False):
-            names = [
-                c["name"]
-                for c in champs
-                if (c["engine_registration"] is not None) is registered
-            ]
+            names = [c["name"] for c in champs if (c["engine_registration"] is not None) is registered]
             assert names == sorted(names)
 
 
@@ -1866,13 +1470,9 @@ class TestUpdateDataDevGate:
     def test_update_data_streams_events_in_dev_mode(self, monkeypatch):
         monkeypatch.setenv("LOL_CALC_DEV", "1")
         monkeypatch.setenv("LOL_CALC_DEV_UPDATE_TOKEN", "shared-secret")
-        monkeypatch.setattr(
-            app_module, "_run_data_update", lambda: iter([{"phase": "done"}])
-        )
+        monkeypatch.setattr(app_module, "_run_data_update", lambda: iter([{"phase": "done"}]))
         refreshed = []
-        monkeypatch.setattr(
-            app_module, "refresh_item_effects", lambda: refreshed.append(True)
-        )
+        monkeypatch.setattr(app_module, "refresh_item_effects", lambda: refreshed.append(True))
 
         client = app_module.app.test_client()
         config_response = client.get("/api/config")
@@ -1904,31 +1504,19 @@ class TestUpdateDataDevGate:
         assert config.get_json()["dev_mode"] is False
         assert update.status_code == 404
 
-    def test_update_data_is_404_for_remote_request_even_with_dev_flag(
-        self, monkeypatch
-    ):
+    def test_update_data_is_404_for_remote_request_even_with_dev_flag(self, monkeypatch):
         monkeypatch.setenv("LOL_CALC_DEV", "1")
         monkeypatch.setenv("LOL_CALC_DEV_UPDATE_TOKEN", "shared-secret")
-        monkeypatch.setattr(
-            app_module,
-            "_run_data_update",
-            lambda: pytest.fail("remote update must not run"),
-        )
+        monkeypatch.setattr(app_module, "_run_data_update", lambda: pytest.fail("remote update must not run"))
 
-        response = app_module.app.test_client().get(
-            "/api/update-data", environ_base={"REMOTE_ADDR": "203.0.113.10"}
-        )
+        response = app_module.app.test_client().get("/api/update-data", environ_base={"REMOTE_ADDR": "203.0.113.10"})
 
         assert response.status_code == 404
 
     def test_config_hides_dev_mode_from_remote_requests(self, monkeypatch):
         monkeypatch.setenv("LOL_CALC_DEV", "1")
 
-        data = (
-            app_module.app.test_client()
-            .get("/api/config", environ_base={"REMOTE_ADDR": "203.0.113.10"})
-            .get_json()
-        )
+        data = app_module.app.test_client().get("/api/config", environ_base={"REMOTE_ADDR": "203.0.113.10"}).get_json()
 
         assert data["dev_mode"] is False
 
@@ -1949,11 +1537,7 @@ class TestUpdateDataDevGate:
 
 @pytest.mark.parametrize("slot_count", [1, 2, 3, 4, 5])
 def test_optimize_accepts_standard_slot_counts(monkeypatch, slot_count):
-    monkeypatch.setattr(
-        app_module,
-        "optimize_build",
-        _empty_optimizer_result,
-    )
+    monkeypatch.setattr(app_module, "optimize_build", _empty_optimizer_result)
 
     payload = {"champion": "Ahri", "level": 18, "max_legendary_slots": slot_count}
     response = app_module.app.test_client().post("/api/optimize", json=payload)
@@ -1971,19 +1555,9 @@ def test_optimize_accepts_six_items_only_after_bottom_quest(monkeypatch):
     monkeypatch.setattr(app_module, "optimize_build", fake_optimize)
     client = app_module.app.test_client()
 
-    rejected = client.post(
-        "/api/optimize",
-        json={"champion": "Ahri", "level": 18, "max_legendary_slots": 6},
-    )
+    rejected = client.post("/api/optimize", json={"champion": "Ahri", "level": 18, "max_legendary_slots": 6})
     accepted = client.post(
-        "/api/optimize",
-        json={
-            "champion": "Ahri",
-            "level": 18,
-            "max_legendary_slots": 6,
-            "role": "bottom",
-            "role_quest_complete": True,
-        },
+        "/api/optimize", json={"champion": "Ahri", "level": 18, "max_legendary_slots": 6, "role": "bottom", "role_quest_complete": True}
     )
 
     assert rejected.status_code == 400
@@ -2000,21 +1574,9 @@ def test_optimize_uses_tier_three_boots_only_for_completed_mid_quest(monkeypatch
 
     monkeypatch.setattr(app_module, "optimize_build", fake_optimize)
     client = app_module.app.test_client()
+    assert client.post("/api/optimize", json={"champion": "Ahri", "level": 18}).status_code == 200
     assert (
-        client.post("/api/optimize", json={"champion": "Ahri", "level": 18}).status_code
-        == 200
-    )
-    assert (
-        client.post(
-            "/api/optimize",
-            json={
-                "champion": "Ahri",
-                "level": 18,
-                "role": "mid",
-                "role_quest_complete": True,
-            },
-        ).status_code
-        == 200
+        client.post("/api/optimize", json={"champion": "Ahri", "level": 18, "role": "mid", "role_quest_complete": True}).status_code == 200
     )
 
     assert tiers == [2, 3]
@@ -2044,72 +1606,40 @@ def test_optimize_rejects_more_locked_items_than_slots():
 
 def test_optimize_accepts_locked_item_with_roster_bolt_model():
     response = app_module.app.test_client().post(
-        "/api/optimize",
-        json={
-            "champion": "Ahri",
-            "level": 18,
-            "max_legendary_slots": 1,
-            "locked_items": ["Runaan's Hurricane"],
-        },
+        "/api/optimize", json={"champion": "Ahri", "level": 18, "max_legendary_slots": 1, "locked_items": ["Runaan's Hurricane"]}
     )
 
     assert response.status_code == 200
     assert "Runaan's Hurricane" in response.get_json()["items"]
 
 
-@pytest.mark.parametrize(
-    "items",
-    [
-        ["Lich Bane", "Trinity Force"],
-        ["Dark Seal", "Mejai's Soulstealer"],
-    ],
-)
+@pytest.mark.parametrize("items", [["Lich Bane", "Trinity Force"], ["Dark Seal", "Mejai's Soulstealer"]])
 def test_calculate_rejects_backend_illegal_item_groups(items):
-    response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={"champion": "Ziggs", "level": 12, "items": items},
-    )
+    response = app_module.app.test_client().post("/api/calculate", json={"champion": "Ziggs", "level": 12, "items": items})
 
     assert response.status_code == 400
     assert "cannot be equipped together" in response.get_json()["error"]
 
 
 def test_calculate_accepts_manual_attacker_runaan_item():
-    response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={"champion": "Ahri", "level": 18, "items": ["Runaan's Hurricane"]},
-    )
+    response = app_module.app.test_client().post("/api/calculate", json={"champion": "Ahri", "level": 18, "items": ["Runaan's Hurricane"]})
 
     assert response.status_code == 200
 
 
 def test_calculate_accepts_typed_ally_item_team_effects():
     response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={
-            "champion": "Ahri",
-            "level": 18,
-            "allies": [{"champion": "Lulu", "level": 18, "items": ["Ardent Censer"]}],
-        },
+        "/api/calculate", json={"champion": "Ahri", "level": 18, "allies": [{"champion": "Lulu", "level": 18, "items": ["Ardent Censer"]}]}
     )
 
     assert response.status_code == 200
     support = response.get_json()["combat"]["support_events"]
-    sanctify = next(
-        event for event in support if event["source"] == "Ardent Censer — Sanctify"
-    )
+    sanctify = next(event for event in support if event["source"] == "Ardent Censer — Sanctify")
     assert sanctify["bonus_attack_speed_percent"] == 25.0
     assert sanctify["on_hit_magic_damage"] == 20.0
 
 
-@pytest.mark.parametrize(
-    "invalid_values",
-    [
-        {"cast_order": ["Q", "Q", "E", "R"]},
-        {"ability_ranks": {"Q": 6}},
-        {"ability_ranks": {"R": 4}},
-    ],
-)
+@pytest.mark.parametrize("invalid_values", [{"cast_order": ["Q", "Q", "E", "R"]}, {"ability_ranks": {"Q": 6}}, {"ability_ranks": {"R": 4}}])
 def test_calculate_and_optimize_reject_the_same_invalid_fight_params(invalid_values):
     payload = {"champion": "Ahri", "level": 18, **invalid_values}
     client = app_module.app.test_client()
@@ -2123,11 +1653,7 @@ def test_calculate_and_optimize_reject_the_same_invalid_fight_params(invalid_val
 
 
 def test_calculate_and_optimize_reject_level_impossible_ranks():
-    payload = {
-        "champion": "Ahri",
-        "level": 5,
-        "ability_ranks": {"Q": 3, "W": 1, "E": 0, "R": 1},
-    }
+    payload = {"champion": "Ahri", "level": 5, "ability_ranks": {"Q": 3, "W": 1, "E": 0, "R": 1}}
     client = app_module.app.test_client()
 
     calculate = client.post("/api/calculate", json=payload)
@@ -2155,25 +1681,13 @@ def test_bis_main_request_preserves_authored_ability_ranks():
 
 def test_bis_rejects_level_impossible_ranks_and_unknown_champion_options():
     client = app_module.app.test_client()
-    impossible_rank = client.post(
-        "/api/bis",
-        json={
-            "champion": "Ahri",
-            "level": 5,
-            "ability_ranks": {"Q": 3, "W": 1, "E": 0, "R": 1},
-        },
-    )
+    impossible_rank = client.post("/api/bis", json={"champion": "Ahri", "level": 5, "ability_ranks": {"Q": 3, "W": 1, "E": 0, "R": 1}})
     assert impossible_rank.status_code == 400
     assert "R rank 1 requires champion level 6" in impossible_rank.get_json()["error"]
 
-    unknown_option = client.post(
-        "/api/bis",
-        json={"champion": "Vayne", "level": 18, "champion_options": {"unknown": True}},
-    )
+    unknown_option = client.post("/api/bis", json={"champion": "Vayne", "level": 18, "champion_options": {"unknown": True}})
     assert unknown_option.status_code == 400
-    assert (
-        "champion_options contains unknown option" in unknown_option.get_json()["error"]
-    )
+    assert "champion_options contains unknown option" in unknown_option.get_json()["error"]
 
 
 def test_bis_unrankable_number_is_a_400_with_its_message(monkeypatch):
@@ -2189,15 +1703,10 @@ def test_bis_unrankable_number_is_a_400_with_its_message(monkeypatch):
         raise UnrankableNumber("bis", "a previewed number", ["candidates[0].score"])
 
     monkeypatch.setattr(app_module, "bis_payload", _refuse)
-    response = app_module.app.test_client().post(
-        "/api/bis", json={"champion": "Ahri", "level": 18}
-    )
+    response = app_module.app.test_client().post("/api/bis", json={"champion": "Ahri", "level": 18})
 
     assert response.status_code == 400
-    assert (
-        response.get_json()["error"]
-        == "bis may not rank a previewed number: ['candidates[0].score']"
-    )
+    assert response.get_json()["error"] == "bis may not rank a previewed number: ['candidates[0].score']"
 
 
 class TestBreakdownProcRowShape:
@@ -2211,12 +1720,7 @@ class TestBreakdownProcRowShape:
         """Bel'Veth 26.15, bare Kraken: Q's 4 dashes + 6 slashes
         (20% passive + Kraken AS is below the next 40% E threshold) =
         10 shared hits = 3 procs, rendered."""
-        payload = {
-            "champion": "Belveth",
-            "level": 14,
-            "items": ["Kraken Slayer"],
-            "fight_mode": "one_rotation",
-        }
+        payload = {"champion": "Belveth", "level": 14, "items": ["Kraken Slayer"], "fight_mode": "one_rotation"}
         response = app_module.app.test_client().post("/api/calculate", json=payload)
         assert response.status_code == 200
         row = response.get_json()["breakdown"]["on_hit_Kraken Slayer"]
@@ -2239,9 +1743,7 @@ class TestBreakdownProcRowShape:
         response = app_module.app.test_client().post("/api/calculate", json=payload)
         assert response.status_code == 200
         breakdown = response.get_json()["breakdown"]
-        spellblade_rows = [
-            row for key, row in breakdown.items() if key.startswith("spellblade")
-        ]
+        spellblade_rows = [row for key, row in breakdown.items() if key.startswith("spellblade")]
         assert spellblade_rows, f"no spellblade row in {sorted(breakdown)}"
         row = spellblade_rows[0]
         assert row["count"]
@@ -2293,9 +1795,7 @@ class TestBreakdownProcRowShape:
             )
         )
 
-        assert result["breakdown"]["on_hit_once_Voltaic Cyclosword"][
-            "temporary_lethality"
-        ] == {
+        assert result["breakdown"]["on_hit_once_Voltaic Cyclosword"]["temporary_lethality"] == {
             "amount": 15.0,
             "duration": 4.0,
             "applies_after_event": True,
@@ -2360,14 +1860,8 @@ class TestBreakdownProcRowShape:
         assert result["self_healing_events"]
         # Ahri's E9-2 Essence Theft passive heal joins the item omnivamp
         # receipts in the same ledger.
-        assert any(
-            event["source"] == "Omnivamp (explicit single-target attacks and on-hit)"
-            for event in result["self_healing_events"]
-        )
-        assert any(
-            event["source"] == "Essence Theft"
-            for event in result["self_healing_events"]
-        )
+        assert any(event["source"] == "Omnivamp (explicit single-target attacks and on-hit)" for event in result["self_healing_events"])
+        assert any(event["source"] == "Essence Theft" for event in result["self_healing_events"])
 
     def test_aggregated_targets_preserve_self_healing_receipts(self):
         response = app_module.app.test_client().post(
@@ -2376,10 +1870,7 @@ class TestBreakdownProcRowShape:
                 "champion": "Ahri",
                 "level": 18,
                 "items": ["Riftmaker"],
-                "enemies": [
-                    {"champion": "Lux", "level": 18},
-                    {"champion": "Sona", "level": 18},
-                ],
+                "enemies": [{"champion": "Lux", "level": 18}, {"champion": "Sona", "level": 18}],
                 "fight_mode": "timed",
                 "fight_duration": 5,
                 "include_auto_attacks": True,
@@ -2391,9 +1882,7 @@ class TestBreakdownProcRowShape:
         result = response.get_json()
         assert result["self_healing"] > 0.0
         assert len(result["self_healing_events"]) >= 2
-        assert result["self_healing"] == pytest.approx(
-            sum(event["result"]["self_healing"] for event in result["targets"])
-        )
+        assert result["self_healing"] == pytest.approx(sum(event["result"]["self_healing"] for event in result["targets"]))
 
 
 def test_attacker_above_level_18_requires_completed_top_quest(monkeypatch):
@@ -2408,11 +1897,7 @@ def test_attacker_above_level_18_requires_completed_top_quest(monkeypatch):
         )
 
     monkeypatch.setattr(calculate_module, "run_fight", fake_run_fight)
-    monkeypatch.setattr(
-        app_module,
-        "optimize_build",
-        _empty_optimizer_result,
-    )
+    monkeypatch.setattr(app_module, "optimize_build", _empty_optimizer_result)
     client = app_module.app.test_client()
 
     cases = [
@@ -2474,11 +1959,6 @@ def test_retired_routes_are_not_registered():
     (/api/champions, /api/share/<token>, /api/receipts, /api/health/deep,
     scripts/patch_update.py)."""
     rules = {rule.rule: rule.methods for rule in app_module.app.url_map.iter_rules()}
-    for gone in (
-        "/api/abilities/<champion_name>",
-        "/api/builds/<int:build_id>",
-        "/api/cache-status",
-        "/api/staleness/regenerate",
-    ):
+    for gone in ("/api/abilities/<champion_name>", "/api/builds/<int:build_id>", "/api/cache-status", "/api/staleness/regenerate"):
         assert gone not in rules, gone
     assert "POST" not in rules["/api/feedback"]

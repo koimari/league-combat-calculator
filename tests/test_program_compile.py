@@ -19,10 +19,7 @@ import pathlib
 import pytest
 
 from src.calculator.program import compile as program_compile
-from src.calculator.program.capability import (
-    pair_preview_mechanics,
-    walk_repriced_mechanics,
-)
+from src.calculator.program.capability import pair_preview_mechanics, walk_repriced_mechanics
 from src.calculator.survival import compile as survival_compile
 from src.calculator.survival.phases import TransitionRank
 from src.calculator.survival.typed_action import ActionKind
@@ -32,9 +29,7 @@ class TestTheGreyHealthTickBuilder:
     """The one action shape neither relocated builder produces."""
 
     def test_it_arms_at_the_recovery_rank_on_the_main_slot(self) -> None:
-        action = program_compile.grey_health_heal_action(
-            2.5, "Grey Health", 40.0, 0, aidx=7
-        )
+        action = program_compile.grey_health_heal_action(2.5, "Grey Health", 40.0, 0, aidx=7)
         assert action.phase is TransitionRank.RECOVERY
         assert action.kind is ActionKind.HEAL
         assert (action.subject, action.attacker, action.aidx) == (0, 0, 7)
@@ -61,25 +56,15 @@ class TestTheTriggerTimeToleranceHasOneHome:
 
     def test_moving_the_digit_count_moves_both_sides(self, monkeypatch) -> None:
         """The property, not the arrangement: one constant, two readers."""
-        event = {
-            "_trigger_source": "Q",
-            "_trigger_time": 1.2345678901234,
-            "_trigger_sequence": 3,
-        }
+        event = {"_trigger_source": "Q", "_trigger_time": 1.2345678901234, "_trigger_sequence": 3}
         monkeypatch.setattr(survival_compile, "TRIGGER_TIME_KEY_DIGITS", 3)
         assert survival_compile.heal_trigger_key(event)[1] == 1.235
-        assert survival_compile.heal_trigger_key(event)[1] == (
-            survival_compile.trigger_time_key(event["_trigger_time"])
-        )
+        assert survival_compile.heal_trigger_key(event)[1] == (survival_compile.trigger_time_key(event["_trigger_time"]))
 
     def test_the_writer_and_the_reader_agree_on_one_timestamp(self) -> None:
         """The link itself: what the compiler files under, the kernel finds."""
         time_value = 2.0 / 3.0
-        event = {
-            "_trigger_source": "Q",
-            "_trigger_time": time_value,
-            "_trigger_sequence": 1,
-        }
+        event = {"_trigger_source": "Q", "_trigger_time": time_value, "_trigger_sequence": 1}
         written = ("Q", program_compile.trigger_time_key(time_value), 1)
         assert survival_compile.heal_trigger_key(event) == written
 
@@ -90,15 +75,10 @@ class TestTheTriggerTimeToleranceHasOneHome:
         for path in sorted(root.rglob("*.py")):
             tree = ast.parse(path.read_text(encoding="utf-8"))
             for node in ast.walk(tree):
-                if (
-                    isinstance(node, ast.FunctionDef)
-                    and node.name == "trigger_time_key"
-                ):
+                if isinstance(node, ast.FunctionDef) and node.name == "trigger_time_key":
                     definitions.append(f"{path.name}:def")
                 if isinstance(node, ast.Assign) and any(
-                    isinstance(target, ast.Name)
-                    and target.id == "TRIGGER_TIME_KEY_DIGITS"
-                    for target in node.targets
+                    isinstance(target, ast.Name) and target.id == "TRIGGER_TIME_KEY_DIGITS" for target in node.targets
                 ):
                     definitions.append(f"{path.name}:digits")
         assert sorted(definitions) == ["compile.py:def", "compile.py:digits"]
@@ -117,20 +97,8 @@ def engine_result(**overrides) -> dict:
         "breakdown": {},
         "cast_timeline": [{"time": 1.0, "slot": "Q", "ordinal": 1}],
         "damage_events": [
-            {
-                "time": 1.0,
-                "sequence": 0,
-                "source_key": "Q",
-                "damage_type": "magic",
-                "damage": 50.0,
-            },
-            {
-                "time": 2.0,
-                "sequence": 1,
-                "source_key": "auto_attacks",
-                "damage_type": "physical",
-                "damage": 30.0,
-            },
+            {"time": 1.0, "sequence": 0, "source_key": "Q", "damage_type": "magic", "damage": 50.0},
+            {"time": 2.0, "sequence": 1, "source_key": "auto_attacks", "damage_type": "physical", "damage": 30.0},
         ],
         "control_events": [],
         "self_healing_events": [],
@@ -140,16 +108,12 @@ def engine_result(**overrides) -> dict:
     return result
 
 
-def compile_result(
-    result: dict, suppress_actor_wide_heals: bool = False, **kwargs
-) -> list:
+def compile_result(result: dict, suppress_actor_wide_heals: bool = False, **kwargs) -> list:
     """*result* through the one compiler, as typed actions."""
     compiler = program_compile.WalkCompiler(0)
     compiler.add_engine_result(
         program_compile.PairFight(result, "enemy:Veigar", "main", **kwargs),
-        program_compile.WalkSlots(
-            1, 0, {}, 8.0, {}, [], suppress_actor_wide_heals=suppress_actor_wide_heals
-        ),
+        program_compile.WalkSlots(1, 0, {}, 8.0, {}, [], suppress_actor_wide_heals=suppress_actor_wide_heals),
     )
     return compiler.actions
 
@@ -210,11 +174,7 @@ class TestTheCompilerStagesAControlRow:
         return row
 
     def control_action(self, **overrides):
-        result = engine_result(
-            control_events=[self.control_row(**overrides)],
-            effective_armor=100.0,
-            effective_mr=50.0,
-        )
+        result = engine_result(control_events=[self.control_row(**overrides)], effective_armor=100.0, effective_mr=50.0)
         return compile_result(result)[-1]
 
     def test_it_compiles_as_control_and_arms_after_the_damage_it_shares(self) -> None:
@@ -232,9 +192,7 @@ class TestTheCompilerStagesAControlRow:
 
     def test_an_unstamped_control_derives_the_same_instance_spelling(self) -> None:
         """The engine's ``slot:ordinal`` and the derived one are one string."""
-        derived = self.control_action(
-            application_id=None, cast_id=None, source_key="Q", time=1.0
-        )
+        derived = self.control_action(application_id=None, cast_id=None, source_key="Q", time=1.0)
         assert derived.ability_instance == "Q:1"
 
     def test_it_carries_the_fights_baseline_resistances(self) -> None:
@@ -268,10 +226,7 @@ class TestTheReceiptProjection:
 
     def test_an_enriched_event_names_both_ends_of_the_pair(self) -> None:
         view = program_compile.pair_view(engine_result(), "enemy:Veigar", "main")
-        assert [
-            (event["attacker"], event["target"], event["_event_id"])
-            for event in view.events
-        ] == [
+        assert [(event["attacker"], event["target"], event["_event_id"]) for event in view.events] == [
             ("enemy:Veigar", "main", "enemy:Veigar:main:0"),
             ("enemy:Veigar", "main", "enemy:Veigar:main:1"),
         ]
@@ -297,14 +252,7 @@ class TestTheReceiptProjection:
         """The composition dedups; the projection reports."""
         result = engine_result(
             self_healing_events=[
-                {
-                    "time": 3.0,
-                    "sequence": 5,
-                    "amount": 120.0,
-                    "actor_wide": True,
-                    "source": "Maximum Dosage",
-                    "source_key": "P",
-                }
+                {"time": 3.0, "sequence": 5, "amount": 120.0, "actor_wide": True, "source": "Maximum Dosage", "source_key": "P"}
             ]
         )
         for defender in ("main", "ally:Pantheon"):
@@ -342,25 +290,10 @@ class TestTheReceiptProjection:
         assert dropped, "the registry declares no dropped pair preview"
         result = engine_result(
             total_damage=140.0,
-            breakdown={
-                "Q": {"total_damage": 100.0},
-                "preview_row": {"total_damage": 40.0, "pair_preview_of": dropped[0]},
-            },
+            breakdown={"Q": {"total_damage": 100.0}, "preview_row": {"total_damage": 40.0, "pair_preview_of": dropped[0]}},
             damage_events=[
-                {
-                    "time": 1.0,
-                    "sequence": 0,
-                    "source_key": "Q",
-                    "damage_type": "magic",
-                    "damage": 100.0,
-                },
-                {
-                    "time": 2.0,
-                    "sequence": 1,
-                    "source_key": "preview_row",
-                    "damage_type": "magic",
-                    "damage": 40.0,
-                },
+                {"time": 1.0, "sequence": 0, "source_key": "Q", "damage_type": "magic", "damage": 100.0},
+                {"time": 2.0, "sequence": 1, "source_key": "preview_row", "damage_type": "magic", "damage": 40.0},
             ],
         )
         view = program_compile.pair_view(result, "enemy:Veigar", "main")
@@ -390,14 +323,7 @@ class TestTheActorWideHealSkip:
     def result_with_an_actor_wide_heal() -> dict:
         return engine_result(
             self_healing_events=[
-                {
-                    "time": 3.0,
-                    "sequence": 5,
-                    "amount": 120.0,
-                    "actor_wide": True,
-                    "source": "Maximum Dosage",
-                    "source_key": "P",
-                }
+                {"time": 3.0, "sequence": 5, "amount": 120.0, "actor_wide": True, "source": "Maximum Dosage", "source_key": "P"}
             ]
         )
 
@@ -406,9 +332,7 @@ class TestTheActorWideHealSkip:
         assert [a.kind for a in actions].count(ActionKind.HEAL) == 1
 
     def test_the_ally_pair_copy_is_skipped_whole(self) -> None:
-        actions = compile_result(
-            self.result_with_an_actor_wide_heal(), suppress_actor_wide_heals=True
-        )
+        actions = compile_result(self.result_with_an_actor_wide_heal(), suppress_actor_wide_heals=True)
         assert ActionKind.HEAL not in [a.kind for a in actions]
 
 
@@ -429,14 +353,7 @@ class TestTheCompiledHealCarriesItsGateFields:
             for action in compile_result(
                 engine_result(
                     self_healing_events=[
-                        {
-                            "time": 3.0,
-                            "sequence": 5,
-                            "amount": 120.0,
-                            "source": "Remove Scurvy",
-                            "source_key": "W",
-                            **heal_fields,
-                        }
+                        {"time": 3.0, "sequence": 5, "amount": 120.0, "source": "Remove Scurvy", "source_key": "W", **heal_fields}
                     ]
                 )
             )
@@ -478,13 +395,7 @@ class TestTheEventBuilderFillsTheCoreByName:
             "amount": 30.0,
             "_redirected": True,
         }
-        action = program_compile.action_from_event(
-            event,
-            TransitionRank.RECOVERY,
-            2,
-            {"ally:Lulu": 1},
-            aidx=7,
-        )
+        action = program_compile.action_from_event(event, TransitionRank.RECOVERY, 2, {"ally:Lulu": 1}, aidx=7)
         expected = {
             "sort_key": ("sort", "key"),
             "time": 4.5,

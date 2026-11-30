@@ -77,10 +77,7 @@ from pathlib import Path
 import pytest
 
 from src.calculator import atomizer_abilities
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.ashe import ASHE_FOCUS_STACK_RULE
 from src.calculator.champions.rengar import RENGAR_FEROCITY_STACK_RULE
 from src.calculator.damage import calculate_fight_damage
@@ -90,14 +87,8 @@ from tests.parse_stats import parse_stats
 
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
 _GAME_FILE_PATH = Path("data/bin/characters/ashe.bin.json")
-_GAME_FILE = (
-    json.loads(_GAME_FILE_PATH.read_text(encoding="utf-8"))
-    if _GAME_FILE_PATH.exists()
-    else None
-)
-_ABILITIES_ATOMS = json.loads(
-    Path("data/atoms/abilities.json").read_text(encoding="utf-8")
-)
+_GAME_FILE = json.loads(_GAME_FILE_PATH.read_text(encoding="utf-8")) if _GAME_FILE_PATH.exists() else None
+_ABILITIES_ATOMS = json.loads(Path("data/atoms/abilities.json").read_text(encoding="utf-8"))
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _LEVEL = 18
 # The sourced active window: the game file BuffDuration (6.0 flat at
@@ -133,9 +124,7 @@ ACTIVE_WINDOW_ATOM = {
 def _atom_hash(record: dict) -> str:
     record = dict(record)
     record["evidence"] = sorted(set(record["evidence"]))
-    return hashlib.sha256(
-        json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
-    ).hexdigest()[:16]
+    return hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
 
 
 # Ranger's Focus is DERIVED when the option is unset: the fight banks the
@@ -243,11 +232,7 @@ def _strip_q_rows(attrs: set[str]):
     data = copy.deepcopy(get_champion("Ashe"))
     ability = data["abilities"]["Q"][0]
     for effect in ability.get("effects", []):
-        effect["leveling"] = [
-            leveling
-            for leveling in effect.get("leveling", [])
-            if leveling.get("attribute") not in attrs
-        ]
+        effect["leveling"] = [leveling for leveling in effect.get("leveling", []) if leveling.get("attribute") not in attrs]
     return data
 
 
@@ -266,9 +251,7 @@ def _focus_account(result: dict) -> dict | None:
 
 
 def _q_cast_times(result: dict) -> list[float]:
-    return [
-        float(cast["time"]) for cast in result["cast_timeline"] if cast["slot"] == "Q"
-    ]
+    return [float(cast["time"]) for cast in result["cast_timeline"] if cast["slot"] == "Q"]
 
 
 def _swing_damages(result: dict) -> dict[float, float]:
@@ -299,16 +282,12 @@ def _normal_damage(stats: dict, abilities: dict, armor: float = 50.0) -> float:
 
 def _buffed_as(stats: dict, abilities: dict) -> float:
     """The attack speed inside the Q window."""
-    return stats["attack_speed"] + stats["attack_speed_ratio"] * (
-        abilities["Q"]["stat_buff"]["bonus_attack_speed"] / 100.0
-    )
+    return stats["attack_speed"] + stats["attack_speed_ratio"] * (abilities["Q"]["stat_buff"]["bonus_attack_speed"] / 100.0)
 
 
 def _first_post_window_swing(stats: dict, abilities: dict, cast: float) -> float:
     """The window's end plus the rest of the cycle it left open, at base rate."""
-    cycles = cast * stats["attack_speed"] + WINDOW_SECONDS * _buffed_as(
-        stats, abilities
-    )
+    cycles = cast * stats["attack_speed"] + WINDOW_SECONDS * _buffed_as(stats, abilities)
     return cast + WINDOW_SECONDS + (math.ceil(cycles) - cycles) / stats["attack_speed"]
 
 
@@ -365,10 +344,7 @@ class TestSourceAndTypedValues:
     def test_game_file_corroborates_the_rank_rows(self):
         # The game file's rank-1..5 rows match the cached values the
         # module prices (rank 1 at array index 1).
-        for rank, (as_pct, flurry) in enumerate(
-            ((20.0, 1.10), (30.0, 1.15), (40.0, 1.20), (50.0, 1.25), (60.0, 1.30)),
-            1,
-        ):
+        for rank, (as_pct, flurry) in enumerate(((20.0, 1.10), (30.0, 1.15), (40.0, 1.20), (50.0, 1.25), (60.0, 1.30)), 1):
             assert _game_data_value("BonusAS", rank) == pytest.approx(as_pct)
             assert _game_data_value("DamagePerStrike", rank) == pytest.approx(flurry)
         # The flurry fires 5 arrows and the window is 6s at every rank.
@@ -437,9 +413,7 @@ class TestPreWindowSwings:
         # cast occupies [0, 0.25)); one_rotation still casts at 0.
         result = _fight({}, duration=10.0, cast_order=["W", "Q", "R"])
         assert _q_cast_times(result) == [0.25]
-        result = _fight(
-            {}, duration=10.0, cast_order=["W", "Q", "R"], one_rotation=True
-        )
+        result = _fight({}, duration=10.0, cast_order=["W", "Q", "R"], one_rotation=True)
         assert _q_cast_times(result) == [0.0]
 
     def test_windowed_pricing_under_the_legacy_override(self):
@@ -447,26 +421,20 @@ class TestPreWindowSwings:
         # timer runs through the cast: the 0.25s before it bank 0.2 cycles
         # at the base 0.8/s, so the first in-window swing lands the rest
         # of a buffed cycle after the cast and is flurry-priced.
-        result = _fight(
-            {}, duration=10.0, cast_order=["W", "Q", "R"], auto_attack_uptime=1.0
-        )
+        result = _fight({}, duration=10.0, cast_order=["W", "Q", "R"], auto_attack_uptime=1.0)
         stats, abilities = _parse({})
         damages = _swing_damages(result)
         cast = _q_cast_times(result)[0]
         assert cast == pytest.approx(0.25)
         first = _first_swing_from(damages, cast)
         banked = cast * stats["attack_speed"]
-        assert first == pytest.approx(
-            cast + (1.0 - banked) / _buffed_as(stats, abilities)
-        )
+        assert first == pytest.approx(cast + (1.0 - banked) / _buffed_as(stats, abilities))
         assert damages[first] == pytest.approx(_flurry_damage(stats, abilities))
 
     def test_swings_before_the_cast_use_the_normal_ratio(self):
         # Contract: any swing at t < cast is priced at the normal 1.0
         # ratio (the Q is inactive before its cast).
-        result = _fight(
-            {}, duration=10.0, cast_order=["W", "Q", "R"], auto_attack_uptime=1.0
-        )
+        result = _fight({}, duration=10.0, cast_order=["W", "Q", "R"], auto_attack_uptime=1.0)
         stats, abilities = _parse({})
         cast = _q_cast_times(result)[0]
         damages = _swing_damages(result)
@@ -475,9 +443,7 @@ class TestPreWindowSwings:
         # normal-priced; the next is the first in-window swing.
         pre = {t: d for t, d in damages.items() if t < cast}
         assert pre == pytest.approx({0.0: _normal_damage(stats, abilities)})
-        assert damages[_first_swing_from(damages, cast)] == pytest.approx(
-            _flurry_damage(stats, abilities)
-        )
+        assert damages[_first_swing_from(damages, cast)] == pytest.approx(_flurry_damage(stats, abilities))
 
 
 # ---------------------------------------------------------------------------
@@ -493,9 +459,7 @@ class TestStartBoundary:
         result = _fight({}, duration=10.0, auto_attack_uptime=1.0)
         stats, abilities = _parse({})
         assert _q_cast_times(result) == [0.0]
-        assert _swing_damages(result)[0.0] == pytest.approx(
-            _flurry_damage(stats, abilities)
-        )
+        assert _swing_damages(result)[0.0] == pytest.approx(_flurry_damage(stats, abilities))
 
     def test_swing_at_the_cast_is_flurry_under_the_window(self):
         # The start boundary is start-inclusive: the swing AT the cast
@@ -513,9 +477,7 @@ class TestStartBoundary:
         # mode; the first swing sits at the cast (true in both worlds —
         # the permanent window and the timed window).
         for one_rotation in (False, True):
-            result = _fight(
-                {}, duration=10.0, auto_attack_uptime=1.0, one_rotation=one_rotation
-            )
+            result = _fight({}, duration=10.0, auto_attack_uptime=1.0, one_rotation=one_rotation)
             cast = _q_cast_times(result)[0]
             events = _swing_events(result)
             assert any(abs(float(e["time"]) - cast) < 1e-9 for e in events)
@@ -535,9 +497,7 @@ class TestInWindowSwings:
         stats, abilities = _parse({})
         damages = _swing_damages(result)
         first_post = _first_swing_from(damages, WINDOW_SECONDS)
-        assert first_post == pytest.approx(
-            _first_post_window_swing(stats, abilities, cast=0.0)
-        )
+        assert first_post == pytest.approx(_first_post_window_swing(stats, abilities, cast=0.0))
         assert damages[first_post] == pytest.approx(_normal_damage(stats, abilities))
         assert len(_swing_events(result)) == 11
         buffed_interval = 1.0 / (0.8 + 0.625 * 0.6)
@@ -574,12 +534,7 @@ class TestEndBoundary:
         # (AS 1.25 + ratio 1.25 -> buffed 2.0/s): today that swing is
         # flurry-priced (the window is permanent) and the fight runs 20
         # swings at the buffed cadence.
-        result = _fight(
-            {},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            stats_override={"attack_speed": 1.25, "attack_speed_ratio": 1.25},
-        )
+        result = _fight({}, duration=10.0, auto_attack_uptime=1.0, stats_override={"attack_speed": 1.25, "attack_speed_ratio": 1.25})
         stats, abilities = _parse({})
         damages = _swing_damages(result)
         # P1-11: the swing at exactly cast+6 is NORMAL (the end-exclusive
@@ -591,12 +546,7 @@ class TestEndBoundary:
         # Contract (end-exclusive): the swing at exactly cast+6 is OUT of
         # the window and prices the normal 1.0 ratio.  The AS-2.0 fight
         # lands a swing exactly at 6.0 (the 13th tick).
-        result = _fight(
-            {},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            stats_override={"attack_speed": 1.25, "attack_speed_ratio": 1.25},
-        )
+        result = _fight({}, duration=10.0, auto_attack_uptime=1.0, stats_override={"attack_speed": 1.25, "attack_speed_ratio": 1.25})
         stats, abilities = _parse({})
         damages = _swing_damages(result)
         assert damages[6.0] == pytest.approx(_normal_damage(stats, abilities))
@@ -611,9 +561,7 @@ class TestEndBoundary:
         damages = _swing_damages(result)
         out = {t: d for t, d in damages.items() if t >= cast + 6.0}
         assert out
-        assert all(
-            d == pytest.approx(_normal_damage(stats, abilities)) for d in out.values()
-        )
+        assert all(d == pytest.approx(_normal_damage(stats, abilities)) for d in out.values())
 
 
 # ---------------------------------------------------------------------------
@@ -639,9 +587,7 @@ class TestPostWindowSwings:
         # The one timer carries the window's open cycle: the 7.05 cycles
         # it ran leave 0.95 to complete at 0.8/s, so the first post-window
         # swing lands at 7.1875s, then every 1.25s.
-        assert post[0] == pytest.approx(
-            _first_post_window_swing(stats, abilities, cast=cast)
-        )
+        assert post[0] == pytest.approx(_first_post_window_swing(stats, abilities, cast=cast))
         for a, b in itertools.pairwise(post):
             assert b - a == pytest.approx(1.0 / stats["attack_speed"])
 
@@ -656,12 +602,8 @@ class TestPostWindowSwings:
         # (per-swing pricing).
         result = _fight({}, duration=10.0, auto_attack_uptime=1.0)
         stats, abilities = _parse({})
-        expected = 8 * _flurry_damage(stats, abilities) + 3 * _normal_damage(
-            stats, abilities
-        )
-        assert result["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(
-            expected
-        )
+        expected = 8 * _flurry_damage(stats, abilities) + 3 * _normal_damage(stats, abilities)
+        assert result["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(expected)
 
 
 # ---------------------------------------------------------------------------
@@ -675,21 +617,14 @@ class TestRankZero:
         # every swing is normal, and no Q cast exists (so no window can
         # start).
         ranks = {"Q": 0, "W": 5, "E": 5, "R": 3}
-        result = _fight(
-            {"q_focus_stacks": 4}, duration=10.0, ranks=ranks, auto_attack_uptime=1.0
-        )
+        result = _fight({"q_focus_stacks": 4}, duration=10.0, ranks=ranks, auto_attack_uptime=1.0)
         stats, abilities = _parse({"q_focus_stacks": 4}, ranks=ranks)
         assert "Q" not in abilities
-        assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (
-            pytest.approx(1.0)
-        )
+        assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (pytest.approx(1.0))
         assert _q_cast_times(result) == []
         damages = _swing_damages(result)
         assert damages
-        assert all(
-            d == pytest.approx(_normal_damage(stats, abilities))
-            for d in damages.values()
-        )
+        assert all(d == pytest.approx(_normal_damage(stats, abilities)) for d in damages.values())
 
     def test_q_active_false_has_no_q_no_window(self):
         # q_active False: same normal surface (the legacy activation
@@ -698,10 +633,7 @@ class TestRankZero:
         assert _q_cast_times(result) == []
         stats, abilities = _parse({"q_active": False})
         assert "Q" not in abilities
-        assert all(
-            d == pytest.approx(_normal_damage(stats, abilities))
-            for d in _swing_damages(result).values()
-        )
+        assert all(d == pytest.approx(_normal_damage(stats, abilities)) for d in _swing_damages(result).values())
 
 
 # ---------------------------------------------------------------------------
@@ -714,13 +646,8 @@ class TestMissingRows:
         # The _require_q_rows guard: missing AS/flurry leveling rows
         # raise a KeyError naming the row — never a silent zero flurry.
         with pytest.raises(KeyError) as excinfo:
-            _parse(
-                {},
-                data=_strip_q_rows({"Bonus Attack Speed", "Total Damage Per Flurry"}),
-            )
-        assert "Bonus Attack Speed" in str(
-            excinfo.value
-        ) or "Total Damage Per Flurry" in str(excinfo.value)
+            _parse({}, data=_strip_q_rows({"Bonus Attack Speed", "Total Damage Per Flurry"}))
+        assert "Bonus Attack Speed" in str(excinfo.value) or "Total Damage Per Flurry" in str(excinfo.value)
 
     def test_window_pricing_never_invents_a_ratio(self):
         # Contract: the windowed pricing consumes the same typed rows —
@@ -751,9 +678,7 @@ class TestRepeatedQ:
         # single cast therefore also means the window is never refreshed
         # (no second cast to refresh it).
         ability = _CHAMPION_DATA["Ashe"]["abilities"]["Q"][0]
-        assert (
-            "While Ranger's Focus is inactive" in ability["effects"][0]["description"]
-        )
+        assert "While Ranger's Focus is inactive" in ability["effects"][0]["description"]
         assert ability["cooldown"] is None  # stack-activated, no cd row
 
     def test_focus_walk_consumes_once(self):
@@ -761,11 +686,7 @@ class TestRepeatedQ:
         result = _fight({}, duration=60.0, auto_attack_uptime=0.0)
         account = _focus_account(result)
         assert account is not None
-        consumes = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "consume" and r["accepted"]
-        ]
+        consumes = [r for r in account["receipts"] if r["operation"] == "consume" and r["accepted"]]
         assert len(consumes) == 1
         assert consumes[0]["amount"] == -4
         assert consumes[0]["time"] == 0.0
@@ -780,9 +701,7 @@ class TestRepeatedQ:
         damages = _swing_damages(result)
         late = {t: d for t, d in damages.items() if t >= 6.0}
         assert late
-        assert all(
-            d == pytest.approx(_normal_damage(stats, abilities)) for d in late.values()
-        )
+        assert all(d == pytest.approx(_normal_damage(stats, abilities)) for d in late.values())
 
 
 # ---------------------------------------------------------------------------
@@ -795,16 +714,10 @@ class TestFocusConsumeAndGainsResume:
     def test_consume_fires_at_the_cast_today(self):
         # The Q-activation consume (4G) is receipted at the cast time.
         for one_rotation in (False, True):
-            result = _fight(
-                {}, duration=10.0, auto_attack_uptime=1.0, one_rotation=one_rotation
-            )
+            result = _fight({}, duration=10.0, auto_attack_uptime=1.0, one_rotation=one_rotation)
             account = _focus_account(result)
             assert account is not None
-            consumes = [
-                r
-                for r in account["receipts"]
-                if r["operation"] == "consume" and r["accepted"]
-            ]
+            consumes = [r for r in account["receipts"] if r["operation"] == "consume" and r["accepted"]]
             assert consumes
             assert consumes[0]["time"] == 0.0
             assert consumes[0]["amount"] == -4
@@ -816,11 +729,7 @@ class TestFocusConsumeAndGainsResume:
         result = _fight({}, duration=10.0, auto_attack_uptime=1.0)
         account = _focus_account(result)
         assert account is not None
-        gains = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "gain" and r["accepted"] and r["amount"] > 0
-        ]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"] and r["amount"] > 0]
         # P1-11: the in-window swings gain NOTHING (the inactive
         # clause) — no accepted in-window gain exists.
         assert not any(0.0 <= g["time"] < 6.0 for g in gains)
@@ -834,24 +743,14 @@ class TestFocusConsumeAndGainsResume:
         result = _fight({}, duration=10.0, auto_attack_uptime=1.0)
         account = _focus_account(result)
         assert account is not None
-        gains = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "gain" and r["accepted"] and r["amount"] > 0
-        ]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"] and r["amount"] > 0]
         assert all(not (0.0 <= g["time"] < 6.0) for g in gains)
         in_window = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "gain"
-            and 0.0 <= r["time"] < 6.0
-            and r["source"].startswith("auto attack")
+            r for r in account["receipts"] if r["operation"] == "gain" and 0.0 <= r["time"] < 6.0 and r["source"].startswith("auto attack")
         ]
         assert in_window
         assert all(
-            not r["accepted"]
-            and r["reason"] != "at_cap"
-            and ("active" in r["reason"].lower() or "window" in r["reason"].lower())
+            not r["accepted"] and r["reason"] != "at_cap" and ("active" in r["reason"].lower() or "window" in r["reason"].lower())
             for r in in_window
         )
 
@@ -864,11 +763,7 @@ class TestFocusConsumeAndGainsResume:
         result = _fight({}, duration=10.0, auto_attack_uptime=1.0)
         account = _focus_account(result)
         assert account is not None
-        gains = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "gain" and r["accepted"] and r["amount"] > 0
-        ]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"] and r["amount"] > 0]
         assert any(g["time"] >= 6.0 for g in gains)
         assert account["closing_current"] > 0
 
@@ -887,9 +782,7 @@ class TestAttacksAfterExpiry:
         stats, abilities = _parse({})
         damages = _swing_damages(result)
         first_post = _first_swing_from(damages, WINDOW_SECONDS)
-        assert first_post == pytest.approx(
-            _first_post_window_swing(stats, abilities, cast=0.0)
-        )
+        assert first_post == pytest.approx(_first_post_window_swing(stats, abilities, cast=0.0))
         assert damages[first_post] == pytest.approx(_normal_damage(stats, abilities))
 
     def test_post_window_swings_deal_normal_damage_and_gain_focus(self):
@@ -905,15 +798,9 @@ class TestAttacksAfterExpiry:
         assert post_times
         for t in post_times:
             assert damages[t] == pytest.approx(_normal_damage(stats, abilities))
-        gain_times = [
-            r["time"]
-            for r in account["receipts"]
-            if r["operation"] == "gain" and r["accepted"]
-        ]
+        gain_times = [r["time"] for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         # Receipts publish their time to the millisecond.
-        assert any(
-            t == pytest.approx(g, abs=5e-4) for t in post_times for g in gain_times
-        )
+        assert any(t == pytest.approx(g, abs=5e-4) for t in post_times for g in gain_times)
 
 
 # ---------------------------------------------------------------------------
@@ -931,18 +818,11 @@ class TestNoNewOption:
     def test_q_active_and_q_focus_stacks_semantics_unchanged(self):
         # q_active False gates the Q surface; q_focus_stacks seeds the
         # gate (4 opens, 3 closes) — exactly as before the window.
-        for option in (
-            {"q_active": False},
-            {"q_focus_stacks": 0},
-            {"q_focus_stacks": 3},
-            {"q_focus_stacks": 4},
-        ):
+        for option in ({"q_active": False}, {"q_focus_stacks": 0}, {"q_focus_stacks": 3}, {"q_focus_stacks": 4}):
             _, abilities = _parse(option)
             if option.get("q_active") is False or option.get("q_focus_stacks", 4) < 4:
                 assert "Q" not in abilities
-                assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (
-                    pytest.approx(1.0)
-                )
+                assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (pytest.approx(1.0))
             else:
                 assert "Q" in abilities
 
@@ -975,9 +855,7 @@ class TestSourceReceipts:
         meta = get_champion_options_meta("Ashe")
         assert meta["sources"][0]["revision_id"] == 4015971
         assert meta["sources"][0]["url"].endswith("/en-us/Ashe")
-        assert (
-            ASHE_FOCUS_STACK_RULE.public_receipt()["source"]["revision_id"] == 4015971
-        )
+        assert ASHE_FOCUS_STACK_RULE.public_receipt()["source"]["revision_id"] == 4015971
 
     @pytest.mark.needs_game_files
     def test_game_file_is_the_flat_window_evidence(self):
@@ -999,10 +877,7 @@ class TestSourceReceipts:
         _, abilities = _parse({})
         q = abilities["Q"]
         candidates = {}
-        for container, label in (
-            (q, "Q"),
-            (q.get("auto_attack_override") or {}, "Q.override"),
-        ):
+        for container, label in ((q, "Q"), (q.get("auto_attack_override") or {}, "Q.override")):
             for key, value in container.items():
                 if "window" in key.lower() or "duration" in key.lower():
                     candidates[f"{label}.{key}"] = value
@@ -1057,15 +932,7 @@ class TestAtomLabel:
         # values [6.0], units ["s"], evidence "active
         # duration@effects[1].description", hash 468689debc47d9b6.
         q_atoms = _q_ability_atoms()
-        atom = next(
-            (
-                a
-                for a in q_atoms
-                if a["source"] == "Ashe.Q[0].effects[1].description"
-                and a["behavior"] == "timing"
-            ),
-            None,
-        )
+        atom = next((a for a in q_atoms if a["source"] == "Ashe.Q[0].effects[1].description" and a["behavior"] == "timing"), None)
         assert atom is not None
         assert atom["atom_id"] == "timing.active_duration"
         assert atom["values"] == [6.0]
@@ -1095,9 +962,7 @@ class TestScoreFallbackParity:
         # under score_only (the permanent-window surface).
         for option in ({}, {"q_focus_stacks": 0}, {"q_active": False}):
             full = _fight(option, duration=10.0, auto_attack_uptime=1.0)
-            scored = _fight(
-                option, duration=10.0, auto_attack_uptime=1.0, score_only=True
-            )
+            scored = _fight(option, duration=10.0, auto_attack_uptime=1.0, score_only=True)
             assert full["breakdown"] == scored["breakdown"]
             assert full["total_damage"] == scored["total_damage"]
             assert full["resource_ledger"] == scored["resource_ledger"]
@@ -1141,10 +1006,7 @@ class TestUnchangedBoundaries:
         _, abilities_zero = _parse({"q_focus_stacks": 0})
         for slot in ("W", "R"):
             assert abilities_full[slot] == abilities_zero[slot]
-        assert abilities_zero["passive"]["auto_attack_override"] == {
-            "ad_ratio": 1.0,
-            "crit_as_bonus": True,
-        }
+        assert abilities_zero["passive"]["auto_attack_override"] == {"ad_ratio": 1.0, "crit_as_bonus": True}
 
     def test_mana_ledger_untouched(self):
         # The mana account keeps pricing Q 30 / W 55 / R 100 — the
@@ -1168,10 +1030,7 @@ class TestUnchangedBoundaries:
 
     def test_sibling_packages_untouched(self):
         # The sibling stack/cleanse packages still declare their rules.
-        assert (
-            RENGAR_FEROCITY_STACK_RULE.public_receipt()["combat_extension_seconds"]
-            == 10.0
-        )
+        assert RENGAR_FEROCITY_STACK_RULE.public_receipt()["combat_extension_seconds"] == 10.0
         for module in ("cleanse_eligibility", "defensive_effects"):
             assert importlib.import_module(f"src.calculator.{module}")
 
@@ -1180,9 +1039,9 @@ class TestUnchangedBoundaries:
         # validated module contract.  A module restating either is
         # refused at import (module_contract._RESTATED_FACTS).
         from src.calculator.champions import get_champion_module_contract
-        from src.calculator.champions.ashe import SOURCES
 
         contract = get_champion_module_contract("Ashe")
+        SOURCES = contract.sources
         MODULE_COVERAGE = contract.coverage
 
         assert contract.review_status == "reviewed_module"
@@ -1213,10 +1072,7 @@ class TestRegressionSurface:
         stats, abilities = _parse({})
         damages = _swing_damages(result)
         assert damages
-        assert all(
-            d == pytest.approx(_flurry_damage(stats, abilities))
-            for d in damages.values()
-        )
+        assert all(d == pytest.approx(_flurry_damage(stats, abilities)) for d in damages.values())
         assert all(0.0 <= t < 6.0 for t in damages)
 
     def test_existing_parse_pins_hold(self):

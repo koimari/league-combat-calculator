@@ -1,17 +1,3 @@
-"""Registry and calculation functions for legendary item damage effects.
-
-Each item with a damage-relevant passive/active is registered in ITEM_EFFECTS.
-Functions compute bonus damage based on fight context (stats, target, duration).
-
-**Data sourcing:** Values are parsed from the tracked item cache via
-``passive_parser``; a missing cache or a failed parse raises at import.
-``_REFERENCE_ITEM_EFFECTS`` is the reviewed shape of every registered entry:
-it supplies ``_STATIC_ITEM_EFFECTS`` (its schema fields and ``CodeOwned``
-values), and every other value in it is parser-owned and the parity reference
-the cached parse must reproduce. When JSON data is refreshed, ``refresh_item_effects()``
-re-parses and updates ``ITEM_EFFECTS`` in place.
-"""
-
 import logging
 import math
 import re
@@ -23,864 +9,104 @@ from typing import Any, Literal
 
 from . import data_fetcher, item_source
 from .data_fetcher import fetch_item_data
-from .passive_parser import parse_all_item_effects
+
+
+def parse_all_item_effects(items_data: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    from scripts.data_pull.passive_parser import parse_all_item_effects as _parse
+
+    return _parse(items_data)
+
+
+def _load_preparsed_item_effects() -> dict[str, dict[str, Any]] | None:
+    import json as _json
+    from pathlib import Path as _Path
+
+    cache = _Path(__file__).resolve().parents[2] / "data" / "parsed_item_effects.json"
+    if cache.exists():
+        return _json.loads(cache.read_text(encoding="utf-8"))
+    return None
+
+
 from .state_timeline import SourceReceipt
 from .window_gates import WindowGateRule, WindowStackGate
 
 logger = logging.getLogger(__name__)
 
-
-# Shared named-effect source.  Energized is not an item-specific passive: the
-# Wiki defines one charge model that every Energized item consumes, then each
-# item supplies its own trigger/proc packet.  The cadence numbers are the
-# item's own typed ``energized_*`` keys (Statikk charges at 15/attack against
-# the shared 6); this receipt is only the citation they all share.
 ENERGIZED_SOURCE_RECEIPT: dict[str, str | int] = {
     "source_url": "https://wiki.leagueoflegends.com/en-us/Template:Tip_data/Energized",
     "source_revision_id": 4013385,
 }
 
-
-# Abyssal Mask's Unmake curse: the share every magic packet the cursed target
-# takes is multiplied by. TWO registries price it, under two spellings, and
-# for two subjects: ``_REFERENCE_ITEM_EFFECTS`` as ``magic_amp``, for the
-# holder's own magic, and ``ALLY_ITEM_EFFECTS`` as ``magic_damage_amp``, for
-# an ally benefiting from the same curse. It is one number in the source, so
-# it is one number here: written twice, a patch could move one and leave the
-# other answering the old share.
 ABYSSAL_UNMAKE_MAGIC_AMP = 0.12
 
 
-# Public controls for stateful item stats.  Both validation metadata and the
-# sourced numeric mechanics live here so routes/UI never carry item constants.
-ITEM_INPUT_OPTIONS: dict[str, dict[str, Any]] = {
-    "Dark Seal": {
-        "options": {
-            "glory_stacks": {
-                "type": "int",
-                "label": "Glory stacks",
-                "default": 0,
-                "min": 0,
-                "max": 10,
-                "step": 1,
-                "bonus_ap_per_unit": 4.0,
-            }
-        },
-        "bonus_ap_per_stack": 4.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Dark_Seal",
-        "source_revision_id": 4015213,
-    },
-    "Mejai's Soulstealer": {
-        "options": {
-            "glory_stacks": {
-                "type": "int",
-                "label": "Glory stacks",
-                "default": 0,
-                "min": 0,
-                "max": 25,
-                "step": 1,
-                "bonus_ap_per_unit": 5.0,
-                "move_speed_threshold": 10,
-                "move_speed_percent": 10.0,
-            }
-        },
-        "bonus_ap_per_stack": 5.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Mejai's_Soulstealer",
-        "source_revision_id": 3902926,
-    },
-    "Heartsteel": {
-        "options": {
-            "bonus_health": {
-                "type": "int",
-                "label": "Permanent bonus health",
-                "default": 0,
-                "min": 0,
-                "max": 10000,
-                "step": 10,
-                "bonus_health_per_unit": 1.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Heartsteel",
-        "source_revision_id": 4044274,
-    },
-    "Rod of Ages": {
-        "options": {
-            "timeless_stacks": {
-                "type": "int",
-                "label": "Timeless stacks",
-                "default": 0,
-                "min": 0,
-                "max": 10,
-                "step": 1,
-                "bonus_ap_per_unit": 3.0,
-                "bonus_health_per_unit": 10.0,
-                "bonus_mana_per_unit": 30.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Rod_of_Ages",
-        "source_revision_id": 3984371,
-    },
-    "Actualizer": {
-        "options": {
-            "mana_made_real_active": {
-                "type": "int",
-                "label": "Mana Made Real active",
-                "default": 0,
-                "min": 0,
-                "max": 1,
-                "step": 1,
-            },
-            "mana_made_real_active_seconds": {
-                "type": "float",
-                "label": "Mana Made Real active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 8.0,
-                "step": 0.5,
-            },
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Actualizer",
-        "source_revision_id": 3991377,
-    },
-    "Riftmaker": {
-        "options": {},
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Riftmaker",
-        "source_revision_id": 4047644,
-    },
-    "Immortal Path": {
-        "options": {
-            "slay_stacks": {
-                "type": "int",
-                "label": "Slay takedown stacks",
-                "default": 0,
-                "min": 0,
-                "max": 10,
-                "step": 1,
-                "bonus_omnivamp_per_unit": 0.6,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Immortal_Path",
-        "source_revision_id": 4042850,
-    },
-    "Gluttonous Greaves": {
-        "options": {
-            "slay_stacks": {
-                "type": "int",
-                "label": "Slay takedown stacks",
-                "default": 0,
-                "min": 0,
-                "max": 10,
-                "step": 1,
-                "bonus_omnivamp_per_unit": 0.6,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Gluttonous_Greaves",
-        "source_revision_id": 4030444,
-    },
-    "Hubris": {
-        "options": {
-            "eminence_stacks": {
-                "type": "int",
-                "label": "Eminence stacks",
-                "default": 0,
-                "min": 0,
-                "max": 1000,
-                "step": 1,
-            },
-            "eminence_active_seconds": {
-                "type": "int",
-                "label": "Eminence seconds remaining",
-                "default": 0,
-                "min": 0,
-                "max": 90,
-                "step": 5,
-            },
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Hubris",
-        "source_revision_id": 4013949,
-    },
-    "Endless Hunger": {
-        "options": {
-            "feast_active_seconds": {
-                "type": "int",
-                "label": "Feast seconds remaining",
-                "default": 0,
-                "min": 0,
-                "max": 8,
-                "step": 1,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Endless_Hunger",
-        "source_revision_id": 4019625,
-    },
-    "Archangel's Staff": {
-        "options": {
-            "manaflow_bonus_mana": {
-                "type": "int",
-                "label": "Manaflow bonus mana",
-                "default": 0,
-                "min": 0,
-                "max": 360,
-                "step": 6,
-                "bonus_mana_per_unit": 1.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Archangel%27s_Staff",
-        "source_revision_id": 3989100,
-    },
-    "Manamune": {
-        "options": {
-            "manaflow_bonus_mana": {
-                "type": "int",
-                "label": "Manaflow bonus mana",
-                "default": 0,
-                "min": 0,
-                "max": 360,
-                "step": 6,
-                "bonus_mana_per_unit": 1.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Manamune",
-        "source_revision_id": 3982212,
-    },
-    "Whispering Circlet": {
-        "options": {
-            "manaflow_bonus_mana": {
-                "type": "int",
-                "label": "Manaflow bonus mana",
-                "default": 0,
-                "min": 0,
-                "max": 360,
-                "step": 8,
-                "bonus_mana_per_unit": 1.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Whispering_Circlet",
-        "source_revision_id": 4015267,
-    },
-    "Winter's Approach": {
-        "options": {
-            "manaflow_bonus_mana": {
-                "type": "int",
-                "label": "Manaflow bonus mana",
-                "default": 0,
-                "min": 0,
-                "max": 360,
-                "step": 6,
-                "bonus_mana_per_unit": 1.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Winter%27s_Approach",
-        "source_revision_id": 3984418,
-    },
-    "Fimbulwinter": {
-        "options": {},
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Fimbulwinter",
-        "source_revision_id": 3984419,
-    },
-    "Cull": {
-        "options": {
-            "reap_minion_kills": {
-                "type": "int",
-                "label": "Reap minion kills",
-                "default": 0,
-                "min": 0,
-                "max": 100,
-                "step": 1,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Cull",
-        "source_revision_id": 4025119,
-    },
-    "Phage": {
-        "options": {},
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Phage",
-        "source_revision_id": 3916202,
-    },
-    "Runic Compass": {
-        "options": {
-            "shared_riches_gold": {
-                "type": "int",
-                "label": "Shared Riches gold",
-                "default": 0,
-                "min": 0,
-                "max": 800,
-                "step": 20,
-            },
-            "ward_uses": {
-                "type": "int",
-                "label": "Ward uses",
-                "default": 0,
-                "min": 0,
-                "max": 3,
-                "step": 1,
-            },
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Runic_Compass",
-        "source_revision_id": 4028000,
-    },
-    "Tear of the Goddess": {
-        "options": {
-            "manaflow_bonus_mana": {
-                "type": "int",
-                "label": "Manaflow bonus mana",
-                "default": 0,
-                "min": 0,
-                "max": 360,
-                "step": 6,
-                "bonus_mana_per_unit": 1.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Tear_of_the_Goddess",
-        "source_revision_id": 4026380,
-    },
-    "Doran's Helm": {
-        # Helping Hand: "Basic attacks deal 5 bonus physical damage on-hit
-        # against minions" (cached Wiki branch; client binary Items/1120
-        # BonusDamageToMinions=5.0).  The 1v1 champion model has no minion
-        # targets, so the passive carries no scenario control — the source
-        # receipt is the whole contract (wiki revision 4034679, page
-        # 1726898, status ready).
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Doran's_Helm",
-        "source_revision_id": 4034679,
-    },
-    "Ionian Boots of Lucidity": {
-        # Ionian Insight: "Gain 10 summoner spell haste" (cached Wiki
-        # branch; riotDescription "Gain 10 Summoner Spell Haste."; client
-        # binary Items/3158 SummonerHaste=10.0).  The 1v1 champion model
-        # has no summoner-spell action state, so the passive carries no
-        # scenario control — the source receipt is the whole contract
-        # (wiki revision 4022246, page 41221, status ready).
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Ionian_Boots_of_Lucidity",
-        "source_revision_id": 4022246,
-    },
-    "Gunmetal Greaves": {
-        # Noxian Gait is Riot-only: the Wiki cache has no passive branch
-        # (rev 4013706 records effect_count 0), so the passive carries no
-        # scenario control — the source receipt plus the typed boundary
-        # keys (item_state_receipts noxian_gait_boundary) are the whole
-        # contract (wiki revision 4013706, page 1675881, status ready).
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Gunmetal_Greaves",
-        "source_revision_id": 4013706,
-    },
-    "Guardian Angel": {
-        # Rebirth carries no scenario control: the survival ledger owns
-        # the lethal trigger and the anchored resurrection window.  The
-        # source receipt (wiki revision 4046863, page 3591) rides the
-        # typed registry so a parser refresh cannot overwrite it; the
-        # rebirth_ready row is the receipt-layer carrier.
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Guardian_Angel",
-        "source_revision_id": 4046863,
-    },
-    # Lost Chapter's Enlighten restores 20% max mana over 3 seconds on
-    # level-up.  The fight model has a fixed level, so the level-up moment
-    # is authored state: the smallest explicit choice is ONE timing (seconds
-    # into the fight).  A missing or zero choice creates NO trigger.
-    "Lost Chapter": {
-        "options": {
-            "enlighten_level_up_seconds": {
-                "type": "float",
-                "label": "Level-up at (seconds)",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 1.0,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Lost_Chapter",
-        "source_revision_id": 3989340,
-    },
-    "Umbral Glaive": {
-        "options": {
-            "nightstalker_ready": {
-                "type": "int",
-                "label": "Nightstalker ready",
-                "default": 0,
-                "min": 0,
-                "max": 1,
-                "step": 1,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Umbral_Glaive",
-        "source_revision_id": 4013390,
-    },
-    "World Atlas": {
-        "options": {
-            "shared_riches_gold": {
-                "type": "int",
-                "label": "Shared Riches gold",
-                "default": 0,
-                "min": 0,
-                "max": 400,
-                "step": 15,
-            },
-            "ward_uses": {
-                "type": "int",
-                "label": "Ward uses",
-                "default": 0,
-                "min": 0,
-                "max": 3,
-                "step": 1,
-            },
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/World_Atlas",
-        "source_revision_id": 4004090,
-    },
-    "Bloodthirster": {
-        "options": {
-            "starting_ichorshield": {
-                "type": "int",
-                "label": "Starting Ichorshield",
-                "default": 0,
-                "min": 0,
-                "max": 315,
-                "step": 15,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Bloodthirster",
-        "source_revision_id": 4025103,
-    },
-    "Yun Tal Wildarrows": {
-        "options": {
-            "crit_stacks": {
-                "type": "int",
-                "label": "Practice Makes Lethal stacks",
-                "default": 0,
-                "min": 0,
-                "max": 125,
-                "step": 1,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Yun_Tal_Wildarrows",
-        "source_revision_id": 4046569,
-    },
-    "Overlord's Bloodmail": {
-        "options": {
-            "missing_health_percent": {
-                "type": "int",
-                "label": "Starting missing health",
-                "default": 0,
-                "min": 0,
-                "max": 70,
-                "step": 5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Overlord%27s_Bloodmail",
-        "source_revision_id": 4046569,
-    },
-    "Zhonya's Hourglass": {
-        "options": {
-            "stasis_active_seconds": {
-                "type": "float",
-                "label": "Time Stop active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 2.5,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass",
-        "source_revision_id": 3902922,
-    },
-    "Seeker's Armguard": {
-        "options": {
-            "stasis_active_seconds": {
-                "type": "float",
-                "label": "Time Stop active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 2.5,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass",
-        "source_revision_id": 3902922,
-    },
-    # Ally/team actives use an explicit timestamp.  A zero value means that
-    # the active was not used in the authored window; the timeline never
-    # invents a cast at t=0 merely because the item is equipped.
-    "Locket of the Iron Solari": {
-        "options": {
-            "active_seconds": {
-                "type": "float",
-                "label": "Devotion active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Locket_of_the_Iron_Solari",
-        "source_revision_id": 4022957,
-    },
-    "Mikael's Blessing": {
-        "options": {
-            "active_seconds": {
-                "type": "float",
-                "label": "Purify active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Mikael%27s_Blessing",
-        "source_revision_id": 3984364,
-    },
-    "Quicksilver Sash": {
-        "options": {
-            "active_seconds": {
-                "type": "float",
-                "label": "Quicksilver active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Quicksilver_Sash",
-        "source_revision_id": 3729899,
-    },
-    "Mercurial Scimitar": {
-        "options": {
-            "active_seconds": {
-                "type": "float",
-                "label": "Quicksilver active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Mercurial_Scimitar",
-        "source_revision_id": 3984461,
-    },
-    "Redemption": {
-        "options": {
-            "active_seconds": {
-                "type": "float",
-                "label": "Intervention active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Redemption",
-        "source_revision_id": 4015392,
-    },
-    "Shurelya's Battlesong": {
-        "options": {
-            "active_seconds": {
-                "type": "float",
-                "label": "Inspiring Speech active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Shurelya%27s_Battlesong",
-        "source_revision_id": 3984368,
-    },
-    "Stridebreaker": {
-        "options": {
-            "active_seconds": {
-                "type": "float",
-                "label": "Breaking Shockwave active seconds",
-                "default": 0.0,
-                "min": 0.0,
-                "max": 30.0,
-                "step": 0.5,
-            }
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Stridebreaker",
-        "source_revision_id": 4015388,
-    },
-    "Knight's Vow": {
-        "options": {
-            "worthy_target_index": {
-                "type": "int",
-                "label": "Worthy ally index",
-                # Pledge is unit-targeted: the default -1 is the
-                # no-selection sentinel — a missing authored index fails
-                # closed with no tether instead of inventing the first
-                # teammate as Worthy (P3 package 3S).
-                "default": -1,
-                "min": -1,
-                "max": 4,
-                "step": 1,
-            },
-            "worthy_within_range": {
-                "type": "int",
-                "label": "Worthy ally within 1250 units",
-                # The coupled roster represents the selected Worthy ally as
-                # the scenario target.  Keep that authored assumption visible
-                # and overridable instead of silently inventing a coordinate.
-                "default": 1,
-                "min": 0,
-                "max": 1,
-                "step": 1,
-            },
-            "holder_above_30_percent": {
-                "type": "int",
-                "label": "Holder above 30% health",
-                # The survival walk re-checks this gate at every incoming
-                # packet; the input only controls whether the scenario
-                # authorizes that sourced branch at all.
-                "default": 1,
-                "min": 0,
-                "max": 1,
-                "step": 1,
-            },
-        },
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Knight%27s_Vow",
-        "source_revision_id": 4023793,
-    },
-}
+def _load_item_static_schema() -> dict[str, Any]:
+    import json as _json
+    from pathlib import Path as _Path
+
+    return _json.loads((_Path(__file__).resolve().parents[2] / "data" / "item_static_schema.json").read_text(encoding="utf-8"))
 
 
-# Typed, source-owned ally/team packets.  These values are deliberately kept
-# outside the outgoing-damage registry: the regular item compiler remains the
-# authority for the holder's own damage, while this table is the authority for
-# cross-participant effects.  Every consumer uses ``ally_item_effect_value``
-# so a partial refresh fails loudly instead of borrowing a call-site literal.
-ALLY_ITEM_EFFECTS: dict[str, dict[str, Any]] = {
-    "Ardent Censer": {
-        "sanctify_bonus_attack_speed": 25.0,
-        "sanctify_on_hit_magic": 20.0,
-        "sanctify_duration": 6.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Ardent_Censer",
-        "source_revision_id": 4031605,
-    },
-    "Abyssal Mask": {
-        "magic_damage_amp": ABYSSAL_UNMAKE_MAGIC_AMP,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Abyssal_Mask",
-        "source_revision_id": 3984960,
-    },
-    "Bandlepipes": {
-        "fanfare_bonus_move_speed": 20.0,
-        "fanfare_duration_melee": 8.0,
-        "fanfare_duration_ranged": 4.0,
-        "fanfare_ally_attack_speed_melee": 30.0,
-        "fanfare_ally_attack_speed_ranged": 20.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Bandlepipes",
-        "source_revision_id": 4013408,
-    },
-    "Black Cleaver": {
-        "armor_reduction_per_stack": 0.06,
-        "armor_reduction_max_stacks": 5,
-        "armor_reduction_duration": 6.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Black_Cleaver",
-        "source_revision_id": 4036012,
-    },
-    "Bloodletter's Curse": {
-        "mr_reduction_per_stack": 0.075,
-        "mr_reduction_max_stacks": 4,
-        "mr_reduction_duration": 6.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Bloodletter%27s_Curse",
-        "source_revision_id": 3981906,
-    },
-    "Bloodsong": {
-        "expose_weakness_melee": 0.08,
-        "expose_weakness_ranged": 0.05,
-        "expose_weakness_duration": 4.0,
-        "expose_weakness_cooldown": 1.5,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Bloodsong",
-        "source_revision_id": 4028002,
-    },
-    "Cryptbloom": {
-        "life_from_death_base_heal": 100.0,
-        "life_from_death_ap_ratio": 0.20,
-        "life_from_death_nova_duration": 1.75,
-        "life_from_death_cooldown": 60.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Cryptbloom",
-        "source_revision_id": 3989109,
-    },
-    "Diadem of Songs": {
-        "harmony_bonus_mana_ratio": 0.005,
-        "consonance_max_mana_ratio": 0.008,
-        "consonance_cooldown": 1.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Diadem_of_Songs",
-        "source_revision_id": 3993317,
-    },
-    "Dream Maker": {
-        "level_scaling_start": 7,
-        "blue_reduction_min": 50.0,
-        "blue_reduction_max": 194.0,
-        "purple_magic_min": 40.0,
-        "purple_magic_max": 160.0,
-        "dream_duration": 3.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Dream_Maker",
-        "source_revision_id": 4030400,
-    },
-    "Echoes of Helia": {
-        "charge_damage_ratio": 0.30,
-        "charge_cap_min": 80.0,
-        "charge_cap_max": 250.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Echoes_of_Helia",
-        "source_revision_id": 4046489,
-    },
-    "Imperial Mandate": {
-        "command_damage_amp": 0.07,
-        "command_duration": 4.0,
-        "control_ability_haste": 20.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Imperial_Mandate",
-        "source_revision_id": 4034680,
-    },
-    "Knight's Vow": {
-        "redirect_fraction": 0.14,
-        "holder_heal_fraction": 0.12,
-        "worthy_range_units": 1250.0,
-        "holder_health_threshold_ratio": 0.30,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Knight%27s_Vow",
-        "source_revision_id": 4023793,
-    },
-    "Locket of the Iron Solari": {
-        "level_scaling_start": 9,
-        "shield_min": 290.0,
-        "shield_max": 360.0,
-        "shield_duration": 2.5,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Locket_of_the_Iron_Solari",
-        "source_revision_id": 4022957,
-    },
-    "Mikael's Blessing": {
-        "heal_min": 100.0,
-        "heal_max": 250.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Mikael%27s_Blessing",
-        "source_revision_id": 3984364,
-    },
-    "Moonstone Renewer": {
-        "heal_chain_fraction": 0.30,
-        "shield_chain_fraction": 0.35,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Moonstone_Renewer",
-        "source_revision_id": 4022988,
-    },
-    "Redemption": {
-        "heal_min": 150.0,
-        "heal_max": 350.0,
-        "enemy_max_health_true_damage_ratio": 0.10,
-        "target_area_range_units": 5500.0,
-        "beam_delay": 2.5,
-        # Binary-only cooldown (Items/3107 mDataValues Cooldown=90.0); the
-        # cached wiki entry records null for this active.  Receipted, never
-        # enforced — the model is one cast per fight from the single
-        # active_seconds input (P3 package 3H).  (The earlier 120.0 matched
-        # Mikael's binary and was a copy-paste contamination.)
-        "cooldown": 90.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Redemption",
-        "source_revision_id": 4015392,
-    },
-    "Shurelya's Battlesong": {
-        "bonus_move_speed_percent": 30.0,
-        "duration": 4.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Shurelya%27s_Battlesong",
-        "source_revision_id": 3984368,
-    },
-    "Solstice Sleigh": {
-        "level_scaling_start": 7,
-        "bonus_move_speed_percent": 20.0,
-        "temporary_health_min": 50.0,
-        "temporary_health_max": 230.0,
-        "duration": 2.5,
-        "cooldown": 30.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Solstice_Sleigh",
-        "source_revision_id": 4028003,
-    },
-    "Staff of Flowing Water": {
-        "bonus_ability_power": 40.0,
-        "bonus_ability_haste": 15.0,
-        "duration": 6.0,
-        "source_url": "https://wiki.leagueoflegends.com/en-us/Staff_of_Flowing_Water",
-        "source_revision_id": 4031602,
-    },
-}
+_ITEM_STATIC_SCHEMA = _load_item_static_schema()
+ITEM_INPUT_OPTIONS: dict[str, list[dict[str, Any]]] = _ITEM_STATIC_SCHEMA["item_input_options"]
+
+ALLY_ITEM_EFFECTS: dict[str, dict[str, Any]] = _ITEM_STATIC_SCHEMA["ally_item_effects"]
 
 
 def ally_item_effect_value(item_name: str, key: str) -> float:
-    """Return one required numeric cross-participant item value."""
     record = ALLY_ITEM_EFFECTS.get(item_name)
     if not isinstance(record, Mapping):
         raise KeyError(f"ALLY_ITEM_EFFECTS[{item_name!r}] is missing")
     if key not in record:
-        raise KeyError(
-            f"ALLY_ITEM_EFFECTS[{item_name!r}] is missing {key!r} — "
-            "source/schema bug"
-        )
+        raise KeyError(f"ALLY_ITEM_EFFECTS[{item_name!r}] is missing {key!r} — " "source/schema bug")
     value = record[key]
     if isinstance(value, bool):
         raise ValueError(f"ALLY_ITEM_EFFECTS[{item_name!r}][{key!r}] must be numeric")
     try:
         parsed = float(value)
     except (TypeError, ValueError) as exc:
-        raise ValueError(
-            f"ALLY_ITEM_EFFECTS[{item_name!r}][{key!r}] must be numeric"
-        ) from exc
+        raise ValueError(f"ALLY_ITEM_EFFECTS[{item_name!r}][{key!r}] must be numeric") from exc
     if not math.isfinite(parsed):
         raise ValueError(f"ALLY_ITEM_EFFECTS[{item_name!r}][{key!r}] must be finite")
     return parsed
 
 
-def ally_item_level_value(
-    item_name: str, low_key: str, high_key: str, level: int
-) -> float:
-    """Interpolate a sourced level-scaled ally packet value.
-
-    The cached Wiki qualifiers sometimes hold the low value through level 6
-    or 8 before scaling to level 18.  ``level_scaling_start`` keeps that
-    breakpoint in the typed source registry instead of hiding it in a caller.
-    """
+def ally_item_level_value(item_name: str, low_key: str, high_key: str, level: int) -> float:
     low = ally_item_effect_value(item_name, low_key)
     high = ally_item_effect_value(item_name, high_key)
     record = ALLY_ITEM_EFFECTS.get(item_name)
     start = 1
     if isinstance(record, Mapping) and "level_scaling_start" in record:
-        start = max(
-            1, min(18, int(ally_item_effect_value(item_name, "level_scaling_start")))
-        )
+        start = max(1, min(18, int(ally_item_effect_value(item_name, "level_scaling_start"))))
     clamped = max(start, min(18, int(level)))
     span = max(1, 18 - start)
     return low + (high - low) * (clamped - start) / span
 
 
 def _item_option_schemas(config: Mapping[str, Any]) -> Mapping[str, Mapping[str, Any]]:
-    """Return the typed state controls for one item configuration."""
     return config.get("options", {})
 
 
 def item_input_options_meta() -> dict[str, dict[str, Any]]:
-    """Return the browser-safe controls and provenance for stateful items."""
     metadata: dict[str, dict[str, Any]] = {}
     for item_name, config in ITEM_INPUT_OPTIONS.items():
         schemas = _item_option_schemas(config)
         metadata[item_name] = {
             "options": {
-                key: {
-                    key2: value2
-                    for key2, value2 in schema.items()
-                    if not key2.endswith("_per_unit")
-                }
-                for key, schema in schemas.items()
+                key: {key2: value2 for key2, value2 in schema.items() if not key2.endswith("_per_unit")} for key, schema in schemas.items()
             },
             "stat_effects": {
                 key: {
                     key2: value2
                     for key2, value2 in schema.items()
-                    if key2.endswith("_per_unit")
-                    or key2 in {"move_speed_threshold", "move_speed_percent"}
+                    if key2.endswith("_per_unit") or key2 in {"move_speed_threshold", "move_speed_percent"}
                 }
                 for key, schema in schemas.items()
-                if any(
-                    key2.endswith("_per_unit")
-                    or key2 in {"move_speed_threshold", "move_speed_percent"}
-                    for key2 in schema
-                )
+                if any(key2.endswith("_per_unit") or key2 in {"move_speed_threshold", "move_speed_percent"} for key2 in schema)
             },
             "source_url": config["source_url"],
             "source_revision_id": config["source_revision_id"],
         }
-    # Yun Tal's crit conversion is sourced from ITEM_EFFECTS rather than the
-    # input schema because its melee/ranged caps are part of the item packet.
     if "Yun Tal Wildarrows" in metadata:
         metadata["Yun Tal Wildarrows"]["derived"] = {
             key: required_effect_value("Yun Tal Wildarrows", key)
@@ -896,7 +122,6 @@ def item_input_options_meta() -> dict[str, dict[str, Any]]:
 
 
 def stat_conversion_metadata(item_name: str) -> dict[str, float]:
-    """Return browser-safe sourced stat-conversion metadata for one item."""
     effect = ITEM_EFFECTS.get(item_name, {})
     metadata = {}
     keys = (
@@ -940,11 +165,7 @@ def stat_conversion_metadata(item_name: str) -> dict[str, float]:
     if item_name == "Yun Tal Wildarrows":
         keys += ("bonus_attack_speed_percent",)
     if item_name == "Endless Hunger":
-        keys += (
-            "famine_base_ability_haste",
-            "famine_bonus_ad_to_ability_haste_melee",
-            "famine_bonus_ad_to_ability_haste_ranged",
-        )
+        keys += ("famine_base_ability_haste", "famine_bonus_ad_to_ability_haste_melee", "famine_bonus_ad_to_ability_haste_ranged")
     for key in keys:
         value = effect.get(key)
         if value is not None:
@@ -953,7 +174,6 @@ def stat_conversion_metadata(item_name: str) -> dict[str, float]:
 
 
 def validate_item_input_options(value: object) -> dict[str, dict[str, int | float]]:
-    """Validate the nested public item-option object."""
     if value is None:
         return {}
     if not isinstance(value, Mapping):
@@ -971,71 +191,43 @@ def validate_item_input_options(value: object) -> dict[str, dict[str, int | floa
         declared = set(schemas)
         unknown_options = set(raw_options) - declared
         if unknown_options:
-            raise ValueError(
-                f"Unknown option for {item_name}: {sorted(unknown_options)[0]}"
-            )
+            raise ValueError(f"Unknown option for {item_name}: {sorted(unknown_options)[0]}")
         parsed[item_name] = {}
         for option_name, option in schemas.items():
             supplied = raw_options.get(option_name, option["default"])
-            if option["type"] == "int" and (
-                isinstance(supplied, bool) or not isinstance(supplied, int)
-            ):
-                raise ValueError(
-                    f"item_options.{item_name}.{option_name} must be an integer"
-                )
+            if option["type"] == "int" and (isinstance(supplied, bool) or not isinstance(supplied, int)):
+                raise ValueError(f"item_options.{item_name}.{option_name} must be an integer")
             if option["type"] != "int":
                 if isinstance(supplied, bool):
-                    raise ValueError(
-                        f"item_options.{item_name}.{option_name} must be numeric"
-                    )
+                    raise ValueError(f"item_options.{item_name}.{option_name} must be numeric")
                 try:
                     supplied = float(supplied)
                 except (TypeError, ValueError) as exc:
-                    raise ValueError(
-                        f"item_options.{item_name}.{option_name} must be numeric"
-                    ) from exc
+                    raise ValueError(f"item_options.{item_name}.{option_name} must be numeric") from exc
                 if not math.isfinite(supplied):
-                    raise ValueError(
-                        f"item_options.{item_name}.{option_name} must be finite"
-                    )
+                    raise ValueError(f"item_options.{item_name}.{option_name} must be finite")
             if not option["min"] <= supplied <= option["max"]:
-                raise ValueError(
-                    f"item_options.{item_name}.{option_name} must be between "
-                    f"{option['min']} and {option['max']}"
-                )
-            # Float options carry an explicit step (active-seconds inputs,
-            # level-up timings): a supplied value must be a step multiple,
-            # not silently rounded (P3 package 3F).  Integer options keep
-            # their existing lenient behavior (their step is a UI hint).
+                raise ValueError(f"item_options.{item_name}.{option_name} must be between " f"{option['min']} and {option['max']}")
             if option["type"] != "int":
                 step = float(option.get("step", 0.0) or 0.0)
                 if step > 0.0:
                     span = float(supplied) - float(option["min"])
                     quotient = span / step
                     if abs(quotient - round(quotient)) > 1e-9:
-                        raise ValueError(
-                            f"item_options.{item_name}.{option_name} must be "
-                            f"a multiple of {step:g}"
-                        )
+                        raise ValueError(f"item_options.{item_name}.{option_name} must be " f"a multiple of {step:g}")
             parsed[item_name][option_name] = supplied
     return parsed
 
 
 @dataclass(frozen=True, slots=True)
 class InputOptionStatBonuses:
-    """The four sourced stat deltas an equipped item's state controls grant."""
-
     bonus_ap: float = 0.0
     move_speed_percent: float = 0.0
     bonus_health: float = 0.0
     bonus_mana: float = 0.0
 
 
-def input_option_stat_bonuses(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-) -> InputOptionStatBonuses:
-    """Return AP, move speed, health, and mana from equipped item state."""
+def input_option_stat_bonuses(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None) -> InputOptionStatBonuses:
     if not item_options:
         return InputOptionStatBonuses()
     equipped = _item_names(items)
@@ -1056,46 +248,23 @@ def input_option_stat_bonuses(
             if threshold is not None and units >= threshold:
                 move_speed_percent += schema["move_speed_percent"]
     return InputOptionStatBonuses(
-        bonus_ap=bonus_ap,
-        move_speed_percent=move_speed_percent,
-        bonus_health=bonus_health,
-        bonus_mana=bonus_mana,
+        bonus_ap=bonus_ap, move_speed_percent=move_speed_percent, bonus_health=bonus_health, bonus_mana=bonus_mana
     )
 
 
-def input_option_crit_chance(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-    *,
-    is_melee: bool,
-) -> float:
-    """Return explicit permanent crit chance from item state, in percent.
-
-    Yun Tal's Practice Makes Lethal stacks are long-lived scenario state. The
-    typed accessor owns the melee/ranged caps and parser-backed per-stack
-    values; this adapter only converts its fractional result to the percent
-    units used by the public stat bundle.
-    """
+def input_option_crit_chance(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, *, is_melee: bool) -> float:
     if not item_options or not has_item(items, "Yun Tal Wildarrows"):
         return 0.0
     options = item_options.get("Yun Tal Wildarrows")
     if not options:
         return 0.0
     stacks = options.get("crit_stacks", 0)
-    return 100.0 * yun_tal_permanent_crit_chance(
-        stacks=stacks,
-        is_melee=is_melee,
-        item_name="Yun Tal Wildarrows",
-    )
+    return 100.0 * yun_tal_permanent_crit_chance(stacks=stacks, is_melee=is_melee, item_name="Yun Tal Wildarrows")
 
 
 def input_option_value(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-    item_name: str,
-    option_name: str,
+    items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, item_name: str, option_name: str
 ) -> int:
-    """Return one validated bounded state value for an equipped item."""
     if not item_options or not has_item(items, item_name):
         return 0
     options = item_options.get(item_name) or {}
@@ -1103,12 +272,8 @@ def input_option_value(
 
 
 def input_option_float_value(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    item_name: str,
-    option_name: str,
+    items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None, item_name: str, option_name: str
 ) -> float:
-    """Return one validated numeric item-state value without truncation."""
     if not item_options or item_name not in _item_names(items):
         return 0.0
     options = item_options.get(item_name) or {}
@@ -1118,107 +283,56 @@ def input_option_float_value(
     try:
         parsed = float(value)
     except (TypeError, ValueError) as exc:
-        raise ValueError(
-            f"item_options.{item_name}.{option_name} must be numeric"
-        ) from exc
+        raise ValueError(f"item_options.{item_name}.{option_name} must be numeric") from exc
     if not math.isfinite(parsed):
         raise ValueError(f"item_options.{item_name}.{option_name} must be finite")
     schema = _item_option_schemas(ITEM_INPUT_OPTIONS[item_name]).get(option_name)
     if schema is None:
         raise ValueError(f"Unknown option for {item_name}: {option_name}")
     if not float(schema["min"]) <= parsed <= float(schema["max"]):
-        raise ValueError(
-            f"item_options.{item_name}.{option_name} must be between "
-            f"{schema['min']} and {schema['max']}"
-        )
-    # The step rule has ONE home, and this is a second reader of it: a float
-    # option's step is part of its domain (an active-seconds input is only
-    # ever cast at a sourced granularity), while an integer option's step is
-    # a UI hint — ``validate_item_input_options`` says so at the request
-    # boundary, and a stricter answer here would reject values that boundary
-    # accepts.
+        raise ValueError(f"item_options.{item_name}.{option_name} must be between " f"{schema['min']} and {schema['max']}")
     step = 0.0 if schema.get("type") == "int" else float(schema.get("step", 0.0) or 0.0)
     if step > 0.0:
         span = parsed - float(schema["min"])
         quotient = span / step
         if abs(quotient - round(quotient)) > 1e-9:
-            raise ValueError(
-                f"item_options.{item_name}.{option_name} must be a "
-                f"multiple of {step:g}"
-            )
+            raise ValueError(f"item_options.{item_name}.{option_name} must be a " f"multiple of {step:g}")
     return parsed
 
 
-# The option an item declares when its first auto is armed by scenario state
-# rather than by holding the item (Umbral Glaive's Nightstalker).  The
-# declaration in ``ITEM_INPUT_OPTIONS`` is the one home: an item gated this
-# way is one that offers the control, never a second name list beside it.
 _FIRST_AUTO_READY_OPTION = "nightstalker_ready"
 
 
 def first_auto_state_ready(
-    items: Sequence[Mapping[str, Any]],
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    item_name: str,
+    items: Sequence[Mapping[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None, item_name: str
 ) -> bool:
-    """Return whether a first-auto item's explicit ready gate is armed."""
     config = ITEM_INPUT_OPTIONS.get(item_name)
     if config is None or _FIRST_AUTO_READY_OPTION not in _item_option_schemas(config):
         return True
-    return (
-        input_option_value(items, item_options, item_name, _FIRST_AUTO_READY_OPTION) > 0
-    )
+    return input_option_value(items, item_options, item_name, _FIRST_AUTO_READY_OPTION) > 0
 
 
-def hubris_input_bonus_ad(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-) -> float:
-    """Return Hubris Eminence AD while its explicit window is active."""
+def hubris_input_bonus_ad(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None) -> float:
     if "Hubris" not in _item_names(items):
         return 0.0
     stacks = input_option_value(items, item_options, "Hubris", "eminence_stacks")
-    active_seconds = input_option_value(
-        items, item_options, "Hubris", "eminence_active_seconds"
-    )
-    return hubris_eminence_bonus_ad(
-        stacks=stacks,
-        active=active_seconds > 0,
-        item_name="Hubris",
-    )
+    active_seconds = input_option_value(items, item_options, "Hubris", "eminence_active_seconds")
+    return hubris_eminence_bonus_ad(stacks=stacks, active=active_seconds > 0, item_name="Hubris")
 
 
-def endless_hunger_input_omnivamp(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-) -> float:
-    """Return Feast's explicit remaining-window omnivamp percentage."""
+def endless_hunger_input_omnivamp(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None) -> float:
     if "Endless Hunger" not in _item_names(items):
         return 0.0
-    remaining = input_option_value(
-        items, item_options, "Endless Hunger", "feast_active_seconds"
-    )
+    remaining = input_option_value(items, item_options, "Endless Hunger", "feast_active_seconds")
     if remaining <= 0:
         return 0.0
     return required_effect_value("Endless Hunger", "feast_omnivamp_percent")
 
 
-# Slay's signature key, and so the membership test for the mechanic: an item
-# carries Slay exactly when its schema states this.  One spelling, because a
-# second one is a second mechanic to everything that reads a key name.
 SLAY_OMNIVAMP_KEY = "slay_omnivamp_per_takedown"
 
 
-def slay_takedown_omnivamp(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-    item_name: str,
-) -> float:
-    """Return one Slay carrier's explicit takedown omnivamp.
-
-    Every carrier states the mechanic under the same keys, so one accessor
-    prices all of them, capping ``slay_stacks`` at ``slay_max_stacks``.
-    """
+def slay_takedown_omnivamp(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, item_name: str) -> float:
     if item_name not in _item_names(items):
         return 0.0
     stacks = input_option_value(items, item_options, item_name, "slay_stacks")
@@ -1226,13 +340,7 @@ def slay_takedown_omnivamp(
     return capped * numeric_effect_value(item_name, SLAY_OMNIVAMP_KEY)
 
 
-def swiftmarch_adaptive_force(
-    items: list[dict[str, Any]],
-    *,
-    total_move_speed: float,
-    item_name: str = "Swiftmarch",
-) -> float:
-    """Return Noxian Fervor's adaptive force from total movement speed."""
+def swiftmarch_adaptive_force(items: list[dict[str, Any]], *, total_move_speed: float, item_name: str = "Swiftmarch") -> float:
     if item_name not in _item_names(items):
         return 0.0
     ratio = required_effect_value(item_name, "adaptive_force_per_total_move_speed")
@@ -1243,21 +351,8 @@ _ACTUALIZER = "Actualizer"
 
 
 def actualizer_active_seconds(
-    items: Sequence[Mapping[str, Any]],
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    *,
-    fight_duration_seconds: float,
+    items: Sequence[Mapping[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None, *, fight_duration_seconds: float
 ) -> float:
-    """Return the authored Mana Made Real window for one fight.
-
-    The active is a temporary state, not an always-on item stat.  The public
-    control accepts either a boolean, meaning the complete sourced
-    eight-second window, or an explicit duration.  A direct engine caller
-    with no option map assumes ``include_actives`` and receives the full
-    window clipped to the
-    fight; API callers always have the typed option map and therefore can
-    explicitly request zero seconds.
-    """
     if _ACTUALIZER not in _item_names(list(items)):
         return 0.0
     duration = required_effect_value(_ACTUALIZER, "mana_made_real_duration")
@@ -1267,44 +362,23 @@ def actualizer_active_seconds(
     options = item_options.get(_ACTUALIZER) or {}
     explicit_seconds = options.get("mana_made_real_active_seconds", 0.0)
     if isinstance(explicit_seconds, bool):
-        raise ValueError(
-            f"item_options.{_ACTUALIZER}.mana_made_real_active_seconds must be numeric"
-        )
+        raise ValueError(f"item_options.{_ACTUALIZER}.mana_made_real_active_seconds must be numeric")
     seconds = float(explicit_seconds or 0.0)
     if seconds <= 0.0 and int(options.get("mana_made_real_active", 0) or 0) > 0:
         seconds = float(duration)
     return max(0.0, min(float(fight_duration_seconds), seconds))
 
 
-#: The three Awe-family ratios a Manaflow upgrade may convert bonus mana by.
-_MANAFLOW_CONVERSION_KEYS = (
-    "bonus_mana_to_ap_ratio",
-    "bonus_mana_to_health_ratio",
-    "bonus_mana_to_heal_shield_power_ratio",
-)
+_MANAFLOW_CONVERSION_KEYS = ("bonus_mana_to_ap_ratio", "bonus_mana_to_health_ratio", "bonus_mana_to_heal_shield_power_ratio")
 
 
 def _manaflow_state(
-    item_name: str,
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    *,
-    bonus_mana: float,
+    item_name: str, item_options: Mapping[str, Mapping[str, int | float]] | None, *, bonus_mana: float
 ) -> tuple[str, dict[str, Any]]:
-    """One Manaflow holder's receipt state and the fields it owns.
-
-    Every number is that holder's own (the five do not share a cadence, a
-    grant pair or a ceiling), and each extra field is claimed by a declared
-    key rather than by the item's name, so a holder gaining or losing Awe or
-    Helping Hand changes its receipt by itself.
-    """
     declaration = manaflow_declaration(item_name)
     schema = entry_schema_keys(item_name)
     cap = declaration["bonus_mana_max"]
-    option_value = float(
-        (item_options or {}).get(item_name, {}).get("manaflow_bonus_mana", 0)
-    )
-    # A holder that becomes another item at the ceiling declares the
-    # transform amount; Tear's ceiling just ends its own ledger.
+    option_value = float((item_options or {}).get(item_name, {}).get("manaflow_bonus_mana", 0))
     transforms = "manaflow_transform_bonus_mana" in schema
     complete = option_value >= cap
     fields: dict[str, Any] = {
@@ -1318,16 +392,9 @@ def _manaflow_state(
         "transformed": transforms and complete,
     }
     if transforms:
-        # The upgrade holders carry Awe; the sum covers the bonus-mana
-        # ratios, so Manamune's maximum-mana Awe publishes a declared zero.
-        fields["awe_conversion"] = sum(
-            _declared_effect_value(item_name, key) * bonus_mana
-            for key in _MANAFLOW_CONVERSION_KEYS
-        )
+        fields["awe_conversion"] = sum(_declared_effect_value(item_name, key) * bonus_mana for key in _MANAFLOW_CONVERSION_KEYS)
     if "helping_hand_minion_damage" in schema:
-        fields["helping_hand_minion_damage"] = required_effect_value(
-            item_name, "helping_hand_minion_damage"
-        )
+        fields["helping_hand_minion_damage"] = required_effect_value(item_name, "helping_hand_minion_damage")
         fields["helping_hand_minion_only"] = True
         fields["helping_hand_boundary"] = (
             "Helping Hand's sourced bonus damage applies to minions only; a "
@@ -1356,15 +423,6 @@ def item_state_receipts(
     total_move_speed: float = 0.0,
     lethality: float = 0.0,
 ) -> list[dict[str, Any]]:
-    """Build one inspectable receipt for every stateful item in a build.
-
-    This is deliberately a receipt layer rather than a second calculation
-    path.  Numeric effects still come from the typed accessors below; the
-    receipt records the supplied state, activation/expiry boundaries, and the
-    downstream conversion that the fight engine consumed.  Keeping this
-    ledger in one place prevents the API, optimizer, and roster paths from
-    silently disagreeing about whether a state was assumed or authored.
-    """
     names = _item_names(list(items))
     receipts: list[dict[str, Any]] = []
 
@@ -1376,21 +434,13 @@ def item_state_receipts(
             {
                 "item": item_name,
                 "state": state,
-                "source_url": config.get(
-                    "source_url",
-                    "https://wiki.leagueoflegends.com/en-us/"
-                    + item_name.replace(" ", "_"),
-                ),
+                "source_url": config.get("source_url", "https://wiki.leagueoflegends.com/en-us/" + item_name.replace(" ", "_")),
                 "source_revision_id": config.get("source_revision_id"),
                 **fields,
             }
         )
 
-    active_seconds = actualizer_active_seconds(
-        items,
-        item_options,
-        fight_duration_seconds=fight_duration_seconds,
-    )
+    active_seconds = actualizer_active_seconds(items, item_options, fight_duration_seconds=fight_duration_seconds)
     if "Actualizer" in names:
         add(
             "Actualizer",
@@ -1399,17 +449,9 @@ def item_state_receipts(
             active_until=active_seconds if active_seconds > 0.0 else None,
             duration=required_effect_value("Actualizer", "mana_made_real_duration"),
             cooldown=required_effect_value("Actualizer", "mana_made_real_cooldown"),
-            mana_cost_multiplier=(
-                required_effect_value("Actualizer", "mana_cost_multiplier")
-                if active_seconds > 0.0
-                else 1.0
-            ),
+            mana_cost_multiplier=(required_effect_value("Actualizer", "mana_cost_multiplier") if active_seconds > 0.0 else 1.0),
             basic_cooldown_progress_multiplier=(
-                required_effect_value(
-                    "Actualizer", "basic_cooldown_progress_multiplier"
-                )
-                if active_seconds > 0.0
-                else 1.0
+                required_effect_value("Actualizer", "basic_cooldown_progress_multiplier") if active_seconds > 0.0 else 1.0
             ),
         )
 
@@ -1420,20 +462,12 @@ def item_state_receipts(
         add(
             "Riftmaker",
             "max_stacks" if fight_duration_seconds >= max_stack_time else "ramping",
-            bonus_health_to_ap=riftmaker_bonus_ap(
-                bonus_health=bonus_health, item_name="Riftmaker"
-            ),
-            stack_count=min(
-                int(fight_duration_seconds * per_second),
-                int(max_amp / per_second) if per_second > 0.0 else 0,
-            ),
+            bonus_health_to_ap=riftmaker_bonus_ap(bonus_health=bonus_health, item_name="Riftmaker"),
+            stack_count=min(int(fight_duration_seconds * per_second), int(max_amp / per_second) if per_second > 0.0 else 0),
             max_stack_at=max_stack_time,
             omnivamp_at=max_stack_time,
             omnivamp_percent=saturated_grant(
-                required_effect_value(
-                    "Riftmaker",
-                    "max_stack_omnivamp" if is_melee else "max_stack_omnivamp_ranged",
-                ),
+                required_effect_value("Riftmaker", "max_stack_omnivamp" if is_melee else "max_stack_omnivamp_ranged"),
                 per_second=per_second,
                 maximum=max_amp,
                 elapsed_seconds=fight_duration_seconds,
@@ -1442,38 +476,23 @@ def item_state_receipts(
 
     if "Overlord's Bloodmail" in names:
         options = item_options or {}
-        missing = float(
-            (options.get("Overlord's Bloodmail") or {}).get("missing_health_percent", 0)
-        )
+        missing = float((options.get("Overlord's Bloodmail") or {}).get("missing_health_percent", 0))
         add(
             "Overlord's Bloodmail",
             "starting_health_state",
             missing_health_percent=missing,
-            tyranny_bonus_ad=bloodmail_bonus_ad(
-                list(items), max(0.0, float(bonus_health))
-            ),
-            retribution_bonus_ad=input_option_retribution_bonus_ad(
-                list(items), options, total_attack_damage=total_attack_damage
-            ),
+            tyranny_bonus_ad=bloodmail_bonus_ad(list(items), max(0.0, float(bonus_health))),
+            retribution_bonus_ad=input_option_retribution_bonus_ad(list(items), options, total_attack_damage=total_attack_damage),
         )
 
     if "Heartsteel" in names:
-        option_value = float(
-            (item_options or {}).get("Heartsteel", {}).get("bonus_health", 0)
-        )
+        option_value = float((item_options or {}).get("Heartsteel", {}).get("bonus_health", 0))
         add(
             "Heartsteel",
             "permanent_stack_state",
             bonus_health=option_value,
             proc_cooldown=required_effect_value("Heartsteel", "cooldown"),
-            proc_count=max(
-                0,
-                1
-                + int(
-                    max(0.0, float(fight_duration_seconds))
-                    / required_effect_value("Heartsteel", "cooldown")
-                ),
-            ),
+            proc_count=max(0, 1 + int(max(0.0, float(fight_duration_seconds)) / required_effect_value("Heartsteel", "cooldown"))),
         )
 
     for item_name in manaflow_items():
@@ -1514,15 +533,9 @@ def item_state_receipts(
         add(
             "Gunmetal Greaves",
             "noxian_gait_boundary",
-            noxian_gait_decay_seconds=required_effect_value(
-                "Gunmetal Greaves", "noxian_gait_decay_seconds"
-            ),
-            noxian_gait_champions_only=required_effect_value(
-                "Gunmetal Greaves", "noxian_gait_champions_only"
-            ),
-            noxian_gait_magnitude_unsourced=required_effect_value(
-                "Gunmetal Greaves", "noxian_gait_magnitude_unsourced"
-            ),
+            noxian_gait_decay_seconds=required_effect_value("Gunmetal Greaves", "noxian_gait_decay_seconds"),
+            noxian_gait_champions_only=required_effect_value("Gunmetal Greaves", "noxian_gait_champions_only"),
+            noxian_gait_magnitude_unsourced=required_effect_value("Gunmetal Greaves", "noxian_gait_magnitude_unsourced"),
             noxian_gait_boundary=(
                 "Noxian Gait is Riot-only: its movement-speed magnitude is "
                 "unsourced (the Wiki cache has no passive branch and the "
@@ -1576,28 +589,12 @@ def item_state_receipts(
         add(
             "Force of Nature",
             "steadfast",
-            max_stacks=int(
-                required_effect_value("Force of Nature", "steadfast_max_stacks")
-            ),
-            duration_seconds=float(
-                required_effect_value("Force of Nature", "steadfast_stack_duration")
-            ),
-            interval_seconds=float(
-                required_effect_value("Force of Nature", "steadfast_stack_interval")
-            ),
-            immobilize_stacks=int(
-                required_effect_value("Force of Nature", "steadfast_immobilize_stacks")
-            ),
-            bonus_magic_resistance=float(
-                required_effect_value(
-                    "Force of Nature", "steadfast_bonus_magic_resistance"
-                )
-            ),
-            bonus_move_speed_percent=float(
-                required_effect_value(
-                    "Force of Nature", "steadfast_bonus_move_speed_percent"
-                )
-            ),
+            max_stacks=int(required_effect_value("Force of Nature", "steadfast_max_stacks")),
+            duration_seconds=float(required_effect_value("Force of Nature", "steadfast_stack_duration")),
+            interval_seconds=float(required_effect_value("Force of Nature", "steadfast_stack_interval")),
+            immobilize_stacks=int(required_effect_value("Force of Nature", "steadfast_immobilize_stacks")),
+            bonus_magic_resistance=float(required_effect_value("Force of Nature", "steadfast_bonus_magic_resistance")),
+            bonus_move_speed_percent=float(required_effect_value("Force of Nature", "steadfast_bonus_move_speed_percent")),
             movement_boundary=(
                 "Steadfast's 6% bonus move speed at maximum stacks is declared "
                 "metadata only: neither survival walk authors a movement event "
@@ -1617,17 +614,9 @@ def item_state_receipts(
         add(
             "Jak'Sho, The Protean",
             "voidborn",
-            max_stacks=int(
-                required_effect_value("Jak'Sho, The Protean", "voidborn_max_stacks")
-            ),
-            stack_interval=float(
-                required_effect_value("Jak'Sho, The Protean", "voidborn_stack_interval")
-            ),
-            bonus_resistance_multiplier=float(
-                required_effect_value(
-                    "Jak'Sho, The Protean", "voidborn_bonus_resistance_multiplier"
-                )
-            ),
+            max_stacks=int(required_effect_value("Jak'Sho, The Protean", "voidborn_max_stacks")),
+            stack_interval=float(required_effect_value("Jak'Sho, The Protean", "voidborn_stack_interval")),
+            bonus_resistance_multiplier=float(required_effect_value("Jak'Sho, The Protean", "voidborn_bonus_resistance_multiplier")),
             combat_time_boundary=(
                 "Voidborn stacks derive from qualifying incoming packet "
                 "timestamps (one per second of combat, floor of the combat "
@@ -1653,21 +642,11 @@ def item_state_receipts(
             "sacrifice",
             worthy_target_index=int(kv_options.get("worthy_target_index", -1)),
             worthy_within_range=float(kv_options.get("worthy_within_range", 1.0)),
-            holder_above_30_percent=float(
-                kv_options.get("holder_above_30_percent", 1.0)
-            ),
-            redirect_fraction=ally_item_effect_value(
-                "Knight's Vow", "redirect_fraction"
-            ),
-            holder_heal_fraction=ally_item_effect_value(
-                "Knight's Vow", "holder_heal_fraction"
-            ),
-            worthy_range_units=ally_item_effect_value(
-                "Knight's Vow", "worthy_range_units"
-            ),
-            holder_health_threshold_ratio=ally_item_effect_value(
-                "Knight's Vow", "holder_health_threshold_ratio"
-            ),
+            holder_above_30_percent=float(kv_options.get("holder_above_30_percent", 1.0)),
+            redirect_fraction=ally_item_effect_value("Knight's Vow", "redirect_fraction"),
+            holder_heal_fraction=ally_item_effect_value("Knight's Vow", "holder_heal_fraction"),
+            worthy_range_units=ally_item_effect_value("Knight's Vow", "worthy_range_units"),
+            holder_health_threshold_ratio=ally_item_effect_value("Knight's Vow", "holder_health_threshold_ratio"),
             target_boundary=(
                 "Pledge is unit-targeted: the authored worthy_target_index "
                 "is the whole designation (the -1 sentinel means no Worthy "
@@ -1685,32 +664,14 @@ def item_state_receipts(
         add(
             "Maw of Malmortius",
             "lifeline",
-            health_threshold=float(
-                required_effect_value("Maw of Malmortius", "health_threshold")
-            ),
-            shield_melee_base=float(
-                required_effect_value("Maw of Malmortius", "shield_melee_base")
-            ),
-            shield_melee_bonus_ad_ratio=float(
-                required_effect_value(
-                    "Maw of Malmortius", "shield_melee_bonus_ad_ratio"
-                )
-            ),
-            shield_ranged_base=float(
-                required_effect_value("Maw of Malmortius", "shield_ranged_base")
-            ),
-            shield_ranged_bonus_ad_ratio=float(
-                required_effect_value(
-                    "Maw of Malmortius", "shield_ranged_bonus_ad_ratio"
-                )
-            ),
-            duration_seconds=float(
-                required_effect_value("Maw of Malmortius", "duration")
-            ),
+            health_threshold=float(required_effect_value("Maw of Malmortius", "health_threshold")),
+            shield_melee_base=float(required_effect_value("Maw of Malmortius", "shield_melee_base")),
+            shield_melee_bonus_ad_ratio=float(required_effect_value("Maw of Malmortius", "shield_melee_bonus_ad_ratio")),
+            shield_ranged_base=float(required_effect_value("Maw of Malmortius", "shield_ranged_base")),
+            shield_ranged_bonus_ad_ratio=float(required_effect_value("Maw of Malmortius", "shield_ranged_bonus_ad_ratio")),
+            duration_seconds=float(required_effect_value("Maw of Malmortius", "duration")),
             damage_type=str(required_effect_value("Maw of Malmortius", "damage_type")),
-            lifeline_omnivamp_percent=float(
-                required_effect_value("Maw of Malmortius", "lifeline_omnivamp_percent")
-            ),
+            lifeline_omnivamp_percent=float(required_effect_value("Maw of Malmortius", "lifeline_omnivamp_percent")),
             cooldown_boundary=(
                 "Lifeline's cached 90-second cooldown is a named boundary: the "
                 "fight model triggers at most once per fight (one-trigger, no "
@@ -1729,9 +690,7 @@ def item_state_receipts(
         add(
             "Verdant Barrier",
             "annul",
-            spell_shield_ready=bool(
-                required_effect_value("Verdant Barrier", "spell_shield_ready")
-            ),
+            spell_shield_ready=bool(required_effect_value("Verdant Barrier", "spell_shield_ready")),
             spell_shield_cooldown=spell_shield_cooldown_seconds("Verdant Barrier"),
             cooldown_atom=annul_spell_shield_cooldown_atom("Verdant Barrier"),
             rearm_boundary=(
@@ -1748,43 +707,28 @@ def item_state_receipts(
         )
 
     if "Cull" in names:
-        kills = input_option_value(
-            list(items), item_options, "Cull", "reap_minion_kills"
-        )
+        kills = input_option_value(list(items), item_options, "Cull", "reap_minion_kills")
         max_gold = required_effect_value("Cull", "reap_max_gold")
         add(
             "Cull",
             "reap_complete" if kills >= max_gold else "reap_progress",
             minion_kills=min(float(kills), max_gold),
-            minion_gold=min(float(kills), max_gold)
-            * required_effect_value("Cull", "reap_gold_per_minion"),
-            completion_gold=(
-                required_effect_value("Cull", "reap_completion_gold")
-                if kills >= max_gold
-                else 0.0
-            ),
+            minion_gold=min(float(kills), max_gold) * required_effect_value("Cull", "reap_gold_per_minion"),
+            completion_gold=(required_effect_value("Cull", "reap_completion_gold") if kills >= max_gold else 0.0),
             max_minion_kills=max_gold,
         )
 
     if "Umbral Glaive" in names:
-        ready = input_option_value(
-            list(items), item_options, "Umbral Glaive", "nightstalker_ready"
-        )
+        ready = input_option_value(list(items), item_options, "Umbral Glaive", "nightstalker_ready")
         add(
             "Umbral Glaive",
             "nightstalker_ready" if ready else "nightstalker_unavailable",
             ready=bool(ready),
             true_damage=required_effect_value("Umbral Glaive", "base")
             + required_effect_value("Umbral Glaive", "lethality_ratio") * lethality,
-            unseen_window_seconds=required_effect_value(
-                "Umbral Glaive", "nightstalker_unseen_seconds"
-            ),
-            trigger_window_seconds=required_effect_value(
-                "Umbral Glaive", "nightstalker_trigger_window"
-            ),
-            blackout_duration=required_effect_value(
-                "Umbral Glaive", "blackout_duration"
-            ),
+            unseen_window_seconds=required_effect_value("Umbral Glaive", "nightstalker_unseen_seconds"),
+            trigger_window_seconds=required_effect_value("Umbral Glaive", "nightstalker_trigger_window"),
+            blackout_duration=required_effect_value("Umbral Glaive", "blackout_duration"),
             blackout_boundary=(
                 "Blackout disables and reveals enemy wards and traps within "
                 "the sourced aura; the champion fighter model has no ward "
@@ -1807,12 +751,8 @@ def item_state_receipts(
             "quest_complete" if gold >= cap else "quest_progress",
             shared_riches_gold=min(gold, cap),
             quest_threshold=cap,
-            ward_uses=min(
-                max(0, wards), int(required_effect_value(quest_item, "ward_charges"))
-            ),
-            shared_riches_interval=required_effect_value(
-                quest_item, "shared_riches_interval"
-            ),
+            ward_uses=min(max(0, wards), int(required_effect_value(quest_item, "ward_charges"))),
+            shared_riches_interval=required_effect_value(quest_item, "shared_riches_interval"),
         )
 
     if "Phage" in names:
@@ -1828,9 +768,7 @@ def item_state_receipts(
         )
 
     if "Rod of Ages" in names:
-        stacks = int(
-            (item_options or {}).get("Rod of Ages", {}).get("timeless_stacks", 0)
-        )
+        stacks = int((item_options or {}).get("Rod of Ages", {}).get("timeless_stacks", 0))
         max_stacks = int(required_effect_value("Rod of Ages", "timeless_max_stacks"))
         add(
             "Rod of Ages",
@@ -1838,12 +776,9 @@ def item_state_receipts(
             timeless_stacks=max(0, min(max_stacks, stacks)),
             max_stacks=max_stacks,
             level_gain=stacks >= max_stacks,
-            health_bonus=stacks
-            * required_effect_value("Rod of Ages", "timeless_bonus_health_per_stack"),
-            mana_bonus=stacks
-            * required_effect_value("Rod of Ages", "timeless_bonus_mana_per_stack"),
-            ap_bonus=stacks
-            * required_effect_value("Rod of Ages", "timeless_bonus_ap_per_stack"),
+            health_bonus=stacks * required_effect_value("Rod of Ages", "timeless_bonus_health_per_stack"),
+            mana_bonus=stacks * required_effect_value("Rod of Ages", "timeless_bonus_mana_per_stack"),
+            ap_bonus=stacks * required_effect_value("Rod of Ages", "timeless_bonus_ap_per_stack"),
         )
 
     if "Hubris" in names:
@@ -1865,28 +800,20 @@ def item_state_receipts(
         add(
             "Axiom Arc",
             "takedown_ready",
-            ultimate_refund_fraction=axiom_arc_ultimate_refund_fraction(
-                lethality=lethality
-            ),
-            trigger_window=required_effect_value(
-                "Axiom Arc", "ultimate_refund_trigger_window"
-            ),
+            ultimate_refund_fraction=axiom_arc_ultimate_refund_fraction(lethality=lethality),
+            trigger_window=required_effect_value("Axiom Arc", "ultimate_refund_trigger_window"),
         )
 
     if "Endless Hunger" in names:
         options = item_options or {}
-        seconds = int(
-            options.get("Endless Hunger", {}).get("feast_active_seconds", 0) or 0
-        )
+        seconds = int(options.get("Endless Hunger", {}).get("feast_active_seconds", 0) or 0)
         add(
             "Endless Hunger",
             "feast_active" if seconds > 0 else "famine_only",
             feast_active_seconds=max(0, seconds),
             feast_active_until=max(0, seconds),
             omnivamp=endless_hunger_input_omnivamp(list(items), options),
-            ability_haste=endless_hunger_ability_haste(
-                list(items), bonus_attack_damage=total_attack_damage, is_melee=is_melee
-            ),
+            ability_haste=endless_hunger_ability_haste(list(items), bonus_attack_damage=total_attack_damage, is_melee=is_melee),
         )
 
     if "Immortal Path" in names:
@@ -1899,12 +826,8 @@ def item_state_receipts(
             max_stacks=int(required_effect_value("Immortal Path", "slay_max_stacks")),
             omnivamp=slay_takedown_omnivamp(list(items), options, "Immortal Path"),
             assumed_health_state="above_half",
-            damage_amp=required_effect_value(
-                "Immortal Path", "health_state_damage_amp_above_half"
-            ),
-            below_half_healing_multiplier=required_effect_value(
-                "Immortal Path", "health_state_healing_multiplier_below_half"
-            ),
+            damage_amp=required_effect_value("Immortal Path", "health_state_damage_amp_above_half"),
+            below_half_healing_multiplier=required_effect_value("Immortal Path", "health_state_healing_multiplier_below_half"),
         )
 
     if "Gluttonous Greaves" in names:
@@ -1914,32 +837,20 @@ def item_state_receipts(
             "Gluttonous Greaves",
             "slay_stacks",
             slay_stacks=max(0, stacks),
-            max_stacks=int(
-                required_effect_value("Gluttonous Greaves", "slay_max_stacks")
-            ),
+            max_stacks=int(required_effect_value("Gluttonous Greaves", "slay_max_stacks")),
             omnivamp=slay_takedown_omnivamp(list(items), options, "Gluttonous Greaves"),
             source_url=str(required_effect_value("Gluttonous Greaves", "source_url")),
-            source_revision_id=int(
-                required_effect_value("Gluttonous Greaves", "source_revision_id")
-            ),
+            source_revision_id=int(required_effect_value("Gluttonous Greaves", "source_revision_id")),
         )
 
     if "Catalyst of Aeons" in names:
         add(
             "Catalyst of Aeons",
             "cast_heal_only",
-            damage_taken_to_mana_ratio=required_effect_value(
-                "Catalyst of Aeons", "damage_taken_to_mana_ratio"
-            ),
-            mana_spent_heal_ratio=required_effect_value(
-                "Catalyst of Aeons", "mana_spent_heal_ratio"
-            ),
-            mana_spent_heal_cap_per_cast=required_effect_value(
-                "Catalyst of Aeons", "mana_spent_heal_cap_per_cast"
-            ),
-            mana_spent_heal_cap_per_second=required_effect_value(
-                "Catalyst of Aeons", "mana_spent_heal_cap_per_second"
-            ),
+            damage_taken_to_mana_ratio=required_effect_value("Catalyst of Aeons", "damage_taken_to_mana_ratio"),
+            mana_spent_heal_ratio=required_effect_value("Catalyst of Aeons", "mana_spent_heal_ratio"),
+            mana_spent_heal_cap_per_cast=required_effect_value("Catalyst of Aeons", "mana_spent_heal_cap_per_cast"),
+            mana_spent_heal_cap_per_second=required_effect_value("Catalyst of Aeons", "mana_spent_heal_cap_per_second"),
             resource_restore_status="modeled_ordered_incoming_resource_ledger",
         )
 
@@ -1949,12 +860,8 @@ def item_state_receipts(
         add(
             "Fimbulwinter",
             "everlasting_event_driven",
-            shield_base=required_effect_value(
-                "Fimbulwinter", "everlasting_base_shield"
-            ),
-            current_mana_ratio=required_effect_value(
-                "Fimbulwinter", "everlasting_current_mana_ratio"
-            ),
+            shield_base=required_effect_value("Fimbulwinter", "everlasting_base_shield"),
+            current_mana_ratio=required_effect_value("Fimbulwinter", "everlasting_current_mana_ratio"),
             mana_gate_status=mana_gate["status"],
             mana_threshold_ratio=mana_gate["threshold_ratio"],
             mana_comparison=mana_gate["comparison"],
@@ -1973,12 +880,7 @@ def item_state_receipts(
             trigger_status="authored_immobilize_or_melee_slow_only",
         )
 
-    for item_name in (
-        "Experimental Hexplate",
-        "Fiendhunter Bolts",
-        "Zeke's Convergence",
-        "Malignance",
-    ):
+    for item_name in ("Experimental Hexplate", "Fiendhunter Bolts", "Zeke's Convergence", "Malignance"):
         if item_name not in names:
             continue
         add(
@@ -1995,9 +897,7 @@ def item_state_receipts(
             "Swiftmarch",
             "conversion",
             total_move_speed=max(0.0, float(total_move_speed)),
-            adaptive_force=swiftmarch_adaptive_force(
-                list(items), total_move_speed=total_move_speed
-            ),
+            adaptive_force=swiftmarch_adaptive_force(list(items), total_move_speed=total_move_speed),
         )
 
     if "Yun Tal Wildarrows" in names:
@@ -2007,10 +907,7 @@ def item_state_receipts(
             "Yun Tal Wildarrows",
             "permanent_crit_and_flurry",
             crit_stacks=max(0, stacks),
-            crit_chance=100.0
-            * yun_tal_permanent_crit_chance(
-                stacks=stacks, is_melee=is_melee, item_name="Yun Tal Wildarrows"
-            ),
+            crit_chance=100.0 * yun_tal_permanent_crit_chance(stacks=stacks, is_melee=is_melee, item_name="Yun Tal Wildarrows"),
             flurry_duration=required_effect_value("Yun Tal Wildarrows", "duration"),
             flurry_cooldown=required_effect_value("Yun Tal Wildarrows", "cooldown"),
         )
@@ -2026,9 +923,6 @@ def item_state_receipts(
     return receipts
 
 
-#: The charge ledger every Manaflow holder declares, whole or not at all.
-#: Membership in this key group is what makes an item a Manaflow holder, so
-#: nothing downstream asks the build for a name.
 MANAFLOW_LEDGER_KEYS = (
     "manaflow_charge_interval",
     "manaflow_max_charges",
@@ -2038,1531 +932,16 @@ MANAFLOW_LEDGER_KEYS = (
 )
 
 
-# ---------------------------------------------------------------------------
-# Reference item effect entries
-# ---------------------------------------------------------------------------
 @dataclass(frozen=True, slots=True)
 class CodeOwned:
-    """A reference value the registry takes from code, because no parse states it."""
-
     value: Any
 
 
-# The reviewed shape of every registered entry.  A value is code-owned when it
-# is a ``CodeOwned`` or its key is a schema field (``_STRUCTURAL_EFFECT_KEYS``);
-# every other value is parser-owned, so the live registry never reads it from
-# here and the parity test holds the cached parse to it.
 _REFERENCE_ITEM_EFFECTS: dict[str, dict[str, Any]] = {
-    # ── Ordered sustain packets ─────────────────────────────────────────
-    # These values are intentionally registry-owned.  The cached item JSON
-    # still supplies ordinary stats, but the current Wiki entries describe
-    # the stateful heal/regen branches below and those branches are not
-    # reliably represented in the Riot description cache.
-    #
-    # ── Typed lifesteal stats ──────────────────────────────────────────
-    # Life steal is a flat stat the Wiki publishes in Module:ItemData/data
-    # (the cached item JSON) and on each item page.  The typed registry
-    # pins the percent beside the item page revision so a parser refresh
-    # cannot silently change sustain; ``grouped_sustain_stat_percent()`` is
-    # fail-closed and raises when a cached lifesteal item has no entry.
-    "Vampiric Scepter": {
-        "type": "sustain",
-        "lifesteal_percent": CodeOwned(7.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Vampiric_Scepter"
-        ),
-        "source_revision_id": CodeOwned(4030549),
-    },
-    "Mercurial Scimitar": {
-        "type": "sustain",
-        "lifesteal_percent": CodeOwned(10.0),
-        # Quicksilver: "... and grants 50% bonus movement speed for 2
-        # seconds" (cached active branch, rev 3984461; catalog atom
-        # control.movement_speed 5e5f100f08a793f9 carries the same pair).
-        # The cleanse leaf reads both through
-        # ``mercurial_quicksilver_movement`` so neither the declaration nor
-        # its atom receipt spells a number.
-        "quicksilver_move_speed_percent": CodeOwned(50.0),
-        "quicksilver_move_speed_seconds": CodeOwned(2.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Mercurial_Scimitar"
-        ),
-        "source_revision_id": CodeOwned(3984461),
-    },
-    # Bloodthirster, Blade of the Ruined King and Ravenous Hydra already
-    # have typed effect entries (defensive_start / on_hit / active); their
-    # lifesteal keys live on those entries so the registry keeps one record
-    # per item.
-    "Gunmetal Greaves": {
-        "type": "sustain",
-        "lifesteal_percent": CodeOwned(5.0),
-        # Noxian Gait (Riot-only branch): the cached Wiki cache has NO
-        # passive branch (passives=[], noEffects=true; audit rev 4013706
-        # records effect_count 0 — the Wiki page removed the effect in
-        # V26.01), and the riotDescription ("Attacks against Champions
-        # grant Move Speed On-Hit decaying over 2 seconds.") carries NO
-        # magnitude.  The client binary (Items/3172, gitignored) encodes
-        # MeleeMS 0.15 / RangedMSMultiplier 0.667 / Duration 2.0, but no
-        # wiki atom can exist and the fight model has no decaying-
-        # movement kernel — so the magnitude stays UNSOURCED and
-        # untyped.  Only the sourced 2.0s decay and the champions-only
-        # target ride the named-boundary receipt
-        # (item_state_receipts noxian_gait_boundary); the branch is
-        # NEVER a movement packet and never changes fight numbers.
-        "noxian_gait_decay_seconds": CodeOwned(2.0),
-        "noxian_gait_champions_only": CodeOwned(True),
-        "noxian_gait_magnitude_unsourced": CodeOwned(True),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Gunmetal_Greaves"
-        ),
-        "source_revision_id": CodeOwned(4013706),
-    },
-    "Guardian's Hammer": {
-        "type": "sustain",
-        "lifesteal_percent": CodeOwned(5.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Guardian%27s_Hammer"
-        ),
-        "source_revision_id": CodeOwned(3878343),
-    },
-    "Doran's Blade": {
-        "type": "sustain",
-        "direct_heal_post_mitigation_ratio": CodeOwned(0.025),
-        "direct_heal_aoe_effectiveness": CodeOwned(0.333),
-        # The current entry replaced the old Warmonger omnivamp stat with
-        # Life Draining.  Keep the override beside the sourced replacement so
-        # a stale cache value cannot leak into the public stat bundle.
-        "stat_override_omnivamp_percent": CodeOwned(0.0),
-    },
-    "Doran's Ring": {
-        "type": "sustain",
-        "drain_restoration_per_second": CodeOwned(1.0),
-        "drain_combat_restoration_per_second": CodeOwned(2.0),
-        "drain_combat_duration": CodeOwned(5.0),
-        "drain_health_conversion": CodeOwned(0.45),
-        "drain_tick_interval": CodeOwned(1.0),
-    },
-    "Doran's Shield": {
-        "type": "sustain",
-        "enduring_focus_total_melee": CodeOwned(40.0),
-        "enduring_focus_total_reduced": CodeOwned(30.0),
-        "enduring_focus_missing_health_cap": CodeOwned(0.75),
-        "enduring_focus_duration": CodeOwned(8.0),
-        "health_regen_tick_interval": CodeOwned(0.5),
-    },
-    "Doran's Helm": {
-        "type": "stat_conversion",
-        # Helping Hand: "Basic attacks deal 5 bonus physical damage on-hit
-        # against minions" (cached Wiki branch + riotDescription; client
-        # binary Items/1120 BonusDamageToMinions=5.0; atom receipts
-        # damage.basic_attack f991d9ce51cb971b / damage.on_hit
-        # 0d448c6a3c15051e / damage.physical 9780d84ddfec7afe).  The 1v1
-        # champion model has no minion targets, so the value rides the
-        # named-boundary receipt only (item_state_receipts
-        # helping_hand_minion_only) — never an on-champion packet.
-        "helping_hand_minion_damage": CodeOwned(5.0),
-    },
-    "Ionian Boots of Lucidity": {
-        "type": "stat_conversion",
-        # Ionian Insight: "Gain 10 summoner spell haste" (cached Wiki
-        # branch + riotDescription; client binary Items/3158
-        # SummonerHaste=10.0; atom receipt stat.haste 1e775793fa61a40e).
-        # The 1v1 champion model has no summoner-spell action state, so
-        # the value rides the named-boundary receipt only
-        # (item_state_receipts ionian_insight_summoner_spell_haste) —
-        # NEVER an ability-haste packet (the item's own 10 ability haste
-        # is the separate stats.abilityHaste.flat stat, applied by
-        # stats.py; the passive must not reduce champion cooldowns).
-        "summoner_spell_haste": CodeOwned(10.0),
-    },
-    "Catalyst of Aeons": {
-        "type": "sustain",
-        # Eternity converts champion damage taken into mana and heals for a
-        # quarter of mana spent, capped at 20 per accepted cast/second.  The
-        # wiki revision receipt (page 2964, rev 3960416) is code-owned so a
-        # parser refresh cannot overwrite it (docs/wiki-full-entry-audit.json).
-        "damage_taken_to_mana_ratio": CodeOwned(0.10),
-        "mana_spent_heal_ratio": CodeOwned(0.25),
-        "mana_spent_heal_cap_per_cast": CodeOwned(20.0),
-        "mana_spent_heal_cap_per_second": CodeOwned(20.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Catalyst_of_Aeons"
-        ),
-        "source_revision_id": CodeOwned(3960416),
-    },
-    "Immortal Path": {
-        "type": "damage_amp",
-        "health_state_damage_amp_above_half": CodeOwned(0.04),
-        "health_state_healing_multiplier_below_half": CodeOwned(0.12),
-        # Slay, inherited whole from the Gluttonous Greaves this builds from:
-        # the same three keys under the same spelling, sourced on that entry,
-        # so one mechanic reaches one stacked-stat declaration.
-        "slay_omnivamp_per_takedown": CodeOwned(0.6),
-        "slay_max_stacks": CodeOwned(10),
-        "slay_max_omnivamp": CodeOwned(6.0),
-    },
-    "Gluttonous Greaves": {
-        "type": "sustain",
-        # Slay (identical contract to Immortal Path): 0.6% omnivamp per
-        # champion takedown, 10-stack cap, 6% maximum.  Wiki rev 4030444
-        # (page 1661999) + binary Items/3008 OmnivampOnTakedown 0.006 /
-        # MaxStacks 10; the resolved bonus rides the typed accessor and the
-        # item_state_receipts row — takedown-driven stats are not
-        # pre-fight-projectable (the scenario slay_stacks option is the
-        # authored admission, the Immortal Path precedent).
-        "slay_omnivamp_per_takedown": CodeOwned(0.6),
-        "slay_max_stacks": CodeOwned(10),
-        "slay_max_omnivamp": CodeOwned(6.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Gluttonous_Greaves"
-        ),
-        "source_revision_id": CodeOwned(4030444),
-    },
-    # ── On-Hit (per auto attack) ──────────────────────────────────────────
-    "Cull": {
-        "type": "on_hit_heal",
-        # Reap's Riot description explicitly says each on-hit restores 3
-        # health.  The cached passive branch only contains the quest/gold
-        # progression, so this sourced value is intentionally code-owned;
-        # the progression remains fail-closed in item_coverage.py.
-        "health_per_on_hit": CodeOwned(3.0),
-        "reap_gold_per_minion": CodeOwned(1.0),
-        "reap_max_gold": CodeOwned(100.0),
-        "reap_completion_gold": CodeOwned(350.0),
-    },
-    "Phage": {
-        "type": "stat_conversion",
-        "rage_bonus_move_speed_melee": CodeOwned(20.0),
-        "rage_bonus_move_speed_ranged": CodeOwned(10.0),
-        "rage_duration": CodeOwned(2.0),
-    },
-    "Runic Compass": {
-        "type": "stat_conversion",
-        "shared_riches_interval": CodeOwned(20.0),
-        "shared_riches_gold_minion": CodeOwned(20.0),
-        "shared_riches_gold_melee": CodeOwned(24.0),
-        "shared_riches_gold_ranged": CodeOwned(22.0),
-        "support_quest_threshold": CodeOwned(800.0),
-        "ward_charges": CodeOwned(3.0),
-    },
-    "Tear of the Goddess": {
-        "type": "stat_conversion",
-        "manaflow_charge_interval": CodeOwned(8.0),
-        # Manaflow banks a sourced charge every 8 seconds, up to 4 charges
-        # (cached Wiki branch: "Grants a charge every 8 seconds, up to 4
-        # charges").  Each authored ability cast that affects a champion
-        # consumes one charge for the champion amount; the minion-target
-        # floor stays the 3-mana trigger amount.
-        "manaflow_max_charges": CodeOwned(4.0),
-        "manaflow_bonus_mana_per_trigger": CodeOwned(3.0),
-        "manaflow_bonus_mana_per_champion": CodeOwned(6.0),
-        "manaflow_bonus_mana_max": CodeOwned(360.0),
-        # Tear's cached clause spends a charge on an ability cast instance
-        # only ("Dealing ability damage, or applying a buff or debuff ...
-        # with a non-innate ability cast instance"), so the fight model
-        # prices the whole clause.
-        "manaflow_on_hit_charge": False,
-        "helping_hand_minion_damage": CodeOwned(5.0),
-    },
-    "Lost Chapter": {
-        "type": "stat_conversion",
-        # Enlighten: "Upon leveling up, restores 20% of maximum mana over 3
-        # seconds" (cached Wiki branch; client binary Items/3802 carries
-        # ManaRestorePercent=0.2 and RestorationDuration=3.0 — the per-tick
-        # schedule is a typed rule declaration in resource_ledger.py).  The
-        # modifier parser has no Enlighten branch, so these values are
-        # intentionally code-owned and consumed only through the typed
-        # accessors; a parser refresh can never overwrite them.
-        "enlighten_restore_percent": CodeOwned(20.0),
-        "enlighten_duration_seconds": CodeOwned(3.0),
-        "enlighten_ticks": CodeOwned(3),
-    },
-    "World Atlas": {
-        "type": "stat_conversion",
-        "shared_riches_interval": CodeOwned(20.0),
-        "shared_riches_gold_minion": CodeOwned(15.0),
-        "shared_riches_gold_melee": CodeOwned(22.0),
-        "shared_riches_gold_ranged": CodeOwned(20.0),
-        "support_quest_threshold": CodeOwned(400.0),
-        "ward_charges": CodeOwned(3.0),
-    },
-    "Umbral Glaive": {
-        "type": "on_hit_once",
-        "formula": "flat_plus_lethality",
-        "base": CodeOwned(50.0),
-        "lethality_ratio": CodeOwned(1.5),
-        "nightstalker_unseen_seconds": CodeOwned(1.0),
-        "nightstalker_trigger_window": CodeOwned(4.0),
-        # Blackout's sourced aura duration (cached Wiki branch: "When
-        # spotted by enemy stealthed wards or traps, gain Blackout for 8
-        # seconds").  The aura denies/reveals wards only, so it rides the
-        # vision-dimension receipt; Nightstalker's true damage stays on the
-        # typed first-auto packet.
-        "blackout_duration": CodeOwned(8.0),
-        "damage_type": "true",
-        "breakdown_key": "on_hit_once_Umbral Glaive",
-        "display_name": "Umbral Glaive (Nightstalker)",
-    },
-    "Nashor's Tooth": {
-        "type": "on_hit",
-        "formula": "flat_ap",
-        "damage_type": "magic",
-        "base": 15.0,
-        "ap_ratio": 0.15,
-    },
-    "Blade of the Ruined King": {
-        "type": "on_hit",
-        "formula": "current_hp",
-        "damage_type": "physical",
-        "current_hp_ratio_melee": 0.09,
-        "current_hp_ratio_ranged": 0.06,
-        "min_damage": CodeOwned(5.0),  # Flat minimum when target HP is modeled at 0
-        # Typed sustain stat: 10% life steal (wiki Module:ItemData/data +
-        # item page revision).
-        "lifesteal_percent": CodeOwned(10.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Blade_of_the_Ruined_King"
-        ),
-        "source_revision_id": CodeOwned(4044693),
-    },
-    "Wit's End": {
-        "type": "on_hit",
-        "formula": "flat",
-        "damage_type": "magic",
-        "base": 45.0,
-    },
-    "Recurve Bow": {
-        "type": "on_hit",
-        "formula": "flat",
-        "damage_type": "physical",
-        "base": 15.0,
-    },
-    "Terminus": {
-        "type": "on_hit",
-        "formula": "flat_bonus_ad_ap",
-        "damage_type": "magic",
-        "base": 30.0,
-        "bonus_ad_ratio": 0.10,
-        "ap_ratio": 0.10,
-        # Juxtaposition: alternating Light/Dark hits, each stacks up to 3 times.
-        # Dark hits (2nd, 4th, 6th auto): 10% armor/magic pen per stack
-        "dark_pen_per_stack": 0.10,
-        "dark_max_stacks": 3,
-        # Light hits (1st, 3rd, 5th auto): bonus armor + MR per stack (level-scaled)
-        "light_resist_min": 6.0,  # per stack at level 1
-        "light_resist_max": 8.0,  # per stack at max level
-    },
-    "Titanic Hydra": {
-        "type": "on_hit",
-        "formula": "max_hp",
-        "secondary_behavior": "auto_cooldown",
-        "damage_type": "physical",
-        "max_hp_ratio_melee": 0.01,
-        "max_hp_ratio_ranged": 0.005,
-        # Cleave cone packet to each nearby secondary target.
-        "secondary_max_hp_ratio_melee": 0.03,
-        "secondary_max_hp_ratio_ranged": 0.015,
-        # Titanic Crescent active: empowered Cleave on next auto (10s CD)
-        "active_max_hp_ratio_melee": 0.04,
-        "active_max_hp_ratio_ranged": 0.02,
-        "active_secondary_max_hp_ratio_melee": 0.09,
-        "active_secondary_max_hp_ratio_ranged": 0.045,
-        "active_cooldown": CodeOwned(10.0),
-    },
-    "Guinsoo's Rageblade": {
-        "type": "on_hit",
-        "counter_trigger": "on_attack",
-        "formula": "flat",
-        "damage_type": "magic",
-        "base": 30.0,
-        # Phantom Hit: 3 autos to max Seething Strike stacks. The 4th auto
-        # both maxes Seething AND starts Phantom stacking. So:
-        #   Auto 4: Seething 4 (max) + Phantom stack 1
-        #   Auto 5: Phantom stack 2
-        #   Auto 6: PHANTOM HIT (consumes stacks)
-        # After that, every 3rd auto triggers another (9, 12, 15, 18...).
-        # Phantom hit applies ALL on-hit effects an additional time.
-        "phantom_hit": True,
-        "stacking_autos": 5,  # Autos before first phantom hit (6th triggers)
-        "phantom_interval": 3,  # Every 3rd auto after first phantom hit
-        "seething_attack_speed_per_stack": 0.08,
-        "seething_max_stacks": 4,
-        "seething_duration": 3.0,
-        "phantom_duration": 6.0,
-        "phantom_stacks_required": 2,
-    },
-    "Muramana": {
-        "type": "on_hit",
-        "formula": "max_mana",
-        "secondary_behavior": "per_ability_hit",
-        "damage_type": "physical",
-        "max_mana_ratio_on_hit": 0.012,
-        "max_mana_ratio_ability_melee": 0.04,
-        "max_mana_ratio_ability_ranged": 0.03,
-        "same_target_cast_lockout_seconds": 6.5,
-        # Awe passive: 2% max mana as bonus AD (stat conversion)
-        "max_mana_to_ad_ratio": 0.02,
-        # Wiki revision receipt (page 747852, rev 4005926 — see
-        # docs/wiki-full-entry-audit.json); code-owned so a parser refresh
-        # cannot overwrite it (P3 package 3E).
-        "source_url": CodeOwned("https://wiki.leagueoflegends.com/en-us/Muramana"),
-        "source_revision_id": CodeOwned(4005926),
-    },
-    "Endless Hunger": {
-        "type": "stat_conversion",
-        "famine_base_ability_haste": 5.0,
-        "famine_bonus_ad_to_ability_haste_melee": 0.13,
-        "famine_bonus_ad_to_ability_haste_ranged": 0.10,
-        "feast_omnivamp_percent": 15.0,
-        "feast_duration": 8.0,
-        "feast_trigger_window": 3.0,
-    },
-    # ── Spellblade (after ability, next auto, mutually exclusive) ─────────
-    "Sheen": {
-        "type": "spellblade",
-        "formula": "base_ad",
-        "damage_type": "physical",
-        "base_ad_ratio": 1.0,
-        "cooldown": 1.5,
-        "weave_delay": 1.5,  # CD starts after empowered attack
-    },
-    "Trinity Force": {
-        "type": "spellblade",
-        "formula": "base_ad",
-        "damage_type": "physical",
-        "base_ad_ratio": 2.0,
-        "cooldown": 1.5,
-        "weave_delay": 1.5,  # CD starts after empowered attack
-    },
-    "Lich Bane": {
-        "type": "spellblade",
-        "formula": "base_ad_ap",
-        "damage_type": "magic",
-        "base_ad_ratio": 0.75,
-        "ap_ratio": 0.45,
-        # Spellblade's empowered attack also gains 50% bonus attack speed.
-        "bonus_attack_speed_percent": 50.0,
-        "cooldown": 1.5,
-        "weave_delay": 1.5,  # CD starts after empowered attack
-    },
-    "Essence Reaver": {
-        "type": "spellblade",
-        "formula": "base_ad_crit",
-        "damage_type": "physical",
-        "base_ad_ratio": 1.25,
-        # Bonus damage scales 0-50 based on crit chance
-        "crit_bonus_max": 50.0,
-        # Manaflow restores half of Spellblade's damage formula: 62.5% base
-        # AD plus 0.25 mana per 1% critical strike chance.
-        "mana_restore_base_ad_ratio": 0.625,
-        "mana_restore_crit_ratio": 25.0,
-        "cooldown": 1.5,
-        "weave_delay": 1.5,  # CD starts after empowered attack
-    },
-    "Iceborn Gauntlet": {
-        "type": "spellblade",
-        "formula": "base_ad",
-        "damage_type": "physical",
-        "base_ad_ratio": 1.50,
-        "cooldown": 1.5,
-        "weave_delay": 1.5,  # CD starts after empowered attack
-    },
-    "Bloodsong": {
-        "type": "spellblade",
-        "formula": "base_ad",
-        "damage_type": "physical",
-        "base_ad_ratio": 1.0,
-        "cooldown": 1.5,
-        "weave_delay": 1.5,  # CD starts after empowered attack
-        "expose_weakness_melee": 0.08,
-        "expose_weakness_ranged": 0.05,
-    },
-    "Dusk and Dawn": {
-        "type": "spellblade",
-        "formula": "base_ad_ap",
-        "damage_type": "magic",
-        "base_ad_ratio": 0.75,
-        "ap_ratio": 0.10,
-        "cooldown": 1.5,
-        "weave_delay": 1.5,  # CD starts after empowered attack
-        "double_on_hit": True,  # Applies all on-hit effects again
-        "self_heal_ap_ratio": 0.10,
-        "self_heal_bonus_health_ratio": 0.03,
-    },
-    # ── Burn / DoT ────────────────────────────────────────────────────────
-    "Fated Ashes": {
-        "type": "burn",
-        "formula": "flat",
-        "damage_type": "magic",
-        # Inflame: 2.5 per 0.5s for 3s = 15 total, no AP scaling
-        "base_total": 15.0,
-        "duration": 3.0,
-        "tick_interval": CodeOwned(0.5),
-    },
-    "Liandry's Torment": {
-        "type": "burn",
-        "formula": "max_hp",
-        "damage_type": "magic",
-        # 1% max HP every 0.5s for 3s = 6% max HP total
-        "max_hp_ratio_total": 0.06,
-        "duration": 3.0,
-        "tick_interval": CodeOwned(0.5),
-        # Suffering: 2% increased damage per second, up to 6%
-        "damage_amp_per_second": 0.02,
-        "damage_amp_max": 0.06,
-    },
-    "Blackfire Torch": {
-        "type": "burn",
-        "formula": "flat_ap",
-        "damage_type": "magic",
-        # 10 + 1% AP per 0.5s for 3s = 60 + 6% AP total
-        "base_total": 60.0,
-        "ap_ratio_total": 0.06,
-        "duration": 3.0,
-        "tick_interval": CodeOwned(0.5),
-        # 4% bonus AP per burning champion
-        "ap_amp_per_target": 0.04,
-    },
-    "Sunfire Aegis": {
-        "type": "immolate",
-        "formula": "bonus_hp_dps",
-        "damage_type": "magic",
-        "event_interval": CodeOwned(1.0),
-        # 20 + 1.5% bonus HP per second
-        "base_per_second": 20.0,
-        "bonus_hp_ratio_per_second": 0.015,
-    },
-    "Hollow Radiance": {
-        "type": "immolate",
-        "formula": "bonus_hp_dps",
-        "damage_type": "magic",
-        "event_interval": CodeOwned(1.0),
-        # 15 + 1% bonus HP per second
-        "base_per_second": 15.0,
-        "bonus_hp_ratio_per_second": 0.01,
-    },
-    "Bami's Cinder": {
-        "type": "immolate",
-        "formula": "flat_dps",
-        "damage_type": "magic",
-        "event_interval": CodeOwned(1.0),
-        # Flat 15 per second (bonus-health scaling removed in V14.19)
-        "base_per_second": 15.0,
-    },
-    # ── Proc Damage (cooldown-gated) ──────────────────────────────────────
-    "Luden's Echo": {
-        "type": "proc",
-        "formula": "charged_ap",
-        "trigger": "ability_damage",
-        "damage_type": "magic",
-        # 6 charges, single target: primary + 5 × 20% = ×2.0 multiplier
-        "base_per_charge": 75.0,
-        "ap_ratio_per_charge": 0.05,
-        "charges": 6,
-        "single_target_multiplier": 2.0,
-        "cooldown": 12.0,
-    },
-    "Statikk Shiv": {
-        "type": "on_hit_once",
-        "formula": "flat",
-        "uses_empowered_auto_count": True,
-        "breakdown_key": "on_hit_once_Statikk Shiv",
-        "display_name": "Statikk Shiv (Electrospark)",
-        "damage_type": "magic",
-        # Electrospark: ONE empowered attack deals 60 bonus magic damage,
-        # chain-lightning to up to 4-8 targets by level (single-target: 1 proc)
-        "base": 60.0,
-        "empowered_auto_count": 1,
-        "chain_targets_min": 4,
-        "chain_targets_max": 8,
-        "energized_max_stacks": 100,
-        "energized_attack_stacks": 15,
-        "energized_distance_units_per_stack": CodeOwned(24.0),
-    },
-    "Stormsurge": {
-        "type": "proc",
-        "formula": "flat_ap",
-        "trigger": "damage_threshold",
-        "repeat_on_cooldown": False,
-        "damage_type": "magic",
-        # 125 + 10% AP, 30s CD (triggers at 25% HP damage in 2.5s)
-        "base": 125.0,
-        "ap_ratio": 0.10,
-        "cooldown": 30.0,
-        # Squall arms after this share of the target's max health is
-        # dealt within the rolling window below (Stormraider's trigger).
-        "damage_threshold_ratio": CodeOwned(0.25),
-        "damage_threshold_window": CodeOwned(2.5),
-        "is_ability_damage": True,  # Amplified by Actualizer
-    },
-    "Hextech Alternator": {
-        "type": "proc",
-        "formula": "flat",
-        "trigger": "champion_damage",
-        "damage_type": "magic",
-        # Revved: 65 bonus magic damage on damaging a champion, 40s CD
-        "base": 65.0,
-        "cooldown": 40.0,
-    },
-    "Scout's Slingshot": {
-        "type": "proc",
-        "formula": "flat",
-        "trigger": "champion_damage",
-        "damage_type": "magic",
-        # Bullseye: 40 bonus magic damage on damaging a champion.
-        # 40s CD, refunded 1s per completed attack windup.
-        "base": 40.0,
-        "cooldown": 40.0,
-        "attack_refund": True,
-        "on_attack_cooldown_refund": 1.0,
-        # Wiki notes: Bullseye's damage triggers spell effects.
-        "is_ability_damage": True,
-    },
-    "Zaz'Zak's Realmspike": {
-        "type": "proc",
-        "formula": "flat_ap_max_hp",
-        "trigger": "ability_damage",
-        "damage_type": "magic",
-        # 10 + 15% AP + 3% target max HP, 10s CD
-        "base": 10.0,
-        "ap_ratio": 0.15,
-        "target_max_hp_ratio": 0.03,
-        "cooldown": 10.0,
-        "is_ability_damage": True,  # Amplified by Actualizer
-    },
-    # ── Ultimate Proc ─────────────────────────────────────────────────────
-    "Malignance": {
-        "type": "ult_proc",
-        "ultimate_haste": 20.0,
-        "formula": "flat_ap",
-        "damage_type": "magic",
-        # Hatefog: (60 + 5% AP) per second for 3s = 180 + 15% AP per
-        # application.  Each R dash refreshes the zone timer, extending
-        # effective duration to (R_dash_spread + 3) seconds.
-        "base": CodeOwned(180.0),
-        "ap_ratio": CodeOwned(0.15),
-        "duration": CodeOwned(3.0),
-        # Also reduces target MR by 10 for 3s
-        "mr_reduction": 10.0,
-    },
-    # ── Active Items (used once per fight) ────────────────────────────────
-    "Hextech Rocketbelt": {
-        "type": "active",
-        "formula": "flat_ap",
-        "damage_type": "magic",
-        # 100 + 10% AP magic damage
-        "base": 100.0,
-        "ap_ratio": 0.10,
-        "cooldown": CodeOwned(40.0),
-    },
-    "Profane Hydra": {
-        "type": "active",
-        "cleave_on_hit": True,
-        "formula": "total_ad",
-        "damage_type": "physical",
-        "secondary_ad_ratio_melee": 0.40,
-        "secondary_ad_ratio_ranged": 0.20,
-        # Active: 80% total AD
-        "total_ad_ratio": 0.80,
-        "cooldown": CodeOwned(10.0),
-    },
-    "Hextech Gunblade": {
-        "type": "active",
-        "formula": "level_ap",
-        "damage_type": "magic",
-        # Lightning Bolt: 175-262 (scales linearly levels 1-20) + 30% AP
-        "base_min": CodeOwned(175.0),
-        "base_max": CodeOwned(262.0),
-        "ap_ratio": 0.30,
-        "cooldown": CodeOwned(60.0),
-    },
-    "Ravenous Hydra": {
-        "type": "active",
-        "cleave_on_hit": True,
-        "formula": "total_ad",
-        "damage_type": "physical",
-        "secondary_ad_ratio_melee": 0.40,
-        "secondary_ad_ratio_ranged": 0.20,
-        # Ravenous Crescent: 80% total AD
-        "total_ad_ratio": 0.80,
-        # Cleave and Ravenous Crescent both explicitly apply life steal at
-        # full effectiveness.  This value is parser-owned from the cached
-        # branch text, not a call-site fallback.
-        "lifesteal_effectiveness": 1.0,
-        # Typed sustain stat: 12% life steal (wiki Module:ItemData/data +
-        # item page revision).
-        "lifesteal_percent": CodeOwned(12.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Ravenous_Hydra"
-        ),
-        "source_revision_id": CodeOwned(4047314),
-        "cooldown": CodeOwned(10.0),
-    },
-    "Runaan's Hurricane": {
-        "type": "secondary_target",
-        "counter_trigger": "on_attack",
-        # Which delivery the bolts ride, in the closed vocabulary
-        # ``item_behavior.SecondaryDelivery`` holds: it decides what the two
-        # rows this item authors are called.
-        "secondary_delivery": "winds_fury",
-        "secondary_ad_ratio": 0.65,
-        "max_secondary_targets": 2,
-        "applies_on_hit": True,
-    },
-    "Tiamat": {
-        "type": "active",
-        "cleave_on_hit": True,
-        "formula": "total_ad",
-        "damage_type": "physical",
-        "secondary_ad_ratio_melee": 0.40,
-        "secondary_ad_ratio_ranged": 0.20,
-        # Crescent: 75% total AD
-        "total_ad_ratio": 0.75,
-        "cooldown": CodeOwned(10.0),
-        # Cleave (the on-hit passive) strikes OTHER enemies in a radius
-        # around the attack target — it never damages the selected target,
-        # so its splash belongs to the shared multi-target roster model.
-        "unmodeled_splash_note": (
-            "Tiamat's Cleave splashes other enemies only and adds no damage "
-            "against the selected target; its splash belongs to the "
-            "multi-target roster model."
-        ),
-    },
-    "Stridebreaker": {
-        "type": "active",
-        "cleave_on_hit": True,
-        "formula": "total_ad",
-        "damage_type": "physical",
-        "secondary_ad_ratio_melee": 0.40,
-        "secondary_ad_ratio_ranged": 0.20,
-        # Breaking Shockwave: 80% total AD + slow
-        "total_ad_ratio": 0.80,
-        "cooldown": CodeOwned(15.0),
-        # Breaking Shockwave's sourced utility siblings. These values are
-        # consumed through required_effect_value by the participant ledger.
-        "slow_percent": CodeOwned(35.0),
-        "slow_duration": CodeOwned(3.0),
-        "bonus_move_speed_percent": CodeOwned(35.0),
-        "bonus_move_speed_duration": CodeOwned(3.0),
-        "area_radius": CodeOwned(450.0),
-        "front_offset": CodeOwned(100.0),
-    },
-    # Note: Goredrinker, Everfrost, Galeforce, Prowler's Claw are
-    # DISTRIBUTED items (Arena only) — not available on Summoner's Rift.
-    # ── Damage Amplification ──────────────────────────────────────────────
-    # Liandry's amp is handled in its burn entry above.
-    "Riftmaker": {
-        "type": "damage_amp",
-        # 2% per second in combat, up to 8% (4 stacks)
-        "amp_per_second": 0.02,
-        "amp_max": 0.08,
-        "max_stack_omnivamp": 10.0,
-        # Void Corruption's fully stacked omnivamp is 10% for melee
-        # champions and 6% for ranged champions.  The cached tooltip parser
-        # keeps the first branch of the Wiki's rd pair; retain the ranged
-        # branch as a static, revision-backed value so it cannot disappear
-        # during a parser refresh.
-        "max_stack_omnivamp_ranged": CodeOwned(6.0),
-        # Void Infusion: 2% of bonus health as ability power.
-        "bonus_health_to_ap_ratio": 0.02,
-    },
-    "Haunting Guise": {
-        "type": "damage_amp",
-        # Madness: 2% per second in combat, up to 6% (3 stacks)
-        "amp_per_second": 0.02,
-        "amp_max": 0.06,
-    },
-    "Lord Dominik's Regards": {
-        "type": "damage_amp",
-        # 0-15% bonus damage based on target's bonus health
-        # Scales linearly: 0% at 0 bonus HP, 15% at 1500+ bonus HP
-        "max_amp": 0.15,
-        "bonus_hp_cap": 1500.0,
-        "armor_penetration_bonus_only": False,
-    },
-    # ── Percent armour penetration: which armour it reaches ───────────────
-    # The percentage itself is a cached stat (``stats.armorPenetration``);
-    # what the cache does not say is *which* armour it applies to.  Every
-    # Summoner's Rift percentage armor-penetration item (Last Whisper, Lord
-    # Dominik's Regards, Mortal Reminder, Serylda's Grudge) penetrates TOTAL
-    # armor (bonus-armor penetration lives only on champion kits such as
-    # K'Sante R).  It is a structural flag rather than a parsed value because
-    # no branch of the cached page carries it.
-    #
-    # Every cached item carrying the stat is here: an undeclared channel is a
-    # stop in ``interpreters.stat_derivation``, so the two items no ordinary
-    # Summoner's Rift build can hold, Perplexity (Arena-only) and Ohmwrecker
-    # (a Turret Item), also declare their channel explicitly.
-    "Last Whisper": {
-        "type": "armor_penetration_channel",
-        "armor_penetration_bonus_only": False,
-    },
-    "Mortal Reminder": {
-        "type": "armor_penetration_channel",
-        "armor_penetration_bonus_only": False,
-    },
-    "Serylda's Grudge": {
-        "type": "armor_penetration_channel",
-        "armor_penetration_bonus_only": False,
-    },
-    "Perplexity": {
-        "type": "armor_penetration_channel",
-        "armor_penetration_bonus_only": False,
-    },
-    "Ohmwrecker (Turret Item)": {
-        "type": "armor_penetration_channel",
-        "armor_penetration_bonus_only": False,
-    },
-    "Spear of Shojin": {
-        "type": "damage_amp",
-        # 3% increased ability damage per stack, max 4 stacks = 12%
-        "amp_per_stack": 0.03,
-        "max_stacks": 4,
-        # Dragonforce: 25 basic ability haste (Q, W, E only)
-        "basic_ability_haste": 25.0,
-    },
-    "Hexoptics C44": {
-        "type": "basic_damage_amp",
-        # Magnification: 0-10% increased basic damage based on distance
-        # 1% per 50 units, max 10% at 500 units. Ranged champs are assumed
-        # at max distance (full amp); melee champs at ~100 units, which
-        # scales the amp down linearly (2% with current values).
-        "max_amp": 0.10,
-        "max_distance": 500.0,
-        "melee_assumed_distance": CodeOwned(100.0),
-    },
-    "Horizon Focus": {
-        "type": "hypershot_amp",
-        # Hypershot: 10% increased damage after hitting with an ability
-        # at 600+ range. We always assume max range (amp active).
-        # First ability triggers the mark — its own damage is NOT amped.
-        "amp": 0.10,
-    },
-    "Abyssal Mask": {
-        "type": "magic_damage_amp",
-        # Enemies within 700 units take 12% increased magic damage
-        "magic_amp": ABYSSAL_UNMAKE_MAGIC_AMP,
-    },
-    "Actualizer": {
-        "type": "ability_damage_amp",
-        # Mana Made Real active: 15% + 0.5% per 100 bonus mana
-        # increased ability damage
-        "base_amp": 0.15,
-        "amp_per_100_bonus_mana": 0.005,
-        "mana_made_real_duration": 8.0,
-        "mana_cost_multiplier": 2.0,
-        "basic_cooldown_progress_multiplier": 1.30,
-        "mana_made_real_cooldown": CodeOwned(60.0),
-    },
-    # ── Ultimate-Triggered Attack Speed Buffs ──────────────────────────────
-    "Experimental Hexplate": {
-        "type": "ult_attack_speed_buff",
-        "ultimate_haste": 30.0,
-        # Overdrive: melee 50% / ranged 35% bonus AS (+ MS) for 8s on R cast,
-        # 30s CD.
-        "bonus_attack_speed_melee": 50.0,
-        "bonus_attack_speed_ranged": 35.0,
-        "duration": 8.0,
-        "cooldown": 30.0,
-    },
-    "Fiendhunter Bolts": {
-        "type": "ult_empowered_autos",
-        "ultimate_haste": 30.0,
-        # After R, next 3 autos within 8s gain 50% bonus AS and
-        # guaranteed crit at 80% crit damage. If would have naturally
-        # crit, deals normal crit + 15% of AD as true damage.
-        "bonus_attack_speed_percent": 50.0,
-        "empowered_auto_count": 3,
-        "reduced_crit_ratio": 0.80,
-        "natural_crit_true_damage_ratio": 0.15,
-        "duration": 8.0,
-    },
-    # ── Max HP Proc (cooldown-gated, %max HP physical) ────────────────────
-    "Eclipse": {
-        "type": "max_hp_proc",
-        "formula": "max_hp",
-        "breakdown_key": "proc_Eclipse",
-        "display_name": "Eclipse (Ever Rising Moon)",
-        "damage_type": "physical",
-        # Ever Rising Moon: 2 stacks within 2s deals bonus physical damage
-        # Melee 8% / Ranged 5% of target's maximum health
-        "target_max_hp_ratio_melee": 0.08,
-        "target_max_hp_ratio_ranged": 0.05,
-        # The passive arms on two separate champion hits within this window;
-        # the completed pair starts the per-target cooldown.
-        "stack_required": CodeOwned(2),
-        "stack_window": CodeOwned(2.0),
-        "cooldown": 6.0,
-        # Ever Rising Moon's self-shield is attached to the exact completed
-        # pair event and consumed by the coupled participant timeline.
-        "shield_melee_base": 150.0,
-        "shield_ranged_base": 75.0,
-        "shield_melee_bonus_ad_ratio": 0.40,
-        "shield_ranged_bonus_ad_ratio": 0.20,
-        "shield_duration": 2.0,
-    },
-    # ── Lethality Proc (ability damage trigger) ──────────────────────────
-    "Bastionbreaker": {
-        "type": "shaped_charge",
-        # Shaped Charge: next ability damage deals bonus true damage
-        # Melee: 50 + 1.5 per lethality, Ranged: 25 + 0.75 per lethality
-        "base_melee": 50.0,
-        "base_ranged": 25.0,
-        "lethality_ratio_melee": 1.5,
-        "lethality_ratio_ranged": 0.75,
-        "cooldown": 20.0,
-        # Wiki revision receipt (page 1714197, rev 4046567 — see
-        # docs/wiki-full-entry-audit.json); code-owned so a parser refresh
-        # cannot overwrite it (P3 package 3D).
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Bastionbreaker"
-        ),
-        "source_revision_id": CodeOwned(4046567),
-    },
-    # ── Reactive strike-back (consumed by the coupled timeline) ───────────
-    "Bramble Vest": {
-        "type": "thorns",
-        "damage_type": "magic",
-        # Thorns: 10 magic damage to each basic-attack striker, who is
-        # also wounded for 3 seconds. Fires only from modeled incoming
-        # attack events — never assumed in a one-attacker fight.
-        "base": 10.0,
-        "bonus_armor_ratio": CodeOwned(0.0),
-        "grievous_duration": 3.0,
-    },
-    "Thornmail": {
-        "type": "thorns",
-        "damage_type": "magic",
-        "base": 20.0,
-        "bonus_armor_ratio": 0.10,
-        "grievous_duration": 3.0,
-    },
-    # ── Resistance Reduction ──────────────────────────────────────────────
-    "Black Cleaver": {
-        "type": "armor_reduction",
-        # 6% armor reduction per stack, up to 5 stacks = 30%
-        "reduction_per_stack": 0.06,
-        "max_stacks": 5,
-    },
-    "Bloodletter's Curse": {
-        "type": "mr_reduction_stacking",
-        # Vile Decay: 7.5% MR reduction per stack, up to 4 stacks = 30%
-        # Each magic damage ability applies one stack; the ability's own
-        # damage benefits from the stack it applies.
-        "mr_reduction_per_stack": 0.075,
-        "max_stacks": 4,
-    },
-    # ── Execute ───────────────────────────────────────────────────────────
-    "The Collector": {
-        "type": "execute",
-        # Execute below 5% max HP
-        "threshold": 0.05,
-    },
-    # ── Critical Strike ───────────────────────────────────────────────────
-    "Infinity Edge": {
-        "type": "crit_modifier",
-        # +30% crit damage (200% -> 230%)
-        "bonus_crit_damage": 0.30,
-    },
-    "Navori Flickerblade": {
-        "type": "crit_modifier",
-        "counter_trigger": "on_attack",
-        # Basic attacks reduce basic ability remaining CDs by 15%
-        "cd_refund_percent": 0.15,
-    },
-    # ── Magic/True Critical Strike ──────────────────────────────────────
-    "Shadowflame": {
-        "type": "magic_true_crit",
-        # Cinderbloom: magic and true damage critically strike for 120%
-        # against enemies below 40% maximum health
-        "crit_multiplier": 1.20,
-        "health_threshold": 0.40,
-    },
-    # ── Energized ──────────────────────────────────────────────────────────
-    "Rapid Firecannon": {
-        "type": "on_hit_once",
-        "counter_trigger": "on_attack",
-        "formula": "flat",
-        "breakdown_key": "on_hit_once_Rapid Firecannon",
-        "display_name": "Rapid Firecannon (Sharpshooter)",
-        "damage_type": "magic",
-        # Sharpshooter: 40 bonus magic damage on first energized auto
-        "base": 40.0,
-        "energized_max_stacks": 100,
-        "energized_attack_stacks": CodeOwned(6),
-        "energized_distance_units_per_stack": CodeOwned(24.0),
-    },
-    # ── Other single-proc items ───────────────────────────────────────────
-    "Dead Man's Plate": {
-        "type": "on_hit_once",
-        "formula": "flat_base_ad",
-        "breakdown_key": "on_hit_once_Dead Man's Plate",
-        "display_name": "Dead Man's Plate (first hit)",
-        "damage_type": "physical",
-        # At max momentum: 40 + 100% base AD
-        "base": 40.0,
-        "base_ad_ratio": 1.0,
-    },
-    "Heartsteel": {
-        "type": "on_hit_once",
-        "formula": "flat_max_hp",
-        "breakdown_key": "on_hit_once_Heartsteel",
-        "display_name": "Heartsteel (Colossal Consumption)",
-        "damage_type": "physical",
-        # Colossal Consumption: 70 + 6% max HP bonus physical damage
-        # 30s cooldown — assumed to proc once per fight
-        "base": 70.0,
-        "max_hp_ratio": 0.06,
-        "cooldown": 30.0,
-        "permanent_bonus_health_ratio": 0.10,
-        # Wiki Damage tags: this item proc is tagged BasicAttack.
-        "basic_damage": True,
-    },
-    "Hullbreaker": {
-        "type": "on_hit_stacking",
-        "formula": "base_ad_max_hp",
-        "breakdown_key": "on_hit_Hullbreaker",
-        "display_name": "Hullbreaker (Skipper)",
-        "damage_type": "physical",
-        # Skipper: every 5th on-hit application against any target.
-        # At max stacks, next auto vs champion deals:
-        #   Melee: 120% base AD + 5% champion max HP
-        #   Ranged: 84% base AD + 3.5% champion max HP
-        "base_ad_ratio_melee": 1.20,
-        "base_ad_ratio_ranged": 0.84,
-        "max_hp_ratio_melee": 0.05,
-        "max_hp_ratio_ranged": 0.035,
-        "hits_required": 5,
-    },
-    "Kraken Slayer": {
-        "type": "on_hit_stacking",
-        "formula": "level_missing_hp",
-        "breakdown_key": "on_hit_Kraken Slayer",
-        "display_name": "Kraken Slayer (Bring It Down)",
-        "damage_type": "physical",
-        # Every 3rd hit. Base damage is flat from levels 1-8, then scales
-        # per level from 9 onward:
-        #   Melee: 150 base, +5/level from 9  (level 18 = 200, level 20 = 210)
-        #   Ranged: 120 base, +4/level from 9 (level 18 = 160, level 20 = 168)
-        # Bonus: +5% damage per 6.667% target missing HP (max +75% at 0 HP)
-        "base_melee": 150.0,
-        "per_level_melee": 5.0,
-        "base_ranged": 120.0,
-        "per_level_ranged": 4.0,
-        "scaling_start_level": 9,
-        "missing_hp_bonus_max": 0.75,
-        "hits_required": 3,
-        # Wiki Damage tags: this item proc is tagged BasicAttack.
-        "basic_damage": True,
-    },
-    # ── Stat Conversion (passives that modify champion stats) ──────────────
-    "Rabadon's Deathcap": {
-        "type": "stat_conversion",
-        "ap_percent_increase": 0.30,
-    },
-    "Archangel's Staff": {
-        "type": "stat_conversion",
-        "bonus_mana_to_ap_ratio": 0.01,
-        "manaflow_charge_interval": 8.0,
-        "manaflow_max_charges": 5,
-        "manaflow_bonus_mana_per_trigger": 5.0,
-        "manaflow_bonus_mana_per_champion": 10.0,
-        "manaflow_bonus_mana_max": 360.0,
-        "manaflow_transform_bonus_mana": 360.0,
-        # "Affecting an enemy or ally with an ability consumes a charge" —
-        # the cached clause names no on-hit trigger, so the fight model
-        # prices it whole.
-        "manaflow_on_hit_charge": False,
-    },
-    "Manamune": {
-        "type": "stat_conversion",
-        "max_mana_to_ad_ratio": 0.02,
-        "manaflow_charge_interval": 8.0,
-        "manaflow_max_charges": 4,
-        "manaflow_bonus_mana_per_trigger": 3.0,
-        "manaflow_bonus_mana_per_champion": 6.0,
-        "manaflow_bonus_mana_max": 360.0,
-        "manaflow_transform_bonus_mana": 360.0,
-        # "Consumes a charge on-hit and whenever affecting an enemy or ally
-        # with an ability" — two streams, one charge pool, one grant pair.
-        "manaflow_on_hit_charge": True,
-    },
-    "Fimbulwinter": {
-        "type": "stat_conversion",
-        "bonus_mana_to_health_ratio": 0.15,
-        # Everlasting is event-driven.  The participant timeline only arms
-        # this branch when a champion module supplies explicit crowd-control
-        # metadata; it never infers a slow or immobilize from an ability name.
-        "everlasting_base_shield": CodeOwned(100.0),
-        "everlasting_current_mana_ratio": CodeOwned(0.045),
-        # The gate is sourced (Fimbulwinter rev 3984419): a melee holder's
-        # slow arms Everlasting
-        # above the 20%-maximum-mana gate, and the whole champion x
-        # Fimbulwinter coverage fan-out prices through it.
-        "everlasting_mana_gate_status": CodeOwned("source_authorized"),
-        "everlasting_mana_threshold_ratio": CodeOwned(0.20),
-        # Everlasting arms on crowd control and on nothing else, which is
-        # what gates the fight engine's authored-control requirement.
-        "everlasting_trigger_kind": CodeOwned("crowd_control"),
-        # The Wiki and client binary both place the multi-enemy branch at
-        # 1200 units around the shield holder.  The exact boundary operator
-        # and a runtime spatial-input contract remain unavailable.
-        "everlasting_nearby_enemy_range": CodeOwned(1200.0),
-        "everlasting_multi_target_minimum_enemy_count": CodeOwned(2),
-        "everlasting_range_center": CodeOwned("holder"),
-        "everlasting_range_target_kind": CodeOwned("enemy_champion"),
-        "everlasting_range_boundary_status": CodeOwned("source_unavailable"),
-        "everlasting_multi_target_multiplier": CodeOwned(1.80),
-        "everlasting_duration": CodeOwned(3.0),
-        "everlasting_cooldown": CodeOwned(8.0),
-    },
-    "Winter's Approach": {
-        "type": "stat_conversion",
-        "bonus_mana_to_health_ratio": 0.15,
-        "manaflow_charge_interval": 8.0,
-        "manaflow_max_charges": 4,
-        "manaflow_bonus_mana_per_trigger": 3.0,
-        "manaflow_bonus_mana_per_champion": 6.0,
-        "manaflow_bonus_mana_max": 360.0,
-        "manaflow_transform_bonus_mana": 360.0,
-        # "Consumes a charge on-hit and whenever affecting an enemy or ally
-        # with an ability" — two streams, one charge pool, one grant pair.
-        "manaflow_on_hit_charge": True,
-    },
-    "Whispering Circlet": {
-        "type": "stat_conversion",
-        "bonus_mana_to_heal_shield_power_ratio": 0.005,
-        "manaflow_charge_interval": 8.0,
-        "manaflow_max_charges": 5,
-        "manaflow_bonus_mana_per_trigger": 4.0,
-        "manaflow_bonus_mana_per_champion": 8.0,
-        "manaflow_bonus_mana_max": 360.0,
-        "manaflow_transform_bonus_mana": 360.0,
-        # "Consumes a charge on-hit and whenever affecting an enemy or ally
-        # with an ability" — two streams, one charge pool, one grant pair.
-        "manaflow_on_hit_charge": True,
-    },
-    "Rod of Ages": {
-        "type": "stat_conversion",
-        "timeless_bonus_health_per_stack": 10.0,
-        "timeless_bonus_mana_per_stack": 30.0,
-        "timeless_bonus_ap_per_stack": 3.0,
-        "timeless_max_stacks": 10,
-        "timeless_level_gain_at_max": True,
-    },
-    "Swiftmarch": {
-        "type": "stat_conversion",
-        "adaptive_force_per_total_move_speed": 0.05,
-    },
-    "Zeke's Convergence": {
-        "type": "ult_proc",
-        "ultimate_haste": 15.0,
-        "formula": "flat",
-        "damage_type": "magic",
-        "base": 150.0,
-        "tick_interval": 0.25,
-        "duration": 5.0,
-        "cooldown": 45.0,
-        "slow_percent": 30.0,
-    },
-    "Dawncore": {
-        "type": "stat_conversion",
-        "ap_per_mana_regen_unit": 10.0,
-        "mana_regen_threshold_percent": 100.0,
-    },
-    "Bandlepipes": {
-        "type": "stat_conversion",
-        "bonus_attack_speed_melee": 30.0,
-        "bonus_attack_speed_ranged": 20.0,
-    },
-    "Hubris": {
-        "type": "stat_conversion",
-        "eminence_base_ad": 12.0,
-        "eminence_ad_per_stack": 3.0,
-        "eminence_duration": 90.0,
-    },
-    "Axiom Arc": {
-        "type": "stat_conversion",
-        "ultimate_refund_base_ratio": 0.10,
-        "ultimate_refund_per_lethality_ratio": 0.0025,
-        "ultimate_refund_trigger_window": 3.0,
-    },
-    "Overlord's Bloodmail": {
-        "type": "stat_conversion",
-        "bonus_health_to_ad_ratio": 0.025,
-        "retribution_missing_health_min": 0.0,
-        "retribution_missing_health_max": 0.70,
-    },
-    "Staff of Flowing Water": {
-        "type": "stat_conversion",
-        "rapids_bonus_ap": 40.0,
-    },
-    "Warmog's Armor": {
-        "type": "stat_conversion",
-        "item_bonus_health_ratio": 0.12,
-        "heart_bonus_health_threshold": CodeOwned(2000.0),
-        "heart_max_health_ratio_per_tick": CodeOwned(0.015),
-        "heart_tick_interval": CodeOwned(0.5),
-        "heart_champion_damage_cooldown": CodeOwned(8.0),
-        "heart_nonchampion_damage_cooldown": CodeOwned(3.0),
-    },
-    # ── Starting defenses (consumed by defensive_effects.py) ─────────────
-    "Armored Advance": {
-        "type": "defensive_start",
-        "basic_damage_multiplier": CodeOwned(0.90),
-        "reactive_shield_damage_type": CodeOwned("physical"),
-        "reactive_shield_base": CodeOwned(100.0),
-        "reactive_shield_max": CodeOwned(200.0),
-        "reactive_shield_scale_start_level": CodeOwned(9),
-        "reactive_shield_scale_end_level": CodeOwned(18),
-        "reactive_shield_bonus_health_ratio": CodeOwned(0.08),
-        "reactive_shield_duration": CodeOwned(5.0),
-        "reactive_shield_cooldown": CodeOwned(15.0),
-    },
-    "Chainlaced Crushers": {
-        "type": "defensive_start",
-        "reactive_shield_damage_type": CodeOwned("magic"),
-        "reactive_shield_base": CodeOwned(100.0),
-        "reactive_shield_max": CodeOwned(200.0),
-        "reactive_shield_scale_start_level": CodeOwned(9),
-        "reactive_shield_scale_end_level": CodeOwned(18),
-        "reactive_shield_bonus_health_ratio": CodeOwned(0.08),
-        "reactive_shield_duration": CodeOwned(5.0),
-        "reactive_shield_cooldown": CodeOwned(15.0),
-    },
-    "Celestial Opposition": {
-        "type": "defensive_start",
-        "incoming_damage_multiplier": CodeOwned(0.65),
-        "incoming_damage_linger": CodeOwned(2.0),
-        "incoming_damage_cooldown": CodeOwned(20.0),
-    },
-    "Bloodthirster": {
-        "type": "defensive_start",
-        "ichorshield_min": CodeOwned(165.0),
-        "ichorshield_max": CodeOwned(315.0),
-        "ichorshield_scale_start_level": CodeOwned(9),
-        "ichorshield_scale_end_level": CodeOwned(18),
-        # Typed sustain stat: 15% life steal (wiki Module:ItemData/data +
-        # item page revision).
-        "lifesteal_percent": CodeOwned(15.0),
-        "source_url": CodeOwned("https://wiki.leagueoflegends.com/en-us/Bloodthirster"),
-        "source_revision_id": CodeOwned(4025103),
-    },
-    "Kaenic Rookern": {
-        "type": "defensive_start",
-        "magic_shield_max_health_ratio": 0.15,
-    },
-    "Spirit Visage": {
-        "type": "defensive_start",
-        "shield_received_multiplier": 1.25,
-    },
-    "Plated Steelcaps": {
-        "type": "target_mitigation",
-        "basic_damage_multiplier": 0.90,
-    },
-    "Warden's Mail": {
-        "type": "target_mitigation",
-        "basic_damage_flat_reduction": 15.0,
-        "basic_damage_flat_reduction_cap": 0.20,
-    },
-    "Guardian's Horn": {
-        "type": "target_mitigation",
-        # Undaunted blocks 15 damage from champion attacks and abilities.
-        # Damage-over-time abilities use the authored 25% effectiveness.
-        "champion_damage_flat_reduction": CodeOwned(15.0),
-        "champion_dot_damage_flat_reduction": CodeOwned(3.75),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Guardian%27s_Horn"
-        ),
-        "source_revision_id": CodeOwned(0),
-    },
-    "Frozen Heart": {
-        "type": "target_attack_speed_aura",
-        # Winter's Caress cripples nearby champions' total attack speed by 20%.
-        "attack_speed_reduction": CodeOwned(0.20),
-        # The roster has no coordinates; the coupled pair is explicitly
-        # treated as being inside this sourced enemy-only aura.
-        "range_units": CodeOwned(700.0),
-    },
-    "Randuin's Omen": {
-        "type": "target_mitigation",
-        "critical_strike_damage_multiplier": 0.70,
-    },
-    "Guardian Angel": {
-        "type": "defensive_start",
-        # Rebirth: upon taking lethal damage, enter resurrection for 4
-        # seconds (invulnerable, untargetable, unable to act), then heal
-        # for 50% of BASE health and restore 100% of MAXIMUM mana; 300
-        # second cooldown starting after the resurrection ends; one use
-        # per fight.  The timeline owns the trigger because the lethal
-        # packet is target-state dependent; the window is anchored to the
-        # lethal hit (P3 package 3P).  The 100% max-mana restore is typed
-        # but not yet applied by the survival kernel (no mana pool there
-        # — named boundary on the rebirth receipt); the 300s cooldown IS
-        # the kernel's re-arm gate (revive_ready_at = revive_time + 300s)
-        # and, because requested fights are bounded to <=30s, no modeled
-        # fight reaches it — one use per fight stays the observable rule.
-        # Values: wiki branch + riotDescription +
-        # binary Items/3026 mEffectAmount [0.5, 4.0, 300.0, 1.0]; source
-        # revision 4046863 (2026-07-28) is newer than the audit JSON row
-        # 4001358 (stale — recorded as a follow-up).
-        "revive_health_ratio": CodeOwned(0.50),
-        "revive_delay": CodeOwned(4.0),
-        "revive_cooldown": CodeOwned(300.0),
-        "revive_mana_ratio": CodeOwned(1.0),
-        "one_use": CodeOwned(True),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Guardian_Angel"
-        ),
-        "source_revision_id": CodeOwned(4046863),
-    },
-    "Force of Nature": {
-        "type": "target_state",
-        "steadfast_stack_duration": CodeOwned(7.0),
-        "steadfast_max_stacks": CodeOwned(8),
-        "steadfast_stack_interval": CodeOwned(1.0),
-        "steadfast_immobilize_stacks": CodeOwned(2),
-        "steadfast_bonus_magic_resistance": CodeOwned(70.0),
-        "steadfast_bonus_move_speed_percent": CodeOwned(6.0),
-    },
-    "Jak'Sho, The Protean": {
-        "type": "target_state",
-        "voidborn_stack_interval": CodeOwned(1.0),
-        "voidborn_max_stacks": CodeOwned(5),
-        "voidborn_bonus_resistance_multiplier": CodeOwned(0.30),
-    },
-    "Zhonya's Hourglass": {
-        "type": "defensive_start",
-        "stasis_duration": CodeOwned(2.5),
-        # Wiki revision receipt (page 43052, rev 3902922 — see
-        # docs/wiki-full-entry-audit.json); code-owned so a parser refresh
-        # cannot overwrite it (P3 package 3F).
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass"
-        ),
-        "source_revision_id": CodeOwned(3902922),
-    },
-    "Seeker's Armguard": {
-        "type": "defensive_start",
-        "stasis_duration": CodeOwned(2.5),
-        # Shares Zhonya's Time Stop evidence (page 43052, rev 3902922);
-        # Seeker's own audit revision is 3837259 (page 860703) — both
-        # carry the identical 2.5s value.
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass"
-        ),
-        "source_revision_id": CodeOwned(3902922),
-    },
-    "Death's Dance": {
-        "type": "defensive_start",
-        # Ignore Pain stores post-mitigation physical and magic damage.  The
-        # participant timeline expands it into one-third true-damage ticks;
-        # Defy clears the remainder and heals on a sourced takedown.
-        "damage_deferral_melee": 0.30,
-        "damage_deferral_ranged": 0.10,
-        "damage_deferral_duration": 3.0,
-        "damage_deferral_ticks": CodeOwned(3),
-        "defy_window": 3.0,
-        "defy_heal_bonus_ad_ratio": 0.75,
-        "defy_heal_duration": 2.0,
-        "defy_heal_ticks": CodeOwned(2),
-    },
-    # Annul is ready at the opening of a modeled exchange.  The timeline
-    # consumes it on the first authored hostile ability and rearms it on the
-    # typed cooldown below; neither the cooldown nor the timer-restart clause
-    # is ever inferred from an item's name — both are read from the cache.
-    # Each of the three carries its own citation because they are one
-    # mechanic with three revisions: a declaration whose family constant
-    # named a single page could not say which revision the other two were
-    # read from, and receipt_for's resolution order reads the entry first.
-    "Banshee's Veil": {
-        "type": "defensive_start",
-        "spell_shield_ready": CodeOwned(True),
-        "spell_shield_cooldown": CodeOwned(40.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Banshee%27s_Veil"
-        ),
-        "source_revision_id": CodeOwned(3957919),
-        "source_revision_timestamp": CodeOwned("2025-10-05T20:03:50Z"),
-    },
-    "Edge of Night": {
-        "type": "defensive_start",
-        "spell_shield_ready": CodeOwned(True),
-        "spell_shield_cooldown": CodeOwned(40.0),
-        "source_url": CodeOwned("https://wiki.leagueoflegends.com/en-us/Edge_of_Night"),
-        "source_revision_id": CodeOwned(4013389),
-        "source_revision_timestamp": CodeOwned("2026-04-29T06:32:04Z"),
-    },
-    "Verdant Barrier": {
-        "type": "defensive_start",
-        "spell_shield_ready": CodeOwned(True),
-        "spell_shield_cooldown": CodeOwned(60.0),
-        "source_url": CodeOwned(
-            "https://wiki.leagueoflegends.com/en-us/Verdant_Barrier"
-        ),
-        "source_revision_id": CodeOwned(3957920),
-        "source_revision_timestamp": CodeOwned("2025-10-05T20:04:20Z"),
-    },
-    "Immortal Shieldbow": {
-        "type": "target_threshold_shield",
-        "damage_type": "all",
-        "health_threshold": 0.30,
-        "shield_base": 400.0,
-        "shield_max": 700.0,
-        "shield_scale_start_level": 9,
-        "shield_scale_end_level": 18,
-        "duration": 3.0,
-    },
-    "Hexdrinker": {
-        "type": "target_threshold_shield",
-        "health_threshold": CodeOwned(0.30),
-        "shield_melee_min": CodeOwned(110.0),
-        "shield_melee_max": CodeOwned(280.0),
-        "shield_ranged_min": CodeOwned(82.5),
-        "shield_ranged_max": CodeOwned(210.0),
-        "duration": CodeOwned(2.5),
-        "damage_type": "magic",
-    },
-    "Maw of Malmortius": {
-        "type": "stat_conversion",
-        "health_threshold": CodeOwned(0.30),
-        "shield_melee_base": CodeOwned(200.0),
-        "shield_melee_bonus_ad_ratio": CodeOwned(1.50),
-        "shield_ranged_base": CodeOwned(150.0),
-        "shield_ranged_bonus_ad_ratio": CodeOwned(1.125),
-        "duration": CodeOwned(3.0),
-        "damage_type": "magic",
-        "lifeline_omnivamp_percent": CodeOwned(10.0),
-    },
-    "Seraph's Embrace": {
-        "type": "stat_conversion",
-        "bonus_mana_to_ap_ratio": 0.02,
-        "health_threshold": CodeOwned(0.30),
-        "shield_max_mana_ratio": CodeOwned(0.18),
-        "duration": CodeOwned(3.0),
-        "damage_type": "all",
-    },
-    "Sterak's Gage": {
-        "type": "stat_conversion",
-        "base_ad_to_bonus_ad_ratio": 0.5,
-        "health_threshold": CodeOwned(0.30),
-        "shield_bonus_health_ratio": CodeOwned(0.60),
-        "duration": CodeOwned(4.5),
-        "damage_type": "all",
-    },
-    "Protoplasm Harness": {
-        "type": "target_threshold_health",
-        "health_threshold": CodeOwned(0.30),
-        "bonus_health_min": CodeOwned(100.0),
-        "bonus_health_max": CodeOwned(300.0),
-        "heal_min": CodeOwned(100.0),
-        "heal_max": CodeOwned(400.0),
-        "heal_bonus_armor_ratio": CodeOwned(1.75),
-        "heal_bonus_mr_ratio": CodeOwned(1.75),
-        "duration": CodeOwned(5.0),
-        # ASSUMED, not sourced: the entry says the heal lands "over the same
-        # duration" and neither it nor Community Dragon's 2525 subdivides the
-        # five seconds.  0.25s is the cadence this calculator already authors
-        # every other heal-over-time on (Lissandra's Frozen Tomb, ten 0.25s
-        # ticks reconciling a 2.5s total).  Re-verify with this item's other
-        # code-owned keys on patch day.
-        "heal_tick_interval": CodeOwned(0.25),
-        "cooldown": CodeOwned(90.0),
-    },
-    # ── Shield reduction (attacker passives that cut the target's shields) ──
-    "Serpent's Fang": {
-        "type": "shield_reduction",
-        # Shield Reaver: dealing damage inflicts a 3-second venom cutting
-        # shields the target gains; magic-damage shields are unaffected.
-        "shield_reduction_melee": CodeOwned(0.50),
-        "shield_reduction_ranged": CodeOwned(0.35),
-        "venom_duration": CodeOwned(3.0),
-    },
-    "Stormrazor": {
-        "type": "on_hit_once",
-        "formula": "flat",
-        "breakdown_key": "on_hit_once_Stormrazor",
-        "display_name": "Stormrazor (Bolt)",
-        "damage_type": "magic",
-        "base": 100.0,
-        "energized_max_stacks": 100,
-        "energized_attack_stacks": CodeOwned(6),
-        "energized_distance_units_per_stack": CodeOwned(24.0),
-    },
-    # ── Sundered Sky (first-auto crit modifier) ─────────────────────────────
-    "Sundered Sky": {
-        "type": "first_auto_crit",
-        # Lightshield Strike: first auto crits at 80% of normal crit damage
-        # Overrides natural crit even if you would have crit normally
-        "reduced_crit_ratio": 0.80,
-        "cooldown": 10.0,
-        # Lightshield Strike also heals the attacker for base AD plus 6% of
-        # missing health (wiki {{rd|100%|50%}}: melee 100% bAD, ranged 50% bAD).
-        # The latter is evaluated against the live participant state when the
-        # ordered ledger is replayed.
-        "heal_base_ad_ratio": CodeOwned(1.0),
-        "heal_base_ad_ratio_ranged": CodeOwned(0.5),
-        "heal_missing_health_ratio": CodeOwned(0.06),
-        # Excess Lightshield Strike healing becomes bonus health for 8 seconds.
-        "temporary_health_duration": CodeOwned(8.0),
-    },
-    # ── Voltaic Cyclosword (energized first-auto) ───────────────────────────
-    "Voltaic Cyclosword": {
-        "type": "on_hit_once",
-        "counter_trigger": "on_attack",
-        "formula": "current_hp",
-        "breakdown_key": "on_hit_once_Voltaic Cyclosword",
-        "display_name": "Voltaic Cyclosword (Firmament)",
-        "damage_type": "physical",
-        # Firmament: % of target's CURRENT health (melee 9% / ranged 7%),
-        # capped at 200
-        "current_hp_ratio_melee": 0.09,
-        "current_hp_ratio_ranged": 0.07,
-        "damage_cap": 200.0,
-        "temporary_lethality_melee": 15.0,
-        "temporary_lethality_ranged": 12.0,
-        "temporary_lethality_duration": 4.0,
-        "energized_max_stacks": 100,
-        "energized_attack_stacks": CodeOwned(6),
-        "energized_distance_units_per_stack": CodeOwned(24.0),
-        # V26.09 Galvanize lets a damaging ability consume a ready
-        # Energized effect before the triggering attack/ability packet.
-        "energized_ability_trigger": True,
-    },
-    # ── Unending Despair (periodic AoE damage) ──────────────────────────────
-    "Unending Despair": {
-        "type": "periodic_aoe",
-        "formula": "bonus_hp",
-        "damage_type": "magic",
-        # Anguish: every 4 seconds, deal 3% bonus health as magic damage
-        "interval": 4.0,
-        # Anguish saps every enemy champion within this radius.
-        "range_units": 650.0,
-        "bonus_hp_ratio": 0.03,
-        # Anguish heals the holder for 250% of post-mitigation damage dealt.
-        "self_heal_post_mitigation_multiplier": 2.50,
-    },
-    # ── Yun Tal Wildarrows (conditional AS on attack) ───────────────────────
-    "Yun Tal Wildarrows": {
-        "type": "conditional_attack_speed",
-        "counter_trigger": "on_attack",
-        # Flurry: 30% bonus AS for 6 seconds after attacking a champion
-        "bonus_attack_speed_percent": 30.0,
-        "duration": 6.0,
-        "cooldown": 30.0,
-        "attack_refund_base": 1.0,
-        "attack_refund_crit": 2.0,
-        "crit_chance_per_stack_melee": 0.004,
-        "crit_chance_per_stack_ranged": 0.002,
-        "crit_stack_max_melee": 63,
-        "crit_stack_max_ranged": 125,
-        "crit_chance_cap": 0.25,
-    },
+    name: {k: (CodeOwned(v["value"]) if isinstance(v, dict) and v.get("__code_owned__") else v) for k, v in vals.items()}
+    for name, vals in _ITEM_STATIC_SCHEMA["reference_item_effects"].items()
 }
 
-
-# The schema fields an entry's shape is spelled in: code-owned in every entry
-# without a ``CodeOwned`` marker.
 _STRUCTURAL_EFFECT_KEYS = frozenset(
     {
         "type",
@@ -3591,8 +970,6 @@ _STRUCTURAL_EFFECT_KEYS = frozenset(
     }
 )
 
-#: Each item's code-owned values, read off its ``CodeOwned`` markers: the
-#: numbers patch day re-checks by hand against the new wiki text.
 _STATIC_VALUE_KEYS_BY_ITEM: dict[str, frozenset[str]] = {
     item_name: owned
     for item_name, values in _REFERENCE_ITEM_EFFECTS.items()
@@ -3609,115 +986,66 @@ _STATIC_ITEM_EFFECTS: dict[str, dict[str, Any]] = {
 }
 
 _PARSEABLE_ITEM_KEYS: dict[str, frozenset[str]] = {
-    item_name: frozenset(values) - frozenset(_STATIC_ITEM_EFFECTS[item_name])
-    for item_name, values in _REFERENCE_ITEM_EFFECTS.items()
+    item_name: frozenset(values) - frozenset(_STATIC_ITEM_EFFECTS[item_name]) for item_name, values in _REFERENCE_ITEM_EFFECTS.items()
 }
 
 
-# ---------------------------------------------------------------------------
-# Dynamic loading from JSON data
-# ---------------------------------------------------------------------------
-
-
-def _build_item_effects() -> dict[str, dict[str, Any]]:
-    """Build live effects from code-owned schema plus parsed values.
-
-    The tracked cache is the only source: a missing cache, a parser failure,
-    or a parse that registered nothing raises here, at import.  A parse that
-    dropped one key borrows it from nowhere — the entry lacks it and
-    ``required_effect_value`` raises on the read, naming item and key.
-
-    Returns:
-        Merged dict suitable for use as ``ITEM_EFFECTS``.
-    """
-    parsed = parse_all_item_effects(fetch_item_data())
+def _assemble_item_effects(parsed: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     if not parsed:
-        raise RuntimeError(
-            "Item passive parsing registered no effects — parser/cache bug; "
-            "check passive_parser and data/items.json"
-        )
+        raise RuntimeError("Item passive parsing registered no effects — parser/cache bug; " "check passive_parser and data/items.json")
 
     result = deepcopy(_STATIC_ITEM_EFFECTS)
     for item_name, parsed_values in parsed.items():
         if item_name in result:
             parseable_keys = _PARSEABLE_ITEM_KEYS[item_name]
-            result[item_name].update(
-                {
-                    key: value
-                    for key, value in parsed_values.items()
-                    if key in parseable_keys
-                }
-            )
+            result[item_name].update({key: value for key, value in parsed_values.items() if key in parseable_keys})
         else:
             result[item_name] = dict(parsed_values)
 
     return result
 
 
-def refresh_item_effects() -> None:
-    """Re-parse item effects from the latest cached JSON data.
+def _build_item_effects() -> dict[str, dict[str, Any]]:
+    return _assemble_item_effects(parse_all_item_effects(fetch_item_data()))
 
-    Mutates ``ITEM_EFFECTS`` in place rather than rebinding the global, so
-    an importer's binding sees the refresh.  A failed rebuild is inert.
-    """
+
+def refresh_item_effects() -> None:
     rebuilt = _build_item_effects()
     ITEM_EFFECTS.clear()
     ITEM_EFFECTS.update(rebuilt)
-    # Compiled-build memo derives from this registry; drop it with the data.
     _RESOLVED_DAMAGE_EFFECTS.clear()
+    from .interpreters.rule_selection import _RULES_OF_MEMO
+
+    _RULES_OF_MEMO.clear()
 
 
-# Build the live registry at import time.
-ITEM_EFFECTS: dict[str, dict[str, Any]] = _build_item_effects()
+_INITIAL_PARSED = _load_preparsed_item_effects()
+ITEM_EFFECTS: dict[str, dict[str, Any]] = _assemble_item_effects(_INITIAL_PARSED) if _INITIAL_PARSED is not None else _build_item_effects()
 
 
 def required_effect_value(item_name: str, key: str) -> Any:
-    """Read a required key from an item's effect entry, failing loudly.
-
-    A missing key means the parser omitted a required parser-owned value or
-    code omitted a structural value. Raise with item and key context instead
-    of silently borrowing a stale literal.
-    """
     effect = ITEM_EFFECTS.get(item_name, {})
     if key not in effect:
         raise KeyError(
-            f"ITEM_EFFECTS[{item_name!r}] is missing {key!r} — "
-            "parser/schema bug; check _STATIC_ITEM_EFFECTS and "
-            "passive_parser"
+            f"ITEM_EFFECTS[{item_name!r}] is missing {key!r} — " "parser/schema bug; check _STATIC_ITEM_EFFECTS and " "passive_parser"
         )
     return effect[key]
 
 
 def _declared_effect_value(item_name: str, key: str) -> float:
-    """Read a key an item's schema may or may not declare, failing closed."""
     if key in entry_schema_keys(item_name):
         return float(required_effect_value(item_name, key))
     return 0.0
 
 
-# The two ways Everlasting's mana gate can be authorized: read from the
-# reviewed source, or declared by a test.  Both carry the same contract, so
-# both take the same runtime branch and neither is spelled at a call site.
 AUTHORIZED_MANA_GATE_STATUSES = frozenset({"source_authorized", "script_authorized"})
 
 
 def fimbulwinter_mana_gate_authority() -> dict[str, Any]:
-    """Return the typed authority state for Everlasting's mana gate.
-
-    The registry entry states the gate's authority; this reads it and fails
-    closed on any status the runtime has no branch for.  ``source_authorized``
-    is the reviewed reading of Fimbulwinter rev 3984419 and carries the whole
-    comparison contract; ``script_authorized`` is the same shape supplied by a
-    test declaration; anything else withholds every semantic field until a
-    direct source supplies it.
-    """
     status = str(required_effect_value("Fimbulwinter", "everlasting_mana_gate_status"))
     if status not in AUTHORIZED_MANA_GATE_STATUSES:
         if status != "source_unavailable":
-            raise ValueError(
-                "Fimbulwinter Everlasting mana-gate authority status is not one "
-                f"this runtime has a branch for: {status!r}"
-            )
+            raise ValueError("Fimbulwinter Everlasting mana-gate authority status is not one " f"this runtime has a branch for: {status!r}")
         return {
             "status": status,
             "threshold_ratio": None,
@@ -3728,9 +1056,7 @@ def fimbulwinter_mana_gate_authority() -> dict[str, Any]:
         }
     return {
         "status": status,
-        "threshold_ratio": float(
-            required_effect_value("Fimbulwinter", "everlasting_mana_threshold_ratio")
-        ),
+        "threshold_ratio": float(required_effect_value("Fimbulwinter", "everlasting_mana_threshold_ratio")),
         "comparison": "current_mana > maximum_mana * ratio",
         "current_mana_term": "post_cast_current_mana",
         "maximum_mana_term": "holder_maximum_mana",
@@ -3739,61 +1065,30 @@ def fimbulwinter_mana_gate_authority() -> dict[str, Any]:
 
 
 def fimbulwinter_nearby_enemy_range_authority() -> dict[str, Any]:
-    """Return the sourced Everlasting multi-enemy range declaration.
-
-    The source set certifies a holder-centered 1200-unit range, enemy
-    champions as the counted class, a minimum count of two, and the 1.8
-    multiplier.  It does not certify the exact boundary operator.  The
-    combatant model also has no typed position or distance snapshot, so the
-    runtime must withhold the multiplier until that input exists.
-    """
-    range_units = float(
-        required_effect_value("Fimbulwinter", "everlasting_nearby_enemy_range")
-    )
-    minimum_count = int(
-        required_effect_value(
-            "Fimbulwinter", "everlasting_multi_target_minimum_enemy_count"
-        )
-    )
-    multiplier = float(
-        required_effect_value("Fimbulwinter", "everlasting_multi_target_multiplier")
-    )
+    range_units = float(required_effect_value("Fimbulwinter", "everlasting_nearby_enemy_range"))
+    minimum_count = int(required_effect_value("Fimbulwinter", "everlasting_multi_target_minimum_enemy_count"))
+    multiplier = float(required_effect_value("Fimbulwinter", "everlasting_multi_target_multiplier"))
     if not math.isfinite(range_units) or range_units <= 0.0:
         raise ValueError("Fimbulwinter Everlasting range must be positive and finite")
     if minimum_count < 2:
-        raise ValueError(
-            "Fimbulwinter Everlasting multi-enemy count must be at least 2"
-        )
+        raise ValueError("Fimbulwinter Everlasting multi-enemy count must be at least 2")
     if not math.isfinite(multiplier) or multiplier < 1.0:
         raise ValueError("Fimbulwinter Everlasting multiplier must be finite and >= 1")
-    boundary_status = str(
-        required_effect_value("Fimbulwinter", "everlasting_range_boundary_status")
-    )
+    boundary_status = str(required_effect_value("Fimbulwinter", "everlasting_range_boundary_status"))
     if boundary_status != "source_unavailable":
-        raise ValueError(
-            "Fimbulwinter Everlasting range boundary status must be "
-            f"'source_unavailable', got {boundary_status!r}"
-        )
+        raise ValueError("Fimbulwinter Everlasting range boundary status must be " f"'source_unavailable', got {boundary_status!r}")
     return {
         "range_units": range_units,
         "minimum_enemy_count": minimum_count,
         "multiplier": multiplier,
-        "range_center": str(
-            required_effect_value("Fimbulwinter", "everlasting_range_center")
-        ),
-        "target_kind": str(
-            required_effect_value("Fimbulwinter", "everlasting_range_target_kind")
-        ),
+        "range_center": str(required_effect_value("Fimbulwinter", "everlasting_range_center")),
+        "target_kind": str(required_effect_value("Fimbulwinter", "everlasting_range_target_kind")),
         "boundary_status": boundary_status,
         "spatial_input_status": "spatial_input_unavailable",
     }
 
 
 def numeric_effect_value(item_name: str, key: str) -> float:
-    """One sourced numeric value from an item's typed effect record.
-
-    Rule 5's front door over ``ITEM_EFFECTS``: a miss names item and key.
-    """
     value = required_effect_value(item_name, key)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(f"ITEM_EFFECTS[{item_name!r}][{key!r}] must be numeric")
@@ -3801,52 +1096,17 @@ def numeric_effect_value(item_name: str, key: str) -> float:
 
 
 def catalyst_eternity_declaration() -> dict[str, Any]:
-    """Catalyst of Aeons' Eternity rule declaration (typed and sourced).
-
-    Eternity restores 10% of PRE-MITIGATION champion damage taken as mana
-    and heals for 25% of mana spent per ACCEPTED cast, capped at 20 per
-    cast and 20 per second.  All four numbers are code-owned statics (the
-    modifier parser has no Eternity branch) backed by the wiki branch, the
-    client binary (EternityManaRestore=0.1, EternityHealthRestore=0.25,
-    EternityMaxHealPerCast=20 in data/bin/items.bin.json 16.15.8024387) and
-    the heal.flat atom 37693854f1ef7bb0; the per-second cap is wiki-only
-    (binary-implied by EternityCDPerCast=1.0).  The wiki revision receipt
-    rides the code-owned source keys so a parser refresh cannot overwrite
-    them.  The atom hashes are the verified catalog hashes for the item's
-    mana and health stats (data/atoms/items.json).
-    """
     return {
-        "damage_taken_to_mana_ratio": numeric_effect_value(
-            "Catalyst of Aeons", "damage_taken_to_mana_ratio"
-        ),
-        "mana_spent_heal_ratio": numeric_effect_value(
-            "Catalyst of Aeons", "mana_spent_heal_ratio"
-        ),
-        "mana_spent_heal_cap_per_cast": numeric_effect_value(
-            "Catalyst of Aeons", "mana_spent_heal_cap_per_cast"
-        ),
-        "mana_spent_heal_cap_per_second": numeric_effect_value(
-            "Catalyst of Aeons", "mana_spent_heal_cap_per_second"
-        ),
+        "damage_taken_to_mana_ratio": numeric_effect_value("Catalyst of Aeons", "damage_taken_to_mana_ratio"),
+        "mana_spent_heal_ratio": numeric_effect_value("Catalyst of Aeons", "mana_spent_heal_ratio"),
+        "mana_spent_heal_cap_per_cast": numeric_effect_value("Catalyst of Aeons", "mana_spent_heal_cap_per_cast"),
+        "mana_spent_heal_cap_per_second": numeric_effect_value("Catalyst of Aeons", "mana_spent_heal_cap_per_second"),
         "source_url": str(required_effect_value("Catalyst of Aeons", "source_url")),
-        "source_revision_id": int(
-            required_effect_value("Catalyst of Aeons", "source_revision_id")
-        ),
-        "atoms": (
-            ("stat.mana", "cc42451dcf4dfd78"),
-            ("stat.health", "a30899d6cbe13bf7"),
-        ),
+        "source_revision_id": int(required_effect_value("Catalyst of Aeons", "source_revision_id")),
+        "atoms": (("stat.mana", "cc42451dcf4dfd78"), ("stat.health", "a30899d6cbe13bf7")),
     }
 
 
-# ---------------------------------------------------------------------------
-# Manaflow (Tear of the Goddess and its four upgrades)
-# ---------------------------------------------------------------------------
-
-# Each holder's own mana atom from the unified item catalog
-# (data/atoms/items.json, written by scripts/atomize.py items); every record
-# carries the ``passive:Manaflow@kw:mana`` evidence marker, which is what makes
-# it the Manaflow ledger's atom rather than a bare stat receipt.
 _MANAFLOW_MANA_ATOMS: dict[str, tuple[str, str]] = {
     "Archangel's Staff": ("stat.mana", "42ffc5a89c212e27"),
     "Manamune": ("stat.mana", "87e8dc58481617bc"),
@@ -3857,51 +1117,19 @@ _MANAFLOW_MANA_ATOMS: dict[str, tuple[str, str]] = {
 
 
 def manaflow_items() -> tuple[str, ...]:
-    """Every registered item carrying the Manaflow charge ledger.
-
-    Membership is the key group, never a name list: an item that gains or
-    loses the ledger on a patch changes this answer by itself.
-    """
-    return tuple(
-        sorted(
-            name
-            for name, effect in ITEM_EFFECTS.items()
-            if MANAFLOW_LEDGER_KEYS[0] in effect
-        )
-    )
+    return tuple(sorted(name for name, effect in ITEM_EFFECTS.items() if MANAFLOW_LEDGER_KEYS[0] in effect))
 
 
 def manaflow_holder(items: Iterable[dict[str, Any]]) -> str | None:
-    """The one Manaflow item a build holds, or None.
-
-    Manaflow is one named unique passive, so a build benefits from a single
-    holder; ``loadout_rules`` refuses a second one and this raises rather
-    than picking a winner if one ever arrives another way.
-    """
     held = [name for name in manaflow_items() if has_item(items, name)]
     if len(held) > 1:
-        raise ValueError(
-            "a build may hold one Manaflow item, not "
-            f"{', '.join(repr(name) for name in held)}"
-        )
+        raise ValueError("a build may hold one Manaflow item, not " f"{', '.join(repr(name) for name in held)}")
     return held[0] if held else None
 
 
 def manaflow_declaration(item_name: str) -> dict[str, Any]:
-    """One holder's sourced Manaflow rule, fail-closed on every number.
-
-    The charge cadence, both grant amounts and the bonus ceiling are that
-    item's own registry values — the five holders do not share them (5/10 on
-    Archangel's, 4/8 on Whispering Circlet, 3/6 on the other three) — and the
-    wiki receipt is the holder's own option entry.  ``on_hit_charge`` is the
-    trigger set: three of the five spend a charge on a basic attack as well
-    as on an ability cast, from the same pool and for the same grant.
-    """
     if item_name not in _MANAFLOW_MANA_ATOMS:
-        raise KeyError(
-            f"{item_name!r} has no reviewed Manaflow mana atom; a holder is "
-            "declared with its own atom receipt or not at all"
-        )
+        raise KeyError(f"{item_name!r} has no reviewed Manaflow mana atom; a holder is " "declared with its own atom receipt or not at all")
     source_meta = ITEM_INPUT_OPTIONS[item_name]
     interval, charges, per_trigger, per_champion, ceiling = MANAFLOW_LEDGER_KEYS
     return {
@@ -3909,37 +1137,18 @@ def manaflow_declaration(item_name: str) -> dict[str, Any]:
         "charge_interval": float(required_effect_value(item_name, interval)),
         "max_charges": int(required_effect_value(item_name, charges)),
         "bonus_mana_per_trigger": float(required_effect_value(item_name, per_trigger)),
-        "bonus_mana_per_champion": float(
-            required_effect_value(item_name, per_champion)
-        ),
+        "bonus_mana_per_champion": float(required_effect_value(item_name, per_champion)),
         "bonus_mana_max": float(required_effect_value(item_name, ceiling)),
-        "on_hit_charge": bool(
-            required_effect_value(item_name, "manaflow_on_hit_charge")
-        ),
+        "on_hit_charge": bool(required_effect_value(item_name, "manaflow_on_hit_charge")),
         "source_url": str(source_meta["source_url"]),
         "source_revision_id": int(source_meta["source_revision_id"]),
         "atom": _MANAFLOW_MANA_ATOMS[item_name],
     }
 
 
-# ---------------------------------------------------------------------------
-# Mercurial Scimitar — Quicksilver movement
-# ---------------------------------------------------------------------------
-
-
 def mercurial_quicksilver_movement() -> dict[str, Any]:
-    """Quicksilver's sourced movement burst, fail-closed.
-
-    The percent and its window are registry-owned; the atom record is the
-    catalog's own (data/atoms/items.json), and its ``values`` are filled from
-    the same registry read so the receipt and the declaration cannot drift.
-    """
-    percent = float(
-        required_effect_value("Mercurial Scimitar", "quicksilver_move_speed_percent")
-    )
-    duration = float(
-        required_effect_value("Mercurial Scimitar", "quicksilver_move_speed_seconds")
-    )
+    percent = float(required_effect_value("Mercurial Scimitar", "quicksilver_move_speed_percent"))
+    duration = float(required_effect_value("Mercurial Scimitar", "quicksilver_move_speed_seconds"))
     return {
         "move_speed_percent": percent,
         "duration_seconds": duration,
@@ -3956,20 +1165,6 @@ def mercurial_quicksilver_movement() -> dict[str, Any]:
     }
 
 
-# ---------------------------------------------------------------------------
-# Annul spell shields (Banshee's Veil, Edge of Night, Verdant Barrier)
-# ---------------------------------------------------------------------------
-
-# The three Annul items' exact cooldown atom receipts from the unified item
-# catalog (data/atoms/items.json, written by scripts/atomize.py items).  Each
-# cached passive branch ("Grants a spell shield that blocks the next hostile
-# ability (NN second cooldown, timer restarts upon taking damage from
-# champions)") atomizes to a ``timing.cooldown`` record; the atomizer's
-# keyword detector also emits a MISLABELED ``shield.flat`` record holding the
-# same number in seconds that callers must never consume as a shield amount.
-# The runtime values stay in the registry above; the accessors validate them
-# against the catalog atoms so a stale static literal can never ride silently
-# (AGENTS.md rule 5 — no literal fallbacks at call sites).
 _ANNUL_SPELL_SHIELD_COOLDOWN_ATOMS: dict[str, dict[str, Any]] = {
     "Banshee's Veil": {
         "atom_id": "timing.cooldown",
@@ -4005,7 +1200,6 @@ _ANNUL_SPELL_SHIELD_COOLDOWN_ATOMS: dict[str, dict[str, Any]] = {
 
 
 def annul_spell_shield_cooldown_atom(item_name: str) -> dict[str, Any]:
-    """One Annul item's exact cooldown atom receipt, fail-closed."""
     atom = _ANNUL_SPELL_SHIELD_COOLDOWN_ATOMS.get(item_name)
     if atom is None:
         raise KeyError(f"no Annul spell-shield cooldown atom for {item_name!r}")
@@ -4013,22 +1207,13 @@ def annul_spell_shield_cooldown_atom(item_name: str) -> dict[str, Any]:
 
 
 def spell_shield_ready(item_name: str) -> bool:
-    """Whether one item's Annul spell shield is ready at fight start."""
     effect = ITEM_EFFECTS.get(item_name, {})
     if "spell_shield_ready" not in effect:
-        raise KeyError(
-            f"ITEM_EFFECTS[{item_name!r}] is missing 'spell_shield_ready' — "
-            "parser/schema bug"
-        )
+        raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing 'spell_shield_ready' — " "parser/schema bug")
     return bool(effect["spell_shield_ready"])
 
 
 def spell_shield_cooldown_seconds(item_name: str) -> float:
-    """One Annul item's sourced spell-shield cooldown (seconds).
-
-    The registry value is validated against the catalog atom so a stale
-    static literal fails closed instead of riding silently.
-    """
     value = numeric_effect_value(item_name, "spell_shield_cooldown")
     atom = annul_spell_shield_cooldown_atom(item_name)
     atom_values = atom.get("values", ())
@@ -4041,28 +1226,12 @@ def spell_shield_cooldown_seconds(item_name: str) -> float:
     return value
 
 
-# The clause every cached Annul branch spells out beside its cooldown:
-# "(NN second cooldown, timer restarts upon taking damage from champions)".
-# The rearm clock anchors on it, so it is READ from the cache rather than
-# assumed — a silent False would bring the shield back sooner than any
-# source allows, which is the direction that over-credits the defender.
 _ANNUL_TIMER_RESTART_CLAUSE = "timer restarts upon taking damage from champions"
 
-#: The Annul items whose cached text declares NO timer restart.  Empty:
-#: all three cached branches carry the clause today.  An item that drops it
-#: joins this set deliberately, so a parser break shows up as a divergence
-#: rather than as a shield that rearms early.
 _ANNUL_NO_TIMER_RESTART: frozenset[str] = frozenset()
 
 
 def annul_spell_shield_timer_restarts(item_name: str) -> bool:
-    """Whether one Annul item's cooldown timer restarts on champion damage.
-
-    Fails closed twice: a non-Annul name raises through
-    :func:`annul_spell_shield_cooldown_atom`, and the cached text is
-    validated against the declared set above, so a text that stopped
-    carrying the clause raises naming the item instead of answering False.
-    """
     annul_spell_shield_cooldown_atom(item_name)
     cached = _ANNUL_TIMER_RESTART_CLAUSE in _cached_effect_text(item_name).casefold()
     declared = item_name not in _ANNUL_NO_TIMER_RESTART
@@ -4077,10 +1246,6 @@ def annul_spell_shield_timer_restarts(item_name: str) -> bool:
     return cached
 
 
-# Doran's Helm "Helping Hand": "Basic attacks deal 5 bonus physical damage
-# on-hit against minions" — the exact catalog atom receipts (atomizer run
-# against data/items.json 1120 passives[0].branches[0]; hashes recomputed
-# from the canonical atom records).
 _DORANS_HELM_HELPING_HAND_ATOMS: dict[str, dict[str, Any]] = {
     "damage.basic_attack": {
         "behavior": "damage",
@@ -4112,112 +1277,47 @@ _DORANS_HELM_HELPING_HAND_ATOMS: dict[str, dict[str, Any]] = {
 }
 
 
-def _atom_pinned_value(
-    item: str, key: str, atoms: Mapping[str, Mapping[str, Any]]
-) -> float:
-    """A registry value certified against every catalog atom that sources it,
-    so a stale static literal fails closed instead of riding silently."""
+def _atom_pinned_value(item: str, key: str, atoms: Mapping[str, Mapping[str, Any]]) -> float:
     value = numeric_effect_value(item, key)
     for atom in atoms.values():
         atom_values = atom.get("values", ())
         if not atom_values or float(atom_values[0]) != value:
             raise ValueError(
-                f"ITEM_EFFECTS['{item}'] {key}={value!r} diverges from catalog "
-                f"atom {atom.get('hash')!r} ({atom_values!r})"
+                f"ITEM_EFFECTS['{item}'] {key}={value!r} diverges from catalog " f"atom {atom.get('hash')!r} ({atom_values!r})"
             )
     return value
 
 
-# Doran's Helm's 5 bonus physical damage vs minions.  A champion-class target
-# never receives it; a minion-class fight arms it as a real on-hit packet from
-# the item's own ``RestrictedChannelRule`` declaration
-# (``interpreters.on_hit_strike.class_restricted_per_hit_effects``).
 dorans_helm_helping_hand_minion_damage = partial(
-    _atom_pinned_value,
-    "Doran's Helm",
-    "helping_hand_minion_damage",
-    _DORANS_HELM_HELPING_HAND_ATOMS,
+    _atom_pinned_value, "Doran's Helm", "helping_hand_minion_damage", _DORANS_HELM_HELPING_HAND_ATOMS
 )
 
-
-# ── Target classes (P3-3M) ────────────────────────────────────────────────
-# The fight model's target carries an actor CLASS label.  "champion" is the
-# 1v1 model; "minion" arms the sourced minion-only item branches.  The label
-# gates class-restricted EFFECTS.  A minion-class fight may additionally name
-# WHICH lane minion it faces (``FightConfig.minion_type``), which sources the
-# target's durability from ``minion_stats``; without a named type the target's
-# stats stay caller-supplied and the class is a label over them.
-#
-# These two names are the one spelling of each class.  ``TARGET_CLASSES`` is
-# built from them rather than re-listing the words, so a comparison against a
-# class cannot drift from the tuple that admits it.
 DEFAULT_TARGET_CLASS = "champion"
 MINION_TARGET_CLASS = "minion"
 TARGET_CLASSES: tuple[str, ...] = (DEFAULT_TARGET_CLASS, MINION_TARGET_CLASS)
 
-# Every target-class word a cached effect branch may restrict itself with.
-# A build item whose sourced text carries one of these has a class-specific
-# rule; unless the item declares a packet for the fight's class, a
-# non-champion-class fight is DENIED rather than silently priced with the
-# champion-class reading.
-_TARGET_CLASS_CLAUSE_PATTERN = re.compile(
-    r"\b(?:non-)?(?:champion|minion|monster|structure|turret)s?\b",
-    re.IGNORECASE,
-)
+_TARGET_CLASS_CLAUSE_PATTERN = re.compile(r"\b(?:non-)?(?:champion|minion|monster|structure|turret)s?\b", re.IGNORECASE)
 
 
 def _cached_effect_clauses(item_name: str) -> tuple[tuple[object, str], ...]:
-    """One cached item's clauses: each passive or active, named and whole.
-
-    Resolved by NAME through the cache, so a bare ``{"name": ...}`` fixture
-    cannot dodge the scan; an unnamed clause keeps a ``None`` nothing claims.
-    """
     record = data_fetcher.get_item_by_name(item_name)
-    return tuple(
-        (entry.get("name"), item_source.effect_text(entry))
-        for _, entry in item_source.effect_entries(record)
-    )
+    return tuple((entry.get("name"), item_source.effect_text(entry)) for _, entry in item_source.effect_entries(record))
 
 
 def _cached_effect_text(item_name: str) -> str:
-    """Return one cached item's full passive/active effect text."""
     return " ".join(text for _, text in _cached_effect_clauses(item_name))
 
 
 def target_class_denials(
-    items: Sequence[Mapping[str, Any]],
-    target_class: str,
-    *,
-    adjudicated_mechanics: Callable[[str], frozenset[str]],
+    items: Sequence[Mapping[str, Any]], target_class: str, *, adjudicated_mechanics: Callable[[str], frozenset[str]]
 ) -> tuple[str, ...]:
-    """Named fail-closed denials for a non-champion-class fight.
-
-    A champion-class fight is the historical model and is never denied.
-    For any other class, each CLAUSE of an equipped item — one cached passive
-    or active, whole — is admitted only when it names no target class at all,
-    or when *adjudicated_mechanics* names it as one the item's own
-    declarations price at the fight's class.  Admission is per clause, so a
-    priced clause admits itself and nothing else on the same item: every other
-    class clause (Statikk Shiv's "increased to 90 against non-champions",
-    Blade of the Ruined King's minion/monster caps, every "against champions"
-    restriction) would be priced with the WRONG reading, so the fight is
-    refused with the item and clause named.
-
-    The reader is injected rather than imported: the declarations live above
-    this module (``interpreters.on_hit_strike``), and asking for them by
-    parameter is what keeps the one home for "which clauses the fight model
-    prices at the fight's own class" from growing a copy here.
-    """
     if target_class == DEFAULT_TARGET_CLASS:
         return ()
     denials: list[str] = []
     for item in items:
         item_name = str(item.get("name", "") or "")
         if not item_name:
-            denials.append(
-                "an unnamed item cannot be class-adjudicated; a "
-                f"{target_class}-class fight requires cached source text"
-            )
+            denials.append("an unnamed item cannot be class-adjudicated; a " f"{target_class}-class fight requires cached source text")
             continue
         try:
             clauses = _cached_effect_clauses(item_name)
@@ -4232,9 +1332,7 @@ def target_class_denials(
         for mechanic, text in clauses:
             if mechanic in adjudicated:
                 continue
-            named = sorted(
-                {match.lower() for match in _TARGET_CLASS_CLAUSE_PATTERN.findall(text)}
-            )
+            named = sorted({match.lower() for match in _TARGET_CLASS_CLAUSE_PATTERN.findall(text)})
             if named:
                 denials.append(
                     f"{item_name!r} names target class(es) {', '.join(named)} in "
@@ -4244,11 +1342,6 @@ def target_class_denials(
     return tuple(denials)
 
 
-# Ionian Boots of Lucidity "Ionian Insight": "Gain 10 summoner spell
-# haste" — the exact catalog atom receipt (atomizer run against
-# data/items.json 3158 passives[0].branches[0]; the atomizer maps the
-# summoner-spell-haste keyword to the shared stat.haste atom, so the
-# receipt pins the specific record via its hash).
 _IONIAN_BOOTS_INSIGHT_ATOMS: dict[str, dict[str, Any]] = {
     "stat.haste": {
         "behavior": "stat",
@@ -4258,27 +1351,13 @@ _IONIAN_BOOTS_INSIGHT_ATOMS: dict[str, dict[str, Any]] = {
         "units": ["flat"],
         "evidence": ["passive:Ionian Insight@kw:summoner spell haste"],
         "hash": "1e775793fa61a40e",
-    },
+    }
 }
 
-
-# Ionian Boots of Lucidity's 10 summoner spell haste, receipt-only: the
-# champion fighter model has no summoner-spell action state, so the haste is
-# never an ability-haste packet and never reduces champion cooldowns.
 ionian_insight_summoner_spell_haste = partial(
-    _atom_pinned_value,
-    "Ionian Boots of Lucidity",
-    "summoner_spell_haste",
-    _IONIAN_BOOTS_INSIGHT_ATOMS,
+    _atom_pinned_value, "Ionian Boots of Lucidity", "summoner_spell_haste", _IONIAN_BOOTS_INSIGHT_ATOMS
 )
 
-
-# Guardian Angel "Rebirth": the catalog atom receipts for the crammed
-# half-parsed multi-value atoms.  The parser crammed the four sourced
-# numbers into every keyword-matched atom (heal/health/mana/cooldown all
-# [4.0, 50.0, 100.0, 300.0] with units [s, percent, percent, s]) — no
-# atom backs a single value, so the declaration validates the TYPED
-# values against the shared crammed record (hash-pinned) instead.
 _GUARDIAN_ANGEL_REBIRTH_ATOM: dict[str, Any] = {
     "atom_id": "heal.flat",
     "behavior": "heal",
@@ -4292,24 +1371,11 @@ _GUARDIAN_ANGEL_REBIRTH_ATOM: dict[str, Any] = {
 
 
 def guardian_angel_rebirth_declaration() -> dict[str, float]:
-    """Guardian Angel's typed Rebirth declaration (delay, health ratio,
-    mana ratio, cooldown), validated against the catalog atom so stale
-    statics fail closed instead of riding silently.
-
-    The crammed atom holds [delay_s, health_percent, mana_percent,
-    cooldown_s]; the registry stores the ratios (0.50 / 1.0) in decimal
-    form, so the validation maps ratio*100 back to the atom's percent
-    values.
-    """
     atom_values = _GUARDIAN_ANGEL_REBIRTH_ATOM.get("values", ())
     declaration = {
         "revive_delay": numeric_effect_value("Guardian Angel", "revive_delay"),
-        "revive_health_ratio": numeric_effect_value(
-            "Guardian Angel", "revive_health_ratio"
-        ),
-        "revive_mana_ratio": numeric_effect_value(
-            "Guardian Angel", "revive_mana_ratio"
-        ),
+        "revive_health_ratio": numeric_effect_value("Guardian Angel", "revive_health_ratio"),
+        "revive_mana_ratio": numeric_effect_value("Guardian Angel", "revive_mana_ratio"),
         "revive_cooldown": numeric_effect_value("Guardian Angel", "revive_cooldown"),
     }
     mapped = [
@@ -4328,11 +1394,6 @@ def guardian_angel_rebirth_declaration() -> dict[str, float]:
 
 
 def override_item_stat(item_name: str, stat_key: str, value: float) -> float:
-    """Apply a source-backed stat correction when the cache is stale.
-
-    The typed registry owns the correction; callers supply no fallback
-    literal.
-    """
     key = f"stat_override_{stat_key}"
     effect = ITEM_EFFECTS.get(item_name, {})
     if key not in effect:
@@ -4340,8 +1401,6 @@ def override_item_stat(item_name: str, stat_key: str, value: float) -> float:
     return numeric_effect_value(item_name, key)
 
 
-# The cached stat name and the components that count, per grouped sustain
-# stat.  Heal-and-shield power counts flat and percent both.
 _SUSTAIN_STAT_CACHE_KEYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "lifesteal_percent": ("lifesteal", ("percent",)),
     "omnivamp_percent": ("omnivamp", ("percent",)),
@@ -4349,15 +1408,9 @@ _SUSTAIN_STAT_CACHE_KEYS: dict[str, tuple[str, tuple[str, ...]]] = {
 }
 
 
-def _cached_sustain_component(
-    item_name: str, stat_name: str, block: Mapping[str, Any], component: str
-) -> float:
-    """One component of a present cached stat block, or a named parser break."""
+def _cached_sustain_component(item_name: str, stat_name: str, block: Mapping[str, Any], component: str) -> float:
     if component not in block:
-        raise KeyError(
-            f"cached item {item_name!r} stat {stat_name!r} declares no "
-            f"{component!r} component — the item parse is broken"
-        )
+        raise KeyError(f"cached item {item_name!r} stat {stat_name!r} declares no " f"{component!r} component — the item parse is broken")
     value = block[component]
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(
@@ -4368,15 +1421,6 @@ def _cached_sustain_component(
 
 
 def _cached_sustain_stat(item: Mapping[str, Any], stat_key: str) -> float:
-    """Return what the cached item JSON declares for one sustain stat.
-
-    An absent stat and a broken parse are two different answers.  A sparse
-    fixture carrying no ``stats`` map, and a cached item whose stat map omits
-    the stat, both declare no sustain and read ``0.0``.  A stat block that is
-    *present* but missing a component the wiki always publishes is a parser
-    break and raises, naming the item and the key — reading it as zero is how
-    a stale sustain number hides.
-    """
     cache_key = _SUSTAIN_STAT_CACHE_KEYS.get(stat_key)
     if cache_key is None:
         return 0.0
@@ -4390,30 +1434,12 @@ def _cached_sustain_stat(item: Mapping[str, Any], stat_key: str) -> float:
     item_name = str(item.get("name") or "") or "<unnamed>"
     if not isinstance(block, Mapping):
         raise TypeError(
-            f"cached item {item_name!r} stat {stat_name!r} is "
-            f"{type(block).__name__}, not a component map — the item parse "
-            "is broken"
+            f"cached item {item_name!r} stat {stat_name!r} is " f"{type(block).__name__}, not a component map — the item parse " "is broken"
         )
-    return sum(
-        _cached_sustain_component(item_name, stat_name, block, component)
-        for component in components
-    )
+    return sum(_cached_sustain_component(item_name, stat_name, block, component) for component in components)
 
 
-def grouped_sustain_stat_percent(
-    items: Iterable[dict[str, Any]], stat_key: str
-) -> float:
-    """Sum one sustain stat across a build from the typed effect registry.
-
-    The typed registry is authoritative for the sustain stats it pins.  An
-    override key (``stat_override_<stat_key>``) wins when present.
-
-    Lifesteal is fail-closed: every cached item that carries life steal must
-    have a typed entry, so a parser break cannot silently drop healing.  A
-    missing registry key raises, naming the item and key.  Sparse unit-test
-    fixtures (name-only item dicts) carry no cached stat map and therefore
-    have no claim to enforce; they read the typed entry where one exists.
-    """
+def grouped_sustain_stat_percent(items: Iterable[dict[str, Any]], stat_key: str) -> float:
     total = 0.0
     for item in items:
         name = str(item.get("name") or "")
@@ -4425,10 +1451,7 @@ def grouped_sustain_stat_percent(
         if stat_key in effect:
             total += numeric_effect_value(name, stat_key)
             continue
-        if (
-            stat_key == "lifesteal_percent"
-            and _cached_sustain_stat(item, stat_key) > 0.0
-        ):
+        if stat_key == "lifesteal_percent" and _cached_sustain_stat(item, stat_key) > 0.0:
             raise KeyError(
                 f"ITEM_EFFECTS[{name!r}] is missing {stat_key!r} — cached "
                 "item data carries life steal but no typed sustain entry pins it"
@@ -4437,36 +1460,29 @@ def grouped_sustain_stat_percent(
 
 
 def resolved_item_name(item: Mapping[str, Any]) -> str:
-    """The canonical name of one resolved build row, as `data/items.json` spells it."""
     name = item.get("name")
-    if not isinstance(name, str) or not name:
-        raise KeyError(
-            f"cached item row id={item.get('id')!r} carries no string "
-            f"'name' (got {name!r}) — a resolved build row is keyed by "
-            "the name its cached entry declares"
-        )
-    return name
+    if type(name) is str and name:
+        return name
+    if isinstance(name, str) and name:
+        return name
+    raise KeyError(f"cached item row id={item.get('id')!r} carries no string 'name' (got {name!r})")
 
 
 def _item_names(items: Iterable[dict[str, Any]]) -> set[str]:
-    """Return the set of item names in a build."""
-    return {resolved_item_name(item) for item in items}
+    out: set[str] = set()
+    for item in items:
+        name = item.get("name")
+        if type(name) is str and name:
+            out.add(name)
+        else:
+            out.add(resolved_item_name(item))
+    return out
 
 
 def has_item(items: Iterable[dict[str, Any]], item_name: str) -> bool:
-    """Return whether a resolved build contains one canonical item name."""
-    # Allocation-free on purpose: asked dozens of times per optimizer evaluation.
     return any(resolved_item_name(item) == item_name for item in items)
 
 
-# Reviewed provenance for Eclipse's stack-gated trigger.  The values
-# themselves are registry-owned (``stack_required``/``stack_window`` static,
-# ``cooldown``/``shield_*`` parser-owned from the cached item JSON); the
-# receipt below names the reviewed Wiki page the numbers came from.
-# ``ITEM_INPUT_OPTIONS`` has no Eclipse entry, so the receipt carries the
-# full-entry audit's pinned revision (docs/wiki-full-entry-audit.json:
-# page 740131, revision 4015408, status ready) instead of the cache-backed
-# zero-revision convention.
 _ECLIPSE_TRIGGER_SOURCE = SourceReceipt(
     label="League Wiki — Eclipse (Ever Rising Moon)",
     url="https://wiki.leagueoflegends.com/en-us/Eclipse",
@@ -4476,20 +1492,10 @@ _ECLIPSE_TRIGGER_SOURCE = SourceReceipt(
 
 
 def eclipse_trigger_source_receipt() -> SourceReceipt:
-    """Return Eclipse's reviewed trigger-source receipt."""
     return _ECLIPSE_TRIGGER_SOURCE
 
 
 def eclipse_trigger_gate(effect: "CooldownProcEffect") -> WindowStackGate:
-    """Build the kernel stack gate for Eclipse's two-hit passive.
-
-    Ever Rising Moon arms on two separate champion hits inside the sourced
-    window; the completed pair fires the proc, starts the per-target
-    cooldown, and clears the window.  The compiled effect is the typed
-    accessor path for every number (``stack_required``/``stack_window`` are
-    registry-owned, ``cooldown`` parser-owned).  The damage formula stays
-    with the fight engine; this gate owns only the trigger/stack timing.
-    """
     return WindowStackGate(
         WindowGateRule(
             name="Eclipse (Ever Rising Moon) — stack pair gate",
@@ -4502,40 +1508,22 @@ def eclipse_trigger_gate(effect: "CooldownProcEffect") -> WindowStackGate:
     )
 
 
-# ---------------------------------------------------------------------------
-# Compiled fight-engine boundary
-# ---------------------------------------------------------------------------
-
 DamageType = Literal["physical", "magic", "true"]
-#: When a counter or cadence mechanic advances: the wiki's On-Attacking
-#: moment, or the hit landing.  The two the taxonomy admits, and the type
-#: every record carrying one is annotated with.
 CounterTrigger = Literal["on_attack", "on_hit"]
 RawDamageFormula = Callable[["DamageInputs"], float]
 
 
 def counter_trigger(item_name: str) -> CounterTrigger:
-    """Trigger class of an item's counter/cadence mechanic.
-
-    ``"on_attack"`` for the wiki's On-Attacking items, advanced by COMPLETING
-    a basic attack's windup, and ``"on_hit"`` for everything else, advanced
-    by a hit landing
-    (https://wiki.leagueoflegends.com/en-us/Basic_attack).
-    """
-    # "on_hit" is the taxonomy's default moment, not a cached value.
     declared = ITEM_EFFECTS.get(item_name, {}).get("counter_trigger", "on_hit")
     if declared not in ("on_attack", "on_hit"):
         raise ValueError(
-            f"ITEM_EFFECTS[{item_name!r}]['counter_trigger'] is {declared!r}; "
-            "the taxonomy admits 'on_attack' and 'on_hit' only"
+            f"ITEM_EFFECTS[{item_name!r}]['counter_trigger'] is {declared!r}; " "the taxonomy admits 'on_attack' and 'on_hit' only"
         )
     return declared
 
 
 @dataclass(frozen=True, slots=True)
 class DamageInputs:
-    """Runtime values a compiled raw-damage formula may read."""
-
     champion_stats: Mapping[str, float]
     level: int
     is_melee: bool
@@ -4543,91 +1531,49 @@ class DamageInputs:
     target_current_health: float
 
     def stat(self, item_name: str, key: str) -> float:
-        """One champion stat by name; the stat layer always writes it.
-
-        Rule 5: a formula that reads a stat gets the stat or an error naming
-        who wanted what — never a zero that silently deletes the item's damage.
-        """
         try:
             return float(self.champion_stats[key])
         except KeyError:
             raise KeyError(
-                f"{item_name!r} needs champion stat {key!r}; the stat block "
-                f"carries {sorted(self.champion_stats)!r}"
+                f"{item_name!r} needs champion stat {key!r}; the stat block " f"carries {sorted(self.champion_stats)!r}"
             ) from None
 
 
 @dataclass(frozen=True, slots=True)
 class DamageSource:
-    """One item-owned raw damage formula plus its presentation metadata."""
-
     item_name: str
     breakdown_key: str
     display_name: str
     damage_type: DamageType
     raw_damage: RawDamageFormula
-    # The declared mechanic this source compiles, which is what a row it
-    # authors previews.  ``None`` for a source compiled out of the number
-    # registry rather than out of a rule (Titanic Crescent, Muramana's Shock
-    # on abilities): those two declare no mechanic, so they preview nothing
-    # and ``previewed_mechanic`` refuses rather than inventing a slug.
     mechanic_id: str | None
     is_ability_damage: bool = False
     multi_target_charges: int = 0
     repeated_target_multiplier: float = 1.0
     single_target_multiplier: float = 1.0
     basic_damage: bool = False
-    # Some active packets explicitly inherit life steal.  The parser carries
-    # that sourced effectiveness into the runtime source; zero means no
-    # life-steal sibling is eligible.
     lifesteal_effectiveness: float = 0.0
-    # Sourced cadence for continuous item damage (for example Immolate).
-    # ``None`` means the aggregate row must remain untimed.
     event_interval: float | None = None
-    # Muramana Shock uses one same-target clock for each sourced cast ID.
-    # Zero means this source has no per-cast target lockout.
     same_target_cast_lockout_seconds: float = 0.0
 
     def previewed_mechanic(self) -> str:
-        """The mechanic a row this source authors is a preview of, or a stop.
-
-        A stop rather than a default: an unstamped preview row keeps the pair
-        engine's number in every roster total while the walk prices the
-        declaration, which is the double count."""
         if self.mechanic_id is None:
             raise ValueError(
-                f"{self.item_name!r} authors {self.breakdown_key!r} and declares "
-                "no mechanic, so that row has nothing to be a preview of"
+                f"{self.item_name!r} authors {self.breakdown_key!r} and declares " "no mechanic, so that row has nothing to be a preview of"
             )
         return self.mechanic_id
 
 
 @dataclass(frozen=True, slots=True)
 class PerHitEffect:
-    """Damage applied on each auto-attack on-hit application."""
-
     source: DamageSource
     tracks_current_health: bool = False
-    # The item ALSO deals per-ability-hit damage (Muramana Shock). Wiki
-    # rule: the on-hit and ability damage never stack on one ability
-    # hit — an ability that applies on-hit effects (Ezreal Q, Bel'Veth
-    # Q/E) deals only the ability-hit damage, which the rotation engine
-    # already procs once per cast. Ability-carried on-hit applications
-    # must therefore skip this per-hit component; real basic attacks
-    # (and their phantom hits) still apply it.
     superseded_by_ability_proc: bool = False
-    # P3-3M: the sourced target class this branch is restricted to
-    # ("minion" for Helping Hand).  Empty = no class restriction.  A
-    # restricted effect never rides the interpreter-owned strike stream; it
-    # is built for the fight's own ``target_class`` by
-    # ``interpreters.on_hit_strike.class_restricted_per_hit_effects``.
     target_class: str = ""
 
 
 @dataclass(frozen=True, slots=True)
 class SpellbladeEffect:
-    """One mutually-exclusive spellblade behavior."""
-
     source: DamageSource
     cooldown: float
     weave_delay: float
@@ -4641,8 +1587,6 @@ class SpellbladeEffect:
 
 @dataclass(frozen=True, slots=True)
 class BurnEffect:
-    """Refreshable burn behavior with an item-owned base-duration formula."""
-
     source: DamageSource
     duration: float
     tick_interval: float
@@ -4650,8 +1594,6 @@ class BurnEffect:
 
 @dataclass(frozen=True, slots=True)
 class PeriodicEffect:
-    """Damage applied once per fixed interval."""
-
     source: DamageSource
     interval: float
     self_heal_post_mitigation_multiplier: float = 0.0
@@ -4659,13 +1601,6 @@ class PeriodicEffect:
 
 @dataclass(frozen=True, slots=True)
 class CooldownProcEffect:
-    """Triggered damage with optional repeated cooldown applications.
-
-    ``damage_threshold_ratio`` / ``damage_threshold_window`` describe a
-    ``damage_threshold`` trigger: the proc arms once that share of the
-    target's max health is dealt within the rolling window (seconds).
-    """
-
     source: DamageSource
     cooldown: float
     repeat_on_cooldown: bool = True
@@ -4673,16 +1608,9 @@ class CooldownProcEffect:
     trigger: str = "coarse"
     damage_threshold_ratio: float = 0.0
     damage_threshold_window: float = 0.0
-    # Seconds refunded from a running cooldown per completed attack
-    # windup (Scout's Slingshot's Bullseye).
     on_attack_cooldown_refund: float = 0.0
-    # Optional stack gate for effects such as Eclipse's two-hit trigger.
-    # Values are parser-owned in ITEM_EFFECTS and remain zero for ordinary
-    # cooldown procs.
     stack_required: int = 0
     stack_window: float = 0.0
-    # Eclipse's completed pair also creates a self shield.  These values are
-    # parser-owned and remain zero for ordinary cooldown procs.
     self_shield_melee_base: float = 0.0
     self_shield_ranged_base: float = 0.0
     self_shield_melee_bonus_ad_ratio: float = 0.0
@@ -4692,8 +1620,6 @@ class CooldownProcEffect:
 
 @dataclass(frozen=True, slots=True)
 class UltimateProcEffect:
-    """Ultimate-triggered damage whose base formula spans one duration."""
-
     source: DamageSource
     duration: float
     mr_reduction: float = 0.0
@@ -4701,8 +1627,6 @@ class UltimateProcEffect:
 
 @dataclass(frozen=True, slots=True)
 class FirstAutoEffect:
-    """Damage triggered by the first eligible auto attack."""
-
     source: DamageSource
     max_procs: int = 1
     temporary_lethality_melee: float = 0.0
@@ -4714,67 +1638,43 @@ class FirstAutoEffect:
     chain_targets_min: int = 0
     chain_targets_max: int = 0
 
-    def state_ready(
-        self,
-        items: Sequence[Mapping[str, Any]],
-        item_options: Mapping[str, Mapping[str, int | float]] | None,
-    ) -> bool:
-        """Whether this strike's explicit ready gate is armed by the request."""
+    def state_ready(self, items: Sequence[Mapping[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None) -> bool:
         return first_auto_state_ready(items, item_options, self.source.item_name)
 
     def chain_target_count(self, level: int) -> int:
-        """How many subjects this arc reaches at *level*, off its own bounds."""
         return chain_target_count(level, self.chain_targets_min, self.chain_targets_max)
 
-    def proc_indices(
-        self, num_attacks: int, *, initial_stacks: float
-    ) -> tuple[int, ...]:
-        """Which of *num_attacks* attacks spend a charge of this strike."""
-        return energized_proc_indices(
-            self.source.item_name, num_attacks, initial_stacks=initial_stacks
-        )
+    def proc_indices(self, num_attacks: int, *, initial_stacks: float) -> tuple[int, ...]:
+        return energized_proc_indices(self.source.item_name, num_attacks, initial_stacks=initial_stacks)
 
     def schedule_receipt(self) -> dict[str, Any]:
-        """The sourced Energized cadence this strike's schedule was read from."""
         return energized_schedule_receipt(self.source.item_name)
 
 
 @dataclass(frozen=True, slots=True)
 class AutoCooldownEffect:
-    """Empowered-auto damage available again after a cooldown."""
-
     source: DamageSource
     cooldown: float
 
 
 @dataclass(frozen=True, slots=True)
 class StackingOnHitEffect:
-    """Damage triggered after a fixed number of on-hit applications."""
-
     source: DamageSource
     hits_required: int
-    # Which applications advance this counter: an on-attack-gated strike
-    # counts only attack-carrying applications, an on-hit-gated one counts
-    # every on-hit application.  Read off the declaration, never re-derived.
     counter_trigger: CounterTrigger
     tracks_target_health: bool = False
 
 
 @dataclass(frozen=True, slots=True)
 class PhantomHitEffect:
-    """Cadence for an extra on-hit application after autos stack."""
-
     item_name: str
     stacking_autos: int
     interval: int
-    # Which applications advance the stack that grants the phantom hit.
     counter_trigger: CounterTrigger
 
 
 @dataclass(frozen=True, slots=True)
 class UltimateAutoBuffEffect:
-    """Ultimate-triggered attack-speed and empowered-auto behavior."""
-
     item_name: str
     bonus_attack_speed_percent: float
     empowered_auto_count: int
@@ -4785,18 +1685,14 @@ class UltimateAutoBuffEffect:
 
 @dataclass(frozen=True, slots=True)
 class StackingPenEffect:
-    """Alternating-auto penetration that ramps to a stack cap."""
-
     pen_per_stack: float
     max_stacks: int
 
     @property
     def max_pen(self) -> float:
-        """Return the penetration fraction at maximum stacks."""
         return self.pen_per_stack * self.max_stacks
 
     def average_pen(self, num_auto_attacks: int) -> float:
-        """Return average penetration across the modeled auto sequence."""
         if num_auto_attacks <= 0:
             return 0.0
         total_pen = 0.0
@@ -4810,8 +1706,6 @@ class StackingPenEffect:
 
 @dataclass(frozen=True, slots=True)
 class BuildDamageEffects:
-    """Typed item behaviors compiled once for one fight."""
-
     auto_cooldowns: tuple[AutoCooldownEffect, ...] = ()
     per_ability_hits: tuple[DamageSource, ...] = ()
     phantom_hit: PhantomHitEffect | None = None
@@ -4820,23 +1714,16 @@ class BuildDamageEffects:
 
 
 class _RequiredValues:
-    """Typed, contextual reads from one live registry record."""
-
     def __init__(self, item_name: str, values: Mapping[str, Any]) -> None:
         self.item_name = item_name
         self.values = values
 
     def value(self, key: str) -> Any:
-        """Return one required value or raise with item and key context."""
         if key not in self.values:
-            raise KeyError(
-                f"ITEM_EFFECTS[{self.item_name!r}] is missing {key!r} — "
-                "parser/defaults bug; check item effect schema"
-            )
+            raise KeyError(f"ITEM_EFFECTS[{self.item_name!r}] is missing {key!r} — " "parser/defaults bug; check item effect schema")
         return self.values[key]
 
     def number(self, key: str) -> float:
-        """Return one required numeric value as a float."""
         return float(self.value(key))
 
 
@@ -4852,12 +1739,6 @@ def damage_source(
     event_interval: float | None = None,
     same_target_cast_lockout_seconds: float = 0.0,
 ) -> DamageSource:
-    """Build shared source metadata without leaking registry records.
-
-    Public because a strike's row is now built by the interpreter that reads
-    the declaration, and one home for the row's shape is what keeps a
-    migrated family's breakdown key identical to the one it replaces.
-    """
     return DamageSource(
         item_name=item_name,
         breakdown_key=breakdown_key or f"on_hit_{item_name}",
@@ -4871,10 +1752,7 @@ def damage_source(
     )
 
 
-def _split_ratio_of_stat(
-    item_name: str, melee_ratio: float, ranged_ratio: float, stat: str
-) -> Callable[[DamageInputs], float]:
-    """A melee/ranged ratio of one of the holder's stats, as a pricer."""
+def _split_ratio_of_stat(item_name: str, melee_ratio: float, ranged_ratio: float, stat: str) -> Callable[[DamageInputs], float]:
 
     def raw(inputs: DamageInputs) -> float:
         ratio = melee_ratio if inputs.is_melee else ranged_ratio
@@ -4883,54 +1761,29 @@ def _split_ratio_of_stat(
     return raw
 
 
-def _compile_auto_cooldown(
-    item_name: str,
-    values: Mapping[str, Any],
-) -> AutoCooldownEffect:
-    """Compile Titanic-style empowered-auto damage."""
+def _compile_auto_cooldown(item_name: str, values: Mapping[str, Any]) -> AutoCooldownEffect:
     required = _RequiredValues(item_name, values)
     raw = _split_ratio_of_stat(
-        item_name,
-        required.number("active_max_hp_ratio_melee"),
-        required.number("active_max_hp_ratio_ranged"),
-        "health",
+        item_name, required.number("active_max_hp_ratio_melee"), required.number("active_max_hp_ratio_ranged"), "health"
     )
     source = damage_source(
-        item_name,
-        required.value("damage_type"),
-        raw,
-        # Compiled out of the number registry and out of no rule, so it
-        # previews nothing (trigger_stream's on-hit retirement names it).
-        mechanic_id=None,
-        suffix="Titanic Crescent",
-        breakdown_key=f"active_{item_name}",
+        item_name, required.value("damage_type"), raw, mechanic_id=None, suffix="Titanic Crescent", breakdown_key=f"active_{item_name}"
     )
     return AutoCooldownEffect(source, required.number("active_cooldown"))
 
 
-def _compile_per_ability_hit(
-    item_name: str,
-    values: Mapping[str, Any],
-) -> DamageSource:
-    """Compile Muramana-style damage applied per ability hit."""
+def _compile_per_ability_hit(item_name: str, values: Mapping[str, Any]) -> DamageSource:
     required = _RequiredValues(item_name, values)
     raw = _split_ratio_of_stat(
-        item_name,
-        required.number("max_mana_ratio_ability_melee"),
-        required.number("max_mana_ratio_ability_ranged"),
-        "max_mana",
+        item_name, required.number("max_mana_ratio_ability_melee"), required.number("max_mana_ratio_ability_ranged"), "max_mana"
     )
     lockout_seconds = required.number("same_target_cast_lockout_seconds")
     if not math.isfinite(lockout_seconds) or lockout_seconds <= 0.0:
-        raise ValueError(
-            f"{item_name!r} same-target cast lockout must be finite and positive"
-        )
+        raise ValueError(f"{item_name!r} same-target cast lockout must be finite and positive")
     return damage_source(
         item_name,
         required.value("damage_type"),
         raw,
-        # Compiled out of the number registry and out of no rule, so it
-        # previews nothing (trigger_stream's on-hit retirement names it).
         mechanic_id=None,
         suffix="Shock - abilities",
         breakdown_key="muramana_ability",
@@ -4984,16 +1837,6 @@ _KNOWN_EFFECT_TYPES = frozenset(
 
 
 def row_presentation(item_name: str) -> tuple[str, str] | None:
-    """The breakdown key and display name one entry names for itself.
-
-    ``None`` when the entry names neither, in which case the family's own
-    interpreter derives both from the owner and its prefix.  Naming one and
-    not the other is a stop rather than half a row: a breakdown key nobody can
-    read or a display name nobody can find is worse than either alone.
-
-    Both keys are code-owned (``_STRUCTURAL_EFFECT_KEYS``), so a parse cannot
-    drop them and a present key really does mean the entry claims its own row.
-    """
     entry = ITEM_EFFECTS.get(item_name)
     if not isinstance(entry, Mapping):
         return None
@@ -5011,11 +1854,6 @@ def row_presentation(item_name: str) -> tuple[str, str] | None:
 
 
 def entry_schema_keys(item_name: str) -> frozenset[str]:
-    """Which value keys this item's registry entry is *expected* to carry.
-
-    The schema, never the current parse, so a dropped key raises naming item
-    and key instead of concluding the mechanic does not exist.
-    """
     reference = _REFERENCE_ITEM_EFFECTS.get(item_name)
     if isinstance(reference, Mapping):
         return frozenset(reference)
@@ -5024,22 +1862,10 @@ def entry_schema_keys(item_name: str) -> frozenset[str]:
 
 
 def known_effect_types() -> frozenset[str]:
-    """The closed set of effect tags an ``ITEM_EFFECTS`` entry may carry."""
     return _KNOWN_EFFECT_TYPES
 
 
-def resolve_damage_effects(
-    items: Sequence[Mapping[str, Any]],
-) -> BuildDamageEffects:
-    """Compile a build's registered damage behaviors from the live registry.
-
-    The compilation is a pure function of the item names and their registry
-    entries, and the result is immutable, so repeat builds (the optimizer
-    scores thousands per search) reuse one compiled object.  A hit is valid
-    only while every referenced registry entry is the identical object —
-    replacing an entry (tests, data refresh) invalidates it naturally, and
-    ``refresh_item_effects`` clears the memo wholesale.
-    """
+def resolve_damage_effects(items: Sequence[Mapping[str, Any]]) -> BuildDamageEffects:
     memo_key = tuple(str(item.get("name", "")) for item in items)
     cached = _RESOLVED_DAMAGE_EFFECTS.get(memo_key)
     if cached is not None:
@@ -5049,23 +1875,14 @@ def resolve_damage_effects(
     resolved = _resolve_damage_effects_uncached(items)
     if len(_RESOLVED_DAMAGE_EFFECTS) >= 4096:
         _RESOLVED_DAMAGE_EFFECTS.clear()
-    _RESOLVED_DAMAGE_EFFECTS[memo_key] = (
-        resolved,
-        tuple((name, ITEM_EFFECTS.get(name)) for name in memo_key),
-    )
+    _RESOLVED_DAMAGE_EFFECTS[memo_key] = (resolved, tuple((name, ITEM_EFFECTS.get(name)) for name in memo_key))
     return resolved
 
 
-_RESOLVED_DAMAGE_EFFECTS: dict[
-    tuple[str, ...],
-    tuple[BuildDamageEffects, tuple[tuple[str, Any], ...]],
-] = {}
+_RESOLVED_DAMAGE_EFFECTS: dict[tuple[str, ...], tuple[BuildDamageEffects, tuple[tuple[str, Any], ...]]] = {}
 
 
-def _resolve_damage_effects_uncached(
-    items: Sequence[Mapping[str, Any]],
-) -> BuildDamageEffects:
-    """Compile a build's registered damage behaviors from the live registry."""
+def _resolve_damage_effects_uncached(items: Sequence[Mapping[str, Any]]) -> BuildDamageEffects:
     auto_cooldowns: list[AutoCooldownEffect] = []
     per_ability_hits: list[DamageSource] = []
     phantom_hit: PhantomHitEffect | None = None
@@ -5079,16 +1896,8 @@ def _resolve_damage_effects_uncached(
             continue
         effect_type = values.get("type")
         if effect_type not in _KNOWN_EFFECT_TYPES:
-            raise ValueError(
-                f"ITEM_EFFECTS[{item_name!r}] has unknown effect type {effect_type!r}"
-            )
+            raise ValueError(f"ITEM_EFFECTS[{item_name!r}] has unknown effect type {effect_type!r}")
         if effect_type == "ult_empowered_autos":
-            # The window itself is a declared charged strike; what stays here
-            # is its assumption note.  ``conditional_notes`` is the one prose
-            # surface this projection owns — ``unmodeled_splash_note`` below
-            # proves it already owns notes for tags it does not otherwise
-            # handle — and keeping the note in the item's own loop position is
-            # what keeps the published note order the order items were bought.
             required = _RequiredValues(item_name, values)
             conditional_notes.append(
                 "R is assumed to be cast at the start of the fight. "
@@ -5116,17 +1925,11 @@ def _resolve_damage_effects_uncached(
         if values.get("phantom_hit"):
             required = _RequiredValues(item_name, values)
             phantom_hit = PhantomHitEffect(
-                item_name,
-                int(required.number("stacking_autos")),
-                int(required.number("phantom_interval")),
-                counter_trigger(item_name),
+                item_name, int(required.number("stacking_autos")), int(required.number("phantom_interval")), counter_trigger(item_name)
             )
         if "dark_pen_per_stack" in values and "dark_max_stacks" in values:
             required = _RequiredValues(item_name, values)
-            stacking_pen = StackingPenEffect(
-                required.number("dark_pen_per_stack"),
-                int(required.number("dark_max_stacks")),
-            )
+            stacking_pen = StackingPenEffect(required.number("dark_pen_per_stack"), int(required.number("dark_max_stacks")))
 
     return BuildDamageEffects(
         auto_cooldowns=tuple(auto_cooldowns),
@@ -5137,21 +1940,7 @@ def _resolve_damage_effects_uncached(
     )
 
 
-# ---------------------------------------------------------------------------
-# Stat-modifying passives (consumed by stats.py)
-# ---------------------------------------------------------------------------
-# These accessors own both the ITEM_EFFECTS lookup and the numeric
-# semantics of each stat-granting passive; stats.py only orchestrates
-# when to apply them.  Each passive applies once per build regardless of
-# duplicate copies (legendary items are unique).
-
-
 def ap_multiplier(items: list[dict[str, Any]]) -> float:
-    """Return parser-owned additive AP multiplier from item passives.
-
-    Rabadon's Deathcap (+30% AP) and Blackfire Torch (+4% AP per burning
-    champion, assumed 1 target) stack additively: 30% + 4% = x1.34.
-    """
     names = _item_names(items)
     bonus = 0.0
     if "Rabadon's Deathcap" in names:
@@ -5162,29 +1951,18 @@ def ap_multiplier(items: list[dict[str, Any]]) -> float:
 
 
 def _held_item_multiplier(items: list[dict[str, Any]], *, item: str, key: str) -> float:
-    """``1 + key`` while ``item`` is held, else the identity."""
     if item not in _item_names(items):
         return 1.0
     return 1.0 + required_effect_value(item, key)
 
 
-def _held_item_conversion(
-    items: list[dict[str, Any]], amount: float, *, item: str, key: str
-) -> float:
-    """``key`` times ``amount`` while ``item`` is held, else nothing."""
+def _held_item_conversion(items: list[dict[str, Any]], amount: float, *, item: str, key: str) -> float:
     if item not in _item_names(items):
         return 0.0
     return required_effect_value(item, key) * amount
 
 
-def _awe_conversion(
-    items: list[dict[str, Any]],
-    bonus_mana: float,
-    *,
-    holders: tuple[str, ...],
-    key: str,
-) -> float:
-    """Every held Awe holder's ``key`` share of bonus mana, in holder order."""
+def _awe_conversion(items: list[dict[str, Any]], bonus_mana: float, *, holders: tuple[str, ...], key: str) -> float:
     names = _item_names(items)
     total = 0.0
     for name in holders:
@@ -5193,33 +1971,14 @@ def _awe_conversion(
     return total
 
 
-#: Parser-backed AP multiplier eligible as a permanent stat.
-permanent_ap_multiplier = partial(
-    _held_item_multiplier, item="Rabadon's Deathcap", key="ap_percent_increase"
-)
+permanent_ap_multiplier = partial(_held_item_multiplier, item="Rabadon's Deathcap", key="ap_percent_increase")
+
+mana_to_ap_bonus = partial(_awe_conversion, holders=("Archangel's Staff", "Seraph's Embrace"), key="bonus_mana_to_ap_ratio")
+
+mana_to_health_bonus = partial(_awe_conversion, holders=("Fimbulwinter", "Winter's Approach"), key="bonus_mana_to_health_ratio")
 
 
-#: Parser-owned Awe bonus-mana-to-AP conversion.
-mana_to_ap_bonus = partial(
-    _awe_conversion,
-    holders=("Archangel's Staff", "Seraph's Embrace"),
-    key="bonus_mana_to_ap_ratio",
-)
-
-
-#: Parser-owned Awe bonus-mana-to-health conversion.
-mana_to_health_bonus = partial(
-    _awe_conversion,
-    holders=("Fimbulwinter", "Winter's Approach"),
-    key="bonus_mana_to_health_ratio",
-)
-
-
-def dawncore_bonus_ap(
-    items: list[dict[str, Any]],
-    bonus_mana_regen_percent: float,
-) -> float:
-    """Return parser-owned Dawncore AP from additional base mana regen."""
+def dawncore_bonus_ap(items: list[dict[str, Any]], bonus_mana_regen_percent: float) -> float:
     if "Dawncore" not in _item_names(items):
         return 0.0
     ap_per_unit = required_effect_value("Dawncore", "ap_per_mana_regen_unit")
@@ -5228,29 +1987,12 @@ def dawncore_bonus_ap(
 
 
 def flowing_water_bonus_ap(items: list[dict[str, Any]]) -> float:
-    """Return parser-owned Staff of Flowing Water Rapids AP."""
     if "Staff of Flowing Water" not in _item_names(items):
         return 0.0
     return required_effect_value("Staff of Flowing Water", "rapids_bonus_ap")
 
 
-def passive_attack_speed_bonus(
-    items: list[dict[str, Any]],
-    is_melee: bool,
-) -> float:
-    """Return parser-owned assumed-active item attack-speed bonuses.
-
-    Bandlepipes Fanfare (melee/ranged split), Experimental Hexplate
-    Overdrive (active from R cast at fight start), and Yun Tal Wildarrows
-    Flurry (active while attacking a champion).
-
-    Args:
-        items: List of item data dicts.
-        is_melee: Whether the champion is melee.
-
-    Returns:
-        Bonus attack speed percentage (e.g. 50.0 for 50%).
-    """
+def passive_attack_speed_bonus(items: list[dict[str, Any]], is_melee: bool) -> float:
     names = _item_names(items)
     bonus = 0.0
     split_key = "bonus_attack_speed_melee" if is_melee else "bonus_attack_speed_ranged"
@@ -5258,57 +2000,30 @@ def passive_attack_speed_bonus(
         if name in names:
             bonus += required_effect_value(name, split_key)
     if "Yun Tal Wildarrows" in names:
-        # The public stat panel shows the sourced conditional package; the
-        # fight resolver subtracts it from the opening rate and re-applies it
-        # through the authored swing schedule after the first attack.
-        bonus += required_effect_value(
-            "Yun Tal Wildarrows", "bonus_attack_speed_percent"
-        )
+        bonus += required_effect_value("Yun Tal Wildarrows", "bonus_attack_speed_percent")
     return bonus
 
 
 def energized_proc_indices(
-    item_name: str,
-    num_attacks: int,
-    *,
-    initial_stacks: float = 100,
-    movement_units_per_attack: Sequence[float] | None = None,
+    item_name: str, num_attacks: int, *, initial_stacks: float = 100, movement_units_per_attack: Sequence[float] | None = None
 ) -> tuple[int, ...]:
-    """Return attack indices that consume an Energized charge.
-
-    The charge schedule follows the shared Wiki Energized entry: movement
-    contributes one charge per sourced distance unit and each basic attack
-    contributes the item's attack branch (15 for Statikk, 6 for the ordinary
-    Energized family).  ``movement_units_per_attack`` is an explicit authored
-    schedule; an omitted schedule means an attack-only timeline with zero
-    movement, never a guessed distance.
-    """
     if num_attacks <= 0:
         return ()
     maximum = int(required_effect_value(item_name, "energized_max_stacks"))
     stacks = max(0.0, min(float(initial_stacks), float(maximum)))
     gain = int(required_effect_value(item_name, "energized_attack_stacks"))
-    distance_per_stack = float(
-        required_effect_value(item_name, "energized_distance_units_per_stack")
-    )
+    distance_per_stack = float(required_effect_value(item_name, "energized_distance_units_per_stack"))
     if distance_per_stack <= 0.0:
         raise ValueError(f"{item_name} has invalid Energized distance cadence")
     movement = tuple(movement_units_per_attack or ())
     if len(movement) > num_attacks:
         raise ValueError(f"{item_name} movement schedule has more entries than attacks")
-    if any(
-        isinstance(units, bool) or not isinstance(units, (int, float)) or units < 0
-        for units in movement
-    ):
-        raise ValueError(
-            f"{item_name} movement schedule must contain non-negative numbers"
-        )
+    if any(isinstance(units, bool) or not isinstance(units, (int, float)) or units < 0 for units in movement):
+        raise ValueError(f"{item_name} movement schedule must contain non-negative numbers")
     procs: list[int] = []
     for index in range(num_attacks):
         if index < len(movement):
-            stacks = min(
-                float(maximum), stacks + float(movement[index]) / distance_per_stack
-            )
+            stacks = min(float(maximum), stacks + float(movement[index]) / distance_per_stack)
         if stacks >= maximum:
             procs.append(index)
             stacks = 0
@@ -5317,12 +2032,9 @@ def energized_proc_indices(
 
 
 def energized_schedule_receipt(item_name: str) -> dict[str, Any]:
-    """Return the complete source receipt used by an Energized schedule."""
     maximum = int(required_effect_value(item_name, "energized_max_stacks"))
     attack_stacks = int(required_effect_value(item_name, "energized_attack_stacks"))
-    distance = float(
-        required_effect_value(item_name, "energized_distance_units_per_stack")
-    )
+    distance = float(required_effect_value(item_name, "energized_distance_units_per_stack"))
     if maximum <= 0 or attack_stacks <= 0 or distance <= 0.0:
         raise ValueError(f"{item_name} has invalid Energized schedule values")
     return {
@@ -5335,29 +2047,15 @@ def energized_schedule_receipt(item_name: str) -> dict[str, Any]:
     }
 
 
-# The holder levels at which a chain strike's arc reaches one subject
-# further, above the level its declared minimum already covers.
 _CHAIN_TARGET_BREAKPOINTS = (6, 10, 14, 20)
 
 
 def chain_target_count(level: int, minimum: int, maximum: int) -> int:
-    """Return a chain strike's level-scaled target count, between the bounds
-    the caller declares (Electrospark: 4 to 8 at levels 1/6/10/14/20)."""
     increments = sum(int(level >= step) for step in _CHAIN_TARGET_BREAKPOINTS)
     return min(maximum, minimum + increments)
 
 
-def hydra_secondary_target_damage(
-    *,
-    max_health: float,
-    is_melee: bool,
-    item_name: str,
-    empowered: bool = False,
-) -> float:
-    """Return one Hydra Cleave cone packet for a secondary target.
-
-    The parser-owned cone ratio, with no fallback when a patch omits it.
-    """
+def hydra_secondary_target_damage(*, max_health: float, is_melee: bool, item_name: str, empowered: bool = False) -> float:
     prefix = "active_secondary_" if empowered else "secondary_"
     suffix = "max_hp_ratio_melee" if is_melee else "max_hp_ratio_ranged"
     ratio = required_effect_value(item_name, prefix + suffix)
@@ -5365,11 +2063,7 @@ def hydra_secondary_target_damage(
 
 
 def hydra_secondary_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
-    """Return the selected build item with a max-health Cleave cone."""
-    required = {
-        "secondary_max_hp_ratio_melee",
-        "active_secondary_max_hp_ratio_melee",
-    }
+    required = {"secondary_max_hp_ratio_melee", "active_secondary_max_hp_ratio_melee"}
     for item in items:
         name = str(item.get("name", ""))
         if required.issubset(ITEM_EFFECTS.get(name, {})):
@@ -5377,24 +2071,14 @@ def hydra_secondary_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
     return None
 
 
-def hydra_cleave_secondary_ad_damage(
-    *, total_attack_damage: float, is_melee: bool, item_name: str
-) -> float:
-    """Return one AD-scaled Hydra/Tiamat Cleave secondary packet."""
+def hydra_cleave_secondary_ad_damage(*, total_attack_damage: float, is_melee: bool, item_name: str) -> float:
     suffix = "secondary_ad_ratio_melee" if is_melee else "secondary_ad_ratio_ranged"
     ratio = required_effect_value(item_name, suffix)
     return float(total_attack_damage) * ratio
 
 
-def active_secondary_ad_item_name(
-    items: Sequence[Mapping[str, Any]],
-) -> str | None:
-    """Return the selected active with a sourced secondary AD packet."""
-    required = {
-        "secondary_ad_ratio_melee",
-        "secondary_ad_ratio_ranged",
-        "total_ad_ratio",
-    }
+def active_secondary_ad_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
+    required = {"secondary_ad_ratio_melee", "secondary_ad_ratio_ranged", "total_ad_ratio"}
     for item in items:
         name = str(item.get("name", ""))
         values = ITEM_EFFECTS.get(name, {})
@@ -5404,7 +2088,6 @@ def active_secondary_ad_item_name(
 
 
 def cleave_on_hit_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
-    """Return the selected item whose basic attacks carry Cleave splash."""
     for item in items:
         name = str(item.get("name", ""))
         if ITEM_EFFECTS.get(name, {}).get("cleave_on_hit"):
@@ -5412,48 +2095,21 @@ def cleave_on_hit_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
     return None
 
 
-#: Warmog's parser-owned multiplier for item-granted health.
-item_bonus_health_multiplier = partial(
-    _held_item_multiplier, item="Warmog's Armor", key="item_bonus_health_ratio"
-)
+item_bonus_health_multiplier = partial(_held_item_multiplier, item="Warmog's Armor", key="item_bonus_health_ratio")
+
+muramana_bonus_ad = partial(_held_item_conversion, item="Muramana", key="max_mana_to_ad_ratio")
 
 
-#: Muramana's parser-owned maximum-mana-to-AD conversion.
-muramana_bonus_ad = partial(
-    _held_item_conversion, item="Muramana", key="max_mana_to_ad_ratio"
-)
-
-
-def endless_hunger_ability_haste(
-    items: list[dict[str, Any]],
-    *,
-    bonus_attack_damage: float,
-    is_melee: bool,
-) -> float:
-    """Return Famine's parser-backed bonus-AD ability haste.
-
-    ``bonus_attack_damage`` is the item's flat AD plus permanent item AD
-    conversions already resolved by this stat bundle.  Feast's takedown
-    omnivamp is a separate combat state and is intentionally not included.
-    """
+def endless_hunger_ability_haste(items: list[dict[str, Any]], *, bonus_attack_damage: float, is_melee: bool) -> float:
     if "Endless Hunger" not in _item_names(items):
         return 0.0
     base = required_effect_value("Endless Hunger", "famine_base_ability_haste")
     suffix = "melee" if is_melee else "ranged"
-    ratio = required_effect_value(
-        "Endless Hunger", f"famine_bonus_ad_to_ability_haste_{suffix}"
-    )
+    ratio = required_effect_value("Endless Hunger", f"famine_bonus_ad_to_ability_haste_{suffix}")
     return float(base) + max(0.0, float(bonus_attack_damage)) * float(ratio)
 
 
-def bloodmail_bonus_ad(
-    items: list[dict[str, Any]],
-    bonus_health: float,
-) -> float:
-    """Overlord's Bloodmail Tyranny passive: % of bonus health as bonus AD.
-
-    Linear, so the fight engine re-applies it for ability bonus-health buffs.
-    """
+def bloodmail_bonus_ad(items: list[dict[str, Any]], bonus_health: float) -> float:
     if "Overlord's Bloodmail" not in _item_names(items):
         return 0.0
     ratio = required_effect_value("Overlord's Bloodmail", "bonus_health_to_ad_ratio")
@@ -5461,16 +2117,8 @@ def bloodmail_bonus_ad(
 
 
 def bloodmail_retribution_bonus_ad(
-    *,
-    total_attack_damage: float,
-    missing_health_fraction: float,
-    item_name: str = "Overlord's Bloodmail",
+    *, total_attack_damage: float, missing_health_fraction: float, item_name: str = "Overlord's Bloodmail"
 ) -> float:
-    """Return Retribution's missing-health-scaled bonus AD.
-
-    The caller supplies total AD from other sources and the ordered health
-    state; the participant ledger owns applying this temporary value.
-    """
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
     missing = max(0.0, min(1.0, float(missing_health_fraction)))
@@ -5480,51 +2128,28 @@ def bloodmail_retribution_bonus_ad(
 
 
 def input_option_retribution_bonus_ad(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-    *,
-    total_attack_damage: float,
+    items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, *, total_attack_damage: float
 ) -> float:
-    """Return Bloodmail Retribution from explicit starting health state."""
     if "Overlord's Bloodmail" not in _item_names(items) or not item_options:
         return 0.0
     options = item_options.get("Overlord's Bloodmail")
     if not options:
         return 0.0
     missing_percent = options.get("missing_health_percent", 0)
-    return bloodmail_retribution_bonus_ad(
-        total_attack_damage=total_attack_damage,
-        missing_health_fraction=float(missing_percent) / 100.0,
-    )
+    return bloodmail_retribution_bonus_ad(total_attack_damage=total_attack_damage, missing_health_fraction=float(missing_percent) / 100.0)
 
 
 def riftmaker_bonus_ap(*, bonus_health: float, item_name: str = "Riftmaker") -> float:
-    """Return Void Infusion's bonus-health-to-AP conversion."""
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
     ratio = required_effect_value(item_name, "bonus_health_to_ap_ratio")
     return max(0.0, float(bonus_health)) * ratio
 
 
-# How far past a ramp's own saturation time a fight has to reach before the
-# grant it arms is paid.  A ramp that tops out at exactly the fight's length
-# has topped out, and float division is what would otherwise decide that.
 _SATURATION_EPSILON = 1e-9
 
 
-def saturated_grant(
-    granted: float,
-    *,
-    per_second: float,
-    maximum: float,
-    elapsed_seconds: float,
-) -> float:
-    """What a grant armed by a per-second ramp pays a fight this long.
-
-    Four numbers and no item name, and the one home of the question, so the
-    grant's interpreter and the registry's state row cannot answer
-    differently.  A ramp with no rate or no ceiling arms nothing.
-    """
+def saturated_grant(granted: float, *, per_second: float, maximum: float, elapsed_seconds: float) -> float:
     if per_second <= 0.0 or maximum <= 0.0:
         return 0.0
     saturation_seconds = maximum / per_second
@@ -5533,10 +2158,7 @@ def saturated_grant(
     return float(granted)
 
 
-def hubris_eminence_bonus_ad(
-    *, stacks: int, active: bool = True, item_name: str = "Hubris"
-) -> float:
-    """Return Eminence's sourced temporary bonus AD for explicit kill state."""
+def hubris_eminence_bonus_ad(*, stacks: int, active: bool = True, item_name: str = "Hubris") -> float:
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
     if isinstance(stacks, bool) or stacks < 0:
@@ -5548,26 +2170,17 @@ def hubris_eminence_bonus_ad(
     return float(base) + float(stacks) * float(per_stack)
 
 
-def axiom_arc_ultimate_refund_fraction(
-    *, lethality: float, item_name: str = "Axiom Arc"
-) -> float:
-    """Return Flux's sourced fraction of ultimate cooldown refunded."""
+def axiom_arc_ultimate_refund_fraction(*, lethality: float, item_name: str = "Axiom Arc") -> float:
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
     base = required_effect_value(item_name, "ultimate_refund_base_ratio")
-    per_lethality = required_effect_value(
-        item_name, "ultimate_refund_per_lethality_ratio"
-    )
+    per_lethality = required_effect_value(item_name, "ultimate_refund_per_lethality_ratio")
     return max(0.0, float(base) + max(0.0, float(lethality)) * float(per_lethality))
 
 
 def essence_reaver_mana_restore_per_proc(
-    *,
-    base_attack_damage: float,
-    critical_strike_chance: float,
-    item_name: str = "Essence Reaver",
+    *, base_attack_damage: float, critical_strike_chance: float, item_name: str = "Essence Reaver"
 ) -> float:
-    """Return Manaflow's sourced mana restoration for one Spellblade proc."""
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
     base_ratio = required_effect_value(item_name, "mana_restore_base_ad_ratio")
@@ -5576,10 +2189,7 @@ def essence_reaver_mana_restore_per_proc(
     return max(0.0, float(base_attack_damage)) * base_ratio + crit_ratio * crit_fraction
 
 
-def yun_tal_permanent_crit_chance(
-    *, stacks: int, is_melee: bool, item_name: str = "Yun Tal Wildarrows"
-) -> float:
-    """Return Practice Makes Lethal's bounded permanent crit chance."""
+def yun_tal_permanent_crit_chance(*, stacks: int, is_melee: bool, item_name: str = "Yun Tal Wildarrows") -> float:
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
     if isinstance(stacks, bool) or stacks < 0:
@@ -5593,14 +2203,6 @@ def yun_tal_permanent_crit_chance(
 
 @dataclass(frozen=True, slots=True)
 class ThornsEffect:
-    """One reactive strike-back packet consumed by the coupled timeline.
-
-    The holder deals ``damage`` (pre-mitigation) to each champion whose
-    basic attack strikes them and wounds that attacker for
-    ``grievous_duration`` seconds. The Grievous Wounds strength itself is
-    the patch-wide rule in :mod:`healing_reduction`.
-    """
-
     item_name: str
     damage_type: DamageType
     damage: float
@@ -5608,60 +2210,32 @@ class ThornsEffect:
     bonus_armor_ratio: float = 0.0
 
 
-#: Parser-backed Sterak's base-AD conversion.
-steraks_bonus_ad = partial(
-    _held_item_conversion, item="Sterak's Gage", key="base_ad_to_bonus_ad_ratio"
-)
+steraks_bonus_ad = partial(_held_item_conversion, item="Sterak's Gage", key="base_ad_to_bonus_ad_ratio")
 
 
-def terminus_max_stack_bonuses(
-    items: list[dict[str, Any]],
-    level: int,
-) -> tuple[float, float]:
-    """Return parser-owned Terminus max-stack resist and pen state.
-
-    Light hits grant level-scaled bonus armor + MR per stack; dark hits grant
-    % armor and magic penetration per stack.  Both are assumed at max stacks
-    for the stat display; the fight engine consumes the compiled
-    ``StackingPenEffect`` to use a ramping per-auto average.  ``(0.0, 0.0)``
-    when Terminus is not in the build.
-    """
+def terminus_max_stack_bonuses(items: list[dict[str, Any]], level: int) -> tuple[float, float]:
     if "Terminus" not in _item_names(items):
         return 0.0, 0.0
     max_stacks = required_effect_value("Terminus", "dark_max_stacks")
     low_resist = required_effect_value("Terminus", "light_resist_min")
     high_resist = required_effect_value("Terminus", "light_resist_max")
     clamped_level = max(1, min(level, 18))
-    resist_per_stack = (
-        low_resist + (high_resist - low_resist) * (clamped_level - 1) / 17.0
-    )
+    resist_per_stack = low_resist + (high_resist - low_resist) * (clamped_level - 1) / 17.0
     bonus_resist = resist_per_stack * max_stacks
-    pen_percent = (
-        required_effect_value("Terminus", "dark_pen_per_stack") * max_stacks * 100.0
-    )
+    pen_percent = required_effect_value("Terminus", "dark_pen_per_stack") * max_stacks * 100.0
     return bonus_resist, pen_percent
 
 
 def basic_ability_haste(items: list[dict[str, Any]]) -> float:
-    """Return parser-backed Spear of Shojin basic ability haste."""
     if "Spear of Shojin" not in _item_names(items):
         return 0.0
     return required_effect_value("Spear of Shojin", "basic_ability_haste")
 
 
-#: The ally-registry key for haste an ability earns by immobilizing —
-#: Imperial Mandate's Control.  Named here because the membership filter
-#: below is the key, never an item name: a second item stating the same
-#: mechanic joins by declaring the key, not by being spelled in the engine.
 CONTROL_ABILITY_HASTE_KEY = "control_ability_haste"
 
 
 def immobilize_ability_haste(items: list[dict[str, Any]]) -> float:
-    """Extra ability haste this build's *immobilizing* abilities are cast at.
-
-    Not a build stat: Imperial Mandate's Control reaches only the slots whose
-    reviewed control marker says they immobilize.
-    """
     return sum(
         ally_item_effect_value(name, CONTROL_ABILITY_HASTE_KEY)
         for name in _item_names(items)
@@ -5671,43 +2245,23 @@ def immobilize_ability_haste(items: list[dict[str, Any]]) -> float:
 
 @dataclass(frozen=True)
 class StatBonuses:
-    """Every stat-granting item passive for one build, compiled.
-
-    The stat layer's counterpart to ``BuildDamageEffects``: ``stats.py``
-    reads these typed fields instead of importing one accessor per item.
-    Application contract (owned by ``stats.calculate_total_stats``):
-    ``bonus_ap`` adds to AP *before* ``ap_multiplier`` multiplies;
-    ``bonus_resists`` adds to both armor and MR; ``bonus_pen_percent``
-    adds to both armor and magic percent pen (Terminus max-stack display
-    assumption — the fight engine ramps the real per-auto average).
-    """
-
-    bonus_ap: float  # Awe mana→AP, Dawncore, Staff of Flowing Water
-    bonus_health: float  # Fimbulwinter/Winter's Approach Awe
-    ap_multiplier: float  # Rabadon's / Blackfire additive %AP (1.0 = none)
-    bonus_ad: float  # Muramana, Overlord's Bloodmail, Sterak's Gage
-    attack_speed_percent: float  # Bandlepipes, Hexplate, Yun Tal
-    bonus_resists: float  # Terminus light stacks (armor AND MR)
-    bonus_pen_percent: float  # Terminus dark stacks (armor AND magic pen)
-    basic_ability_haste: float  # Spear of Shojin (Q/W/E only)
-    ability_haste: float  # Endless Hunger Famine's bonus-AD conversion
-    ultimate_haste: float  # Scorn/Hexcharged/Night Vigil/Cryocombustion
-    bonus_omnivamp: float  # Endless Hunger Feast's explicit takedown window
-    bonus_heal_shield_power: float  # Harmony's bonus-mana conversion
-    item_bonus_health_multiplier: float  # Warmog's Vitality (1.0 = none)
-    # Swiftmarch's Noxian Fervor, unsplit: ``stats.py`` splits it with the rune
-    # force through ``rune_effects.adaptive_force_split``.
+    bonus_ap: float
+    bonus_health: float
+    ap_multiplier: float
+    bonus_ad: float
+    attack_speed_percent: float
+    bonus_resists: float
+    bonus_pen_percent: float
+    basic_ability_haste: float
+    ability_haste: float
+    ultimate_haste: float
+    bonus_omnivamp: float
+    bonus_heal_shield_power: float
+    item_bonus_health_multiplier: float
     adaptive_force: float
-    # Permanent item-owned subsets used by Kai'Sa's Living Weapon. These
-    # exclude temporary combat effects (Blackfire, Rapids, AS windows).
     permanent_bonus_ap: float
     permanent_ap_multiplier: float
     permanent_bonus_ad: float
-    # The item-passive AP and bonus AD the adaptive-force choice does not
-    # compare: Rapids, Void Infusion, Archangel's and Seraph's Awe (AP) and
-    # Muramana's Awe (AD), per the wiki's Adaptive_force exceptions.  They
-    # stay in ``bonus_ap`` / ``bonus_ad``; ``stats.py`` takes them back out
-    # of the comparison alone.
     adaptive_excluded_ap: float
     adaptive_excluded_ad: float
 
@@ -5726,18 +2280,7 @@ def resolve_stat_effects(
     bonus_attack_damage: float = 0.0,
     total_move_speed: float = 0.0,
 ) -> StatBonuses:
-    """Compile the stat-granting passives of *items* into one bundle.
-
-    Callers supply the pre-computed stats each conversion reads (Awe
-    reads bonus mana, Muramana total mana, Bloodmail bonus health,
-    Sterak's base AD, Dawncore bonus base mana regen). A stat-converting
-    item added here is the ONLY edit item-side; ``stats.py`` never grows
-    a new import or call site.
-    """
     terminus_resists, terminus_pen = terminus_max_stack_bonuses(items, level)
-    # Movement speed from item state (Mejai's 10+ Glory) is already in the
-    # caller's ``total_move_speed``; handing it back would be a second home
-    # for one number.
     input_bonus_ap = input_option_stat_bonuses(items, item_options).bonus_ap
     health_multiplier = item_bonus_health_multiplier(items)
     mana_bonus_ap = mana_to_ap_bonus(items, bonus_mana)
@@ -5746,54 +2289,27 @@ def resolve_stat_effects(
     dawncore_ap = dawncore_bonus_ap(items, bonus_mana_regen_percent)
     permanent_bonus_ap = mana_bonus_ap + dawncore_ap + input_bonus_ap
     void_infusion_ap = (
-        riftmaker_bonus_ap(bonus_health=effective_bonus_health, item_name="Riftmaker")
-        if "Riftmaker" in _item_names(items)
-        else 0.0
+        riftmaker_bonus_ap(bonus_health=effective_bonus_health, item_name="Riftmaker") if "Riftmaker" in _item_names(items) else 0.0
     )
     permanent_bonus_ap += void_infusion_ap
     rapids_ap = flowing_water_bonus_ap(items)
     awe_ad = muramana_bonus_ad(items, max_mana)
-    permanent_bonus_ad = (
-        awe_ad
-        + bloodmail_bonus_ad(items, effective_bonus_health)
-        + steraks_bonus_ad(items, base_attack_damage)
-    )
+    permanent_bonus_ad = awe_ad + bloodmail_bonus_ad(items, effective_bonus_health) + steraks_bonus_ad(items, base_attack_damage)
     hubris_ad = hubris_input_bonus_ad(items, item_options)
     feast_omnivamp = endless_hunger_input_omnivamp(items, item_options)
     slay_omnivamp = sum(
-        slay_takedown_omnivamp(items, item_options, name)
-        for name in _item_names(items)
-        if SLAY_OMNIVAMP_KEY in entry_schema_keys(name)
+        slay_takedown_omnivamp(items, item_options, name) for name in _item_names(items) if SLAY_OMNIVAMP_KEY in entry_schema_keys(name)
     )
     famine_ability_haste = endless_hunger_ability_haste(
-        items,
-        bonus_attack_damage=bonus_attack_damage + permanent_bonus_ad + hubris_ad,
-        is_melee=is_melee,
+        items, bonus_attack_damage=bonus_attack_damage + permanent_bonus_ad + hubris_ad, is_melee=is_melee
     )
-    # The membership filter decides whether an item contributes a term at
-    # all; ``_declared_effect_value`` decides what that term is.  Keeping
-    # the two separate matters publicly: a build holding no registry item
-    # sums an empty generator to int 0, and ``views.publish`` gives a
-    # float leaf a disposition entry and an int leaf none.  An item that
-    # lost its whole entry cannot pass here silently -- a configured item
-    # that parses to nothing raises in ``parse_all_item_effects``.
-    ultimate_haste = sum(
-        _declared_effect_value(name, "ultimate_haste")
-        for name in _item_names(items)
-        if name in ITEM_EFFECTS
-    )
+    ultimate_haste = sum(_declared_effect_value(name, "ultimate_haste") for name in _item_names(items) if name in ITEM_EFFECTS)
     harmony_ratio = (
-        required_effect_value(
-            "Whispering Circlet", "bonus_mana_to_heal_shield_power_ratio"
-        )
+        required_effect_value("Whispering Circlet", "bonus_mana_to_heal_shield_power_ratio")
         if "Whispering Circlet" in _item_names(items)
         else 0.0
     )
-    harmony_power = (
-        harmony_ratio * bonus_mana
-        if "Whispering Circlet" in _item_names(items)
-        else 0.0
-    )
+    harmony_power = harmony_ratio * bonus_mana if "Whispering Circlet" in _item_names(items) else 0.0
     return StatBonuses(
         bonus_ap=permanent_bonus_ap + rapids_ap,
         bonus_health=mana_bonus_health,
@@ -5808,9 +2324,7 @@ def resolve_stat_effects(
         bonus_omnivamp=feast_omnivamp + slay_omnivamp,
         bonus_heal_shield_power=harmony_power,
         item_bonus_health_multiplier=health_multiplier,
-        adaptive_force=swiftmarch_adaptive_force(
-            items, total_move_speed=total_move_speed
-        ),
+        adaptive_force=swiftmarch_adaptive_force(items, total_move_speed=total_move_speed),
         permanent_bonus_ap=permanent_bonus_ap,
         permanent_ap_multiplier=permanent_ap_multiplier(items),
         permanent_bonus_ad=permanent_bonus_ad,

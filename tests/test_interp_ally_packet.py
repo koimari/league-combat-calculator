@@ -16,11 +16,7 @@ import pytest
 from src.calculator import item_behavior_catalog as catalog
 from src.calculator import trigger_stream as ts
 from src.calculator.interpreters import INTERPRETERS
-from src.calculator.interpreters.ally_packet import (
-    AllyPacketSlot,
-    packet_fields,
-    resolve_slots,
-)
+from src.calculator.interpreters.ally_packet import AllyPacketSlot, packet_fields, resolve_slots
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.item_behavior import (
     AllyPacketRule,
@@ -71,9 +67,7 @@ class TestTheProducerVocabularyIsBoundToPhaseTwo:
     def test_every_producer_names_a_declared_walk_capability(self) -> None:
         """A producer whose mechanic no capability declares is unreachable."""
         mechanics = {
-            f"{catalog._mechanic_slug(owner)}.{producer.value}"
-            for producer in AllyProducer
-            for owner in catalog.owners_for(producer)
+            f"{catalog._mechanic_slug(owner)}.{producer.value}" for producer in AllyProducer for owner in catalog.owners_for(producer)
         }
         assert mechanics == self._packet_capabilities()
 
@@ -89,9 +83,7 @@ class TestTheEntryShapeDecidesWhoCarriesAProducer:
     def test_the_ally_registry_is_matched_exactly(self) -> None:
         """The hand-authored registry is refresh-inert, so exact is safe."""
         entry = dict(catalog.item_effects.ALLY_ITEM_EFFECTS["Cryptbloom"])
-        assert catalog.producers_for("ALLY_ITEM_EFFECTS", entry) == (
-            AllyProducer.LIFE_FROM_DEATH,
-        )
+        assert catalog.producers_for("ALLY_ITEM_EFFECTS", entry) == (AllyProducer.LIFE_FROM_DEATH,)
         entry["life_from_death_second_thought"] = 1.0
         assert catalog.producers_for("ALLY_ITEM_EFFECTS", entry) == ()
 
@@ -111,10 +103,7 @@ class TestTheEntryShapeDecidesWhoCarriesAProducer:
     def test_one_record_may_carry_two_producers(self) -> None:
         """Dream Maker's two bubbles are two mechanics on one record."""
         entry = catalog.item_effects.ALLY_ITEM_EFFECTS["Dream Maker"]
-        assert set(catalog.producers_for("ALLY_ITEM_EFFECTS", entry)) == {
-            AllyProducer.BLUE_BUBBLE,
-            AllyProducer.PURPLE_BUBBLE,
-        }
+        assert set(catalog.producers_for("ALLY_ITEM_EFFECTS", entry)) == {AllyProducer.BLUE_BUBBLE, AllyProducer.PURPLE_BUBBLE}
 
 
 class TestASlotRefusesWhatItsDeclarationDoesNotCarry:
@@ -124,9 +113,7 @@ class TestASlotRefusesWhatItsDeclarationDoesNotCarry:
         slot = _slot(AllyProducer.CONSONANCE)
         assert slot.owner == "Diadem of Songs"
         assert slot.value("consonance_max_mana_ratio") == (
-            catalog.item_effects.ally_item_effect_value(
-                "Diadem of Songs", "consonance_max_mana_ratio"
-            )
+            catalog.item_effects.ally_item_effect_value("Diadem of Songs", "consonance_max_mana_ratio")
         )
 
     def test_an_undeclared_value_is_a_stop(self) -> None:
@@ -135,20 +122,12 @@ class TestASlotRefusesWhatItsDeclarationDoesNotCarry:
 
     def test_a_level_ramp_rises_with_the_level_it_is_read_at(self) -> None:
         slot = _slot(AllyProducer.SOUL_SIPHON)
-        assert slot.level_value("charge_cap_min", 1) < slot.level_value(
-            "charge_cap_min", 18
-        )
+        assert slot.level_value("charge_cap_min", 1) < slot.level_value("charge_cap_min", 18)
 
     def test_a_ramp_says_whose_level_reads_it(self) -> None:
         """Soul Siphon's cap is the *holder's*: the charges are the holder's."""
-        assert (
-            _slot(AllyProducer.SOUL_SIPHON).level_subject("charge_cap_min")
-            is LevelSubject.HOLDER
-        )
-        assert (
-            _slot(AllyProducer.PURIFY).level_subject("heal_min")
-            is LevelSubject.RECIPIENT
-        )
+        assert _slot(AllyProducer.SOUL_SIPHON).level_subject("charge_cap_min") is LevelSubject.HOLDER
+        assert _slot(AllyProducer.PURIFY).level_subject("heal_min") is LevelSubject.RECIPIENT
 
     def test_an_undeclared_ramp_has_no_subject_to_read(self) -> None:
         with pytest.raises(InterpretationError, match="declares no"):
@@ -164,9 +143,7 @@ class TestASlotRefusesWhatItsDeclarationDoesNotCarry:
         from src.calculator.ally_packet_shape import _producer
 
         slots = resolve_slots(catalog.owners_for(AllyProducer.SHARED_RICHES))
-        assert (
-            len(slots[AllyProducer.SHARED_RICHES]) == 2
-        ), "the two support-quest stages are the live two-holder case"
+        assert len(slots[AllyProducer.SHARED_RICHES]) == 2, "the two support-quest stages are the live two-holder case"
         with pytest.raises(ValueError, match="how two of them combine"):
             _producer(slots, AllyProducer.SHARED_RICHES)
 
@@ -209,8 +186,7 @@ class TestTheEmissionShapeIsAskableWithoutNamingAnItem:
             slot
             for producer in AllyProducer
             for slot in resolve_slots(catalog.owners_for(producer)).get(producer, ())
-            if slot.trigger is PacketTrigger.CROWD_CONTROL
-            and slot.emits(PacketKind.SHIELD, Recipients.SELF)
+            if slot.trigger is PacketTrigger.CROWD_CONTROL and slot.emits(PacketKind.SHIELD, Recipients.SELF)
         )
         assert tuple(slot.producer for slot in armed) == (AllyProducer.EVERLASTING,)
 
@@ -222,9 +198,7 @@ class TestTheEmissionShapeIsAskableWithoutNamingAnItem:
         assert arming.match({"cc_kind": "stun"}, is_melee=False) == "immobilize"
         assert arming.match({"cc_kind": "slow"}, is_melee=True) == "slow"
         assert arming.match({"cc_kind": "slow"}, is_melee=False) == ""
-        assert arming.source == SourceReceipt.from_mapping(
-            catalog.item_effects.ITEM_INPUT_OPTIONS["Fimbulwinter"]
-        )
+        assert arming.source == SourceReceipt.from_mapping(catalog.item_effects.ITEM_INPUT_OPTIONS["Fimbulwinter"])
 
     def test_a_producer_nothing_arms_is_a_stop(self) -> None:
         """Fanfare rides the same trigger and no rule says which control."""
@@ -244,10 +218,7 @@ class TestDFiftysSecondTargetIsDeclaredNotInferred:
         """The runtime-computed kind became two declared packets."""
         payload = _slot(AllyProducer.STARLIT_GRACE).rule.payload
         assert isinstance(payload, AllyPacketRule)
-        assert {spec.kind for spec in payload.packets} == {
-            PacketKind.HEAL,
-            PacketKind.SHIELD,
-        }
+        assert {spec.kind for spec in payload.packets} == {PacketKind.HEAL, PacketKind.SHIELD}
 
 
 class TestTheCompiledLaneAnswerIsDerived:
@@ -302,9 +273,7 @@ class TestTheWalkLaneCompilesTheDeclaredNumbers:
     """One value-typed field per declared reference, and no walk state."""
 
     def test_the_family_is_served_on_the_walk_lane_only(self) -> None:
-        assert INTERPRETERS[(RuleFamily.ALLY_PACKET, EngineLane.RECEIPT_WALK)] is (
-            packet_fields
-        )
+        assert INTERPRETERS[(RuleFamily.ALLY_PACKET, EngineLane.RECEIPT_WALK)] is (packet_fields)
         assert (RuleFamily.ALLY_PACKET, EngineLane.PAIR_ENGINE) not in INTERPRETERS
 
     def test_every_declared_reference_becomes_one_field(self) -> None:
@@ -314,21 +283,12 @@ class TestTheWalkLaneCompilesTheDeclaredNumbers:
         fields = packet_fields(
             rule,
             catalog.build_context(
-                rule.owner,
-                FightFacts(
-                    level=11,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=False,
-                ),
+                rule.owner, FightFacts(level=11, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=False)
             ),
             EngineLane.RECEIPT_WALK,
         )
         assert len(fields) == len(payload.values)
-        assert {field.name for field in fields} == {
-            "charge_damage_ratio",
-            "charge_cap_min",
-        }
+        assert {field.name for field in fields} == {"charge_damage_ratio", "charge_cap_min"}
         assert all(field.lane is EngineLane.RECEIPT_WALK for field in fields)
         assert all(isinstance(field.value, float) for field in fields)
 

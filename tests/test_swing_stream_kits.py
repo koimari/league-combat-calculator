@@ -85,9 +85,7 @@ class TestTheWindowOpensAtTheGrantingSlotsCast:
             auto_attack_uptime=1.0,
             one_rotation=False,
             windup=None,
-            declared=SimpleNamespace(
-                charged_strikes=SimpleNamespace(swing_schedule=None)
-            ),
+            declared=SimpleNamespace(charged_strikes=SimpleNamespace(swing_schedule=None)),
         )
         state.impact_phase = MethodType(FightState.impact_phase, state)
         state.as_window_impacts = MethodType(FightState.as_window_impacts, state)
@@ -113,15 +111,11 @@ class TestTheWindowOpensAtTheGrantingSlotsCast:
             ("Sivir", "W", 4.0, 40.0, 0),
         ],
     )
-    def test_the_non_q_window_rates_the_swings_inside_it(
-        self, champion, slot, duration, granted, claimed
-    ):
+    def test_the_non_q_window_rates_the_swings_inside_it(self, champion, slot, duration, granted, claimed):
         result = _fight(champion)
         unbuffed = _fight(champion, ability_ranks=dict(_RANKS, **{slot: 0}))
         base_as = unbuffed["champion_stats"]["attack_speed"]
-        buffed_as = base_as + unbuffed["champion_stats"]["attack_speed_ratio"] * (
-            granted / 100.0
-        )
+        buffed_as = base_as + unbuffed["champion_stats"]["attack_speed_ratio"] * (granted / 100.0)
         # The published stat is the grant on top of the build's own.
         assert result["champion_stats"]["bonus_attack_speed"] == pytest.approx(
             unbuffed["champion_stats"]["bonus_attack_speed"] + granted, abs=1e-6
@@ -135,13 +129,8 @@ class TestTheWindowOpensAtTheGrantingSlotsCast:
         phase = champion_windup(get_champion(champion)).phase(base_as)
         banked = start * base_as
         first = math.ceil(banked - phase)
-        assert (
-            len(inside)
-            == math.ceil(banked + buffed_as * duration - phase) - first - claimed
-        )
-        assert inside[0] == pytest.approx(
-            start + (first + claimed + phase - banked) / buffed_as, abs=1e-3
-        )
+        assert len(inside) == math.ceil(banked + buffed_as * duration - phase) - first - claimed
+        assert inside[0] == pytest.approx(start + (first + claimed + phase - banked) / buffed_as, abs=1e-3)
         if len(after) > 1:  # published times are rounded to the millisecond
             # A later empowered cast may claim a swing, leaving a two-cycle gap.
             gaps = [later - earlier for earlier, later in zip(after, after[1:])]
@@ -162,9 +151,7 @@ class TestTwistedFate:
     def test_the_attack_speed_is_innate_so_autos_only_keeps_it(self):
         result = _fight("Twisted Fate", fight_mode="auto_only")
         unranked = _fight("Twisted Fate", ability_ranks=dict(_RANKS, E=0))
-        assert result["champion_stats"]["bonus_attack_speed"] == pytest.approx(
-            unranked["champion_stats"]["bonus_attack_speed"] + 55.0
-        )
+        assert result["champion_stats"]["bonus_attack_speed"] == pytest.approx(unranked["champion_stats"]["bonus_attack_speed"] + 55.0)
         assert result["breakdown"]["on_hit_ability_E"]["count"] == 3
 
     def test_rageblade_phantoms_stack_the_deck(self):
@@ -202,9 +189,7 @@ class TestTeemo:
         # The committed accounting: from the first swing through the last
         # swing's full 4 seconds, at the Total Poison Damage rate.
         times = [float(e["time"]) for e in _swings(result)]
-        assert poison["total_damage"] == pytest.approx(
-            (max(times) - min(times) + 4.0) * 120.0 / 4.0, abs=0.1
-        )
+        assert poison["total_damage"] == pytest.approx((max(times) - min(times) + 4.0) * 120.0 / 4.0, abs=0.1)
 
 
 class TestMordekaiser:
@@ -214,27 +199,18 @@ class TestMordekaiser:
         result = _fight("Mordekaiser", ["Rabadon's Deathcap"])
         row = result["breakdown"]["on_hit_ability_passive"]
         assert row["count"] == result["breakdown"]["auto_attacks"]["count"]
-        assert row["damage_per_hit"] == pytest.approx(
-            0.4 * result["champion_stats"]["ability_power"]
-        )
+        assert row["damage_per_hit"] == pytest.approx(0.4 * result["champion_stats"]["ability_power"])
 
     def test_the_aura_ticks_from_the_third_hit_to_the_fight_end(self):
         result = _fight("Mordekaiser")
         aura = result["breakdown"]["passive_darkness_rise"]
-        ticks = [
-            float(e["time"])
-            for e in result["damage_events"]
-            if e.get("source") == "passive_darkness_rise"
-        ]
+        ticks = [float(e["time"]) for e in result["damage_events"] if e.get("source") == "passive_darkness_rise"]
         # Q at 0, an auto at 0, E's claw at 0.5: the third hit is the claw.
         assert ticks == pytest.approx([0.5 + step for step in range(1, 10)])
         assert aura["total_damage"] == pytest.approx(9 * (5.0 + 0.05 * 10_000))
 
     def test_no_fight_window_means_no_aura(self):
-        assert (
-            "passive_darkness_rise"
-            not in _fight("Mordekaiser", fight_mode="one_rotation")["breakdown"]
-        )
+        assert "passive_darkness_rise" not in _fight("Mordekaiser", fight_mode="one_rotation")["breakdown"]
 
 
 class TestXayah:
@@ -246,9 +222,7 @@ class TestXayah:
         attack_damage = result["champion_stats"]["attack_damage"]
         for swing in _swings(result):
             inside = start <= float(swing["time"]) < start + 4.0
-            assert swing["damage"] == pytest.approx(
-                attack_damage * (1.25 if inside else 1.0)
-            )
+            assert swing["damage"] == pytest.approx(attack_damage * (1.25 if inside else 1.0))
         assert result["breakdown"]["W"]["total_damage"] == 0.0
 
 
@@ -259,14 +233,10 @@ class TestThresh:
         result = _fight("Thresh")
         swings = result["breakdown"]["auto_attacks"]["count"]
         assert result["breakdown"]["on_hit_ability_E_passive"]["count"] == swings
-        assert result["breakdown"]["on_hit_ability_E_passive"]["damage_per_hit"] == (
-            pytest.approx(40 * 1.7)
-        )
+        assert result["breakdown"]["on_hit_ability_E_passive"]["damage_per_hit"] == (pytest.approx(40 * 1.7))
         opener = result["breakdown"]["on_hit_ability_E_opener"]
         assert opener["count"] == 1
-        assert opener["damage_per_hit"] == pytest.approx(
-            2.1 * result["champion_stats"]["attack_damage"]
-        )
+        assert opener["damage_per_hit"] == pytest.approx(2.1 * result["champion_stats"]["attack_damage"])
 
 
 class TestPermanentAndWeightedGrants:
@@ -275,18 +245,12 @@ class TestPermanentAndWeightedGrants:
     def test_terrashape_holds_in_autos_only(self):
         result = _fight("Qiyana", fight_mode="auto_only")
         unranked = _fight("Qiyana", ability_ranks=dict(_RANKS, W=0))
-        assert result["champion_stats"]["bonus_attack_speed"] == pytest.approx(
-            unranked["champion_stats"]["bonus_attack_speed"] + 35.0
-        )
+        assert result["champion_stats"]["bonus_attack_speed"] == pytest.approx(unranked["champion_stats"]["bonus_attack_speed"] + 35.0)
 
     def test_shattered_earth_covers_the_fight_when_cast_on_cooldown(self):
         result = _fight("Skarner")
         unranked = _fight("Skarner", ability_ranks=dict(_RANKS, Q=0))
-        assert result["champion_stats"]["bonus_attack_speed"] == pytest.approx(
-            unranked["champion_stats"]["bonus_attack_speed"] + 40.0
-        )
+        assert result["champion_stats"]["bonus_attack_speed"] == pytest.approx(unranked["champion_stats"]["bonus_attack_speed"] + 40.0)
         upheaval = _fight("Skarner", champion_options={"q_variant": 1})
         assert "stat_buff" not in upheaval["breakdown"]["Q"]
-        assert upheaval["champion_stats"]["bonus_attack_speed"] == pytest.approx(
-            unranked["champion_stats"]["bonus_attack_speed"]
-        )
+        assert upheaval["champion_stats"]["bonus_attack_speed"] == pytest.approx(unranked["champion_stats"]["bonus_attack_speed"])

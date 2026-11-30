@@ -26,22 +26,13 @@ TARGET_2000_HP = {"target_max_health": 2000.0}
 
 ALL_MAXED = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
-STATS_100AP = {
-    "attack_damage": 100.0,
-    "bonus_attack_damage": 0.0,
-    "ability_power": 100.0,
-}
+STATS_100AP = {"attack_damage": 100.0, "bonus_attack_damage": 0.0, "ability_power": 100.0}
 
 
 def _parse_100ap(aurora_data, ranks=None, target=TARGET_2000_HP):
     """Parse Aurora at level 18 with 100 AP and explicit ranks."""
     return parse_abilities(
-        aurora_data,
-        18,
-        100.0,
-        ability_ranks=ranks or dict(ALL_MAXED),
-        champion_stats=dict(STATS_100AP),
-        target_stats=dict(target),
+        aurora_data, 18, 100.0, ability_ranks=ranks or dict(ALL_MAXED), champion_stats=dict(STATS_100AP), target_stats=dict(target)
     )
 
 
@@ -267,9 +258,7 @@ class TestFightEngineIntegration:
             target_stats=dict(TARGET_2000_HP),
         )
 
-    def test_passive_procs_from_ability_hits_alone(
-        self, aurora_data, attacker_stats
-    ) -> None:
+    def test_passive_procs_from_ability_hits_alone(self, aurora_data, attacker_stats) -> None:
         """No autos: Q (2 hits) + E (1) + R (1) = 4 hits -> 1 proc = 74."""
         stats = attacker_stats(ability_power=100.0)
         abilities = self._abilities(aurora_data, stats)
@@ -280,30 +269,19 @@ class TestFightEngineIntegration:
         assert [event["time"] for event in passive["damage_events"]] == [0.0]
         assert "on_hit_ability_passive" in result["timeline_coverage"]["exact_sources"]
 
-    def test_passive_procs_mix_autos_and_abilities(
-        self, aurora_data, attacker_stats
-    ) -> None:
+    def test_passive_procs_mix_autos_and_abilities(self, aurora_data, attacker_stats) -> None:
         """2 autos + 4 ability hits = 6 hits -> 2 procs = 148."""
         stats = attacker_stats(ability_power=100.0)
         abilities = self._abilities(aurora_data, stats)
-        result = _fight(
-            stats,
-            abilities,
-            fight_duration_seconds=2.0,
-            auto_attack_uptime=1.0,
-        )
+        result = _fight(stats, abilities, fight_duration_seconds=2.0, auto_attack_uptime=1.0)
         passive = result["breakdown"]["on_hit_ability_passive"]
         assert passive["count"] == 2
         assert passive["total_damage"] == pytest.approx(148.0, abs=0.1)
 
-    def test_passive_partial_stacks_do_not_proc(
-        self, aurora_data, attacker_stats
-    ) -> None:
+    def test_passive_partial_stacks_do_not_proc(self, aurora_data, attacker_stats) -> None:
         """A lone E is 1 hit -> 0 complete procs -> 0 passive damage."""
         stats = attacker_stats(ability_power=100.0)
-        abilities = self._abilities(
-            aurora_data, stats, ranks={"Q": 0, "W": 0, "E": 5, "R": 0}
-        )
+        abilities = self._abilities(aurora_data, stats, ranks={"Q": 0, "W": 0, "E": 5, "R": 0})
         result = _fight(stats, abilities)
         passive = result["breakdown"]["on_hit_ability_passive"]
         assert passive["count"] == 0
@@ -313,27 +291,16 @@ class TestFightEngineIntegration:
         """Q first (185) drops target to 1815/2000; recast interpolates:
         185 + 92.5 * 0.0925 = 193.556 -> Q total 378.556 (unmitigated)."""
         stats = attacker_stats(ability_power=100.0)
-        abilities = self._abilities(
-            aurora_data, stats, ranks={"Q": 5, "W": 0, "E": 0, "R": 0}
-        )
+        abilities = self._abilities(aurora_data, stats, ranks={"Q": 5, "W": 0, "E": 0, "R": 0})
         result = _fight(stats, abilities)
         q_total = result["breakdown"]["Q"]["total_damage"]
         assert q_total == pytest.approx(378.556, abs=0.1)
 
-    def test_q_casts_include_recast_every_cast(
-        self, aurora_data, attacker_stats
-    ) -> None:
+    def test_q_casts_include_recast_every_cast(self, aurora_data, attacker_stats) -> None:
         """Timed mode: every Q cast deals both hits (recast auto-fires)."""
         stats = attacker_stats(ability_power=100.0)
-        abilities = self._abilities(
-            aurora_data, stats, ranks={"Q": 5, "W": 0, "E": 0, "R": 0}
-        )
-        result = _fight(
-            stats,
-            abilities,
-            one_rotation=False,
-            fight_duration_seconds=10.0,
-        )
+        abilities = self._abilities(aurora_data, stats, ranks={"Q": 5, "W": 0, "E": 0, "R": 0})
+        result = _fight(stats, abilities, one_rotation=False, fight_duration_seconds=10.0)
         q_row = result["breakdown"]["Q"]
         # Rank 5 CD 7s over 10s -> 2 casts; each cast >= 370 raw.
         assert q_row["casts"] == 2
@@ -348,13 +315,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Aurora")
-        assert aurora.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "slow",
-            "R": "slow",
-            "P": "none",
-        }
+        assert aurora.MODULE_CC == {"Q": "none", "W": "none", "E": "slow", "R": "slow", "P": "none"}
         assert "slows them by 80%" in " ".join(cc_review.slot_text(data, "E").split())
         assert "slow them by 30%" in " ".join(cc_review.slot_text(data, "R").split())
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
@@ -364,10 +325,4 @@ class TestModuleCoverage:
     def test_all_five_slots_covered(self) -> None:
         from src.calculator.champions.aurora import MODULE_COVERAGE
 
-        assert MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "no_damage",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "no_damage", "E": "modeled", "R": "modeled"}

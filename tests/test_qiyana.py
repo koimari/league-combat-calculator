@@ -8,11 +8,7 @@ from tests import cc_review
 
 def _q_part(variant):
     abilities = parse_champion_abilities(
-        get_champion("Qiyana"),
-        18,
-        0.0,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        champion_options={"q_variant": variant},
+        get_champion("Qiyana"), 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"q_variant": variant}
     )
     (part,) = abilities["Q"]["parts"]
     return part
@@ -26,13 +22,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Qiyana")
-        assert qiyana.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "E": "none",
-            "R": "stun",
-            "P": "none",
-            "W": "none",
-        }
+        assert qiyana.MODULE_CC == {"Q": CC_PER_PART, "E": "none", "R": "stun", "P": "none", "W": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
         # R's windblast knocks back but damages nobody; the priced row is
         # the shockwave, which damages and stuns.

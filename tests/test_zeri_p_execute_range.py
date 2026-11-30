@@ -33,11 +33,7 @@ import pytest
 
 from src import app as app_module
 from src.calculator.atomizer import hash_domain_file
-from src.calculator.champions import (
-    get_champion_module_contract,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_module_contract, get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.packet_module import packet_spec_sha256
 from src.calculator.champions.slot_extract import extract_named, find_named_leveling
 from src.calculator.champions.zeri import PACKET_SHA256
@@ -53,15 +49,9 @@ from src.calculator.fight.config import FightConfig
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
 _ZERI_DATA = _CHAMPION_DATA["Zeri"]
 _P_ABILITY = _ZERI_DATA["abilities"]["P"][0]
-_P_ATOMS = json.loads(Path("data/atoms/champions.json").read_text(encoding="utf-8"))[
-    "objects"
-]["Zeri"]
-_MANIFEST_CHAMPIONS = json.loads(
-    Path("data/atoms/manifest.json").read_text(encoding="utf-8")
-)["domains"]["champions"]
-_PACKET_ZERI = json.loads(
-    Path("static/reviewed-packets.json").read_text(encoding="utf-8")
-)["champions"]["Zeri"]
+_P_ATOMS = json.loads(Path("data/atoms/champions.json").read_text(encoding="utf-8"))["objects"]["Zeri"]
+_MANIFEST_CHAMPIONS = json.loads(Path("data/atoms/manifest.json").read_text(encoding="utf-8"))["domains"]["champions"]
+_PACKET_ZERI = json.loads(Path("static/reviewed-packets.json").read_text(encoding="utf-8"))["champions"]["Zeri"]
 _PACKET_PATH = Path("static/reviewed-packets.json")
 
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
@@ -69,28 +59,7 @@ _LEVELS = (1, 6, 11, 18, 20)
 _REF_MAX_HP = 2358.0  # the level-18 reference target (Ahri, no items)
 
 # The cached 20-value leveling rows (levels 1..20, indexed level-1).
-_ZAP_ROW = [
-    10,
-    10.64,
-    11.3,
-    12,
-    12.73,
-    13.49,
-    14.28,
-    15.1,
-    15.95,
-    16.83,
-    17.74,
-    18.69,
-    19.66,
-    20.67,
-    21.7,
-    22.77,
-    23.87,
-    25,
-    26.16,
-    27.35,
-]
+_ZAP_ROW = [10, 10.64, 11.3, 12, 12.73, 13.49, 14.28, 15.1, 15.95, 16.83, 17.74, 18.69, 19.66, 20.67, 21.7, 22.77, 23.87, 25, 26.16, 27.35]
 _THRESHOLD_ROW = [
     70,
     75.29,
@@ -113,50 +82,8 @@ _THRESHOLD_ROW = [
     165.29,
     170.59,
 ]
-_FULL_BASE_ROW = [
-    75,
-    80,
-    85,
-    90,
-    95,
-    100,
-    105,
-    110,
-    115,
-    120,
-    125,
-    130,
-    135,
-    140,
-    145,
-    150,
-    155,
-    160,
-    165,
-    170,
-]
-_FULL_MAXHP_ROW = [
-    1,
-    1.59,
-    2.18,
-    2.76,
-    3.35,
-    3.94,
-    4.53,
-    5.12,
-    5.71,
-    6.29,
-    6.88,
-    7.47,
-    8.06,
-    8.65,
-    9.24,
-    9.82,
-    10.41,
-    11,
-    11.59,
-    12.18,
-]
+_FULL_BASE_ROW = [75, 80, 85, 90, 95, 100, 105, 110, 115, 120, 125, 130, 135, 140, 145, 150, 155, 160, 165, 170]
+_FULL_MAXHP_ROW = [1, 1.59, 2.18, 2.76, 3.35, 3.94, 4.53, 5.12, 5.71, 6.29, 6.88, 7.47, 8.06, 8.65, 9.24, 9.82, 10.41, 11, 11.59, 12.18]
 _AP_RATIO = 0.20
 
 
@@ -198,12 +125,7 @@ def _stats(level: int = 18, ap: float = 0.0) -> dict:
     }
 
 
-def _parse(
-    level: int = 18,
-    ap: float = 0.0,
-    ranks: dict | None = None,
-    target_max: float = _REF_MAX_HP,
-):
+def _parse(level: int = 18, ap: float = 0.0, ranks: dict | None = None, target_max: float = _REF_MAX_HP):
     stats = _stats(level, ap)
     return stats, parse_champion_abilities(
         get_champion("Zeri"),
@@ -276,11 +198,7 @@ def _leveling(ability: dict, attribute: str) -> dict:
 
 
 def _atom(atom_id: str, name: str | None = None) -> dict:
-    matches = [
-        atom
-        for atom in _P_ATOMS
-        if atom["atom_id"] == atom_id and (name is None or atom.get("name") == name)
-    ]
+    matches = [atom for atom in _P_ATOMS if atom["atom_id"] == atom_id and (name is None or atom.get("name") == name)]
     assert len(matches) == 1, f"atom {atom_id!r} name={name!r}: {len(matches)}"
     return matches[0]
 
@@ -363,12 +281,8 @@ class TestSourceEvidence:
         # them with the uncharged threshold row.
         leveling = _P_ABILITY["effects"][2]["leveling"]
         by_name = {row["attribute"]: row for row in leveling}
-        assert by_name["Per-Level Scaling"]["modifiers"][0]["values"] == (
-            _FULL_BASE_ROW
-        )
-        assert by_name["Max Health Damage"]["modifiers"][0]["values"] == (
-            _FULL_MAXHP_ROW
-        )
+        assert by_name["Per-Level Scaling"]["modifiers"][0]["values"] == (_FULL_BASE_ROW)
+        assert by_name["Max Health Damage"]["modifiers"][0]["values"] == (_FULL_MAXHP_ROW)
         assert by_name["Max Health Damage"]["modifiers"][0]["units"] == ["%"] * 20
 
     def test_p_metadata_fields(self):
@@ -394,17 +308,12 @@ class TestSourceEvidence:
         assert spec["base"] == [0.0] * 20
         # The ratio row is the full-charge %maxHP curve in FRACTION form
         # (0.01 == the wiki's 1%) - the misattribution is exact.
-        assert spec["ratios"] == [
-            {"stat": "targetMaxHp", "values": [v / 100.0 for v in _FULL_MAXHP_ROW]}
-        ]
+        assert spec["ratios"] == [{"stat": "targetMaxHp", "values": [v / 100.0 for v in _FULL_MAXHP_ROW]}]
 
     def test_module_packet_hash_pins_manifest_digest(self):
         # The module's PACKET_SHA256 is the canonical digest of the Zeri
         # packet manifest entry - drift in either file trips this.
-        assert (
-            PACKET_SHA256
-            == "f03ac495eb30baef9672e60deb2f448b0da551e22e39c3113cbc0cfee9e1c055"
-        )
+        assert PACKET_SHA256 == "f03ac495eb30baef9672e60deb2f448b0da551e22e39c3113cbc0cfee9e1c055"
         assert packet_spec_sha256(_PACKET_ZERI) == PACKET_SHA256
 
     def test_module_meta_declares_no_options(self):
@@ -440,15 +349,8 @@ class TestSourceEvidence:
         assert _atom("damage.basic-attack", "ZeriPassive")["units"] == ["flat"]
         q_execute = _atom("damage.execute", "ZeriQ")
         assert q_execute["values"] == [0.0, 0.0, 25000.0, 6154.0]
-        assert _atom("damage.execute", "ZeriQMis")["values"] == [
-            0.0,
-            0.0,
-            25000.0,
-            6154.0,
-        ]
-        execute_atoms = [
-            atom for atom in _P_ATOMS if atom["atom_id"] == "damage.execute"
-        ]
+        assert _atom("damage.execute", "ZeriQMis")["values"] == [0.0, 0.0, 25000.0, 6154.0]
+        execute_atoms = [atom for atom in _P_ATOMS if atom["atom_id"] == "damage.execute"]
         assert [atom["name"] for atom in execute_atoms] == ["ZeriQ", "ZeriQMis"]
         # No threshold numbers anywhere in the passive/execute atoms (the
         # 70.0 that appears elsewhere in the catalog is ZeriR's cast
@@ -488,13 +390,7 @@ class TestThresholdCurve:
         # can rely on ("Bonus Damage" attribute, rank == level).
         stats = _stats(18, 0.0)
         for level in _LEVELS:
-            resolved = extract_named(
-                _P_ABILITY,
-                "Bonus Damage",
-                level,
-                stats,
-                {"target_max_health": _REF_MAX_HP},
-            )
+            resolved = extract_named(_P_ABILITY, "Bonus Damage", level, stats, {"target_max_health": _REF_MAX_HP})
             assert resolved == pytest.approx(_threshold(level))
 
     def test_parse_entry_exposes_threshold_at_every_level(self):
@@ -522,25 +418,11 @@ class TestApTerm:
         # The "% AP" modifier survived the half-parse, so the engine
         # extractor prices the 20% AP term: +20 at 100 AP, +100 at 500.
         stats = _stats(18, 100.0)
-        assert extract_named(_P_ABILITY, "Bonus Damage", 1, stats, {}) == pytest.approx(
-            90.0
-        )  # 70 + 20
-        assert extract_named(
-            _P_ABILITY, "Bonus Damage", 18, stats, {}
-        ) == pytest.approx(
-            180.0
-        )  # 160 + 20
+        assert extract_named(_P_ABILITY, "Bonus Damage", 1, stats, {}) == pytest.approx(90.0)  # 70 + 20
+        assert extract_named(_P_ABILITY, "Bonus Damage", 18, stats, {}) == pytest.approx(180.0)  # 160 + 20
         stats500 = _stats(18, 500.0)
-        assert extract_named(
-            _P_ABILITY, "Bonus Damage", 18, stats500, {}
-        ) == pytest.approx(
-            260.0
-        )  # 160 + 100
-        assert extract_named(
-            _P_ABILITY, "Bonus Damage", 20, stats500, {}
-        ) == pytest.approx(
-            270.59
-        )  # 170.59 + 100
+        assert extract_named(_P_ABILITY, "Bonus Damage", 18, stats500, {}) == pytest.approx(260.0)  # 160 + 100
+        assert extract_named(_P_ABILITY, "Bonus Damage", 20, stats500, {}) == pytest.approx(270.59)  # 170.59 + 100
 
     def test_threshold_helper_prices_ap(self):
         assert _threshold(1, 100.0) == pytest.approx(90.0)
@@ -555,9 +437,7 @@ class TestApTerm:
         value = float(entry.get("execute_threshold_ratio", 0.0) or 0.0)
         assert value * _REF_MAX_HP == pytest.approx(180.0)
         _, abilities500 = _parse(18, 500.0)
-        value500 = float(
-            abilities500["passive"].get("execute_threshold_ratio", 0.0) or 0.0
-        )
+        value500 = float(abilities500["passive"].get("execute_threshold_ratio", 0.0) or 0.0)
         assert value500 * _REF_MAX_HP == pytest.approx(260.0)
 
 
@@ -574,14 +454,7 @@ class TestExecuteSemantics:
     # 160 is the threshold itself, and the comparison is inclusive.
     @pytest.mark.parametrize("target_health", [159.99, 160.0])
     def test_a_target_at_or_below_the_threshold_is_executed(self, target_health):
-        result = _fight(
-            level=18,
-            ap=0.0,
-            ranks=dict.fromkeys("QWER", 0),
-            target_health=target_health,
-            auto_attack_uptime=1.0,
-            duration=2.0,
-        )
+        result = _fight(level=18, ap=0.0, ranks=dict.fromkeys("QWER", 0), target_health=target_health, auto_attack_uptime=1.0, duration=2.0)
         assert result["target_ending_health"] == 0.0
 
     def test_survives_above_threshold_today(self):
@@ -589,9 +462,7 @@ class TestExecuteSemantics:
         # execute seam, a target at 160.01 (> threshold 160) survives
         # untouched (no damage priced, no execute).  Post-completion the
         # seam must keep it: above the threshold the zap never executes.
-        result = _fight(
-            level=18, ap=0.0, ranks=dict.fromkeys("QWER", 0), target_health=160.01
-        )
+        result = _fight(level=18, ap=0.0, ranks=dict.fromkeys("QWER", 0), target_health=160.01)
         assert result["target_ending_health"] == pytest.approx(160.01)
 
     def test_zap_damage_counts_toward_threshold(self):
@@ -600,14 +471,7 @@ class TestExecuteSemantics:
         # executed.  (Post-completion the zap's damage must be priced for
         # this to hold; if the completion prices only the threshold, this
         # pin documents the interaction for the coordinator.)
-        result = _fight(
-            level=18,
-            ap=0.0,
-            ranks=dict.fromkeys("QWER", 0),
-            target_health=180.0,
-            auto_attack_uptime=1.0,
-            duration=2.0,
-        )
+        result = _fight(level=18, ap=0.0, ranks=dict.fromkeys("QWER", 0), target_health=180.0, auto_attack_uptime=1.0, duration=2.0)
         assert result["target_ending_health"] == 0.0
 
 
@@ -644,9 +508,7 @@ class TestUnchargedVsFullCharge:
         # total equals exactly the Q+W+E+R sum (the misattributed
         # full-charge ratio is dead - total_raw 0 drops the row).
         body = _api({}).get_json()
-        assert {"Q", "W", "E", "R", "auto_attacks", "on_hit_ability_passive"} <= set(
-            body["breakdown"].keys()
-        )
+        assert {"Q", "W", "E", "R", "auto_attacks", "on_hit_ability_passive"} <= set(body["breakdown"].keys())
         row_total = sum(row["total_damage"] for row in body["breakdown"].values())
         # Per-row one-decimal rounding can drift the sum by 0.1 vs the
         # rounded total; the point is no passive row contributes.
@@ -677,14 +539,10 @@ class TestFailClosed:
         # to the exact threshold - never a stale-literal fallback and
         # never a silent zero (the Statikk-Shiv failure mode).
         stats = _stats(18, 0.0)
-        assert extract_named(
-            _P_ABILITY, "Bonus Damage", 18, stats, {}
-        ) == pytest.approx(160.0)
+        assert extract_named(_P_ABILITY, "Bonus Damage", 18, stats, {}) == pytest.approx(160.0)
         # The zap-damage row is equally resolvable (pinned as evidence;
         # its pricing is not pinned here - AMBIGUITY 5).
-        assert extract_named(
-            _P_ABILITY, "Per-Level Scaling", 18, stats, {}
-        ) == pytest.approx(25.0)
+        assert extract_named(_P_ABILITY, "Per-Level Scaling", 18, stats, {}) == pytest.approx(25.0)
 
     def test_no_atom_can_go_stale_for_the_threshold(self):
         # There is no atom root for the threshold numbers - the only
@@ -702,10 +560,7 @@ class TestFailClosed:
         # and must fail closed with a named 400 (the Asol convention).
         response = _api({"execute_range_bonus": 1})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options contains unknown option execute_range_bonus"
-        )
+        assert response.get_json()["error"] == "champion_options contains unknown option execute_range_bonus"
 
     def test_passive_prices_zero_damage_at_every_level_today(self):
         for level in range(1, 21):
@@ -717,13 +572,9 @@ class TestFailClosed:
         # index min(level, 20) - 1; level 20 resolves the last value and
         # never overruns.
         stats = _stats(20, 0.0)
-        assert extract_named(
-            _P_ABILITY, "Bonus Damage", 20, stats, {}
-        ) == pytest.approx(170.59)
+        assert extract_named(_P_ABILITY, "Bonus Damage", 20, stats, {}) == pytest.approx(170.59)
         stats1 = _stats(1, 0.0)
-        assert extract_named(
-            _P_ABILITY, "Bonus Damage", 1, stats1, {}
-        ) == pytest.approx(70.0)
+        assert extract_named(_P_ABILITY, "Bonus Damage", 1, stats1, {}) == pytest.approx(70.0)
 
     def test_stale_p_source_revision_is_pinned(self):
         # The module SOURCES pin the P ability entry to revision 3380499
@@ -764,13 +615,9 @@ class TestSourceAndAtomReceipts:
         # rather than a literal — stronger than a literal because it checks
         # the actual bytes every run and survives legitimate re-atomization.
         assert _MANIFEST_CHAMPIONS["object_count"] == 173
-        assert _MANIFEST_CHAMPIONS["sha256"] == hash_domain_file(
-            Path("data/atoms/champions.json")
-        )
+        assert _MANIFEST_CHAMPIONS["sha256"] == hash_domain_file(Path("data/atoms/champions.json"))
         actual = sha256_as_committed("data/champions.json")
-        assert _MANIFEST_CHAMPIONS["source_ref"].endswith(
-            f"data/champions.json@sha256:{actual[:16]};data/bin/characters"
-        )
+        assert _MANIFEST_CHAMPIONS["source_ref"].endswith(f"data/champions.json@sha256:{actual[:16]};data/bin/characters")
 
     def test_packet_spec_receipt_is_the_module_hash(self):
         # The static/reviewed-packets.json Zeri entry digests to the
@@ -780,12 +627,8 @@ class TestSourceAndAtomReceipts:
     def test_module_sources_pin_wiki_revisions(self):
         meta = get_champion_options_meta("Zeri")
         sources = {row["label"]: row for row in meta["sources"]}
-        assert sources["Zeri parent entry"]["url"] == (
-            "https://wiki.leagueoflegends.com/en-us/Zeri"
-        )
-        assert sources["Zeri P ability entry"]["url"] == (
-            "https://wiki.leagueoflegends.com/en-us/Template:Data_Zeri/I"
-        )
+        assert sources["Zeri parent entry"]["url"] == ("https://wiki.leagueoflegends.com/en-us/Zeri")
+        assert sources["Zeri P ability entry"]["url"] == ("https://wiki.leagueoflegends.com/en-us/Template:Data_Zeri/I")
         assert len(meta["sources"]) == 6  # parent + P/Q/W/E/R entries
 
     def test_typed_atom_backed_certification(self):
@@ -814,14 +657,7 @@ class TestApiOutput:
         response = _api({})
         assert response.status_code == 200
         body = response.get_json()
-        assert body["breakdown"].keys() >= {
-            "Q",
-            "W",
-            "E",
-            "R",
-            "auto_attacks",
-            "on_hit_ability_passive",
-        }
+        assert body["breakdown"].keys() >= {"Q", "W", "E", "R", "auto_attacks", "on_hit_ability_passive"}
         for event in body.get("damage_events", []):
             assert "execute_threshold_ratio" not in event
             assert "execute_source" not in event
@@ -861,12 +697,8 @@ class TestScoreReceiptParity:
         assert full["notes"] == scored["notes"]
         shared = ("time", "slot", "name", "ordinal", "resource_cost")
         assert len(full["cast_timeline"]) == len(scored["cast_timeline"])
-        for full_row, scored_row in zip(
-            full["cast_timeline"], scored["cast_timeline"], strict=False
-        ):
-            assert {k: full_row[k] for k in shared} == {
-                k: scored_row[k] for k in shared
-            }
+        for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+            assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_full_vs_score_only_byte_identical_ap_nonzero(self):
         full = _fight(level=18, ap=500.0, one_rotation=True)
@@ -876,9 +708,7 @@ class TestScoreReceiptParity:
 
     def test_timed_fight_score_parity(self):
         full = _fight(level=18, ap=0.0, one_rotation=False, duration=10.0)
-        scored = _fight(
-            level=18, ap=0.0, one_rotation=False, duration=10.0, score_only=True
-        )
+        scored = _fight(level=18, ap=0.0, one_rotation=False, duration=10.0, score_only=True)
         assert full["total_damage"] == scored["total_damage"]
         assert full["resource_ledger"] == scored["resource_ledger"]
 

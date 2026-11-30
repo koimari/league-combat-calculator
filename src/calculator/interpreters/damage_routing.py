@@ -1,29 +1,3 @@
-"""Damage routing: three mechanics that move a packet rather than resize it.
-
-None of these three is an amplifier and none is a defence the holder keeps.
-An execution decides whether a packet *ends the fight*; a shield bypass
-decides how much of the target's shielding the packet has to get through;
-and a deferral decides *when* the holder pays damage that has already
-happened.  Grouping them by that shared question is what lets the deferral,
-whose registry entry is tagged as a starting defence because that is where the
-resolver builds it, stop being a name-matched branch inside the defensive
-resolver without claiming the holder took less damage.
-
-Three lanes, because the family really is built in three places.  The pair
-engine prices the two target-side rules, the defensive resolver builds the
-deferral schedule at the opening with every other declared defence, and the
-receipt walk reads all three declarations itself.
-
-The walk lane is the odd one, because nothing here has a price: a deferral
-moves damage in time, an execution ends a fight, and a venom resizes a barrier.
-So this family's walk-side delivery is the program rider system and the kernel
-state paths, ``program.events.Defer`` and ``Execute``, the ``SurvivalAction``
-fields that carry them, and ``shield_ledger.ShieldPools.venom_factor``, and
-what the walk interpreter emits is the rider or the state adjustment rather
-than an amount.  That substitution is sound because a rider carries a stamp and
-no ``packet_source`` at all.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -45,35 +19,18 @@ from ..item_behavior import (
 )
 from ..item_behavior_catalog import build_context
 from ..value_ref import AnyValueRef, resolve
-from .damage_deferral import (
-    DEFER_DURATION_FIELD,
-    DEFER_FRACTION_FIELD,
-    DEFER_TICKS_FIELD,
-    Deferral,
-)
+from .damage_deferral import DEFER_DURATION_FIELD, DEFER_FRACTION_FIELD, DEFER_TICKS_FIELD, Deferral
 from .defense_state import DefenseSlot
 from .interpretation_error import InterpretationError
 from .rule_selection import rules_of
 
-# The field names a routing rule compiles to on the pair lane.
 EXECUTE_THRESHOLD_FIELD = "execute_threshold"
 SHIELD_BYPASS_FRACTION_FIELD = "shield_bypass_fraction"
 SHIELD_BYPASS_DURATION_FIELD = "shield_bypass_duration"
 
-# The field names a venom rule compiles to on the walk lane.  They are
-# spelled for the kernel state each one lands in rather than for the
-# declaration it came from: ``venom_keep`` is the surviving share the shield
-# ledger multiplies by, which is the complement of the declared cut, and
-# naming it after the cut is how the two would silently swap.
 VENOM_KEEP_FIELD = "venom_keep"
 VENOM_DURATION_FIELD = "venom_duration"
 
-
-# Which reference each fight-free field is read from, per routing payload —
-# this family's mirror of ``SUSTAIN_PAYLOAD_REFERENCES``.  Total over the
-# family's three shapes, and the two empty entries are the answer rather than
-# an omission: both carry a melee/ranged share their subject's range class
-# picks, which a reader holding item names and no fight cannot pick.
 FLAT_ROUTING_REFERENCES: Mapping[type, tuple[tuple[str, str], ...]] = {
     ExecuteRule: ((EXECUTE_THRESHOLD_FIELD, "threshold"),),
     ShieldBypassRule: (),
@@ -81,16 +38,7 @@ FLAT_ROUTING_REFERENCES: Mapping[type, tuple[tuple[str, str], ...]] = {
 }
 
 
-def pair_fields(
-    rule: BehaviorRule, ctx: BuildContext, lane: EngineLane
-) -> tuple[KernelField, ...]:
-    """The two target-side routing rules, priced for the pair engine.
-
-    The melee/ranged share is chosen here, from the build context's own range
-    class, because that choice is made once per build and not per event — the
-    same reason the magnitude carries a split rather than the typing carrying
-    an attack class.
-    """
+def pair_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     field = partial(KernelField, lane=lane, rule_id=rule.mechanic_id)
 
     payload = rule.payload
@@ -109,44 +57,15 @@ def pair_fields(
     )
 
 
-def walk_fields(
-    rule: BehaviorRule, ctx: BuildContext, lane: EngineLane
-) -> tuple[KernelField, ...]:
-    """All three routing rules, as the riders the walk stages.
-
-    One branch per declared payload, and each emits the rider or the state
-    adjustment the kernel already understands rather than a price.  Field
-    names differ from the pair lane's, and the venom's share is delivered as
-    its complement — the ledger holds what SURVIVES, not what is cut — so
-    this is a different body rather than the pair lane's with a lane swapped.
-
-    The deferral's branch is the one that looks redundant and is not.  Its
-    schedule is also built by :func:`resolve_deferral`, and what the resolver
-    publishes is the holder's *opening defensive state* — the block a receipt
-    reader sees.  What this emits is the rider on the incoming events the walk
-    stages, which is a different consumer of the same declaration; the two are
-    one producer each rather than two producers of one number, and the
-    equivalence fixture asserts they agree.
-
-    The melee/ranged share is chosen from the build context's range class,
-    exactly as the pair lane does — but the *participant* whose range class
-    that is differs by payload and is the caller's to supply: a deferral is
-    resolved against the holder paying it and a venom against the holder
-    applying it.
-    """
+def walk_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     field = partial(KernelField, lane=lane, rule_id=rule.mechanic_id)
 
     payload = rule.payload
     if isinstance(payload, ExecuteRule):
         return (field(EXECUTE_THRESHOLD_FIELD, resolve(payload.threshold, ctx.level)),)
     if isinstance(payload, ShieldBypassRule):
-        share = (
-            payload.fraction.melee if ctx.holder_is_melee else payload.fraction.ranged
-        )
-        return (
-            field(VENOM_KEEP_FIELD, 1.0 - resolve(share, ctx.level)),
-            field(VENOM_DURATION_FIELD, resolve(payload.duration, ctx.level)),
-        )
+        share = payload.fraction.melee if ctx.holder_is_melee else payload.fraction.ranged
+        return (field(VENOM_KEEP_FIELD, 1.0 - resolve(share, ctx.level)), field(VENOM_DURATION_FIELD, resolve(payload.duration, ctx.level)))
     if not isinstance(payload, DamageDeferralRule):
         raise InterpretationError(
             f"{rule.mechanic_id} declares damage_routing and this family has "
@@ -154,9 +73,7 @@ def walk_fields(
             "silently do nothing"
         )
     slot = DefenseSlot(rule)
-    deferred_key = (
-        "damage_deferral_melee" if ctx.holder_is_melee else "damage_deferral_ranged"
-    )
+    deferred_key = "damage_deferral_melee" if ctx.holder_is_melee else "damage_deferral_ranged"
     return (
         field(DEFER_FRACTION_FIELD, slot.value(deferred_key)),
         field(DEFER_DURATION_FIELD, slot.value("damage_deferral_duration")),
@@ -166,39 +83,27 @@ def walk_fields(
 
 @dataclass(frozen=True, slots=True)
 class Execution:
-    """One build's declared execution threshold, and the item that carries it."""
-
     owner: str
     threshold: float
 
 
 @dataclass(frozen=True, slots=True)
 class ShieldBypass:
-    """One build's declared shield bypass, resolved for its holder's range."""
-
     owner: str
     fraction: float
     duration: float
 
 
 def _field(fields: tuple[KernelField, ...], name: str) -> float:
-    """One compiled field by name, or a stop naming the question asked."""
     return compiled_value(
         fields,
         name,
         InterpretationError,
-        f"no routing field named {name!r} was compiled; the engine asked "
-        "a declaration a question it does not answer",
+        f"no routing field named {name!r} was compiled; the engine asked " "a declaration a question it does not answer",
     )
 
 
 def _sole_rule(owners: Sequence[str], payload_type: type) -> BehaviorRule | None:
-    """The one rule of *payload_type* this build declares, or ``None``.
-
-    Two holders of one shape is a stop rather than a fold — how two of them
-    compose is a declaration somebody owes, and guessing it here would be a
-    silent default.
-    """
     found = list(rules_of(owners, RuleFamily.DAMAGE_ROUTING, payload_type))
     if not found:
         return None
@@ -212,7 +117,6 @@ def _sole_rule(owners: Sequence[str], payload_type: type) -> BehaviorRule | None
 
 
 def _flat_references(rule: BehaviorRule) -> tuple[tuple[str, AnyValueRef], ...]:
-    """Every field one routing declaration carries with no fight to read."""
     payload = rule.payload
     names = FLAT_ROUTING_REFERENCES.get(type(payload))
     if names is None:
@@ -227,154 +131,62 @@ def _flat_references(rule: BehaviorRule) -> tuple[tuple[str, AnyValueRef], ...]:
 
 
 def _flat_fields(rule: BehaviorRule, lane: EngineLane) -> tuple[KernelField, ...]:
-    """One routing declaration's numbers, resolved without any fight context.
-
-    The arithmetic behind :func:`declared_execution`, field for field
-    :func:`pair_fields`.  A reference needing a level or a fight fact is a stop
-    naming the shape, exactly as sustain's fight-free reader refuses one.
-    """
-    return flat_fields(
-        rule,
-        _flat_references(rule),
-        lane,
-        InterpretationError,
-        reader="declared_execution",
-    )
+    return flat_fields(rule, _flat_references(rule), lane, InterpretationError, reader="declared_execution")
 
 
 def declared_execution(owners: Sequence[str]) -> Execution | None:
-    """This build's execution threshold, or ``None`` if nobody declares one.
-
-    ``None`` is an answer and not a zero: no holder executes, so no rule ran
-    and no health share is low enough to finish the target.  A reference
-    needing a level or a fight fact is a stop rather than a defaulted zero.
-    """
     rule = _sole_rule(owners, ExecuteRule)
     if rule is None:
         return None
     fields = _flat_fields(rule, EngineLane.PAIR_ENGINE)
-    return Execution(
-        owner=rule.owner, threshold=_field(fields, EXECUTE_THRESHOLD_FIELD)
-    )
+    return Execution(owner=rule.owner, threshold=_field(fields, EXECUTE_THRESHOLD_FIELD))
 
 
-def resolve_shield_bypass(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> ShieldBypass | None:
-    """This build's shield bypass, or ``None`` if nobody declares one."""
+def resolve_shield_bypass(owners: Sequence[str], *, facts: FightFacts) -> ShieldBypass | None:
     rule = _sole_rule(owners, ShieldBypassRule)
     if rule is None:
         return None
-    fields = pair_fields(
-        rule,
-        build_context(rule.owner, facts),
-        EngineLane.PAIR_ENGINE,
-    )
+    fields = pair_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE)
     return ShieldBypass(
-        owner=rule.owner,
-        fraction=_field(fields, SHIELD_BYPASS_FRACTION_FIELD),
-        duration=_field(fields, SHIELD_BYPASS_DURATION_FIELD),
+        owner=rule.owner, fraction=_field(fields, SHIELD_BYPASS_FRACTION_FIELD), duration=_field(fields, SHIELD_BYPASS_DURATION_FIELD)
     )
 
 
 @dataclass(frozen=True, slots=True)
 class Venom:
-    """One build's declared shield venom as the walk's ledger holds it.
-
-    ``keep`` is the surviving share of a granted shield, never the cut: the
-    two are complements and the ledger multiplies by this one.
-    """
-
     owner: str
     keep: float
     duration: float
 
 
-def _walk_fields(
-    owners: Sequence[str],
-    payload_type: type,
-    *,
-    facts: FightFacts,
-) -> tuple[BehaviorRule, tuple[KernelField, ...]] | None:
-    """The one declaration of *payload_type* this build brings, compiled.
-
-    ``None`` when nobody declares one, which is an answer and not a zero: no
-    holder defers, executes or envenoms, so no rule ran.
-    """
+def _walk_fields(owners: Sequence[str], payload_type: type, *, facts: FightFacts) -> tuple[BehaviorRule, tuple[KernelField, ...]] | None:
     rule = _sole_rule(owners, payload_type)
     if rule is None:
         return None
-    return rule, walk_fields(
-        rule,
-        build_context(rule.owner, facts),
-        EngineLane.RECEIPT_WALK,
-    )
+    return rule, walk_fields(rule, build_context(rule.owner, facts), EngineLane.RECEIPT_WALK)
 
 
-def walk_execution(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> Execution | None:
-    """The Execute rider this build's declarations arm, or ``None``."""
-    compiled = _walk_fields(
-        owners,
-        ExecuteRule,
-        facts=facts,
-    )
+def walk_execution(owners: Sequence[str], *, facts: FightFacts) -> Execution | None:
+    compiled = _walk_fields(owners, ExecuteRule, facts=facts)
     if compiled is None:
         return None
     rule, fields = compiled
-    return Execution(
-        owner=rule.owner, threshold=_field(fields, EXECUTE_THRESHOLD_FIELD)
-    )
+    return Execution(owner=rule.owner, threshold=_field(fields, EXECUTE_THRESHOLD_FIELD))
 
 
-def walk_venom(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> Venom | None:
-    """The barrier-state adjustment this build's declarations arm, or ``None``.
-
-    ``holder_is_melee`` is the **attacker's** range class: this venom is
-    attacker-owned and rides whoever is dealing the damage.
-    """
-    compiled = _walk_fields(
-        owners,
-        ShieldBypassRule,
-        facts=facts,
-    )
+def walk_venom(owners: Sequence[str], *, facts: FightFacts) -> Venom | None:
+    compiled = _walk_fields(owners, ShieldBypassRule, facts=facts)
     if compiled is None:
         return None
     rule, fields = compiled
     keep = _field(fields, VENOM_KEEP_FIELD)
     if keep >= 1.0:
         return None
-    return Venom(
-        owner=rule.owner,
-        keep=max(0.0, keep),
-        duration=max(0.0, _field(fields, VENOM_DURATION_FIELD)),
-    )
+    return Venom(owner=rule.owner, keep=max(0.0, keep), duration=max(0.0, _field(fields, VENOM_DURATION_FIELD)))
 
 
-def walk_deferral(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> Deferral | None:
-    """The Defer rider this build's declarations arm, or ``None``.
-
-    ``holder_is_melee`` is the **defender's** range class: the deferral's
-    subject is its own holder, who is the participant paying it.
-    """
-    compiled = _walk_fields(
-        owners,
-        DamageDeferralRule,
-        facts=facts,
-    )
+def walk_deferral(owners: Sequence[str], *, facts: FightFacts) -> Deferral | None:
+    compiled = _walk_fields(owners, DamageDeferralRule, facts=facts)
     if compiled is None:
         return None
     rule, fields = compiled

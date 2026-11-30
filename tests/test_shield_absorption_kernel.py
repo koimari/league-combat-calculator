@@ -23,10 +23,7 @@ from src.calculator.champion_loadout import ChampionLoadout
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.stats import calculate_total_stats
 
 SRC = Path(__file__).parents[1] / "src" / "calculator"
@@ -39,8 +36,7 @@ class TestOneOwner:
     def test_no_other_module_consumes_or_grants_a_shield_pool(self):
         offenders = single_owner_lint.shield_pool_arithmetic()
         assert offenders == [], (
-            "shield pools may only be moved by shield_ledger.absorb/grant/"
-            f"expire_timed; found direct arithmetic at {offenders}"
+            "shield pools may only be moved by shield_ledger.absorb/grant/" f"expire_timed; found direct arithmetic at {offenders}"
         )
 
     def test_every_absorption_consumer_calls_the_kernel(self):
@@ -62,24 +58,12 @@ class TestOneOwner:
 def _coupled(items, **kwargs):
     """Cassiopeia into a roster whose defenders carry real shields."""
     champion = get_champion("Cassiopeia")
-    params = FightParams.from_request(
-        {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-    )
+    params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
     enemies = [
         ChampionLoadout(
-            champion="Alistar",
-            level=13,
-            role="support",
-            boots="Plated Steelcaps",
-            items=("Randuin's Omen", "Bramble Vest"),
+            champion="Alistar", level=13, role="support", boots="Plated Steelcaps", items=("Randuin's Omen", "Bramble Vest")
         ).resolve(),
-        ChampionLoadout(
-            champion="Dr. Mundo",
-            level=13,
-            role="top",
-            boots="Mercury's Treads",
-            items=("Kaenic Rookern",),
-        ).resolve(),
+        ChampionLoadout(champion="Dr. Mundo", level=13, role="top", boots="Mercury's Treads", items=("Kaenic Rookern",)).resolve(),
     ]
     stats = calculate_total_stats(champion, 13, items, role="mid")
     return build_participant_timeline(
@@ -101,32 +85,15 @@ class TestBothRepresentationsAgree:
     def test_compiled_and_receipt_walks_score_identically(self):
         cache: dict = {}
         context = CoupledSearchContext()
-        for items in (
-            [get_item_by_name("Rabadon's Deathcap")],
-            [get_item_by_name("Void Staff")],
-        ):
-            fast = _coupled(
-                items,
-                pair_result_cache=cache,
-                search_context=context,
-                include_receipt=False,
-            )
+        for items in ([get_item_by_name("Rabadon's Deathcap")], [get_item_by_name("Void Staff")]):
+            fast = _coupled(items, pair_result_cache=cache, search_context=context, include_receipt=False)
             assert fast == _coupled(items, include_receipt=False)
 
     def test_a_threshold_lifeline_falls_back_instead_of_being_dropped(self):
         """The compiled walk stages no Lifeline, so it must not score one."""
         champion = get_champion("Cassiopeia")
-        params = FightParams.from_request(
-            {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-        )
-        enemies = [
-            ChampionLoadout(
-                champion="Dr. Mundo",
-                level=13,
-                role="top",
-                items=("Sterak's Gage",),
-            ).resolve()
-        ]
+        params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
+        enemies = [ChampionLoadout(champion="Dr. Mundo", level=13, role="top", items=("Sterak's Gage",)).resolve()]
         items = [get_item_by_name("Rabadon's Deathcap")]
         stats = calculate_total_stats(champion, 13, items, role="mid")
 
@@ -137,9 +104,7 @@ class TestBothRepresentationsAgree:
                 items,
                 params,
                 main_stats=stats,
-                main_defenses=resolve_starting_defenses(
-                    champion["name"], 13, stats, items
-                ),
+                main_defenses=resolve_starting_defenses(champion["name"], 13, stats, items),
                 enemies=enemies,
                 allies=[],
                 include_receipt=False,
@@ -166,12 +131,7 @@ class TestReviewedSemantics:
         from src.calculator.shield_ledger import absorb
         from src.calculator.shield_pools import ThresholdShield, build_pools
 
-        pools = build_pools(
-            1000.0,
-            threshold_shield_amount=500.0,
-            threshold_shield_health_ratio=0.3,
-            threshold_shield_duration=4.5,
-        )
+        pools = build_pools(1000.0, threshold_shield_amount=500.0, threshold_shield_health_ratio=0.3, threshold_shield_duration=4.5)
         assert isinstance(pools.threshold_shield, ThresholdShield)
         absorb(pools, 700.0, "physical", 0.0)
         assert pools.threshold_shield.triggered is False

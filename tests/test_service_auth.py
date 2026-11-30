@@ -41,15 +41,9 @@ def test_missing_bearer_preserves_browser_login(client):
     response = client.get("/api/config")
     assert response.status_code == 302
     assert "/auth/login" in response.headers["Location"]
-    client.set_cookie(
-        app_module._AUTH_COOKIE,
-        app_module._pack_signed({"username": "reader", "exp": time.time() + 60}),
-    )
+    client.set_cookie(app_module._AUTH_COOKIE, app_module._pack_signed({"username": "reader", "exp": time.time() + 60}))
     assert client.get("/api/config").status_code == 200
-    assert (
-        client.get("/api/config", headers={"Authorization": "Bearer wrong"}).status_code
-        == 401
-    )
+    assert client.get("/api/config", headers={"Authorization": "Bearer wrong"}).status_code == 401
 
 
 @pytest.mark.parametrize("secret", ["", "short", "x" * 31])
@@ -76,25 +70,15 @@ def test_unconfigured_or_short_secret_rejects_bearer(client, monkeypatch, secret
     ],
 )
 def test_service_cannot_cross_its_route_boundary(client, method, path):
-    response = client.open(
-        path, method=method, headers={"Authorization": f"Bearer {TOKEN}"}
-    )
+    response = client.open(path, method=method, headers={"Authorization": f"Bearer {TOKEN}"})
     assert response.status_code == 401
 
 
 def test_disabled_browser_gate_keeps_bearer_validation(client, monkeypatch):
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "0")
     assert client.get("/api/config").status_code == 200
-    assert (
-        client.get("/api/config", headers={"Authorization": "Bearer wrong"}).status_code
-        == 401
-    )
-    assert (
-        client.get(
-            "/api/config", headers={"Authorization": f"Bearer {TOKEN}"}
-        ).status_code
-        == 200
-    )
+    assert client.get("/api/config", headers={"Authorization": "Bearer wrong"}).status_code == 401
+    assert client.get("/api/config", headers={"Authorization": f"Bearer {TOKEN}"}).status_code == 200
 
 
 def test_compute_service_uses_existing_rate_policy(client, monkeypatch):
@@ -108,28 +92,14 @@ def test_compute_service_uses_existing_rate_policy(client, monkeypatch):
         return response
 
     monkeypatch.setattr(app_module, "_spend_rate_limit", limited)
-    response = client.post(
-        "/api/calculate",
-        json={"champion": "Aatrox"},
-        headers={"Authorization": f"Bearer {TOKEN}"},
-    )
+    response = client.post("/api/calculate", json={"champion": "Aatrox"}, headers={"Authorization": f"Bearer {TOKEN}"})
     assert response.status_code == 429
     assert response.headers["Retry-After"] == "7"
     assert calls == ["calculate"]
 
 
 @pytest.mark.parametrize(
-    "method,path",
-    [
-        ("GET", "/static/ability-catalog.json"),
-        ("POST", "/api/bis/batch"),
-        ("POST", "/api/loadout-stats"),
-    ],
+    "method,path", [("GET", "/static/ability-catalog.json"), ("POST", "/api/bis/batch"), ("POST", "/api/loadout-stats")]
 )
 def test_service_scope_accepts_nested_compute_and_catalog_paths(method, path):
-    assert (
-        authorize_service_request(
-            f"bearer {TOKEN}", method=method, path=path, configured_token=TOKEN
-        )
-        is True
-    )
+    assert authorize_service_request(f"bearer {TOKEN}", method=method, path=path, configured_token=TOKEN) is True

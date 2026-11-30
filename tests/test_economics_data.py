@@ -3,11 +3,7 @@
 import pytest
 
 from src.calculator.data_fetcher import get_item_by_name
-from src.calculator.economics_data import (
-    sourced_combine_cost,
-    sourced_sell_value,
-    sourced_total,
-)
+from src.calculator.economics_data import sourced_combine_cost, sourced_sell_value, sourced_total
 
 
 def test_cached_item_uses_the_sourced_economics_table() -> None:

@@ -1,21 +1,3 @@
-"""Ahri: slot map for the archetype engine.
-
-Q (Orb of Deception) deals its "Damage Per Pass" twice, magic outgoing and true
-returning, so ``casts=2`` with a half-magic half-true split reproduces exactly
-one pass of each type.
-W (Fox-Fire) is three flames at two damage tiers, so it is two parts, the
-initial and a ``count=2`` subsequent, and each flame mitigates separately.
-R (Spirit Rush) is three dashes per activation: one ``count=3`` part plus
-``cast_instances=3`` for per-dash item procs, with no cooldown key so
-``damage.py`` spaces the dashes itself.
-E (Charm) is a single event-certified magic hit whose authored charm marker
-feeds conditional item triggers.
-P (Essence Theft) deals no enemy damage: the module emits a zero-damage receipt
-for the nine-fragment heal so the self-heal rule can author one heal per fight
-once the user's fragment count reaches nine.  The champion-takedown heal is a
-kill boundary the fight model does not produce.
-"""
-
 from typing import Any
 
 from .. import healing_helpers as _healing
@@ -23,30 +5,15 @@ from ..ability_spec import DamagePart
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import champion_stat, int_option
+from .inputs import champion_stat
 from .module_helpers import ability_slot, ranked_slot
 from .slot_entries import damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_auto,
-    extract_cooldown,
-    extract_named,
-    extract_value,
-)
+from .slot_extract import ability_name, extract_auto, extract_cooldown, extract_named, extract_value
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
 
 @ability_slot()
 def _essence_theft(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: zero-damage receipt for the 9-fragment self-heal.
-
-    Emitted only when the user's fragment count has reached 9 (the sourced
-    stack cap in the cached P description); the E1 heal rule in healing.py
-    gates its one-per-fight heal on this receipt.  The fragment count itself
-    is player state (fragments come from minion/monster kills, which the
-    champion duel does not simulate), so it is exposed as an option.
-    """
     fragments = max(0, int(ctx.option("p_essence_fragments")))
     if fragments < 9:
         return None
@@ -67,10 +34,7 @@ def _essence_theft(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
 
 
 @ranked_slot
-def _fox_fire(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: initial flame + 2 subsequent flames at reduced damage."""
+def _fox_fire(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     initial = extract_named(ability, "Primary Magic Damage", rank, ctx.stats)
     subsequent = extract_named(ability, "Subsequent Magic Damage", rank, ctx.stats)
@@ -81,18 +45,12 @@ def _fox_fire(
         extract_cooldown(ability, rank),
         initial + (subsequent * 2),
         "magic",
-        parts=(
-            DamagePart("magic", initial),
-            DamagePart("magic", subsequent, count=2),
-        ),
+        parts=(DamagePart("magic", initial), DamagePart("magic", subsequent, count=2)),
     )
 
 
 @ranked_slot
-def _spirit_rush(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: three dashes emitted as one activation without a cooldown field."""
+def _spirit_rush(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_cast, damage_type = extract_auto(ability, rank, ctx.stats, ctx.target)
     casts = 3
     return {
@@ -107,12 +65,7 @@ def _spirit_rush(
 
 @ranked_slot
 def _charm(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
-    """E: one magic hit with the authored charm/knockdown control marker."""
     damage = extract_auto(ability, rank, ctx.stats, ctx.target)[0]
-    # The charm's KIND is declared once in MODULE_CC and stamped onto this
-    # part; what the entry states here is the sourced DURATION and the
-    # separate claim that E's one hit lands at the cast boundary, which is
-    # what puts the marker in the event ledger.
     return damage_entry(
         ability_name(ability),
         rank,
@@ -120,49 +73,13 @@ def _charm(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] |
         damage,
         "magic",
         event_order_certified="single_hit",
-        parts=(
-            DamagePart(
-                "magic",
-                damage,
-                cc_duration=extract_value(ability, "Disable Duration", rank),
-            ),
-        ),
+        parts=(DamagePart("magic", damage, cc_duration=extract_value(ability, "Disable Duration", rank)),),
     )
 
 
-OPTIONS: list[dict[str, Any]] = [
-    int_option(
-        "p_essence_fragments",
-        9,
-        minimum=0,
-        maximum=18,
-        label="Essence Fragment stacks (9 = the passive heal is ready and "
-        "consumes them)",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "P (Essence Theft) heals 35 to 95 by level + 20% AP for 9 fragments, the cached P "
-    "Heal row.",
-    "Fragments come from kills the 1v1 model does not simulate: p_essence_fragments "
-    "(default 9), healing once per fight.",
-    "The takedown heal (75 to 165 by level + 30% AP) is a kill boundary: the fight "
-    "ends before a heal receipt applies.",
-]
-
 SLOTS = {
     "P": _essence_theft,
-    # One pass out and one back is one landing per enemy ("enemies can be
-    # hit only once per pass"), split magic outgoing / true returning —
-    # the mixed split ``engine.certify_shared_instant`` gives its shared
-    # instant to.
-    "Q": simple_damage(
-        attr="Damage Per Pass",
-        dmg_type="mixed",
-        casts=2,
-        event_order_certified="single_hit",
-    ),
+    "Q": simple_damage(attr="Damage Per Pass", dmg_type="mixed", casts=2, event_order_certified="single_hit"),
     "W": _fox_fire,
     "E": _charm,
     "R": _spirit_rush,
@@ -170,46 +87,21 @@ SLOTS = {
 
 MODULE_COVERAGE = coverage(no_damage="P")
 
-# Q (Orb of Deception) "deals magic damage to enemies it passes through"
-# and returns "to deal the same amount in true damage" — damage only, so a
-# reviewed absence of control.
-#
-# W and R stay UNREVIEWED, so this kit keeps the coarse control-armed
-# scan.  Fox-Fire is two flame tiers (a second part of the same damage
-# type, hitting twice) and Spirit Rush is three dashes in one part: both
-# are schedules with unsourced cadence, which ``single_hit`` refuses.
 MODULE_CC = {"E": "immobilize", "Q": "none", "P": "none", "W": "none", "R": "none"}
-
 
 parse_abilities = build_parser(SLOTS, "Ahri", cc_kinds=MODULE_CC)
 
 
-SOURCES = load_champion_sources("Ahri")
-
-
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Ahri self-healing events from its authored packet."""
     healing = []
     if "passive" in ctx.ability_damages:
-        # The module emits the P receipt only at 9+ fragments.
         level = int(champion_stat(ctx.champion_stats, "level"))
-        heal = extract_named(
-            _healing.ability_json(ctx.champion_data, "P"),
-            "Heal",
-            level,
-            ctx.champion_stats,
-        )
+        heal = extract_named(_healing.ability_json(ctx.champion_data, "P"), "Heal", level, ctx.champion_stats)
         for event in ctx.damage_events:
             source = _healing.ledger_source_key(event)
             if source not in {"Q", "W", "E", "R"}:
                 continue
-            _healing.heal_from_damage(
-                healing,
-                event,
-                heal,
-                "Essence Theft",
-                link_to_damage=False,
-            )
+            _healing.heal_from_damage(healing, event, heal, "Essence Theft", link_to_damage=False)
             break
     return healing
 

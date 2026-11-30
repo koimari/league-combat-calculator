@@ -80,10 +80,7 @@ class TestTheWalkIsTheGames:
         }
         with pytest.raises(ValueError, match="one set of hands has one bar"):
             declared_rule(
-                {
-                    "P": {"name": "one", "cast_resource_lockout": payload},
-                    "Q": {"name": "two", "cast_resource_lockout": dict(payload)},
-                }
+                {"P": {"name": "one", "cast_resource_lockout": payload}, "Q": {"name": "two", "cast_resource_lockout": dict(payload)}}
             )
 
     def test_a_rule_missing_a_number_is_refused(self) -> None:
@@ -150,6 +147,4 @@ class TestTheOneKitThatDeclaresIt:
         fast = self._fight(30.0, ["Malignance", "Cosmic Drive", "Horizon Focus"])
         times = sorted(event["time"] for event in fast["cast_timeline"])
         for start in (7.772727, 22.931818):
-            assert not [
-                time for time in times if start + 1e-3 < time < start + 4.0
-            ], f"a cast landed inside the {start:.2f}s lockout"
+            assert not [time for time in times if start + 1e-3 < time < start + 4.0], f"a cast landed inside the {start:.2f}s lockout"

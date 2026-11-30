@@ -169,16 +169,7 @@ CENSUS: dict[str, tuple[int, tuple[str, ...]]] = {
             "trigger_rule",
         ),
     ),
-    "combat/participants": (
-        81,
-        (
-            "champion",
-            "level",
-            "participant_id",
-            "survival",
-            "team",
-        ),
-    ),
+    "combat/participants": (81, ("champion", "level", "participant_id", "survival", "team")),
     "combat/support_events": (
         73,
         (
@@ -234,11 +225,7 @@ def _streams() -> dict[str, list[dict]]:
 
 
 def _is_row_list(value: object) -> bool:
-    return (
-        isinstance(value, list)
-        and bool(value)
-        and all(isinstance(row, dict) for row in value)
-    )
+    return isinstance(value, list) and bool(value) and all(isinstance(row, dict) for row in value)
 
 
 def _universal(rows: list[dict]) -> tuple[str, ...]:
@@ -257,9 +244,7 @@ def test_the_census_is_current(stream):
     rows = _streams().get(stream, [])
     expected_count, expected_keys = CENSUS[stream]
     assert len(rows) == expected_count, stream
-    assert (
-        _universal(rows) == expected_keys
-    ), f"{stream}'s universal key set moved; measured {_universal(rows)}"
+    assert _universal(rows) == expected_keys, f"{stream}'s universal key set moved; measured {_universal(rows)}"
 
 
 def test_every_published_row_stream_is_in_the_census():
@@ -304,23 +289,13 @@ def _survival_dicts() -> list[dict]:
 #: The survival sub-dict's own universal keys, the four that are read.
 #: Its full set is 67 wide; only the fields a caller indexes are pinned, so
 #: an unrelated field appearing or leaving does not turn this red.
-SURVIVAL_READ_FIELDS = (
-    "death_time",
-    "effective_health",
-    "healing_received",
-    "shield_absorbed",
-    "support_shield_received",
-)
+SURVIVAL_READ_FIELDS = ("death_time", "effective_health", "healing_received", "shield_absorbed", "support_shield_received")
 
 
 def test_every_participants_row_carries_a_survival_mapping():
     """Clause 2 for the nested dict: the variable is always a row's own."""
     snapshot = json.loads(BASELINE.read_text(encoding="utf-8"))
-    rows = [
-        row
-        for scenario in snapshot["coupled_scenarios"].values()
-        for row in (scenario.get("combat") or {}).get("participants") or ()
-    ]
+    rows = [row for scenario in snapshot["coupled_scenarios"].values() for row in (scenario.get("combat") or {}).get("participants") or ()]
     assert rows
     assert all(isinstance(row.get("survival"), dict) for row in rows)
 
@@ -372,10 +347,7 @@ def test_the_receipt_view_is_handed_these_on_every_row(field):
     assert absent == [], f"{field} missing from {len(absent)} of {len(rows)}"
 
 
-@pytest.mark.parametrize(
-    ("field", "ceiling"),
-    [("overkill", 1.0), ("raw_damage", 0.9), ("event_precision", 0.5)],
-)
+@pytest.mark.parametrize(("field", "ceiling"), [("overkill", 1.0), ("raw_damage", 0.9), ("event_precision", 0.5)])
 def test_the_receipt_view_s_other_reads_really_are_optional(field, ceiling):
     """Their defaults are the measurement, not an oversight.
 

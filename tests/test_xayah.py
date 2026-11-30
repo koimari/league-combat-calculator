@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Xayah")
-        assert xayah.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "R": "none",
-            "P": "none",
-            "E": "per_part",
-        }
+        assert xayah.MODULE_CC == {"Q": "none", "W": "none", "R": "none", "P": "none", "E": "per_part"}
         for slot in ("Q", "W", "R"):
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == [], slot
 
@@ -33,9 +27,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Xayah")
         assert xayah.MODULE_CC["E"] == "per_part"
         assert "rooted for 1.25 seconds" in cc_review.slot_text(data, "E")
-        parsed = parse_champion_abilities(
-            data, 18, 0.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        parsed = parse_champion_abilities(data, 18, 0.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (part,) = parsed["E"]["parts"]
         assert part.count > 1
         assert part.time_offset is None

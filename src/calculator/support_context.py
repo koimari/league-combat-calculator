@@ -1,5 +1,3 @@
-"""The fight inputs every cross-participant packet block reads, resolved once."""
-
 from __future__ import annotations
 
 from collections.abc import Iterable, Mapping
@@ -16,12 +14,6 @@ from .trigger_stream import Trigger
 
 @dataclass(frozen=True)
 class SupportCtx:
-    """One fight's cross-participant inputs, resolved once for every block.
-
-    Each bus stream is read once and every block is handed the same view, so
-    two blocks cannot disagree about what the fight was.
-    """
-
     attacker: Combatant
     result: Mapping[str, Any]
     all_actors: list[Combatant]
@@ -34,14 +26,11 @@ class SupportCtx:
     slots: Mapping[AllyProducer, tuple[AllyPacketSlot, ...]]
 
     def producer(self, mechanic: AllyProducer) -> AllyPacketSlot | None:
-        """This build's one holder of *mechanic*, or ``None``."""
         return _producer(self.slots, mechanic)
 
 
 @dataclass(frozen=True)
 class _TriggerMoment:
-    """One authored heal or shield, and the ally it landed on."""
-
     ctx: SupportCtx
     trigger: Mapping[str, Any]
     target: Combatant
@@ -50,20 +39,14 @@ class _TriggerMoment:
 
 @dataclass(frozen=True)
 class _ControlMoment:
-    """One authored crowd-control mark, and when it landed."""
-
     ctx: SupportCtx
     cc: Trigger
     time: float
 
 
 def _context(
-    attacker: Combatant,
-    result: Mapping[str, Any],
-    all_actors: list[Combatant],
-    trigger_effects: Iterable[Mapping[str, Any]],
+    attacker: Combatant, result: Mapping[str, Any], all_actors: list[Combatant], trigger_effects: Iterable[Mapping[str, Any]]
 ) -> SupportCtx:
-    """Read the roster, the bus streams and the declarations, once."""
     names = _item_names(attacker)
     require_event_view(result, names)
     cc_events, damage_events, takedown_events = _bus_streams(result, names)

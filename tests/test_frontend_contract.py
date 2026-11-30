@@ -29,9 +29,7 @@ from tests.app_config import app_config
 ROOT = Path(__file__).resolve().parent.parent
 APP_JS = ROOT / "static" / "js" / "app.js"
 CSS = ROOT / "static" / "css" / "style.css"
-OPTIONS_HARNESS = (
-    Path(__file__).resolve().parent / "js" / "champion_options_harness.mjs"
-)
+OPTIONS_HARNESS = Path(__file__).resolve().parent / "js" / "champion_options_harness.mjs"
 BIS_PROFILES = ROOT / "static" / "bis-profiles.json"
 PATCH_SNAPSHOT = ROOT / "static" / "data.json"
 
@@ -129,13 +127,7 @@ def test_every_setup_step_is_a_labelled_disclosure():
 def test_constraint_rows_are_labelled_disclosures():
     soup = _soup()
     rows = soup.select("[data-constraint-toggle]")
-    assert [r["data-constraint-toggle"] for r in rows] == [
-        "gold",
-        "objective",
-        "window",
-        "state",
-        "enemyHits",
-    ]
+    assert [r["data-constraint-toggle"] for r in rows] == ["gold", "objective", "window", "state", "enemyHits"]
     for row in rows:
         assert row.get("aria-expanded") == "false"
         body = soup.select_one(f"#{row['aria-controls']}")
@@ -258,9 +250,7 @@ def test_practice_target_affordance_is_wired():
 def _authored_abilities(champion):
     """The champion's hand-authored kit in the served patch snapshot."""
     snapshot = json.loads(PATCH_SNAPSHOT.read_text(encoding="utf-8"))
-    entry = next(
-        (row for row in snapshot["champions"] if row["name"] == champion), None
-    )
+    entry = next((row for row in snapshot["champions"] if row["name"] == champion), None)
     return (entry or {}).get("abilities", [])
 
 
@@ -286,12 +276,7 @@ def _payload_probe(champion, variants, tmp_path):
         ),
         encoding="utf-8",
     )
-    result = subprocess.run(
-        [node, str(OPTIONS_HARNESS), str(APP_JS), str(fixture)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = subprocess.run([node, str(OPTIONS_HARNESS), str(APP_JS), str(fixture)], capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
 
 
@@ -303,10 +288,7 @@ def _champion_options_payload(champion, variants, tmp_path):
 def _kit(champion, tmp_path):
     """Each slot's rendered variants as ``(name, source form)`` pairs."""
     kit = _payload_probe(champion, {}, tmp_path)["kit"]
-    return {
-        slot: [(variant["name"], variant["form"]) for variant in variants]
-        for slot, variants in kit.items()
-    }
+    return {slot: [(variant["name"], variant["form"]) for variant in variants] for slot, variants in kit.items()}
 
 
 @pytest.mark.needs_node
@@ -346,9 +328,7 @@ def test_variant_flattening_stamps_every_variant_with_its_source_form(tmp_path):
         ("Gnar", {"W": 0}, "mega", False),
     ],
 )
-def test_variant_buttons_send_booleans_not_variant_indices(
-    champion, variants, key, expected, tmp_path
-):
+def test_variant_buttons_send_booleans_not_variant_indices(champion, variants, key, expected, tmp_path):
     """Variant-driven options the backend types as booleans must reach it as
     booleans: the raw index answered ``champion_options.<key> must be true or
     false`` (Gnar's ``mega``, then Ziggs' ``r_sweet_spot``, then Jayce's
@@ -360,15 +340,9 @@ def test_variant_buttons_send_booleans_not_variant_indices(
 @pytest.mark.needs_node
 @pytest.mark.parametrize(
     ("clicked", "mega", "mirrored"),
-    [
-        (0, False, 0),  # Boomerang Throw — Mini
-        (1, False, 0),  # its reduced packet — still Mini
-        (2, True, 1),  # Boulder Toss — the Mega Q
-    ],
+    [(0, False, 0), (1, False, 0), (2, True, 1)],  # Boomerang Throw — Mini  # its reduced packet — still Mini  # Boulder Toss — the Mega Q
 )
-def test_gnar_q_variants_read_their_form_not_the_flat_index(
-    clicked, mega, mirrored, tmp_path
-):
+def test_gnar_q_variants_read_their_form_not_the_flat_index(clicked, mega, mirrored, tmp_path):
     """Gnar's Q flattens three variants onto one index while W/E carry two, so
     `mega` cannot be a flat index. Before the form stamp, clicking Boomerang
     Throw's *reduced* packet sent ``mega: true`` and clicking Boulder Toss —
@@ -395,9 +369,7 @@ def test_no_jayce_variant_click_can_send_hammer_stance_with_accelerated_q(tmp_pa
     for slot in ("P", "Q", "W", "E"):
         for index in range(len(kit[slot])):
             options = _champion_options_payload("Jayce", {slot: index}, tmp_path)
-            assert not (
-                options["hammer_stance"] and options["accelerated_q"]
-            ), f"{slot}={index} sent {options}"
+            assert not (options["hammer_stance"] and options["accelerated_q"]), f"{slot}={index} sent {options}"
             seen.append(options["hammer_stance"])
     # Non-vacuous: the sweep really reaches both stances.
     assert set(seen) == {True, False}
@@ -413,9 +385,7 @@ def test_no_jayce_variant_click_can_send_hammer_stance_with_accelerated_q(tmp_pa
         ("Q", 2, False, True, 2),  # accelerated Shock Blast — cannon
     ],
 )
-def test_jayce_q_rides_the_form_axis_its_option_does_not_name(
-    clicked, index, hammer_stance, accelerated_q, mirrored_q, tmp_path
-):
+def test_jayce_q_rides_the_form_axis_its_option_does_not_name(clicked, index, hammer_stance, accelerated_q, mirrored_q, tmp_path):
     """Membership of the form mirror is the variant's form stamp, not the
     option the slot's control writes. Before the fix, clicking To the Skies!
     (Jayce's hammer Q) sent ``hammer_stance: false``, and clicking hammer on
@@ -426,10 +396,7 @@ def test_jayce_q_rides_the_form_axis_its_option_does_not_name(
     assert probe["selected"]["Q"] == mirrored_q
     # Every mirrored slot lands in one form; R renders no Variant control and
     # the wiki stamps its two forms inverted, so it stays out.
-    forms = {
-        slot: probe["kit"][slot][probe["selected"][slot]]["form"]
-        for slot in ("P", "Q", "W", "E")
-    }
+    forms = {slot: probe["kit"][slot][probe["selected"][slot]]["form"] for slot in ("P", "Q", "W", "E")}
     assert len(set(forms.values())) == 1, forms
 
 
@@ -458,21 +425,10 @@ def test_ziggs_variant_payload_is_accepted_by_the_calculate_route(variants, tmp_
     ("champion", "expected"),
     [
         ("Ziggs", {"P": None, "Q": None, "W": None, "E": None, "R": "r_sweet_spot"}),
-        (
-            "Jayce",
-            {
-                "P": "hammer_stance",
-                "Q": "accelerated_q",
-                "W": "hammer_stance",
-                "E": "hammer_stance",
-                "R": None,
-            },
-        ),
+        ("Jayce", {"P": "hammer_stance", "Q": "accelerated_q", "W": "hammer_stance", "E": "hammer_stance", "R": None}),
     ],
 )
-def test_slot_owned_booleans_never_answer_the_global_form_lookup(
-    champion, expected, tmp_path
-):
+def test_slot_owned_booleans_never_answer_the_global_form_lookup(champion, expected, tmp_path):
     """A boolean a single slot claims — by explicit binding (Ziggs' R) or by
     name (Jayce's ``accelerated_q``) — must not be offered to that champion's
     other slots just because it joined the index map."""
@@ -501,10 +457,7 @@ def test_quick_to_analyst_bridge_is_wired():
 
 def test_range_sliders_have_accessible_names():
     soup = _soup()
-    for slider_id, label in (
-        ("durationRange", "Fight length"),
-        ("uptimeRange", "Auto attack uptime percent"),
-    ):
+    for slider_id, label in (("durationRange", "Fight length"), ("uptimeRange", "Auto attack uptime percent")):
         node = soup.select_one(f"#{slider_id}")
         assert node is not None, slider_id
         assert node.get("aria-label") == label, slider_id

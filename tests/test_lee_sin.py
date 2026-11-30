@@ -14,10 +14,7 @@ from src.calculator.data_fetcher import get_champion
 from tests import cc_review
 
 # The phrase each declared kind was read from, in that slot's cached text.
-QUOTED = {
-    "E": "slows nearby enemies marked by tempest",
-    "R": "knock them back",
-}
+QUOTED = {"E": "slows nearby enemies marked by tempest", "R": "knock them back"}
 
 # "Cripple" is the name of E's own recast.  Q and W both carry the same
 # cached sentence naming the abilities castable during a dash, so neither
@@ -32,13 +29,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert lee_sin.MODULE_CC == {
-            "Q": "none",
-            "E": "slow",
-            "R": "knockback",
-            "P": "none",
-            "W": "none",
-        }
+        assert lee_sin.MODULE_CC == {"Q": "none", "E": "slow", "R": "knockback", "P": "none", "W": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 

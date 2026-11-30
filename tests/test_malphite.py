@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
     """Ground Slam's cripple is the kind the vocabulary added for it."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert malphite.MODULE_CC == {
-            "Q": "slow",
-            "W": "none",
-            "E": "cripple",
-            "R": "knockup",
-            "P": "none",
-        }
+        assert malphite.MODULE_CC == {"Q": "slow", "W": "none", "E": "cripple", "R": "knockup", "P": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Malphite")
@@ -63,13 +57,7 @@ class TestReviewedCrowdControl:
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 
@@ -122,9 +110,5 @@ def test_malphite_api_w_and_e_match_sourced_mitigation():
     # ACCOUNT for the raw total, not that they are equal shares of it.
     assert sum(e["raw_damage"] for e in w_events) == pytest.approx(w_raw, rel=1e-3)
     assert e_events[0]["raw_damage"] == pytest.approx(e_raw / len(e_events), rel=1e-3)
-    assert sum(e["damage"] for e in w_events) == pytest.approx(
-        w_raw * 100.0 / (100.0 + enemy_stats["armor"]), rel=1e-3
-    )
-    assert sum(e["damage"] for e in e_events) == pytest.approx(
-        e_raw * 100.0 / (100.0 + enemy_stats["magic_resistance"]), rel=1e-3
-    )
+    assert sum(e["damage"] for e in w_events) == pytest.approx(w_raw * 100.0 / (100.0 + enemy_stats["armor"]), rel=1e-3)
+    assert sum(e["damage"] for e in e_events) == pytest.approx(e_raw * 100.0 / (100.0 + enemy_stats["magic_resistance"]), rel=1e-3)

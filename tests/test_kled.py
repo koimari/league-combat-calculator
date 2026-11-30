@@ -14,13 +14,7 @@ class TestReviewedCrowdControl:
     """Chaaaaaaaarge!!! knocks back, Bear Trap pulls at its tether's end."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert kled.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "W": "none",
-            "R": "knockback",
-            "P": "none",
-            "E": "none",
-        }
+        assert kled.MODULE_CC == {"Q": CC_PER_PART, "W": "none", "R": "knockback", "P": "none", "E": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Kled")
@@ -43,12 +37,8 @@ class TestReviewedCrowdControl:
         assert (trap.time_offset, trap.cc_kind) == (0.0, "none")
         assert (pull.time_offset, pull.cc_kind) == (1.75, "pull")
         # The two cached rows still add up to the cached Total row.
-        assert trap.amount + pull.amount == pytest.approx(
-            row_review.cached_row("Kled", "Q", "Total Physical Damage")
-        )
-        assert trap.amount == pytest.approx(
-            row_review.cached_row("Kled", "Q", "Physical Damage")
-        )
+        assert trap.amount + pull.amount == pytest.approx(row_review.cached_row("Kled", "Q", "Total Physical Damage"))
+        assert trap.amount == pytest.approx(row_review.cached_row("Kled", "Q", "Physical Damage"))
         # A tether the target breaks prices the trap hit alone.
         (only_trap,) = row_review.parts("Kled", "Q", q_pull=False)
         assert (only_trap.time_offset, only_trap.cc_kind) == (0.0, "none")
@@ -59,10 +49,7 @@ class TestReviewedCrowdControl:
         the two stay one part.  E controls nothing either way, and with
         that reviewed the kit leaves no ability event without a kind."""
         e_text = cc_review.slot_text(cc_review.kit("Kled"), "E")
-        assert (
-            "jousting can be recast after 0.5 seconds of the first dash "
-            "ending while the target is marked" in e_text
-        )
+        assert "jousting can be recast after 0.5 seconds of the first dash " "ending while the target is marked" in e_text
         assert kled.MODULE_CC["E"] == "none"
         assert cc_review.unreviewed_ability_slots("Kled") == []
         coverage = cc_review.fimbulwinter_coverage("Kled")

@@ -13,18 +13,9 @@ import pytest
 
 from src.calculator.interpreters import active_cast
 from src.calculator.interpreters.rule_selection import rules_of
-from src.calculator.item_behavior import (
-    ActiveCastRule,
-    EngineLane,
-    FightFacts,
-    RuleFamily,
-)
+from src.calculator.item_behavior import ActiveCastRule, EngineLane, FightFacts, RuleFamily
 from src.calculator.item_behavior_catalog import behavior_rules, build_context
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    DamageInputs,
-    numeric_effect_value,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, DamageInputs, numeric_effect_value
 
 LEVEL_RAMPED = "Hextech Gunblade"
 LIFESTEALING = "Ravenous Hydra"
@@ -35,25 +26,13 @@ FLAT_AP = "Hextech Rocketbelt"
 def _sources(*owners: str, level: int = 18) -> tuple:
     """The rows a build of *owners* declares."""
     return active_cast.active_sources(
-        owners,
-        facts=FightFacts(
-            level=level,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        owners, facts=FightFacts(level=level, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     )
 
 
 def _inputs(level: int = 18, **stats: float) -> DamageInputs:
     """One event's readings for a compiled active formula."""
-    return DamageInputs(
-        champion_stats=stats,
-        level=level,
-        is_melee=True,
-        target_max_health=2000.0,
-        target_current_health=2000.0,
-    )
+    return DamageInputs(champion_stats=stats, level=level, is_melee=True, target_max_health=2000.0, target_current_health=2000.0)
 
 
 def test_every_active_entry_declares_exactly_one_rule() -> None:
@@ -61,11 +40,7 @@ def test_every_active_entry_declares_exactly_one_rule() -> None:
     for owner, entry in ITEM_EFFECTS.items():
         if entry.get("type") != "active":
             continue
-        rules = [
-            rule
-            for rule in behavior_rules(owner)
-            if rule.family is RuleFamily.ACTIVE_CAST
-        ]
+        rules = [rule for rule in behavior_rules(owner) if rule.family is RuleFamily.ACTIVE_CAST]
         assert len(rules) == 1, owner
         assert isinstance(rules[0].payload, ActiveCastRule)
 
@@ -75,9 +50,7 @@ def test_a_flat_plus_ability_power_active_sums_its_declared_shares() -> None:
     (source,) = _sources(FLAT_AP)
     base = numeric_effect_value(FLAT_AP, "base")
     ratio = numeric_effect_value(FLAT_AP, "ap_ratio")
-    assert source.raw_damage(_inputs(ability_power=400.0)) == pytest.approx(
-        base + ratio * 400.0
-    )
+    assert source.raw_damage(_inputs(ability_power=400.0)) == pytest.approx(base + ratio * 400.0)
 
 
 def test_the_level_ramp_reaches_both_ends_of_the_registry_span() -> None:
@@ -116,15 +89,7 @@ def test_rows_come_out_in_build_order_with_the_engine_s_own_keys() -> None:
 def test_the_pair_interpreter_compiles_the_cooldown_it_can_know() -> None:
     """A cooldown is a build-time number; a strike's damage is not."""
     (rule,) = rules_of([PLAIN], RuleFamily.ACTIVE_CAST)
-    ctx = build_context(
-        PLAIN,
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    ctx = build_context(PLAIN, FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
     (field,) = active_cast.active_fields(rule, ctx, EngineLane.PAIR_ENGINE)
     assert field.name == active_cast.ACTIVE_COOLDOWN_FIELD
     assert field.value == pytest.approx(numeric_effect_value(PLAIN, "cooldown"))

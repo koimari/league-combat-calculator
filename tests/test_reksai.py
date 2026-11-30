@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Rek'Sai")
-        assert reksai.MODULE_CC == {
-            "Q": "none",
-            "W": "knockup",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert reksai.MODULE_CC == {"Q": "none", "W": "knockup", "E": "none", "R": "none", "P": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert "knock them up for 1 second" in cc_review.slot_text(data, "W")
         # E's only control word is about Rek'Sai being unable to enter a
@@ -69,13 +63,7 @@ def test_the_published_options_are_the_three_the_module_reads():
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 

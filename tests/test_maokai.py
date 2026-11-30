@@ -29,12 +29,6 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert maokai.MODULE_CC == {
-            "Q": "slow",
-            "W": "root",
-            "E": "slow",
-            "R": "root",
-            "P": "none",
-        }
+        assert maokai.MODULE_CC == {"Q": "slow", "W": "root", "E": "slow", "R": "root", "P": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot

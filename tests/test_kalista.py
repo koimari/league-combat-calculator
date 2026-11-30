@@ -28,13 +28,7 @@ class TestReviewedCrowdControl:
 
         # A cc-only slot states its kind in MODULE_CC like any other and
         # publishes the sourced interval as a ControlEvent (CF8).
-        assert kalista.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "slow",
-            "R": "airborne",
-            "P": "none",
-        }
+        assert kalista.MODULE_CC == {"Q": "none", "W": "none", "E": "slow", "R": "airborne", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["E", "slow"]]:
@@ -49,8 +43,4 @@ class TestReviewedCrowdControl:
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """The Soul-Mark consumption only damages."""
-        assert _CC.kinds(soul_mark_proc=True) == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["slow"],
-        }
+        assert _CC.kinds(soul_mark_proc=True) == {"Q": ["none"], "W": ["none"], "E": ["slow"]}

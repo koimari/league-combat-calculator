@@ -8,6 +8,7 @@
 __pycache__/
 *.pyc
 *.pyo
+src/calculator/_fast_kernel*.so
 
 # lolstaticdata download cache
 vendor/lolstaticdata/__cache__/

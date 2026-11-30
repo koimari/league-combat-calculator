@@ -13,20 +13,9 @@ from __future__ import annotations
 import pytest
 
 from src.calculator import item_behavior_catalog as catalog
-from src.calculator.interpreters.defense_state import (
-    DEFENSE_VALUE_COUNT_FIELD,
-    DefenseSlot,
-    compiled_shape,
-)
+from src.calculator.interpreters.defense_state import DEFENSE_VALUE_COUNT_FIELD, DefenseSlot, compiled_shape
 from src.calculator.interpreters.interpretation_error import InterpretationError
-from src.calculator.item_behavior import (
-    BehaviorRule,
-    DefenseField,
-    DefenseMechanic,
-    EngineLane,
-    FightFacts,
-    RuleFamily,
-)
+from src.calculator.item_behavior import BehaviorRule, DefenseField, DefenseMechanic, EngineLane, FightFacts, RuleFamily
 
 
 def _rule(owner: str, mechanic: DefenseMechanic) -> BehaviorRule:
@@ -83,15 +72,7 @@ def test_compiling_resolves_every_reference_at_build_time() -> None:
 
     (field,) = compiled_shape(
         rule,
-        catalog.build_context(
-            rule.owner,
-            FightFacts(
-                level=18,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
-        ),
+        catalog.build_context(rule.owner, FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)),
         EngineLane.DEFENSE_RESOLVER,
     )
 
@@ -102,10 +83,6 @@ def test_compiling_resolves_every_reference_at_build_time() -> None:
 
 def test_a_rule_of_another_family_is_refused() -> None:
     """The slot is a defence's accessor and says so rather than half-working."""
-    (amp,) = [
-        rule
-        for rule in catalog.behavior_rules("Horizon Focus")
-        if rule.family is RuleFamily.DELTA_AMP
-    ]
+    (amp,) = [rule for rule in catalog.behavior_rules("Horizon Focus") if rule.family is RuleFamily.DELTA_AMP]
     with pytest.raises(InterpretationError, match="not a defence rule"):
         DefenseSlot(amp)

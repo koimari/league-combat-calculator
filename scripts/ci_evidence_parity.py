@@ -158,12 +158,7 @@ NOT_SCANNED = frozenset({SELF_TEST, RESOURCE_GATE})
 # Every tree whose contents are gitignored, locally-built evidence.  One home:
 # the extraction regexes and the tracked-path query below both read it, so a
 # new locally-built tree is watched by adding it here and nowhere else.
-WATCHED_PREFIXES = (
-    "data/bin/",
-    "data/gamefiles/",
-    "docs/receipts/champions/",
-    "docs/receipts/items/",
-)
+WATCHED_PREFIXES = ("data/bin/", "data/gamefiles/", "docs/receipts/champions/", "docs/receipts/items/")
 _PREFIX_ALTERNATION = "|".join(re.escape(prefix) for prefix in WATCHED_PREFIXES)
 # The cheap substring gate the per-line scan opens with, derived from the same
 # list so a new watched tree is not silently skipped by a stale literal.
@@ -176,11 +171,7 @@ _PREFIX_HINTS = tuple(sorted({prefix.split("/", 1)[0] for prefix in WATCHED_PREF
 # A quoted string literal (single or double quoted) whose content contains
 # one of the watched prefixes anywhere inside it.
 _LITERAL_RE = re.compile(
-    r"""(?P<quote>["'])"""
-    r"""(?P<body>(?:(?!(?P=quote)).)*?(?:"""
-    + _PREFIX_ALTERNATION
-    + r""")(?:(?!(?P=quote)).)*?)"""
-    r"""(?P=quote)"""
+    r"""(?P<quote>["'])""" r"""(?P<body>(?:(?!(?P=quote)).)*?(?:""" + _PREFIX_ALTERNATION + r""")(?:(?!(?P=quote)).)*?)""" r"""(?P=quote)"""
 )
 
 # A chain of 2+ quoted segments joined by the pathlib `/` operator, e.g.
@@ -192,9 +183,7 @@ _SEGMENT_RE = re.compile(r"""["']([^"']*)["']""")
 # extension to count as a concrete FILE (excludes bare directory refs like
 # "data/gamefiles" or "data/bin/characters", and truncated receipt-tag
 # fragments like "data/bin/characters" that name no file).
-_CONCRETE_RE = re.compile(
-    r"((?:" + _PREFIX_ALTERNATION + r")[A-Za-z0-9_.\-/]*\.[A-Za-z0-9]+)"
-)
+_CONCRETE_RE = re.compile(r"((?:" + _PREFIX_ALTERNATION + r")[A-Za-z0-9_.\-/]*\.[A-Za-z0-9]+)")
 
 # The two established absence-guard idioms (plus os.path.exists and
 # pytest.mark.skipif, named in the task brief for forward-compatibility).
@@ -246,9 +235,7 @@ def _docstring_excluded_lines(source: str) -> frozenset[int]:
         return frozenset()
     excluded: set[int] = set()
     for node in _iter_statement_containers(tree):
-        if isinstance(
-            node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)
-        ):
+        if isinstance(node, (ast.Module, ast.ClassDef, ast.FunctionDef, ast.AsyncFunctionDef)):
             body = getattr(node, "body", None)
             if body and isinstance(body[0], ast.Expr):
                 value = body[0].value
@@ -295,14 +282,8 @@ def scan_text(rel_file: str, source: str, *, is_python: bool) -> list[Reference]
         return []
     if is_python:
         excluded = _docstring_excluded_lines(source)
-        candidates = {
-            path: lineno
-            for path, lineno in candidates.items()
-            if lineno not in excluded
-        }
-    return [
-        Reference(rel_file, path, line) for path, line in sorted(candidates.items())
-    ]
+        candidates = {path: lineno for path, lineno in candidates.items() if lineno not in excluded}
+    return [Reference(rel_file, path, line) for path, line in sorted(candidates.items())]
 
 
 def discover() -> tuple[list[Reference], dict[str, str]]:
@@ -323,15 +304,9 @@ def discover() -> tuple[list[Reference], dict[str, str]]:
 
 def tracked_evidence_paths() -> frozenset[str]:
     result = subprocess.run(
-        ["git", "ls-files", *(prefix.rstrip("/") for prefix in WATCHED_PREFIXES)],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
+        ["git", "ls-files", *(prefix.rstrip("/") for prefix in WATCHED_PREFIXES)], cwd=ROOT, capture_output=True, text=True, check=True
     )
-    return frozenset(
-        line.strip() for line in result.stdout.splitlines() if line.strip()
-    )
+    return frozenset(line.strip() for line in result.stdout.splitlines() if line.strip())
 
 
 ALL_REFERENCES, _FILE_TEXT = discover()
@@ -344,11 +319,7 @@ def has_guard(rel_file: str) -> bool:
 
 def unresolved() -> list[Reference]:
     """Every discovered reference that is neither tracked nor guarded."""
-    return [
-        reference
-        for reference in ALL_REFERENCES
-        if reference.path not in TRACKED_PATHS and not has_guard(reference.file)
-    ]
+    return [reference for reference in ALL_REFERENCES if reference.path not in TRACKED_PATHS and not has_guard(reference.file)]
 
 
 def remedy(reference: Reference) -> str:
@@ -369,8 +340,5 @@ def remedy(reference: Reference) -> str:
 
 if __name__ == "__main__":
     raise SystemExit(
-        report(
-            [remedy(reference) for reference in unresolved()],
-            f"OK: {len(ALL_REFERENCES)} evidence references, each tracked or guarded",
-        )
+        report([remedy(reference) for reference in unresolved()], f"OK: {len(ALL_REFERENCES)} evidence references, each tracked or guarded")
     )

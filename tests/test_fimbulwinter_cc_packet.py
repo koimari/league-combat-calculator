@@ -87,24 +87,13 @@ TRIGGER_KIND_TOKEN = "crowd_control"
 # ---------------------------------------------------------------------------
 
 
-def _actor(
-    participant_id: str,
-    team: str,
-    item_names: tuple[str, ...],
-    *,
-    is_melee: bool = False,
-    max_mana: float = 1000.0,
-):
+def _actor(participant_id: str, team: str, item_names: tuple[str, ...], *, is_melee: bool = False, max_mana: float = 1000.0):
     return SimpleNamespace(
         participant_id=participant_id,
         team=team,
         level=18,
         items=tuple({"name": name} for name in item_names),
-        stats={
-            "mana": max_mana,
-            "max_mana": max_mana,
-            "is_melee": is_melee,
-        },
+        stats={"mana": max_mana, "max_mana": max_mana, "is_melee": is_melee},
         request=SimpleNamespace(item_options={}, ally_effects_enabled=True),
     )
 
@@ -118,12 +107,7 @@ def _cc_event(
     event_id: str | None = None,
     **markers,
 ) -> dict:
-    event = {
-        "time": time,
-        "target": target,
-        "source_key": source_key,
-        "ability_instance": ability_instance,
-    }
+    event = {"time": time, "target": target, "source_key": source_key, "ability_instance": ability_instance}
     if event_id is not None:
         event["_event_id"] = event_id
     event.update(markers)
@@ -131,16 +115,9 @@ def _cc_event(
 
 
 def _run(
-    events: list[dict],
-    *,
-    is_melee: bool = True,
-    max_mana: float = 1000.0,
-    cast_timeline: list[dict] | None = None,
-    nearby_enemies: int = 1,
+    events: list[dict], *, is_melee: bool = True, max_mana: float = 1000.0, cast_timeline: list[dict] | None = None, nearby_enemies: int = 1
 ) -> list[dict]:
-    holder = _actor(
-        "main:Ahri", "main", (FIMBULWINTER,), is_melee=is_melee, max_mana=max_mana
-    )
+    holder = _actor("main:Ahri", "main", (FIMBULWINTER,), is_melee=is_melee, max_mana=max_mana)
     enemies = [_actor(f"enemy:Enemy{i}", "enemy", ()) for i in range(nearby_enemies)]
     result: dict = {"damage_events": events}
     if cast_timeline is not None:
@@ -149,19 +126,11 @@ def _run(
 
 
 def _shields(packets: list[dict]) -> list[dict]:
-    return [
-        p
-        for p in packets
-        if p.get("kind") == "shield" and p.get("source") == EVERLASTING
-    ]
+    return [p for p in packets if p.get("kind") == "shield" and p.get("source") == EVERLASTING]
 
 
 def _denials(packets: list[dict], reason: str | None = None) -> list[dict]:
-    rows = [
-        p
-        for p in packets
-        if p.get("kind") == "item_denial" and p.get("source") == EVERLASTING
-    ]
+    rows = [p for p in packets if p.get("kind") == "item_denial" and p.get("source") == EVERLASTING]
     if reason is not None:
         rows = [p for p in rows if p.get("reason") == reason]
     return rows
@@ -195,31 +164,14 @@ def _certification_fight(cast_order, *, duration=2.0, uptime=0.0, one_rotation=T
 
 class TestTypedContract:
     def test_typed_accessor_values_match_expected_constants(self):
-        assert (
-            required_effect_value(FIMBULWINTER, "everlasting_base_shield")
-            == BASE_SHIELD
-        )
-        assert (
-            required_effect_value(FIMBULWINTER, "everlasting_current_mana_ratio")
-            == CURRENT_MANA_RATIO
-        )
-        assert (
-            required_effect_value(FIMBULWINTER, "everlasting_mana_threshold_ratio")
-            == MANA_THRESHOLD_RATIO
-        )
-        assert (
-            required_effect_value(FIMBULWINTER, "everlasting_multi_target_multiplier")
-            == MULTI_TARGET_MULTIPLIER
-        )
+        assert required_effect_value(FIMBULWINTER, "everlasting_base_shield") == BASE_SHIELD
+        assert required_effect_value(FIMBULWINTER, "everlasting_current_mana_ratio") == CURRENT_MANA_RATIO
+        assert required_effect_value(FIMBULWINTER, "everlasting_mana_threshold_ratio") == MANA_THRESHOLD_RATIO
+        assert required_effect_value(FIMBULWINTER, "everlasting_multi_target_multiplier") == MULTI_TARGET_MULTIPLIER
         assert required_effect_value(FIMBULWINTER, "everlasting_duration") == DURATION
         assert required_effect_value(FIMBULWINTER, "everlasting_cooldown") == COOLDOWN
-        assert (
-            required_effect_value(FIMBULWINTER, "everlasting_trigger_kind")
-            == TRIGGER_KIND_TOKEN
-        )
-        assert (
-            ITEM_EFFECTS[FIMBULWINTER]["everlasting_trigger_kind"] == TRIGGER_KIND_TOKEN
-        )
+        assert required_effect_value(FIMBULWINTER, "everlasting_trigger_kind") == TRIGGER_KIND_TOKEN
+        assert ITEM_EFFECTS[FIMBULWINTER]["everlasting_trigger_kind"] == TRIGGER_KIND_TOKEN
 
     def test_missing_typed_key_fails_loud_naming_the_item_and_key(self):
         with pytest.raises(KeyError, match=r"Fimbulwinter.*everlasting_missing_key"):
@@ -227,9 +179,7 @@ class TestTypedContract:
 
     def test_shield_carries_the_cc_trigger_rule_declaration_receipt(self):
         packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-            nearby_enemies=2,
+            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}], nearby_enemies=2
         )
         shield = _shields(packets)[0]
         receipt = shield["trigger_rule"]
@@ -254,10 +204,7 @@ class TestTypedContract:
 
 class TestImmobilizeEligibility:
     def test_melee_holder_immobilize_fires_typed_shield(self):
-        packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, cc_kind="immobilize", event_id="e1")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         shields = _shields(packets)
         assert len(shields) == 1
         assert shields[0]["trigger_kind"] == "immobilize"
@@ -268,9 +215,7 @@ class TestImmobilizeEligibility:
 
     def test_ranged_holder_immobilize_fires_typed_shield(self):
         packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")],
-            is_melee=False,
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
+            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")], is_melee=False, cast_timeline=[{"time": 1.0, "resource_after": 900.0}]
         )
         shields = _shields(packets)
         assert len(shields) == 1
@@ -278,10 +223,7 @@ class TestImmobilizeEligibility:
 
     @pytest.mark.parametrize("kind", sorted(IMMOBILIZING_CC_KINDS))
     def test_every_immobilizing_kind_fires_immobilize(self, kind: str):
-        packets = _run(
-            [_cc_event(1.0, cc_kind=kind, event_id="e1")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, cc_kind=kind, event_id="e1")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         shields = _shields(packets)
         assert len(shields) == 1
         assert shields[0]["trigger_kind"] == "immobilize"
@@ -293,17 +235,11 @@ class TestImmobilizeEligibility:
         # moving AND attacking.  Everlasting reads the Immobilizing class,
         # so neither arms it.  Borrowing ACTION_BLOCKING_CC_KINDS would
         # arm it on polymorph.
-        packets = _run(
-            [_cc_event(1.0, cc_kind=kind, event_id="e1")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, cc_kind=kind, event_id="e1")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         assert _shields(packets) == []
 
     def test_explicit_hard_cc_flag_fires_immobilize(self):
-        packets = _run(
-            [_cc_event(1.0, hard_cc=True, event_id="e1")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, hard_cc=True, event_id="e1")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         shields = _shields(packets)
         assert len(shields) == 1
         assert shields[0]["trigger_kind"] == "immobilize"
@@ -316,19 +252,14 @@ class TestImmobilizeEligibility:
 
 class TestSlowMeleeOnly:
     def test_melee_holder_slow_fires_typed_shield(self):
-        packets = _run(
-            [_cc_event(1.0, cc_kind="slow", event_id="e1")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, cc_kind="slow", event_id="e1")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         shields = _shields(packets)
         assert len(shields) == 1
         assert shields[0]["trigger_kind"] == "slow"
 
     def test_ranged_holder_slow_produces_no_everlasting_packet(self):
         packets = _run(
-            [_cc_event(1.0, cc_kind="slow", event_id="e1")],
-            is_melee=False,
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
+            [_cc_event(1.0, cc_kind="slow", event_id="e1")], is_melee=False, cast_timeline=[{"time": 1.0, "resource_after": 900.0}]
         )
         assert _shields(packets) == []
 
@@ -336,9 +267,7 @@ class TestSlowMeleeOnly:
         # P3-3B contract: today the source silently skips; the coordinator
         # must emit a named fail-closed receipt for the ranged-slow denial.
         packets = _run(
-            [_cc_event(1.0, cc_kind="slow", event_id="e1")],
-            is_melee=False,
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
+            [_cc_event(1.0, cc_kind="slow", event_id="e1")], is_melee=False, cast_timeline=[{"time": 1.0, "resource_after": 900.0}]
         )
         rows = _denials(packets, reason="ranged_slow")
         assert len(rows) == 1
@@ -381,9 +310,7 @@ class TestManaGateBoundary:
     def test_exactly_at_threshold_denial_receipt_is_named(self):
         # P3-3B contract: named receipt for the mana-gate denial.
         packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")],
-            max_mana=1000.0,
-            cast_timeline=[{"time": 1.0, "resource_after": 200.0}],
+            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")], max_mana=1000.0, cast_timeline=[{"time": 1.0, "resource_after": 200.0}]
         )
         rows = _denials(packets, reason="mana_gate")
         assert len(rows) == 1
@@ -396,9 +323,7 @@ class TestManaGateBoundary:
     def test_below_threshold_denial_receipt_is_named(self):
         # P3-3B contract: named receipt for the mana-gate denial.
         packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")],
-            max_mana=1000.0,
-            cast_timeline=[{"time": 1.0, "resource_after": 150.0}],
+            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")], max_mana=1000.0, cast_timeline=[{"time": 1.0, "resource_after": 150.0}]
         )
         rows = _denials(packets, reason="mana_gate")
         assert len(rows) == 1
@@ -409,18 +334,12 @@ class TestManaGateBoundary:
         assert row["time"] == pytest.approx(1.0)
 
     def test_manaless_holder_is_denied(self):
-        packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")],
-            max_mana=0.0,
-        )
+        packets = _run([_cc_event(1.0, cc_kind="immobilize", event_id="e1")], max_mana=0.0)
         assert _shields(packets) == []
 
     def test_manaless_denial_receipt_is_named(self):
         # P3-3B contract: the manaless case is the same mana gate (0 <= 0).
-        packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="e1")],
-            max_mana=0.0,
-        )
+        packets = _run([_cc_event(1.0, cc_kind="immobilize", event_id="e1")], max_mana=0.0)
         rows = _denials(packets, reason="mana_gate")
         assert len(rows) == 1
         row = rows[0]
@@ -447,10 +366,7 @@ class TestGlobalCooldown:
         packets = _run(self._cd_events())
         shields = _shields(packets)
         assert [s["time"] for s in shields] == [pytest.approx(1.0), pytest.approx(9.0)]
-        assert [s["cooldown_until"] for s in shields] == [
-            pytest.approx(9.0),
-            pytest.approx(17.0),
-        ]
+        assert [s["cooldown_until"] for s in shields] == [pytest.approx(9.0), pytest.approx(17.0)]
         # The clock starts only on ACCEPTED triggers: the t=5 denial must not
         # move the boundary, so t=9 (exactly cooldown_until) is still allowed.
         assert shields[1]["time"] == pytest.approx(shields[0]["cooldown_until"])
@@ -467,10 +383,7 @@ class TestGlobalCooldown:
         assert row["time"] == pytest.approx(5.0)
 
     def test_cooldown_packet_fields_are_sourced(self):
-        packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="a")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, cc_kind="immobilize", event_id="a")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         shield = _shields(packets)[0]
         assert shield["cooldown"] == COOLDOWN
         assert shield["cooldown_until"] == pytest.approx(1.0 + COOLDOWN)
@@ -488,12 +401,8 @@ class TestInstanceCadence:
     def test_two_cc_events_from_same_instance_yield_one_shield(self):
         packets = _run(
             [
-                _cc_event(
-                    1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"
-                ),
-                _cc_event(
-                    1.5, ability_instance="E:1", cc_kind="immobilize", event_id="b"
-                ),
+                _cc_event(1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"),
+                _cc_event(1.5, ability_instance="E:1", cc_kind="immobilize", event_id="b"),
             ]
         )
         shields = _shields(packets)
@@ -504,12 +413,8 @@ class TestInstanceCadence:
         # P3-3B contract: named receipt for the duplicate-instance denial.
         packets = _run(
             [
-                _cc_event(
-                    1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"
-                ),
-                _cc_event(
-                    1.5, ability_instance="E:1", cc_kind="immobilize", event_id="b"
-                ),
+                _cc_event(1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"),
+                _cc_event(1.5, ability_instance="E:1", cc_kind="immobilize", event_id="b"),
             ]
         )
         rows = _denials(packets, reason="duplicate_instance")
@@ -525,12 +430,8 @@ class TestInstanceCadence:
         # at t=9 (cooldown ready) is still denied by the consumed instance.
         packets = _run(
             [
-                _cc_event(
-                    1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"
-                ),
-                _cc_event(
-                    9.0, ability_instance="E:1", cc_kind="immobilize", event_id="b"
-                ),
+                _cc_event(1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"),
+                _cc_event(9.0, ability_instance="E:1", cc_kind="immobilize", event_id="b"),
             ]
         )
         assert len(_shields(packets)) == 1
@@ -538,12 +439,8 @@ class TestInstanceCadence:
     def test_different_instances_yield_two_shields_when_cooldown_permits(self):
         packets = _run(
             [
-                _cc_event(
-                    1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"
-                ),
-                _cc_event(
-                    9.0, ability_instance="E:2", cc_kind="immobilize", event_id="b"
-                ),
+                _cc_event(1.0, ability_instance="E:1", cc_kind="immobilize", event_id="a"),
+                _cc_event(9.0, ability_instance="E:2", cc_kind="immobilize", event_id="b"),
             ]
         )
         shields = _shields(packets)
@@ -556,12 +453,8 @@ class TestInstanceCadence:
         # the first accepted trigger started).  Pins the deterministic order.
         packets = _run(
             [
-                _cc_event(
-                    1.0, ability_instance="E:1", cc_kind="immobilize", event_id="first"
-                ),
-                _cc_event(
-                    1.0, ability_instance="E:2", cc_kind="immobilize", event_id="second"
-                ),
+                _cc_event(1.0, ability_instance="E:1", cc_kind="immobilize", event_id="first"),
+                _cc_event(1.0, ability_instance="E:2", cc_kind="immobilize", event_id="second"),
             ]
         )
         shields = _shields(packets)
@@ -571,19 +464,10 @@ class TestInstanceCadence:
         assert shields[0]["cooldown_until"] == pytest.approx(9.0)
 
     def test_missing_instance_identity_fails_closed_with_named_receipts(self):
-        packets = _run(
-            [
-                _cc_event(
-                    1.0, ability_instance=None, cc_kind="immobilize", event_id="a"
-                ),
-            ]
-        )
+        packets = _run([_cc_event(1.0, ability_instance=None, cc_kind="immobilize", event_id="a")])
         assert _shields(packets) == []
-        assert [
-            (row["reason"], row["event_id"])
-            for row in _denials(packets, reason="missing_instance_identity")
-        ] == [
-            ("missing_instance_identity", "a"),
+        assert [(row["reason"], row["event_id"]) for row in _denials(packets, reason="missing_instance_identity")] == [
+            ("missing_instance_identity", "a")
         ]
 
 
@@ -640,29 +524,16 @@ class TestFailClosedMetadata:
 
 class TestNoDuplicatePackets:
     def test_exactly_one_packet_per_accepted_trigger(self):
-        packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="a")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, cc_kind="immobilize", event_id="a")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         assert len(_shields(packets)) == 1
-        assert [row["reason"] for row in _denials(packets)] == [
-            "nearby_enemy_spatial_input_unavailable"
-        ]
+        assert [row["reason"] for row in _denials(packets)] == ["nearby_enemy_spatial_input_unavailable"]
 
     def test_duplicate_identical_event_entries_do_not_duplicate_shield(self):
-        packets = _run(
-            [
-                _cc_event(1.0, cc_kind="immobilize", event_id="dup"),
-                _cc_event(1.0, cc_kind="immobilize", event_id="dup"),
-            ]
-        )
+        packets = _run([_cc_event(1.0, cc_kind="immobilize", event_id="dup"), _cc_event(1.0, cc_kind="immobilize", event_id="dup")])
         assert len(_shields(packets)) == 1
 
     def test_shield_targets_self(self):
-        packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="a")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-        )
+        packets = _run([_cc_event(1.0, cc_kind="immobilize", event_id="a")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}])
         shield = _shields(packets)[0]
         assert shield["target_scope"] == "self"
         assert shield["target"] == "main:Ahri"
@@ -670,31 +541,21 @@ class TestNoDuplicatePackets:
 
     def test_multi_target_multiplier_waits_for_typed_spatial_input(self):
         packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="a")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-            nearby_enemies=1,
+            [_cc_event(1.0, cc_kind="immobilize", event_id="a")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}], nearby_enemies=1
         )
         solo = _shields(packets)[0]
         assert solo["nearby_enemy_count"] is None
         assert solo["multi_target_multiplier"] == pytest.approx(1.0)
-        assert solo["amount"] == pytest.approx(
-            (BASE_SHIELD + CURRENT_MANA_RATIO * 900.0) * 1.0
-        )
+        assert solo["amount"] == pytest.approx((BASE_SHIELD + CURRENT_MANA_RATIO * 900.0) * 1.0)
 
         packets = _run(
-            [_cc_event(1.0, cc_kind="immobilize", event_id="a")],
-            cast_timeline=[{"time": 1.0, "resource_after": 900.0}],
-            nearby_enemies=2,
+            [_cc_event(1.0, cc_kind="immobilize", event_id="a")], cast_timeline=[{"time": 1.0, "resource_after": 900.0}], nearby_enemies=2
         )
         duo = _shields(packets)[0]
         assert duo["nearby_enemy_count"] is None
         assert duo["multi_target_multiplier"] == pytest.approx(1.0)
-        assert duo["amount"] == pytest.approx(
-            (BASE_SHIELD + CURRENT_MANA_RATIO * 900.0) * 1.0
-        )
-        assert [row["reason"] for row in _denials(packets)] == [
-            "nearby_enemy_spatial_input_unavailable"
-        ]
+        assert duo["amount"] == pytest.approx((BASE_SHIELD + CURRENT_MANA_RATIO * 900.0) * 1.0)
+        assert [row["reason"] for row in _denials(packets)] == ["nearby_enemy_spatial_input_unavailable"]
 
 
 # ---------------------------------------------------------------------------
@@ -709,10 +570,7 @@ class TestTimelineCertification:
         # dimension is event-certified and NOT coarse.
         result = _certification_fight(["E"])
         assert result["timeline_coverage"]["complete"] is True
-        assert (
-            "fimbulwinter_everlasting"
-            not in result["timeline_coverage"]["coarse_sources"]
-        )
+        assert "fimbulwinter_everlasting" not in result["timeline_coverage"]["coarse_sources"]
         assert result["timeline_coverage"]["certification"] == "event_order_certified"
         # Provenance: the fight's E events actually carry the typed kind and
         # the reviewed marker.
@@ -735,24 +593,14 @@ class TestTimelineCertification:
         # timeline certifies.
         result = _certification_fight(["Q"])
         assert result["timeline_coverage"]["complete"] is True
-        assert (
-            "fimbulwinter_everlasting"
-            not in result["timeline_coverage"]["coarse_sources"]
-        )
+        assert "fimbulwinter_everlasting" not in result["timeline_coverage"]["coarse_sources"]
 
     def test_reviewed_charm_fight_attaches_shield_and_certifies_end_to_end(self):
         main = get_champion("Ahri")
-        loadout = ChampionLoadout(
-            champion="Ahri", level=18, items=(FIMBULWINTER,)
-        ).resolve()
+        loadout = ChampionLoadout(champion="Ahri", level=18, items=(FIMBULWINTER,)).resolve()
         enemy = ChampionLoadout(champion="Aatrox", level=18, items=()).resolve()
         params = FightParams.from_request(
-            {
-                "fight_mode": "one_rotation",
-                "ability_ranks": {"Q": 0, "W": 0, "E": 1, "R": 0},
-                "auto_attack_uptime": 0.0,
-            },
-            deterministic=True,
+            {"fight_mode": "one_rotation", "ability_ranks": {"Q": 0, "W": 0, "E": 1, "R": 0}, "auto_attack_uptime": 0.0}, deterministic=True
         )
         result = build_participant_timeline(
             main,
@@ -760,25 +608,16 @@ class TestTimelineCertification:
             list(loadout.item_data),
             params,
             main_stats=loadout.stats,
-            main_defenses=resolve_starting_defenses(
-                "Ahri", 18, loadout.stats, list(loadout.item_data)
-            ),
+            main_defenses=resolve_starting_defenses("Ahri", 18, loadout.stats, list(loadout.item_data)),
             enemies=[enemy],
             allies=[],
         )
-        shields = [
-            event
-            for event in result["support_events"]
-            if event["source"] == EVERLASTING
-        ]
+        shields = [event for event in result["support_events"] if event["source"] == EVERLASTING]
         assert len(shields) == 1
         assert shields[0]["trigger_kind"] == "immobilize"
         assert shields[0]["current_mana"] > shields[0]["mana_threshold"]
         assert result["timeline_coverage"]["complete"] is True
-        assert (
-            "fimbulwinter_everlasting"
-            not in result["timeline_coverage"]["coarse_sources"]
-        )
+        assert "fimbulwinter_everlasting" not in result["timeline_coverage"]["coarse_sources"]
 
 
 # ---------------------------------------------------------------------------
@@ -792,27 +631,17 @@ class TestAutoAttackOnlyWindow:
         # is exact (nothing to certify) and no Everlasting shield can fire.
         result = _certification_fight([], duration=3.0, uptime=1.0, one_rotation=False)
         assert result["timeline_coverage"]["complete"] is True
-        assert (
-            "fimbulwinter_everlasting"
-            not in result["timeline_coverage"]["coarse_sources"]
-        )
+        assert "fimbulwinter_everlasting" not in result["timeline_coverage"]["coarse_sources"]
 
     def test_auto_only_participant_timeline_does_not_trigger_or_poison(self):
         # build_participant_timeline with every ability rank 0: only auto
         # attacks land, so no CC candidate exists, no shield fires, and the
         # CC dimension stays certified.
         main = get_champion("Ahri")
-        loadout = ChampionLoadout(
-            champion="Ahri", level=18, items=(FIMBULWINTER,)
-        ).resolve()
+        loadout = ChampionLoadout(champion="Ahri", level=18, items=(FIMBULWINTER,)).resolve()
         enemy = ChampionLoadout(champion="Aatrox", level=18, items=()).resolve()
         params = FightParams.from_request(
-            {
-                "fight_mode": "one_rotation",
-                "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-                "auto_attack_uptime": 1.0,
-            },
-            deterministic=True,
+            {"fight_mode": "one_rotation", "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0}, "auto_attack_uptime": 1.0}, deterministic=True
         )
         result = build_participant_timeline(
             main,
@@ -820,20 +649,11 @@ class TestAutoAttackOnlyWindow:
             list(loadout.item_data),
             params,
             main_stats=loadout.stats,
-            main_defenses=resolve_starting_defenses(
-                "Ahri", 18, loadout.stats, list(loadout.item_data)
-            ),
+            main_defenses=resolve_starting_defenses("Ahri", 18, loadout.stats, list(loadout.item_data)),
             enemies=[enemy],
             allies=[],
         )
-        shields = [
-            event
-            for event in result["support_events"]
-            if event["source"] == EVERLASTING
-        ]
+        shields = [event for event in result["support_events"] if event["source"] == EVERLASTING]
         assert shields == []
         assert result["timeline_coverage"]["complete"] is True
-        assert (
-            "fimbulwinter_everlasting"
-            not in result["timeline_coverage"]["coarse_sources"]
-        )
+        assert "fimbulwinter_everlasting" not in result["timeline_coverage"]["coarse_sources"]

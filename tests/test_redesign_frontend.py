@@ -94,11 +94,7 @@ def test_shared_js_loads_before_the_scripts_that_read_it():
     scripts = ROOT / "static" / "js"
     index = (ROOT / "templates" / "index.html").read_text(encoding="utf-8")
     loaded = re.findall(r'<script[^>]*src="/static/js/([^"]+)"', index)
-    readers = [
-        name
-        for name in loaded
-        if "window.scryglass.onReady(" in (scripts / name).read_text(encoding="utf-8")
-    ]
+    readers = [name for name in loaded if "window.scryglass.onReady(" in (scripts / name).read_text(encoding="utf-8")]
     assert readers
     assert all(loaded.index(name) > loaded.index("shared.js") for name in readers)
 
@@ -106,11 +102,7 @@ def test_shared_js_loads_before_the_scripts_that_read_it():
 def test_step_editors_stay_mounted_while_collapsed(soup: BeautifulSoup):
     """staleness.js reads #abilityRow at any time, and a collapsed step must
     not drop the state its summary describes."""
-    for control_id in (
-        "abilityRow",
-        "championOptionsRow",
-        "statsGrid",
-    ):
+    for control_id in ("abilityRow", "championOptionsRow", "statsGrid"):
         node = soup.select_one(f"#{control_id}")
         assert node is not None, control_id
         assert node.find_parent(class_="step-body") is not None, control_id
@@ -123,10 +115,7 @@ def test_step_editors_stay_mounted_while_collapsed(soup: BeautifulSoup):
 
 def test_canvas_bands_are_in_the_answer_first_order(soup: BeautifulSoup):
     canvas = soup.select_one(".canvas")
-    order = [
-        node.get("class", [None])[0] or node.get("id")
-        for node in canvas.find_all(recursive=False)
-    ]
+    order = [node.get("class", [None])[0] or node.get("id") for node in canvas.find_all(recursive=False)]
     assert order[:2] == ["banners", "verdict"]
     for band in ("duel", "hp-band", "timeline-band", "ledger-band"):
         assert band in order, band
@@ -141,20 +130,14 @@ def test_canvas_bands_are_in_the_answer_first_order(soup: BeautifulSoup):
 # ---------------------------------------------------------------------------
 
 
-def test_solo_verdict_shows_absolutes_and_an_enable_affordance(
-    soup: BeautifulSoup, css: str
-):
+def test_solo_verdict_shows_absolutes_and_an_enable_affordance(soup: BeautifulSoup, css: str):
     enable = soup.select_one("#enableBuildB")
     assert enable is not None
     assert enable.find_parent(class_="verdict-b") is not None
     assert enable.has_attr("data-toggle-compare")
     # In solo the empty challenger numbers are replaced, never left as dashes.
-    assert re.search(
-        r"\.verdict\.is-solo \.verdict-b \.verdict-number[^{]*\{[^}]*display: none", css
-    )
-    assert re.search(
-        r"\.verdict\.is-solo \.verdict-enable \{[^}]*display: inline-block", css
-    )
+    assert re.search(r"\.verdict\.is-solo \.verdict-b \.verdict-number[^{]*\{[^}]*display: none", css)
+    assert re.search(r"\.verdict\.is-solo \.verdict-enable \{[^}]*display: inline-block", css)
 
 
 # ---------------------------------------------------------------------------
@@ -167,11 +150,7 @@ def test_item_stat_lines_actually_resolve_from_the_served_catalog():
     carry real numbers (an older cache generation sent zeroes for all)."""
     client = app_module.app.test_client()
     served = {entry["name"]: entry for entry in client.get("/api/items").get_json()}
-    with_stats = [
-        name
-        for name, entry in served.items()
-        if any(entry[field] for field in ("ap", "ad", "hp", "armor", "mr"))
-    ]
+    with_stats = [name for name, entry in served.items() if any(entry[field] for field in ("ap", "ad", "hp", "armor", "mr"))]
     assert len(with_stats) > len(served) // 2, "served catalog must carry stats"
     deathcap = served["Rabadon's Deathcap"]
     assert deathcap["ap"] > 0
@@ -220,24 +199,17 @@ def test_share_panel_keeps_its_permanence_warning(soup: BeautifulSoup):
 # ---------------------------------------------------------------------------
 
 
-def test_collapsed_briefs_are_click_targets_for_their_step(
-    soup: BeautifulSoup, css: str
-):
+def test_collapsed_briefs_are_click_targets_for_their_step(soup: BeautifulSoup, css: str):
     """The champion/roster summary cards open their editor on click — not
     just the small Edit caption in the step header."""
-    for brief_id, step in (
-        ("championBrief", "champion"),
-        ("rosterBrief", "roster"),
-    ):
+    for brief_id, step in (("championBrief", "champion"), ("rosterBrief", "roster")):
         brief = soup.select_one(f"#{brief_id}")
         assert brief is not None, brief_id
         assert brief.get("data-step-toggle") == step, brief_id
     assert re.search(r"\.step-brief\[data-step-toggle\] \{[^}]*cursor: pointer", css)
 
 
-def test_comparison_can_be_turned_off_from_the_duel_itself(
-    soup: BeautifulSoup, css: str, source: str
-):
+def test_comparison_can_be_turned_off_from_the_duel_itself(soup: BeautifulSoup, css: str, source: str):
     """Enable Build B appears in solo; the duel must carry the way back.
     A toggle whose label reads as a status ("Build B enabled") is not a
     control — both affordances name the action they perform."""
@@ -254,9 +226,7 @@ def test_comparison_can_be_turned_off_from_the_duel_itself(
     assert "Disable Build B" in disable.get_text(strip=True)
 
 
-def test_first_run_shows_a_start_checklist_not_a_ghost_duel(
-    soup: BeautifulSoup, css: str, source: str
-):
+def test_first_run_shows_a_start_checklist_not_a_ghost_duel(soup: BeautifulSoup, css: str, source: str):
     """Until the scenario has a champion, an enemy and items, the canvas
     leads with a three-step start checklist; the duel bands wait."""
     band = soup.select_one("#startBand")
@@ -265,12 +235,7 @@ def test_first_run_shows_a_start_checklist_not_a_ghost_duel(
     order = list(canvas.find_all(recursive=False))
     assert order.index(band) < order.index(soup.select_one(".duel"))
     for hidden_band in (".duel", ".hp-band", ".timeline-band", ".ledger-band"):
-        assert re.search(
-            r"\.canvas\.is-start "
-            + re.escape(hidden_band)
-            + r"[^{]*\{[^}]*display: none",
-            css,
-        ), hidden_band
+        assert re.search(r"\.canvas\.is-start " + re.escape(hidden_band) + r"[^{]*\{[^}]*display: none", css), hidden_band
     body = function_body(source, "function renderStartBand(")
     # Each checklist row opens the step it names through the shared handler.
     # Filling a build is not a checklist row: the duel panel that follows is
@@ -318,9 +283,7 @@ def test_constraints_ride_the_canvas_as_a_banner(soup: BeautifulSoup, css: str):
     assert order.index(soup.select_one(".verdict")) < order.index(bar)
     assert order.index(bar) < order.index(soup.select_one(".duel"))
     # All five rows plus the action stay wired.
-    toggles = [
-        t["data-constraint-toggle"] for t in bar.select("[data-constraint-toggle]")
-    ]
+    toggles = [t["data-constraint-toggle"] for t in bar.select("[data-constraint-toggle]")]
     assert toggles == ["gold", "objective", "window", "state", "enemyHits"]
     assert bar.select_one("#economicsOptimize") is not None
     block = re.search(r"\.constraints-bar \{([^}]*)\}", css)
@@ -356,25 +319,14 @@ def _event_order_panel(results, tmp_path):
     fixture = tmp_path / "fixture.json"
     fixture.write_text(json.dumps({"results": results}), encoding="utf-8")
     process = subprocess.run(
-        [node, str(EVENT_ORDER_HARNESS), str(EVENT_ORDER_JS), str(fixture)],
-        capture_output=True,
-        text=True,
-        check=True,
+        [node, str(EVENT_ORDER_HARNESS), str(EVENT_ORDER_JS), str(fixture)], capture_output=True, text=True, check=True
     )
     return json.loads(process.stdout)
 
 
 def _calculate_receipt():
     response = app_module.app.test_client().post(
-        "/api/calculate",
-        json={
-            "champion": "Ziggs",
-            "level": 11,
-            "items": [],
-            "target_health": 2000,
-            "target_armor": 50,
-            "target_mr": 50,
-        },
+        "/api/calculate", json={"champion": "Ziggs", "level": 11, "items": [], "target_health": 2000, "target_armor": 50, "target_mr": 50}
     )
     assert response.status_code == 200
     return response.get_json()
@@ -401,8 +353,6 @@ def test_the_event_order_panel_renders_from_the_published_result(tmp_path):
 def test_the_panel_stays_hidden_for_a_result_with_no_rotation(tmp_path):
     """A comparison response and an engine error both arrive on the same
     signal; neither carries a rotation receipt."""
-    panel = _event_order_panel(
-        [{"results": [{"total_damage": 1}]}, {"error": "Engine unavailable"}], tmp_path
-    )
+    panel = _event_order_panel([{"results": [{"total_damage": 1}]}, {"error": "Engine unavailable"}], tmp_path)
     assert [seen["hidden"] for seen in panel["seen"]] == [True, True]
     assert panel["seen"][0]["html"] == ""

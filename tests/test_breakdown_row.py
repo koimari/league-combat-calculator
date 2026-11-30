@@ -53,11 +53,7 @@ SURVIVAL_ROW = dict.fromkeys(SURVIVAL_READERS, 0.0)
 def _published_rows() -> list[dict]:
     """Every ``combat/breakdown`` row the committed baseline holds."""
     snapshot = json.loads(BASELINE.read_text(encoding="utf-8"))
-    return [
-        row
-        for scenario in snapshot["coupled_scenarios"].values()
-        for row in (scenario.get("combat") or {}).get("breakdown") or ()
-    ]
+    return [row for scenario in snapshot["coupled_scenarios"].values() for row in (scenario.get("combat") or {}).get("breakdown") or ()]
 
 
 def _unconditional_fields(view: Path, writers: tuple[str, ...]) -> set[str]:
@@ -68,12 +64,7 @@ def _unconditional_fields(view: Path, writers: tuple[str, ...]) -> set[str]:
     could still be conditional on state no scenario reaches.
     """
     tree = ast.parse(view.read_text(encoding="utf-8"))
-    guarded = {
-        node
-        for branch in ast.walk(tree)
-        if isinstance(branch, ast.If)
-        for node in ast.walk(branch)
-    }
+    guarded = {node for branch in ast.walk(tree) if isinstance(branch, ast.If) for node in ast.walk(branch)}
     return {
         call.args[0].value
         for call in ast.walk(tree)
@@ -94,10 +85,7 @@ class TestTheRequiredSetIsMeasured:
         rows = _published_rows()
         for field in (*LEDGER_READERS, *SURVIVAL_READERS):
             absent = [row for row in rows if field not in row]
-            assert absent == [], (
-                f"{field} is declared required and is missing from "
-                f"{len(absent)} of {len(rows)} rows"
-            )
+            assert absent == [], f"{field} is declared required and is missing from " f"{len(absent)} of {len(rows)} rows"
 
     def test_the_ledger_half_is_stamped_by_its_default_factory(self):
         """A row exists in that book only by being made, so the factory is
@@ -107,14 +95,10 @@ class TestTheRequiredSetIsMeasured:
     def test_the_published_side_writes_the_same_five_outside_every_branch(self):
         """The view is the second producer of the ledger half, so a field it
         made conditional would be absent from a row the factory never held."""
-        assert set(LEDGER_READERS) <= _unconditional_fields(
-            BREAKDOWN_VIEW, ("raw", "measured", "structure")
-        )
+        assert set(LEDGER_READERS) <= _unconditional_fields(BREAKDOWN_VIEW, ("raw", "measured", "structure"))
 
     def test_the_survival_half_is_written_outside_every_branch(self):
-        assert set(SURVIVAL_READERS) <= _unconditional_fields(
-            SURVIVAL_VIEW, ("measured",)
-        )
+        assert set(SURVIVAL_READERS) <= _unconditional_fields(SURVIVAL_VIEW, ("measured",))
 
 
 class TestTheReadersRefuseAnAbsentRequiredKey:

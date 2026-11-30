@@ -37,16 +37,8 @@ def _payloads(tmp_path, paths: list[str]) -> dict:
     if node is None:
         pytest.skip("node is not installed")
     fixture = tmp_path / "fixture.json"
-    fixture.write_text(
-        json.dumps({"champion": "Ashe", "enemy": "Garen", "paths": paths}),
-        encoding="utf-8",
-    )
-    result = subprocess.run(
-        [node, str(HARNESS), str(APP_JS_PATH), str(fixture)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    fixture.write_text(json.dumps({"champion": "Ashe", "enemy": "Garen", "paths": paths}), encoding="utf-8")
+    result = subprocess.run([node, str(HARNESS), str(APP_JS_PATH), str(fixture)], capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
 
 
@@ -87,9 +79,7 @@ def test_the_per_card_trigger_states_its_own_reason_like_the_bis_trigger():
     assert "Optimization is already running" in trigger
     assert '${blocked ? "disabled" : ""}' in trigger
     # The two template-served controls are gated by the render-time pass.
-    gates = APP_JS.split("function applyOptimizerPrerequisiteGates() {")[1].split(
-        "\n}\n"
-    )[0]
+    gates = APP_JS.split("function applyOptimizerPrerequisiteGates() {")[1].split("\n}\n")[0]
     assert '"[data-optimize-build]"' in gates
     assert '"[data-optimize-roster-all]"' in gates
     assert '"[data-optimize-roster]"' not in gates
@@ -100,11 +90,7 @@ def test_the_optimize_family_no_longer_needs_a_gate_exemption():
     the selector row replaces it in the same change."""
     assert "const CONTROL_FAMILY_EXEMPTIONS = {};" in APP_JS
     gate_table = APP_JS.split("const CONTROL_FAMILY_GATES = {")[1].split("\n};")[0]
-    for attribute in (
-        "[data-optimize-build]",
-        "[data-optimize-roster]",
-        "[data-optimize-roster-all]",
-    ):
+    for attribute in ("[data-optimize-build]", "[data-optimize-roster]", "[data-optimize-roster-all]"):
         assert attribute in gate_table, attribute
 
 
@@ -114,9 +100,7 @@ def test_the_optimize_family_no_longer_needs_a_gate_exemption():
 
 
 @pytest.mark.needs_node
-def test_the_batch_builder_answers_a_card_path_and_the_slot_builder_refuses_it(
-    tmp_path,
-):
+def test_the_batch_builder_answers_a_card_path_and_the_slot_builder_refuses_it(tmp_path):
     """The split, from app.js's own two builders.
 
     ``targets.0`` names a subject and no slot. Before this, the roster search
@@ -132,10 +116,7 @@ def test_the_batch_builder_answers_a_card_path_and_the_slot_builder_refuses_it(
     assert "slot_kind" not in card["batch"]
     assert "slot_index" not in card["batch"]
 
-    for path, kind, index in (
-        ("targets.0.items.2", "item", 2),
-        ("targets.0.boots", "boots", 0),
-    ):
+    for path, kind, index in (("targets.0.items.2", "item", 2), ("targets.0.boots", "boots", 0)):
         assert built[path]["batch"] is None, path
         assert built[path]["slot"]["slot_kind"] == kind
         assert built[path]["slot"]["slot_index"] == index
@@ -158,10 +139,7 @@ def test_the_route_accepts_the_card_payload_the_browser_builds(tmp_path):
     entry. Posting app.js's own payload proves the two agree.
     """
     payload = _payloads(tmp_path, ["targets.0"])["targets.0"]["batch"]
-    payload["slots"] = [
-        {"slot_kind": "boots", "slot_index": 0},
-        {"slot_kind": "item", "slot_index": 0},
-    ]
+    payload["slots"] = [{"slot_kind": "boots", "slot_index": 0}, {"slot_kind": "item", "slot_index": 0}]
     response = app_module.app.test_client().post("/api/bis/batch", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)
     body = response.get_json()
@@ -171,9 +149,7 @@ def test_the_route_accepts_the_card_payload_the_browser_builds(tmp_path):
 
 def test_the_roster_search_asks_the_batch_builder():
     """The wire itself, so a revert to the slot builder fails here."""
-    request = APP_JS.split("async function requestBisBatch(path, slots) {")[1].split(
-        "\n}"
-    )[0]
+    request = APP_JS.split("async function requestBisBatch(path, slots) {")[1].split("\n}")[0]
     assert "bisBatchSubjectPayload(path)" in request
     assert "bisBackendPayload(path)" not in request
     assert 'postJson("/api/bis/batch"' in request

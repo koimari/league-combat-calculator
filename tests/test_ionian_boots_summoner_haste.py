@@ -93,11 +93,7 @@ from src.calculator.champions import parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.fight.config import FightConfig
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    numeric_effect_value,
-    required_effect_value,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, numeric_effect_value, required_effect_value
 from src.calculator.stats import calculate_total_stats, effective_cooldown
 from tests.app_config import app_config
 
@@ -113,9 +109,7 @@ SUMMONER_SPELL_HASTE_KEY = "summoner_spell_haste"
 # Pinned accessor name, mirroring dorans_helm_helping_hand_minion_damage.
 ACCESSOR_NAME = "ionian_insight_summoner_spell_haste"
 
-AUDIT_PATH = (
-    Path(__file__).resolve().parent.parent / "docs" / "wiki-full-entry-audit.json"
-)
+AUDIT_PATH = Path(__file__).resolve().parent.parent / "docs" / "wiki-full-entry-audit.json"
 ATOMS_PATH = Path(__file__).resolve().parent.parent / "data" / "atoms" / "items.json"
 # Sourced revision receipt from docs/wiki-full-entry-audit.json.
 REVISION_ID = 4022246
@@ -165,19 +159,12 @@ def _champion_fight(stats, abilities=None, *, items=(), **overrides) -> dict:
         "deterministic": True,
     }
     config.update(overrides)
-    return calculate_fight_damage(
-        stats, abilities or {}, list(items), FightConfig(**config)
-    )
+    return calculate_fight_damage(stats, abilities or {}, list(items), FightConfig(**config))
 
 
 def _ahri_abilities(ahri_data, stats):
     """Ahri Q/W/E/R at rank 5/5/5/3 for the timing pins."""
-    return parse_champion_abilities(
-        ahri_data,
-        18,
-        stats.get("ability_power", 0.0),
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
+    return parse_champion_abilities(ahri_data, 18, stats.get("ability_power", 0.0), ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
 
 
 def _recast_counts(fight: dict) -> dict[str, int]:
@@ -232,9 +219,7 @@ def test_missing_accessor_key_fails_loud_naming_item_and_key():
     assert "not_a_typed_ionian_key" in message
 
 
-def test_malformed_registry_value_fails_loud_never_silent_fallback(
-    monkeypatch,
-):
+def test_malformed_registry_value_fails_loud_never_silent_fallback(monkeypatch):
     """A malformed registry value (non-numeric or bool) fails loudly with
     TypeError naming the item and key through the typed read machinery the
     coordinator's accessor must use — never a silent fallback."""
@@ -289,13 +274,9 @@ def test_boots_contribute_exactly_ten_ability_haste_and_45_ms(ahri_data):
     stat)."""
     base = calculate_total_stats(ahri_data, 18, [])
     stats = calculate_total_stats(ahri_data, 18, [_boots()])
-    assert stats["ability_haste"] == pytest.approx(
-        base["ability_haste"] + ABILITY_HASTE_FLAT
-    )
+    assert stats["ability_haste"] == pytest.approx(base["ability_haste"] + ABILITY_HASTE_FLAT)
     assert stats["move_speed"] == pytest.approx(base["move_speed"] + MOVE_SPEED_FLAT)
-    assert not [
-        key for key in stats if "summoner" in key.lower()
-    ], "no summoner-spell stat may exist in the stats block"
+    assert not [key for key in stats if "summoner" in key.lower()], "no summoner-spell stat may exist in the stats block"
 
 
 def test_effective_cooldowns_and_recasts_match_the_stat_exactly(ahri_data):
@@ -322,16 +303,12 @@ def test_effective_cooldowns_and_recasts_match_the_stat_exactly(ahri_data):
         assert boot_counts[slot] == predicted, slot
         leaked = math.ceil(30.0 / effective_cooldown(base_cd, 20.0))
         assert boot_counts[slot] != leaked or leaked == predicted, (
-            f"{slot}: a summoner-spell-haste leak into ability haste would "
-            f"predict {leaked} casts, got {boot_counts[slot]}"
+            f"{slot}: a summoner-spell-haste leak into ability haste would " f"predict {leaked} casts, got {boot_counts[slot]}"
         )
     # The only timing change is the sourced stat: Q/E/R totals are
     # bit-identical, and W changed by exactly one sourced recast.
     for slot in "QER":
-        assert (
-            no_boots["breakdown"][slot]["total_damage"]
-            == with_boots["breakdown"][slot]["total_damage"]
-        ), slot
+        assert no_boots["breakdown"][slot]["total_damage"] == with_boots["breakdown"][slot]["total_damage"], slot
     per_cast = no_boots["breakdown"]["W"]["total_damage"] / 6.0
     assert with_boots["breakdown"]["W"]["total_damage"] == pytest.approx(7.0 * per_cast)
 
@@ -392,6 +369,4 @@ def test_app_boots_slot_fight_stays_green():
         plain = _calculate(base)
         with_boots = _calculate({**base, "boots": BOOTS})
         assert with_boots["total_damage"] == pytest.approx(plain["total_damage"])
-        assert with_boots["champion_stats"]["ability_haste"] == pytest.approx(
-            plain["champion_stats"]["ability_haste"] + ABILITY_HASTE_FLAT
-        )
+        assert with_boots["champion_stats"]["ability_haste"] == pytest.approx(plain["champion_stats"]["ability_haste"] + ABILITY_HASTE_FLAT)

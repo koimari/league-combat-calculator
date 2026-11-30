@@ -24,29 +24,17 @@ class TestQFlashFrost:
 
     def test_q_rank5_no_ap(self, anivia_data, parse_at) -> None:
         """Rank 5 Q with 0 AP: 330 total magic damage."""
-        _, abilities = parse_at(
-            anivia_data,
-            9,
-            ability_ranks={"Q": 5, "E": 1, "R": 1},
-        )
+        _, abilities = parse_at(anivia_data, 9, ability_ranks={"Q": 5, "E": 1, "R": 1})
         assert abilities["Q"]["total_raw"] == pytest.approx(330.0)
 
     def test_q_rank5_100ap(self, anivia_data, parse_at) -> None:
         """Rank 5 Q with 100 AP: 330 + 70 = 400."""
-        _, abilities = parse_at(
-            anivia_data,
-            9,
-            ap=100.0,
-            ability_ranks={"Q": 5, "E": 1, "R": 1},
-        )
+        _, abilities = parse_at(anivia_data, 9, ap=100.0, ability_ranks={"Q": 5, "E": 1, "R": 1})
         assert abilities["Q"]["total_raw"] == pytest.approx(400.0)
 
     def test_q_parts_match_total_raw(self, anivia_data, parse_at) -> None:
         _, abilities = parse_at(anivia_data, 9)
-        assert (
-            parts_raw_total(abilities["Q"]["parts"], "magic")
-            == abilities["Q"]["total_raw"]
-        )
+        assert parts_raw_total(abilities["Q"]["parts"], "magic") == abilities["Q"]["total_raw"]
 
 
 # ---------------------------------------------------------------------------
@@ -69,11 +57,7 @@ class TestWCrystallize:
 
     def test_w_absent_when_unlearned(self, anivia_data, parse_at) -> None:
         """The state row is rank-gated like every other slot."""
-        _, abilities = parse_at(
-            anivia_data,
-            9,
-            ability_ranks={"Q": 5, "W": 0, "E": 1, "R": 1},
-        )
+        _, abilities = parse_at(anivia_data, 9, ability_ranks={"Q": 5, "W": 0, "E": 1, "R": 1})
         assert "W" not in abilities
 
 
@@ -95,29 +79,17 @@ class TestEFrostbite:
 
     def test_e_rank5_no_ap(self, anivia_data, parse_at) -> None:
         """Rank 5 E with 0 AP: 310 enhanced damage."""
-        _, abilities = parse_at(
-            anivia_data,
-            9,
-            ability_ranks={"Q": 1, "E": 5, "R": 1},
-        )
+        _, abilities = parse_at(anivia_data, 9, ability_ranks={"Q": 1, "E": 5, "R": 1})
         assert abilities["E"]["total_raw"] == pytest.approx(310.0)
 
     def test_e_rank5_100ap(self, anivia_data, parse_at) -> None:
         """Rank 5 E with 100 AP: 310 + 110 = 420."""
-        _, abilities = parse_at(
-            anivia_data,
-            9,
-            ap=100.0,
-            ability_ranks={"Q": 1, "E": 5, "R": 1},
-        )
+        _, abilities = parse_at(anivia_data, 9, ap=100.0, ability_ranks={"Q": 1, "E": 5, "R": 1})
         assert abilities["E"]["total_raw"] == pytest.approx(420.0)
 
     def test_e_parts_match_total_raw(self, anivia_data, parse_at) -> None:
         _, abilities = parse_at(anivia_data, 9)
-        assert (
-            parts_raw_total(abilities["E"]["parts"], "magic")
-            == abilities["E"]["total_raw"]
-        )
+        assert parts_raw_total(abilities["E"]["parts"], "magic") == abilities["E"]["total_raw"]
 
 
 # ---------------------------------------------------------------------------
@@ -141,35 +113,19 @@ class TestRGlacialStorm:
         """Rank 3 R, 100 AP, 5s duration:
         3 ticks × (30 + 6.25) + 7 ticks × (90 + 18.75) = 108.75 + 761.25 = 870.
         """
-        _, abilities = parse_at(
-            anivia_data,
-            16,
-            ap=100.0,
-            ability_ranks={"Q": 5, "E": 5, "R": 3},
-            champion_options={"r_duration": 5.0},
-        )
+        _, abilities = parse_at(anivia_data, 16, ap=100.0, ability_ranks={"Q": 5, "E": 5, "R": 3}, champion_options={"r_duration": 5.0})
         assert abilities["R"]["total_raw"] == pytest.approx(870.0)
 
     def test_r_rank3_no_ap_5s(self, anivia_data, parse_at) -> None:
         """Rank 3 R, 0 AP, 5s duration:
         3 × 30 + 7 × 90 = 90 + 630 = 720.
         """
-        _, abilities = parse_at(
-            anivia_data,
-            16,
-            ability_ranks={"Q": 5, "E": 5, "R": 3},
-            champion_options={"r_duration": 5.0},
-        )
+        _, abilities = parse_at(anivia_data, 16, ability_ranks={"Q": 5, "E": 5, "R": 3}, champion_options={"r_duration": 5.0})
         assert abilities["R"]["total_raw"] == pytest.approx(720.0)
 
     def test_r_minimum_duration_clamp(self, anivia_data, parse_at) -> None:
         """Duration below 1.5 should be clamped to 1.5 (3 initial ticks only)."""
-        _, abilities = parse_at(
-            anivia_data,
-            16,
-            ability_ranks={"Q": 5, "E": 5, "R": 3},
-            champion_options={"r_duration": 0.5},
-        )
+        _, abilities = parse_at(anivia_data, 16, ability_ranks={"Q": 5, "E": 5, "R": 3}, champion_options={"r_duration": 0.5})
         # 1.5s = 3 initial ticks only, 0 empowered
         # 3 × 30 = 90 (0 AP)
         assert abilities["R"]["total_raw"] == pytest.approx(90.0)
@@ -178,37 +134,18 @@ class TestRGlacialStorm:
         """R at 10s duration: 3 initial + 17 empowered ticks, 0 AP, rank 3.
         3 × 30 + 17 × 90 = 90 + 1530 = 1620.
         """
-        _, abilities = parse_at(
-            anivia_data,
-            16,
-            ability_ranks={"Q": 5, "E": 5, "R": 3},
-            champion_options={"r_duration": 10.0},
-        )
+        _, abilities = parse_at(anivia_data, 16, ability_ranks={"Q": 5, "E": 5, "R": 3}, champion_options={"r_duration": 10.0})
         assert abilities["R"]["total_raw"] == pytest.approx(1620.0)
 
     def test_r_parts_match_total_raw(self, anivia_data, parse_at) -> None:
         _, abilities = parse_at(anivia_data, 16)
-        assert (
-            parts_raw_total(abilities["R"]["parts"], "magic")
-            == abilities["R"]["total_raw"]
-        )
+        assert parts_raw_total(abilities["R"]["parts"], "magic") == abilities["R"]["total_raw"]
 
     def test_r_default_duration_is_5s(self, anivia_data, parse_at) -> None:
         """Without champion_options, R uses the default 5s duration."""
-        _, abilities_default = parse_at(
-            anivia_data,
-            16,
-            ability_ranks={"Q": 5, "E": 5, "R": 3},
-        )
-        _, abilities_explicit = parse_at(
-            anivia_data,
-            16,
-            ability_ranks={"Q": 5, "E": 5, "R": 3},
-            champion_options={"r_duration": 5.0},
-        )
-        assert (
-            abilities_default["R"]["total_raw"] == abilities_explicit["R"]["total_raw"]
-        )
+        _, abilities_default = parse_at(anivia_data, 16, ability_ranks={"Q": 5, "E": 5, "R": 3})
+        _, abilities_explicit = parse_at(anivia_data, 16, ability_ranks={"Q": 5, "E": 5, "R": 3}, champion_options={"r_duration": 5.0})
+        assert abilities_default["R"]["total_raw"] == abilities_explicit["R"]["total_raw"]
 
 
 # ---------------------------------------------------------------------------
@@ -242,21 +179,11 @@ class TestFullCombo:
     """Verify the expected damage from the spec at rank 5/5/3, 100 AP."""
 
     def test_full_combo_damage(self, anivia_data, parse_at) -> None:
-        _, abilities = parse_at(
-            anivia_data,
-            18,
-            ap=100.0,
-            ability_ranks={"Q": 5, "E": 5, "R": 3},
-            champion_options={"r_duration": 5.0},
-        )
+        _, abilities = parse_at(anivia_data, 18, ap=100.0, ability_ranks={"Q": 5, "E": 5, "R": 3}, champion_options={"r_duration": 5.0})
         assert abilities["Q"]["total_raw"] == pytest.approx(400.0)
         assert abilities["E"]["total_raw"] == pytest.approx(420.0)
         assert abilities["R"]["total_raw"] == pytest.approx(870.0)
-        total = (
-            abilities["Q"]["total_raw"]
-            + abilities["E"]["total_raw"]
-            + abilities["R"]["total_raw"]
-        )
+        total = abilities["Q"]["total_raw"] + abilities["E"]["total_raw"] + abilities["R"]["total_raw"]
         assert total == pytest.approx(1690.0)
 
 
@@ -273,22 +200,12 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Anivia")
-        assert anivia.MODULE_CC == {
-            "E": "none",
-            "Q": "per_part",
-            "W": "knockback",
-            "R": "per_part",
-        }
+        assert anivia.MODULE_CC == {"E": "none", "Q": "per_part", "W": "knockback", "R": "per_part"}
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
 
-    def test_glacial_storms_ticks_ride_their_cached_beat(
-        self, anivia_data, parse_at
-    ) -> None:
+    def test_glacial_storms_ticks_ride_their_cached_beat(self, anivia_data, parse_at) -> None:
         text = cc_review.slot_text(cc_review.kit("Anivia"), "R")
-        assert (
-            "dealing magic damage every 0.5 seconds to enemies within and "
-            "slowing them for 1 second" in text
-        )
+        assert "dealing magic damage every 0.5 seconds to enemies within and " "slowing them for 1 second" in text
         assert "the blizzard increases in size over 1.5 seconds" in text
         _, abilities = parse_at(anivia_data, 18)
         growing, empowered = abilities["R"]["parts"]
@@ -296,9 +213,7 @@ class TestReviewedCrowdControl:
         assert growing.count == 3
         assert (empowered.time_offset, empowered.hit_interval) == (1.5, 0.5)
 
-    def test_the_blizzards_slow_is_cached_and_still_unstated(
-        self, anivia_data, parse_at
-    ):
+    def test_the_blizzards_slow_is_cached_and_still_unstated(self, anivia_data, parse_at):
         """R's slow is cached and unambiguous, and no tick part carries it.
 
         Stating it makes Anivia the roster's first ``enhanced_consume``
@@ -346,9 +261,7 @@ def test_p_is_modeled_through_the_2114_rebirth_revive() -> None:
     assert contract.coverage_channels["P"] == ("starting_revive_defense",)
 
     data = cc_review.kit("Anivia")
-    defenses = resolve_starting_defenses(
-        "Anivia", 18, calculate_total_stats(data, 18, []), []
-    )
+    defenses = resolve_starting_defenses("Anivia", 18, calculate_total_stats(data, 18, []), [])
     assert defenses.revive_source == "Rebirth"
     assert defenses.revive_health_amount == pytest.approx(2114.0)
 
@@ -365,10 +278,4 @@ class TestModuleCoverage:
 
     def test_module_coverage_reflects_p_w_dispositions(self) -> None:
         coverage = get_champion_module_meta("Anivia")["coverage"]
-        assert coverage == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "no_damage",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert coverage == {"P": "modeled", "Q": "modeled", "W": "no_damage", "E": "modeled", "R": "modeled"}

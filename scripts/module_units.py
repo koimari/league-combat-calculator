@@ -35,13 +35,7 @@ def relative_head(from_parts: tuple[str, ...], pkg: tuple[str, ...]) -> str:
     return f"from {'.' * (len(pkg) - common + 1)}{'.'.join(from_parts[common:])} import"
 
 
-def relative_import(
-    from_parts: tuple[str, ...],
-    pkg: tuple[str, ...],
-    piece: str,
-    *,
-    relative: bool = True,
-) -> str:
+def relative_import(from_parts: tuple[str, ...], pkg: tuple[str, ...], piece: str, *, relative: bool = True) -> str:
     """Spell an import of ``piece`` out of ``from_parts`` as read from ``pkg``."""
     if not relative:
         return f"from {'.'.join(from_parts)} import {piece}"
@@ -170,12 +164,7 @@ def merge_imports(statements: Iterable[str]) -> list[str]:
         head, _, piece = statement.partition(" import ")
         merged.setdefault(head, []).append(piece)
     return [
-        (
-            head
-            if not pieces[0]
-            else f"{head} import {', '.join(sorted(set(pieces), key=member_key))}"
-        )
-        for head, pieces in merged.items()
+        (head if not pieces[0] else f"{head} import {', '.join(sorted(set(pieces), key=member_key))}") for head, pieces in merged.items()
     ]
 
 

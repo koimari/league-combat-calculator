@@ -3,11 +3,7 @@
 import json
 from pathlib import Path
 
-from src.calculator.champions import (
-    _CHAMPION_MODULES,
-    engine_registration_kind,
-    registered_champion_names,
-)
+from src.calculator.champions import _CHAMPION_MODULES, engine_registration_kind, registered_champion_names
 
 
 def _champions() -> dict:
@@ -23,10 +19,7 @@ def test_every_cached_champion_has_an_importable_engine_registration():
     assert names == registered
     assert len(registered) == len(_CHAMPION_MODULES)
     assert len(registered_champion_names()) == len(_CHAMPION_MODULES)
-    assert all(
-        engine_registration_kind(name) == "reviewed_module"
-        for name in _CHAMPION_MODULES
-    )
+    assert all(engine_registration_kind(name) == "reviewed_module" for name in _CHAMPION_MODULES)
 
 
 def test_custom_manifest_is_the_single_authoritative_roster():

@@ -118,9 +118,7 @@ def guarded_tests(path: Path) -> dict[str, str]:
             if reached and name not in marker_of:
                 marker_of[name] = sorted(reached)[0]
                 changed = True
-    return {
-        name: marker for name, marker in marker_of.items() if name.startswith("test_")
-    }
+    return {name: marker for name, marker in marker_of.items() if name.startswith("test_")}
 
 
 def declared_markers(path: Path) -> dict[str, set[str]]:
@@ -131,9 +129,7 @@ def declared_markers(path: Path) -> dict[str, set[str]]:
         if not node.name.startswith("test_"):
             continue
         declared[node.name] = {
-            decorator.attr
-            for decorator in node.decorator_list
-            if isinstance(decorator, ast.Attribute) and decorator.attr in RESOURCES
+            decorator.attr for decorator in node.decorator_list if isinstance(decorator, ast.Attribute) and decorator.attr in RESOURCES
         }
     return declared
 
@@ -147,8 +143,7 @@ def check(root: Path = TESTS) -> list[str]:
             continue
         declared = declared_markers(path)
         findings.extend(
-            f"{path.name}::{name} reaches a {marker.removeprefix('needs_')} "
-            f"guard and carries no @pytest.mark.{marker}"
+            f"{path.name}::{name} reaches a {marker.removeprefix('needs_')} " f"guard and carries no @pytest.mark.{marker}"
             for name, marker in sorted(needed.items())
             if marker not in declared.get(name, set())
         )

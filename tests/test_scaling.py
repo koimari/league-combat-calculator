@@ -27,11 +27,7 @@ class TestScaling:
     def test_target_max_hp_scaling(self) -> None:
         target = {"target_max_health": 3000.0}
         # 10% target max HP = 300
-        result = resolve_scaling(
-            "% of target's maximum health",
-            10.0,
-            target_stats=target,
-        )
+        result = resolve_scaling("% of target's maximum health", 10.0, target_stats=target)
         assert abs(result - 300.0) < 0.1
 
     def test_unknown_unit_returns_zero(self) -> None:

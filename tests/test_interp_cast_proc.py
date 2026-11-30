@@ -13,20 +13,9 @@ import pytest
 
 from src.calculator.interpreters import cast_proc
 from src.calculator.interpreters.rule_selection import rules_of
-from src.calculator.item_behavior import (
-    CooldownProcRule,
-    EngineLane,
-    FightFacts,
-    ProcTrigger,
-    RuleFamily,
-    UltimateProcRule,
-)
+from src.calculator.item_behavior import CooldownProcRule, EngineLane, FightFacts, ProcTrigger, RuleFamily, UltimateProcRule
 from src.calculator.item_behavior_catalog import behavior_rules, build_context
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    DamageInputs,
-    numeric_effect_value,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, DamageInputs, numeric_effect_value
 
 CHARGED = "Luden's Echo"
 THRESHOLD = "Stormsurge"
@@ -40,25 +29,13 @@ PLAIN_ULTIMATE = "Zeke's Convergence"
 def _slots(*owners: str, is_melee: bool = True) -> cast_proc.CastProcSlots:
     """The cast-triggered procs a build of *owners* declares."""
     return cast_proc.resolve_slots(
-        owners,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=is_melee,
-        ),
+        owners, facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee)
     )
 
 
 def _inputs(**stats: float) -> DamageInputs:
     """One event's readings for a compiled proc formula."""
-    return DamageInputs(
-        champion_stats=stats,
-        level=18,
-        is_melee=True,
-        target_max_health=2000.0,
-        target_current_health=2000.0,
-    )
+    return DamageInputs(champion_stats=stats, level=18, is_melee=True, target_max_health=2000.0, target_current_health=2000.0)
 
 
 def test_every_cast_proc_entry_declares_exactly_one_rule() -> None:
@@ -67,11 +44,7 @@ def test_every_cast_proc_entry_declares_exactly_one_rule() -> None:
     for owner, entry in ITEM_EFFECTS.items():
         if entry.get("type") not in tags:
             continue
-        rules = [
-            rule
-            for rule in behavior_rules(owner)
-            if rule.family is RuleFamily.CAST_PROC
-        ]
+        rules = [rule for rule in behavior_rules(owner) if rule.family is RuleFamily.CAST_PROC]
         assert len(rules) == 1, owner
         assert isinstance(rules[0].payload, (CooldownProcRule, UltimateProcRule))
 
@@ -80,9 +53,7 @@ def test_the_trigger_is_read_off_the_entry_and_defaults_to_the_coarse_row() -> N
     """An entry naming no trigger is on the coarse scheduler, said out loud."""
     declared = {
         rule.owner: rule.payload.trigger
-        for rule in rules_of(
-            [THRESHOLD, REFUNDING, CHARGED, SHIELDING], RuleFamily.CAST_PROC
-        )
+        for rule in rules_of([THRESHOLD, REFUNDING, CHARGED, SHIELDING], RuleFamily.CAST_PROC)
         if isinstance(rule.payload, CooldownProcRule)
     }
     assert declared == {
@@ -100,15 +71,10 @@ def test_the_charge_split_multiplies_the_sum_and_not_a_share() -> None:
     ratio = numeric_effect_value(CHARGED, "ap_ratio_per_charge")
     multiplier = numeric_effect_value(CHARGED, "single_target_multiplier")
     charges = int(numeric_effect_value(CHARGED, "charges"))
-    assert (
-        proc.source.raw_damage(_inputs(ability_power=300.0))
-        == (base + ratio * 300.0) * multiplier
-    )
+    assert proc.source.raw_damage(_inputs(ability_power=300.0)) == (base + ratio * 300.0) * multiplier
     assert proc.source.multi_target_charges == charges
     assert proc.source.single_target_multiplier == pytest.approx(multiplier)
-    assert proc.source.repeated_target_multiplier == pytest.approx(
-        (multiplier - 1.0) / (charges - 1)
-    )
+    assert proc.source.repeated_target_multiplier == pytest.approx((multiplier - 1.0) / (charges - 1))
 
 
 def test_a_proc_that_does_not_split_carries_the_engines_neutral_element() -> None:
@@ -123,12 +89,8 @@ def test_a_damage_threshold_trigger_carries_its_share_and_window() -> None:
     """The two keys are one statement, and only that trigger may make it."""
     (burst,) = _slots(THRESHOLD).cooldown_procs
     assert burst.trigger == ProcTrigger.DAMAGE_THRESHOLD.value
-    assert burst.damage_threshold_ratio == pytest.approx(
-        numeric_effect_value(THRESHOLD, "damage_threshold_ratio")
-    )
-    assert burst.damage_threshold_window == pytest.approx(
-        numeric_effect_value(THRESHOLD, "damage_threshold_window")
-    )
+    assert burst.damage_threshold_ratio == pytest.approx(numeric_effect_value(THRESHOLD, "damage_threshold_ratio"))
+    assert burst.damage_threshold_window == pytest.approx(numeric_effect_value(THRESHOLD, "damage_threshold_window"))
     assert burst.repeat_on_cooldown is False
     (flat,) = _slots(FLAT).cooldown_procs
     assert flat.damage_threshold_ratio == cast_proc.NO_SIBLING
@@ -141,15 +103,9 @@ def test_the_shield_group_is_declared_whole_and_only_where_it_exists() -> None:
     shield = rule.payload.self_shield
     assert shield is not None
     (gated,) = _slots(SHIELDING).cooldown_procs
-    assert gated.self_shield_melee_base == pytest.approx(
-        numeric_effect_value(SHIELDING, "shield_melee_base")
-    )
-    assert gated.self_shield_duration == pytest.approx(
-        numeric_effect_value(SHIELDING, "shield_duration")
-    )
-    assert gated.stack_required == int(
-        numeric_effect_value(SHIELDING, "stack_required")
-    )
+    assert gated.self_shield_melee_base == pytest.approx(numeric_effect_value(SHIELDING, "shield_melee_base"))
+    assert gated.self_shield_duration == pytest.approx(numeric_effect_value(SHIELDING, "shield_duration"))
+    assert gated.stack_required == int(numeric_effect_value(SHIELDING, "stack_required"))
     assert gated.late_phase is True
     (plain_rule,) = rules_of([FLAT], RuleFamily.CAST_PROC)
     assert plain_rule.payload.self_shield is None
@@ -180,37 +136,19 @@ def test_an_entry_that_names_its_own_row_keeps_it() -> None:
 def test_the_ultimate_procs_shred_is_a_declared_absence_where_it_has_none() -> None:
     """Malignance shreds; Zeke's does not, and says so rather than zeroing."""
     shredding, plain = _slots(SHREDDING, PLAIN_ULTIMATE).ultimate_procs
-    assert shredding.mr_reduction == pytest.approx(
-        numeric_effect_value(SHREDDING, "mr_reduction")
-    )
+    assert shredding.mr_reduction == pytest.approx(numeric_effect_value(SHREDDING, "mr_reduction"))
     assert plain.mr_reduction == cast_proc.NO_SIBLING
-    (plain_rule,) = [
-        rule
-        for rule in rules_of([PLAIN_ULTIMATE], RuleFamily.CAST_PROC)
-        if isinstance(rule.payload, UltimateProcRule)
-    ]
+    (plain_rule,) = [rule for rule in rules_of([PLAIN_ULTIMATE], RuleFamily.CAST_PROC) if isinstance(rule.payload, UltimateProcRule)]
     assert plain_rule.payload.mr_reduction is None
-    assert shredding.source.breakdown_key == (
-        f"{cast_proc.ULTIMATE_PROC_BREAKDOWN_PREFIX}{SHREDDING}"
-    )
-    assert shredding.source.display_name == (
-        f"{SHREDDING} ({cast_proc.ULTIMATE_PROC_SUFFIX})"
-    )
+    assert shredding.source.breakdown_key == (f"{cast_proc.ULTIMATE_PROC_BREAKDOWN_PREFIX}{SHREDDING}")
+    assert shredding.source.display_name == (f"{SHREDDING} ({cast_proc.ULTIMATE_PROC_SUFFIX})")
 
 
 def test_the_pair_interpreter_compiles_the_clock_each_shape_has() -> None:
     """A cooldown for one shape, a window for the other, both build-time."""
     for owner, key in ((FLAT, "cooldown"), (SHREDDING, "duration")):
         (rule,) = rules_of([owner], RuleFamily.CAST_PROC)
-        ctx = build_context(
-            owner,
-            FightFacts(
-                level=18,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
-        )
+        ctx = build_context(owner, FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
         (field,) = cast_proc.proc_fields(rule, ctx, EngineLane.PAIR_ENGINE)
         assert field.name == cast_proc.PROC_COOLDOWN_FIELD
         assert field.value == pytest.approx(numeric_effect_value(owner, key))

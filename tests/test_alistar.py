@@ -3,9 +3,7 @@
 import pytest
 
 from src.calculator.champions import alistar
-from src.calculator.champions.alistar import (
-    _extract_e_on_hit_damage,
-)
+from src.calculator.champions.alistar import _extract_e_on_hit_damage
 from src.calculator.champions.slot_cc import CC_PER_PART
 from src.calculator.champions.slot_extract import extract_named
 from src.calculator.damage import calculate_fight_damage
@@ -32,16 +30,8 @@ class TestQPulverize:
         assert abs(abilities["Q"]["total_raw"] - expected) < 0.5
 
     def test_q_scales_with_rank(self, alistar_data, parse_at) -> None:
-        _, low = parse_at(
-            alistar_data,
-            3,
-            ability_ranks={"Q": 1, "W": 1, "E": 1},
-        )
-        _, high = parse_at(
-            alistar_data,
-            9,
-            ability_ranks={"Q": 5, "W": 1, "E": 1},
-        )
+        _, low = parse_at(alistar_data, 3, ability_ranks={"Q": 1, "W": 1, "E": 1})
+        _, high = parse_at(alistar_data, 9, ability_ranks={"Q": 5, "W": 1, "E": 1})
         assert high["Q"]["total_raw"] > low["Q"]["total_raw"]
 
 
@@ -59,12 +49,7 @@ class TestWHeadbutt:
 
     def test_w_rank1_damage_matches_json(self, alistar_data, parse_at) -> None:
         """W rank 1: 55 base + 100% AP."""
-        _, abilities = parse_at(
-            alistar_data,
-            2,
-            ap=50.0,
-            ability_ranks={"Q": 1, "W": 1, "E": 0},
-        )
+        _, abilities = parse_at(alistar_data, 2, ap=50.0, ability_ranks={"Q": 1, "W": 1, "E": 0})
         expected = 55 + 1.00 * 50
         assert abs(abilities["W"]["total_raw"] - expected) < 0.5
 
@@ -83,42 +68,28 @@ class TestETrample:
 
     def test_e_uses_total_damage_not_per_tick(self, alistar_data, parse_at) -> None:
         """E should use Total Magic Damage (all 10 ticks), not per-tick."""
-        _, abilities = parse_at(
-            alistar_data,
-            3,
-            ability_ranks={"Q": 1, "W": 1, "E": 1},
-        )
+        _, abilities = parse_at(alistar_data, 3, ability_ranks={"Q": 1, "W": 1, "E": 1})
         assert abilities["E"]["total_raw"] >= 80.0
 
     def test_e_total_damage_rank1_matches_json(self, alistar_data) -> None:
         """E rank 1: Total Magic Damage = 80 + 70% AP."""
         e_ability = alistar_data["abilities"]["E"][0]
-        total = extract_named(
-            e_ability, "Total Magic Damage", 1, {"ability_power": 100.0}
-        )
+        total = extract_named(e_ability, "Total Magic Damage", 1, {"ability_power": 100.0})
         expected = 80 + 0.70 * 100
         assert abs(total - expected) < 0.5
 
     def test_e_total_damage_rank5_matches_json(self, alistar_data) -> None:
         """E rank 5: Total Magic Damage = 200 + 70% AP."""
         e_ability = alistar_data["abilities"]["E"][0]
-        total = extract_named(
-            e_ability, "Total Magic Damage", 5, {"ability_power": 0.0}
-        )
+        total = extract_named(e_ability, "Total Magic Damage", 5, {"ability_power": 0.0})
         assert abs(total - 200.0) < 0.5
 
     def test_e_includes_empowered_auto(self, alistar_data, parse_at) -> None:
         """E total should include empowered auto damage (once per cast)."""
         e_ability = alistar_data["abilities"]["E"][0]
-        tick_only = extract_named(
-            e_ability, "Total Magic Damage", 1, {"ability_power": 0.0}
-        )
+        tick_only = extract_named(e_ability, "Total Magic Damage", 1, {"ability_power": 0.0})
         empowered = _extract_e_on_hit_damage(e_ability, 1)
-        _, abilities = parse_at(
-            alistar_data,
-            1,
-            ability_ranks={"Q": 1, "W": 0, "E": 1},
-        )
+        _, abilities = parse_at(alistar_data, 1, ability_ranks={"Q": 1, "W": 0, "E": 1})
         assert abs(abilities["E"]["total_raw"] - (tick_only + empowered)) < 0.5
 
     def test_e_empowered_auto_level1(self, alistar_data) -> None:
@@ -145,9 +116,7 @@ class TestRUnbreakableWill:
     carrying the sourced damage-reduction modifier (final-slots batch;
     the old absence pin predates the damage_modifier seam)."""
 
-    def test_r_present_zero_damage_with_sourced_reduction(
-        self, alistar_data, parse_at
-    ) -> None:
+    def test_r_present_zero_damage_with_sourced_reduction(self, alistar_data, parse_at) -> None:
         _, abilities = parse_at(alistar_data, 11)
         entry = abilities["R"]
         assert entry["total_raw"] == 0.0
@@ -179,13 +148,7 @@ class TestFightEngineIntegration:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert result["total_damage"] > 0
 
@@ -196,13 +159,7 @@ class TestFightEngineIntegration:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=10.0,
-                one_rotation=False,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=10.0, one_rotation=False),
         )
         assert result["total_damage"] > 0
 
@@ -223,21 +180,10 @@ class TestEPastLevel18:
     def test_e_empowered_auto_clamps_an_18_entry_array(self) -> None:
         ability = {
             "effects": [
-                {
-                    "leveling": [
-                        {
-                            "attribute": "Bonus Magic Damage",
-                            "modifiers": [
-                                {"values": [float(20 + 15 * i) for i in range(18)]}
-                            ],
-                        }
-                    ]
-                }
+                {"leveling": [{"attribute": "Bonus Magic Damage", "modifiers": [{"values": [float(20 + 15 * i) for i in range(18)]}]}]}
             ]
         }
-        assert _extract_e_on_hit_damage(ability, 20) == pytest.approx(
-            _extract_e_on_hit_damage(ability, 18)
-        )
+        assert _extract_e_on_hit_damage(ability, 20) == pytest.approx(_extract_e_on_hit_damage(ability, 18))
 
 
 class TestReviewedCrowdControl:
@@ -248,16 +194,6 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Alistar")
-        assert alistar.MODULE_CC == {
-            "Q": "immobilize",
-            "W": "immobilize",
-            "E": CC_PER_PART,
-            "P": "none",
-            "R": "none",
-        }
-        assert "stunning and knocking them up simultaneously" in " ".join(
-            cc_review.slot_text(data, "Q").split()
-        )
-        assert "knocks them back 700 units" in " ".join(
-            cc_review.slot_text(data, "W").split()
-        )
+        assert alistar.MODULE_CC == {"Q": "immobilize", "W": "immobilize", "E": CC_PER_PART, "P": "none", "R": "none"}
+        assert "stunning and knocking them up simultaneously" in " ".join(cc_review.slot_text(data, "Q").split())
+        assert "knocks them back 700 units" in " ".join(cc_review.slot_text(data, "W").split())

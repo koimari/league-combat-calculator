@@ -12,24 +12,10 @@ from __future__ import annotations
 import pytest
 
 from src.calculator.interpreters import INTERPRETERS
-from src.calculator.item_behavior import (
-    BehaviorRule,
-    EngineLane,
-    FightFacts,
-    RuleFamily,
-)
-from src.calculator.item_behavior_catalog import (
-    behavior_rules,
-    build_context,
-    rule_owners,
-)
+from src.calculator.item_behavior import BehaviorRule, EngineLane, FightFacts, RuleFamily
+from src.calculator.item_behavior_catalog import behavior_rules, build_context, rule_owners
 
-FACTS = FightFacts(
-    level=18,
-    fight_duration_seconds=5.0,
-    target_bonus_health=0.0,
-    holder_is_melee=True,
-)
+FACTS = FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
 
 
 def _foreign_rule(family: RuleFamily) -> tuple[str, BehaviorRule]:
@@ -42,13 +28,9 @@ def _foreign_rule(family: RuleFamily) -> tuple[str, BehaviorRule]:
 
 
 @pytest.mark.parametrize(
-    ("family", "lane"),
-    sorted(INTERPRETERS, key=lambda pair: (pair[0].value, pair[1].value)),
-    ids=lambda member: member.value,
+    ("family", "lane"), sorted(INTERPRETERS, key=lambda pair: (pair[0].value, pair[1].value)), ids=lambda member: member.value
 )
-def test_an_interpreter_refuses_a_rule_of_another_family(
-    family: RuleFamily, lane: EngineLane
-) -> None:
+def test_an_interpreter_refuses_a_rule_of_another_family(family: RuleFamily, lane: EngineLane) -> None:
     owner, foreign = _foreign_rule(family)
     with pytest.raises(ValueError):
         INTERPRETERS[(family, lane)](foreign, build_context(owner, FACTS), lane)

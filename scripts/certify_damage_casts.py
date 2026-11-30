@@ -26,21 +26,10 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts.generated_file import (
-    write_or_check,
-)
-from src.calculator.champions import (
-    _CHAMPION_MODULES,
-    get_custom_cast_order_refusal,
-    parse_champion_abilities,
-)
-from src.calculator.combat_events import (
-    CERTIFIED_ENEMY_CASTS,
-    CERTIFIED_SUPPORT_CASTS,
-)
-from src.calculator.data_fetcher import (
-    get_champion,
-)
+from scripts.generated_file import write_or_check
+from src.calculator.champions import _CHAMPION_MODULES, get_custom_cast_order_refusal, parse_champion_abilities
+from src.calculator.combat_events import CERTIFIED_ENEMY_CASTS, CERTIFIED_SUPPORT_CASTS
+from src.calculator.data_fetcher import get_champion
 
 TARGET = ROOT / "src" / "calculator" / "certified_casts.py"
 SLOTS = ("Q", "W", "E", "R")
@@ -65,13 +54,9 @@ _TARGET = {"health": 2000.0, "max_health": 2000.0, "armor": 100.0, "mr": 60.0}
 def _prices_an_enemy(entry: Mapping[str, Any]) -> bool:
     parts = tuple(entry.get("parts") or ())
     damage = any(
-        (getattr(part, "amount", 0.0) or 0.0) > 0.0
-        or getattr(part, "hp_scaled_damage", None) is not None
-        for part in parts
+        (getattr(part, "amount", 0.0) or 0.0) > 0.0 or getattr(part, "hp_scaled_damage", None) is not None for part in parts
     ) or bool(entry.get("dot_duration"))
-    control = bool(entry.get("control_events")) or any(
-        getattr(part, "cc_kind", None) not in (None, "none") for part in parts
-    )
+    control = bool(entry.get("control_events")) or any(getattr(part, "cc_kind", None) not in (None, "none") for part in parts)
     return damage or control
 
 
@@ -96,16 +81,11 @@ def derive() -> dict[tuple[str, str], str]:
         for slot in SLOTS:
             # A hand-reviewed table (an ally cast whose control is a side
             # effect, Lulu R; a reviewed enemy cast) keeps its own recipients.
-            if (name, slot) in CERTIFIED_SUPPORT_CASTS or (
-                name,
-                slot,
-            ) in CERTIFIED_ENEMY_CASTS:
+            if (name, slot) in CERTIFIED_SUPPORT_CASTS or (name, slot) in CERTIFIED_ENEMY_CASTS:
                 continue
             entry = entries.get(slot)
             if isinstance(entry, dict) and _prices_an_enemy(entry):
-                table[(name, slot)] = (
-                    "every_enemy" if entry.get("area_damage") else "one_enemy"
-                )
+                table[(name, slot)] = "every_enemy" if entry.get("area_damage") else "one_enemy"
     return table
 
 
@@ -123,9 +103,7 @@ def render(table: Mapping[tuple[str, str], str]) -> str:
         "",
         "CERTIFIED_DAMAGE_CASTS: dict[tuple[str, str], str] = {",
     ]
-    for (name, slot), reach in sorted(
-        table.items(), key=lambda item: (item[0][0], SLOTS.index(item[0][1]))
-    ):
+    for (name, slot), reach in sorted(table.items(), key=lambda item: (item[0][0], SLOTS.index(item[0][1]))):
         lines.append(f'    ("{name}", "{slot}"): "{reach}",')
     lines.append("}")
     return "\n".join(lines) + "\n"

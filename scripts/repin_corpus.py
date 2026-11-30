@@ -41,12 +41,7 @@ FINGERPRINTS_PATH = REPO_ROOT / "docs" / "receipts" / "campaign-fingerprints.jso
 # rework, so they are re-verified only by a deliberate re-capture rather than
 # on every run.  Enumerated here, once, for both the reader and the writer.
 LEGACY_SCENARIO_IDS = frozenset(
-    {
-        "cp21-ziggs-outer-blast",
-        "cp21-bis-utility-ahri",
-        "e0-vladimir-sanguine-pool-heal",
-        "vladimir-hemoplague-multitarget",
-    }
+    {"cp21-ziggs-outer-blast", "cp21-bis-utility-ahri", "e0-vladimir-sanguine-pool-heal", "vladimir-hemoplague-multitarget"}
 )
 
 
@@ -95,12 +90,7 @@ def expected_non_legacy_count() -> int | None:
 # ---------------------------------------------------------------------------
 
 
-def check_pins(
-    corpus: Mapping[str, Any],
-    *,
-    parametrized: Collection[str],
-    expected_count: int | None = None,
-) -> tuple[str, ...]:
+def check_pins(corpus: Mapping[str, Any], *, parametrized: Collection[str], expected_count: int | None = None) -> tuple[str, ...]:
     """Every reason ``--check`` should fail; an empty tuple is the pass condition.
 
     Two failure families, both required: a scenario that carries no provenance
@@ -109,18 +99,11 @@ def check_pins(
     """
     reasons: list[str] = []
     governed = non_legacy_scenarios(corpus)
-    reasons.extend(
-        f"{scenario['id']} is missing its pinned SHA"
-        for scenario in governed
-        if not scenario.get("sha")
-    )
+    reasons.extend(f"{scenario['id']} is missing its pinned SHA" for scenario in governed if not scenario.get("sha"))
 
     executed = tuple(s["id"] for s in governed)
     if not executed:
-        reasons.append(
-            "the corpus holds 0 non-legacy scenarios -- the suite would pass "
-            "by asserting nothing"
-        )
+        reasons.append("the corpus holds 0 non-legacy scenarios -- the suite would pass " "by asserting nothing")
     if expected_count is not None and len(executed) != expected_count:
         reasons.append(
             f"the corpus executes {len(executed)} non-legacy scenarios but the "
@@ -130,8 +113,7 @@ def check_pins(
         missing = sorted(set(parametrized) - set(executed))
         extra = sorted(set(executed) - set(parametrized))
         reasons.append(
-            "the executed set does not match the set test_practice_tool_corpus "
-            f"parametrizes (missing {missing}, unexpected {extra})"
+            "the executed set does not match the set test_practice_tool_corpus " f"parametrizes (missing {missing}, unexpected {extra})"
         )
     return tuple(reasons)
 
@@ -147,28 +129,17 @@ def _head_commit() -> str:
     The one git call in this module, and it names HEAD: nothing above reads a
     commit at all, so the corpus gate runs on a shallow checkout.
     """
-    result = subprocess.run(
-        ["git", "rev-parse", "HEAD"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
     return result.stdout.strip() if result.returncode == 0 else ""
 
 
-def reprobe_failures(
-    scenarios: Iterable[Mapping[str, Any]],
-) -> tuple[tuple[str, str], ...]:
+def reprobe_failures(scenarios: Iterable[Mapping[str, Any]]) -> tuple[tuple[str, str], ...]:
     """``(id, message)`` for every scenario whose receipt fails to reproduce.
 
     The receipt kinds live once, in ``tests/test_practice_tool_corpus.py``; the writer
     borrows them rather than growing a second copy that could disagree.
     """
-    from tests.test_practice_tool_corpus import (
-        _KIND_ASSERTIONS,
-        _run_calculate,
-    )
+    from tests.test_practice_tool_corpus import _KIND_ASSERTIONS, _run_calculate
 
     failures: list[tuple[str, str]] = []
     for scenario in scenarios:
@@ -184,12 +155,7 @@ def reprobe_failures(
     return tuple(failures)
 
 
-def repin(
-    *,
-    check: bool,
-    corpus_path: Path = CORPUS_PATH,
-    parametrized: Sequence[str] | None = None,
-) -> int:
+def repin(*, check: bool, corpus_path: Path = CORPUS_PATH, parametrized: Sequence[str] | None = None) -> int:
     """Re-probe and rewrite every executed sha; ``check`` writes nothing."""
     corpus = load_corpus(corpus_path)
 
@@ -237,14 +203,8 @@ def repin(
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="verify the pins and the executed set; write nothing",
-    )
-    parser.add_argument(
-        "--corpus", type=Path, default=CORPUS_PATH, help=argparse.SUPPRESS
-    )
+    parser.add_argument("--check", action="store_true", help="verify the pins and the executed set; write nothing")
+    parser.add_argument("--corpus", type=Path, default=CORPUS_PATH, help=argparse.SUPPRESS)
     args = parser.parse_args(argv)
     return repin(check=args.check, corpus_path=args.corpus)
 

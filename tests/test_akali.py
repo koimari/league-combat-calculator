@@ -27,11 +27,7 @@ def _shroud_params(duration: float) -> FightParams:
     )
 
 
-def _passive_damage(
-    passive: dict,
-    level: int,
-    total_ability_power: float = 0.0,
-) -> float:
+def _passive_damage(passive: dict, level: int, total_ability_power: float = 0.0) -> float:
     """Per-proc Assassin's Mark damage at a level.
 
     The same "Bonus Magic Damage" extraction the P slot's proc_damage
@@ -64,9 +60,7 @@ class TestQFivePointStrike:
 class TestWTwilightShroud:
     """Tests for W (Twilight Shroud) — a zero-damage resource event."""
 
-    def test_w_restores_and_temporarily_expands_energy(
-        self, akali_data, parse_at
-    ) -> None:
+    def test_w_restores_and_temporarily_expands_energy(self, akali_data, parse_at) -> None:
         _, abilities = parse_at(akali_data, 9)
         assert abilities["W"]["total_raw"] == 0
         assert abilities["W"]["resource_restore"] == 100
@@ -169,13 +163,7 @@ class TestRPerfectExecution:
             dict(stats),
             r_only,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         result_full = calculate_fight_damage(
             dict(stats),
@@ -199,19 +187,11 @@ class TestPassiveAssassinsMark:
     """Tests for P (Assassin's Mark) — empowered auto procs."""
 
     def test_passive_in_results_with_procs(self, akali_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akali_data,
-            9,
-            champion_options={"passive_procs": 3},
-        )
+        _, abilities = parse_at(akali_data, 9, champion_options={"passive_procs": 3})
         assert "passive" in abilities
 
     def test_passive_not_in_results_with_zero_procs(self, akali_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akali_data,
-            9,
-            champion_options={"passive_procs": 0},
-        )
+        _, abilities = parse_at(akali_data, 9, champion_options={"passive_procs": 0})
         assert "passive" not in abilities
 
     def test_passive_damage_scales_with_level(self, akali_data) -> None:
@@ -245,39 +225,17 @@ class TestPassiveAssassinsMark:
         assert abs(damage - 62.0) < 0.1
 
     def test_passive_scales_with_ap(self, akali_data) -> None:
-        no_ap = _passive_damage(
-            akali_data["abilities"]["P"][0],
-            9,
-            total_ability_power=0.0,
-        )
-        with_ap = _passive_damage(
-            akali_data["abilities"]["P"][0],
-            9,
-            total_ability_power=200.0,
-        )
+        no_ap = _passive_damage(akali_data["abilities"]["P"][0], 9, total_ability_power=0.0)
+        with_ap = _passive_damage(akali_data["abilities"]["P"][0], 9, total_ability_power=200.0)
         assert with_ap > no_ap
 
     def test_passive_proc_count_multiplies_total(self, akali_data, parse_at) -> None:
-        _, one = parse_at(
-            akali_data,
-            9,
-            champion_options={"passive_procs": 1},
-        )
-        _, three = parse_at(
-            akali_data,
-            9,
-            champion_options={"passive_procs": 3},
-        )
-        assert (
-            abs(three["passive"]["total_raw"] - one["passive"]["total_raw"] * 3) < 0.1
-        )
+        _, one = parse_at(akali_data, 9, champion_options={"passive_procs": 1})
+        _, three = parse_at(akali_data, 9, champion_options={"passive_procs": 3})
+        assert abs(three["passive"]["total_raw"] - one["passive"]["total_raw"] * 3) < 0.1
 
     def test_passive_has_proc_count_field(self, akali_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akali_data,
-            9,
-            champion_options={"passive_procs": 5},
-        )
+        _, abilities = parse_at(akali_data, 9, champion_options={"passive_procs": 5})
         assert abilities["passive"]["proc_count"] == 5
 
 
@@ -285,22 +243,12 @@ class TestPassiveInFightEngine:
     """Tests for passive proc_count integration with the fight engine."""
 
     def test_passive_damage_in_breakdown(self, akali_data, parse_at) -> None:
-        stats, abilities = parse_at(
-            akali_data,
-            9,
-            champion_options={"passive_procs": 3},
-        )
+        stats, abilities = parse_at(akali_data, 9, champion_options={"passive_procs": 3})
         result = calculate_fight_damage(
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert "passive" in result["breakdown"]
         assert result["breakdown"]["passive"]["total_damage"] > 0
@@ -317,13 +265,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Akali")
-        assert akali.MODULE_CC == {
-            "R": "none",
-            "P": "none",
-            "Q": "per_part",
-            "W": "none",
-            "E": "none",
-        }
+        assert akali.MODULE_CC == {"R": "none", "P": "none", "Q": "per_part", "W": "none", "E": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "R")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "P")) == []
 

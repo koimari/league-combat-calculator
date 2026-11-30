@@ -1,55 +1,23 @@
-"""Yone: the Gathering Storm stack system.
-
-Q (Mortal Steel) stacks Gathering Storm to two over a 6-second window, and the
-next Q consumes them for the Q3 whirlwind, which deals the SAME sourced damage:
-the empower is a 0.75-second knock-up, not a number.  ``q_gathering_storm`` is
-the explicit pre-stack state.
-P (Way of the Hunter) is a state row for the soul-mark and spirit-form store.
-E (Soul Unbound) stores a portion of the post-mitigation physical and magic
-damage dealt to champions, and the recast deals that stored amount as true
-damage, which the fight engine applies from the authored ability and auto-attack
-event ledger.
-W (Spirit Cleave) and R (Fate Sealed) read the sourced physical and magic rows.
-"""
-
 from __future__ import annotations
 
-# crit-conversion shape (the shared yasuo_yone rule); the parallel
-# blocks are the documented contract, not accidental duplication.
 from typing import Any
 
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .engine import SlotCtx
-from .inputs import int_option
 from .module_helpers import ability_slot, no_damage, ranked_slot
 from .packet_module import build_packet_module
 from .shared_option_keys import GATHERING_STORM_OPTION
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
-from .yasuo_yone import (
-    crit_conversion_certification,
-    crit_conversion_payload,
-    gathering_storm_thrust,
-)
+from .yasuo_yone import crit_conversion_certification, crit_conversion_payload, gathering_storm_thrust
 
-# P4: the crit-conversion rule is the shared yasuo_yone rule (the
-# 0.9 factor's atom hash is 1142fbe0a600fcc8 for Yone).
 CERTIFIED_CONSTANTS, ATOM_IDS = crit_conversion_certification("1142fbe0a600fcc8")
 certified_constants, atom_ids = CERTIFIED_CONSTANTS, ATOM_IDS
 
-# The Spirit Form window is ROOTED IN THE BINARY
-# (data/bin/characters/yone.bin.json, YoneE ReturnTimer = 5.0): the cached
-# E description corroborates it ("entering Spirit Form for 5 seconds").
-# The +0.5s earliest recast is the same spell's RecastLockout DataValue;
-# the stored percentage is the cached "Damage Stored" row read live.
 _E_SPIRIT_FORM_SECONDS = data_value(spell_object("Yone", "YoneE"), "ReturnTimer")
 
-# Fate Sealed's damage is the gust's, not the mark's: "After 0.3 seconds, a
-# gust rushes along the same area that deals equal parts physical and magic
-# damage to marked enemies" (cached R prose).  No binary root carries the
-# 0.3s gust delay (script-side), so it stays a documented prose constant.
 _R_GUST_DELAY_SECONDS = 0.3
 
 PACKET_SHA256 = "806d48d7af49a8e38076a40e8ab180ee25751185eb1c7a31caf2b97e338aaaf1"
@@ -57,15 +25,6 @@ PACKET_SHA256 = "806d48d7af49a8e38076a40e8ab180ee25751185eb1c7a31caf2b97e338aaaf
 
 @ability_slot()
 def _way_of_the_hunter(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: soul-mark state row (no enemy damage) + the crit conversion.
-
-    The P4 fix: Yone's P carries the SAME crit_modifier payload as
-    Yasuo's (the cached P prose is verbatim Yasuo's; the 0.9
-    criticalStrikeDamageModifier stat is in the cache for both) so the
-    engine converts Yone's crit chance (x2), reduces the crit damage
-    (x0.9), and grants 0.5 AD per excess % — for autos AND the Q's
-    AD-ratio part.
-    """
     entry = no_damage(
         ctx,
         name=ability_name(ability),
@@ -85,40 +44,17 @@ def _way_of_the_hunter(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
 _mortal_steel = gathering_storm_thrust("Yone")
 
 
-def _mixed_damage_entry(
-    ctx: SlotCtx,
-    *,
-    attributes: tuple[tuple[str, str], ...],
-    time_offset: float,
-) -> dict[str, Any] | None:
-    """Build one mixed packet from its sourced physical and magic rows.
-
-    ``time_offset`` is when the cast's one damage instance lands, relative
-    to the cast: both rows are "equal parts" of a single hit, so they share
-    it.  Authoring it is what carries the cast into the event ledger — a
-    two-part mixed entry cannot use the single-part ``single_hit``
-    certification.
-    """
+def _mixed_damage_entry(ctx: SlotCtx, *, attributes: tuple[tuple[str, str], ...], time_offset: float) -> dict[str, Any] | None:
     ranked = ctx.ranked()
     if ranked is None:
         return None
     ability, rank = ranked
     parts = tuple(
-        DamagePart(
-            damage_type,
-            extract_named(ability, attribute, rank, ctx.stats, ctx.target),
-            time_offset=time_offset,
-        )
+        DamagePart(damage_type, extract_named(ability, attribute, rank, ctx.stats, ctx.target), time_offset=time_offset)
         for damage_type, attribute in attributes
     )
     total = sum(part.amount for part in parts)
-    entry = damage_entry(
-        ability.get("name", f"Ability {ctx.slot}"),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "mixed",
-    )
+    entry = damage_entry(ability.get("name", f"Ability {ctx.slot}"), rank, extract_cooldown(ability, rank), total, "mixed")
     entry["parts"] = parts
     entry["total_raw"] = total
     entry["detail"] = "Sourced physical and magic damage instances"
@@ -126,42 +62,19 @@ def _mixed_damage_entry(
 
 
 def _spirit_cleave(ctx: SlotCtx) -> dict[str, Any] | None:
-    """W: physical damage lands before the equal magic damage instance."""
-    return _mixed_damage_entry(
-        ctx,
-        attributes=(
-            ("physical", "Physical Damage"),
-            ("magic", "Magic Damage"),
-        ),
-        time_offset=0.0,
-    )
+    return _mixed_damage_entry(ctx, attributes=(("physical", "Physical Damage"), ("magic", "Magic Damage")), time_offset=0.0)
 
 
 def _fate_sealed(ctx: SlotCtx) -> dict[str, Any] | None:
-    """R: magic damage lands before the equal physical damage instance."""
     return _mixed_damage_entry(
-        ctx,
-        attributes=(
-            ("magic", "Magic Damage"),
-            ("physical", "Physical Damage"),
-        ),
-        time_offset=_R_GUST_DELAY_SECONDS,
+        ctx, attributes=(("magic", "Magic Damage"), ("physical", "Physical Damage")), time_offset=_R_GUST_DELAY_SECONDS
     )
 
 
 @ranked_slot
-def _soul_unbound(
-    _ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: declare a post-mitigation damage store for the fight engine."""
+def _soul_unbound(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     ratio = extract_value(ability, "Damage Stored", rank, 0) / 100.0
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        0.0,
-        "true",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "true")
     entry["parts"] = ()
     entry["stored_damage"] = {
         "ratio": ratio,
@@ -177,59 +90,23 @@ def _soul_unbound(
     return entry
 
 
-# Spirit Cleave only cleaves; Fate Sealed's gust "deals equal parts
-# physical and magic damage to marked enemies within and pulls them towards
-# the location Yone blinked to, then knocks them up for 0.75 seconds" — the
-# pull is the control that lands with the damage (the 1-second stun is
-# applied at the mark and "ends prematurely upon the pull").  Q is not here:
-# its knock-up belongs to the Gathering Storm branch, so the kind is
-# authored per part in ``_mortal_steel``.  P is the soul-mark state row.
-#
-# E reviews to no control, and no part of its row carries the answer.
-# Soul Unbound's recast controls nothing, but its true-damage event is
-# built by the fight engine from the ``stored_damage`` declaration, not
-# from a part this module authors — there is nothing here for a kind to be
-# stamped on, and a declaration that never reaches the ledger would claim a
-# review the coverage scan cannot see.
 MODULE_CC = {"Q": CC_PER_PART, "W": "none", "R": "pull", "P": "none", "E": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Yone",
     PACKET_SHA256,
     assumption_overrides=(
-        "Q3 (Gathering Storm at 2 stacks) deals the same sourced damage as a normal "
-        "Q.",
-        "Its empower is the 0.75s knock-up, crowd-control state, so q_gathering_storm "
-        "only moves the detail.",
+        "Q3 (Gathering Storm at 2 stacks) deals the same sourced damage as a normal " "Q.",
+        "Its empower is the 0.75s knock-up, crowd-control state, so q_gathering_storm " "only moves the detail.",
         "P (Way of the Hunter) soul mark is state",
-        "E (Soul Unbound) stores the sourced share of post-mitigation physical and "
-        "magic champion damage.",
-        "That covers Q, W, R and basic attacks inside each five-second Spirit Form "
-        "window.",
+        "E (Soul Unbound) stores the sourced share of post-mitigation physical and " "magic champion damage.",
+        "That covers Q, W, R and basic attacks inside each five-second Spirit Form " "window.",
         "The fight engine emits the stored amount as a true-damage recast event.",
         "W (Spirit Cleave) uses the sourced physical row followed by the sourced magic row.",
         "R (Fate Sealed) uses the sourced magic row followed by the sourced physical row.",
     ),
     single_hit_slots=frozenset({"W"}),
-    slot_parsers={
-        "W": _spirit_cleave,
-        "R": _fate_sealed,
-        "P": _way_of_the_hunter,
-        # E declares metadata consumed after the fight event ledger is authored.
-        "Q": _mortal_steel,
-        "E": _soul_unbound,
-    },
+    slot_parsers={"W": _spirit_cleave, "R": _fate_sealed, "P": _way_of_the_hunter, "Q": _mortal_steel, "E": _soul_unbound},
     slot_order=("P", "Q", "W", "R", "E"),
     cc_kinds=MODULE_CC,
 )
-
-OPTIONS = [
-    int_option(
-        GATHERING_STORM_OPTION,
-        0,
-        minimum=0,
-        maximum=2,
-        label="Gathering Storm stacks (2 = Q3 ready)",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-]

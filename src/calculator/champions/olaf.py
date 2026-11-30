@@ -1,85 +1,38 @@
-"""Olaf: full-entry-reviewed packet module.
-
-W (Tough It Out) grants Olaf a shield for 2.5 seconds.  W deals no damage, so
-the support scanner emits the shield at the W cast, self-targeted, and evaluates
-its missing-health term at zero, the full-health floor; the sourced 17.5%
-missing-health scaling is pinned here as a constant and is a documented boundary.
-Three stat steroids are priced, each from its cached leveling row and each a
-BUFF-phase ``stat_buff`` the fight engine folds in.  P (Berserker Rage) scales 0
-to 100% on missing health off a per-level attack-speed row, and the engine runs
-no self-health timeline, so the missing share is an explicit option; its second
-per-level row is life steal, for which the dispatch has no key.  W carries a
-Bonus Attack Speed row beside the shield for the same sourced 5 seconds.  R
-(Ragnarok) grants bonus attack damage and bonus resistances for 3 seconds, its
-movement speed having no key.
-R's cleanse, its 3-second control immunity, the size increase and the per-hit
-duration extension have no kernel field and stay named rather than priced.
-"""
-
 from typing import Any
 
 from ..binary_roots import data_value, spell_object
 from .engine import BUFF, SlotCtx
-from .inputs import int_option
 from .module_helpers import ability_slot, buff_window_share, ranked_slot
 from .packet_module import build_packet_module
 from .slot_entries import STEROID_ZERO, damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    extract_value,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .stat_grants import attack_speed_steroid
 
 PACKET_SHA256 = "abc0765ed94d66999d26bc7fe98c41c49c3d5e3631c4cca2a96a59de1ba776eb"
 
-# HARDCODED: verify on patch updates — the two Per-Level Scaling rows on
-# Berserker Rage are ordered attack speed first, life steal second
-# ("bonus attack speed and 8% : 27.67% (based on level) life steal"),
-# and the sourced buff windows are cached prose: Tough It Out "for 5
-# seconds", Ragnarok "enraged for 3 seconds".
 _P_ATTACK_SPEED_OCCURRENCE = 0
 _P_LIFE_STEAL_OCCURRENCE = 1
 _W_DURATION_SECONDS = 5.0
 _R_DURATION_SECONDS = 3.0
-# Dr. Mundo's declared self-missing-health default, the one convention
-# this tree has for a fight state the engine does not track.
 _DEFAULT_MISSING_HEALTH_PERCENT = 30
 
 
 def _per_level_row(ability: dict[str, Any], occurrence: int, level: int) -> float:
-    """One of Berserker Rage's two Per-Level Scaling rows at *level*."""
     leveling = find_named_leveling(ability, "Per-Level Scaling", occurrence=occurrence)
     if leveling is None:
-        # A silent zero would erase the passive — fail loudly instead.
         raise ValueError(
-            f"Olaf P: 'Per-Level Scaling' leveling entry #{occurrence} "
-            "(attack speed / life steal) missing from the ability JSON"
+            f"Olaf P: 'Per-Level Scaling' leveling entry #{occurrence} " "(attack speed / life steal) missing from the ability JSON"
         )
     return sum_modifiers(leveling, level, level=level)
 
 
 @ability_slot("P")
 def _berserker_rage(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: missing-health-scaled attack speed (0-100% of 50-107.84%)."""
-
-    missing = (
-        min(max(float(ctx.option("olaf_missing_health_percent")), 0.0), 100.0) / 100.0
-    )
+    missing = min(max(float(ctx.option("olaf_missing_health_percent")), 0.0), 100.0) / 100.0
     at_full_rage = _per_level_row(ability, _P_ATTACK_SPEED_OCCURRENCE, ctx.level)
     life_steal = _per_level_row(ability, _P_LIFE_STEAL_OCCURRENCE, ctx.level)
     bonus_as = at_full_rage * missing
-    entry = damage_entry(
-        ability_name(ability),
-        ctx.level,
-        0.0,
-        0.0,
-        "physical",
-        zero_policy=STEROID_ZERO,
-    )
+    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     entry["detail"] = (
         f"{missing * 100:g}% missing health of the +{at_full_rage:g}% "
@@ -93,17 +46,10 @@ _berserker_rage.phase = BUFF
 
 
 @ranked_slot
-def _tough_it_out(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: the 40-80% attack speed beside the scanner-owned shield."""
+def _tough_it_out(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     return attack_speed_steroid(
-        ctx,
-        ability,
-        rank,
-        duration=_W_DURATION_SECONDS,
-        aside="the cast's Shield Strength row is emitted by the ally-support scanner",
+        ctx, ability, rank, duration=_W_DURATION_SECONDS, aside="the cast's Shield Strength row is emitted by the ally-support scanner"
     )
 
 
@@ -111,34 +57,18 @@ _tough_it_out.phase = BUFF
 
 
 @ranked_slot
-def _ragnarok(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: bonus attack damage (10-30 + 25% AD) and resistances for 3s."""
+def _ragnarok(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     share = buff_window_share(ctx, _R_DURATION_SECONDS)
-    granted_ad = extract_named(
-        ability, "Bonus Attack Damage", rank, ctx.stats, ctx.target
-    )
+    granted_ad = extract_named(ability, "Bonus Attack Damage", rank, ctx.stats, ctx.target)
     granted_resists = extract_value(ability, "Bonus Resistances", rank)
     movement = extract_value(ability, "Bonus Movement Speed", rank)
     bonus_ad = granted_ad * share
     resists = granted_resists * share
     ctx.stats["bonus_attack_damage"] = ctx.stat("bonus_attack_damage") + bonus_ad
     ctx.stats["attack_damage"] = ctx.stat("attack_damage") + bonus_ad
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        0.0,
-        "physical",
-        zero_policy=STEROID_ZERO,
-    )
-    entry["stat_buff"] = {
-        "bonus_attack_damage": bonus_ad,
-        "armor": resists,
-        "magic_resistance": resists,
-    }
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
+    entry["stat_buff"] = {"bonus_attack_damage": bonus_ad, "armor": resists, "magic_resistance": resists}
     entry["detail"] = (
         f"+{granted_ad:g} bonus attack damage and +{granted_resists:g} "
         f"armour/magic resistance for {_R_DURATION_SECONDS:g}s "
@@ -151,90 +81,17 @@ def _ragnarok(
 
 _ragnarok.phase = BUFF
 
-
-# Cached kit review.  Undertow's axe "deals physical damage to enemies it
-# passes through and slows them for 1 : 3 (based on distance travelled)
-# seconds" — the armour reduction beside it is a resistance shred, not a
-# control class.  Reckless Swing only "deal[s] true damage".  W (a shield
-# and attack speed), R (Olaf's own cleanse and immunity) and P (attack
-# speed and life steal) damage nothing, so no event of theirs could carry
-# an answer.
 MODULE_CC = {"Q": "slow", "E": "none", "P": "none", "W": "none", "R": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Olaf",
     PACKET_SHA256,
-    # The axe hits each enemy in its line once and Reckless Swing strikes
-    # its target once — the boundary claim that carries MODULE_CC's
-    # reviewed answers into the event ledger.
     single_hit_slots=frozenset({"Q", "E"}),
-    slot_parsers={
-        "P": _berserker_rage,
-        "W": _tough_it_out,
-        "R": _ragnarok,
-    },
+    slot_parsers={"P": _berserker_rage, "W": _tough_it_out, "R": _ragnarok},
     cc_kinds=MODULE_CC,
 )
 
-# The Ragnarok rows that have NO channel to reach the fight (game file
-# OlafRagnarok: HasteDuration 1.0, DurationExtension 2.5, the 10% size
-# increase; the first-second MS facing/2000-unit condition is prose-only,
-# and the movement utility surface carries the amount + its 1s window) are
-# named-unsupported — never applied.  The rows that DO reach the fight
-# (Duration 3.0, FlatAD 10/20/30 + PercentTotalADAmp 0.25, Resists
-# 10/15/20) are not restated here: ``_ragnarok`` reads them live from the
-# cache, and the cleanse + immunity receipts are authored per R cast by the
-# participant timeline.
-
-# Tough It Out's shield duration and missing-health ratio are binary
-# DataValues (OlafFrenziedStrikes — W — ShieldDuration /
-# ShieldPercMissingHP); the cached leveling corroborates ("grants himself
-# a shield for 2.5 seconds" + Shield Strength 10/40/70/100/130 (+ 17.5%
-# missing health)).  The 70% missing-health cap has no binary home (the
-# dump carries no cap row) and stays a documented prose constant.  The
-# scanner emits the flat component at the full-health floor; the
-# missing-health term is documented.
 _OLAF_W_SPELL = spell_object("Olaf", "OlafFrenziedStrikes")
 TOUGH_IT_OUT_SHIELD_DURATION_SECONDS = data_value(_OLAF_W_SPELL, "ShieldDuration")
 TOUGH_IT_OUT_MISSING_HEALTH_RATIO = data_value(_OLAF_W_SPELL, "ShieldPercMissingHP")
 TOUGH_IT_OUT_MISSING_HEALTH_CAP = 0.70
-
-OPTIONS = [
-    *list(OPTIONS),
-    int_option(
-        "olaf_missing_health_percent",
-        _DEFAULT_MISSING_HEALTH_PERCENT,
-        minimum=0,
-        maximum=100,
-        label="Olaf's missing health (%) — scales Berserker Rage",
-        rotation={
-            "role": "self_state",
-            "slot": "P",
-            "note": "Olaf's own health, which the fight engine does not track; "
-            "it scales P alone.",
-        },
-    ),
-]
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "W (Tough It Out) shields Olaf for the sourced 10/40/70/100/130 + 17.5% missing "
-    "health over 2.5s.",
-    "The self packet carries the flat component at the full-health floor.",
-    "W's missing-health term and its 70%-of-missing cap are documented boundaries.",
-    "P (Berserker Rage) grants the first Per-Level row, 50% to 107.84% bonus attack "
-    "speed.",
-    "P scales it by Olaf's missing health, untracked by the engine: "
-    "olaf_missing_health_percent (default 30%).",
-    "The second row, 8% to 27.67% life steal, has no stat_buff key and is named "
-    "rather than priced.",
-    "W's Bonus Attack Speed row, 40 to 80%, is applied for its sourced 5s window, "
-    "time-weighted.",
-    "R's Bonus Attack Damage 10/20/30 + 25% AD and Bonus Resistances 10/15/20 take "
-    "its sourced 3s window.",
-    "R's move speed, crowd-control immunity and the up-to-2.5s-per-hit extension are "
-    "named rather than priced.",
-]
-
-# No MODULE_COVERAGE: every one of the five slots emits a priced row now
-# (Q/E damage, W a shield plus a steroid, P and R stat buffs).

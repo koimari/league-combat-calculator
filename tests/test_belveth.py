@@ -20,18 +20,7 @@ from src.calculator.item_behavior import FightFacts
 from tests import cc_review
 
 
-def _parse(
-    belveth_data,
-    level,
-    *,
-    ap=0.0,
-    ad=100.0,
-    bonus_ad=0.0,
-    bonus_as=0.0,
-    options=None,
-    ranks=None,
-    target=None,
-):
+def _parse(belveth_data, level, *, ap=0.0, ad=100.0, bonus_ad=0.0, bonus_as=0.0, options=None, ranks=None, target=None):
     """Parse with a hand-crafted stats context for exact wiki math."""
     stats = {
         "ability_haste": 0.0,
@@ -95,16 +84,12 @@ class TestPassiveDeathInLavender:
     def test_stat_buff_level_1(self, belveth_data) -> None:
         """Temp AS at level 1 is 20%, no Lavender stacks by default."""
         abilities = _parse(belveth_data, 1)
-        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            20.0
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(20.0)
 
     def test_stat_buff_level_18(self, belveth_data) -> None:
         """The refreshed temporary AS remains 20% at level 18."""
         abilities = _parse(belveth_data, 18)
-        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            20.0
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(20.0)
 
     def test_per_level_arrays_cover_level_20(self, belveth_data) -> None:
         """Temporary AS is flat; no permanent stacks means 20% at level 20."""
@@ -114,13 +99,9 @@ class TestPassiveDeathInLavender:
     def test_lavender_stacks_add_per_stack_as(self, belveth_data) -> None:
         """Level 1: 20% temp + 100 stacks x 0.1% = 30% bonus AS."""
         abilities = _parse(belveth_data, 1, options={"lavender_stacks": 100})
-        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            30.0
-        )
+        assert abilities["passive"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(30.0)
 
-    def test_auto_attack_override_separates_attack_and_on_hit(
-        self, belveth_data
-    ) -> None:
+    def test_auto_attack_override_separates_attack_and_on_hit(self, belveth_data) -> None:
         """Patch 26.15 live: full attack damage and full on-hit riders (the
         75% reduction was removed before release)."""
         override = _parse(belveth_data, 1)["passive"]["auto_attack_override"]
@@ -157,9 +138,7 @@ class TestQVoidSurge:
     def test_q_per_direction_cooldown(self, belveth_data) -> None:
         """Wiki per-direction CD (16 -> 12), not the JSON's 1s lockout."""
         assert _parse(belveth_data, 1)["Q"]["cooldown"] == pytest.approx(16.0)
-        assert _parse(belveth_data, 18, ranks=_ALL_MAX)["Q"][
-            "cooldown"
-        ] == pytest.approx(12.0)
+        assert _parse(belveth_data, 18, ranks=_ALL_MAX)["Q"]["cooldown"] == pytest.approx(12.0)
 
 
 class TestWAboveAndBelow:
@@ -174,9 +153,7 @@ class TestWAboveAndBelow:
         assert abilities["W"]["total_raw"] == pytest.approx(320.0)
 
     def test_w_cooldown(self, belveth_data) -> None:
-        assert _parse(belveth_data, 18, ranks=_ALL_MAX)["W"][
-            "cooldown"
-        ] == pytest.approx(8.0)
+        assert _parse(belveth_data, 18, ranks=_ALL_MAX)["W"]["cooldown"] == pytest.approx(8.0)
 
 
 class TestERoyalMaelstrom:
@@ -212,9 +189,7 @@ class TestERoyalMaelstrom:
 
     def test_e_slash_count_includes_lavender_stacks(self, belveth_data) -> None:
         """Level 1 with 200 stacks: 20 + 20 = 40% bonus AS -> 7 slashes."""
-        abilities = _parse(
-            belveth_data, 1, options={"lavender_stacks": 200}, ranks={"E": 1}
-        )
+        abilities = _parse(belveth_data, 1, options={"lavender_stacks": 200}, ranks={"E": 1})
         assert abilities["E"]["parts"][0].count == 7
 
     def test_e_slash_count_ignores_true_form(self, belveth_data) -> None:
@@ -243,9 +218,7 @@ class TestREndlessBanquet:
 
     def test_r_explosion_missing_health_component(self, belveth_data) -> None:
         """0% missing leaves only the flat + AP part."""
-        abilities = _parse(
-            belveth_data, 6, ap=100.0, options={"target_missing_hp_pct": 0}
-        )
+        abilities = _parse(belveth_data, 6, ap=100.0, options={"target_missing_hp_pct": 0})
         assert abilities["R"]["total_raw"] == pytest.approx(300.0)  # 150 + 150% AP
 
     def test_true_form_off_by_default(self, belveth_data) -> None:
@@ -254,13 +227,7 @@ class TestREndlessBanquet:
 
     def test_true_form_stat_buff(self, belveth_data) -> None:
         """Rank 2, 50 bonus AD, 100 AP: 250 + 75 + 150 = 475 HP; +13% AS."""
-        abilities = _parse(
-            belveth_data,
-            11,
-            ap=100.0,
-            bonus_ad=50.0,
-            options={"true_form": True},
-        )
+        abilities = _parse(belveth_data, 11, ap=100.0, bonus_ad=50.0, options={"true_form": True})
         buff = abilities["R"]["stat_buff"]
         assert buff["health"] == pytest.approx(475.0)
         assert buff["total_attack_speed_percent"] == pytest.approx(13.0)
@@ -301,9 +268,7 @@ class TestFightEngineIntegration:
         auto = result["breakdown"]["auto_attacks"]
         assert auto["damage_per_hit"] == pytest.approx(100.0 * 2.0)
 
-    def test_on_hit_items_reduced_to_75_percent(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_on_hit_items_reduced_to_75_percent(self, belveth_data, attacker_stats) -> None:
         """Nashor's on-hit per-hit damage is 100% of its normal value."""
         nashors = get_item_by_name("Nashor's Tooth")
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
@@ -318,18 +283,11 @@ class TestFightEngineIntegration:
 
         with_passive = nashors_row(_fight(dict(stats), abilities, [nashors]))
         without = nashors_row(_fight(dict(stats), no_override, [nashors]))
-        assert with_passive["damage_per_hit"] == pytest.approx(
-            1.0 * without["damage_per_hit"]
-        )
+        assert with_passive["damage_per_hit"] == pytest.approx(1.0 * without["damage_per_hit"])
 
     def test_r_onhit_ramps_with_auto_count(self, belveth_data, attacker_stats) -> None:
         """Hit k deals k x per-stack x 1.0 (on-hit modifier)."""
-        abilities = _parse(
-            belveth_data,
-            18,
-            bonus_ad=50.0,
-            ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
-        )
+        abilities = _parse(belveth_data, 18, bonus_ad=50.0, ranks={"Q": 0, "W": 0, "E": 0, "R": 3})
         per_stack = abilities["R_onhit"]["on_hit"]["damage_per_hit"]
         stats = attacker_stats(bonus_attack_speed=0.0)
         result = _fight(stats, abilities)
@@ -342,37 +300,21 @@ class TestFightEngineIntegration:
         assert row["count"] == procs
         assert row["total_damage"] == pytest.approx(expected)
 
-    def test_r_onhit_ramps_through_q_and_e_in_carrier_order(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_r_onhit_ramps_through_q_and_e_in_carrier_order(self, belveth_data, attacker_stats) -> None:
         """No ambient autos: Q's four 100% applications lead E's six 18%
         applications on one shared R-passive stack sequence."""
-        abilities = _parse(
-            belveth_data,
-            18,
-            bonus_ad=50.0,
-            ranks={"Q": 5, "W": 0, "E": 5, "R": 1},
-        )
+        abilities = _parse(belveth_data, 18, bonus_ad=50.0, ranks={"Q": 5, "W": 0, "E": 5, "R": 1})
         per_stack = abilities["R_onhit"]["on_hit"]["damage_per_hit"]
         e_hits = abilities["E"]["applies_item_on_hits"]["hits"]
         assert e_hits == 6
-        result = _fight(
-            attacker_stats(bonus_attack_speed=0.0),
-            abilities,
-            auto_attack_uptime=0.0,
-            one_rotation=True,
-        )
+        result = _fight(attacker_stats(bonus_attack_speed=0.0), abilities, auto_attack_uptime=0.0, one_rotation=True)
         effectiveness = [1.0] * 4 + [0.18] * e_hits
-        expected = per_stack * sum(
-            stack * modifier for stack, modifier in enumerate(effectiveness, start=1)
-        )
+        expected = per_stack * sum(stack * modifier for stack, modifier in enumerate(effectiveness, start=1))
         row = result["breakdown"]["on_hit_ability_R_onhit"]
         assert row["count"] == len(effectiveness)
         assert row["total_damage"] == pytest.approx(expected)
 
-    def test_passive_as_buff_raises_auto_count(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_passive_as_buff_raises_auto_count(self, belveth_data, attacker_stats) -> None:
         """The stat_buff's 20% bonus AS feeds the fight's attack speed."""
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
         stats = attacker_stats(bonus_attack_speed=0.0)
@@ -380,9 +322,7 @@ class TestFightEngineIntegration:
         # attacker fixture: 1.0 base AS + 0.625 ratio x 20% = 1.125
         assert stats["attack_speed"] == pytest.approx(1.125)
 
-    def test_true_form_multiplies_total_attack_speed(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_true_form_multiplies_total_attack_speed(self, belveth_data, attacker_stats) -> None:
         """R rank 3 True Form: final AS x1.20, applied AFTER bonus AS,
         and the champion stats panel reflects health + attack speed."""
         on = _parse(belveth_data, 18, ranks=_ALL_MAX, options={"true_form": True})
@@ -391,14 +331,10 @@ class TestFightEngineIntegration:
         stats_off = attacker_stats(bonus_attack_speed=0.0)
         _fight(stats_on, on)
         _fight(stats_off, off)
-        assert stats_on["attack_speed"] == pytest.approx(
-            1.20 * stats_off["attack_speed"]
-        )
+        assert stats_on["attack_speed"] == pytest.approx(1.20 * stats_off["attack_speed"])
         assert stats_on["health"] > stats_off["health"]
 
-    def test_passive_entry_adds_no_damage_row(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_passive_entry_adds_no_damage_row(self, belveth_data, attacker_stats) -> None:
         """The stat/modifier passive never becomes a damage row."""
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
         result = _fight(attacker_stats(bonus_attack_speed=0.0), abilities)
@@ -408,31 +344,21 @@ class TestFightEngineIntegration:
 def _declared_per_hits(*owners: str, level: int = 18):
     """The on-hit strikes a build declares, through their own rules."""
     return on_hit_strike.per_hit_effects(
-        owners,
-        facts=FightFacts(
-            level=level,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        owners, facts=FightFacts(level=level, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     )
 
 
 def _per_hit_raw(item, stats, target_health, current_health=None):
     """One item on-hit application's raw damage, from the item source
     of truth (the same compiled spec the fight engine reads)."""
-    effects = _declared_per_hits(
-        str(item.get("name", "")), level=int(stats.get("level", 18))
-    )
+    effects = _declared_per_hits(str(item.get("name", "")), level=int(stats.get("level", 18)))
     assert effects, "expected an on-hit item"
     inputs = item_effects.DamageInputs(
         champion_stats=stats,
         level=int(stats.get("level", 18)),
         is_melee=True,
         target_max_health=target_health,
-        target_current_health=(
-            target_health if current_health is None else current_health
-        ),
+        target_current_health=(target_health if current_health is None else current_health),
     )
     return sum(effect.source.raw_damage(inputs) for effect in effects)
 
@@ -455,12 +381,8 @@ class TestAbilityItemOnHits:
         spec = mid["E"]["applies_item_on_hits"]
         assert spec["effectiveness"] == pytest.approx(0.18)  # 50% missing
         assert spec["hits"] == mid["E"]["parts"][0].count
-        full = _parse(
-            belveth_data, 18, ranks=_ALL_MAX, options={"target_missing_hp_pct": 0}
-        )
-        dead = _parse(
-            belveth_data, 18, ranks=_ALL_MAX, options={"target_missing_hp_pct": 100}
-        )
+        full = _parse(belveth_data, 18, ranks=_ALL_MAX, options={"target_missing_hp_pct": 0})
+        dead = _parse(belveth_data, 18, ranks=_ALL_MAX, options={"target_missing_hp_pct": 100})
         assert full["E"]["applies_item_on_hits"]["effectiveness"] == pytest.approx(0.12)
         assert dead["E"]["applies_item_on_hits"]["effectiveness"] == pytest.approx(0.24)
 
@@ -470,22 +392,13 @@ class TestAbilityItemOnHits:
         assert "applies_item_on_hits" not in abilities["W"]
         assert "applies_item_on_hits" not in abilities["R"]
 
-    def test_nashors_on_q_and_e_exact_values(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_nashors_on_q_and_e_exact_values(self, belveth_data, attacker_stats) -> None:
         """One rotation, NO autos, vs 0 MR: the only Nashor's damage is
         Q's 4 applications at 100% and E's 6 slashes at 18%."""
         nashors = get_item_by_name("Nashor's Tooth")
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
         stats = attacker_stats(bonus_attack_speed=0.0)
-        result = _fight(
-            stats,
-            abilities,
-            [nashors],
-            auto_attack_uptime=0.0,
-            one_rotation=True,
-            target_health=100000.0,
-        )
+        result = _fight(stats, abilities, [nashors], auto_attack_uptime=0.0, one_rotation=True, target_health=100000.0)
         raw = _per_hit_raw(nashors, stats, 100000.0)
         slashes = abilities["E"]["parts"][0].count  # 6 (20% passive AS)
         q_row = result["breakdown"]["on_hit_items_Q"]
@@ -497,9 +410,7 @@ class TestAbilityItemOnHits:
         # No autos -> no auto-carried Nashor's row.
         assert result["breakdown"]["auto_attacks"]["count"] == 0
 
-    def test_bork_on_q_decays_current_health(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_bork_on_q_decays_current_health(self, belveth_data, attacker_stats) -> None:
         """BoRK applications read the rotation's modeled target HP:
         Q's own damage lands first, then each application decays it."""
         bork = get_item_by_name("Blade of the Ruined King")
@@ -508,13 +419,7 @@ class TestAbilityItemOnHits:
         stats = attacker_stats(bonus_attack_speed=0.0)
         target_health = 2000.0
         result = _fight(
-            dict(stats),
-            abilities,
-            [bork],
-            auto_attack_uptime=0.0,
-            one_rotation=True,
-            target_health=target_health,
-            target_armor=0.0,
+            dict(stats), abilities, [bork], auto_attack_uptime=0.0, one_rotation=True, target_health=target_health, target_armor=0.0
         )
         # Mirror: 4 dashes' own damage (0 armor, no crit), then 4
         # applications at 100%, each reducing the modeled HP.
@@ -529,9 +434,7 @@ class TestAbilityItemOnHits:
         assert row["count"] == 4
         assert row["total_damage"] == pytest.approx(expected)
 
-    def test_q_effectiveness_independent_of_passive(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_q_effectiveness_independent_of_passive(self, belveth_data, attacker_stats) -> None:
         """Q on-hit is its own modifier, independent of the passive
         auto-only modifier; Q application damage must not change."""
 
@@ -539,34 +442,20 @@ class TestAbilityItemOnHits:
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
         no_passive = {k: v for k, v in abilities.items() if k != "passive"}
         stats = attacker_stats(bonus_attack_speed=0.0)
-        kwargs = {
-            "auto_attack_uptime": 0.0,
-            "one_rotation": True,
-            "target_health": 100000.0,
-        }
+        kwargs = {"auto_attack_uptime": 0.0, "one_rotation": True, "target_health": 100000.0}
         with_p = _fight(dict(stats), abilities, [nashors], **kwargs)
         without_p = _fight(dict(stats), no_passive, [nashors], **kwargs)
         assert with_p["breakdown"]["on_hit_items_Q"]["total_damage"] == pytest.approx(
             without_p["breakdown"]["on_hit_items_Q"]["total_damage"]
         )
 
-    def test_energized_and_spellblade_not_triggered_by_abilities(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_energized_and_spellblade_not_triggered_by_abilities(self, belveth_data, attacker_stats) -> None:
         """Energized (Statikk) is on-ATTACK: with no autos, Q/E on-hit
         applications never consume it."""
         shiv = get_item_by_name("Statikk Shiv")
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
-        result = _fight(
-            attacker_stats(bonus_attack_speed=0.0),
-            abilities,
-            [shiv],
-            auto_attack_uptime=0.0,
-            one_rotation=True,
-        )
-        assert not any(
-            "Statikk" in v.get("name", "") for v in result["breakdown"].values()
-        )
+        result = _fight(attacker_stats(bonus_attack_speed=0.0), abilities, [shiv], auto_attack_uptime=0.0, one_rotation=True)
+        assert not any("Statikk" in v.get("name", "") for v in result["breakdown"].values())
 
 
 def _kraken_raw_full_hp(kraken, stats, target_health):
@@ -574,12 +463,7 @@ def _kraken_raw_full_hp(kraken, stats, target_health):
     source of truth (the compiled stacking spec)."""
     slots = charged_strike.resolve_slots(
         [str(kraken.get("name", ""))],
-        facts=FightFacts(
-            level=int(stats.get("level", 18)),
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=int(stats.get("level", 18)), fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True),
     )
     assert slots.stacking_on_hits, "expected a stacking on-hit item"
     inputs = item_effects.DamageInputs(
@@ -602,30 +486,19 @@ class TestSharedOnHitCounter:
 
     _HUGE_HP = 1_000_000.0
 
-    def test_q_application_lands_third_stack_at_75(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_q_application_lands_third_stack_at_75(self, belveth_data, attacker_stats) -> None:
         """Only Q ranked, no autos: 4 applications -> 1 proc, on a Q hit
         at Q's 100% effectiveness."""
         kraken = get_item_by_name("Kraken Slayer")
         abilities = _parse(belveth_data, 18, ranks={"Q": 5, "W": 0, "E": 0, "R": 0})
         stats = attacker_stats(bonus_attack_speed=0.0)
-        result = _fight(
-            dict(stats),
-            abilities,
-            [kraken],
-            auto_attack_uptime=0.0,
-            one_rotation=True,
-            target_health=self._HUGE_HP,
-        )
+        result = _fight(dict(stats), abilities, [kraken], auto_attack_uptime=0.0, one_rotation=True, target_health=self._HUGE_HP)
         raw = _kraken_raw_full_hp(kraken, stats, self._HUGE_HP)
         row = result["breakdown"]["on_hit_Kraken Slayer"]
         assert row["count"] == 1
         assert row["total_damage"] == pytest.approx(raw * 1.0, rel=1e-3)
 
-    def test_e_slashes_land_stacks_at_interpolated_effectiveness(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_e_slashes_land_stacks_at_interpolated_effectiveness(self, belveth_data, attacker_stats) -> None:
         """Only E ranked, no autos: 6 slashes -> 2 procs, both on E hits
         at the interpolated 18% (default 50% missing)."""
         kraken = get_item_by_name("Kraken Slayer")
@@ -633,22 +506,13 @@ class TestSharedOnHitCounter:
         abilities = _parse(belveth_data, 10, ranks={"Q": 0, "W": 0, "E": 3, "R": 0})
         assert abilities["E"]["parts"][0].count == 6
         stats = attacker_stats(bonus_attack_speed=0.0, level=10)
-        result = _fight(
-            dict(stats),
-            abilities,
-            [kraken],
-            auto_attack_uptime=0.0,
-            one_rotation=True,
-            target_health=self._HUGE_HP,
-        )
+        result = _fight(dict(stats), abilities, [kraken], auto_attack_uptime=0.0, one_rotation=True, target_health=self._HUGE_HP)
         raw = _kraken_raw_full_hp(kraken, stats, self._HUGE_HP)
         row = result["breakdown"]["on_hit_Kraken Slayer"]
         assert row["count"] == 2
         assert row["total_damage"] == pytest.approx(raw * 0.18 * 2, rel=1e-3)
 
-    def test_counter_carries_from_abilities_into_autos(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_counter_carries_from_abilities_into_autos(self, belveth_data, attacker_stats) -> None:
         """Q's 4 applications leave 1 leftover stack; the 2nd auto lands
         the next proc. Passive removed so the auto proc is at 100% —
         total = raw x (1.0 + 1.0). Separate per-source counters would
@@ -672,9 +536,7 @@ class TestSharedOnHitCounter:
         assert row["count"] == 2
         assert row["total_damage"] == pytest.approx(raw * (1.0 + 1.0), rel=1e-3)
 
-    def test_timed_mode_applications_scale_with_recasts(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_timed_mode_applications_scale_with_recasts(self, belveth_data, attacker_stats) -> None:
         """Timed fights: applications = casts x per-cast hits."""
         nashors = get_item_by_name("Nashor's Tooth")
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
@@ -703,14 +565,9 @@ class TestOnAttackTaxonomy:
         """Q carries on_hit only; E carries on_hit AND on_attack."""
         abilities = _parse(belveth_data, 18, ranks=_ALL_MAX)
         assert tuple(abilities["Q"]["applies_item_on_hits"]["triggers"]) == ("on_hit",)
-        assert tuple(abilities["E"]["applies_item_on_hits"]["triggers"]) == (
-            "on_hit",
-            "on_attack",
-        )
+        assert tuple(abilities["E"]["applies_item_on_hits"]["triggers"]) == ("on_hit", "on_attack")
 
-    def test_e_slashes_advance_phantom_counter(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_e_slashes_advance_phantom_counter(self, belveth_data, attacker_stats) -> None:
         """E-only, no autos: the 6th slash fires Guinsoo's phantom hit,
         re-applying item on-hit damage at the slash's 18% effectiveness."""
         rageblade = get_item_by_name("Guinsoo's Rageblade")
@@ -735,9 +592,7 @@ class TestOnAttackTaxonomy:
         e_row = result["breakdown"]["on_hit_items_E"]
         assert e_row["total_damage"] == pytest.approx(raw * 0.18 * slashes)
 
-    def test_e_slashes_shift_auto_phantom_timeline(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_e_slashes_shift_auto_phantom_timeline(self, belveth_data, attacker_stats) -> None:
         """Slashes and autos share ONE attack counter: 6 slashes fire one
         phantom, then 2 autos do not reach the next six-attack cadence."""
         rageblade = get_item_by_name("Guinsoo's Rageblade")
@@ -757,9 +612,7 @@ class TestOnAttackTaxonomy:
         assert result["breakdown"]["on_hit_items_phantom"]["count"] == 1
         assert result["phantom_hit_autos"] == set()
 
-    def test_q_applications_do_not_advance_phantom(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_q_applications_do_not_advance_phantom(self, belveth_data, attacker_stats) -> None:
         """Q is on-hit only: with Q's 4 applications + 6 autos the first
         phantom still lands on auto #6 (index 5), exactly as without Q."""
         rageblade = get_item_by_name("Guinsoo's Rageblade")
@@ -779,24 +632,16 @@ class TestOnAttackTaxonomy:
         assert result["phantom_hit_autos"] == {5}
         assert "on_hit_items_phantom" not in result["breakdown"]
 
-    def test_phantom_on_slash_adds_on_hit_counter_stack(
-        self, belveth_data, attacker_stats
-    ) -> None:
+    def test_phantom_on_slash_adds_on_hit_counter_stack(self, belveth_data, attacker_stats) -> None:
         """A slash-fired phantom applies on-hit once more — one extra
         Kraken stack: 8 slashes + 1 phantom = 9 hits = 3 procs (vs 2
         without Rageblade), all at the slash's 18% effectiveness."""
         kraken = get_item_by_name("Kraken Slayer")
         rageblade = get_item_by_name("Guinsoo's Rageblade")
-        abilities = _parse(
-            belveth_data, 18, bonus_as=60.0, ranks={"Q": 0, "W": 0, "E": 5, "R": 0}
-        )
+        abilities = _parse(belveth_data, 18, bonus_as=60.0, ranks={"Q": 0, "W": 0, "E": 5, "R": 0})
         assert abilities["E"]["parts"][0].count == 8  # 20% passive + 60%
         stats = attacker_stats(bonus_attack_speed=60.0)
-        kwargs = {
-            "auto_attack_uptime": 0.0,
-            "one_rotation": True,
-            "target_health": self._HUGE_HP,
-        }
+        kwargs = {"auto_attack_uptime": 0.0, "one_rotation": True, "target_health": self._HUGE_HP}
         with_rageblade = _fight(dict(stats), abilities, [kraken, rageblade], **kwargs)
         without = _fight(dict(stats), abilities, [kraken], **kwargs)
         raw = _kraken_raw_full_hp(kraken, stats, self._HUGE_HP)
@@ -830,21 +675,13 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Bel'Veth")
-        assert belveth.MODULE_CC == {
-            "W": "knockup",
-            "E": "none",
-            "R": "slow",
-            "P": "none",
-            "Q": "none",
-        }
+        assert belveth.MODULE_CC == {"W": "knockup", "E": "none", "R": "slow", "P": "none", "Q": "none"}
         w_text = cc_review.slot_text(data, "W")
         assert "knocks them up for a duration" in w_text
         assert "slows them by 30% for 2 seconds" in w_text
         assert "slowing nearby enemies by 25%" in cc_review.slot_text(data, "R")
 
-    def test_royal_maelstroms_slashes_spread_over_the_cached_duration(
-        self, belveth_data, parse_at
-    ):
+    def test_royal_maelstroms_slashes_spread_over_the_cached_duration(self, belveth_data, parse_at):
         text = cc_review.slot_text(cc_review.kit("Bel'Veth"), "E")
         assert "bel'veth enters a frenzy for 1.5 seconds" in text
         assert (
@@ -865,8 +702,7 @@ class TestReviewedCrowdControl:
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert (
             "void surge can be cast only within a cardinal direction that is "
-            "off cooldown, and incurs a cooldown between casts."
-            in cc_review.slot_text(data, "Q")
+            "off cooldown, and incurs a cooldown between casts." in cc_review.slot_text(data, "Q")
         )
         assert cc_review.unreviewed_ability_slots("Bel'Veth") == []
         coverage = cc_review.fimbulwinter_coverage("Bel'Veth")

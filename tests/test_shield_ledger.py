@@ -157,9 +157,7 @@ class TestTimedShields:
 
 def _steraks(amount: float = 600.0) -> ThresholdShield:
     """Sterak's-style Lifeline: any damage type, 30% of a 2000-HP defender."""
-    return ThresholdShield(
-        amount=amount, health_threshold=600.0, duration=4.5, damage_type="all"
-    )
+    return ThresholdShield(amount=amount, health_threshold=600.0, duration=4.5, damage_type="all")
 
 
 class TestThresholdShield:
@@ -199,9 +197,7 @@ class TestThresholdShield:
 
     def test_a_magic_lifeline_absorbs_only_magic_damage(self):
         """Maw of Malmortius' sourced shield absorbs magic damage only."""
-        maw = ThresholdShield(
-            amount=400.0, health_threshold=600.0, duration=3.0, damage_type="magic"
-        )
+        maw = ThresholdShield(amount=400.0, health_threshold=600.0, duration=3.0, damage_type="magic")
         pools = _pools(health=700.0, threshold_shield=maw)
         outcome = absorb(pools, 150.0, "magic", 0.0)
         assert maw.triggered is True
@@ -215,9 +211,7 @@ class TestThresholdShield:
         assert pools.health == 600.0
 
     def test_a_magic_lifeline_never_arms_on_physical_damage(self):
-        maw = ThresholdShield(
-            amount=400.0, health_threshold=600.0, duration=3.0, damage_type="magic"
-        )
+        maw = ThresholdShield(amount=400.0, health_threshold=600.0, duration=3.0, damage_type="magic")
         pools = _pools(threshold_shield=maw)
         absorb(pools, 1500.0, "physical", 0.0)
         assert maw.triggered is False
@@ -247,10 +241,12 @@ class TestThresholdShield:
         assert pools.shield_absorbed == 700.0
         assert outcome.applied_to_health == 0.0
 
-    def test_a_general_shield_does_not_stop_the_threshold_from_arming(self):
-        """Arming is judged on the damage surviving the damage type's pool."""
+    def test_a_general_shield_absorbs_before_threshold_arming(self):
+        """Per League Wiki, existing shields absorb damage before Lifeline checks health."""
         pools = _pools(general_shield=1000.0, threshold_shield=_steraks())
         absorb(pools, 1500.0, "physical", 0.0)
+        assert pools.threshold_shield.triggered is False
+        absorb(pools, 1000.0, "physical", 0.1)
         assert pools.threshold_shield.triggered is True
 
 
@@ -355,11 +351,7 @@ class TestTemporaryMaximumExpiry:
         assert (pools.health, pools.max_health) == (0.0, 0.0)
 
     def test_the_lifeline_expires_at_its_window_and_not_before(self):
-        pools = _pools(
-            threshold_health=ThresholdHealth(
-                bonus=300.0, heal=0.0, health_ratio=0.3, duration=5.0
-            )
-        )
+        pools = _pools(threshold_health=ThresholdHealth(bonus=300.0, heal=0.0, health_ratio=0.3, duration=5.0))
         absorb(pools, 1500.0, "magic", 0.0)
         assert pools.max_health == 2300.0
 
@@ -389,9 +381,7 @@ class TestMixedMechanics:
             magic_shield=100.0,
             general_shield=200.0,
             threshold_shield=_steraks(amount=500.0),
-            threshold_health=ThresholdHealth(
-                bonus=300.0, heal=400.0, health_ratio=0.3, duration=5.0
-            ),
+            threshold_health=ThresholdHealth(bonus=300.0, heal=400.0, health_ratio=0.3, duration=5.0),
         )
         pools.timed.append(TimedShield(amount=200.0, expires_at=9.0))
         outcome = absorb(pools, 2000.0, "magic", 1.0)
@@ -422,19 +412,8 @@ class TestInertPools:
 
     def test_an_armable_lifeline_is_not_inert(self):
         assert is_inert(_pools(threshold_shield=_steraks())) is False
-        assert (
-            is_inert(
-                _pools(
-                    threshold_health=ThresholdHealth(
-                        bonus=300.0, heal=400.0, health_ratio=0.3, duration=5.0
-                    )
-                )
-            )
-            is False
-        )
+        assert is_inert(_pools(threshold_health=ThresholdHealth(bonus=300.0, heal=400.0, health_ratio=0.3, duration=5.0))) is False
 
     def test_a_lifeline_that_can_never_arm_stays_inert(self):
-        never = ThresholdShield(
-            amount=600.0, health_threshold=0.0, duration=4.5, damage_type="all"
-        )
+        never = ThresholdShield(amount=600.0, health_threshold=0.0, duration=4.5, damage_type="all")
         assert is_inert(_pools(threshold_shield=never)) is True

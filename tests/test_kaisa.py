@@ -70,16 +70,8 @@ def _abilities(kaisa_data, *, q_evolved=False, w_evolved=False, stacks=0):
         stats["ability_power"],
         ability_ranks=RANKS,
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2500.0,
-            "target_current_health": 2500.0,
-        },
-        champion_options={
-            "q_evolved": q_evolved,
-            "w_evolved": w_evolved,
-            "plasma_starting_stacks": stacks,
-            "w_target_distance": 700.0,
-        },
+        target_stats={"target_max_health": 2500.0, "target_current_health": 2500.0},
+        champion_options={"q_evolved": q_evolved, "w_evolved": w_evolved, "plasma_starting_stacks": stacks, "w_target_distance": 700.0},
     )
     return stats, abilities
 
@@ -122,9 +114,7 @@ def test_w_applies_successive_plasma_after_spell_damage(kaisa_data):
     # at four prior stacks is 86; rupture then sees 521 missing health and
     # deals 21% of it = 109.41. W's excess second stack reapplies for 42.
     assert result["breakdown"]["W"]["total_damage"] == pytest.approx(435.0)
-    assert result["breakdown"]["passive_plasma"]["total_damage"] == pytest.approx(
-        237.41
-    )
+    assert result["breakdown"]["passive_plasma"]["total_damage"] == pytest.approx(237.41)
     assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(393.75)
     assert result["total_damage"] == pytest.approx(1066.16)
 
@@ -139,14 +129,10 @@ def test_evolved_w_adds_three_plasma_applications(kaisa_data):
 
 
 def test_build_owned_stats_automatically_unlock_each_evolution(kaisa_data):
-    params = FightParams.from_request(
-        {"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}}
-    )
+    params = FightParams.from_request({"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}})
     empty = run_fight(kaisa_data, 12, [], params)
     luden = run_fight(kaisa_data, 12, [get_item_by_name("Luden's Echo")], params)
-    bloodthirster = run_fight(
-        kaisa_data, 12, [get_item_by_name("Bloodthirster")], params
-    )
+    bloodthirster = run_fight(kaisa_data, 12, [get_item_by_name("Bloodthirster")], params)
 
     assert empty["champion_stats"]["evolution_attack_damage"] < 100
     assert empty["champion_stats"]["evolution_ability_power"] == 0
@@ -165,9 +151,7 @@ def test_build_owned_stats_automatically_unlock_each_evolution(kaisa_data):
 
 
 def test_temporary_ap_amp_cannot_unlock_w_evolution(kaisa_data):
-    params = FightParams.from_request(
-        {"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}}
-    )
+    params = FightParams.from_request({"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}})
     result = run_fight(kaisa_data, 12, [get_item_by_name("Blackfire Torch")], params)
 
     assert result["champion_stats"]["ability_power"] == 83
@@ -176,49 +160,21 @@ def test_temporary_ap_amp_cannot_unlock_w_evolution(kaisa_data):
 
 
 def test_evolution_attack_speed_counts_items_and_level_growth(kaisa_data):
-    params = FightParams.from_request(
-        {"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}}
-    )
-    result = run_fight(
-        kaisa_data,
-        12,
-        [
-            get_item_by_name("Nashor's Tooth"),
-            get_item_by_name("Wit's End"),
-        ],
-        params,
-    )
+    params = FightParams.from_request({"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}})
+    result = run_fight(kaisa_data, 12, [get_item_by_name("Nashor's Tooth"), get_item_by_name("Wit's End")], params)
 
     assert result["champion_stats"]["evolution_attack_speed_percent"] > 100
 
 
 def test_optimizer_evaluator_resolves_evolution_per_candidate(kaisa_data):
-    auto = FightParams.from_request(
-        {"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}},
-        deterministic=True,
-    )
-    forced_base = FightParams.from_request(
-        {"champion_options": {"q_evolved": "base", "w_evolved": "base"}},
-        deterministic=True,
-    )
-    forced_evolved = FightParams.from_request(
-        {
-            "champion_options": {
-                "q_evolved": "base",
-                "w_evolved": "evolved",
-            }
-        },
-        deterministic=True,
-    )
+    auto = FightParams.from_request({"champion_options": {"q_evolved": "auto", "w_evolved": "auto"}}, deterministic=True)
+    forced_base = FightParams.from_request({"champion_options": {"q_evolved": "base", "w_evolved": "base"}}, deterministic=True)
+    forced_evolved = FightParams.from_request({"champion_options": {"q_evolved": "base", "w_evolved": "evolved"}}, deterministic=True)
     item = get_item_by_name("Luden's Echo")
 
     auto_score = evaluate_build(kaisa_data, 12, [item], auto, objective="total_damage")
-    base_score = evaluate_build(
-        kaisa_data, 12, [item], forced_base, objective="total_damage"
-    )
-    evolved_score = evaluate_build(
-        kaisa_data, 12, [item], forced_evolved, objective="total_damage"
-    )
+    base_score = evaluate_build(kaisa_data, 12, [item], forced_base, objective="total_damage")
+    evolved_score = evaluate_build(kaisa_data, 12, [item], forced_evolved, objective="total_damage")
 
     assert auto_score == pytest.approx(evolved_score)
     assert auto_score > base_score
@@ -227,25 +183,10 @@ def test_optimizer_evaluator_resolves_evolution_per_candidate(kaisa_data):
 def test_explicit_override_and_legacy_boole_remain_supported(kaisa_data):
     no_items = []
     forced = run_fight(
-        kaisa_data,
-        12,
-        no_items,
-        FightParams.from_request(
-            {
-                "champion_options": {
-                    "q_evolved": "evolved",
-                    "w_evolved": "evolved",
-                }
-            }
-        ),
+        kaisa_data, 12, no_items, FightParams.from_request({"champion_options": {"q_evolved": "evolved", "w_evolved": "evolved"}})
     )
     legacy = app_module.app.test_client().post(
-        "/api/calculate",
-        json={
-            "champion": "Kai'Sa",
-            "level": 12,
-            "champion_options": {"q_evolved": True, "w_evolved": False},
-        },
+        "/api/calculate", json={"champion": "Kai'Sa", "level": 12, "champion_options": {"q_evolved": True, "w_evolved": False}}
     )
 
     assert forced["breakdown"]["Q"]["detail"].startswith("12 missiles")
@@ -262,18 +203,11 @@ def test_rotation_is_event_order_certified_and_resource_legal(kaisa_data):
     assert result["resource_remaining"] == pytest.approx(1870.0)
     assert result["timeline_coverage"]["complete"] is True
     assert result["timeline_coverage"]["certification"] == "event_order_certified"
-    assert result["timeline_coverage"]["exact_sources"] == [
-        "Q",
-        "W",
-        "passive_plasma",
-    ]
-    assert result["breakdown"]["passive_plasma"]["damage_events"][0][
-        "time"
-    ] == pytest.approx(result["breakdown"]["W"]["damage_events"][0]["time"])
-    assert (
-        result["breakdown"]["Q"]["damage_events"][0]["time"]
-        > result["breakdown"]["W"]["damage_events"][0]["time"]
+    assert result["timeline_coverage"]["exact_sources"] == ["Q", "W", "passive_plasma"]
+    assert result["breakdown"]["passive_plasma"]["damage_events"][0]["time"] == pytest.approx(
+        result["breakdown"]["W"]["damage_events"][0]["time"]
     )
+    assert result["breakdown"]["Q"]["damage_events"][0]["time"] > result["breakdown"]["W"]["damage_events"][0]["time"]
 
 
 def _timed_payload(duration, *, champion_options=None, include_autos=True):
@@ -315,39 +249,22 @@ def test_timed_plasma_ruptures_recur_across_the_window():
         assert coverage["certification"] == "event_order_certified"
 
     plasma = long["breakdown"]["passive_plasma"]
-    plasma_events = [
-        event for event in long["damage_events"] if event["source"] == "passive_plasma"
-    ]
+    plasma_events = [event for event in long["damage_events"] if event["source"] == "passive_plasma"]
     assert plasma["total_damage"] > 0
     assert len(plasma_events) == long_applications + long_ruptures
-    assert sum(event["damage"] for event in plasma_events) == pytest.approx(
-        plasma["total_damage"], rel=1e-3
-    )
+    assert sum(event["damage"] for event in plasma_events) == pytest.approx(plasma["total_damage"], rel=1e-3)
 
 
-@pytest.mark.parametrize(
-    "items",
-    [[], ["Kraken Slayer"], ["Nashor's Tooth", "Rabadon's Deathcap"]],
-)
+@pytest.mark.parametrize("items", [[], ["Kraken Slayer"], ["Nashor's Tooth", "Rabadon's Deathcap"]])
 def test_timed_plasma_stream_reconciles_with_the_engine_timeline(items):
     """The module's walked application stream is the engine's own cadence:
     one stack per real swing plus 2 (3 evolved) per real Void Seeker cast."""
     payload = calculate_payload(
-        {
-            "champion": "Kai'Sa",
-            "level": 18,
-            "items": items,
-            "fight_mode": "timed",
-            "include_auto_attacks": True,
-            "fight_duration": 20,
-        }
+        {"champion": "Kai'Sa", "level": 18, "items": items, "fight_mode": "timed", "include_auto_attacks": True, "fight_duration": 20}
     )
     applications, _ = _plasma_counts(payload)
     per_w_hit = 3 if payload["champion_stats"]["evolution_ability_power"] >= 100 else 2
-    assert applications == (
-        payload["breakdown"]["auto_attacks"]["count"]
-        + payload["breakdown"]["W"]["casts"] * per_w_hit
-    )
+    assert applications == (payload["breakdown"]["auto_attacks"]["count"] + payload["breakdown"]["W"]["casts"] * per_w_hit)
 
 
 def test_the_mirrored_swings_are_the_traced_fights_own(monkeypatch):
@@ -378,11 +295,7 @@ def test_the_mirrored_swings_are_the_traced_fights_own(monkeypatch):
         deterministic=True,
         trace=True,
     )
-    traced = [
-        line["time"]
-        for line in payload["trace"]["lines"]
-        if line["source"] == "auto_attacks"
-    ]
+    traced = [line["time"] for line in payload["trace"]["lines"] if line["source"] == "auto_attacks"]
 
     assert len(traced) == 9 and traced[0] > 0.0
     assert streams
@@ -394,12 +307,7 @@ def test_the_mirrored_swings_are_the_traced_fights_own(monkeypatch):
 def test_a_context_without_a_champion_row_cannot_place_a_swing():
     """No cached row means no windup: the mirror refuses rather than land
     the first swing at the attack command."""
-    ctx = SlotCtx(
-        slot="P",
-        champion_name="Kai'Sa",
-        stats={"attack_speed": 1.0},
-        option_defaults={"auto_attack_uptime": 1.0},
-    )
+    ctx = SlotCtx(slot="P", champion_name="Kai'Sa", stats={"attack_speed": 1.0}, option_defaults={"auto_attack_uptime": 1.0})
     with pytest.raises(ValueError, match="no cached champion row"):
         ctx.ambient_swings(8.0)
 
@@ -418,10 +326,7 @@ def test_timed_plasma_seeded_stacks_rupture_sooner():
     seeded = _timed_payload(6, champion_options={"plasma_starting_stacks": 4})
 
     assert _plasma_counts(seeded)[1] > _plasma_counts(unseeded)[1]
-    assert (
-        seeded["breakdown"]["passive_plasma"]["total_damage"]
-        > unseeded["breakdown"]["passive_plasma"]["total_damage"]
-    )
+    assert seeded["breakdown"]["passive_plasma"]["total_damage"] > unseeded["breakdown"]["passive_plasma"]["total_damage"]
 
 
 _MAGIC_BUILD = ["Luden's Echo", "Shadowflame", "Rabadon's Deathcap"]
@@ -452,11 +357,7 @@ class TestSeededPlasmaIsNotMonotonic:
     """
 
     def test_the_row_peaks_at_two_seeded_stacks(self):
-        assert [_seeded_plasma_row(stacks) for stacks in (0, 2, 4)] == [
-            pytest.approx(169.1),
-            pytest.approx(347.7),
-            pytest.approx(268.7),
-        ]
+        assert [_seeded_plasma_row(stacks) for stacks in (0, 2, 4)] == [pytest.approx(169.1), pytest.approx(347.7), pytest.approx(268.7)]
 
     def test_cause_one_is_the_flat_ramp_resetting_under_the_fifth_stack(self):
         """Seeding 4 spends the top of the ladder once, then restarts at 0.
@@ -468,12 +369,8 @@ class TestSeededPlasmaIsNotMonotonic:
         """
         flats = {}
         for stacks in (2, 4):
-            parts = row_review.entry(
-                "Kai'Sa", "W", plasma_starting_stacks=stacks, w_evolved="evolved"
-            )["post_hit_proc"]["parts"]
-            flats[stacks] = [
-                part.amount for part in parts if part.hp_scaled_damage is None
-            ]
+            parts = row_review.entry("Kai'Sa", "W", plasma_starting_stacks=stacks, w_evolved="evolved")["post_hit_proc"]["parts"]
+            flats[stacks] = [part.amount for part in parts if part.hp_scaled_damage is None]
         # AP 200: base 54, +14 per prior stack.
         assert flats[2] == [82.0, 96.0, 110.0]
         assert flats[4] == [110.0, 54.0, 68.0]
@@ -489,10 +386,7 @@ class TestSeededPlasmaIsNotMonotonic:
         """
         raw_flats = {2: 125.56 + 146.82 + 168.08, 4: 168.08 + 83.04 + 104.30}
         mitigation = 100.0 / (100.0 + 85.0)  # the build's effective MR
-        ruptures = {
-            stacks: _seeded_plasma_row(stacks) - raw_flats[stacks] * mitigation
-            for stacks in (2, 4)
-        }
+        ruptures = {stacks: _seeded_plasma_row(stacks) - raw_flats[stacks] * mitigation for stacks in (2, 4)}
         assert ruptures[2] == pytest.approx(109.6, abs=0.1)
         assert ruptures[4] == pytest.approx(76.6, abs=0.1)
         assert ruptures[4] < ruptures[2]
@@ -502,10 +396,7 @@ class TestSeededPlasmaIsNotMonotonic:
         disclosure = [text for text in published if "plasma_starting_stacks" in text]
         assert len(disclosure) == 1
         assert "NOT monotonic" in disclosure[0]
-        assert (
-            "Probe at level 18, one rotation, 85 effective MR: passive_plasma "
-            "is 169.1 / 347.7 / 268.7 at 0 / 2 / 4." in published
-        )
+        assert "Probe at level 18, one rotation, 85 effective MR: passive_plasma " "is 169.1 / 347.7 / 268.7 at 0 / 2 / 4." in published
 
 
 def test_supercharge_window_raises_timed_attack_speed_and_auto_cadence():
@@ -514,19 +405,14 @@ def test_supercharge_window_raises_timed_attack_speed_and_auto_cadence():
 
     timed_as = timed["champion_stats"]["attack_speed"]
     assert timed_as > rotation["champion_stats"]["attack_speed"]
-    assert (
-        timed["champion_stats"]["bonus_attack_speed"]
-        > rotation["champion_stats"]["bonus_attack_speed"]
-    )
+    assert timed["champion_stats"]["bonus_attack_speed"] > rotation["champion_stats"]["bonus_attack_speed"]
 
     autos = timed["breakdown"]["auto_attacks"]
     # Impact k lands at (k + windup phase) / rate from the attack command.
     phase = champion_windup(get_champion("Kaisa")).phase(timed_as)
     expected_swings = math.ceil(timed_as * 20.0 * DEFAULT_AUTO_ATTACK_UPTIME - phase)
     assert autos["count"] == expected_swings
-    swing_events = [
-        event for event in timed["damage_events"] if event["source"] == "auto_attacks"
-    ]
+    swing_events = [event for event in timed["damage_events"] if event["source"] == "auto_attacks"]
     assert len(swing_events) == expected_swings
 
 
@@ -536,12 +422,8 @@ def test_timed_mode_drops_the_one_rotation_travel_wait():
     Void Seeker is still in flight, R anchors the Plasma ledger once)."""
     payload = _timed_payload(20)
 
-    q_first = min(
-        event["time"] for event in payload["damage_events"] if event["source"] == "Q"
-    )
-    w_first = min(
-        event["time"] for event in payload["damage_events"] if event["source"] == "W"
-    )
+    q_first = min(event["time"] for event in payload["damage_events"] if event["source"] == "Q")
+    w_first = min(event["time"] for event in payload["damage_events"] if event["source"] == "W")
     assert q_first < w_first
 
     timeline = payload["cast_timeline"]
@@ -560,22 +442,13 @@ def test_evolved_void_seeker_refunds_its_timed_cooldown():
 def test_timed_and_auto_only_requests_now_compute():
     client = app_module.app.test_client()
 
-    timed = client.post(
-        "/api/calculate",
-        json={"champion": "Kai'Sa", "level": 12, "fight_mode": "time_based"},
-    )
+    timed = client.post("/api/calculate", json={"champion": "Kai'Sa", "level": 12, "fight_mode": "time_based"})
     assert timed.status_code == 200
     assert timed.get_json()["total_damage"] > 0
 
     auto_only = client.post(
         "/api/calculate",
-        json={
-            "champion": "Kai'Sa",
-            "level": 12,
-            "fight_mode": "auto_only",
-            "auto_attacks_only": True,
-            "include_auto_attacks": True,
-        },
+        json={"champion": "Kai'Sa", "level": 12, "fight_mode": "auto_only", "auto_attacks_only": True, "include_auto_attacks": True},
     )
     assert auto_only.status_code == 200
     assert auto_only.get_json()["breakdown"]["auto_attacks"]["total_damage"] > 0
@@ -583,13 +456,7 @@ def test_timed_and_auto_only_requests_now_compute():
 
 def test_custom_cast_orders_stay_refused():
     reordered = app_module.app.test_client().post(
-        "/api/calculate",
-        json={
-            "champion": "Kai'Sa",
-            "level": 12,
-            "fight_mode": "one_rotation",
-            "cast_order": ["Q", "W", "E", "R"],
-        },
+        "/api/calculate", json={"champion": "Kai'Sa", "level": 12, "fight_mode": "one_rotation", "cast_order": ["Q", "W", "E", "R"]}
     )
     assert reordered.status_code == 400
     assert "certified W -> Q sequence" in reordered.get_json()["error"]
@@ -622,17 +489,8 @@ def test_sources_and_options_are_public_receipts():
     meta = get_champion_options_meta("Kai'Sa")
 
     assert len(meta["options"]) == 4
-    assert {row["revision_id"] for row in meta["sources"]} == {
-        4046579,
-        4038389,
-        4034696,
-        4038391,
-        4034697,
-    }
-    assert all(
-        row["url"].startswith("https://wiki.leagueoflegends.com/")
-        for row in meta["sources"]
-    )
+    assert {row["revision_id"] for row in meta["sources"]} == {4046579, 4038389, 4034696, 4038391, 4034697}
+    assert all(row["url"].startswith("https://wiki.leagueoflegends.com/") for row in meta["sources"])
 
 
 # ---------------------------------------------------------------------------
@@ -676,13 +534,7 @@ class TestCoverageMap:
     checks the row pays under the passive's name.
     """
 
-    _PROBE = {
-        "champion": "Kai'Sa",
-        "level": 18,
-        "items": ["Infinity Edge"],
-        "fight_mode": "timed",
-        "include_auto_attacks": False,
-    }
+    _PROBE = {"champion": "Kai'Sa", "level": 18, "items": ["Infinity Edge"], "fight_mode": "timed", "include_auto_attacks": False}
 
     def test_the_map_is_the_rows_the_module_prices(self):
         assert get_champion_module_contract("Kai'Sa").coverage == {

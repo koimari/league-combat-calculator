@@ -101,11 +101,7 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    engine_registration_kind,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import engine_registration_kind, get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.scaling import resolve_scaling
 from src.calculator.champions.slot_extract import extract_cooldown
 from src.calculator.data_fetcher import get_champion, get_item_by_name
@@ -113,24 +109,13 @@ from src.calculator.fight_params import FightParams
 from src.calculator.pipeline import run_fight
 
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
-_ABILITIES_ATOMS = json.loads(
-    Path("data/atoms/abilities.json").read_text(encoding="utf-8")
-)["objects"]
+_ABILITIES_ATOMS = json.loads(Path("data/atoms/abilities.json").read_text(encoding="utf-8"))["objects"]
 _QUINN_BIN_PATH = Path("data/bin/characters/quinn.bin.json")
-_QUINN_BIN = (
-    json.loads(_QUINN_BIN_PATH.read_text(encoding="utf-8"))
-    if _QUINN_BIN_PATH.exists()
-    else None
-)
+_QUINN_BIN = json.loads(_QUINN_BIN_PATH.read_text(encoding="utf-8")) if _QUINN_BIN_PATH.exists() else None
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _LEVEL = 18
 # Four different 25%-crit items -> 100% crit, bonus AD 125 at level 18.
-_CRIT_ITEMS = (
-    "Navori Flickerblade",
-    "Infinity Edge",
-    "Phantom Dancer",
-    "The Collector",
-)
+_CRIT_ITEMS = ("Navori Flickerblade", "Infinity Edge", "Phantom Dancer", "The Collector")
 _P_FLAT_LEVELS = [
     15.0,
     21.18,
@@ -189,12 +174,7 @@ def _stats(level: int = _LEVEL, bonus_ad: float = 100.0) -> dict:
 def _parse(level: int = _LEVEL, bonus_ad: float = 100.0, crit: float = 0.0):
     stats = dict(_stats(level, bonus_ad), critical_strike_chance=crit)
     return stats, parse_champion_abilities(
-        get_champion("Quinn"),
-        level,
-        0.0,
-        ability_ranks=_RANKS,
-        champion_stats=stats,
-        target_stats={"target_max_health": 2000.0},
+        get_champion("Quinn"), level, 0.0, ability_ranks=_RANKS, champion_stats=stats, target_stats={"target_max_health": 2000.0}
     )
 
 
@@ -239,9 +219,7 @@ def _api_payload(level: int = _LEVEL, **overrides) -> dict:
 
 
 def _api(level: int = _LEVEL, **overrides):
-    return app_module.app.test_client().post(
-        "/api/calculate", json=_api_payload(level, **overrides)
-    )
+    return app_module.app.test_client().post("/api/calculate", json=_api_payload(level, **overrides))
 
 
 def _params(level: int = _LEVEL, **overrides) -> FightParams:
@@ -268,9 +246,7 @@ def _params(level: int = _LEVEL, **overrides) -> FightParams:
 def _quinn_passive_binary() -> dict:
     if _QUINN_BIN is None:
         pytest.skip("local Quinn game-file evidence is unavailable")
-    return _QUINN_BIN["Characters/Quinn/Spells/QuinnPassiveAbility/QuinnPassive"][
-        "mSpell"
-    ]
+    return _QUINN_BIN["Characters/Quinn/Spells/QuinnPassiveAbility/QuinnPassive"]["mSpell"]
 
 
 # ---------------------------------------------------------------------------
@@ -294,12 +270,9 @@ class TestSourceEvidence:
             "empowered to consume the mark to deal 15 : 132.35 (based on "
             "level) (+ 40% bonus AD) bonus physical damage."
         )
-        assert effects[2]["description"] == (
-            "Harrier deals 75 bonus physical damage against monsters."
-        )
+        assert effects[2]["description"] == ("Harrier deals 75 bonus physical damage against monsters.")
         assert effects[3]["description"] == (
-            "While Behind Enemy Lines is active, Harrier is disabled and "
-            "all Harrier marks are removed."
+            "While Behind Enemy Lines is active, Harrier is disabled and " "all Harrier marks are removed."
         )
 
     def test_bonus_physical_damage_row_pinned(self):
@@ -334,9 +307,7 @@ class TestSourceEvidence:
         modifiers = cooldown["modifiers"]
         assert len(modifiers) == 1
         assert modifiers[0]["values"] == [0, 0, 0]
-        assert (
-            modifiers[0]["units"] == ["7 : 2.56 (based on critical strike chance)"] * 3
-        )
+        assert modifiers[0]["units"] == ["7 : 2.56 (based on critical strike chance)"] * 3
 
     def test_bonus_damage_atoms_pinned(self):
         # Both Bonus Physical Damage modifiers are atomized; the flat's
@@ -352,11 +323,7 @@ class TestSourceEvidence:
         assert flat_atom["values"] == _P_FLAT_LEVELS
         assert flat_atom["units"] == [""] * 20  # degraded units survive as ""
         assert flat_atom["evidence"] == ["Bonus Physical Damage@effects[1]"]
-        ratio_atom = next(
-            a
-            for a in quinn_atoms
-            if a["atom_id"] == "ability.bonus _physical _damage.modifier_1"
-        )
+        ratio_atom = next(a for a in quinn_atoms if a["atom_id"] == "ability.bonus _physical _damage.modifier_1")
         assert ratio_atom["hash"] == "f5d253ac12f722b2"
         assert ratio_atom["values"] == [40.0]
         assert ratio_atom["units"] == ["% bonus AD"]
@@ -365,10 +332,7 @@ class TestSourceEvidence:
         # The 4-second mark duration atom (from effects[0]'s prose).
         quinn_atoms = _ABILITIES_ATOMS["Quinn"]
         atom = next(
-            a
-            for a in quinn_atoms
-            if a["atom_id"] == "timing.active_duration"
-            and a["source"] == "Quinn.P[0].effects[0].description"
+            a for a in quinn_atoms if a["atom_id"] == "timing.active_duration" and a["source"] == "Quinn.P[0].effects[0].description"
         )
         assert atom["hash"] == "7aef3aea28570130"
         assert atom["values"] == [4.0]
@@ -380,12 +344,7 @@ class TestSourceEvidence:
         # zeroed — the crit-chance dependence is unrecoverable from the
         # atom.  This is the degraded state AGENTS.md warns about.
         quinn_atoms = _ABILITIES_ATOMS["Quinn"]
-        atom = next(
-            a
-            for a in quinn_atoms
-            if a["atom_id"] == "timing.cooldown"
-            and a["source"] == "Quinn.P[0].cooldown"
-        )
+        atom = next(a for a in quinn_atoms if a["atom_id"] == "timing.cooldown" and a["source"] == "Quinn.P[0].cooldown")
         assert atom["hash"] == "b1da09c15c0adb6b"
         assert atom["values"] == [0.0, 0.0, 0.0]
         assert atom["units"] == ["s", "s", "s"]
@@ -407,14 +366,10 @@ class TestSourceEvidence:
         assert not any("ooldown" in key for key in spell)
         calcs = spell["mSpellCalculations"]
         bonus = calcs["BonusDamage"]["mFormulaParts"]
-        flat = next(
-            p for p in bonus if p["__type"] == "ByCharLevelInterpolationCalculationPart"
-        )
+        flat = next(p for p in bonus if p["__type"] == "ByCharLevelInterpolationCalculationPart")
         assert flat["mStartValue"] == 15.0
         assert flat["mEndValue"] == 120.0  # levels 1 -> 18
-        stat = next(
-            p for p in bonus if p["__type"] == "StatByNamedDataValueCalculationPart"
-        )
+        stat = next(p for p in bonus if p["__type"] == "StatByNamedDataValueCalculationPart")
         assert stat["mDataValue"] == "ADRatio"
         assert stat["mStat"] == 2  # bonus-AD stat code; wiki unit is authoritative
         assert stat["mStatFormula"] == 2
@@ -425,9 +380,7 @@ class TestSourceEvidence:
     def test_module_declaration_pinned(self):
         from src.calculator.champions import quinn as quinn_module
 
-        assert quinn_module.PACKET_SHA256 == (
-            "a88925854e27a0548631207e5f283df6a0a369c6249f4ded272801230c801852"
-        )
+        assert quinn_module.PACKET_SHA256 == ("a88925854e27a0548631207e5f283df6a0a369c6249f4ded272801230c801852")
         # MERGE: coverage and review status have ONE home — the validated
         # module contract.  Quinn now prices every slot (W included), so
         # the module derives its coverage instead of restating it.  Main's
@@ -443,14 +396,9 @@ class TestSourceEvidence:
         assert quinn_module._harrier.phase == "onhit"
         meta = get_champion_options_meta("Quinn")
         assert any(
-            "15 : 132.35 (based on level) (+ 40% bonus AD)" in text
-            and "Bonus Physical Damage" in text
-            for text in meta["assumptions"]
+            "15 : 132.35 (based on level) (+ 40% bonus AD)" in text and "Bonus Physical Damage" in text for text in meta["assumptions"]
         )
-        assert any(
-            "priced per auto against the marked target" in text
-            for text in meta["assumptions"]
-        )
+        assert any("priced per auto against the marked target" in text for text in meta["assumptions"])
         sources = {row["label"]: row for row in meta["sources"]}
         assert sources["Quinn P ability entry"]["revision_id"] == 2864147
 
@@ -458,14 +406,7 @@ class TestSourceEvidence:
         # The P entry carries exactly the on-hit payload and MODULE_CC's "none".
         _, abilities = _parse()
         passive = abilities["passive"]
-        assert set(passive) == {
-            "name",
-            "damage_type",
-            "total_raw",
-            "parts",
-            "on_hit",
-            "cc_reviewed",
-        }
+        assert set(passive) == {"name", "damage_type", "total_raw", "parts", "on_hit", "cc_reviewed"}
         assert passive["name"] == "Harrier"
         assert passive["damage_type"] == "physical"
         assert passive["total_raw"] == 0.0
@@ -501,10 +442,7 @@ class TestDefaultAndAbsentParity:
         assert meta["assumptions"]
         config = app_module.app.test_client().get("/api/config").get_json()
         assert config["champion_options"]["Quinn"]["options"] == []
-        assert any(
-            "Harrier" in text
-            for text in config["champion_options"]["Quinn"]["assumptions"]
-        )
+        assert any("Harrier" in text for text in config["champion_options"]["Quinn"]["assumptions"])
 
 
 # ---------------------------------------------------------------------------
@@ -540,9 +478,7 @@ class TestLevelEndpoints:
         # Parse boundary with bonus AD 100: per-hit == flat + 40.
         for level, flat in ((1, 15.0), (18, 120.0), (20, 132.35)):
             _, abilities = _parse(level=level, bonus_ad=100.0)
-            assert abilities["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(
-                flat + 0.4 * 100.0, abs=1e-9
-            ), level
+            assert abilities["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(flat + 0.4 * 100.0, abs=1e-9), level
 
 
 # ---------------------------------------------------------------------------
@@ -569,9 +505,7 @@ class TestMarkedTargetOnHitAndCrit:
         items = [get_item_by_name(name) for name in _CRIT_ITEMS]
         full = run_fight(get_champion("Quinn"), 18, items, _params())
         row = full["breakdown"]["on_hit_ability_passive"]
-        assert full["champion_stats"]["bonus_attack_damage"] == pytest.approx(
-            125.0, abs=1e-9
-        )
+        assert full["champion_stats"]["bonus_attack_damage"] == pytest.approx(125.0, abs=1e-9)
         assert row["damage_per_hit"] == pytest.approx(120.0 + 0.4 * 125.0, abs=1e-9)
 
     def test_harrier_row_does_not_crit_at_100_percent_crit(self):
@@ -586,17 +520,13 @@ class TestMarkedTargetOnHitAndCrit:
         full = run_fight(get_champion("Quinn"), 18, items, _params(deterministic=False))
         row = full["breakdown"]["on_hit_ability_passive"]
         autos = full["breakdown"]["auto_attacks"]
-        assert full["champion_stats"]["critical_strike_chance"] == pytest.approx(
-            100.0, abs=1e-9
-        )
+        assert full["champion_stats"]["critical_strike_chance"] == pytest.approx(100.0, abs=1e-9)
         assert "num_crits" not in row
         assert "crit_damage_per_hit" not in row
         assert row["damage_per_hit"] == pytest.approx(170.0, abs=1e-9)
         assert autos["num_crits"] == autos["count"]
         assert autos["num_non_crits"] == 0
-        assert autos["crit_damage_per_hit"] == pytest.approx(
-            full["champion_stats"]["attack_damage"] * 2.3, abs=1e-9
-        )
+        assert autos["crit_damage_per_hit"] == pytest.approx(full["champion_stats"]["attack_damage"] * 2.3, abs=1e-9)
 
     def test_api_harrier_row_crit_fields_are_null(self):
         # The public calculate boundary is deterministic: the on-hit row has
@@ -610,9 +540,7 @@ class TestMarkedTargetOnHitAndCrit:
         assert row["num_crits"] is None
         assert row["num_non_crits"] is None
         assert row["crit_damage_per_hit"] is None
-        assert autos["damage_per_hit"] == pytest.approx(
-            data["champion_stats"]["attack_damage"] * 2.3, abs=0.06
-        )
+        assert autos["damage_per_hit"] == pytest.approx(data["champion_stats"]["attack_damage"] * 2.3, abs=0.06)
 
     def test_harrier_damage_type_physical_everywhere(self):
         _, abilities = _parse()
@@ -629,9 +557,7 @@ class TestMarkedTargetOnHitAndCrit:
 
 class TestTargetAndStructureBoundaries:
     def test_monster_line_verbatim(self):
-        assert _p_effects()[2]["description"] == (
-            "Harrier deals 75 bonus physical damage against monsters."
-        )
+        assert _p_effects()[2]["description"] == ("Harrier deals 75 bonus physical damage against monsters.")
         assert _p_effects()[2]["leveling"] == []
 
     def test_monster_75_not_priced_today(self):
@@ -641,22 +567,16 @@ class TestTargetAndStructureBoundaries:
         assert abilities["passive"]["on_hit"]["damage_per_hit"] != pytest.approx(75.0)
         assert "75" not in json.dumps(abilities["passive"])
         full = run_fight(get_champion("Quinn"), 18, [], _params())
-        assert full["breakdown"]["on_hit_ability_passive"]["damage_per_hit"] == (
-            pytest.approx(120.0, abs=1e-9)
-        )
+        assert full["breakdown"]["on_hit_ability_passive"]["damage_per_hit"] == (pytest.approx(120.0, abs=1e-9))
 
         # The completion's receipt must cite the monster row verbatim so
         # the 75 cannot silently decay into the champion-target price.
         meta = get_champion_options_meta("Quinn")
-        assert any(
-            "75 bonus physical damage against monsters" in text
-            for text in meta["assumptions"]
-        )
+        assert any("75 bonus physical damage against monsters" in text for text in meta["assumptions"])
 
     def test_behind_enemy_lines_line_verbatim(self):
         assert _p_effects()[3]["description"] == (
-            "While Behind Enemy Lines is active, Harrier is disabled and "
-            "all Harrier marks are removed."
+            "While Behind Enemy Lines is active, Harrier is disabled and " "all Harrier marks are removed."
         )
         assert _p_effects()[3]["leveling"] == []
 
@@ -665,37 +585,25 @@ class TestTargetAndStructureBoundaries:
         # the P on-hit is NOT disabled by an R-active state (no R-state
         # concept in the module).  The R row and the P row coexist.
         _, abilities = _parse()
-        assert abilities["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(
-            160.0, abs=1e-9
-        )
+        assert abilities["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(160.0, abs=1e-9)
         assert abilities["R"]["total_raw"] > 0.0
 
         meta = get_champion_options_meta("Quinn")
-        assert any(
-            "Behind Enemy Lines" in text and ("disabled" in text or "gate" in text)
-            for text in meta["assumptions"]
-        )
+        assert any("Behind Enemy Lines" in text and ("disabled" in text or "gate" in text) for text in meta["assumptions"])
 
     def test_marking_rules_pinned(self):
         # effects[0] + notes: 4 s reveal mark from Q primary target /
         # Vault / Skystrike, Valor's periodic marking, the 1 s mark
         # cooldown, priority, parry, and minion-visibility rules.
         effects = _p_effects()
-        assert (
-            "mark enemies hit with Harrier for 4 seconds" in effects[0]["description"]
-        )
+        assert "mark enemies hit with Harrier for 4 seconds" in effects[0]["description"]
         assert "Valor will periodically mark" in effects[0]["description"]
         notes = _p_notes()
-        assert (
-            "Harrier goes on a 1-second cooldown if it's not already on cooldown"
-            in notes
-        )
+        assert "Harrier goes on a 1-second cooldown if it's not already on cooldown" in notes
         assert "Last unit hit" in notes
         assert "Lowest-health enemy champion" in notes
         assert "Harrier is consumed even if it is parried" in notes
-        assert (
-            "Harrier will not mark enemy  minions while Quinn is not  visible" in notes
-        )
+        assert "Harrier will not mark enemy  minions while Quinn is not  visible" in notes
 
     def test_mark_duration_not_priced_as_cooldown(self):
         # The 4 s mark duration lives only in the atom (S1); the fight
@@ -709,10 +617,7 @@ class TestTargetAndStructureBoundaries:
         # BonusMonsterDmg 75.0) is a named boundary: not priced (no
         # monster-target kind), never silently leaked.
         meta = get_champion_options_meta("Quinn")
-        assert any(
-            "75 bonus physical damage against monsters" in text
-            for text in meta["assumptions"]
-        )
+        assert any("75 bonus physical damage against monsters" in text for text in meta["assumptions"])
         full = run_fight(get_champion("Quinn"), 18, [], _params(deterministic=True))
         row = full["breakdown"]["on_hit_ability_passive"]
         assert row["damage_per_hit"] == pytest.approx(120.0 + 0.4 * 0.0)
@@ -722,10 +627,7 @@ class TestTargetAndStructureBoundaries:
         # marks (cached effects[3]) — a named boundary: the on-hit stays
         # unconditional in the model.
         meta = get_champion_options_meta("Quinn")
-        assert any(
-            "Behind Enemy Lines" in text and "disables" in text
-            for text in meta["assumptions"]
-        )
+        assert any("Behind Enemy Lines" in text and "disables" in text for text in meta["assumptions"])
 
 
 # ---------------------------------------------------------------------------
@@ -738,10 +640,7 @@ class TestMalformedDeclarations:
         # The half-parsed crit unit can never price damage: the resolver
         # returns 0.0 for the gimmick string (and the cache values are
         # already zero), so no future reader can silently price 7/2.56.
-        assert (
-            resolve_scaling("7 : 2.56 (based on critical strike chance)", 40.0, {}, {})
-            == 0.0
-        )
+        assert resolve_scaling("7 : 2.56 (based on critical strike chance)", 40.0, {}, {}) == 0.0
 
     def test_extract_cooldown_returns_zero_for_the_degraded_row(self):
         # The generic cooldown extractor reads the zeroed values: any
@@ -769,10 +668,7 @@ class TestMalformedDeclarations:
         # term is either certified or explicitly out of scope — never a
         # silent zero.
         meta = get_champion_options_meta("Quinn")
-        assert any(
-            "critical strike chance" in text and "2.56" in text
-            for text in meta["assumptions"]
-        )
+        assert any("critical strike chance" in text and "2.56" in text for text in meta["assumptions"])
 
 
 # ---------------------------------------------------------------------------
@@ -812,31 +708,19 @@ class TestScoreReceiptParity:
         full = run_fight(champion, 18, [], _params())
         score = run_fight(champion, 18, [], _params(), score_only=True)
         assert full["total_damage"] == pytest.approx(score["total_damage"])
-        assert (
-            full["breakdown"]["on_hit_ability_passive"]
-            == score["breakdown"]["on_hit_ability_passive"]
-        )
+        assert full["breakdown"]["on_hit_ability_passive"] == score["breakdown"]["on_hit_ability_passive"]
         assert full["breakdown"]["auto_attacks"] == score["breakdown"]["auto_attacks"]
-        full_casts = [
-            (c["time"], c["slot"], c["ordinal"]) for c in full["cast_timeline"]
-        ]
-        score_casts = [
-            (c["time"], c["slot"], c["ordinal"]) for c in score["cast_timeline"]
-        ]
+        full_casts = [(c["time"], c["slot"], c["ordinal"]) for c in full["cast_timeline"]]
+        score_casts = [(c["time"], c["slot"], c["ordinal"]) for c in score["cast_timeline"]]
         assert full_casts == score_casts
-        assert score["breakdown"]["on_hit_ability_passive"]["damage_per_hit"] == (
-            pytest.approx(120.0, abs=1e-9)
-        )
+        assert score["breakdown"]["on_hit_ability_passive"]["damage_per_hit"] == (pytest.approx(120.0, abs=1e-9))
 
     def test_score_only_harrier_row_keeps_damage_events(self):
         champion = get_champion("Quinn")
         score = run_fight(champion, 18, [], _params(), score_only=True)
         row = score["breakdown"]["on_hit_ability_passive"]
         assert row["count"] == len(row["damage_events"])
-        assert all(
-            event["damage"] == pytest.approx(120.0, abs=1e-9)
-            for event in row["damage_events"]
-        )
+        assert all(event["damage"] == pytest.approx(120.0, abs=1e-9) for event in row["damage_events"])
         assert row["event_phase"] == "auto"
 
 
@@ -858,9 +742,7 @@ class TestRegressionSurface:
         row = data["breakdown"]["on_hit_ability_passive"]
         assert row["name"] == "Harrier (on-hit)"
         assert row["damage_per_hit"] == pytest.approx(120.0 + 0.4 * b_ad, abs=0.06)
-        assert row["total_damage"] == pytest.approx(
-            row["damage_per_hit"] * row["count"], abs=0.6
-        )
+        assert row["total_damage"] == pytest.approx(row["damage_per_hit"] * row["count"], abs=0.6)
         _, abilities = _parse()
         assert abilities["passive"]["on_hit"]["damage_type"] == "physical"
 

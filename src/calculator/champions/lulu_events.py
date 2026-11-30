@@ -1,5 +1,3 @@
-"""Source-valued Lulu support windows for explicit recipient casts."""
-
 from collections.abc import Iterable, Mapping
 from typing import Any
 
@@ -16,7 +14,6 @@ def derive_lulu_support_events(
     *,
     ability_ranks: Mapping[str, int] | None = None,
 ) -> list[dict[str, Any]]:
-    """Price W's friendly branch and R at their accepted cast timestamps."""
     if champion_data["name"] != "Lulu":
         return []
     rows = []
@@ -24,11 +21,7 @@ def derive_lulu_support_events(
         slot = str(cast["slot"])
         if slot not in {"W", "R"}:
             continue
-        rank = (
-            ability_ranks[slot]
-            if ability_ranks is not None and slot in ability_ranks
-            else get_ability_rank(slot, level, "Lulu")
-        )
+        rank = ability_ranks[slot] if ability_ranks is not None and slot in ability_ranks else get_ability_rank(slot, level, "Lulu")
         if rank <= 0:
             continue
         ability = champion_data["abilities"][slot][0]
@@ -43,17 +36,12 @@ def derive_lulu_support_events(
         }
         if slot == "W":
             spell = spell_object("Lulu", "LuluW")
-            movement = (
-                data_value(spell, "BaseMS")
-                + calculation_coefficient(spell, "TotalMS") * stats["ability_power"]
-            ) * 100.0
+            movement = (data_value(spell, "BaseMS") + calculation_coefficient(spell, "TotalMS") * stats["ability_power"]) * 100.0
             row.update(
                 kind="stat_buff",
                 amount=0.0,
                 duration=extract_value(ability, "Effect Duration", rank),
-                bonus_attack_speed_percent=extract_value(
-                    ability, "Bonus Attack Speed", rank
-                ),
+                bonus_attack_speed_percent=extract_value(ability, "Bonus Attack Speed", rank),
                 bonus_move_speed_percent=movement,
             )
         else:

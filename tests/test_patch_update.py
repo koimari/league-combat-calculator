@@ -40,18 +40,8 @@ from typing import Any
 import pytest
 
 from scripts import patch_mechanics, patch_regression, patch_update
-from scripts.patch_mechanics import (
-    drop_noise,
-    is_numeric_diff,
-    leaf_diffs,
-    name_delta,
-)
-from scripts.patch_update import (
-    ECONOMICS_TABLES,
-    ally_effect_lines,
-    economics_lines,
-    item_source_lines,
-)
+from scripts.patch_mechanics import drop_noise, is_numeric_diff, leaf_diffs, name_delta
+from scripts.patch_update import ECONOMICS_TABLES, ally_effect_lines, economics_lines, item_source_lines
 from src.calculator import item_effects
 from src.calculator.champions import registered_champion_names
 from src.calculator.data_fetcher import fetch_item_data
@@ -62,9 +52,7 @@ from src.calculator.data_fetcher import fetch_item_data
 # machine without jq the rest of the fetch surface cannot be exercised at
 # all, so it skips rather than reporting the missing tool as a defect.  CI
 # installs jq, where these run.
-requires_jq = pytest.mark.skipif(
-    shutil.which("jq") is None, reason="jq is not installed on this machine"
-)
+requires_jq = pytest.mark.skipif(shutil.which("jq") is None, reason="jq is not installed on this machine")
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -85,13 +73,7 @@ _WATCHED_REAL_PATHS = (
 
 
 def _git_status_porcelain() -> frozenset[str]:
-    result = subprocess.run(
-        ["git", "status", "--porcelain"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = subprocess.run(["git", "status", "--porcelain"], cwd=ROOT, capture_output=True, text=True, check=True)
     return frozenset(line for line in result.stdout.splitlines() if line.strip())
 
 
@@ -170,11 +152,7 @@ def _write_champions(tmp_path: Path, names=("Fixture", "Other"), *, roster=False
     leave it off.
     """
     path = tmp_path / "champions.json"
-    rows = (
-        _roster_rows(names)
-        if roster
-        else {name.lower(): {"name": name, "abilities": {}} for name in names}
-    )
+    rows = _roster_rows(names) if roster else {name.lower(): {"name": name, "abilities": {}} for name in names}
     path.write_text(json.dumps(rows), encoding="utf-8")
     return path
 
@@ -208,16 +186,7 @@ def _write_champions_with_q_ability(tmp_path: Path, names=("Fixture",)) -> Path:
     payload = _roster_rows(())
     payload.update(
         {
-            name.lower(): {
-                "name": name,
-                "abilities": {
-                    "P": [],
-                    "Q": [{"name": "Test Q", "effects": []}],
-                    "W": [],
-                    "E": [],
-                    "R": [],
-                },
-            }
+            name.lower(): {"name": name, "abilities": {"P": [], "Q": [{"name": "Test Q", "effects": []}], "W": [], "E": [], "R": []}}
             for name in names
         }
     )
@@ -229,15 +198,9 @@ def _write_wiki_db(tmp_path: Path, receipts=None, name="wiki.sqlite3") -> Path:
     db = tmp_path / name
     conn = sqlite3.connect(db)
     conn.execute("DROP TABLE IF EXISTS pages")
-    conn.execute(
-        "CREATE TABLE pages ("
-        "title TEXT, revision_id INTEGER, revision_timestamp TEXT, namespace INTEGER)"
-    )
+    conn.execute("CREATE TABLE pages (" "title TEXT, revision_id INTEGER, revision_timestamp TEXT, namespace INTEGER)")
     for title, revision in (receipts or {}).items():
-        conn.execute(
-            "INSERT INTO pages VALUES (?, ?, '2026-01-01T00:00:00Z', 0)",
-            (title, revision),
-        )
+        conn.execute("INSERT INTO pages VALUES (?, ?, '2026-01-01T00:00:00Z', 0)", (title, revision))
     conn.commit()
     conn.close()
     return db
@@ -254,9 +217,7 @@ def _fake_game_file_downloader(_patch, target_dir, names):
     target_dir = Path(target_dir)
     (target_dir / "characters").mkdir(parents=True, exist_ok=True)
     for name in names:
-        (target_dir / "characters" / f"{name.lower()}.bin.json").write_text(
-            json.dumps({"name": name}), encoding="utf-8"
-        )
+        (target_dir / "characters" / f"{name.lower()}.bin.json").write_text(json.dumps({"name": name}), encoding="utf-8")
     (target_dir / "items.bin.json").write_text(json.dumps({"items": []}))
     return target_dir
 
@@ -271,9 +232,7 @@ def _scratch_git_repo(tmp_path: Path) -> Path:
     characters = repo / "data" / "bin" / "characters"
     characters.mkdir(parents=True)
     subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
-    subprocess.run(
-        ["git", "config", "user.email", "tests@example.test"], cwd=repo, check=True
-    )
+    subprocess.run(["git", "config", "user.email", "tests@example.test"], cwd=repo, check=True)
     subprocess.run(["git", "config", "user.name", "tests"], cwd=repo, check=True)
     for name in ("gnar", "gnarbig"):
         (characters / f"{name}.bin.json").write_text('{"v": 1}', encoding="utf-8")
@@ -309,27 +268,14 @@ class TestImportHygiene:
         mutations = [
             line.strip()
             for line in source.splitlines()
-            if any(
-                token in line
-                for token in (
-                    "sys.path.insert",
-                    "sys.path.append",
-                    "sys.path.extend",
-                    "sys.path =",
-                    "sys.path +=",
-                )
-            )
+            if any(token in line for token in ("sys.path.insert", "sys.path.append", "sys.path.extend", "sys.path =", "sys.path +="))
         ]
         assert mutations == ["sys.path.insert(0, str(REPO_ROOT))"]
 
     def test_siblings_are_imported_only_as_scripts_dot_x(self):
         """One import spelling: no bare `import <sibling>` / `from <sibling> import`."""
         source = (ROOT / "scripts" / "patch_update.py").read_text(encoding="utf-8")
-        siblings = {
-            path.stem
-            for path in (ROOT / "scripts").glob("*.py")
-            if path.stem not in ("__init__", "patch_update")
-        }
+        siblings = {path.stem for path in (ROOT / "scripts").glob("*.py") if path.stem not in ("__init__", "patch_update")}
         offenders = [
             line.strip()
             for line in source.splitlines()
@@ -338,9 +284,7 @@ class TestImportHygiene:
         ]
         assert offenders == []
 
-    def test_scripts_dir_on_sys_path_cannot_create_a_second_sibling_identity(
-        self, monkeypatch
-    ):
+    def test_scripts_dir_on_sys_path_cannot_create_a_second_sibling_identity(self, monkeypatch):
         """The exact full-suite hazard, reproduced then asserted away.
 
         Several test modules prepend <repo>/scripts to sys.path, which makes a
@@ -356,10 +300,7 @@ class TestImportHygiene:
             reloaded = importlib.reload(patch_update)
             assert reloaded.patch_regression is patch_regression
             assert reloaded.build_profiles.__module__ == "scripts.build_bis_profiles"
-            assert (
-                reloaded.build_reviewed_packets.__module__
-                == "scripts.build_reviewed_modules"
-            )
+            assert reloaded.build_reviewed_packets.__module__ == "scripts.build_reviewed_modules"
             assert reloaded.leaf_diffs.__module__ == "scripts.patch_mechanics"
             assert reloaded.source_receipt.__module__ == "scripts.source_receipt"
         finally:
@@ -367,32 +308,15 @@ class TestImportHygiene:
                 sys.modules.pop("patch_regression", None)
 
     @pytest.mark.parametrize(
-        "invocation",
-        [["scripts/patch_update.py"], ["-m", "scripts.patch_update"]],
-        ids=("script-path", "module-form"),
+        "invocation", [["scripts/patch_update.py"], ["-m", "scripts.patch_update"]], ids=("script-path", "module-form")
     )
     def test_every_subcommand_parses_from_either_invocation(self, invocation):
         """The documented script form and the module form both reach the CLI."""
-        for command in (
-            "",
-            "run",
-            "audit",
-            "detail",
-            "detect",
-            "fetch",
-            "bis",
-            "packets",
-        ):
+        for command in ("", "run", "audit", "detail", "detect", "fetch", "bis", "packets"):
             argv = [sys.executable, *invocation]
             if command:
                 argv.append(command)
-            result = subprocess.run(
-                [*argv, "--help"],
-                cwd=ROOT,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
+            result = subprocess.run([*argv, "--help"], cwd=ROOT, capture_output=True, text=True, check=False)
             assert result.returncode == 0, f"{command or '<root>'}: {result.stderr}"
 
 
@@ -445,10 +369,7 @@ class TestFetchCdragonLivePatch:
 
 class TestResolveLivePatch:
     def test_prefers_cdtb_when_available(self):
-        patch, source = patch_update.resolve_live_patch(
-            cdtb_resolver=lambda *_a, **_k: "16.16",
-            cdragon_fetch=_never_called,
-        )
+        patch, source = patch_update.resolve_live_patch(cdtb_resolver=lambda *_a, **_k: "16.16", cdragon_fetch=_never_called)
         assert (patch, source) == ("16.16", "cdtb")
 
     def test_falls_back_to_cdragon_when_cdtb_missing(self):
@@ -458,16 +379,12 @@ class TestResolveLivePatch:
         def fetch():
             return json.dumps({"version": "16.16.999+x"}).encode()
 
-        patch, source = patch_update.resolve_live_patch(
-            cdtb_resolver=boom, cdragon_fetch=fetch
-        )
+        patch, source = patch_update.resolve_live_patch(cdtb_resolver=boom, cdragon_fetch=fetch)
         assert (patch, source) == ("16.16", "communitydragon_content_metadata")
 
     def test_default_resolver_is_the_scripts_package_one(self):
         """The live default must be the single ``scripts.`` identity."""
-        assert patch_update.patch_regression.resolve_patch is (
-            patch_regression.resolve_patch
-        )
+        assert patch_update.patch_regression.resolve_patch is (patch_regression.resolve_patch)
 
 
 class TestReadCachedPatch:
@@ -511,9 +428,7 @@ class TestRunDetect:
     def test_current_returns_exit_0(self, tmp_path):
         staleness = _write_staleness(tmp_path, "16.15")
         report, code = patch_update.run_detect(
-            staleness_path=staleness,
-            cdtb_resolver=lambda *_a, **_k: "16.15",
-            cdragon_fetch=_never_called,
+            staleness_path=staleness, cdtb_resolver=lambda *_a, **_k: "16.15", cdragon_fetch=_never_called
         )
         assert code == 0
         assert report["status"] == "current"
@@ -521,9 +436,7 @@ class TestRunDetect:
     def test_new_patch_returns_exit_1(self, tmp_path):
         staleness = _write_staleness(tmp_path, "16.15")
         report, code = patch_update.run_detect(
-            staleness_path=staleness,
-            cdtb_resolver=lambda *_a, **_k: "16.16",
-            cdragon_fetch=_never_called,
+            staleness_path=staleness, cdtb_resolver=lambda *_a, **_k: "16.16", cdragon_fetch=_never_called
         )
         assert code == 1
         assert report["status"] == "new_patch_available"
@@ -532,11 +445,7 @@ class TestRunDetect:
         """detect is read-only: it must not write anything under tmp_path."""
         staleness = _write_staleness(tmp_path, "16.15")
         before = sorted(p.name for p in tmp_path.iterdir())
-        patch_update.run_detect(
-            staleness_path=staleness,
-            cdtb_resolver=lambda *_a, **_k: "16.16",
-            cdragon_fetch=_never_called,
-        )
+        patch_update.run_detect(staleness_path=staleness, cdtb_resolver=lambda *_a, **_k: "16.16", cdragon_fetch=_never_called)
         after = sorted(p.name for p in tmp_path.iterdir())
         assert before == after
 
@@ -548,17 +457,13 @@ class TestRunDetect:
             raise _HTTPErrorFactory.make(code=500, reason="Internal Server Error")
 
         staleness = _write_staleness(tmp_path, "16.15")
-        report, code = patch_update.run_detect(
-            staleness_path=staleness, cdtb_resolver=boom, cdragon_fetch=fetch_boom
-        )
+        report, code = patch_update.run_detect(staleness_path=staleness, cdtb_resolver=boom, cdragon_fetch=fetch_boom)
         assert code == 2
         assert report["status"] == "error"
 
     def test_missing_staleness_file_is_infra_failure(self, tmp_path):
         report, code = patch_update.run_detect(
-            staleness_path=tmp_path / "absent.json",
-            cdtb_resolver=lambda *_a, **_k: "16.16",
-            cdragon_fetch=_never_called,
+            staleness_path=tmp_path / "absent.json", cdtb_resolver=lambda *_a, **_k: "16.16", cdragon_fetch=_never_called
         )
         assert code == 2
         assert report["status"] == "error"
@@ -592,11 +497,7 @@ class TestJqValidate:
 @requires_jq
 class TestRefreshAuthorityFiles:
     def test_fetches_all_three_files_and_reports_sha256(self, tmp_path):
-        payloads = {
-            "gnar": b'{"gnar": 1}',
-            "gnarbig": b'{"gnarbig": 1}',
-            "renata": b'{"renata": 1}',
-        }
+        payloads = {"gnar": b'{"gnar": 1}', "gnarbig": b'{"gnarbig": 1}', "renata": b'{"renata": 1}'}
 
         def downloader(url):
             # Longest name first: "gnar" is a substring of "gnarbig"'s URL.
@@ -605,9 +506,7 @@ class TestRefreshAuthorityFiles:
                     return payloads[name]
             raise AssertionError(f"unexpected url: {url}")
 
-        report = patch_mechanics.refresh_authority_files(
-            "16.16", dest_dir=tmp_path, downloader=downloader
-        )
+        report = patch_mechanics.refresh_authority_files("16.16", dest_dir=tmp_path, downloader=downloader)
         assert report["ok"] is True
         assert set(report["files"]) == {"gnar", "gnarbig", "renata"}
         for name, payload in payloads.items():
@@ -622,12 +521,8 @@ class TestRefreshAuthorityFiles:
         def downloader(_url):
             return b'{"stable": 1}'
 
-        patch_mechanics.refresh_authority_files(
-            "16.16", dest_dir=tmp_path, downloader=downloader
-        )
-        second = patch_mechanics.refresh_authority_files(
-            "16.16", dest_dir=tmp_path, downloader=downloader
-        )
+        patch_mechanics.refresh_authority_files("16.16", dest_dir=tmp_path, downloader=downloader)
+        second = patch_mechanics.refresh_authority_files("16.16", dest_dir=tmp_path, downloader=downloader)
         for entry in second["files"].values():
             assert entry["changed_locally"] is False
 
@@ -637,9 +532,7 @@ class TestRefreshAuthorityFiles:
                 raise _HTTPErrorFactory.make(code=404, reason="Not Found", url=url)
             return b'{"ok": 1}'
 
-        report = patch_mechanics.refresh_authority_files(
-            "16.16", dest_dir=tmp_path, downloader=downloader
-        )
+        report = patch_mechanics.refresh_authority_files("16.16", dest_dir=tmp_path, downloader=downloader)
         assert report["ok"] is False
         assert len(report["failures"]) == 1
         assert report["failures"][0]["file"] == "gnarbig"
@@ -651,17 +544,13 @@ class TestRefreshAuthorityFiles:
         def downloader(_url):
             return b"{not json"
 
-        report = patch_mechanics.refresh_authority_files(
-            "16.16", dest_dir=tmp_path, downloader=downloader
-        )
+        report = patch_mechanics.refresh_authority_files("16.16", dest_dir=tmp_path, downloader=downloader)
         assert report["ok"] is False
         assert not (tmp_path / "gnar.bin.json").exists()
 
     def test_tracked_file_diffs_against_git_head(self, tmp_path):
         """gnar.bin.json is git-tracked; a fetch matching HEAD reports no drift."""
-        head_bytes = (
-            ROOT / "data" / "bin" / "characters" / "gnar.bin.json"
-        ).read_bytes()
+        head_bytes = (ROOT / "data" / "bin" / "characters" / "gnar.bin.json").read_bytes()
 
         def downloader(url):
             if "gnarbig" in url:
@@ -670,9 +559,7 @@ class TestRefreshAuthorityFiles:
                 return b'{"renata": 1}'
             return head_bytes
 
-        report = patch_mechanics.refresh_authority_files(
-            "16.16", dest_dir=tmp_path, downloader=downloader
-        )
+        report = patch_mechanics.refresh_authority_files("16.16", dest_dir=tmp_path, downloader=downloader)
         assert report["files"]["gnar"]["changed_vs_git_head"] is False
         # renata is not git-tracked -- there is no HEAD copy to diff against
         assert report["files"]["renata"]["changed_vs_git_head"] is None
@@ -691,48 +578,31 @@ class TestAuthorityDirtyGuard:
     def test_clean_tracked_pair_reports_no_conflict(self, tmp_path):
         repo = _scratch_git_repo(tmp_path)
         characters = repo / "data" / "bin" / "characters"
-        assert (
-            patch_mechanics.authority_dirty_conflicts(
-                characters, repo_root=repo, tracked_dir=characters
-            )
-            == []
-        )
+        assert patch_mechanics.authority_dirty_conflicts(characters, repo_root=repo, tracked_dir=characters) == []
 
     def test_dirty_tracked_file_is_reported(self, tmp_path):
         repo = _scratch_git_repo(tmp_path)
         characters = repo / "data" / "bin" / "characters"
         (characters / "gnarbig.bin.json").write_text('{"v": 2}', encoding="utf-8")
-        assert patch_mechanics.authority_dirty_conflicts(
-            characters, repo_root=repo, tracked_dir=characters
-        ) == ["data/bin/characters/gnarbig.bin.json"]
+        assert patch_mechanics.authority_dirty_conflicts(characters, repo_root=repo, tracked_dir=characters) == [
+            "data/bin/characters/gnarbig.bin.json"
+        ]
 
     def test_scratch_destination_is_never_a_conflict(self, tmp_path):
         """A fetch into a scratch dir cannot destroy committed evidence."""
         repo = _scratch_git_repo(tmp_path)
         characters = repo / "data" / "bin" / "characters"
         (characters / "gnarbig.bin.json").write_text('{"v": 2}', encoding="utf-8")
-        assert (
-            patch_mechanics.authority_dirty_conflicts(
-                tmp_path / "elsewhere", repo_root=repo, tracked_dir=characters
-            )
-            == []
-        )
+        assert patch_mechanics.authority_dirty_conflicts(tmp_path / "elsewhere", repo_root=repo, tracked_dir=characters) == []
 
     def test_unanswerable_git_query_fails_closed(self, tmp_path):
         outside = tmp_path / "not-a-repo"
         outside.mkdir()
-        probe = subprocess.run(
-            ["git", "rev-parse", "--git-dir"],
-            cwd=outside,
-            capture_output=True,
-            check=False,
-        )
+        probe = subprocess.run(["git", "rev-parse", "--git-dir"], cwd=outside, capture_output=True, check=False)
         if probe.returncode == 0:
             pytest.skip("tmp_path lives inside a git repository on this machine")
         with pytest.raises(RuntimeError, match="cannot determine whether"):
-            patch_mechanics._git_dirty_paths(
-                ["data/bin/characters/gnar.bin.json"], repo_root=outside
-            )
+            patch_mechanics._git_dirty_paths(["data/bin/characters/gnar.bin.json"], repo_root=outside)
 
     def test_run_fetch_refuses_before_touching_anything(self, tmp_path):
         report, code = patch_mechanics.run_fetch(
@@ -798,10 +668,7 @@ class TestRefreshGamefiles:
     def test_delegates_to_the_injected_downloader_and_reports_changes(self, tmp_path):
         champions = _write_champions(tmp_path, ("Ahri", "Zed"))
         report = patch_mechanics.refresh_gamefiles(
-            "16.16",
-            game_dir=tmp_path / "gamefiles",
-            champions_path=champions,
-            game_file_downloader=_fake_game_file_downloader,
+            "16.16", game_dir=tmp_path / "gamefiles", champions_path=champions, game_file_downloader=_fake_game_file_downloader
         )
         assert report["champion_count"] == 2
         assert set(report["changed_champions"]) == {"ahri", "zed"}
@@ -818,23 +685,14 @@ class TestRefreshGamefiles:
 
         def recording_download(_patch, target_dir, names):
             target_dir = Path(target_dir)
-            seen_existing["ahri_existed"] = (
-                target_dir / "characters" / "ahri.bin.json"
-            ).exists()
+            seen_existing["ahri_existed"] = (target_dir / "characters" / "ahri.bin.json").exists()
             (target_dir / "characters").mkdir(parents=True, exist_ok=True)
             for name in names:
-                (target_dir / "characters" / f"{name.lower()}.bin.json").write_text(
-                    json.dumps({"fresh": True})
-                )
+                (target_dir / "characters" / f"{name.lower()}.bin.json").write_text(json.dumps({"fresh": True}))
             (target_dir / "items.bin.json").write_text(json.dumps({}))
             return target_dir
 
-        patch_mechanics.refresh_gamefiles(
-            "16.16",
-            game_dir=game_dir,
-            champions_path=champions,
-            game_file_downloader=recording_download,
-        )
+        patch_mechanics.refresh_gamefiles("16.16", game_dir=game_dir, champions_path=champions, game_file_downloader=recording_download)
         assert seen_existing["ahri_existed"] is False
         assert json.loads(stale_path.read_text())["fresh"] is True
 
@@ -842,10 +700,7 @@ class TestRefreshGamefiles:
         champions = _write_champions(tmp_path, ())
         with pytest.raises(RuntimeError, match="no champions to fetch"):
             patch_mechanics.refresh_gamefiles(
-                "16.16",
-                game_dir=tmp_path / "gamefiles",
-                champions_path=champions,
-                game_file_downloader=_never_called,
+                "16.16", game_dir=tmp_path / "gamefiles", champions_path=champions, game_file_downloader=_never_called
             )
 
     def test_http_error_fails_closed(self, tmp_path):
@@ -856,17 +711,12 @@ class TestRefreshGamefiles:
 
         with pytest.raises(RuntimeError, match="game-file fetch failed"):
             patch_mechanics.refresh_gamefiles(
-                "16.16",
-                game_dir=tmp_path / "gamefiles",
-                champions_path=champions,
-                game_file_downloader=failing_download,
+                "16.16", game_dir=tmp_path / "gamefiles", champions_path=champions, game_file_downloader=failing_download
             )
 
     def test_default_downloader_is_the_scripts_package_one(self):
         """The live default must be the single ``scripts.`` identity."""
-        assert patch_update.patch_regression.download_game_files is (
-            patch_regression.download_game_files
-        )
+        assert patch_update.patch_regression.download_game_files is (patch_regression.download_game_files)
 
 
 class TestRunGamefileRefresh:
@@ -880,9 +730,7 @@ class TestRunGamefileRefresh:
         def _never_fetch(**kwargs):
             raise AssertionError("run_fetch must not be called")
 
-        rc = patch_update.run_gamefile_refresh(
-            None, resolver=_no_resolver, fetch=_never_fetch
-        )
+        rc = patch_update.run_gamefile_refresh(None, resolver=_no_resolver, fetch=_never_fetch)
         assert rc == 2
         assert "cannot resolve the live patch" in capsys.readouterr().out
 
@@ -952,11 +800,7 @@ class TestRunBis:
         axword = _write_axword(tmp_path)
         with pytest.raises(RuntimeError, match="champion cache not found"):
             patch_update.run_bis(
-                patch="26.16",
-                source=tmp_path / "absent.json",
-                axword_source=axword,
-                output=tmp_path / "out.json",
-                baseline=None,
+                patch="26.16", source=tmp_path / "absent.json", axword_source=axword, output=tmp_path / "out.json", baseline=None
             )
 
     def test_zero_merged_packets_fails_closed(self, tmp_path):
@@ -964,43 +808,22 @@ class TestRunBis:
         champions = _write_champions(tmp_path, ("Unrelated",), roster=True)
         axword = _write_axword(tmp_path)  # only knows "Fixture"
         with pytest.raises(RuntimeError, match="zero Meraki damage packets"):
-            patch_update.run_bis(
-                patch="26.16",
-                source=champions,
-                axword_source=axword,
-                output=tmp_path / "out.json",
-                baseline=None,
-            )
+            patch_update.run_bis(patch="26.16", source=champions, axword_source=axword, output=tmp_path / "out.json", baseline=None)
         assert not (tmp_path / "out.json").exists()
 
     def test_regression_against_baseline_fails_closed(self, tmp_path):
         champions = _write_champions_with_q_ability(tmp_path)
         axword = _write_axword(tmp_path)
         baseline = tmp_path / "baseline.json"
-        baseline.write_text(
-            json.dumps({"auxiliary_source": {"merged_damage_packets": 999}}),
-            encoding="utf-8",
-        )
+        baseline.write_text(json.dumps({"auxiliary_source": {"merged_damage_packets": 999}}), encoding="utf-8")
         with pytest.raises(RuntimeError, match="invariant regressed"):
-            patch_update.run_bis(
-                patch="26.16",
-                source=champions,
-                axword_source=axword,
-                output=tmp_path / "out.json",
-                baseline=baseline,
-            )
+            patch_update.run_bis(patch="26.16", source=champions, axword_source=axword, output=tmp_path / "out.json", baseline=baseline)
 
     def test_successful_rebuild_writes_output(self, tmp_path):
         champions = _write_champions_with_q_ability(tmp_path)
         axword = _write_axword(tmp_path)
         output = tmp_path / "bis-profiles.json"
-        result = patch_update.run_bis(
-            patch="26.16",
-            source=champions,
-            axword_source=axword,
-            output=output,
-            baseline=None,
-        )
+        result = patch_update.run_bis(patch="26.16", source=champions, axword_source=axword, output=output, baseline=None)
         assert output.is_file()
         assert result["merged_damage_packets"] > 0
         written = json.loads(output.read_text(encoding="utf-8"))
@@ -1014,41 +837,19 @@ class TestRunBis:
 
 class TestDiffReviewedPackets:
     def test_identical_slots_are_clean(self):
-        checked_in = {
-            "champions": {
-                "Ahri": {
-                    "review_status": "reviewed_packet",
-                    "slots": {"Q": {"base": [1]}},
-                }
-            }
-        }
-        fresh = {
-            "champions": {
-                "Ahri": {
-                    "review_status": "reviewed_packet",
-                    "slots": {"Q": {"base": [1]}},
-                }
-            }
-        }
+        checked_in = {"champions": {"Ahri": {"review_status": "reviewed_packet", "slots": {"Q": {"base": [1]}}}}}
+        fresh = {"champions": {"Ahri": {"review_status": "reviewed_packet", "slots": {"Q": {"base": [1]}}}}}
         report = patch_update.diff_reviewed_packets(fresh, checked_in)
         assert report["clean"] is True
         assert report["drifted"] == []
 
     def test_numeric_slot_change_is_reported(self):
         checked_in = {
-            "champions": {
-                "Poppy": {
-                    "review_status": "reviewed_packet",
-                    "slots": {"Q": {"ratios": [{"stat": "bonusAd", "values": [1.0]}]}},
-                }
-            }
+            "champions": {"Poppy": {"review_status": "reviewed_packet", "slots": {"Q": {"ratios": [{"stat": "bonusAd", "values": [1.0]}]}}}}
         }
         fresh = {
             "champions": {
-                "Poppy": {
-                    "review_status": "reviewed_packet",
-                    "slots": {"Q": {"ratios": [{"stat": "bonusAd", "values": [0.75]}]}},
-                }
+                "Poppy": {"review_status": "reviewed_packet", "slots": {"Q": {"ratios": [{"stat": "bonusAd", "values": [0.75]}]}}}
             }
         }
         report = patch_update.diff_reviewed_packets(fresh, checked_in)
@@ -1057,37 +858,15 @@ class TestDiffReviewedPackets:
         assert report["drifted"][0]["champion"] == "Poppy"
 
     def test_review_status_change_is_reported_separately_from_slot_drift(self):
-        checked_in = {
-            "champions": {
-                "Bard": {
-                    "review_status": "reviewed_packet",
-                    "slots": {"Q": {"base": [1]}},
-                }
-            }
-        }
-        fresh = {
-            "champions": {
-                "Bard": {
-                    "review_status": "generated_packet",
-                    "slots": {"Q": {"base": [1]}},
-                }
-            }
-        }
+        checked_in = {"champions": {"Bard": {"review_status": "reviewed_packet", "slots": {"Q": {"base": [1]}}}}}
+        fresh = {"champions": {"Bard": {"review_status": "generated_packet", "slots": {"Q": {"base": [1]}}}}}
         report = patch_update.diff_reviewed_packets(fresh, checked_in)
         assert report["clean"] is False
         assert report["drifted"] == []  # slots themselves did not change
-        assert report["review_status_changes"] == [
-            {
-                "champion": "Bard",
-                "checked_in": "reviewed_packet",
-                "fresh": "generated_packet",
-            }
-        ]
+        assert report["review_status_changes"] == [{"champion": "Bard", "checked_in": "reviewed_packet", "fresh": "generated_packet"}]
 
     def test_champion_dropped_from_rebuild_is_reported(self):
-        checked_in = {
-            "champions": {"Zed": {"review_status": "reviewed_packet", "slots": {}}}
-        }
+        checked_in = {"champions": {"Zed": {"review_status": "reviewed_packet", "slots": {}}}}
         fresh = {"champions": {}}
         report = patch_update.diff_reviewed_packets(fresh, checked_in)
         assert report["champions_missing_from_rebuild"] == ["Zed"]
@@ -1095,9 +874,7 @@ class TestDiffReviewedPackets:
 
     def test_new_champion_in_rebuild_is_reported(self):
         checked_in = {"champions": {}}
-        fresh = {
-            "champions": {"Zaahen": {"review_status": "reviewed_packet", "slots": {}}}
-        }
+        fresh = {"champions": {"Zaahen": {"review_status": "reviewed_packet", "slots": {}}}}
         report = patch_update.diff_reviewed_packets(fresh, checked_in)
         assert report["champions_new_in_rebuild"] == ["Zaahen"]
         assert report["clean"] is False
@@ -1105,22 +882,10 @@ class TestDiffReviewedPackets:
     def test_metadata_only_field_changes_are_not_drift(self):
         """`sources`/receipts churn every rebuild; they must not count as drift."""
         checked_in = {
-            "champions": {
-                "Ahri": {
-                    "review_status": "reviewed_packet",
-                    "slots": {"Q": {"base": [1]}},
-                    "sources": [{"revision_id": 1}],
-                }
-            }
+            "champions": {"Ahri": {"review_status": "reviewed_packet", "slots": {"Q": {"base": [1]}}, "sources": [{"revision_id": 1}]}}
         }
         fresh = {
-            "champions": {
-                "Ahri": {
-                    "review_status": "reviewed_packet",
-                    "slots": {"Q": {"base": [1]}},
-                    "sources": [{"revision_id": 2}],
-                }
-            }
+            "champions": {"Ahri": {"review_status": "reviewed_packet", "slots": {"Q": {"base": [1]}}, "sources": [{"revision_id": 2}]}}
         }
         report = patch_update.diff_reviewed_packets(fresh, checked_in)
         assert report["clean"] is True
@@ -1179,9 +944,7 @@ class TestReviewedPacketReport:
         )
         assert report["receipt_problems"] == []
         assert report["rebuild"]["clean"] is False
-        assert any(
-            entry["champion"] == "Fixture" for entry in report["rebuild"]["drifted"]
-        )
+        assert any(entry["champion"] == "Fixture" for entry in report["rebuild"]["drifted"])
         assert report["clean"] is False
 
     def test_receipt_drift_is_caught_by_the_receipt_half_alone(self, tmp_path):
@@ -1198,21 +961,14 @@ class TestReviewedPacketReport:
             wiki_db=wiki_db,
             tmp_output=tmp_path / "fresh-packets.json",
         )
-        assert any(
-            "champions.json changed" in problem
-            for problem in report["receipt_problems"]
-        )
+        assert any("champions.json changed" in problem for problem in report["receipt_problems"])
         assert report["rebuild"]["clean"] is True
         assert report["clean"] is False
 
     def test_no_rebuild_reports_the_receipt_half_only(self, tmp_path):
         asset_path, champions, axword, wiki_db = _built_asset(tmp_path)
         report = patch_update.reviewed_packet_report(
-            asset_path=asset_path,
-            champions_source=champions,
-            axword_source=axword,
-            wiki_db=wiki_db,
-            rebuild=False,
+            asset_path=asset_path, champions_source=champions, axword_source=axword, wiki_db=wiki_db, rebuild=False
         )
         assert report["rebuild"] is None
         assert report["rebuild_skipped"] == "rebuild diff not requested"
@@ -1227,9 +983,7 @@ class TestReviewedPacketReport:
             tmp_output=tmp_path / "fresh-packets.json",
         )
         assert report["clean"] is False
-        assert any(
-            "missing or unreadable" in problem for problem in report["receipt_problems"]
-        )
+        assert any("missing or unreadable" in problem for problem in report["receipt_problems"])
 
     def test_missing_wiki_db_fails_closed_on_both_halves(self, tmp_path):
         asset_path = tmp_path / "reviewed-packets.json"
@@ -1242,10 +996,7 @@ class TestReviewedPacketReport:
             tmp_output=tmp_path / "fresh-packets.json",
         )
         assert report["clean"] is False
-        assert any(
-            "Local League Wiki cache not found" in problem
-            for problem in report["receipt_problems"]
-        )
+        assert any("Local League Wiki cache not found" in problem for problem in report["receipt_problems"])
         assert "Local League Wiki cache not found" in report["rebuild_skipped"]
 
     def test_never_writes_the_asset(self, tmp_path):
@@ -1342,12 +1093,7 @@ class TestItemSourceGate:
 
     @staticmethod
     def _item(name, effect_name, branch_texts, riot=""):
-        return {
-            "name": name,
-            "riotDescription": riot,
-            "passives": [{"name": effect_name, "branches": list(branch_texts)}],
-            "active": [],
-        }
+        return {"name": name, "riotDescription": riot, "passives": [{"name": effect_name, "branches": list(branch_texts)}], "active": []}
 
     def test_unchanged_cache_passes(self) -> None:
         items = {"Cull": self._item("Cull", "Reap", ["gold", "payout"])}
@@ -1372,11 +1118,7 @@ class TestItemSourceGate:
         assert not any("Reap" in line for line in lines)
 
     def test_unreviewed_source_conflict_blocks_the_patch(self) -> None:
-        items = {
-            "Cull": self._item(
-                "Cull", "Reap", ["gold"], riot="<passive>Unrecorded Reaping</passive>"
-            )
-        }
+        items = {"Cull": self._item("Cull", "Reap", ["gold"], riot="<passive>Unrecorded Reaping</passive>")}
         lines, ok = item_source_lines(items, items)
 
         assert ok is False
@@ -1386,9 +1128,7 @@ class TestItemSourceGate:
         from src.calculator import item_source
 
         monkeypatch.setitem(
-            item_source.APPROVED_BRANCH_REMOVALS,
-            "Cull / passive Reap",
-            "Patch 26.16 folded the payout into the gold branch.",
+            item_source.APPROVED_BRANCH_REMOVALS, "Cull / passive Reap", "Patch 26.16 folded the payout into the gold branch."
         )
         old = {"Cull": self._item("Cull", "Reap", ["gold", "payout"])}
         new = {"Cull": self._item("Cull", "Reap", ["gold"])}
@@ -1404,16 +1144,7 @@ class TestAllyEffectLines:
     def _shop(self, **moved):
         """A cached shop holding every hand-authored item, some values moved."""
         return {
-            name: {
-                "name": name,
-                "stats": {
-                    "abilityPower": {
-                        "flat": (
-                            moved.get("ap", 0.0) if name == moved.get("item") else 0.0
-                        )
-                    }
-                },
-            }
+            name: {"name": name, "stats": {"abilityPower": {"flat": (moved.get("ap", 0.0) if name == moved.get("item") else 0.0)}}}
             for name in item_effects.ALLY_ITEM_EFFECTS
         }
 
@@ -1424,15 +1155,11 @@ class TestAllyEffectLines:
         assert lines[-1].endswith("cached entry is unchanged)")
 
     def test_a_numeric_move_is_flagged_with_the_keys_that_cannot_refresh(self) -> None:
-        lines, ok = ally_effect_lines(
-            self._shop(), self._shop(item="Abyssal Mask", ap=5.0)
-        )
+        lines, ok = ally_effect_lines(self._shop(), self._shop(item="Abyssal Mask", ap=5.0))
         assert ok, "a moved entry is review, not a release block"
         assert any("Abyssal Mask (NEEDS REVIEW)" in line for line in lines)
         assert any("magic_damage_amp" in line for line in lines)
-        assert any(
-            "do not\n    refresh" in line or "do not refresh" in line for line in lines
-        )
+        assert any("do not\n    refresh" in line or "do not refresh" in line for line in lines)
 
     def test_an_item_that_left_the_shop_blocks(self) -> None:
         """The only branch that can stop a patch: a record pricing nothing."""
@@ -1440,10 +1167,7 @@ class TestAllyEffectLines:
         without = {k: v for k, v in shop.items() if k != "Abyssal Mask"}
         lines, ok = ally_effect_lines(shop, without)
         assert not ok
-        assert any(
-            "BLOCKING: Abyssal Mask is no longer in the cached shop" in line
-            for line in lines
-        )
+        assert any("BLOCKING: Abyssal Mask is no longer in the cached shop" in line for line in lines)
         assert any("** BLOCKING" in line for line in lines)
 
     def test_every_hand_authored_item_is_audited(self) -> None:
@@ -1451,9 +1175,7 @@ class TestAllyEffectLines:
         lines, ok = ally_effect_lines(self._shop(), {})
         assert not ok
         blocked = {
-            line.split("BLOCKING: ")[1].split(" is no longer")[0]
-            for line in lines
-            if "BLOCKING: " in line and " is no longer" in line
+            line.split("BLOCKING: ")[1].split(" is no longer")[0] for line in lines if "BLOCKING: " in line and " is no longer" in line
         }
         assert blocked == set(item_effects.ALLY_ITEM_EFFECTS)
 
@@ -1468,9 +1190,7 @@ class TestEconomicsLines:
 
     def test_a_current_table_says_so_and_does_not_block(self) -> None:
         tables = self._tables()
-        lines, ok = economics_lines(
-            tables, fetch_item_data(), tables["patch"]["ddragon"]
-        )
+        lines, ok = economics_lines(tables, fetch_item_data(), tables["patch"]["ddragon"])
         assert ok
         assert lines[-1].endswith("every ordinary item priced)")
 
@@ -1485,21 +1205,15 @@ class TestEscalatedCachedDataLines:
     """Patch day is the scheduled home of the cached-data defects, so it says so."""
 
     def test_the_committed_receipt_prints_one_entry_per_open_defect(self) -> None:
-        receipt = json.loads(
-            patch_update.ESCALATED_CACHED_DATA.read_text(encoding="utf-8")
-        )
+        receipt = json.loads(patch_update.ESCALATED_CACHED_DATA.read_text(encoding="utf-8"))
         printed = "\n".join(patch_update.escalated_cached_data_lines())
         assert receipt["defects"]
         for defect in receipt["defects"]:
             assert defect["id"] in printed
             assert defect["scheduled_home"]["what_fires_it"] in printed
 
-    def test_an_entry_with_no_scheduled_home_prints_the_absence(
-        self, tmp_path: Path
-    ) -> None:
+    def test_an_entry_with_no_scheduled_home_prints_the_absence(self, tmp_path: Path) -> None:
         homeless = {"defects": [{"id": "d", "dated": "2026-01-01", "what": "w"}]}
         path = tmp_path / "homeless.json"
         path.write_text(json.dumps(homeless), encoding="utf-8")
-        assert "(no home named)" in "\n".join(
-            patch_update.escalated_cached_data_lines(path)
-        )
+        assert "(no home named)" in "\n".join(patch_update.escalated_cached_data_lines(path))

@@ -16,14 +16,7 @@ _MAX_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 def _walk(annie_data, level=18, **options):
     """Annie's Pyromania row over a timed window at zero haste."""
-    parsed = parse_champion_abilities(
-        annie_data,
-        level,
-        0.0,
-        _MAX_RANKS,
-        champion_stats=dict(_NO_HASTE),
-        champion_options=options or None,
-    )
+    parsed = parse_champion_abilities(annie_data, level, 0.0, _MAX_RANKS, champion_stats=dict(_NO_HASTE), champion_options=options or None)
     return parsed["P"]
 
 
@@ -86,28 +79,11 @@ class TestPyromaniaChargeWalk:
         assert "charge 0/4 at the opening, 4/4 at the end" in parsed["P"]["detail"]
 
     def test_an_autos_only_window_never_moves_the_charge(self, annie_data):
-        row = _walk(
-            annie_data,
-            fight_duration_seconds=10.0,
-            pyromania_stacks=1,
-            auto_attacks_only=True,
-        )
+        row = _walk(annie_data, fight_duration_seconds=10.0, pyromania_stacks=1, auto_attacks_only=True)
         assert "charge 1/4 at the opening, 1/4 at the end" in row["detail"]
 
-    @pytest.mark.parametrize(
-        ("level", "seconds"),
-        [
-            (1, "1.25s"),
-            (5, "1.25s"),
-            (6, "1.5s"),
-            (10, "1.5s"),
-            (11, "1.75s"),
-            (18, "1.75s"),
-        ],
-    )
-    def test_the_stun_steps_at_the_game_files_breakpoints(
-        self, annie_data, level, seconds
-    ):
+    @pytest.mark.parametrize(("level", "seconds"), [(1, "1.25s"), (5, "1.25s"), (6, "1.5s"), (10, "1.5s"), (11, "1.75s"), (18, "1.75s")])
+    def test_the_stun_steps_at_the_game_files_breakpoints(self, annie_data, level, seconds):
         """The three values come from the cache, the levels from the bin.
 
         The cached entry says "1.25 / 1.5 / 1.75 (based on level)" and
@@ -130,8 +106,7 @@ class TestPyromaniaChargeWalk:
     def test_a_cache_that_stops_naming_a_spender_fails_closed(self, annie_data):
         data = copy.deepcopy(annie_data)
         data["abilities"]["P"][0]["effects"][1]["description"] = (
-            "Energized: Annie empowers her next cast to stun enemies hit "
-            "for 1.25 / 1.5 / 1.75 (based on level) seconds."
+            "Energized: Annie empowers her next cast to stun enemies hit " "for 1.25 / 1.5 / 1.75 (based on level) seconds."
         )
         with pytest.raises(ValueError, match="no slot can be said to spend"):
             parse_champion_abilities(data, 18, 0.0, _MAX_RANKS)
@@ -153,31 +128,16 @@ class TestQDisintegrate:
 
     def test_q_rank5_no_ap(self, annie_data, parse_at) -> None:
         """Rank 5 Q with 0 AP should deal 260 magic damage."""
-        _, abilities = parse_at(
-            annie_data,
-            5,
-            ap=0.0,
-            ability_ranks={"Q": 5, "R": 0},
-        )
+        _, abilities = parse_at(annie_data, 5, ap=0.0, ability_ranks={"Q": 5, "R": 0})
         assert abilities["Q"]["total_raw"] == pytest.approx(260.0)
 
     def test_q_rank5_with_100ap(self, annie_data, parse_at) -> None:
         """Rank 5 Q with 100 AP: 260 + 80 = 340 magic damage."""
-        _, abilities = parse_at(
-            annie_data,
-            5,
-            ap=100.0,
-            ability_ranks={"Q": 5, "R": 0},
-        )
+        _, abilities = parse_at(annie_data, 5, ap=100.0, ability_ranks={"Q": 5, "R": 0})
         assert abilities["Q"]["total_raw"] == pytest.approx(340.0)
 
     def test_q_rank1_base(self, annie_data, parse_at) -> None:
-        _, abilities = parse_at(
-            annie_data,
-            1,
-            ap=0.0,
-            ability_ranks={"Q": 1, "R": 0},
-        )
+        _, abilities = parse_at(annie_data, 1, ap=0.0, ability_ranks={"Q": 1, "R": 0})
         assert abilities["Q"]["total_raw"] == pytest.approx(80.0)
 
 
@@ -197,22 +157,12 @@ class TestWIncinerate:
 
     def test_w_rank5_no_ap(self, annie_data, parse_at) -> None:
         """Rank 5 W with 0 AP should deal 230 magic damage."""
-        _, abilities = parse_at(
-            annie_data,
-            5,
-            ap=0.0,
-            ability_ranks={"W": 5, "R": 0},
-        )
+        _, abilities = parse_at(annie_data, 5, ap=0.0, ability_ranks={"W": 5, "R": 0})
         assert abilities["W"]["total_raw"] == pytest.approx(230.0)
 
     def test_w_rank5_with_100ap(self, annie_data, parse_at) -> None:
         """Rank 5 W with 100 AP: 230 + 80 = 310 magic damage."""
-        _, abilities = parse_at(
-            annie_data,
-            5,
-            ap=100.0,
-            ability_ranks={"W": 5, "R": 0},
-        )
+        _, abilities = parse_at(annie_data, 5, ap=100.0, ability_ranks={"W": 5, "R": 0})
         assert abilities["W"]["total_raw"] == pytest.approx(310.0)
 
 
@@ -232,35 +182,17 @@ class TestEMoltenShield:
         _, abilities = parse_at(annie_data, 5)
         assert abilities["E"]["total_raw"] == 0.0
 
-    def test_e_prices_the_cached_retaliation_row_per_declared_enemy(
-        self, annie_data, parse_at
-    ) -> None:
+    def test_e_prices_the_cached_retaliation_row_per_declared_enemy(self, annie_data, parse_at) -> None:
         """Rank 5 retaliation: 65 + 40% of 100 AP = 105 per enemy struck."""
-        _, abilities = parse_at(
-            annie_data,
-            18,
-            ap=100.0,
-            ability_ranks={"E": 5, "R": 0},
-            champion_options={"e_shield_retaliations": 3},
-        )
+        _, abilities = parse_at(annie_data, 18, ap=100.0, ability_ranks={"E": 5, "R": 0}, champion_options={"e_shield_retaliations": 3})
         assert abilities["E"]["total_raw"] == pytest.approx(315.0)
         (part,) = abilities["E"]["parts"]
         assert (part.amount, part.count) == (pytest.approx(105.0), 3)
 
     def test_one_retaliation_is_a_certified_landing(self, annie_data, parse_at) -> None:
         """One strike is one hit; several are an aggregate with no boundary."""
-        _, one = parse_at(
-            annie_data,
-            18,
-            ability_ranks={"E": 5, "R": 0},
-            champion_options={"e_shield_retaliations": 1},
-        )
-        _, many = parse_at(
-            annie_data,
-            18,
-            ability_ranks={"E": 5, "R": 0},
-            champion_options={"e_shield_retaliations": 4},
-        )
+        _, one = parse_at(annie_data, 18, ability_ranks={"E": 5, "R": 0}, champion_options={"e_shield_retaliations": 1})
+        _, many = parse_at(annie_data, 18, ability_ranks={"E": 5, "R": 0}, champion_options={"e_shield_retaliations": 4})
         assert one["E"]["event_order_certified"] == "single_hit"
         assert "event_order_certified" not in many["E"]
 
@@ -287,50 +219,22 @@ class TestRSummonTibbers:
 
     def test_r_rank3_burst_with_100ap(self, annie_data, parse_at) -> None:
         """Rank 3 R burst with 100 AP: 400 + 75 = 475 magic damage."""
-        _, abilities = parse_at(
-            annie_data,
-            16,
-            ap=100.0,
-            ability_ranks={"R": 3},
-        )
+        _, abilities = parse_at(annie_data, 16, ap=100.0, ability_ranks={"R": 3})
         assert abilities["R"]["initial_burst"] == pytest.approx(475.0)
 
-    def test_r_rank3_aura_per_tick_with_100ap(
-        self,
-        annie_data,
-        parse_at,
-    ) -> None:
+    def test_r_rank3_aura_per_tick_with_100ap(self, annie_data, parse_at) -> None:
         """Rank 3 R aura per tick with 100 AP: 4 + 1 = 5."""
-        _, abilities = parse_at(
-            annie_data,
-            16,
-            ap=100.0,
-            ability_ranks={"R": 3},
-        )
+        _, abilities = parse_at(annie_data, 16, ap=100.0, ability_ranks={"R": 3})
         assert abilities["R"]["tibbers_aura"]["damage_per_tick"] == (pytest.approx(5.0))
 
     def test_r_rank3_aura_total_5s(self, annie_data, parse_at) -> None:
         """Rank 3 R aura over 5s with 100 AP: 5 * 20 ticks = 100."""
-        _, abilities = parse_at(
-            annie_data,
-            16,
-            ap=100.0,
-            ability_ranks={"R": 3},
-        )
+        _, abilities = parse_at(annie_data, 16, ap=100.0, ability_ranks={"R": 3})
         assert abilities["R"]["tibbers_aura"]["aura_total"] == (pytest.approx(100.0))
 
-    def test_r_total_damage_burst_plus_aura(
-        self,
-        annie_data,
-        parse_at,
-    ) -> None:
+    def test_r_total_damage_burst_plus_aura(self, annie_data, parse_at) -> None:
         """Total R = burst + aura: 475 + 100 = 575 at rank 3, 100 AP."""
-        _, abilities = parse_at(
-            annie_data,
-            16,
-            ap=100.0,
-            ability_ranks={"R": 3},
-        )
+        _, abilities = parse_at(annie_data, 16, ap=100.0, ability_ranks={"R": 3})
         assert abilities["R"]["total_raw"] == pytest.approx(575.0)
 
     def test_r_aura_ticks(self, annie_data, parse_at) -> None:
@@ -340,13 +244,7 @@ class TestRSummonTibbers:
 
     def test_r_custom_aura_duration(self, annie_data, parse_at) -> None:
         """Custom aura duration changes total aura damage."""
-        _, abilities = parse_at(
-            annie_data,
-            16,
-            ap=100.0,
-            ability_ranks={"R": 3},
-            champion_options={"tibbers_aura_seconds": 10.0},
-        )
+        _, abilities = parse_at(annie_data, 16, ap=100.0, ability_ranks={"R": 3}, champion_options={"tibbers_aura_seconds": 10.0})
         # 10s = 40 ticks, 5 dmg/tick = 200 aura damage
         assert abilities["R"]["tibbers_aura"]["total_ticks"] == (pytest.approx(40.0))
         assert abilities["R"]["tibbers_aura"]["aura_total"] == (pytest.approx(200.0))
@@ -364,24 +262,12 @@ class TestRMagicPenetration:
         assert abilities["R"]["stat_buff"]["magic_penetration_percent"] > 0
 
     def test_r_rank1_magic_pen_10(self, annie_data, parse_at) -> None:
-        _, abilities = parse_at(
-            annie_data,
-            6,
-            ability_ranks={"R": 1},
-        )
-        assert abilities["R"]["stat_buff"]["magic_penetration_percent"] == (
-            pytest.approx(10.0)
-        )
+        _, abilities = parse_at(annie_data, 6, ability_ranks={"R": 1})
+        assert abilities["R"]["stat_buff"]["magic_penetration_percent"] == (pytest.approx(10.0))
 
     def test_r_rank3_magic_pen_20(self, annie_data, parse_at) -> None:
-        _, abilities = parse_at(
-            annie_data,
-            16,
-            ability_ranks={"R": 3},
-        )
-        assert abilities["R"]["stat_buff"]["magic_penetration_percent"] == (
-            pytest.approx(20.0)
-        )
+        _, abilities = parse_at(annie_data, 16, ability_ranks={"R": 3})
+        assert abilities["R"]["stat_buff"]["magic_penetration_percent"] == (pytest.approx(20.0))
 
     def test_r_pen_applied_before_q(self, annie_data, parse_at) -> None:
         """When R is ranked, Q should still calculate correctly.
@@ -390,24 +276,12 @@ class TestRMagicPenetration:
         but it should be present in the R stat_buff for the fight engine.
         Q raw damage remains the same regardless of pen.
         """
-        _, abilities_with_r = parse_at(
-            annie_data,
-            9,
-            ap=100.0,
-            ability_ranks={"Q": 5, "R": 1},
-        )
-        _, abilities_no_r = parse_at(
-            annie_data,
-            9,
-            ap=100.0,
-            ability_ranks={"Q": 5, "R": 0},
-        )
+        _, abilities_with_r = parse_at(annie_data, 9, ap=100.0, ability_ranks={"Q": 5, "R": 1})
+        _, abilities_no_r = parse_at(annie_data, 9, ap=100.0, ability_ranks={"Q": 5, "R": 0})
         # Raw damage should be the same (pen affects post-mitigation)
         assert abilities_with_r["Q"]["total_raw"] == (abilities_no_r["Q"]["total_raw"])
         # But R stat_buff should carry the pen
-        assert abilities_with_r["R"]["stat_buff"][
-            "magic_penetration_percent"
-        ] == pytest.approx(10.0)
+        assert abilities_with_r["R"]["stat_buff"]["magic_penetration_percent"] == pytest.approx(10.0)
 
 
 # ---------------------------------------------------------------------------
@@ -437,13 +311,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         passive = cc_review.slot_text(cc_review.kit("Annie"), "P")
-        assert annie.MODULE_CC == {
-            "P": "stun",
-            "Q": "per_part",
-            "W": "per_part",
-            "E": "none",
-            "R": "per_part",
-        }
+        assert annie.MODULE_CC == {"P": "stun", "Q": "per_part", "W": "per_part", "E": "none", "R": "per_part"}
         assert (
             "annie generates a stack of pyromania whenever she hits an "
             "enemy with disintegrate or casts her other abilities, "

@@ -24,13 +24,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert milio.MODULE_CC == {
-            "Q": "stun",
-            "P": "none",
-            "W": "none",
-            "E": "none",
-            "R": "none",
-        }
+        assert milio.MODULE_CC == {"Q": "stun", "P": "none", "W": "none", "E": "none", "R": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 
@@ -60,6 +54,4 @@ class TestFiredUpRider:
         assert rider_probe.RIDER_ROW not in result["breakdown"]
 
     def test_every_slot_now_prices_something(self):
-        assert get_champion_module_contract("Milio").coverage == dict.fromkeys(
-            "PQWER", "modeled"
-        )
+        assert get_champion_module_contract("Milio").coverage == dict.fromkeys("PQWER", "modeled")

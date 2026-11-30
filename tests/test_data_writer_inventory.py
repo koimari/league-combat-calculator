@@ -43,25 +43,14 @@ def _data_writes(tree: ast.AST) -> list[str]:
     for n in ast.walk(tree):
         if isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
             name = n.func.attr
-            if name in {
-                "write_text",
-                "write_bytes",
-                "mkdir",
-                "open",
-                "replace",
-                "rename",
-            }:
+            if name in {"write_text", "write_bytes", "mkdir", "open", "replace", "rename"}:
                 for a in ast.walk(n):
                     lit = literal_data_parent(a)
                     if lit:
                         hits.append(f"{name}({lit})")
                         break
         if (
-            (
-                isinstance(n, ast.Call)
-                and isinstance(n.func, ast.Name)
-                and n.func.id == "open"
-            )
+            (isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == "open")
             and n.args
             and isinstance(n.args[0], ast.Constant)
         ):
@@ -79,11 +68,7 @@ def test_no_data_write_site_uses_a_cwd_relative_literal():
         if not any(rel.startswith(prefix) for prefix in ("src/", "scripts/", "tests/")):
             continue
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        problems.extend(
-            f"{rel}: {hit}"
-            for hit in _data_writes(tree)
-            if hit.startswith("data/") and "tests/" not in rel
-        )
+        problems.extend(f"{rel}: {hit}" for hit in _data_writes(tree) if hit.startswith("data/") and "tests/" not in rel)
     assert not problems, "\n".join(problems[:20])
 
 
@@ -92,9 +77,7 @@ def test_no_cwd_relative_data_path_literals_in_writers():
     import importlib.util
 
     for script in ("decompose_wiki", "decompose_binaries"):
-        spec = importlib.util.spec_from_file_location(
-            script, ROOT / "scripts" / f"{script}.py"
-        )
+        spec = importlib.util.spec_from_file_location(script, ROOT / "scripts" / f"{script}.py")
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
         assert hasattr(module, "_REPO_ROOT"), script
@@ -105,12 +88,7 @@ def test_runtime_cache_writes_only_via_registry():
     """Write calls touching the three tracked caches appear only in the
     updater and its rune pull (registry API) and data_fetcher (deprecated
     wrapper)."""
-    allowed = {
-        "data_updater.py",
-        "data_registry.py",
-        "data_fetcher.py",
-        "rune_pull.py",
-    }
+    allowed = {"data_updater.py", "data_registry.py", "data_fetcher.py", "rune_pull.py"}
     for path in _iter_python_files():
         rel = path.relative_to(ROOT).as_posix()
         if "tests/" in rel:
@@ -126,25 +104,15 @@ def test_runtime_cache_writes_only_via_registry():
                 func_name = node.func.attr
             if func_name != "write_runtime_cache":
                 continue
-            if not any(
-                isinstance(a, ast.Constant)
-                and isinstance(a.value, str)
-                and a.value in CACHE_FILES
-                for a in node.args
-            ):
+            if not any(isinstance(a, ast.Constant) and isinstance(a.value, str) and a.value in CACHE_FILES for a in node.args):
                 continue
             if path.name not in allowed:
-                raise AssertionError(
-                    f"{rel} writes a tracked runtime cache; only data_updater "
-                    f"(via write_runtime_cache) may"
-                )
+                raise AssertionError(f"{rel} writes a tracked runtime cache; only data_updater " f"(via write_runtime_cache) may")
 
 
 def test_write_runtime_cache_is_atomic_and_refuses_foreign_names(tmp_path):
     payload = {"champion": "Ahri"}
-    write_runtime_cache(
-        tmp_path, "champions.json", payload, source_url="https://example.test"
-    )
+    write_runtime_cache(tmp_path, "champions.json", payload, source_url="https://example.test")
     written = json.loads((tmp_path / "champions.json").read_text(encoding="utf-8"))
     assert written == payload
     meta = json.loads((tmp_path / ".champions.json.meta").read_text(encoding="utf-8"))

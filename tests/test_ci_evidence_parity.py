@@ -18,11 +18,7 @@ import ci_evidence_parity as scanner
 ROOT = Path(__file__).resolve().parents[1]
 
 
-@pytest.mark.parametrize(
-    "reference",
-    scanner.ALL_REFERENCES,
-    ids=[f"{ref.file}::{ref.path}" for ref in scanner.ALL_REFERENCES],
-)
+@pytest.mark.parametrize("reference", scanner.ALL_REFERENCES, ids=[f"{ref.file}::{ref.path}" for ref in scanner.ALL_REFERENCES])
 def test_evidence_reference_is_tracked_or_guarded(reference: scanner.Reference) -> None:
     """The tripwire: every discovered reference must be tracked or guarded."""
     if reference.path in scanner.TRACKED_PATHS:
@@ -44,9 +40,7 @@ def test_scanner_finds_the_known_reference_corpus() -> None:
         "tests/test_ashe_focus_lifecycle.py",
         "tests/test_gunmetal_greaves_riot_branch.py",
     ):
-        assert (
-            expected in files
-        ), f"scanner unexpectedly found no reference in {expected}"
+        assert expected in files, f"scanner unexpectedly found no reference in {expected}"
     assert len(scanner.ALL_REFERENCES) >= 15
 
 
@@ -61,11 +55,7 @@ def test_scanner_resolves_join_chains_not_just_single_literals() -> None:
     The ``data/gamefiles/ddragon/`` shape has no live corpus member, so it
     is driven over fabricated text, as the receipt-tree test below is.
     """
-    paths = {
-        ref.path
-        for ref in scanner.ALL_REFERENCES
-        if ref.file == "tests/test_gunmetal_greaves_riot_branch.py"
-    }
+    paths = {ref.path for ref in scanner.ALL_REFERENCES if ref.file == "tests/test_gunmetal_greaves_riot_branch.py"}
     assert "data/bin/items.bin.json" in paths
 
     fabricated = '_D = _REPO / "data" / "gamefiles" / "ddragon" / "Milio.json"'
@@ -88,19 +78,11 @@ def test_scanner_excludes_pure_docstring_citations() -> None:
 
 def test_scanner_drops_directory_references_and_receipt_tag_fragments() -> None:
     """Bare directories and truncated receipt tags name no concrete file."""
-    weekly_paths = {
-        ref.path
-        for ref in scanner.ALL_REFERENCES
-        if ref.file == "tests/test_patch_update.py"
-    }
+    weekly_paths = {ref.path for ref in scanner.ALL_REFERENCES if ref.file == "tests/test_patch_update.py"}
     assert "data/gamefiles" not in weekly_paths
     assert "data/bin/characters" not in weekly_paths
 
-    zeri_paths = {
-        ref.path
-        for ref in scanner.ALL_REFERENCES
-        if ref.file == "tests/test_zeri_p_execute_range.py"
-    }
+    zeri_paths = {ref.path for ref in scanner.ALL_REFERENCES if ref.file == "tests/test_zeri_p_execute_range.py"}
     assert not any(path.startswith("data/bin/characters") for path in zeri_paths)
 
 
@@ -110,11 +92,7 @@ def test_guard_regex_recognizes_both_established_idioms() -> None:
     Uses a non-`data/` path on purpose: this test's own purpose is to pin
     the guard-detection mechanics, not to feed the path-reference scanner.
     """
-    inline_skip = (
-        'path = Path("some/other/evidence.json")\n'
-        "if not path.exists():\n"
-        '    pytest.skip("evidence unavailable")\n'
-    )
+    inline_skip = 'path = Path("some/other/evidence.json")\n' "if not path.exists():\n" '    pytest.skip("evidence unavailable")\n'
     ternary = (
         '_X_PATH = Path("some/other/evidence.json")\n'
         "_X = (\n"
@@ -123,11 +101,7 @@ def test_guard_regex_recognizes_both_established_idioms() -> None:
         "    else None\n"
         ")\n"
     )
-    os_path_skip = (
-        'path = "some/other/evidence.json"\n'
-        "if not os.path.exists(path):\n"
-        '    pytest.skip("evidence unavailable")\n'
-    )
+    os_path_skip = 'path = "some/other/evidence.json"\n' "if not os.path.exists(path):\n" '    pytest.skip("evidence unavailable")\n'
     skipif_decorator = '@pytest.mark.skipif(not Path("x").exists(), reason="missing")\n'
     unguarded = 'path = Path("some/other/evidence.json")\ndata = path.read_text()\n'
 
@@ -150,19 +124,13 @@ def test_concrete_path_extraction_requires_a_file_extension() -> None:
 def test_tracked_paths_lookup_matches_git_ls_files() -> None:
     """The cached scanner.TRACKED_PATHS set agrees with a fresh `git ls-files` run."""
     result = subprocess.run(
-        [
-            "git",
-            "ls-files",
-            *(prefix.rstrip("/") for prefix in scanner.WATCHED_PREFIXES),
-        ],
+        ["git", "ls-files", *(prefix.rstrip("/") for prefix in scanner.WATCHED_PREFIXES)],
         cwd=ROOT,
         capture_output=True,
         text=True,
         check=True,
     )
-    fresh = frozenset(
-        line.strip() for line in result.stdout.splitlines() if line.strip()
-    )
+    fresh = frozenset(line.strip() for line in result.stdout.splitlines() if line.strip())
     assert fresh == scanner.TRACKED_PATHS
     assert "data/bin/characters/gnar.bin.json" in scanner.TRACKED_PATHS
     assert "data/gamefiles/ddragon/Milio.json" in scanner.TRACKED_PATHS
@@ -183,17 +151,9 @@ def test_the_locally_built_receipt_trees_are_watched() -> None:
     assert "docs/receipts/champions/" in scanner.WATCHED_PREFIXES
     assert "docs/receipts/items/" in scanner.WATCHED_PREFIXES
     fabricated = "\n".join(
-        (
-            '_R = Path("docs/receipts/champions/vladimir.json")',
-            'ITEM = ROOT / "docs" / "receipts" / "items" / "1001.json"',
-        )
+        ('_R = Path("docs/receipts/champions/vladimir.json")', 'ITEM = ROOT / "docs" / "receipts" / "items" / "1001.json"')
     )
     found = scanner.scan_text("tests/fabricated.py", fabricated, is_python=True)
-    assert {ref.path for ref in found} == {
-        "docs/receipts/champions/vladimir.json",
-        "docs/receipts/items/1001.json",
-    }
+    assert {ref.path for ref in found} == {"docs/receipts/champions/vladimir.json", "docs/receipts/items/1001.json"}
     # The tree itself names no file, so it is not a reference.
-    assert not scanner.scan_text(
-        "tests/fabricated.py", '_D = Path("docs/receipts")', is_python=True
-    )
+    assert not scanner.scan_text("tests/fabricated.py", '_D = Path("docs/receipts")', is_python=True)

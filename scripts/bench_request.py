@@ -66,9 +66,7 @@ def import_ms(repeats: int = 3) -> float:
     command = [sys.executable, "-c", _IMPORT_PROBE.format(root=str(ROOT))]
     readings = []
     for _ in range(repeats):
-        finished = subprocess.run(
-            command, cwd=ROOT, capture_output=True, text=True, check=True
-        )
+        finished = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=True)
         readings.append(float(finished.stdout.strip()))
     return round(statistics.median(readings), 1)
 
@@ -92,17 +90,12 @@ def measure(request: Mapping[str, Any], *, repeats: int = REPEATS) -> dict[str, 
     }
 
 
-def bench(
-    selected: Sequence[tuple[str, str, Mapping[str, Any]]], *, repeats: int = REPEATS
-) -> dict[str, Any]:
+def bench(selected: Sequence[tuple[str, str, Mapping[str, Any]]], *, repeats: int = REPEATS) -> dict[str, Any]:
     """Every selected scenario, in declaration order, plus the import cost."""
     return {
         "import_calculator_ms": import_ms(),
         "repeats": repeats,
-        "scenarios": {
-            name: measure(request_for(golden, overrides), repeats=repeats)
-            for name, golden, overrides in selected
-        },
+        "scenarios": {name: measure(request_for(golden, overrides), repeats=repeats) for name, golden, overrides in selected},
     }
 
 
@@ -117,9 +110,7 @@ def committed_medians(path: str) -> dict[str, float]:
     return rows
 
 
-def regressions(
-    measured: Mapping[str, Any], committed: Mapping[str, float], tolerance: float = 1.25
-) -> list[str]:
+def regressions(measured: Mapping[str, Any], committed: Mapping[str, float], tolerance: float = 1.25) -> list[str]:
     """Scenarios whose median exceeds the committed one by more than 25%."""
     return [
         f"{name}: {committed[name]} -> {reading['median_ms']} ms median"
@@ -133,23 +124,16 @@ def _print_table(report: Mapping) -> None:
     print(f"import calculator: {report['import_calculator_ms']} ms (fresh interpreter)")
     print(f"{'scenario':<20}{'median ms':>12}{'p90 ms':>10}{'20-call s':>12}")
     for name, reading in report["scenarios"].items():
-        print(
-            f"{name:<20}{reading['median_ms']:>12}"
-            f"{reading['p90_ms']:>10}{reading['loop_20_s']:>12}"
-        )
+        print(f"{name:<20}{reading['median_ms']:>12}" f"{reading['p90_ms']:>10}{reading['loop_20_s']:>12}")
 
 
 def main() -> None:
     """CLI entry point."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument(
-        "--scenario", choices=[name for name, _, _ in SCENARIOS], default=None
-    )
+    parser.add_argument("--scenario", choices=[name for name, _, _ in SCENARIOS], default=None)
     parser.add_argument("--repeats", type=int, default=REPEATS)
     parser.add_argument("--json", action="store_true", help="emit JSON")
-    parser.add_argument(
-        "--compare", default=None, help="fail if a median regressed vs benchmarks.md"
-    )
+    parser.add_argument("--compare", default=None, help="fail if a median regressed vs benchmarks.md")
     args = parser.parse_args()
 
     selected = tuple(row for row in SCENARIOS if args.scenario in (None, row[0]))

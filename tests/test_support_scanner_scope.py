@@ -24,56 +24,18 @@ from src.calculator.champions.zilean import starting_revive_defense
 from src.calculator.data_fetcher import get_champion
 from src.calculator.stats import calculate_total_stats
 from src.calculator.support_effects import derive_ally_effects
-from src.calculator.support_scan import (
-    _ALLY_PROSE,
-    _MODULE_AUTHORED_HEAL_SLOTS,
-    _SCOPE_OVERRIDES,
-    _row_target,
-)
+from src.calculator.support_scan import _ALLY_PROSE, _MODULE_AUTHORED_HEAL_SLOTS, _SCOPE_OVERRIDES, _row_target
 
 # The six casts whose ally packet was a fabrication, with the sentence that
 # declares the row (cached ``data/champions.json`` prose, lowercased here as
 # ``_row_prose`` reads it).
 FABRICATED_ALLY_PACKETS = [
-    (
-        "Bel'Veth",
-        "R",
-        "Endless Banquet",
-        "consuming a void coral refreshes the duration of true form and "
-        "heals bel'veth",
-    ),
-    (
-        "Cassiopeia",
-        "E",
-        "Twin Fang",
-        "twin fang deals bonus magic damage and heals cassiopeia",
-    ),
-    (
-        "Ekko",
-        "W",
-        "Parallel Convergence",
-        "it detonates to grant him a shield for 2 seconds",
-    ),
-    (
-        "Locke",
-        "W",
-        "Soul Ignition",
-        "locke ends soul ignition and consumes his grey health to heal for "
-        "the same amount",
-    ),
-    (
-        "Vladimir",
-        "R",
-        "Hemoplague",
-        "heal vladimir for each infected champion",
-    ),
-    (
-        "Zilean",
-        "R",
-        "Chronoshift",
-        "zilean places a protective time rune on the target allied champion "
-        "or himself",
-    ),
+    ("Bel'Veth", "R", "Endless Banquet", "consuming a void coral refreshes the duration of true form and " "heals bel'veth"),
+    ("Cassiopeia", "E", "Twin Fang", "twin fang deals bonus magic damage and heals cassiopeia"),
+    ("Ekko", "W", "Parallel Convergence", "it detonates to grant him a shield for 2 seconds"),
+    ("Locke", "W", "Soul Ignition", "locke ends soul ignition and consumes his grey health to heal for " "the same amount"),
+    ("Vladimir", "R", "Hemoplague", "heal vladimir for each infected champion"),
+    ("Zilean", "R", "Chronoshift", "zilean places a protective time rune on the target allied champion " "or himself"),
 ]
 
 
@@ -87,15 +49,7 @@ def _coupled(champion, *, allies=("Jinx",), items=(), duration=12.0):
         "fight_duration": duration,
         "include_auto_attacks": True,
         "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
-        "allies": [
-            {
-                "champion": ally,
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-            for ally in allies
-        ],
+        "allies": [{"champion": ally, "level": 18, "items": [], "ally_effects_enabled": True} for ally in allies],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
@@ -107,9 +61,7 @@ def _grants(combat, source_prefix):
     return [
         event
         for event in combat["support_events"]
-        if event["attacker"] == "main"
-        and event["kind"] in {"heal", "shield"}
-        and event["source"].startswith(source_prefix)
+        if event["attacker"] == "main" and event["kind"] in {"heal", "shield"} and event["source"].startswith(source_prefix)
     ]
 
 
@@ -131,9 +83,7 @@ def _priced(champion, slot, *, ability_power=200.0):
     FABRICATED_ALLY_PACKETS,
     ids=[f"{name}-{slot}" for name, slot, _ability, _s in FABRICATED_ALLY_PACKETS],
 )
-def test_no_ally_is_granted_a_packet_its_sentence_never_gave_them(
-    champion, slot, ability, sentence
-):
+def test_no_ally_is_granted_a_packet_its_sentence_never_gave_them(champion, slot, ability, sentence):
     """No sentence of these six grants an ally anything, so no ally gets it.
 
     ``sentence`` is the cached prose the row is read from, carried here so a
@@ -141,15 +91,12 @@ def test_no_ally_is_granted_a_packet_its_sentence_never_gave_them(
     rather than quietly restoring the fabrication.
     """
     prose = " ".join(
-        str(effect.get("description", "")).lower()
-        for effect in get_champion(champion)["abilities"][slot][0].get("effects", [])
+        str(effect.get("description", "")).lower() for effect in get_champion(champion)["abilities"][slot][0].get("effects", [])
     )
     assert sentence in prose
 
     combat = _coupled(champion, items=["Rabadon's Deathcap"])
-    to_allies = [
-        event for event in _grants(combat, ability) if event["recipient"] != "main"
-    ]
+    to_allies = [event for event in _grants(combat, ability) if event["recipient"] != "main"]
     assert to_allies == [], f"{champion} {slot} still grants an ally {to_allies}"
 
 
@@ -171,9 +118,7 @@ def test_no_ally_is_granted_a_packet_its_sentence_never_gave_them(
         ("Ekko", "W", "Parallel Convergence", "Shield Strength", "shield", 480.0),
     ],
 )
-def test_the_sentence_that_names_only_the_caster_prices_a_self_grant(
-    champion, slot, ability, attribute, kind, amount
-):
+def test_the_sentence_that_names_only_the_caster_prices_a_self_grant(champion, slot, ability, attribute, kind, amount):
     rows = [row for row in _priced(champion, slot) if row["slot"] == slot]
 
     assert rows, f"{champion} {slot} priced nothing"
@@ -194,9 +139,7 @@ def test_the_sentence_that_names_only_the_caster_prices_a_self_grant(
         ("Ekko", "W", "Parallel Convergence", "shield", 180.0),
     ],
 )
-def test_a_self_grant_reaches_the_caster_in_the_coupled_walk(
-    champion, slot, ability, kind, amount
-):
+def test_a_self_grant_reaches_the_caster_in_the_coupled_walk(champion, slot, ability, kind, amount):
     combat = _coupled(champion)
     published = [event for event in _grants(combat, ability) if event["kind"] == kind]
 
@@ -235,19 +178,13 @@ def test_cassiopeia_heals_herself_on_every_twin_fang_of_the_walk():
         ("Locke", "W", "Soul Ignition", "Soul Ignition (grey health)"),
     ],
 )
-def test_a_slot_whose_owner_already_pays_emits_nothing_from_the_scanner(
-    champion, slot, ability, owner_source
-):
+def test_a_slot_whose_owner_already_pays_emits_nothing_from_the_scanner(champion, slot, ability, owner_source):
     assert (champion, slot) in _MODULE_AUTHORED_HEAL_SLOTS
     assert [row for row in _priced(champion, slot) if row["slot"] == slot] == []
 
     combat = _coupled(champion, items=["Rabadon's Deathcap"])
     assert _grants(combat, ability) == []
-    paid = [
-        event
-        for event in combat["healing_events"]
-        if event.get("attacker") == "main" and event.get("source") == owner_source
-    ]
+    paid = [event for event in combat["healing_events"] if event.get("attacker") == "main" and event.get("source") == owner_source]
     assert paid, f"{champion} {slot} lost its owner's receipt too"
     assert max(float(event["amount"]) for event in paid) > 0.0
 
@@ -289,15 +226,8 @@ def test_kindred_r_heals_every_selected_ally():
 
     assert {event["recipient"] for event in published} == {"ally:Jinx", "ally:Ashe"}
     assert {event["target_scope"] for event in published} == {"all_teammates"}
-    assert [event["amount"] for event in published] == [
-        pytest.approx(375.0),
-        pytest.approx(375.0),
-    ]
-    self_copy = [
-        event
-        for event in combat["healing_events"]
-        if event.get("attacker") == "main" and event.get("source") == "Lamb's Respite"
-    ]
+    assert [event["amount"] for event in published] == [pytest.approx(375.0), pytest.approx(375.0)]
+    self_copy = [event for event in combat["healing_events"] if event.get("attacker") == "main" and event.get("source") == "Lamb's Respite"]
     assert len(self_copy) == 1
     assert self_copy[0]["amount"] == pytest.approx(375.0)
 
@@ -311,27 +241,16 @@ class TestTheRecipientRule:
     """``_row_target``'s three answers, and the ally test's one narrowing."""
 
     def _resolve(self, prose, champion="Ekko"):
-        return _row_target(
-            prose,
-            champion=champion,
-            scope="one_teammate",
-            target_self=False,
-            override=None,
-        )
+        return _row_target(prose, champion=champion, scope="one_teammate", target_self=False, override=None)
 
     def test_a_named_ally_lets_the_row_leave_the_caster(self):
-        assert self._resolve("grants a shield to the target allied champion") == (
-            "one_teammate",
-            False,
-        )
+        assert self._resolve("grants a shield to the target allied champion") == ("one_teammate", False)
         assert self._resolve("heals allies") == ("one_teammate", False)
         assert self._resolve("shields her teammates") == ("one_teammate", False)
 
     def test_only_the_caster_named_is_a_self_grant(self):
         assert self._resolve("it detonates to grant him a shield") == ("self", True)
-        assert self._resolve(
-            "consuming a void coral heals bel'veth", champion="Bel'Veth"
-        ) == ("self", True)
+        assert self._resolve("consuming a void coral heals bel'veth", champion="Bel'Veth") == ("self", True)
         assert self._resolve("she heals herself") == ("self", True)
 
     def test_a_sentence_naming_no_recipient_is_refused(self):
@@ -340,11 +259,7 @@ class TestTheRecipientRule:
 
     def test_an_override_still_wins_over_the_sentence(self):
         assert _row_target(
-            "they revive while being healed",
-            champion="Zilean",
-            scope="one_teammate",
-            target_self=False,
-            override="all_teammates",
+            "they revive while being healed", champion="Zilean", scope="one_teammate", target_self=False, override="all_teammates"
         ) == ("all_teammates", False)
 
     def test_allied_alone_is_not_a_recipient(self):

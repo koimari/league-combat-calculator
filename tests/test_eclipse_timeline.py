@@ -1,9 +1,7 @@
 """Precision receipts for Eclipse's two-hit, cooldown-gated passive."""
 
 from src.calculator.ability_spec import DamagePart
-from src.calculator.champion_loadout import (
-    load_public_champion as _load_public_champion,
-)
+from src.calculator.champion_loadout import load_public_champion as _load_public_champion
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.fight.config import FightConfig
@@ -42,9 +40,7 @@ def _stats() -> dict:
     }
 
 
-def _ability(
-    name: str, cooldown: float = 5.0, time_offset: float | None = None
-) -> dict:
+def _ability(name: str, cooldown: float = 5.0, time_offset: float | None = None) -> dict:
     return {
         "name": name,
         "rank": 1,
@@ -62,21 +58,13 @@ def _fight(abilities: dict, *, duration: float, **kwargs) -> dict:
         _stats(),
         abilities,
         [{"name": "Eclipse"}],
-        FightConfig(
-            target_health=2000,
-            target_armor=0,
-            target_magic_resistance=0,
-            fight_duration_seconds=duration,
-            **kwargs,
-        ),
+        FightConfig(target_health=2000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=duration, **kwargs),
     )
 
 
 def test_eclipse_arms_on_two_distinct_ability_casts() -> None:
     """Two same-time casts complete one Eclipse pair at the cast boundary."""
-    fight = _fight(
-        {"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True
-    )
+    fight = _fight({"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True)
 
     row = fight["breakdown"]["proc_Eclipse"]
     assert row["count"] == 1
@@ -114,14 +102,7 @@ def test_eclipse_arms_on_two_distinct_ability_casts() -> None:
 
 def test_eclipse_prefers_authored_ability_hit_time() -> None:
     """An authored hit boundary makes the completed pair exact."""
-    fight = _fight(
-        {
-            "Q": _ability("Q", time_offset=0.25),
-            "W": _ability("W", time_offset=0.5),
-        },
-        duration=1.0,
-        one_rotation=True,
-    )
+    fight = _fight({"Q": _ability("Q", time_offset=0.25), "W": _ability("W", time_offset=0.5)}, duration=1.0, one_rotation=True)
 
     row = fight["breakdown"]["proc_Eclipse"]
     assert row["damage_events"] == [
@@ -152,11 +133,7 @@ def test_eclipse_prefers_authored_ability_hit_time() -> None:
 
 def test_eclipse_pairing_waits_for_cooldown_before_next_pair() -> None:
     """A second pair cannot proc until the six-second cooldown expires."""
-    fight = _fight(
-        {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)},
-        duration=7.0,
-        one_rotation=False,
-    )
+    fight = _fight({"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)}, duration=7.0, one_rotation=False)
 
     row = fight["breakdown"]["proc_Eclipse"]
     assert row["count"] == 2
@@ -168,12 +145,7 @@ def test_eclipse_pairing_waits_for_cooldown_before_next_pair() -> None:
 
 def test_eclipse_can_pair_an_ability_with_an_authored_auto_swing() -> None:
     """An ability and a separately authored same-time swing count twice."""
-    fight = _fight(
-        {"Q": _ability("Q")},
-        duration=1.0,
-        one_rotation=True,
-        auto_attack_uptime=1.0,
-    )
+    fight = _fight({"Q": _ability("Q")}, duration=1.0, one_rotation=True, auto_attack_uptime=1.0)
 
     row = fight["breakdown"]["proc_Eclipse"]
     assert row["count"] == 1
@@ -197,12 +169,7 @@ def test_ziggs_reviewed_single_hit_packets_keep_eclipse_event_order_exact() -> N
         },
         deterministic=True,
     )
-    result = run_fight(
-        _load_public_champion("Ziggs"),
-        12,
-        [get_item_by_name("Eclipse")],
-        params,
-    )
+    result = run_fight(_load_public_champion("Ziggs"), 12, [get_item_by_name("Eclipse")], params)
 
     row = result["breakdown"]["proc_Eclipse"]
     assert row["count"] >= 2

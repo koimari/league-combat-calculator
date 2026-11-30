@@ -6,11 +6,7 @@ import pytest
 
 from src.calculator.calculate import calculate_payload
 from src.calculator.champion_loadout import load_public_champion
-from src.calculator.champions import (
-    get_champion_module_contract,
-    parse_champion_abilities,
-    rumble,
-)
+from src.calculator.champions import get_champion_module_contract, parse_champion_abilities, rumble
 from src.calculator.champions.slot_extract import extract_named, extract_value
 from tests import cc_review, coverage_truth, row_review
 
@@ -23,13 +19,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Rumble")
-        assert rumble.MODULE_CC == {
-            "E": "slow",
-            "Q": "none",
-            "R": "slow",
-            "P": "none",
-            "W": "none",
-        }
+        assert rumble.MODULE_CC == {"E": "slow", "Q": "none", "R": "slow", "P": "none", "W": "none"}
         assert "slowing them for 2 seconds" in cc_review.slot_text(data, "E")
         assert "being slowed by 35%" in cc_review.slot_text(data, "R")
         # Flamespitter only scorches: no control word in the whole entry.
@@ -42,14 +32,8 @@ class TestReviewedCrowdControl:
         """Fifteen ticks on a 0.25-second beat, both halves sourced."""
         data = cc_review.kit("Rumble")
         q_text = cc_review.slot_text(data, "Q")
-        assert (
-            "activate his flamethrower for 3 seconds, spewing forth flames "
-            "in a frontal cone every 0.25 seconds" in q_text
-        )
-        assert (
-            "scorched for 0.6 seconds, taking magic damage every 0.25 "
-            "seconds" in q_text
-        )
+        assert "activate his flamethrower for 3 seconds, spewing forth flames " "in a frontal cone every 0.25 seconds" in q_text
+        assert "scorched for 0.6 seconds, taking magic damage every 0.25 " "seconds" in q_text
         (part,) = row_review.parts("Rumble", "Q")
         assert (part.time_offset, part.hit_interval, part.count) == (0.0, 0.25, 15)
         assert part.cc_kind == "none"
@@ -122,10 +106,7 @@ class TestHarpoonShred:
         ability = data["abilities"]["E"][0]
         one = extract_value(ability, "Magic Resistance Reduction", 5)
         assert (one, extract_value(ability, "Total MR Reduction", 5)) == (18, 36)
-        assert row_review.entry("Rumble", "E")["target_debuff"] == {
-            "mr_reduction_percent": one,
-            "duration": 4.0,
-        }
+        assert row_review.entry("Rumble", "E")["target_debuff"] == {"mr_reduction_percent": one, "duration": 4.0}
 
     def test_magic_inside_a_harpoon_window_meets_the_shred(self):
         payload = _traced("timed")
@@ -133,18 +114,12 @@ class TestHarpoonShred:
         assert harpoons == [0.0, 0.5, 6.25]
         # The published MR is the fight share: windows [0, 4.5] and [6.25, 8]
         # cover 6.25 of the 8 seconds.
-        assert payload["trace"]["effective_mr"] == pytest.approx(
-            _TARGET_MR * (1 - 0.18 * 6.25 / 8.0)
-        )
+        assert payload["trace"]["effective_mr"] == pytest.approx(_TARGET_MR * (1 - 0.18 * 6.25 / 8.0))
         # Each packet meets 100 * (1 - 0.18) = 82 after a harpoon opens its
         # 4s window, up to its end, and 100 elsewhere: a harpoon's own hit
         # at 0 or 6.25 meets 100, the one at 0.5 lands in the first window,
         # and R's ticks from 4.75 on land after the second closes at 4.5.
-        magic = [
-            line
-            for line in payload["trace"]["lines"]
-            if line["damage_class"] == "magic"
-        ]
+        magic = [line for line in payload["trace"]["lines"] if line["damage_class"] == "magic"]
         assert {line["source"] for line in magic} == {"E", "Q", "R"}
         for line in magic:
             inside = any(start < line["time"] <= start + 4.0 for start in harpoons)
@@ -203,29 +178,15 @@ class TestOverheatedOnHit:
             "ultimate_delay_seconds": 2.0,
         }
         # No scenario option speaks for the heat state any more.
-        assert not [
-            option
-            for option in get_champion_module_contract("Rumble").options
-            if "overheat" in str(option.get("name", ""))
-        ]
+        assert not [option for option in get_champion_module_contract("Rumble").options if "overheat" in str(option.get("name", ""))]
 
     def test_the_rider_is_the_cached_bonus_magic_damage_row(self):
         ability = cc_review.kit("Rumble")["abilities"]["P"][0]
-        expected = extract_named(
-            ability,
-            "Bonus Magic Damage",
-            18,
-            dict(row_review.STATS),
-            dict(row_review.TARGET),
-        )
+        expected = extract_named(ability, "Bonus Magic Damage", 18, dict(row_review.STATS), dict(row_review.TARGET))
         # 40 (level 18) + 25% of 200 AP + 4% of a 2500 HP target.
         assert expected == pytest.approx(40.0 + 50.0 + 100.0)
         entry = row_review.entry("Rumble", "passive")
-        assert entry["on_hit"] == {
-            "name": "Junkyard Titan (on-hit)",
-            "damage_per_hit": pytest.approx(expected),
-            "damage_type": "magic",
-        }
+        assert entry["on_hit"] == {"name": "Junkyard Titan (on-hit)", "damage_per_hit": pytest.approx(expected), "damage_type": "magic"}
         assert entry["total_raw"] == 0.0
 
     def test_a_fight_that_never_fills_the_bar_prices_neither_half(self):
@@ -242,9 +203,7 @@ class TestOverheatedOnHit:
             }
         )
         assert "on_hit_ability_passive" not in payload["breakdown"]
-        assert payload["champion_stats"]["bonus_attack_speed"] == pytest.approx(
-            _UNHEATED_BONUS_ATTACK_SPEED
-        )
+        assert payload["champion_stats"]["bonus_attack_speed"] == pytest.approx(_UNHEATED_BONUS_ATTACK_SPEED)
 
     def test_a_fight_that_fills_the_bar_buys_the_swings_and_the_attack_speed(self):
         """The two halves are one purchase, and the plan decides its size."""
@@ -262,14 +221,10 @@ class TestOverheatedOnHit:
         row = payload["breakdown"]["on_hit_ability_passive"]
         assert row["name"] == "Junkyard Titan (on-hit)"
         assert row["count"] == 4
-        assert row["total_damage"] == pytest.approx(
-            row["damage_per_hit"] * row["count"], rel=1e-2
-        )
+        assert row["total_damage"] == pytest.approx(row["damage_per_hit"] * row["count"], rel=1e-2)
         # One 4-second window in a 30-second fight: 130% at level 18 over
         # the share of the fight it covers.
-        assert payload["champion_stats"][
-            "bonus_attack_speed"
-        ] - _UNHEATED_BONUS_ATTACK_SPEED == pytest.approx(130.0 * 4.0 / 30.0)
+        assert payload["champion_stats"]["bonus_attack_speed"] - _UNHEATED_BONUS_ATTACK_SPEED == pytest.approx(130.0 * 4.0 / 30.0)
 
     def test_the_lockout_silences_the_casts_it_eats(self):
         """The window sits where it happens, not off the end of the fight."""
@@ -287,9 +242,7 @@ class TestOverheatedOnHit:
         # The bar fills at 7.77 and again at 22.93; each buys four seconds
         # in which nothing casts at all.
         for start in (7.772727, 22.931818):
-            assert not [
-                time for time in times if start + 1e-3 < time < start + 4.0
-            ], f"a cast landed inside the {start:.2f}s lockout"
+            assert not [time for time in times if start + 1e-3 < time < start + 4.0], f"a cast landed inside the {start:.2f}s lockout"
 
     def test_an_autos_only_fight_never_overheats(self):
         """No cast, no Heat, and nothing to derive a window from."""
@@ -305,9 +258,7 @@ class TestOverheatedOnHit:
             }
         )
         assert "on_hit_ability_passive" not in payload["breakdown"]
-        assert payload["champion_stats"]["bonus_attack_speed"] == pytest.approx(
-            _UNHEATED_BONUS_ATTACK_SPEED
-        )
+        assert payload["champion_stats"]["bonus_attack_speed"] == pytest.approx(_UNHEATED_BONUS_ATTACK_SPEED)
 
 
 class TestCoverageMap:
@@ -345,6 +296,4 @@ class TestCoverageMap:
             for level in effect["leveling"] or []
         }
         assert not any("Damage" in name for name in rows)
-        assert "grant himself a shield" in cc_review.slot_text(
-            cc_review.kit("Rumble"), "W"
-        )
+        assert "grant himself a shield" in cc_review.slot_text(cc_review.kit("Rumble"), "W")

@@ -1,5 +1,3 @@
-"""Gangplank's burning passive, attack-like Parrrley and cannon waves."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -13,19 +11,14 @@ from ..cast_event_row import cast_time as _row_cast_time
 from .charge_cadence import ChargeRule
 from .engine import SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, named_damage, no_damage, ranked_slot
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
-from .source_receipts import load_champion_sources, state_receipt
+from .source_receipts import state_receipt
 
 _GANGPLANK_W_SPELL = spell_object("Gangplank", "GangplankW")
 _GANGPLANK_R_SPELL = spell_object("Gangplank", "GangplankR")
 
-
-# The ceiling on the derived count: the packet count a proc row publishes
-# is what the walk may fill, and ten empowered attacks is longer than any
-# fight this engine prices.
 _P_MAX_PROCS = 10
 
 
@@ -34,23 +27,13 @@ def _trial_proc(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     procs = min(max(int(ctx.option("p_procs")), 0), 10)
     requested = ctx.options.get("p_procs") is not None
     if procs <= 0 and requested:
-        return no_damage(
-            ctx,
-            name="Trial by Fire",
-            reason="The request asked for no empowered attack.",
-            slot="P",
-        )
-    per_tick = (
-        extract_named(ability, "Bonus True Damage", ctx.level, ctx.stats, ctx.target)
-        / 10.0
-    )
+        return no_damage(ctx, name="Trial by Fire", reason="The request asked for no empowered attack.", slot="P")
+    per_tick = extract_named(ability, "Bonus True Damage", ctx.level, ctx.stats, ctx.target) / 10.0
     return {
         "name": "Trial by Fire",
         "damage_type": "true",
         "total_raw": per_tick * 10 * procs,
-        "parts": (
-            DamagePart("true", per_tick, count=10, time_offset=0.0, hit_interval=0.25),
-        ),
+        "parts": (DamagePart("true", per_tick, count=10, time_offset=0.0, hit_interval=0.25),),
         "proc_count": procs,
         "armed_procs": {
             "arming_slots": (),
@@ -73,30 +56,13 @@ _parrrley = named_damage(
     "physical",
     crit_effectiveness=1.0,
     basic_damage=True,
-    applies_item_on_hits={
-        "effectiveness": 1.0,
-        "hits": 1,
-        "triggers": ("on_hit", "on_attack"),
-    },
+    applies_item_on_hits={"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")},
     event_order_certified="single_hit",
-    detail="Ranged attack: applies on-hit/on-attack effects and may critically strike "
-    "for the sourced 230% modifier.",
+    detail="Ranged attack: applies on-hit/on-attack effects and may critically strike " "for the sourced 230% modifier.",
 )
 
-
-# Remove Scurvy's typed declaration.  The heal values are the cached W
-# rows (atom-backed: ability.heal.modifier_0/1/2 + timing.cooldown,
-# hashes verified); the cleanse scope (CC-only, airborne
-# displacement-override) is wiki prose plus the game file
-# (canCastWhileDisabled true / cannotBeSuppressed true, the QSS/
-# Mercurial flag pair).  The heal is authored by the self-heal rule
-# (healing.py: flat + 90% AP + 13% missing health); the cleanse rides
-# the item-cleanse kernel via one kind="cleanse" packet per W cast.
-# W stays OUT of outgoing damage.
-_W_HEAL_FLAT = tuple(
-    data_value_at_rank(_GANGPLANK_W_SPELL, "BaseHeal", rank) for rank in range(1, 6)
-)
-_W_HEAL_AP_PERCENT = 90.0  # binary calculation coefficient; no direct DataValue
+_W_HEAL_FLAT = tuple(data_value_at_rank(_GANGPLANK_W_SPELL, "BaseHeal", rank) for rank in range(1, 6))
+_W_HEAL_AP_PERCENT = 90.0
 _W_HEAL_MISSING_HEALTH_PERCENT = data_value(_GANGPLANK_W_SPELL, "PercentHeal")
 _W_COOLDOWN = (22.0, 20.0, 18.0, 16.0, 14.0)
 _W_COST = (60.0, 70.0, 80.0, 90.0, 100.0)
@@ -104,18 +70,6 @@ _W_EXCLUDED_CONTROL_KINDS = ("airborne", "knockback", "knockup")
 
 
 class _RemoveScurvyRule(NamedTuple):
-    """The typed Remove Scurvy declaration.
-
-    The heal (flat + 90% AP + 13% missing health) and the cleanse are
-    SEPARATE authored effects: the heal is the self-heal receipt, the
-    cleanse is one kernel packet per W cast.  The W cast is the
-    activation and there is NO user toggle (the source supports the cast,
-    not an optional cleanse); every W cast heals AND cleanses (one-use
-    per fight).  The cleanse is CC-only and castable while disabled
-    (not under suppression/stasis); the airborne displacement override
-    is a named boundary.
-    """
-
     heal: Mapping[str, Any]
     cooldown: tuple[float, ...]
     cost: tuple[float, ...]
@@ -124,17 +78,12 @@ class _RemoveScurvyRule(NamedTuple):
     source: Mapping[str, Any]
 
     def public_receipt(self) -> dict[str, Any]:
-        """The published heal and cleanse contract."""
         return state_receipt("Gangplank — Remove Scurvy (W)", self)
 
 
 REMOVE_SCURVY_RULE = _RemoveScurvyRule(
     heal=MappingProxyType(
-        {
-            "flat": _W_HEAL_FLAT,
-            "ap_percent": _W_HEAL_AP_PERCENT,
-            "missing_health_percent": _W_HEAL_MISSING_HEALTH_PERCENT,
-        }
+        {"flat": _W_HEAL_FLAT, "ap_percent": _W_HEAL_AP_PERCENT, "missing_health_percent": _W_HEAL_MISSING_HEALTH_PERCENT}
     ),
     cooldown=_W_COOLDOWN,
     cost=_W_COST,
@@ -157,30 +106,20 @@ REMOVE_SCURVY_RULE = _RemoveScurvyRule(
                 "ability.heal.modifier_2 a89abd1a84627e06",
                 "timing.cooldown 3cab27d68bef338c",
             ),
-            "note": "cleanse scope is CC-only, wiki-prose; the airborne "
-            "displacement override needs a blink/dash (named boundary).",
+            "note": "cleanse scope is CC-only, wiki-prose; the airborne " "displacement override needs a blink/dash (named boundary).",
         }
     ),
 )
 
 
 def _require_w_rows(ability: Mapping[str, Any]) -> None:
-    """Fail loud when the W heal row or its modifiers are missing.
-
-    The heal (healing.py) and the typed declaration both read the cached
-    "Heal" row; a missing row must never price a silent zero (the repo's
-    fail-closed convention).
-    """
     for effect in ability.get("effects", []):
         for leveling in effect.get("leveling", []):
             if leveling.get("attribute") != "Heal":
                 continue
             modifiers = leveling.get("modifiers", [])
             if len(modifiers) < 3:
-                raise KeyError(
-                    "Gangplank W 'Heal' row is missing the flat / % AP / "
-                    "% missing health modifiers"
-                )
+                raise KeyError("Gangplank W 'Heal' row is missing the flat / % AP / " "% missing health modifiers")
             return
     raise KeyError("Gangplank Remove Scurvy has no 'Heal' leveling row")
 
@@ -188,72 +127,41 @@ def _require_w_rows(ability: Mapping[str, Any]) -> None:
 @ability_slot()
 def _remove_scurvy(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     _require_w_rows(ability)
-    return no_damage(
-        ctx,
-        name="Remove Scurvy",
-        reason="Heal and cleanse only; no outgoing damage is listed.",
-    )
+    return no_damage(ctx, name="Remove Scurvy", reason="Heal and cleanse only; no outgoing damage is listed.")
 
 
 _powder_keg = named_damage(
     "Bonus Champion Damage",
     "physical",
     event_order_certified="single_hit",
-    detail="Champion keg branch: triggering attack plus the sourced bonus; 40% "
-    "armor-ignore is retained in provenance.",
+    detail="Champion keg branch: triggering attack plus the sourced bonus; 40% " "armor-ignore is retained in provenance.",
 )
 
 
 @ranked_slot
-def _cannon_barrage(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _cannon_barrage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     fire_at_will = bool(ctx.option("r_fire_at_will"))
     deaths_daughter = bool(ctx.option("r_deaths_daughter"))
-    waves = (
-        18 if fire_at_will else int(data_value(_GANGPLANK_R_SPELL, "TotalWavesTooltip"))
-    )
+    waves = 18 if fire_at_will else int(data_value(_GANGPLANK_R_SPELL, "TotalWavesTooltip"))
     magic_attr = "Magic Damage Per Wave"
     per_wave = extract_named(ability, magic_attr, rank, ctx.stats, ctx.target)
     total = per_wave * waves
-    parts: list[DamagePart] = [
-        DamagePart("magic", per_wave, count=waves, time_offset=0.0, hit_interval=0.6667)
-    ]
+    parts: list[DamagePart] = [DamagePart("magic", per_wave, count=waves, time_offset=0.0, hit_interval=0.6667)]
     if deaths_daughter:
-        true = extract_named(
-            ability, "True Damage with Death's Daughter", rank, ctx.stats, ctx.target
-        )
+        true = extract_named(ability, "True Damage with Death's Daughter", rank, ctx.stats, ctx.target)
         total += true
         parts.append(DamagePart("true", true, time_offset=2.25))
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = tuple(parts)
     entry["detail"] = (
-        f"{waves} wave(s); Fire at Will={'on' if fire_at_will else 'off'}, Death's "
-        f"Daughter={'on' if deaths_daughter else 'off'}."
+        f"{waves} wave(s); Fire at Will={'on' if fire_at_will else 'off'}, Death's " f"Daughter={'on' if deaths_daughter else 'off'}."
     )
     return entry
 
 
-SLOTS = {
-    "P": _trial_proc,
-    "Q": _parrrley,
-    "W": _remove_scurvy,
-    "E": _powder_keg,
-    "R": _cannon_barrage,
-}
-# P burns and Q is a ranged shot — neither controls.  E's explosion leaves
-# enemies "slowed for 2 seconds" and each R wave "slows them by 30% for 0.5
-# seconds".  W is the self-cleanse and authors no damage part.
+SLOTS = {"P": _trial_proc, "Q": _parrrley, "W": _remove_scurvy, "E": _powder_keg, "R": _cannon_barrage}
 MODULE_CC = {"P": "none", "Q": "none", "E": "slow", "R": "slow", "W": "none"}
 
-
-# What this module says about its charge slot (charge_cadence.py).
 CHARGE_RULES = {
     "E": ChargeRule(
         why=(
@@ -267,57 +175,15 @@ CHARGE_RULES = {
         charges=1,
     )
 }
-parse_abilities = build_parser(
-    SLOTS, "Gangplank", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES
-)
-
-OPTIONS = [
-    int_option(
-        "p_procs",
-        0,
-        minimum=0,
-        maximum=_P_MAX_PROCS,
-        label=(
-            "Trial by Fire procs; unset derives them from the cached "
-            "cooldown, which a Powder Keg explosion would reset"
-        ),
-        derives=True,
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    bool_option(
-        "r_fire_at_will",
-        False,
-        label="Cannon Barrage Fire at Will upgrade",
-        rotation={"role": "irrelevant", "slot": "R"},
-    ),
-    bool_option(
-        "r_deaths_daughter",
-        False,
-        label="Cannon Barrage Death's Daughter upgrade",
-        rotation={"role": "irrelevant", "slot": "R"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Trial by Fire is an explicit 10-tick true-damage burn per empowered attack; "
-    "Parrrley cannot also apply it.",
-    "Powder Keg's triggering attack is a separate authored input, never fabricated.",
-    "The packet keeps the bonus champion branch and the armor-ignore note.",
-    "Cannon Barrage exposes the 12/18-wave and Death's Daughter branches with ordered tick events.",
-]
-
-SOURCES = load_champion_sources("Gangplank")
+parse_abilities = build_parser(SLOTS, "Gangplank", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES)
 
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Gangplank self-healing events from its authored packet."""
     healing = []
     w = _healing.ability_json(ctx.champion_data, "W")
     w_rank = _healing.parsed_rank(ctx.ability_damages, "W")
     w_flat = extract_named(w, "Heal", w_rank, ctx.champion_stats)
-    remove_scurvy_heal = _healing.flat_plus_missing_heal(
-        w_flat, _healing.leveling_ratio(w, "Heal", "missing health", w_rank)
-    )
+    remove_scurvy_heal = _healing.flat_plus_missing_heal(w_flat, _healing.leveling_ratio(w, "Heal", "missing health", w_rank))
     for cast in ctx.cast_timeline or []:
         if cast.get("slot") != "W":
             continue
@@ -329,13 +195,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 "source": "Remove Scurvy",
                 "kind": "champion_ability",
                 "actor_wide": True,
-                # Remove Scurvy is the game's canCastWhileDisabled: being
-                # crowd-controlled is the reason to cast it, so the heal
-                # is exempt from the walk's attacker-state gate on the
-                # crowd-control branch only (stasis, invulnerable and
-                # untargetable still block it — the wiki Cleanse atom).
-                # It rides no damage event, so the cast is all it has to
-                # name; the flag is what says so.
                 "cast_while_disabled": True,
             }
         )

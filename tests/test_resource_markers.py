@@ -55,11 +55,7 @@ def test_the_tracked_resource_answers_present_on_this_checkout() -> None:
 
 def test_no_skip_reason_can_name_two_resources() -> None:
     """Overlapping phrases would pick a marker by dict order, silently."""
-    phrases = [
-        (marker, phrase)
-        for marker, group in resource_markers.RESOURCES.items()
-        for phrase in group
-    ]
+    phrases = [(marker, phrase) for marker, group in resource_markers.RESOURCES.items() for phrase in group]
     for marker, phrase in phrases:
         for other, candidate in phrases:
             assert other == marker or phrase not in candidate, (marker, other)
@@ -71,10 +67,7 @@ def test_a_worker_hands_its_counts_to_the_xdist_controller() -> None:
     Every worker collects the whole set and deselects the same nodes, so
     the controller takes the largest count rather than a sum.
     """
-    node = SimpleNamespace(
-        workeroutput={resource_gate.NOT_RUN_WIRE: {TRACKED_RESOURCE: 78}},
-        config=SimpleNamespace(stash=pytest.Stash()),
-    )
+    node = SimpleNamespace(workeroutput={resource_gate.NOT_RUN_WIRE: {TRACKED_RESOURCE: 78}}, config=SimpleNamespace(stash=pytest.Stash()))
     conftest.pytest_testnodedown(node, None)
     conftest.pytest_testnodedown(node, None)
     assert node.config.stash[resource_gate.NOT_RUN] == {TRACKED_RESOURCE: 78}
@@ -108,9 +101,7 @@ def test_a_planted_guard_is_still_found(tmp_path) -> None:
         ),
         encoding="utf-8",
     )
-    assert resource_markers.guarded_tests(planted) == {
-        "test_reads_the_corpus": "needs_game_files"
-    }
+    assert resource_markers.guarded_tests(planted) == {"test_reads_the_corpus": "needs_game_files"}
     assert len(resource_markers.check(tmp_path)) == 1
 
 
@@ -120,13 +111,7 @@ def test_a_skip_about_something_else_is_not_this_rule(tmp_path) -> None:
     planted.write_text(
         "import pytest"
         + chr(10) * 2
-        + chr(10).join(
-            (
-                "def test_needs_a_clean_directory():",
-                "    pytest.skip('tmp_path lives inside a git repository')",
-                "",
-            )
-        ),
+        + chr(10).join(("def test_needs_a_clean_directory():", "    pytest.skip('tmp_path lives inside a git repository')", "")),
         encoding="utf-8",
     )
     assert resource_markers.guarded_tests(planted) == {}
@@ -135,7 +120,5 @@ def test_a_skip_about_something_else_is_not_this_rule(tmp_path) -> None:
 @pytest.mark.parametrize("marker", sorted(resource_gate.RESOURCES))
 def test_each_marker_is_registered(marker: str, pytestconfig) -> None:
     """An unregistered marker is a typo pytest answers with a warning."""
-    registered = {
-        line.split(":", 1)[0] for line in pytestconfig.getini("markers") if line
-    }
+    registered = {line.split(":", 1)[0] for line in pytestconfig.getini("markers") if line}
     assert marker in registered

@@ -1,23 +1,9 @@
-"""Nocturne: full-entry-reviewed packet module.
-
-E (Unspeakable Horror) prices four sourced 0.5-second tether ticks.
-W (Shroud of Darkness) is two grants under one slot.  Its PASSIVE half, the
-cached "Bonus Attack Speed" row, has no duration at all, so it rides a
-BUFF-phase ``stat_buff`` at full value whenever W is ranked.  Its active half
-only doubles that row to "Enhanced Bonus Attack Speed" for 5 seconds upon
-successfully blocking a hostile effect, which a damage package does not imply:
-``w_spellshield_block`` arms it, and only the difference between the two rows is
-time-weighted onto the 5-second window.  W is therefore modeled here rather than
-the packet's zero-damage row.
-"""
-
 from functools import partial
 from typing import Any
 
 from ..binary_roots import data_value, spell_object
 from ..control_spec import ControlScope
 from .engine import BUFF, SlotCtx
-from .inputs import bool_option
 from .module_helpers import buff_window_share, ranked_slot, steroid_entry
 from .packet_module import build_packet_module
 from .slot_control import with_control_event
@@ -26,37 +12,13 @@ from .slotlib import with_item_on_hits
 
 PACKET_SHA256 = "0ce5c515d925ee81726b3430bfa9068b01a64a9901b67361a7f8da766fd561b8"
 
-# HARDCODED: verify on patch updates — the enhanced window is cached W
-# prose ("Shroud of Darkness' bonus attack speed is doubled for 5
-# seconds"); both percentages are JSON leveling rows.
-# ROOTED IN THE BINARY (NocturneShroudofDarkness.DoubleASDuration);
-# the cached W prose ("doubled for 5 seconds") corroborates it.
-_W_ENHANCED_SECONDS = data_value(
-    spell_object("Nocturne", "NocturneShroudofDarkness"), "DoubleASDuration"
-)
+_W_ENHANCED_SECONDS = data_value(spell_object("Nocturne", "NocturneShroudofDarkness"), "DoubleASDuration")
 
-
-# Unspeakable Horror's fear lands when the tether completes: "if the tether
-# is not broken, the target is feared for a duration" (cached E prose), and
-# the packet's four 0.5s ticks below span exactly that 2-second tether.
 _E_TETHER_SECONDS = 2.0
 
 
 def _tether_fear(compiled):
-    """E: the sourced fear the held tether ends on.
-
-    ``with_control_event`` reads the Disable Duration row off the packet,
-    so the interval and its source atom come from the same evidence the
-    ticks do.  Breaking the tether is the enemy's answer, not the cast's,
-    so it is the ``e_tether_holds`` state rather than a module default.
-    The tether binds "the target", so the first roster enemy holds the fear.
-    """
-    armed = with_control_event(
-        compiled,
-        duration_attr="Disable Duration",
-        time_offset=_E_TETHER_SECONDS,
-        scope=ControlScope.ONE_TARGET,
-    )
+    armed = with_control_event(compiled, duration_attr="Disable Duration", time_offset=_E_TETHER_SECONDS, scope=ControlScope.ONE_TARGET)
 
     def parse(ctx):
         return armed(ctx) if ctx.option("e_tether_holds") else compiled(ctx)
@@ -66,19 +28,13 @@ def _tether_fear(compiled):
 
 
 @ranked_slot
-def _shroud_of_darkness(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: the permanent 30-50% attack speed, doubled on a blocked cast."""
+def _shroud_of_darkness(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     passive_as = extract_value(ability, "Bonus Attack Speed", rank)
     enhanced_as = extract_value(ability, "Enhanced Bonus Attack Speed", rank)
     blocked = bool(ctx.option("w_spellshield_block"))
     share = buff_window_share(ctx, _W_ENHANCED_SECONDS) if blocked else 0.0
     bonus_as = passive_as + (enhanced_as - passive_as) * share
-    # "Passive: Nocturne gains bonus attack speed" (cached W effect 0): the
-    # base row is innate, so autos-only keeps it. The enhanced half rides
-    # the option's declared block, not a cast either.
     return steroid_entry(
         ability,
         rank,
@@ -95,90 +51,14 @@ def _shroud_of_darkness(
 
 _shroud_of_darkness.phase = BUFF
 
-
-# Cached kit review.  Q's shadow blade only "deal[s] physical damage to
-# enemies hit" — its one "slow" word is the dusk trail "slowly
-# disappear[ing]", not a slow applied to anyone.  E's tether ticks for
-# magic damage and, unbroken, "the target is feared for a duration while
-# being slowed by 90%": the fear is the immobilize the slow rides with.  R
-# nearsights, which is not an immobilize and has no kind in the vocabulary
-# (the Graves W reading), and its damaging recast dash applies nothing.
-# W (spell shield) deals no damage, and P is absent because Umbra Blades is
-# an on-hit rider on the auto stream rather than an ability event.
 MODULE_CC = {"Q": "none", "E": "fear", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Nocturne",
     PACKET_SHA256,
-    packet_tick_fixes={
-        "Unspeakable Horror": {
-            "count": 4,
-            "first_tick": 0.5,
-            "tick_interval": 0.5,
-            "dot_duration": 2.0,
-        }
-    },
-    # Duskbringer's blade hits each enemy in its line once and Paranoia's
-    # recast dash damages once on arrival — the boundary claim that carries
-    # MODULE_CC's reviewed answers into the event ledger.  E already
-    # authors its own four-tick tether timing above.
+    packet_tick_fixes={"Unspeakable Horror": {"count": 4, "first_tick": 0.5, "tick_interval": 0.5, "dot_duration": 2.0}},
     single_hit_slots=frozenset({"Q", "R"}),
-    slot_parsers={
-        "W": _shroud_of_darkness,
-    },
-    slot_wrappers={
-        "P": partial(
-            with_item_on_hits, effectiveness=1.0, hits=1, triggers=("on_hit",)
-        ),
-        "E": _tether_fear,
-    },
+    slot_parsers={"W": _shroud_of_darkness},
+    slot_wrappers={"P": partial(with_item_on_hits, effectiveness=1.0, hits=1, triggers=("on_hit",)), "E": _tether_fear},
     cc_kinds=MODULE_CC,
 )
-
-OPTIONS = [
-    *list(OPTIONS),
-    bool_option(
-        "e_tether_holds",
-        True,
-        label="Unspeakable Horror tether holds",
-        rotation={
-            "role": "self_state",
-            "slot": "E",
-            "note": "Arms E's sourced fear at the end of its 2-second tether; "
-            "breaking the tether is the enemy's answer, not a cast edge.",
-        },
-    ),
-    bool_option(
-        "w_spellshield_block",
-        False,
-        label="Shroud of Darkness blocked a hostile spell (doubles its AS)",
-        rotation={
-            "role": "self_state",
-            "slot": "W",
-            "note": "Arms W's own doubled attack speed; the block is state the "
-            "enemy creates, not a cross-slot cast edge.",
-        },
-    ),
-]
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "W (Shroud of Darkness) grants its passive 30 to 50% Bonus Attack Speed "
-    "unconditionally.",
-    "The cached text gives that half no duration, so the engine applies it to the "
-    "auto count.",
-    "The active's Enhanced Bonus Attack Speed row, 60 to 100%, is opt-in through "
-    "w_spellshield_block.",
-    "It needs an enemy cast for the spell shield to block, which a damage package "
-    "does not imply.",
-    "When armed, only the difference between the two rows is time-weighted over the "
-    "sourced 5s window.",
-    "E (Unspeakable Horror) authors its sourced fear at the end of the 2s tether when "
-    "e_tether_holds is on.",
-    "That default is what E's four priced tether ticks already assume.",
-    "Turning it off withholds the fear interval only; the tick count is not "
-    "re-derived for an early break.",
-]
-
-# No MODULE_COVERAGE: every one of the five slots emits a priced row now
-# (W's own attack-speed steroid replaces the packet's zero-damage row).

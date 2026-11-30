@@ -1,5 +1,3 @@
-"""Graves' pellet autos, delayed Q detonation and True Grit state."""
-
 from __future__ import annotations
 
 import re
@@ -7,26 +5,12 @@ from typing import Any
 
 from ..ability_prose import CachedSentence
 from .engine import BUFF, SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, named_damage, no_damage, ranked_slot
 from .shared_mechanics import multi_pass_damage
-from .slot_extract import (
-    ability_name,
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
-from .source_receipts import load_champion_sources
+from .slot_extract import ability_name, extract_named, find_named_leveling, sum_modifiers
 
 
-def _level_scaling(
-    ability: dict[str, Any],
-    occurrence: int,
-    level: int,
-    stats: dict[str, float],
-    *,
-    target: dict[str, float],
-) -> float:
+def _level_scaling(ability: dict[str, Any], occurrence: int, level: int, stats: dict[str, float], *, target: dict[str, float]) -> float:
     leveling = find_named_leveling(ability, "Per-Level Scaling", occurrence)
     if leveling is None:
         return 0.0
@@ -38,16 +22,11 @@ def _new_destiny(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None
     total_ratio = _level_scaling(ability, 2, ctx.level, ctx.stats, target=ctx.target)
     critical = bool(ctx.option("p_critical_pellets"))
     if critical:
-        total_ratio = _level_scaling(
-            ability, 3, ctx.level, ctx.stats, target=ctx.target
-        )
+        total_ratio = _level_scaling(ability, 3, ctx.level, ctx.stats, target=ctx.target)
     entry = no_damage(
         ctx,
         name="New Destiny",
-        reason=(
-            "Shotgun reload/pellet state is explicit; all pellets hitting one target "
-            "is the selected auto packet."
-        ),
+        reason=("Shotgun reload/pellet state is explicit; all pellets hitting one target " "is the selected auto packet."),
         slot="P",
     )
     if entry is not None:
@@ -56,36 +35,22 @@ def _new_destiny(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None
             "damage_ratio": total_ratio / 100.0,
             "damage_type": "physical",
         }
-        entry["detail"] = (
-            f"{total_ratio:g}% AD across the authored pellet cone; critical pellet "
-            f"branch={'on' if critical else 'off'}."
-        )
+        entry["detail"] = f"{total_ratio:g}% AD across the authored pellet cone; critical pellet " f"branch={'on' if critical else 'off'}."
     return entry
 
 
 _end_of_line = multi_pass_damage(
     "physical",
     passes=(("Physical Damage", 0.25), ("Physical Damage", 2.25)),
-    detail=(
-        "Round pass plus powder-trail detonation; terrain collision shortens the sourced delay."
-    ),
+    detail=("Round pass plus powder-trail detonation; terrain collision shortens the sourced delay."),
 )
-
 
 _smoke_screen = named_damage(
-    "Magic Damage",
-    "magic",
-    time_offset=0.25,
-    detail="Impact damage plus 4-second nearsight cloud; slow/vision are utility.",
+    "Magic Damage", "magic", time_offset=0.25, detail="Impact damage plus 4-second nearsight cloud; slow/vision are utility."
 )
 
-
-# True Grit's cached stack cap and the seconds one stack stands.
 _TRUE_GRIT = CachedSentence(
-    re.compile(
-        r"generating a stack of True Grit for (?P<seconds>\d+(?:\.\d+)?) seconds, "
-        r"stacking up to (?P<stacks>\d+) times"
-    ),
+    re.compile(r"generating a stack of True Grit for (?P<seconds>\d+(?:\.\d+)?) seconds, " r"stacking up to (?P<stacks>\d+) times"),
     missing=(
         "Graves E: the cached active no longer states True Grit's stack life "
         "and cap ('a stack of True Grit for N seconds, stacking up to N times')"
@@ -94,13 +59,9 @@ _TRUE_GRIT = CachedSentence(
 
 
 @ranked_slot
-def _quickdraw(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _quickdraw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_armor = extract_named(ability, "Bonus Armor", rank, ctx.stats, ctx.target)
-    per_mr = extract_named(
-        ability, "Bonus Magic Resistance", rank, ctx.stats, ctx.target
-    )
+    per_mr = extract_named(ability, "Bonus Magic Resistance", rank, ctx.stats, ctx.target)
     requested = ctx.options.get("e_true_grit_stacks")
     seconds, max_stacks = _TRUE_GRIT.stack_terms(ability)
     if requested is None:
@@ -115,10 +76,6 @@ def _quickdraw(
             ),
         )
         if entry is not None:
-            # Only Quickdraw stacks it, and a dash TOWARD a champion banks two
-            # where this walks one, so the level is a floor. The cooldown the
-            # schedule uses carries haste but not the pellet refund, which is
-            # the same floor from the other side.
             entry["stat_ramp"] = {
                 "per_stack": {"armor": per_armor, "magic_resistance": per_mr},
                 "max_stacks": max_stacks,
@@ -134,10 +91,7 @@ def _quickdraw(
     entry = no_damage(
         ctx,
         name=ability_name(ability),
-        reason=(
-            f"{stacks} True Grit stack(s): +{armor:g} armor/+{mr:g} MR; dash/reload "
-            f"are state-only."
-        ),
+        reason=(f"{stacks} True Grit stack(s): +{armor:g} armor/+{mr:g} MR; dash/reload " f"are state-only."),
     )
     if entry is not None:
         entry["stat_buff"] = {"armor": armor, "magic_resistance": mr}
@@ -146,67 +100,14 @@ def _quickdraw(
 
 _quickdraw.phase = BUFF
 
-
 _collateral_damage = named_damage(
-    lambda ctx: (
-        "Reduced Damage"
-        if bool(ctx.option("r_secondary_target"))
-        else "Physical Damage"
-    ),
+    lambda ctx: ("Reduced Damage" if bool(ctx.option("r_secondary_target")) else "Physical Damage"),
     "physical",
     time_offset=0.25,
     detail="Primary shell or reduced cone explosion branch selected explicitly.",
 )
 
-
-SLOTS = {
-    "P": _new_destiny,
-    "Q": _end_of_line,
-    "W": _smoke_screen,
-    "E": _quickdraw,
-    "R": _collateral_damage,
-}
-# W's canister "slows them by 50% for 0.5 seconds" (its nearsight is not an
-# immobilize and has no kind in the vocabulary); Q's round and detonation
-# and R's shell only damage.  P's Buckshot knockback lands on non-champion
-# units only, and the row authors no damage part anyway; E deals no damage.
+SLOTS = {"P": _new_destiny, "Q": _end_of_line, "W": _smoke_screen, "E": _quickdraw, "R": _collateral_damage}
 MODULE_CC = {"Q": "none", "W": "slow", "R": "none", "P": "none", "E": "none"}
 
 parse_abilities = build_parser(SLOTS, "Graves", cc_kinds=MODULE_CC)
-
-OPTIONS = [
-    bool_option(
-        "p_critical_pellets",
-        False,
-        label="Critical pellet branch",
-        rotation={"role": "irrelevant", "slot": "P"},
-    ),
-    int_option(
-        "e_true_grit_stacks",
-        1,
-        minimum=0,
-        maximum=8,
-        label=(
-            "True Grit stacks; unset walks the ramp over the Quickdraw casts "
-            "and serves its fight mean"
-        ),
-        derives=True,
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-    bool_option(
-        "r_secondary_target",
-        False,
-        label="Collateral Damage secondary cone",
-        rotation={"role": "irrelevant", "slot": "R"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "The auto packet assumes every pellet hits the primary target; reload timing "
-    "stays state, never a guessed cadence.",
-    "End of the Line keeps pass and detonation as separate ordered physical events; "
-    "terrain collision is a note.",
-    "True Grit armor/MR is a selected defensive state and cannot inflate outgoing damage.",
-]
-
-SOURCES = load_champion_sources("Graves")

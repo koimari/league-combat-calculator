@@ -56,11 +56,7 @@ def _ksante():
 
 
 def _r_timing_rows(champion):
-    return [
-        row
-        for row in atomize_abilities("KSante", champion)["R"]
-        if row["behavior"] == "timing"
-    ]
+    return [row for row in atomize_abilities("KSante", champion)["R"] if row["behavior"] == "timing"]
 
 
 def _sequence_row(rows):
@@ -81,10 +77,7 @@ def test_live_sequence_row_carries_both_control_durations():
     assert row["values"] == [0.5, 0.3]
     assert row["units"] == ["s", "s"]
     assert row["source"] == _SEQUENCE_SOURCE
-    assert any(
-        ev.startswith("control duration sequence@effects[0].description")
-        for ev in row["evidence"]
-    )
+    assert any(ev.startswith("control duration sequence@effects[0].description") for ev in row["evidence"])
     assert row["hash"] == _SEQUENCE_HASH_OBSERVED
 
 
@@ -94,12 +87,7 @@ def test_catalog_sequence_row_matches_live_and_preserves_both_values():
     catalog = json.loads(CATALOG_PATH.read_text(encoding="utf-8"))
     ksante_rows = catalog["objects"]["KSante"]
     live = _sequence_row(_r_timing_rows(_ksante()))
-    catalog_matches = [
-        r
-        for r in ksante_rows
-        if r["atom_id"] == "timing.control_duration_sequence"
-        and r["source"] == _SEQUENCE_SOURCE
-    ]
+    catalog_matches = [r for r in ksante_rows if r["atom_id"] == "timing.control_duration_sequence" and r["source"] == _SEQUENCE_SOURCE]
     assert len(catalog_matches) == 1, catalog_matches
     assert catalog_matches[0] == live
     assert 0.5 in catalog_matches[0]["values"]
@@ -144,9 +132,7 @@ def test_both_control_values_preserved_via_sequence():
     rows = [
         r
         for r in catalog["objects"]["KSante"]
-        if r["source"].startswith("KSante.R")
-        and r["atom_id"]
-        in ("timing.control_duration", "timing.control_duration_sequence")
+        if r["source"].startswith("KSante.R") and r["atom_id"] in ("timing.control_duration", "timing.control_duration_sequence")
     ]
     sequence = _sequence_row(rows)
     scalar = _scalar_row(rows)
@@ -164,23 +150,10 @@ def test_atomization_is_deterministic():
     assert rows_a == rows_b
     # every timing row's hash recomputes to its own record (no drift)
     for row in rows_a:
-        record = {
-            k: row[k]
-            for k in (
-                "atom_id",
-                "behavior",
-                "source",
-                "name",
-                "values",
-                "units",
-                "evidence",
-            )
-        }
+        record = {k: row[k] for k in ("atom_id", "behavior", "source", "name", "values", "units", "evidence")}
         import hashlib
 
-        expected = hashlib.sha256(
-            json.dumps(record, sort_keys=True, separators=(",", ":")).encode()
-        ).hexdigest()[:16]
+        expected = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
         assert row["hash"] == expected, row["atom_id"]
 
 
@@ -191,11 +164,7 @@ def test_typed_lookup_sequence_resolves_exactly_one_row():
         "KSante",
         _ksante(),
         "R",
-        query=AbilityAtomQuery(
-            source=_SEQUENCE_SOURCE,
-            behavior="timing",
-            evidence_prefix="control duration sequence@",
-        ),
+        query=AbilityAtomQuery(source=_SEQUENCE_SOURCE, behavior="timing", evidence_prefix="control duration sequence@"),
     )
     assert atom["atom_id"] == "timing.control_duration_sequence"
     assert atom["values"] == [0.5, 0.3]
@@ -208,14 +177,7 @@ def test_typed_lookup_scalar_query_pinned_as_observed():
     row today — the misleading [0.5] union.  # P3-3J contract: after the
     scalar-evidence fix this query may resolve zero or one rows; re-pin."""
     atom = required_ability_atom(
-        "KSante",
-        _ksante(),
-        "R",
-        query=AbilityAtomQuery(
-            source=_SCALAR_SOURCE,
-            behavior="timing",
-            evidence_prefix="control duration@",
-        ),
+        "KSante", _ksante(), "R", query=AbilityAtomQuery(source=_SCALAR_SOURCE, behavior="timing", evidence_prefix="control duration@")
     )
     assert atom["values"] == [0.5]
     assert atom["hash"] == _SCALAR_HASH_OBSERVED
@@ -226,9 +188,7 @@ def test_single_duration_champion_keeps_scalar_row_unaffected():
     row with ONE value + ONE evidence receipt and no sequence row."""
     malphite = get_champion("Malphite")
     rows = atomize_abilities("Malphite", malphite)
-    q_rows = [
-        r for r in rows["Q"] if r["atom_id"].startswith("timing.control_duration")
-    ]
+    q_rows = [r for r in rows["Q"] if r["atom_id"].startswith("timing.control_duration")]
     assert len(q_rows) == 1
     scalar = q_rows[0]
     assert scalar["atom_id"] == "timing.control_duration"
@@ -236,9 +196,7 @@ def test_single_duration_champion_keeps_scalar_row_unaffected():
     assert scalar["units"] == ["s"]
     assert scalar["evidence"] == ["control duration@effects[0].description"]
     # R stays single-duration too (knockup 1.5s, one receipt)
-    r_rows = [
-        r for r in rows["R"] if r["atom_id"].startswith("timing.control_duration")
-    ]
+    r_rows = [r for r in rows["R"] if r["atom_id"].startswith("timing.control_duration")]
     assert len(r_rows) == 1
     assert r_rows[0]["values"] == [1.5]
     assert r_rows[0]["evidence"] == ["control duration@effects[0].description"]
@@ -248,9 +206,7 @@ def test_ksante_r_atom_rows_are_catalog_only():
     """The dedup fix must not change any runtime packet counts: K'Sante's
     module never consumes the atom accessor, so the atom rows are
     catalog-only and the R packet parts come from raw leveling extraction."""
-    module_source = (ROOT / "src" / "calculator" / "champions" / "ksante.py").read_text(
-        encoding="utf-8"
-    )
+    module_source = (ROOT / "src" / "calculator" / "champions" / "ksante.py").read_text(encoding="utf-8")
     assert "ability_atoms" not in module_source
     assert "required_ability_atom" not in module_source
     assert "atomizer" not in module_source
@@ -289,11 +245,7 @@ def test_ksante_r_atom_rows_are_catalog_only():
             "attack_speed_ratio": 0.625,
         },
         champion_options={"r_terrain": True},
-        target_stats={
-            "target_max_health": 3000.0,
-            "target_current_health": 3000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 3000.0, "target_current_health": 3000.0, "target_missing_health": 0.0},
     )
     r = parsed["R"]
     assert len(r["parts"]) == 2

@@ -1,5 +1,3 @@
-"""The per-champion level-by-build DPS matrix, and the ability ranking read off it."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -10,8 +8,6 @@ from .data_fetcher import fetch_item_data
 from .data_registry import data_version
 from .stats import calculate_total_stats, effective_cooldown
 
-# level x build reference matrix for the DPS-consistency gate (mirrors the
-# golden snapshot's sweep builds)
 _MATRIX_SPECS = (
     (1, ()),
     (11, ()),
@@ -21,32 +17,17 @@ _MATRIX_SPECS = (
     (18, ("Trinity Force", "Infinity Edge", "Berserker's Greaves")),
 )
 
-
-# per-(champion, data version) cache: matrix DPS rows at the reference points
 _MATRIX_DPS_CACHE: dict[tuple[str, int], list[list[tuple[str, float]]]] = {}
 
 
-def _matrix_dps_rows(
-    champion_name: str, champion_data: Mapping[str, Any], aoe: Mapping[str, int]
-) -> list[list[tuple[str, float]]]:
-    """Per-rank DPS at the reference level/build matrix, cached.
-
-    The matrix is a pure function of the champion's cached data — it never
-    depends on the request's level or build — so it is computed once per
-    (champion, data version) and reused by every fight until a refresh
-    replaces the data it was computed from.
-    """
+def _matrix_dps_rows(champion_name: str, champion_data: Mapping[str, Any], aoe: Mapping[str, int]) -> list[list[tuple[str, float]]]:
     cache_key = (champion_name, data_version())
     cached = _MATRIX_DPS_CACHE.get(cache_key)
     if cached is not None:
         return cached
 
     items_by_name = {d["name"]: d for d in fetch_item_data().values()}
-    target_stats = {
-        "target_max_health": 2000.0,
-        "target_current_health": 2000.0,
-        "target_missing_health": 0.0,
-    }
+    target_stats = {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0}
     rows: list[list[tuple[str, float]]] = []
     for level, build in _MATRIX_SPECS:
         items = [items_by_name[n] for n in build if n in items_by_name]
@@ -66,26 +47,8 @@ def _matrix_dps_rows(
 
 
 def rank_ability_dps(
-    ability_damages: Mapping[str, Any],
-    *,
-    ability_haste: float = 0.0,
-    target_count: int = 1,
-    aoe: Mapping[str, int] | None = None,
+    ability_damages: Mapping[str, Any], *, ability_haste: float = 0.0, target_count: int = 1, aoe: Mapping[str, int] | None = None
 ) -> list[tuple[str, float, float, float]]:
-    """Rank damaging abilities by per-rank DPS at the fight's stats.
-
-    Signal (b) of the scoring model: ``total_raw`` divided by the effective
-    per-rank cooldown read from the atomized ability rows.  Zero- or
-    missing-cooldown rows (on-hits, procs, passives) are excluded, because they
-    are not rotation casts.
-
-    A slot listed in ``aoe`` hits up to ``aoe[slot]`` enemy champions, so its
-    effective DPS is multiplied by ``min(target_count, cap)``: an ability that
-    hits every enemy in a five-man roster outranks a single-target nuke of the
-    same raw damage, which is how the optimal order stays optimal.
-
-    Returns ``[(slot, dps, total_raw, cooldown)]`` sorted by DPS descending.
-    """
     aoe = aoe or {}
     target_count = max(1, int(target_count))
     ranked: list[tuple[str, float, float, float]] = []

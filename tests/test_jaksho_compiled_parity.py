@@ -133,11 +133,7 @@ from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.interpreters import uncompilable_item_receipt
 from src.calculator.item_behavior import DefenseMechanic
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    target_item_model_coverage,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, target_item_model_coverage
 from src.calculator.item_effects import (
     ITEM_EFFECTS,
     ITEM_INPUT_OPTIONS,
@@ -145,11 +141,7 @@ from src.calculator.item_effects import (
     required_effect_value,
     validate_item_input_options,
 )
-from src.calculator.participant_timeline import (
-    Combatant,
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import Combatant, CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 
 # Ours' declaration layer raises its own fail-closed error where main's
@@ -223,12 +215,7 @@ def _dummy_source(participant_id: str = "source", team: str = "main") -> Combata
         level=1,
         items=(),
         stats={"health": 5000.0},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
@@ -264,9 +251,7 @@ def _combat_packet(
 
 def _run_packets(events, duration: float = 10.0) -> dict:
     """Run one _simulate_survival with the Jak'Sho holder as target."""
-    return simulate_survival(
-        [_dummy_source(), _stack_holder()], {"target": events}, {}, {}, duration
-    )
+    return simulate_survival([_dummy_source(), _stack_holder()], {"target": events}, {}, {}, duration)
 
 
 def _jaksho_row(result: dict) -> dict:
@@ -293,13 +278,7 @@ def _holder_fight(
     items = [_jaksho_item()] if ITEM_NAME in holder_items else []
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": duration,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": duration, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy_loadout = ChampionLoadout(champion=enemy, level=18, items=[]).resolve()
@@ -319,11 +298,7 @@ def _holder_fight(
     )
 
 
-def _riven_tuple_ledger_fight(
-    *,
-    include_receipt: bool = True,
-    search_context: CoupledSearchContext | None = None,
-) -> dict:
+def _riven_tuple_ledger_fight(*, include_receipt: bool = True, search_context: CoupledSearchContext | None = None) -> dict:
     """A coupled fight whose main is a TUPLE-LEDGER champion (Riven's pair
     engine returns damage_events_tuple light rows) holding Jak'Sho.
 
@@ -336,13 +311,7 @@ def _riven_tuple_ledger_fight(
     items = [_jaksho_item()]
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 12,
-            "role": "top",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 12, "role": "top", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy_loadout = ChampionLoadout(champion="Cassiopeia", level=18, items=[]).resolve()
@@ -426,24 +395,13 @@ def test_typed_voidborn_values_return_exact_numbers():
     assert ITEM_EFFECTS[ITEM_NAME]["type"] == "target_state"
     assert required_effect_value(ITEM_NAME, "voidborn_stack_interval") == STACK_INTERVAL
     assert required_effect_value(ITEM_NAME, "voidborn_max_stacks") == MAX_STACKS
-    assert (
-        required_effect_value(ITEM_NAME, "voidborn_bonus_resistance_multiplier")
-        == BONUS_MULTIPLIER
-    )
-    defenses = resolve_starting_defenses(
-        "Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}]
-    )
+    assert required_effect_value(ITEM_NAME, "voidborn_bonus_resistance_multiplier") == BONUS_MULTIPLIER
+    defenses = resolve_starting_defenses("Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}])
     assert defenses.jaksho_stack_interval == pytest.approx(STACK_INTERVAL)
     assert defenses.jaksho_max_stacks == MAX_STACKS
-    assert defenses.jaksho_bonus_resistance_multiplier == pytest.approx(
-        BONUS_MULTIPLIER
-    )
+    assert defenses.jaksho_bonus_resistance_multiplier == pytest.approx(BONUS_MULTIPLIER)
     summary = defenses.public_summary()["combat_state"]["jaksho"]
-    assert summary == {
-        "stack_interval": STACK_INTERVAL,
-        "max_stacks": MAX_STACKS,
-        "bonus_resistance_multiplier": BONUS_MULTIPLIER,
-    }
+    assert summary == {"stack_interval": STACK_INTERVAL, "max_stacks": MAX_STACKS, "bonus_resistance_multiplier": BONUS_MULTIPLIER}
     assert any("Jak'Sho Voidborn Resilience" in text for text in defenses.assumptions)
 
 
@@ -456,9 +414,7 @@ def test_voidborn_source_revision_rides_the_code_owned_receipt():
     assert ITEM_NAME not in ITEM_INPUT_OPTIONS
     assert _SOURCE.label == "Jak'Sho, The Protean — Voidborn Resilience"
     assert _SOURCE.revision_id == SOURCE_REVISION
-    assert _SOURCE.source_url == (
-        "https://wiki.leagueoflegends.com/en-us/Jak%27Sho,_The_Protean"
-    )
+    assert _SOURCE.source_url == ("https://wiki.leagueoflegends.com/en-us/Jak%27Sho,_The_Protean")
 
 
 def test_missing_typed_key_fails_loud_naming_item_and_key(monkeypatch):
@@ -482,18 +438,13 @@ def test_malformed_typed_values_fail_loudly():
     case would let the first bad key answer for the second, and the raise
     would be pinned on the wrong stop.
     """
-    for key, value in (
-        ("voidborn_max_stacks", "five"),
-        ("voidborn_bonus_resistance_multiplier", None),
-    ):
+    for key, value in (("voidborn_max_stacks", "five"), ("voidborn_bonus_resistance_multiplier", None)):
         with pytest.MonkeyPatch.context() as patch:
             # The LIVE entry, so the declaration's reference resolves the
             # damage: a rebound copy would leave it on the intact mapping.
             patch.setitem(ITEM_EFFECTS[ITEM_NAME], key, value)
             with pytest.raises(ValueRefError) as excinfo:
-                resolve_starting_defenses(
-                    "Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}]
-                )
+                resolve_starting_defenses("Ahri", 18, _stack_stats(), [{"name": ITEM_NAME}])
             message = str(excinfo.value)
             assert "Jak" in message
             assert "Sho" in message
@@ -509,9 +460,7 @@ def test_combat_time_stack_progression_reaches_five_and_caps():
     """Packets at 0.5, 1.5, 2.5, ... show the event ladder 1, 2, 3, 4, 5
     (one per second of combat; the 0.5s packet reads floor(0.5/1.0) = 0 and
     authors nothing) and never exceed the 5-stack cap."""
-    events = [
-        _combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(8)
-    ]
+    events = [_combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(8)]
     result = _run_packets(events)
     row = _jaksho_row(result)
     assert row["stacks"] == MAX_STACKS
@@ -573,12 +522,7 @@ def test_physical_damage_also_advances_the_time_stacks():
     """Voidborn's cadence is combat time, not a damage-type gate: physical
     packets advance stacks exactly like magic packets (the cap bonus then
     reprices the armor delta — pinned in section 4)."""
-    events = [
-        _combat_packet(
-            0.5 + index, index + 1, damage_type="physical", baseline_armor=100.0
-        )
-        for index in range(7)
-    ]
+    events = [_combat_packet(0.5 + index, index + 1, damage_type="physical", baseline_armor=100.0) for index in range(7)]
     result = _run_packets(events)
     row = _jaksho_row(result)
     assert row["stacks"] == MAX_STACKS
@@ -595,16 +539,12 @@ def test_max_stack_bonus_resistances_multiply_bonus_by_30_percent():
     0.30 x the BONUS value (60 -> 18).  The reaching packet is itself
     repriced prospectively (50 raw against baseline 100 MR + 18 -> 45.872);
     earlier packets are never retroactively re-mitigated."""
-    events = [
-        _combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)
-    ]
+    events = [_combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)]
     result = _run_packets(events)
     row = _jaksho_row(result)
     assert row["stacks"] == MAX_STACKS
     assert row["dynamic_bonus_armor"] == pytest.approx(BONUS_MULTIPLIER * 60.0)
-    assert row["dynamic_bonus_magic_resistance"] == pytest.approx(
-        BONUS_MULTIPLIER * 60.0
-    )
+    assert row["dynamic_bonus_magic_resistance"] == pytest.approx(BONUS_MULTIPLIER * 60.0)
     reaching = events[5]  # the 5.5s packet that reaches the cap
     assert reaching["dynamic_resistance"] == {
         "type": "magic_resistance",
@@ -626,12 +566,7 @@ def test_max_stack_bonus_resistances_multiply_bonus_by_30_percent():
 def test_physical_packets_are_repriced_with_the_armor_delta():
     """A physical packet at cap is repriced with the dynamic bonus ARMOR
     delta (0.30 x bonus_armor) against its baseline effective armor."""
-    events = [
-        _combat_packet(
-            0.5 + index, index + 1, damage_type="physical", baseline_armor=100.0
-        )
-        for index in range(7)
-    ]
+    events = [_combat_packet(0.5 + index, index + 1, damage_type="physical", baseline_armor=100.0) for index in range(7)]
     result = _run_packets(events)
     row = _jaksho_row(result)
     assert row["stacks"] == MAX_STACKS
@@ -649,9 +584,7 @@ def test_packet_without_baseline_resistance_is_not_silently_repriced():
     """A packet without a baseline effective-resistance receipt keeps its
     pair value and carries the named dynamic_resistance_unavailable receipt
     instead of a guessed mitigation ratio."""
-    events = [
-        _combat_packet(0.5 + index, index + 1, baseline_mr=None) for index in range(7)
-    ]
+    events = [_combat_packet(0.5 + index, index + 1, baseline_mr=None) for index in range(7)]
     result = _run_packets(events)
     row = _jaksho_row(result)
     assert row["stacks"] == MAX_STACKS
@@ -666,9 +599,7 @@ def test_bonus_only_rule_base_resistances_are_never_multiplied():
     and bonus 60 the delta is exactly 18 (0.30 x 60), never 30 (0.30 x 100);
     and a holder with ZERO bonus reaches 5 stacks yet gains no dynamic bonus
     and no reprice."""
-    events = [
-        _combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)
-    ]
+    events = [_combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)]
     result = _run_packets(events)
     row = _jaksho_row(result)
     assert row["dynamic_bonus_magic_resistance"] == pytest.approx(18.0)
@@ -690,16 +621,10 @@ def test_bonus_only_rule_base_resistances_are_never_multiplied():
         level=18,
         items=(_jaksho_item(),),
         stats=zero_bonus,
-        defenses=resolve_starting_defenses(
-            "Ahri", 18, zero_bonus, [{"name": ITEM_NAME}]
-        ),
+        defenses=resolve_starting_defenses("Ahri", 18, zero_bonus, [{"name": ITEM_NAME}]),
     )
-    zero_events = [
-        _combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)
-    ]
-    zero_result = simulate_survival(
-        [_dummy_source(), holder], {"target": zero_events}, {}, {}, 10.0
-    )
+    zero_events = [_combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)]
+    zero_result = simulate_survival([_dummy_source(), holder], {"target": zero_events}, {}, {}, 10.0)
     row = zero_result["target"]["jaksho"]
     assert row["stacks"] == MAX_STACKS
     assert row["dynamic_bonus_armor"] == 0.0
@@ -726,14 +651,9 @@ def test_score_path_agrees_with_receipt_on_every_voidborn_field():
     compiled = _holder_fight(16.0, include_receipt=False, search_context=compiled_ctx)
     for surface in (score, compiled):
         assert surface["participants"][0]["survival"] == _main_survival(receipt)
-        assert (
-            surface["participants"][1]["survival"]
-            == receipt["participants"][1]["survival"]
-        )
+        assert surface["participants"][1]["survival"] == receipt["participants"][1]["survival"]
         assert surface["duration"] == receipt["duration"]
-        for score_row, receipt_row in zip(
-            surface["breakdown"], receipt["breakdown"], strict=False
-        ):
+        for score_row, receipt_row in zip(surface["breakdown"], receipt["breakdown"], strict=False):
             assert score_row["participant_id"] == receipt_row["participant_id"]
             assert score_row["total_damage"] == receipt_row["total_damage"]
             assert score_row["incoming_damage"] == receipt_row["incoming_damage"]
@@ -782,13 +702,7 @@ def test_enemy_roster_jaksho_holder_poisons_the_compiled_context_today():
     main = get_champion("Ahri")
     main_stats = calculate_total_stats(main, 18, [])
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Janna", level=18, items=[ITEM_NAME]).resolve()
@@ -798,20 +712,9 @@ def test_enemy_roster_jaksho_holder_poisons_the_compiled_context_today():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, [], params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, [], params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        [],
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, [], params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     # P3-3R: the roster-side Jak'Sho holder compiles — the capability scan
     # does not poison the context, and the enemy holder's Voidborn
@@ -829,13 +732,7 @@ def test_enemy_roster_jaksho_holder_compiles_after_certification():
     main = get_champion("Ahri")
     main_stats = calculate_total_stats(main, 18, [])
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Janna", level=18, items=[ITEM_NAME]).resolve()
@@ -845,20 +742,9 @@ def test_enemy_roster_jaksho_holder_compiles_after_certification():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, [], params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, [], params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        [],
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, [], params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     assert ctx.uncompilable is False
     assert ctx.panels
@@ -929,28 +815,16 @@ def test_absent_jaksho_produces_no_stacks_and_no_receipt_row():
     assert defenses.jaksho_max_stacks == 0
     assert defenses.jaksho_bonus_resistance_multiplier == 0.0
     holder = Combatant(
-        participant_id="target",
-        team="enemy",
-        champion_data={"name": "Ahri"},
-        level=18,
-        items=(),
-        stats=_stack_stats(),
-        defenses=defenses,
+        participant_id="target", team="enemy", champion_data={"name": "Ahri"}, level=18, items=(), stats=_stack_stats(), defenses=defenses
     )
-    events = [
-        _combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)
-    ]
-    result = simulate_survival(
-        [_dummy_source(), holder], {"target": events}, {}, {}, 10.0
-    )
+    events = [_combat_packet(0.5 + index, index + 1, baseline_mr=100.0) for index in range(7)]
+    result = simulate_survival([_dummy_source(), holder], {"target": events}, {}, {}, 10.0)
     row = result["target"]["jaksho"]
     assert row["stacks"] == 0
     assert row["events"] == []
     assert row["dynamic_bonus_armor"] == 0.0
     assert row["dynamic_bonus_magic_resistance"] == 0.0
-    assert (
-        item_state_receipts([], {}, fight_duration_seconds=10.0, is_melee=False) == []
-    )
+    assert item_state_receipts([], {}, fight_duration_seconds=10.0, is_melee=False) == []
 
 
 # ---------------------------------------------------------------------------
@@ -963,9 +837,7 @@ def test_coverage_posture_stays_eligible_with_defense_dimensions():
     optimizer_eligible + calculation_eligible True and gains the "defense"
     outcome dimension.  The item rides the generic ITEM_EFFECTS branch
     with outcome_dimensions [], which is what this pins."""
-    coverage = item_model_coverage(
-        str(_jaksho_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_jaksho_item()["name"]), ATTACKER_LANES).as_payload()
     assert coverage["status"] == "stats_only"
     assert coverage["optimizer_eligible"] is True
     assert coverage["calculation_eligible"] is True
@@ -979,9 +851,7 @@ def test_model_coverage_reason_names_voidborn_and_bonus_resistance():
     the Voidborn mechanic (the target coverage already does).  The model
     posture falls through to the generic ITEM_EFFECTS reason, which is what
     this pins."""
-    coverage = item_model_coverage(
-        str(_jaksho_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_jaksho_item()["name"]), ATTACKER_LANES).as_payload()
     # Derived: the attacker lane publishes the family census, and the
     # mechanic is named on the target lane instead.
     assert coverage["status"] == "stats_only"
@@ -1011,15 +881,11 @@ def test_item_state_receipts_emits_exactly_one_voidborn_row():
     item_state_receipts returns [] for Jak'Sho.  The fail-closed absent
     claim is pinned by the absent-item test above, and the row's absence is
     what this tracks."""
-    receipts = item_state_receipts(
-        [_jaksho_item()], {}, fight_duration_seconds=16.0, is_melee=False
-    )
+    receipts = item_state_receipts([_jaksho_item()], {}, fight_duration_seconds=16.0, is_melee=False)
     (receipt,) = [row for row in receipts if row.get("item") == ITEM_NAME]
     assert receipt["state"] == "voidborn"
     assert receipt["stack_interval"] == pytest.approx(STACK_INTERVAL)
     assert receipt["max_stacks"] == MAX_STACKS
     assert receipt["bonus_resistance_multiplier"] == pytest.approx(BONUS_MULTIPLIER)
     assert receipt["source_revision_id"] == SOURCE_REVISION
-    assert str(receipt["source_url"]).startswith(
-        "https://wiki.leagueoflegends.com/en-us/Jak"
-    )
+    assert str(receipt["source_url"]).startswith("https://wiki.leagueoflegends.com/en-us/Jak")

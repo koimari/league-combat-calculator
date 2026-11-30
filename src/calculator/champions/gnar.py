@@ -1,64 +1,22 @@
-"""Gnar: slot map for the archetype engine.
-
-Gnar's two forms are paired cached entries per slot and ``mega`` swaps which one
-every slot reads.  The forms emit different shapes, Mini W an on-hit shell
-against Mega W's cast, so each slot is a form dispatcher, not a ``by_option``.
-P (Rage Gene) deals no damage, but Mega's stat bonuses exist nowhere in the
-cache, so they are module constants from the game files, applied on the BUFF
-phase so every %maxHP and %AD slot parses against them.  They are BASE stats,
-which R's %bonus-AD ratios require; TRAPS.md says why the wiki box is not used.
-Q is a plain "Physical Damage" read per form, "Reduced Damage" being the
-subsequent-target falloff, with the catch refund behind ``q_pickup``.
-W Mini (Hyper) procs every third attack and its single leveling entry sums THREE
-modifiers, which ``pct_health_per_hit`` cannot do, so the per-proc sum is a
-champion-local ``sum_modifiers``.  W Mega is a plain read.
-E Mini couples its damage with the "Bonus Attack Speed" leveling as a
-``stat_buff``.  E Mega scales off "% of his maximum health", a unit
-``scaling.py`` does not know, resolved against the Mega-buffed health.
-R is Mega-only, and ``r_wall`` picks "Increased Damage", the TOTAL wall-crash
-value at 1.5x, never an addition.
-"""
-
 from typing import Any
 
 from ..binary_roots import character_record_root, record_value
 from ..control_spec import ControlEvent
 from ..stat_formulas import growth_stat
 from .engine import BUFF, SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .ranked_slots import ranked_at
 from .shared_mechanics import reduced_secondary_hits
 from .slot_entries import ability_on_hit_entry, damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    extract_value,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import by_option, simple_damage
-from .source_receipts import load_champion_sources
 
-# ROOTED IN THE BINARIES: the five Mega deltas are computed at import as
-# GnarBig's CharacterRecord root minus Mini Gnar's (both tracked under
-# data/bin/characters/), which TRAPS.md explains are the authority here.
-# The AD counts as base AD, never bonus AD, so R's %bonus-AD ratios see
-# 0 without items.  Attack speed is a LOSS in percentage points of bonus
-# attack speed: it cancels Mini's growth-derived bonus AS, 6%/level Mini
-# against 0.5%/level Mega.
 _MINI_ROOT = character_record_root("Gnar")
 _MEGA_ROOT = character_record_root("GnarBig")
 
 
 def _mega_delta(base_field: str, growth_field: str) -> tuple[float, float]:
-    """One (base, growth) delta, each term snapped back to authored digits."""
-    base = float(
-        f"{record_value(_MEGA_ROOT, base_field) - record_value(_MINI_ROOT, base_field):.6g}"
-    )
-    growth = float(
-        f"{record_value(_MEGA_ROOT, growth_field) - record_value(_MINI_ROOT, growth_field):.6g}"
-    )
+    base = float(f"{record_value(_MEGA_ROOT, base_field) - record_value(_MINI_ROOT, base_field):.6g}")
+    growth = float(f"{record_value(_MEGA_ROOT, growth_field) - record_value(_MINI_ROOT, growth_field):.6g}")
     return (base, growth)
 
 
@@ -66,31 +24,23 @@ MEGA_BONUS_HEALTH = _mega_delta("baseHPModifiable", "hpPerLevelModifiable")
 MEGA_BONUS_AD = _mega_delta("baseDamageModifiable", "damagePerLevelModifiable")
 MEGA_BONUS_ARMOR = _mega_delta("baseArmorModifiable", "armorPerLevelModifiable")
 MEGA_BONUS_MR = _mega_delta("baseMR", "mrPerLevel")
-_ATTACK_SPEED_PER_LEVEL_DELTA = record_value(
-    _MINI_ROOT, "attackSpeedPerLevelModifiable"
-) - record_value(_MEGA_ROOT, "attackSpeedPerLevelModifiable")
+_ATTACK_SPEED_PER_LEVEL_DELTA = record_value(_MINI_ROOT, "attackSpeedPerLevelModifiable") - record_value(
+    _MEGA_ROOT, "attackSpeedPerLevelModifiable"
+)
 MEGA_ATTACK_SPEED_LOSS = (0.0, float(f"{_ATTACK_SPEED_PER_LEVEL_DELTA:.6g}"))
 
-# HARDCODED: catching Q refunds 40% (Mini) / 70% (Mega) of the
-# cooldown (wiki prose) -> remaining-cooldown multiplier per form.
 _Q_PICKUP_CD_MULT = (0.6, 0.3)
 
-# Hyper procs on every 3rd basic attack (wiki prose, not JSON).
 _HYPER_STACKS = 3
 
-# Crunch's own-max-HP unit, unknown to scaling.py's shared unit table.
 _CRUNCH_OWN_HP_UNIT = "% of his maximum health"
 
 
 def _form_index(ctx: SlotCtx) -> int:
-    """JSON entry index for the current form: 0 = Mini, 1 = Mega."""
     return 1 if ctx.option("mega") else 0
 
 
-def _form_leveling(
-    ctx: SlotCtx, slot: str, index: int, attribute: str
-) -> tuple[dict[str, Any], dict[str, Any], int] | None:
-    """One form's entry, its named leveling row, and the rank both price at."""
+def _form_leveling(ctx: SlotCtx, slot: str, index: int, attribute: str) -> tuple[dict[str, Any], dict[str, Any], int] | None:
     ranked = ctx.ranked(slot, index)
     if ranked is None:
         return None
@@ -99,22 +49,7 @@ def _form_leveling(
     return None if leveling is None else (ability, leveling, rank)
 
 
-# ---------------------------------------------------------------------------
-# P: Rage Gene — Mega form stat bonuses (BUFF phase)
-# ---------------------------------------------------------------------------
-
-
 def _rage_gene(ctx: SlotCtx) -> dict[str, Any] | None:
-    """P: Mega form stat bonuses from module constants (BUFF phase).
-
-    Mini form emits nothing (Rage Gene itself deals no damage). Mega
-    form mutates ``ctx.stats`` so every damage slot parses against
-    buffed stats — E's %maxHP after +health, R's %bonus AD after +AD —
-    and emits the same deltas in ``stat_buff`` for the fight engine
-    (autos see the AD buff; ``bonus_attack_speed`` applies the AS loss
-    through the champion's AS ratio, so it is not mirrored into the
-    parse stats, which no damage read consumes).
-    """
     if _form_index(ctx) == 0:
         return None
     ability = ctx.ability()
@@ -127,8 +62,6 @@ def _rage_gene(ctx: SlotCtx) -> dict[str, Any] | None:
     mr = growth_stat(*MEGA_BONUS_MR, ctx.level)
     as_loss = growth_stat(*MEGA_ATTACK_SPEED_LOSS, ctx.level)
 
-    # Base-stat deltas: AD lands in attack_damage/base_attack_damage
-    # only — bonus_attack_damage must stay untouched (R scales %bonus AD).
     for key, value in (
         ("health", hp),
         ("base_health", hp),
@@ -153,25 +86,8 @@ def _rage_gene(ctx: SlotCtx) -> dict[str, Any] | None:
 _rage_gene.phase = BUFF
 
 
-# ---------------------------------------------------------------------------
-# Q: Boomerang Throw (Mini) / Boulder Toss (Mega)
-# ---------------------------------------------------------------------------
-
-
 @ranked_at("Q", 0)
-def _boomerang_throw(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q Mini: primary hit plus return-pass hits at the sourced 50% row.
-
-    The cached prose: the boomerang "deals physical damage to enemies
-    in its path ... After reaching its maximum range or hitting an
-    enemy, the boomerang flies back ... dealing 50% damage to
-    subsequent enemies" — the "Reduced Damage" row is exactly 50% of
-    "Physical Damage" at every rank.  Each ``q_secondary_targets``
-    enemy hit on the return pass takes one reduced hit (enemies can be
-    hit only once per pass, so the primary never double-dips).
-    """
+def _boomerang_throw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return reduced_secondary_hits(
         ctx,
         ability,
@@ -186,21 +102,12 @@ def _boomerang_throw(
 
 
 _q_forms = (
-    # Mini's boomerang states its own landing count (the return pass may
-    # carry more than one); Mega's boulder "stops on the first enemy hit",
-    # so its row is one part and one hit.
     _boomerang_throw,
-    simple_damage(
-        attr="Physical Damage",
-        dmg_type="physical",
-        source=("Q", 1),
-        event_order_certified="single_hit",
-    ),
+    simple_damage(attr="Physical Damage", dmg_type="physical", source=("Q", 1), event_order_certified="single_hit"),
 )
 
 
 def _q(ctx: SlotCtx) -> dict[str, Any] | None:
-    """Q: form-picked "Physical Damage"; catching it refunds cooldown."""
     form = _form_index(ctx)
     entry = _q_forms[form](ctx)
     if entry is not None and ctx.option("q_pickup"):
@@ -208,23 +115,10 @@ def _q(ctx: SlotCtx) -> dict[str, Any] | None:
     return entry
 
 
-# ---------------------------------------------------------------------------
-# W: Hyper (Mini every-3rd-hit on-hit) / Wallop (Mega cast)
-# ---------------------------------------------------------------------------
-
-# Wallop "stun[s] them for 1.25 seconds"; the kind rides this construction
-# rather than MODULE_CC because slot W is Mega-only as a cast — Mini's
-# Hyper is an on-hit shell with no damage part of its own.
-_wallop = simple_damage(
-    attr="Physical Damage",
-    dmg_type="physical",
-    source=("W", 1),
-    event_order_certified="single_hit",
-)
+_wallop = simple_damage(attr="Physical Damage", dmg_type="physical", source=("W", 1), event_order_certified="single_hit")
 
 
 def _hyper(ctx: SlotCtx) -> dict[str, Any] | None:
-    """W Mini: magic proc every 3rd hit — flat + %target max HP + AP."""
     found = _form_leveling(ctx, "W", 0, "Bonus Magic Damage")
     if found is None:
         return None
@@ -235,45 +129,24 @@ def _hyper(ctx: SlotCtx) -> dict[str, Any] | None:
         name,
         rank,
         "magic",
-        {
-            "name": name,
-            "damage_per_hit": per_proc / _HYPER_STACKS,
-            "damage_type": "magic",
-            "stacks_required": _HYPER_STACKS,
-        },
+        {"name": name, "damage_per_hit": per_proc / _HYPER_STACKS, "damage_type": "magic", "stacks_required": _HYPER_STACKS},
     )
 
 
 def _w(ctx: SlotCtx) -> dict[str, Any] | None:
-    """W: Hyper (Mini on-hit) or Wallop (Mega cast) by form."""
     return _wallop(ctx) if _form_index(ctx) else _hyper(ctx)
-
-
-# ---------------------------------------------------------------------------
-# E: Hop (Mini) / Crunch (Mega)
-# ---------------------------------------------------------------------------
 
 
 @ranked_at("E", 0)
 def _hop(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
-    """E Mini: damage (6% of own max HP) + the Bonus Attack Speed buff."""
     total = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "physical",
-    )
-    entry["stat_buff"] = {
-        "bonus_attack_speed": extract_value(ability, "Bonus Attack Speed", rank)
-    }
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
+    entry["stat_buff"] = {"bonus_attack_speed": extract_value(ability, "Bonus Attack Speed", rank)}
     entry["event_order_certified"] = "single_hit"
     return entry
 
 
 def _crunch(ctx: SlotCtx) -> dict[str, Any] | None:
-    """E Mega: single hit; own-max-HP unit resolved by local override."""
     found = _form_leveling(ctx, "E", 1, "Physical Damage")
     if found is None:
         return None
@@ -284,133 +157,35 @@ def _crunch(ctx: SlotCtx) -> dict[str, Any] | None:
             return value / 100.0 * ctx.stat("health")
         return None
 
-    total = sum_modifiers(
-        leveling, rank, ctx.stats, ctx.target, modifier_override=_own_max_hp
-    )
-    return damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "physical",
-        event_order_certified="single_hit",
-    )
+    total = sum_modifiers(leveling, rank, ctx.stats, ctx.target, modifier_override=_own_max_hp)
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical", event_order_certified="single_hit")
 
 
 def _e(ctx: SlotCtx) -> dict[str, Any] | None:
-    """E: Hop (Mini) or Crunch (Mega) by form."""
     return _crunch(ctx) if _form_index(ctx) else _hop(ctx)
 
-
-# ---------------------------------------------------------------------------
-# R: GNAR! (Mega only)
-# ---------------------------------------------------------------------------
 
 _r_cast = by_option(
     "r_wall",
     {
-        True: simple_damage(
-            attr="Increased Damage",
-            dmg_type="physical",
-            event_order_certified="single_hit",
-        ),
-        False: simple_damage(
-            attr="Physical Damage",
-            dmg_type="physical",
-            event_order_certified="single_hit",
-        ),
+        True: simple_damage(attr="Increased Damage", dmg_type="physical", event_order_certified="single_hit"),
+        False: simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
     },
     default=True,
 )
 
 
 def _r(ctx: SlotCtx) -> dict[str, Any] | None:
-    """R: Mega-only cast; Mini Gnar cannot cast it (emits nothing)."""
     entry = _r_cast(ctx) if _form_index(ctx) else None
     if entry is None or not bool(ctx.option("r_wall")):
         return entry
-    # The cast's own control is the knock away MODULE_CC declares on the
-    # damage part.  The wall branch adds a second, separate control: enemies
-    # that "collide with terrain ... are stunned instantly instead of slowed
-    # after a delay", for the cached Disable Duration.  It is its own
-    # interval rather than the part's kind, because one part carries one
-    # kind and the knock away is what the damage lands with.
     duration = extract_value(ctx.ability(), "Disable Duration", ctx.rank_for())
     entry["control_events"] = (ControlEvent("stun", duration),)
     return entry
 
 
-OPTIONS = [
-    bool_option(
-        "mega",
-        False,
-        label="Mega Gnar form",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-    bool_option(
-        "q_pickup",
-        True,
-        label="Catch Q (boomerang/boulder)",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-    bool_option(
-        "r_wall",
-        True,
-        label="R into wall (1.5x damage + sourced stun)",
-        rotation={"role": "irrelevant", "slot": "R"},
-    ),
-    int_option(
-        "q_secondary_targets",
-        0,
-        minimum=0,
-        maximum=5,
-        label="Mini Q: enemies hit on the boomerang's return pass (each "
-        "takes the sourced 50% Reduced Damage row; Mega's boulder "
-        "stops on the first enemy)",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-]
+SLOTS = {"P": _rage_gene, "Q": _q, "W": _w, "E": _e, "R": _r}
 
-ASSUMPTIONS = [
-    "Mega form stat bonuses are base-stat increases, so bonus AD is unchanged; the "
-    "JSON passive parse is empty.",
-    "They are module constants from the live game files, the wiki's Mega stat box "
-    "being unreliable.",
-    "W Hyper procs every 3rd basic attack; in game ability hits also stack, so this "
-    "is slightly conservative.",
-    "Hyper's 300 damage cap vs monsters ignored (champion targets)",
-    "E Hop assumes the bounce lands on an enemy (damage + attack speed "
-    "buff always included)",
-    "Q Mini prices the primary hit in full plus one sourced 50% Reduced Damage hit "
-    "per q_secondary_targets (default 0).",
-    "An enemy is hit once per pass, and Mega's boulder stops on the first enemy with "
-    "no reduced row.",
-    "Mega E shockwave hits a single target once (no double-dip)",
-    "R is unavailable in Mini form and emits no damage entry.",
-    "Mega's wall branch carries the sourced stun interval; the open branch's "
-    "knock-away has no cached duration.",
-    "Forms share ability cooldowns",
-]
-
-SLOTS = {
-    "P": _rage_gene,
-    "Q": _q,
-    "W": _w,
-    "E": _e,
-    "R": _r,
-}
-
-# Both Q forms slow "for 2 seconds" and both E forms slow "by 80% for 0.5
-# seconds", so each slot has one answer across the form swap.  R is
-# Mega-only and "knock[s] away nearby enemies" before its damage — the
-# knockback is the immobilize the damage lands with under either r_wall
-# branch, and the wall branch's terrain stun is a second control the slot
-# authors on top of it (see ``_r``).  W's kind rides Wallop itself (above)
-# because Mini's W is an on-hit shell; P is the Mega stat-buff row and
-# applies nothing.
 MODULE_CC = {"Q": "slow", "W": "stun", "E": "slow", "R": "knockback", "P": "none"}
 
 parse_abilities = build_parser(SLOTS, "Gnar", cc_kinds=MODULE_CC)
-
-
-SOURCES = load_champion_sources("Gnar")

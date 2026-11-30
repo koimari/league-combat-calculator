@@ -52,12 +52,7 @@ _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _NO_RANKS_CHAMPIONS = {"Nidalee"}
 
 
-def _fight(
-    champion: str,
-    *,
-    duration: float = 10.0,
-    ranks: dict | None = None,
-) -> dict:
+def _fight(champion: str, *, duration: float = 10.0, ranks: dict | None = None) -> dict:
     payload = {
         "champion": champion,
         "level": 18,
@@ -83,9 +78,7 @@ def _leveling(champion: str, slot: str, attribute: str) -> dict:
     ability = _CHAMPION_DATA[_CACHE_KEY_BY_DISPLAY[champion]]["abilities"][slot][0]
     leveling = find_named_leveling(ability, attribute)
     if leveling is None:
-        raise AssertionError(
-            f"{champion} {slot} has no leveling attribute {attribute!r}"
-        )
+        raise AssertionError(f"{champion} {slot} has no leveling attribute {attribute!r}")
     return leveling
 
 
@@ -93,14 +86,7 @@ def _normalize_unit(unit: str) -> str:
     return re.sub(r"\s+", " ", unit.strip())
 
 
-def _resolve(
-    champion: str,
-    slot: str,
-    attribute: str,
-    rank: int,
-    stats: dict,
-    target_max_health: float,
-) -> float:
+def _resolve(champion: str, slot: str, attribute: str, rank: int, stats: dict, target_max_health: float) -> float:
     """Sum one leveling entry at rank against the fight's own stats.
 
     Handles exactly the unit vocabularies the fixed abilities use; an
@@ -129,9 +115,7 @@ def _resolve(
         elif unit == "% per 100 AP":
             total += value * float(stats.get("ability_power", 0.0)) / 100.0
         else:
-            raise AssertionError(
-                f"unhandled unit {unit!r} for {champion} {slot} {attribute}"
-            )
+            raise AssertionError(f"unhandled unit {unit!r} for {champion} {slot} {attribute}")
     return total
 
 
@@ -168,38 +152,15 @@ def _assert_ticked_ability(
     data = _fight(champion, duration=duration, ranks=ranks)
     stats = data["champion_stats"]
     rank = 5 if slot != "R" else 3
-    per_tick = _resolve(
-        champion, slot, per_tick_attr, rank, stats, data["target_effective_max_health"]
-    )
+    per_tick = _resolve(champion, slot, per_tick_attr, rank, stats, data["target_effective_max_health"])
     fixed_per_cast = per_tick * count
     if initial_attr is not None:
-        fixed_per_cast += _resolve(
-            champion,
-            slot,
-            initial_attr,
-            rank,
-            stats,
-            data["target_effective_max_health"],
-        )
+        fixed_per_cast += _resolve(champion, slot, initial_attr, rank, stats, data["target_effective_max_health"])
     recast_min = 0.0
     recast_max = 0.0
     if recast_attr is not None:
-        recast_min = _resolve(
-            champion,
-            slot,
-            recast_attr,
-            rank,
-            stats,
-            data["target_effective_max_health"],
-        )
-        recast_max = _resolve(
-            champion,
-            slot,
-            recast_attr.replace("Minimum", "Maximum"),
-            rank,
-            stats,
-            data["target_effective_max_health"],
-        )
+        recast_min = _resolve(champion, slot, recast_attr, rank, stats, data["target_effective_max_health"])
+        recast_max = _resolve(champion, slot, recast_attr.replace("Minimum", "Maximum"), rank, stats, data["target_effective_max_health"])
     rider_min, rider_max = rider_band(stats) if rider_band is not None else (0.0, 0.0)
     row = data["breakdown"][slot]
     casts = max(1, int(row.get("casts", 1)))
@@ -210,21 +171,9 @@ def _assert_ticked_ability(
     # One event per tick (plus the initial hit when the ability has one,
     # plus the recast hit, plus each rider instance) for every cast the
     # fight schedules.
-    expected_events = (
-        count
-        + (1 if initial_attr is not None else 0)
-        + (1 if recast_attr is not None else 0)
-        + rider_hits
-    ) * casts
-    events = [
-        event
-        for event in data["damage_events"]
-        if event.get("source") == slot and event.get("damage", 0.0) > 0
-    ]
-    assert len(events) == expected_events, (
-        f"{champion} {slot}: expected {expected_events} tick events, "
-        f"got {len(events)}"
-    )
+    expected_events = (count + (1 if initial_attr is not None else 0) + (1 if recast_attr is not None else 0) + rider_hits) * casts
+    events = [event for event in data["damage_events"] if event.get("source") == slot and event.get("damage", 0.0) > 0]
+    assert len(events) == expected_events, f"{champion} {slot}: expected {expected_events} tick events, " f"got {len(events)}"
 
 
 # ---------------------------------------------------------------------------
@@ -240,11 +189,7 @@ def test_milio_cozy_campfire_heals_twenty_five_sourced_ticks():
     per_tick = _resolve("Milio", "W", "Heal per Tick", 5, stats, 1000)
     total = _resolve("Milio", "W", "Total Heal", 5, stats, 1000)
     assert total / per_tick == pytest.approx(25.0)
-    heals = [
-        event
-        for event in data["self_healing_events"]
-        if event.get("source") == "Cozy Campfire"
-    ]
+    heals = [event for event in data["self_healing_events"] if event.get("source") == "Cozy Campfire"]
     assert len(heals) == 25
     assert all(event["amount"] == pytest.approx(per_tick, rel=1e-6) for event in heals)
     assert sum(event["amount"] for event in heals) == pytest.approx(total, rel=1e-6)
@@ -258,13 +203,7 @@ def test_milio_cozy_campfire_heals_twenty_five_sourced_ticks():
 def test_miss_fortune_make_it_rain_prices_eight_ticks():
     """E rank 5: "Magic Damage Per Tick" 23.75 (+ 15% AP), "Total Magic
     Damage" 190 (+ 120% AP) -> 8 ticks at 0.25s over 2 seconds."""
-    _assert_ticked_ability(
-        "Miss Fortune",
-        "E",
-        per_tick_attr="Magic Damage Per Tick",
-        count=8,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Miss Fortune", "E", per_tick_attr="Magic Damage Per Tick", count=8, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -276,13 +215,7 @@ def test_monkeyking_cyclone_prices_eight_ticks():
     """R rank 3: "Physical Damage Per Tick" 2 (% max health) + 34.375% AD,
     "Total Physical Damage" 16 (% max health) + 275% AD -> 8 ticks at
     0.25s over the 2-second spin."""
-    _assert_ticked_ability(
-        "Wukong",
-        "R",
-        per_tick_attr="Physical Damage Per Tick",
-        count=8,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Wukong", "R", per_tick_attr="Physical Damage Per Tick", count=8, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -318,13 +251,7 @@ def test_naafiri_darkin_daggers_prices_initial_hit_plus_ten_bleed_ticks():
 def test_nami_tidecallers_blessing_prices_three_empowered_hits():
     """E rank 5: "Bonus Magic Damage Per Hit" 80 (+ 20% AP), "Total Bonus
     Magic Damage" 240 (+ 60% AP) -> 3 empowered hits."""
-    _assert_ticked_ability(
-        "Nami",
-        "E",
-        per_tick_attr="Bonus Magic Damage Per Hit",
-        count=3,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Nami", "E", per_tick_attr="Bonus Magic Damage Per Hit", count=3, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -335,28 +262,14 @@ def test_nami_tidecallers_blessing_prices_three_empowered_hits():
 def test_nasus_spirit_fire_prices_initial_hit_plus_ten_zone_ticks():
     """E rank 5: initial "Magic Damage" 170 (+ 60% AP) plus "Magic Damage
     Per Tick" 34 (+ 12% AP) x10 == "Total Magic Damage" 340 (+ 120% AP)."""
-    _assert_ticked_ability(
-        "Nasus",
-        "E",
-        per_tick_attr="Magic Damage Per Tick",
-        count=10,
-        initial_attr="Magic Damage",
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Nasus", "E", per_tick_attr="Magic Damage Per Tick", count=10, initial_attr="Magic Damage", ranks=_FULL_RANKS)
 
 
 def test_nasus_fury_of_the_sands_prices_thirty_ticks():
     """R rank 3: "Magic Damage Per Tick" 2.5 (% max health) + 0.5% per 100
     AP, "Total Magic Damage" 75 (% max health) + 15% per 100 AP -> 30
     ticks at 0.5s over the 15-second duration."""
-    _assert_ticked_ability(
-        "Nasus",
-        "R",
-        per_tick_attr="Magic Damage Per Tick",
-        count=30,
-        duration=20.0,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Nasus", "R", per_tick_attr="Magic Damage Per Tick", count=30, duration=20.0, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -368,12 +281,7 @@ def test_nidalee_bushwhack_prices_four_trap_ticks():
     """W (level-18 rank 5): "Magic Damage Per Tick" 50 (+ 5% AP), "Total
     Magic Damage" 200 (+ 20% AP) -> 4 ticks at 1s over 4 seconds.  The
     cougar Pounce variant must stay a single hit."""
-    _assert_ticked_ability(
-        "Nidalee",
-        "W",
-        per_tick_attr="Magic Damage Per Tick",
-        count=4,
-    )
+    _assert_ticked_ability("Nidalee", "W", per_tick_attr="Magic Damage Per Tick", count=4)
     # Pounce variant untouched: one hit, no tick count (level-18 W rank
     # clamps the 4-value Pounce base to its max 190).
     payload = {
@@ -397,11 +305,7 @@ def test_nidalee_bushwhack_prices_four_trap_ticks():
     casts = max(1, int(row.get("casts", 1)))
     # Pounce is one hit per cast (6s cooldown -> two casts in 10s).
     assert row["total_damage"] == pytest.approx(190.0 * casts, rel=1e-6)
-    pounce_events = [
-        event
-        for event in data["damage_events"]
-        if event.get("source") == "W" and event.get("damage", 0.0) > 0
-    ]
+    pounce_events = [event for event in data["damage_events"] if event.get("source") == "W" and event.get("damage", 0.0) > 0]
     assert len(pounce_events) == casts
 
 
@@ -413,13 +317,7 @@ def test_nidalee_bushwhack_prices_four_trap_ticks():
 def test_nilah_apotheosis_prices_four_ticks():
     """R rank 3: "Physical Damage per Tick" 35 (+ 10% bonus AD), "Total
     Physical Damage" 140 (+ 40% bonus AD) -> 4 ticks at 0.25s over 1s."""
-    _assert_ticked_ability(
-        "Nilah",
-        "R",
-        per_tick_attr="Physical Damage per Tick",
-        count=4,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Nilah", "R", per_tick_attr="Physical Damage per Tick", count=4, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -430,13 +328,7 @@ def test_nilah_apotheosis_prices_four_ticks():
 def test_nocturne_unspeakable_horror_prices_four_tether_ticks():
     """E rank 5: "Magic Damage per Tick" 65 (+ 25% AP), "Total Magic
     Damage" 260 (+ 100% AP) -> 4 ticks at 0.5s over the 2-second tether."""
-    _assert_ticked_ability(
-        "Nocturne",
-        "E",
-        per_tick_attr="Magic Damage per Tick",
-        count=4,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Nocturne", "E", per_tick_attr="Magic Damage per Tick", count=4, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -449,13 +341,7 @@ def test_nunu_snowball_barrage_prices_three_snowball_hits():
     Damage" 135 (+ 36% AP) -> 3 snowballs in the volley.  The per-hit row
     is priced, not the Snowbound root row (20-60 + 80% AP) beside it in
     the same ability entry."""
-    _assert_ticked_ability(
-        "Nunu & Willump",
-        "E",
-        per_tick_attr="Magic Damage Per Hit",
-        count=3,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Nunu & Willump", "E", per_tick_attr="Magic Damage Per Hit", count=3, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -466,13 +352,7 @@ def test_nunu_snowball_barrage_prices_three_snowball_hits():
 def test_ornn_bellows_breath_prices_five_fire_ticks():
     """W rank 5: "Magic Damage Per Tick" 3.2 (% max health), "Total Magic
     Damage" 16 (% max health) -> 5 ticks at 0.15s over the 0.75s march."""
-    _assert_ticked_ability(
-        "Ornn",
-        "W",
-        per_tick_attr="Magic Damage Per Tick",
-        count=5,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Ornn", "W", per_tick_attr="Magic Damage Per Tick", count=5, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -483,13 +363,7 @@ def test_ornn_bellows_breath_prices_five_fire_ticks():
 def test_rell_magnet_storm_prices_eight_ticks():
     """R rank 3: "Magic Damage Per Tick" 43.75 (+ 13.75% AP), "Total Magic
     Damage" 350 (+ 110% AP) -> 8 ticks at 0.25s over 2 seconds."""
-    _assert_ticked_ability(
-        "Rell",
-        "R",
-        per_tick_attr="Magic Damage Per Tick",
-        count=8,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Rell", "R", per_tick_attr="Magic Damage Per Tick", count=8, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -500,27 +374,14 @@ def test_rell_magnet_storm_prices_eight_ticks():
 def test_renekton_ruthless_predator_prices_two_strikes():
     """W rank 5: "Physical Damage Per Hit" 65 (+ 75% AD), "Total Physical
     Damage" 130 (+ 150% AD) -> 2 strikes."""
-    _assert_ticked_ability(
-        "Renekton",
-        "W",
-        per_tick_attr="Physical Damage Per Hit",
-        count=2,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Renekton", "W", per_tick_attr="Physical Damage Per Hit", count=2, ranks=_FULL_RANKS)
 
 
 def test_renekton_dominus_prices_thirty_ticks():
     """R rank 3: "Magic Damage Per Tick" 120 (+ 5% bonus AD + 5% AP),
     "Total Magic Damage" 3600 (+ 150% bonus AD + 150% AP) -> 30 ticks at
     0.5s over the 15-second duration."""
-    _assert_ticked_ability(
-        "Renekton",
-        "R",
-        per_tick_attr="Magic Damage Per Tick",
-        count=30,
-        duration=20.0,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Renekton", "R", per_tick_attr="Magic Damage Per Tick", count=30, duration=20.0, ranks=_FULL_RANKS)
 
 
 # ---------------------------------------------------------------------------
@@ -537,11 +398,7 @@ def _samira_blade_rider(stats: dict) -> tuple[float, float]:
     full-health value and the maximum is its double.
     """
     passive = _CHAMPION_DATA[_CACHE_KEY_BY_DISPLAY["Samira"]]["abilities"]["P"][0]
-    rows = [
-        leveling
-        for effect in passive["effects"]
-        for leveling in effect.get("leveling") or []
-    ]
+    rows = [leveling for effect in passive["effects"] for leveling in effect.get("leveling") or []]
     flat = float(rows[0]["modifiers"][0]["values"][17])
     ad_percent = float(rows[1]["modifiers"][0]["values"][17])
     minimum = flat + ad_percent / 100.0 * float(stats["attack_damage"])
@@ -553,13 +410,7 @@ def test_samira_blade_whirl_prices_two_slashes():
     Physical Damage" 160 (+ 100% bonus AD) -> 2 slashes, each carrying
     the Daredevil Impulse rider Blade Whirl is a named carrier of."""
     _assert_ticked_ability(
-        "Samira",
-        "W",
-        per_tick_attr="Physical Damage per Hit",
-        count=2,
-        ranks=_FULL_RANKS,
-        rider_band=_samira_blade_rider,
-        rider_hits=2,
+        "Samira", "W", per_tick_attr="Physical Damage per Hit", count=2, ranks=_FULL_RANKS, rider_band=_samira_blade_rider, rider_hits=2
     )
 
 
@@ -568,10 +419,4 @@ def test_samira_inferno_trigger_prices_ten_shots():
     Damage" 600 (+ 300% AD) -> 10 shots at 0.2s intervals.  The minion
     row ("Minion Damage Per Shot" x10 == "Total Minion Damage") is the
     75%-reduced minion branch and does not apply to a champion duel."""
-    _assert_ticked_ability(
-        "Samira",
-        "R",
-        per_tick_attr="Physical Damage Per Shot",
-        count=10,
-        ranks=_FULL_RANKS,
-    )
+    _assert_ticked_ability("Samira", "R", per_tick_attr="Physical Damage Per Shot", count=10, ranks=_FULL_RANKS)

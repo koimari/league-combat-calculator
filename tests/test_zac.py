@@ -25,20 +25,12 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Zac")
-        assert zac.MODULE_CC == {
-            "Q": "slow",
-            "W": "none",
-            "E": "knockup",
-            "R": CC_PER_PART,
-            "P": "none",
-        }
+        assert zac.MODULE_CC == {"Q": "slow", "W": "none", "E": "knockup", "R": CC_PER_PART, "P": "none"}
         q_text = cc_review.slot_text(data, "Q")
         assert "slowing them by 40% for 0.5 seconds" in q_text
         # Q's root and knock-up need a second, different target.
         assert "if the two stretching strikes affect different targets" in q_text
-        assert "knocks them up and stuns them for 0.5 seconds" in (
-            cc_review.slot_text(data, "E")
-        )
+        assert "knocks them up and stuns them for 0.5 seconds" in (cc_review.slot_text(data, "E"))
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
 
     def test_lets_bounce_displaces_only_on_its_opening_bounce(self):
@@ -70,10 +62,7 @@ def test_p_is_modeled_through_the_1269_cell_division_revive() -> None:
 
     contract = get_champion_module_contract("Zac")
     assert contract.coverage["P"] == "modeled"
-    assert contract.coverage_channels["P"] == (
-        "starting_revive_defense",
-        "self_healing_rule",
-    )
+    assert contract.coverage_channels["P"] == ("starting_revive_defense", "self_healing_rule")
 
     data = cc_review.kit("Zac")
     parsed = parse_champion_abilities(data, 18, 0.0, _RANKS)
@@ -81,9 +70,7 @@ def test_p_is_modeled_through_the_1269_cell_division_revive() -> None:
     # The heal-as-damage part is gone: a self-heal has no damage row.
     assert parsed["passive"]["parts"] == ()
 
-    defenses = resolve_starting_defenses(
-        "Zac", 18, calculate_total_stats(data, 18, []), []
-    )
+    defenses = resolve_starting_defenses("Zac", 18, calculate_total_stats(data, 18, []), [])
     assert defenses.revive_source == "Cell Division"
     assert defenses.revive_health_amount == pytest.approx(1269.0)
 
@@ -113,20 +100,14 @@ def test_the_goo_chunk_heal_is_resolved_in_the_one_pair_receipt() -> None:
     )
     assert response.status_code == 200
     payload = response.get_json()
-    chunks = [
-        event
-        for event in payload["self_healing_events"]
-        if event["source"] == "Cell Division"
-    ]
+    chunks = [event for event in payload["self_healing_events"] if event["source"] == "Cell Division"]
     assert chunks
     # 8.47% of Zac's level-18 itemless 2538.0 maximum health.
     assert all(event["amount"] == pytest.approx(203.0, abs=0.5) for event in chunks)
     assert "amount_formula" not in chunks[0]
     # The published total is the same rows summed before rounding, so it
     # is not the 0.0 an unresolved formula would leave behind.
-    assert payload["self_healing"] == pytest.approx(
-        sum(event["amount"] for event in chunks), abs=1.0
-    )
+    assert payload["self_healing"] == pytest.approx(sum(event["amount"] for event in chunks), abs=1.0)
 
 
 # One rotation at level 18 into the bare 2000-HP dummy; slot rows are parsed
@@ -147,17 +128,9 @@ class TestZac:
         """Q: 2 x the per-hit Magic Damage row == Total Magic Damage."""
         data = _closure_fight("Zac")
         stats = closure.fight_stats(data)
-        total = extract_named(
-            closure.ability_row("Zac", "Q"),
-            "Total Magic Damage",
-            5,
-            stats,
-            closure.target_stats(data),
-        )
+        total = extract_named(closure.ability_row("Zac", "Q"), "Total Magic Damage", 5, stats, closure.target_stats(data))
         assert total == pytest.approx(360.0)
-        assert closure.slot_total(data, "Q") == pytest.approx(
-            total, abs=closure.ROUNDING
-        )
+        assert closure.slot_total(data, "Q") == pytest.approx(total, abs=closure.ROUNDING)
         assert int(data["breakdown"]["Q"]["casts"]) == 1
         # two authored hit events land on the Q row (cast + empowered attack)
         events = data["damage_events"]
@@ -166,14 +139,6 @@ class TestZac:
     def test_r_keeps_initial_plus_three_bounces(self):
         """R keeps the E2-3 sourced bounce pricing."""
         data = _closure_fight("Zac")
-        total = extract_named(
-            closure.ability_row("Zac", "R"),
-            "Total Magic Damage",
-            3,
-            closure.fight_stats(data),
-            {},
-        )
+        total = extract_named(closure.ability_row("Zac", "R"), "Total Magic Damage", 3, closure.fight_stats(data), {})
         assert total == pytest.approx(650.0)
-        assert closure.slot_total(data, "R") == pytest.approx(
-            total, abs=closure.ROUNDING
-        )
+        assert closure.slot_total(data, "R") == pytest.approx(total, abs=closure.ROUNDING)

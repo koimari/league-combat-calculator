@@ -775,8 +775,8 @@
     "applied": 200.0,
     "received": 200.0,
     "venom_factor": 0.65,
-    "formula": "Ahri's ranged Serpent's Fang venom cuts shields granted inside the 3s window by the sourced 35% (keep 65%). F2: Annie's optimal rotation opens with E (Molten Shield), granting the 200 shield at t=0 \u2014 before Ahri's first venom application lands at the same timestamp \u2014 so it lands uncut (200) and is fully absorbed. The venom-cut window itself stays covered by e9-item-serpents-fang-venom.",
-    "absorbed": 200.0
+    "formula": "Ahri's ranged Serpent's Fang venom immediately cuts Annie's existing 200 Molten Shield by 35% (keep 65% = 130) on initial venom application per League Wiki Shield Reaver.",
+    "absorbed": 130.0
    },
    "practice_tool_steps": "Practice Tool: Ahri buys Serpent's Fang (ranged -> 35% cut). Annie casts E (Molten Shield 200) while the venom window is active; the shield lands at 130 (combat log)."
   },
@@ -823,7 +823,7 @@
     "shield": 180.235,
     "applied": 90.1175,
     "venom_factor": 0.5,
-    "venom_until": 7.449,
+    "venom_until": 6.116,
     "received": 90.1,
     "formula": "Katarina (melee) Serpent's Fang: Ahri's Fimbulwinter Everlasting shield (180.235, charm-triggered under the F3-derived E-first order) is cut by the melee 50% while venom is active -> 90.1175 applied"
    },

@@ -1,35 +1,10 @@
-"""Bolts at targets the attack was not aimed at, interpreted.
-
-Wind's Fury is the whole family: an attack fires extra bolts at nearby enemies
-for a share of the attacker's damage.
-
-The declaration says the two things the mechanic is: how many extra targets it
-may reach and what share of the attack each one takes.  Neither is a damage
-formula, because the bolt's number is a share of the swing that fired it
-rather than a sum of its own shares — which is exactly why this is its own
-family and not a strike with an unusual basis.
-
-Target *allocation* stays with the roster ledger, which is the only thing that
-knows who is standing where.  This module supplies the sourced cardinality and
-the sourced share, and refuses both when no holder declares them.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from ..item_behavior import (
-    BehaviorRule,
-    BuildContext,
-    CompiledSlot,
-    EngineLane,
-    FightFacts,
-    KernelField,
-    RuleFamily,
-    SecondaryTargetRule,
-)
+from ..item_behavior import BehaviorRule, BuildContext, CompiledSlot, EngineLane, FightFacts, KernelField, RuleFamily, SecondaryTargetRule
 from ..item_behavior_catalog import behavior_rules, build_context
 from ..value_ref import resolve
 from .interpretation_error import InterpretationError
@@ -38,17 +13,7 @@ MAX_TARGETS_FIELD = "secondary_max_targets"
 DAMAGE_SHARE_FIELD = "secondary_damage_share"
 
 
-def routing_fields(
-    rule: BehaviorRule, ctx: BuildContext, lane: EngineLane
-) -> tuple[KernelField, ...]:
-    """This rule's two routing facts, stamped with *lane*.
-
-    A cardinality and a share, and **no magnitude**: this is a *routing*
-    family, so a third field would be a second producer of a number a source
-    family already declares.  Registered for both the pair engine and the
-    receipt walk, the lane their only difference, so "the walk reads the
-    declaration the pair engine reads" is a property of the tree.
-    """
+def routing_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
     if not isinstance(payload, SecondaryTargetRule):
         raise InterpretationError(f"{rule.mechanic_id} is not a secondary-target rule")
@@ -63,80 +28,50 @@ def routing_fields(
 
 @dataclass(frozen=True, slots=True)
 class SecondaryTargetSlot(CompiledSlot):
-    """One build's declared secondary-target strike, resolved."""
-
     rule: BehaviorRule
     fields: tuple[KernelField, ...]
     stop = InterpretationError
-    missing = (
-        "{mechanic_id} compiles no {name!r} field; the engine asked its "
-        "declaration a question it does not answer"
-    )
+    missing = "{mechanic_id} compiles no {name!r} field; the engine asked its " "declaration a question it does not answer"
 
     def bolt_count(self, roster_target_count: int) -> int:
-        """How many *extra* targets the bolts reach: the declared cap, less the
-        main target, which the attack itself hits.
-        """
         if roster_target_count <= 1:
             return 0
         return min(int(self.value(MAX_TARGETS_FIELD)), roster_target_count - 1)
 
     def bolt_damage(self, total_attack_damage: float) -> float:
-        """One bolt's raw packet: the declared share of the attacker's damage."""
         return float(total_attack_damage) * self.value(DAMAGE_SHARE_FIELD)
 
     @property
     def applies_on_hit(self) -> bool:
-        """Whether a bolt carries the attack's on-hit effects with it."""
         return self.declaration.applies_on_hit
 
     @property
     def owner(self) -> str:
-        """The holder the bolts are filed under."""
         return self.rule.owner
 
     @property
     def declaration(self) -> SecondaryTargetRule:
-        """This rule's payload, in its own type."""
         return self.rule.payload
 
     @property
     def row_key(self) -> str:
-        """The breakdown key the delivered packets are filed under."""
         return f"secondary_{self.rule.owner}"
 
     @property
     def row_name(self) -> str:
-        """What that row calls itself: the holder, then the delivery's words."""
         return f"{self.rule.owner} ({self.declaration.delivery.row_words})"
 
     @property
     def targeting_kind(self) -> str:
-        """The delivery its targeting receipt names."""
         return self.declaration.delivery.targeting_kind
 
     @property
     def mechanic_id(self) -> str:
-        """The rule the pair engine stamps its two rows as a preview of."""
         return self.rule.mechanic_id
 
 
-def resolve_slot(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> SecondaryTargetSlot | None:
-    """This build's secondary-target strike, or ``None`` if nobody declares one.
-
-    ``None`` is an answer and not a zero: the attack hits what it was aimed at
-    and no rule had anything to add.
-    """
-    rules = tuple(
-        rule
-        for owner in owners
-        for rule in behavior_rules(owner)
-        if rule.family is RuleFamily.SECONDARY_TARGET
-    )
+def resolve_slot(owners: Sequence[str], *, facts: FightFacts) -> SecondaryTargetSlot | None:
+    rules = tuple(rule for owner in owners for rule in behavior_rules(owner) if rule.family is RuleFamily.SECONDARY_TARGET)
     if not rules:
         return None
     if len(rules) > 1:
@@ -146,20 +81,7 @@ def resolve_slot(
             "declares a second one owns the fold"
         )
     rule = rules[0]
-    return SecondaryTargetSlot(
-        rule=rule,
-        fields=routing_fields(
-            rule,
-            build_context(rule.owner, facts),
-            EngineLane.PAIR_ENGINE,
-        ),
-    )
+    return SecondaryTargetSlot(rule=rule, fields=routing_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE))
 
 
-__all__ = [
-    "DAMAGE_SHARE_FIELD",
-    "MAX_TARGETS_FIELD",
-    "SecondaryTargetSlot",
-    "resolve_slot",
-    "routing_fields",
-]
+__all__ = ["DAMAGE_SHARE_FIELD", "MAX_TARGETS_FIELD", "SecondaryTargetSlot", "resolve_slot", "routing_fields"]

@@ -1,17 +1,13 @@
-"""Elise's form-aware Q, spider on-hit and explicit utility forms."""
-
 from __future__ import annotations
 
 from typing import Any
 
 from ..control_spec import ControlScope
 from .engine import ONHIT, SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, named_damage, no_damage, no_damage_slot
 from .slot_control import with_control_event
 from .slot_entries import damage_entry
 from .slot_extract import extract_cooldown, extract_named
-from .source_receipts import load_champion_sources
 
 _SPIDER_FORM_LEVELS = (1, 6, 11, 16)
 _SPIDER_BONUS_DAMAGE = (12.0, 22.0, 32.0, 42.0)
@@ -25,20 +21,12 @@ def _spider_queen(ctx: SlotCtx, _ability: dict[str, Any]) -> dict[str, Any] | No
     tier = min(sum(ctx.level >= threshold for threshold in _SPIDER_FORM_LEVELS) - 1, 3)
     bonus = _SPIDER_BONUS_DAMAGE[tier] + 0.15 * ctx.stat("ability_power")
     entry = no_damage(
-        ctx,
-        name="Spider Queen",
-        reason="Spider Form basic attacks carry the sourced bonus magic on-hit and heal Elise.",
-        slot="P",
+        ctx, name="Spider Queen", reason="Spider Form basic attacks carry the sourced bonus magic on-hit and heal Elise.", slot="P"
     )
     if entry is not None:
-        entry["on_hit"] = {
-            "name": "Spider Queen on-hit",
-            "damage_per_hit": bonus,
-            "damage_type": "magic",
-        }
+        entry["on_hit"] = {"name": "Spider Queen on-hit", "damage_per_hit": bonus, "damage_type": "magic"}
         entry["detail"] = (
-            f"Spider Form: {bonus:g} bonus magic damage per attack; "
-            f"heal {_SPIDER_HEAL[tier]:g} + 8% AP is recorded as non-TDD sustain."
+            f"Spider Form: {bonus:g} bonus magic damage per attack; " f"heal {_SPIDER_HEAL[tier]:g} + 8% AP is recorded as non-TDD sustain."
         )
     return entry
 
@@ -55,46 +43,23 @@ def _neurotoxin_or_bite(ctx: SlotCtx) -> dict[str, Any] | None:
     ability, rank = ranked
     name = "Neurotoxin" if form == 0 else "Venomous Bite"
     value = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        name,
-        rank,
-        extract_cooldown(ctx.ability("Q"), rank),
-        value,
-        "magic",
-        # Both forms fire one hit at the target they are aimed at.
-        event_order_certified="single_hit",
-    )
+    entry = damage_entry(name, rank, extract_cooldown(ctx.ability("Q"), rank), value, "magic", event_order_certified="single_hit")
     entry["parts"] = (entry["parts"][0],)
-    entry["detail"] = (
-        "Human-form Q reads target current health; spider-form Q reads target missing health."
-    )
+    entry["detail"] = "Human-form Q reads target current health; spider-form Q reads target missing health."
     entry["target_max_health_sensitive"] = True
-    # Wiki: Venomous Bite (spider Q) applies on-hit effects at 100%.
     if form == 1:
-        entry["applies_item_on_hits"] = {
-            "effectiveness": 1.0,
-            "hits": 1,
-            "triggers": ("on_hit",),
-        }
+        entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
     return entry
 
 
 _volatile_spiderling = named_damage(
     "Magic Damage",
     "magic",
-    # One explosion.  Its arrival has no sourced duration — the spider
-    # crawls "after a delay of 0.75 seconds" only when it detects a
-    # target first, and its travel is proximity-driven — so the cast
-    # boundary is the only placement the source gives it.
     event_order_certified="single_hit",
     detail="One untargetable spider explosion; target selection is a sourced proximity branch.",
 )
 
-
-_cocoon = no_damage_slot(
-    "Stun/reveal only; the parent entry has no outgoing damage formula.",
-    name="Cocoon",
-)
+_cocoon = no_damage_slot("Stun/reveal only; the parent entry has no outgoing damage formula.", name="Cocoon")
 
 
 def _form_toggle(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -102,10 +67,7 @@ def _form_toggle(ctx: SlotCtx) -> dict[str, Any] | None:
     return no_damage(
         ctx,
         name="Spider Form / Human Form",
-        reason=(
-            f"Explicit {form} form selected; transformation and spiderling state are "
-            f"not outgoing damage."
-        ),
+        reason=(f"Explicit {form} form selected; transformation and spiderling state are " f"not outgoing damage."),
     )
 
 
@@ -113,47 +75,9 @@ SLOTS = {
     "P": _spider_queen,
     "Q": _neurotoxin_or_bite,
     "W": _volatile_spiderling,
-    # Cocoon stuns "the first enemy hit", so one enemy holds it: the web
-    # is allocated to the first roster enemy.
-    "E": with_control_event(
-        _cocoon,
-        duration_attr="Stun Duration",
-        scope=ControlScope.ONE_TARGET,
-    ),
+    "E": with_control_event(_cocoon, duration_attr="Stun Duration", scope=ControlScope.ONE_TARGET),
     "R": _form_toggle,
 }
-# Cached kit review.  Neither Q form controls what it damages (Neurotoxin
-# fires a toxin, Venomous Bite pounces and reveals) and the Volatile
-# Spiderling only "explodes to deal magic damage to nearby enemies".  E
-# (Cocoon) deals no damage, so it carries its stun as a sourced
-# ``control_event`` off the "Stun Duration" row instead of on a part.  W's
-# Skittering Frenzy form, R and P grant stats.
 MODULE_CC = {"Q": "none", "W": "none", "E": "stun", "P": "none", "R": "none"}
 
 parse_abilities = build_parser(SLOTS, "Elise", cc_kinds=MODULE_CC)
-
-OPTIONS = [
-    bool_option(
-        "spider_form",
-        False,
-        label="Spider Form",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-    int_option(
-        "q_form",
-        0,
-        minimum=0,
-        maximum=1,
-        label="Q form (0 human, 1 spider)",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Q is a real form variant: Neurotoxin scales on target current health, Venomous "
-    "Bite on missing health.",
-    "Spiderlings, Rappel untargetability and the Spider Form heal are state rows; "
-    "only its on-hit damage counts.",
-]
-
-SOURCES = load_champion_sources("Elise")

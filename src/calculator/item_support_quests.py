@@ -1,5 +1,3 @@
-"""The economy, vision, resource and movement receipts a fight opens with."""
-
 from __future__ import annotations
 
 import math
@@ -9,28 +7,12 @@ from typing import Any
 from .ally_packet_shape import _option, _packet
 from .interpreters.ally_packet import AllyPacketSlot
 from .item_behavior import AllyProducer, PacketKind
-from .item_effects import (
-    ITEM_INPUT_OPTIONS,
-    manaflow_declaration,
-    required_effect_value,
-)
+from .item_effects import ITEM_INPUT_OPTIONS, manaflow_declaration, required_effect_value
 from .support_context import SupportCtx
 from .survival.phases import TransitionRank
 
 
-def _support_quest_packets(
-    attacker: Any, shared_riches: AllyPacketSlot, ward: AllyPacketSlot
-) -> list[dict[str, Any]]:
-    """One support-quest item's authored economy and vision outcomes.
-
-    World Atlas and Runic Compass carry the same quest, and the two outcomes
-    — the gold and the ward — are two declared producers on the one record,
-    because each has its own capability and packet source.  The
-    item is whichever transformed stage the build equipped, read off the
-    declarations rather than spelled: ``validate_resolved_loadout`` already
-    refuses a build carrying two support quest items, and ``_producer``'s
-    two-holder stop is that same rule restated where the packets are built.
-    """
+def _support_quest_packets(attacker: Any, shared_riches: AllyPacketSlot, ward: AllyPacketSlot) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
     quest_item = shared_riches.owner
     source_meta = ITEM_INPUT_OPTIONS[quest_item]
@@ -49,26 +31,15 @@ def _support_quest_packets(
                 gold_amount=min(gold, gold_cap),
                 quest_threshold=gold_cap,
                 quest_complete=gold >= gold_cap,
-                shared_riches_interval=required_effect_value(
-                    quest_item, "shared_riches_interval"
-                ),
-                shared_riches_gold_minion=required_effect_value(
-                    quest_item, "shared_riches_gold_minion"
-                ),
-                shared_riches_gold_melee=required_effect_value(
-                    quest_item, "shared_riches_gold_melee"
-                ),
-                shared_riches_gold_ranged=required_effect_value(
-                    quest_item, "shared_riches_gold_ranged"
-                ),
+                shared_riches_interval=required_effect_value(quest_item, "shared_riches_interval"),
+                shared_riches_gold_minion=required_effect_value(quest_item, "shared_riches_gold_minion"),
+                shared_riches_gold_melee=required_effect_value(quest_item, "shared_riches_gold_melee"),
+                shared_riches_gold_ranged=required_effect_value(quest_item, "shared_riches_gold_ranged"),
                 source_url=source_meta["source_url"],
                 source_revision_id=source_meta["source_revision_id"],
             )
         )
-    ward_uses = max(
-        0.0,
-        min(_option(attacker, quest_item, "ward_uses"), ward.value("ward_charges")),
-    )
+    ward_uses = max(0.0, min(_option(attacker, quest_item, "ward_uses"), ward.value("ward_charges")))
     if ward_uses > 0.0:
         packets.append(
             _packet(
@@ -90,12 +61,6 @@ def _support_quest_packets(
 
 
 def _reap_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
-    """Cull's authored minion kills, as one inspectable gold receipt.
-
-    A progression and economy branch, not a guessed combat bonus: the kill
-    count is bounded by its sourced 100-kill quest and produces a receipt
-    only once the caller supplies the count.
-    """
     reap = ctx.producer(AllyProducer.REAP)
     if reap is None:
         return []
@@ -131,11 +96,6 @@ def _reap_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
 
 
 def _rage_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
-    """Phage's move speed, one timestamped packet per qualifying basic attack.
-
-    Emitted from the same authored auto stream the damage ledger reads, so
-    no movement state is invented when that stream is absent or coarse.
-    """
     rage = ctx.producer(AllyProducer.RAGE)
     if rage is None:
         return []
@@ -144,9 +104,7 @@ def _rage_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
     rage.declared(PacketKind.MOVEMENT)
     is_melee = bool(attacker.stats.get("is_melee", False))
-    speed_key = (
-        "rage_bonus_move_speed_melee" if is_melee else "rage_bonus_move_speed_ranged"
-    )
+    speed_key = "rage_bonus_move_speed_melee" if is_melee else "rage_bonus_move_speed_ranged"
     bonus_speed = rage.value(speed_key)
     duration = rage.value("rage_duration")
     source_meta = ITEM_INPUT_OPTIONS[rage.owner]
@@ -173,11 +131,6 @@ def _rage_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
 
 
 def _quest_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
-    """The support quest's economy and vision outcomes.
-
-    The role-quest contract decides which transformed item is equipped;
-    this layer records only the authored progress and ward state for it.
-    """
     shared_riches = ctx.producer(AllyProducer.SHARED_RICHES)
     ward = ctx.producer(AllyProducer.WARD)
     if shared_riches is None or ward is None:
@@ -188,31 +141,15 @@ def _quest_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
 
 
 def _manaflow_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
-    """The typed mana ledger's accepted hits, in the public resource schema.
-
-    The fight engine admits casts through ``resource_ledger``, records every
-    PROVEN accepted eligible hit (a denied cast can never trigger Manaflow,
-    and a missing hit identity fails closed), and applies each granted bonus
-    max-mana to the same account.  This layer only shapes those receipts; it
-    never recomputes cadence, charges or caps.  A fight result without a
-    ledger section has no Manaflow activity by construction, and that section
-    IS the guard: it names its own holder, so the block asks the typed ledger
-    which item ran instead of asking the build for a name.
-    """
     attacker = ctx.attacker
     result = ctx.result
     packets: list[dict[str, Any]] = []
     ledger_section = result.get("resource_ledger")
-    manaflow = (
-        ledger_section.get("manaflow") if isinstance(ledger_section, Mapping) else None
-    )
+    manaflow = ledger_section.get("manaflow") if isinstance(ledger_section, Mapping) else None
     if isinstance(manaflow, Mapping):
         declaration = manaflow.get("declaration")
         if not isinstance(declaration, Mapping):
-            raise ValueError(
-                "a Manaflow ledger section carries no declaration, so its "
-                "holder cannot be named"
-            )
+            raise ValueError("a Manaflow ledger section carries no declaration, so its " "holder cannot be named")
         holder = str(declaration["item"])
         sourced = manaflow_declaration(holder)
         interval = sourced["charge_interval"]
@@ -221,16 +158,10 @@ def _manaflow_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         per_champion = sourced["bonus_mana_per_champion"]
         mana_cap = sourced["bonus_mana_max"]
         authored_mana = max(0.0, _option(attacker, holder, "manaflow_bonus_mana"))
-        for hit in (
-            manaflow.get("hits", ())
-            if isinstance(manaflow.get("hits"), Iterable)
-            else ()
-        ):
+        for hit in (manaflow.get("hits", ()) if isinstance(manaflow.get("hits"), Iterable) else ()):
             if not isinstance(hit, Mapping):
                 continue
             if not hit.get("accepted"):
-                # Denial receipts (missing identity, no charge, cap)
-                # are public ledger rows, not support packets.
                 continue
             try:
                 hit_time = float(hit.get("time", 0.0) or 0.0)
@@ -248,9 +179,6 @@ def _manaflow_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
                 use_count = max(1, int(hit.get("use_count", 1) or 1))
             except (TypeError, ValueError):
                 use_count = 1
-            # The packet's public bonus_mana_total keeps the historic
-            # in-fight accrual semantics (authored progress is a separate
-            # field), while the ledger receipt tracks the full total.
             authored_capped = min(authored_mana, mana_cap)
             try:
                 ledger_total = float(hit.get("bonus_total", grant) or grant)
@@ -283,20 +211,9 @@ def _manaflow_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
 
 
 def _nightstalker_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
-    """Umbral Glaive's Blackout, the ward-denial vision state.
-
-    The sourced one-second unseen gate arms Nightstalker, whose sourced true
-    damage rides the typed first-auto packet in the damage ledger.  Blackout
-    itself has no champion-facing target in the fighter model, so this layer
-    emits one vision-dimension receipt when the authored ready gate is set;
-    it never guesses ward hits or converts the denial into damage.
-    """
     nightstalker = ctx.producer(AllyProducer.NIGHTSTALKER)
     attacker = ctx.attacker
-    if (
-        nightstalker is None
-        or _option(attacker, nightstalker.owner, "nightstalker_ready") <= 0.0
-    ):
+    if nightstalker is None or _option(attacker, nightstalker.owner, "nightstalker_ready") <= 0.0:
         return []
     packets: list[dict[str, Any]] = []
     nightstalker.declared(PacketKind.VISION)
@@ -319,13 +236,8 @@ def _nightstalker_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             blackout_duration=nightstalker.value("blackout_duration"),
             ward_only=True,
             ward_hits_modeled=0,
-            # The true damage the gate arms is the first-auto packet's
-            # number, which no ally-packet declaration carries, so it is
-            # read through the typed accessor that ledger reads.
             true_damage_on_ward_hit=(
-                required_effect_value(nightstalker.owner, "base")
-                + required_effect_value(nightstalker.owner, "lethality_ratio")
-                * lethality
+                required_effect_value(nightstalker.owner, "base") + required_effect_value(nightstalker.owner, "lethality_ratio") * lethality
             ),
             source_url=source_meta["source_url"],
             source_revision_id=source_meta["source_revision_id"],

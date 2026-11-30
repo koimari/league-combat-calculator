@@ -12,16 +12,8 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Senna")
-        assert senna.MODULE_CC == {
-            "Q": "slow",
-            "W": "root",
-            "R": "none",
-            "P": "none",
-            "E": "none",
-        }
-        assert "deals physical damage to enemies hit and slows them" in (
-            cc_review.slot_text(data, "Q")
-        )
+        assert senna.MODULE_CC == {"Q": "slow", "W": "root", "R": "none", "P": "none", "E": "none"}
+        assert "deals physical damage to enemies hit and slows them" in (cc_review.slot_text(data, "Q"))
         assert "rooting them and surrounding enemies" in cc_review.slot_text(data, "W")
         assert cc_review.control_words(cc_review.slot_text(data, "R")) == []
         # E (camouflage) deals no damage and P's mark consume rides the
