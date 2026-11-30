@@ -7,8 +7,9 @@ from .actions import action_key, scheduled_heal_time
 from .phases import TransitionRank
 from .typed_action import SurvivalAction
 
+
 class ScoreLedger:
-    __slots__ = ("actions", "applied", "compile_event", "current_index", "index_of", "n_actions", "status",)
+    __slots__ = ("actions", "applied", "compile_event", "current_index", "index_of", "n_actions", "status")
 
     records_annotations = False
     records_event_fields = False
@@ -45,7 +46,7 @@ class ScoreLedger:
     def annotate(self, action: SurvivalAction, **fields: Any) -> None:
         return None
 
-    def skip(self, action: SurvivalAction, reason: str, *, damage_phase: bool = False, preserve_reason: bool = False,) -> None:
+    def skip(self, action: SurvivalAction, reason: str, *, damage_phase: bool = False, preserve_reason: bool = False) -> None:
         return
 
     def trigger_applied(self, action: SurvivalAction) -> bool:
@@ -67,22 +68,18 @@ class ScoreLedger:
                 "the live actions list, index_of and compile_event "
                 "(compiler wiring)"
             )
-        heal_event["_sk"] = action_key(scheduled_heal_time(heal_event), TransitionRank.RECOVERY, recipient_id, heal_event,)
+        heal_event["_sk"] = action_key(scheduled_heal_time(heal_event), TransitionRank.RECOVERY, recipient_id, heal_event)
         aidx = self.n_actions
         self.n_actions += 1
         self.applied.append(0.0)
         self.status.append(0)
         action = self.compile_event(
-            heal_event,
-            TransitionRank.RECOVERY,
-            self.index_of[recipient_id],
-            self.index_of,
-            subject_id=recipient_id,
-            aidx=aidx,
+            heal_event, TransitionRank.RECOVERY, self.index_of[recipient_id], self.index_of, subject_id=recipient_id, aidx=aidx
         )
         insertion = max(self.current_index + 1, 0)
-        while (insertion < len(self.actions) and self.actions[insertion].sort_key <= action.sort_key):
+        while insertion < len(self.actions) and self.actions[insertion].sort_key <= action.sort_key:
             insertion += 1
         self.actions.insert(insertion, action)
+
 
 __all__ = ["ScoreLedger"]

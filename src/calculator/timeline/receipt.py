@@ -13,17 +13,17 @@ from ..survival import BARRIER_GRANT_KINDS, TransitionRank, action_key
 from .records import SECONDARY_TARGETING_KINDS, Ledgers, Roster, Walked
 from .utility import _utility_outcome_receipt
 
+
 def _annotate_overheal(healing_events: Iterable[MutableMapping[str, Any]]) -> None:
     for event in healing_events:
         if event.get("overheal") is not None:
             continue
         amount = healed_amount(event)
-        event["overheal"] = max(0.0, float(event.get("reduced_amount", amount)) - float(event.get("applied_amount", amount)),)
+        event["overheal"] = max(0.0, float(event.get("reduced_amount", amount)) - float(event.get("applied_amount", amount)))
+
 
 def _target_allocation_receipt(
-    public_events: Iterable[Mapping[str, Any]],
-    target_count: int,
-    breakdown_rows: Iterable[Mapping[str, Any]] = (),
+    public_events: Iterable[Mapping[str, Any]], target_count: int, breakdown_rows: Iterable[Mapping[str, Any]] = ()
 ) -> dict[str, Any]:
     rows = [event.get("targeting") for event in public_events if isinstance(event.get("targeting"), Mapping)]
     rows.extend(row.get("targeting") for row in breakdown_rows if isinstance(row.get("targeting"), Mapping))
@@ -32,10 +32,7 @@ def _target_allocation_receipt(
         if not isinstance(sources, list):
             continue
         rows.extend(
-            source.get("targeting")
-            for source in sources
-            if isinstance(source, Mapping)
-            and isinstance(source.get("targeting"), Mapping)
+            source.get("targeting") for source in sources if isinstance(source, Mapping) and isinstance(source.get("targeting"), Mapping)
         )
     secondary = [row for row in rows if str(row.get("kind", "")) in SECONDARY_TARGETING_KINDS]
     missing = [row for row in secondary if row.get("allocated_target_index") is None]
@@ -49,20 +46,20 @@ def _target_allocation_receipt(
         "unallocated_reasons": (["secondary packet is missing allocated_target_index"] if missing else []),
     }
 
+
 def _published_support_phase(event: Mapping[str, Any]) -> TransitionRank:
-    return (TransitionRank.BARRIER_GRANT if event.get("kind") in BARRIER_GRANT_KINDS else TransitionRank.RECOVERY)
+    return TransitionRank.BARRIER_GRANT if event.get("kind") in BARRIER_GRANT_KINDS else TransitionRank.RECOVERY
+
 
 SELF_SHIELD_CARRIER_DENIAL = "self_shield_carrier_skipped"
 
+
 def _self_shield_carrier_denials(
-    support_events: Iterable[Mapping[str, Any]],
-    damage_events: Iterable[Mapping[str, Any]],
+    support_events: Iterable[Mapping[str, Any]], damage_events: Iterable[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
     ordered_damage = [event for event in damage_events if isinstance(event, Mapping) and event.get("attacker")]
     skipped_by_id = {
-        str(event.get("_event_id", "")): event
-        for event in ordered_damage
-        if event.get("skipped_reason") and event.get("_event_id")
+        str(event.get("_event_id", "")): event for event in ordered_damage if event.get("skipped_reason") and event.get("_event_id")
     }
     ability_packets: dict[str, list[Mapping[str, Any]]] = {}
     for event in ordered_damage:
@@ -105,8 +102,9 @@ def _self_shield_carrier_denials(
         )
     return denials
 
+
 def _compose_receipt(focus_id: str, roster: Roster, ledgers: Ledgers, walked: Walked) -> dict[str, Any]:
-    focus_row = next((row for row in walked.public_breakdown if row["participant_id"] == focus_id), None,)
+    focus_row = next((row for row in walked.public_breakdown if row["participant_id"] == focus_id), None)
     focus_support = sum(
         float(event.get("applied_amount", 0.0))
         for events in ledgers.support_effects.values()
@@ -118,16 +116,13 @@ def _compose_receipt(focus_id: str, roster: Roster, ledgers: Ledgers, walked: Wa
         (event for events in ledgers.outgoing.values() for event in events),
         key=lambda event: event.get("_sk")
         or action_key(
-            row_time(event),
-            (TransitionRank.REACTIVE if event.get("_reactive") else TransitionRank.DAMAGE),
-            row_target(event),
-            event,
+            row_time(event), (TransitionRank.REACTIVE if event.get("_reactive") else TransitionRank.DAMAGE), row_target(event), event
         ),
     )
     public_healing_events = sorted(
         (event for events in ledgers.healing.values() for event in events),
         key=lambda event: event.get("_sk")
-        or action_key(healed_time(event), TransitionRank.RECOVERY, str(event.get("attacker", "")), event,),
+        or action_key(healed_time(event), TransitionRank.RECOVERY, str(event.get("attacker", "")), event),
     )
     _annotate_overheal(public_healing_events)
     public_support_events = sorted(
@@ -151,9 +146,7 @@ def _compose_receipt(focus_id: str, roster: Roster, ledgers: Ledgers, walked: Wa
     }
     utility_by_actor = {
         actor.participant_id: _utility_outcome_receipt(
-            actor,
-            support_by_actor[actor.participant_id],
-            outgoing_by_actor[actor.participant_id],
+            actor, support_by_actor[actor.participant_id], outgoing_by_actor[actor.participant_id]
         )
         for actor in roster.all_actors
     }
@@ -161,10 +154,7 @@ def _compose_receipt(focus_id: str, roster: Roster, ledgers: Ledgers, walked: Wa
         main_team_damage_before_death=sum(row["total_damage"] for row in walked.public_breakdown if row["team"] in {"main", "ally"}),
         enemy_team_damage_before_death=sum(row["total_damage"] for row in walked.public_breakdown if row["team"] == "enemy"),
         surviving_main_team=sum(
-            1
-            for actor in roster.all_actors
-            if actor.team in {"main", "ally"}
-            and walked.survival[actor.participant_id]["survived_window"]
+            1 for actor in roster.all_actors if actor.team in {"main", "ally"} and walked.survival[actor.participant_id]["survived_window"]
         ),
         focus_damage_before_death=(float(breakdown_total_damage(focus_row)) if focus_row else 0.0),
         focus_support_value=focus_support,
@@ -175,9 +165,7 @@ def _compose_receipt(focus_id: str, roster: Roster, ledgers: Ledgers, walked: Wa
             if actor.team in {"main", "ally"}
         ),
         enemy_team_effective_health=sum(
-            float(walked.survival[actor.participant_id]["effective_health"])
-            for actor in roster.all_actors
-            if actor.team == "enemy"
+            float(walked.survival[actor.participant_id]["effective_health"]) for actor in roster.all_actors if actor.team == "enemy"
         ),
         total_support_value=sum(walked.support_by_attacker.values()),
         total_healing_reduced=sum(float(state["healing_reduced"]) for state in walked.survival.values()),

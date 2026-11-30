@@ -65,9 +65,7 @@ def _fixture_coverage() -> tuple[frozenset[str], frozenset[str]]:
 
 
 def missing_fixtures(
-    required: frozenset[str],
-    candidate_reached: frozenset[str],
-    ally_reached: frozenset[str],
+    required: frozenset[str], candidate_reached: frozenset[str], ally_reached: frozenset[str]
 ) -> tuple[tuple[str, str], ...]:
     """Every ``(key, side)`` a required key is owed and does not have.
 
@@ -78,10 +76,7 @@ def missing_fixtures(
         sorted(
             (key, side)
             for key in required
-            for side, reached in (
-                ("candidate", candidate_reached),
-                ("ally", ally_reached),
-            )
+            for side, reached in (("candidate", candidate_reached), ("ally", ally_reached))
             if key not in reached
         )
     )

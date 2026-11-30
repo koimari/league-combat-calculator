@@ -31,15 +31,11 @@ def _calculate(payload: dict) -> dict:
     return response.get_json()["combat"]
 
 
-def _events(
-    combat: dict, *, attacker: str, target: str, source: str | None
-) -> list[dict]:
+def _events(combat: dict, *, attacker: str, target: str, source: str | None) -> list[dict]:
     return [
         event
         for event in combat["events"]
-        if event.get("attacker") == attacker
-        and event.get("target") == target
-        and (source is None or event.get("source") == source)
+        if event.get("attacker") == attacker and event.get("target") == target and (source is None or event.get("source") == source)
     ]
 
 
@@ -49,12 +45,7 @@ def _reject(payload: dict) -> tuple[int, dict]:
 
 
 def _enemy(champion: str, *, options: dict | None = None, **overrides) -> dict:
-    enemy = {
-        "champion": champion,
-        "level": 18,
-        "items": [],
-        "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-    }
+    enemy = {"champion": champion, "level": 18, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0}}
     if options is not None:
         enemy["champion_options"] = options
     enemy.update(overrides)
@@ -66,12 +57,7 @@ def _braum(options: dict, **overrides) -> dict:
 
 
 def _yasuo(options: dict, **overrides) -> dict:
-    return _enemy(
-        "Yasuo",
-        options=options,
-        ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-        **overrides,
-    )
+    return _enemy("Yasuo", options=options, ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0}, **overrides)
 
 
 def _ezreal_timed(duration: float = 8.0, *, autos: bool = False) -> dict:
@@ -95,23 +81,9 @@ def test_d1_projectile_skillshot_braum_full_blocks_then_reduces():
     """Projectile (skillshot) delivery: first selected hit full-blocked,
     later selected hits reduced at the ranked value, later casts pass."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})]}
     )
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="Q"), key=_BY_TIME)
     assert [event["time"] for event in q_events] == [0.25, 3.5, 6.75]
     first, later, after = q_events
 
@@ -124,11 +96,7 @@ def test_d1_projectile_skillshot_braum_full_blocks_then_reduces():
     # declaration, the eligibility verdict, and the remaining-use count.
     assert receipt["eligible"] is True
     assert receipt["remaining_uses"] == 0
-    assert receipt["delivery"] == {
-        "classes": ["projectile"],
-        "unknown": False,
-        "unknown_markers": [],
-    }
+    assert receipt["delivery"] == {"classes": ["projectile"], "unknown": False, "unknown_markers": []}
 
     assert later["damage"] == pytest.approx(57.5)
     assert later["projectile_defense"]["mode"] == "reduced"
@@ -143,9 +111,7 @@ def test_d1_projectile_skillshot_braum_full_blocks_then_reduces():
 
     survival = survival_of(combat, "enemy:Braum")
     assert survival["projectile_defense"]["until"] == pytest.approx(4.0)
-    assert survival["projectile_defense_blocked"] == [
-        {"time": 0.25, "source": "Q", "mode": "full_block"}
-    ]
+    assert survival["projectile_defense_blocked"] == [{"time": 0.25, "source": "Q", "mode": "full_block"}]
 
 
 def test_d1_area_only_delivery_passes_braum():
@@ -160,15 +126,7 @@ def test_d1_area_only_delivery_passes_braum():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["W"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["W"]})],
         }
     )
     w_events = _events(combat, attacker="main", target="enemy:Braum", source="W")
@@ -193,15 +151,7 @@ def test_d1_targeted_unmarked_ability_passes_braum():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})],
         }
     )
     q_events = _events(combat, attacker="main", target="enemy:Braum", source="Q")
@@ -217,20 +167,8 @@ def test_d1_basic_attack_delivery_passes_both_defenses():
     """Basic-attack delivery: never eligible for Braum E or Yasuo W (no
     blocks_basic_attacks declaration on either)."""
     for enemy in (
-        _braum(
-            {
-                "e_active": True,
-                "e_active_seconds": 4.0,
-                "e_blocked_skillshots": ["Q"],
-            }
-        ),
-        _yasuo(
-            {
-                "w_active": True,
-                "w_active_seconds": 4.0,
-                "w_blocked_skillshots": ["Q"],
-            }
-        ),
+        _braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]}),
+        _yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]}),
     ):
         combat = _calculate({**_ezreal_timed(autos=True), "enemies": [enemy]})
         target = f"enemy:{enemy['champion']}"
@@ -242,10 +180,7 @@ def test_d1_basic_attack_delivery_passes_both_defenses():
                 assert event["damage"] > 0.0
         # The selected Q skillshots are the only eligible packets; the
         # blocked list never contains basic-attack entries.
-        assert all(
-            entry["source"] != "auto_attacks"
-            for entry in survival_of(combat, target)["projectile_defense_blocked"]
-        )
+        assert all(entry["source"] != "auto_attacks" for entry in survival_of(combat, target)["projectile_defense_blocked"])
 
 
 def test_d1_damage_over_time_ticks_pass_unmarked_defense():
@@ -260,15 +195,7 @@ def test_d1_damage_over_time_ticks_pass_unmarked_defense():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]})],
         }
     )
     q_events = _events(combat, attacker="main", target="enemy:Yasuo", source="Q")
@@ -297,26 +224,13 @@ def test_d1_skillshot_marked_dot_ticks_are_destroyed_by_wind_wall():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["E"],
-                    }
-                )
-            ],
+            "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["E"]})],
         }
     )
-    e_events = sorted(
-        _events(combat, attacker="main", target="enemy:Yasuo", source="E"),
-        key=_BY_TIME,
-    )
+    e_events = sorted(_events(combat, attacker="main", target="enemy:Yasuo", source="E"), key=_BY_TIME)
     destroyed = [event for event in e_events if event.get("projectile_defense")]
     # Ticks at 0.5s..3.75s (0.25s cadence) fall inside [0, 4.0).
-    assert [event["time"] for event in destroyed] == pytest.approx(
-        [0.5 + 0.25 * index for index in range(14)]
-    )
+    assert [event["time"] for event in destroyed] == pytest.approx([0.5 + 0.25 * index for index in range(14)])
     for event in destroyed:
         assert event["damage"] == pytest.approx(0.0)
         assert event["projectile_defense"]["mode"] == "destroyed"
@@ -343,15 +257,7 @@ def test_d1_unknown_unmarked_delivery_has_no_receipt():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})],
         }
     )
     e_events = _events(combat, attacker="main", target="enemy:Braum", source="E")
@@ -367,10 +273,7 @@ def test_d1_unknown_unmarked_delivery_has_no_receipt():
         assert "projectile_defense" not in event
     # Only the selected skillshot (Olaf Q) is ever listed; the unmarked E
     # packets never reach the defense.
-    assert all(
-        entry["source"] == "Q"
-        for entry in survival_of(combat, "enemy:Braum")["projectile_defense_blocked"]
-    )
+    assert all(entry["source"] == "Q" for entry in survival_of(combat, "enemy:Braum")["projectile_defense_blocked"])
 
 
 # ---------------------------------------------------------------------------
@@ -381,49 +284,22 @@ def test_d1_unknown_unmarked_delivery_has_no_receipt():
 def test_d2_braum_blocks_only_selected_skillshots():
     """Source-slot selection: only the selected slot is eligible."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})]}
     )
     q_first = _events(combat, attacker="main", target="enemy:Braum", source="Q")[0]
     assert q_first["projectile_defense"]["mode"] == "full_block"
     w_events = _events(combat, attacker="main", target="enemy:Braum", source="W")
     assert w_events[0]["damage"] == pytest.approx(179.6)
     assert "projectile_defense" not in w_events[0]
-    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [
-        {"time": 0.25, "source": "Q", "mode": "full_block"}
-    ]
+    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [{"time": 0.25, "source": "Q", "mode": "full_block"}]
 
 
 def test_d2_yasuo_blocks_only_selected_projectiles():
     """Yasuo W selection: only the selected marked projectile is destroyed."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]})]}
     )
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Yasuo", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Yasuo", source="Q"), key=_BY_TIME)
     assert q_events[0]["projectile_defense"]["mode"] == "destroyed"
     assert q_events[0]["skipped_reason"] == "yasuo_wind_wall"
     w_events = _events(combat, attacker="main", target="enemy:Yasuo", source="W")
@@ -434,20 +310,7 @@ def test_d2_yasuo_blocks_only_selected_projectiles():
 def test_d2_empty_selection_blocks_all_marked_skillshots():
     """Empty source selection means every marked skillshot is eligible
     (first full block, later hits reduced)."""
-    combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": [],
-                    }
-                )
-            ],
-        }
-    )
+    combat = _calculate({**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []})]})
     w_first = _events(combat, attacker="main", target="enemy:Braum", source="W")[0]
     q_first = _events(combat, attacker="main", target="enemy:Braum", source="Q")[0]
     e_first = _events(combat, attacker="main", target="enemy:Braum", source="E")[0]
@@ -456,44 +319,19 @@ def test_d2_empty_selection_blocks_all_marked_skillshots():
     assert q_first["projectile_defense"]["mode"] == "reduced"
     assert q_first["projectile_defense"]["reduction"] == pytest.approx(0.55)
     assert e_first["projectile_defense"]["mode"] == "reduced"
-    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [
-        {"time": 0.0, "source": "W", "mode": "full_block"}
-    ]
+    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [{"time": 0.0, "source": "W", "mode": "full_block"}]
 
 
 def test_d2_empty_selection_destroys_all_marked_projectiles():
     """Yasuo W with empty selection destroys every marked projectile in the
     window, across slots, with no use cap."""
-    combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": [],
-                    }
-                )
-            ],
-        }
-    )
+    combat = _calculate({**_ezreal_timed(), "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": []})]})
     destroyed = []
     for source in ("W", "Q", "E", "R"):
         destroyed.extend(
-            event
-            for event in _events(
-                combat, attacker="main", target="enemy:Yasuo", source=source
-            )
-            if event.get("projectile_defense")
+            event for event in _events(combat, attacker="main", target="enemy:Yasuo", source=source) if event.get("projectile_defense")
         )
-    assert sorted(event["time"] for event in destroyed) == [
-        0.0,
-        0.25,
-        0.5,
-        0.75,
-        3.5,
-    ]
+    assert sorted(event["time"] for event in destroyed) == [0.0, 0.25, 0.5, 0.75, 3.5]
     for event in destroyed:
         assert event["projectile_defense"]["mode"] == "destroyed"
         assert event["skipped_reason"] == "yasuo_wind_wall"
@@ -512,18 +350,7 @@ def test_d2_selection_matching_is_case_insensitive_and_attacker_prefixed():
     forms (candidates are built from source_key + attacker identity)."""
     for selection in (["q"], ["Ezreal:Q"]):
         combat = _calculate(
-            {
-                **_ezreal_timed(),
-                "enemies": [
-                    _braum(
-                        {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": selection,
-                        }
-                    )
-                ],
-            }
+            {**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": selection})]}
         )
         q_first = _events(combat, attacker="main", target="enemy:Braum", source="Q")[0]
         assert q_first["projectile_defense"]["mode"] == "full_block"
@@ -536,17 +363,8 @@ def test_d2_defense_is_per_target():
         {
             **_ezreal_timed(),
             "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                ),
-                _enemy(
-                    "Aatrox",
-                    ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
-                ),
+                _braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]}),
+                _enemy("Aatrox", ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 0}),
             ],
         }
     )
@@ -568,18 +386,7 @@ def test_d3_source_slot_selection_is_declared_and_receipted():
     """Source-slot selection is the current runtime's only selection mode;
     the public defense receipt echoes the selected slots."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})]}
     )
     defense = survival_of(combat, "enemy:Braum")["projectile_defense"]
     assert defense["blocked_sources"] == ["Q"]
@@ -596,20 +403,12 @@ def test_d3_event_id_selection_blocks_exact_packets():
             **_ezreal_timed(duration=4.0),
             "enemies": [
                 _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": [],
-                        "e_blocked_event_ids": ["main:enemy:Braum:4"],
-                    }
+                    {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": [], "e_blocked_event_ids": ["main:enemy:Braum:4"]}
                 )
             ],
         }
     )
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="Q"), key=_BY_TIME)
     first, second = q_events
     assert first["event_id"] == "main:enemy:Braum:1"
     assert first["time"] == pytest.approx(0.25)
@@ -620,9 +419,7 @@ def test_d3_event_id_selection_blocks_exact_packets():
     assert second["damage"] == pytest.approx(0.0)
     assert second["projectile_defense"]["mode"] == "full_block"
     survival = survival_of(combat, "enemy:Braum")
-    assert survival["projectile_defense_blocked"] == [
-        {"time": 3.5, "source": "Q", "mode": "full_block"}
-    ]
+    assert survival["projectile_defense_blocked"] == [{"time": 3.5, "source": "Q", "mode": "full_block"}]
     assert survival["projectile_defense"]["blocked_event_ids"] == ["main:enemy:Braum:4"]
 
 
@@ -649,10 +446,7 @@ def test_d3_mixed_slot_and_event_id_selection_is_a_union():
     w_first = _events(combat, attacker="main", target="enemy:Braum", source="W")[0]
     assert w_first["projectile_defense"]["mode"] == "full_block"
     assert w_first["damage"] == pytest.approx(0.0)
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="Q"), key=_BY_TIME)
     first, second = q_events
     assert first["time"] == pytest.approx(0.25)
     assert first["damage"] == pytest.approx(127.8)
@@ -662,9 +456,7 @@ def test_d3_mixed_slot_and_event_id_selection_is_a_union():
     assert second["projectile_defense"]["mode"] == "reduced"
     assert second["projectile_defense"]["reduction"] == pytest.approx(0.55)
     survival = survival_of(combat, "enemy:Braum")
-    assert survival["projectile_defense_blocked"] == [
-        {"time": 0.0, "source": "W", "mode": "full_block"}
-    ]
+    assert survival["projectile_defense_blocked"] == [{"time": 0.0, "source": "W", "mode": "full_block"}]
     assert survival["projectile_defense"]["blocked_event_ids"] == ["main:enemy:Braum:4"]
 
 
@@ -677,16 +469,7 @@ def test_d4_event_before_window_start_passes():
     combat = _calculate(
         {
             **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_from": 1.0,
-                        "e_active_seconds": 0.5,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_from": 1.0, "e_active_seconds": 0.5, "e_blocked_skillshots": ["Q"]})],
         }
     )
     q_first = _events(combat, attacker="main", target="enemy:Braum", source="Q")[0]
@@ -702,16 +485,7 @@ def test_d4_event_exactly_at_window_start_is_included():
     combat = _calculate(
         {
             **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_from": 0.25,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_from": 0.25, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})],
         }
     )
     q_first = _events(combat, attacker="main", target="enemy:Braum", source="Q")[0]
@@ -726,16 +500,7 @@ def test_d4_event_exactly_at_window_end_is_excluded():
     combat = _calculate(
         {
             **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_from": 0.0,
-                        "e_active_seconds": 0.25,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_from": 0.0, "e_active_seconds": 0.25, "e_blocked_skillshots": ["Q"]})],
         }
     )
     q_first = _events(combat, attacker="main", target="enemy:Braum", source="Q")[0]
@@ -749,22 +514,10 @@ def test_d4_event_after_window_end_passes():
     combat = _calculate(
         {
             **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_from": 0.0,
-                        "e_active_seconds": 0.5,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_from": 0.0, "e_active_seconds": 0.5, "e_blocked_skillshots": ["Q"]})],
         }
     )
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="Q"), key=_BY_TIME)
     assert q_events[0]["time"] == pytest.approx(0.25)
     assert q_events[0]["projectile_defense"]["mode"] == "full_block"
     assert q_events[1]["time"] == pytest.approx(3.5)
@@ -778,16 +531,7 @@ def test_d4_zero_active_seconds_uses_source_rank_duration():
     combat = _calculate(
         {
             **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_from": 0.0,
-                        "e_active_seconds": 0.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_from": 0.0, "e_active_seconds": 0.0, "e_blocked_skillshots": ["Q"]})],
         }
     )
     defense = survival_of(combat, "enemy:Braum")["projectile_defense"]
@@ -806,12 +550,7 @@ def test_d4_requested_duration_clamps_to_source_rank_duration():
             **_ezreal_timed(),
             "enemies": [
                 _braum(
-                    {
-                        "e_active": True,
-                        "e_active_from": 0.0,
-                        "e_active_seconds": 3.5,
-                        "e_blocked_skillshots": ["Q"],
-                    },
+                    {"e_active": True, "e_active_from": 0.0, "e_active_seconds": 3.5, "e_blocked_skillshots": ["Q"]},
                     ability_ranks={"Q": 0, "W": 0, "E": 1, "R": 0},
                 )
             ],
@@ -820,10 +559,7 @@ def test_d4_requested_duration_clamps_to_source_rank_duration():
     defense = survival_of(combat, "enemy:Braum")["projectile_defense"]
     assert defense["until"] == pytest.approx(3.0)
     assert defense["damage_reduction"] == pytest.approx(0.35)
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="Q"), key=_BY_TIME)
     assert q_events[0]["projectile_defense"]["mode"] == "full_block"
     # The 3.5 s hit is outside the clamped [0, 3.0) window.
     assert q_events[1]["time"] == pytest.approx(3.5)
@@ -835,34 +571,12 @@ def test_d4_out_of_range_duration_is_rejected():
     """Option bounds enforce the sourced maximum: oversized durations are
     rejected (400), not silently clamped, at the public API."""
     status, body = _reject(
-        {
-            **_ezreal_timed(duration=4.0),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.5,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(duration=4.0), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.5, "e_blocked_skillshots": ["Q"]})]}
     )
     assert status == 400
     assert "e_active_seconds must be between 0.0 and 4.0" in body["error"]
     status, body = _reject(
-        {
-            **_ezreal_timed(duration=4.0),
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 10.0,
-                        "w_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(duration=4.0), "enemies": [_yasuo({"w_active": True, "w_active_seconds": 10.0, "w_blocked_skillshots": ["Q"]})]}
     )
     assert status == 400
     assert "w_active_seconds must be between 0.0 and 4.0" in body["error"]
@@ -882,11 +596,7 @@ def test_d5_braum_reduction_value_scales_with_rank():
                 **_ezreal_timed(),
                 "enemies": [
                     _braum(
-                        {
-                            "e_active": True,
-                            "e_active_seconds": 4.0,
-                            "e_blocked_skillshots": [],
-                        },
+                        {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []},
                         ability_ranks={"Q": 0, "W": 0, "E": rank, "R": 0},
                     )
                 ],
@@ -905,28 +615,9 @@ def test_d5_braum_reduction_value_scales_with_rank():
 def test_d5_braum_full_block_is_a_single_first_use():
     """Composition rule 'finite uses / first-valid-hit': exactly one full
     block per window; every later selected hit is reduced."""
-    combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": [],
-                    }
-                )
-            ],
-        }
-    )
-    receipts = [
-        event.get("projectile_defense")
-        for event in _events(combat, attacker="main", target="enemy:Braum", source="Q")
-    ]
-    assert [receipt["mode"] for receipt in receipts if receipt] == [
-        "reduced",
-        "reduced",
-    ]
+    combat = _calculate({**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []})]})
+    receipts = [event.get("projectile_defense") for event in _events(combat, attacker="main", target="enemy:Braum", source="Q")]
+    assert [receipt["mode"] for receipt in receipts if receipt] == ["reduced", "reduced"]
     blocked = survival_of(combat, "enemy:Braum")["projectile_defense_blocked"]
     assert [entry["mode"] for entry in blocked] == ["full_block"]
     assert blocked[0]["source"] == "W"  # the first eligible packet consumed it
@@ -936,23 +627,9 @@ def test_d5_yasuo_destroys_every_selected_projectile_without_cap():
     """Composition rule 'destruction': Yasuo W has no use counter; every
     selected projectile in the window is destroyed."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]})]}
     )
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Yasuo", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Yasuo", source="Q"), key=_BY_TIME)
     assert q_events[0]["projectile_defense"]["mode"] == "destroyed"
     assert q_events[1]["projectile_defense"]["mode"] == "destroyed"
     assert q_events[2]["time"] == pytest.approx(6.75)
@@ -974,15 +651,7 @@ def test_d5_control_only_packet_can_consume_the_full_block():
             "fight_duration": 8,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["E"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["E"]})],
         }
     )
     e_control = _events(combat, attacker="main", target="enemy:Braum", source="E")
@@ -993,9 +662,7 @@ def test_d5_control_only_packet_can_consume_the_full_block():
     assert event["projectile_defense"]["mode"] == "full_block"
     assert event["skipped_reason"] == "braum_unbreakable"
     survival = survival_of(combat, "enemy:Braum")
-    assert survival["projectile_defense_blocked"] == [
-        {"time": 0.0, "source": "E", "mode": "full_block"}
-    ]
+    assert survival["projectile_defense_blocked"] == [{"time": 0.0, "source": "E", "mode": "full_block"}]
     assert survival["crowd_control_intervals"] == []
 
 
@@ -1012,21 +679,10 @@ def test_d5_control_carrying_hit_consumes_first_use_and_cc_is_skipped():
             "fight_duration": 20,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["E"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["E"]})],
         }
     )
-    e_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="E"),
-        key=_BY_TIME,
-    )
+    e_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="E"), key=_BY_TIME)
     first, later = e_events
     assert first["time"] == pytest.approx(0.0)
     assert first["damage"] == pytest.approx(0.0)
@@ -1037,18 +693,10 @@ def test_d5_control_carrying_hit_consumes_first_use_and_cc_is_skipped():
     assert "projectile_defense" not in later
     assert later["cc_kind"] == "immobilize"
     survival = survival_of(combat, "enemy:Braum")
-    assert survival["projectile_defense_blocked"] == [
-        {"time": 0.0, "source": "E", "mode": "full_block"}
-    ]
+    assert survival["projectile_defense_blocked"] == [{"time": 0.0, "source": "E", "mode": "full_block"}]
     # Only the later (unblocked) charm lands.
     assert survival["crowd_control_intervals"] == [
-        {
-            "recipient": "enemy:Braum",
-            "kind": "immobilize",
-            "start": 12.25,
-            "end": 14.05,
-            "source": "E",
-        }
+        {"recipient": "enemy:Braum", "kind": "immobilize", "start": 12.25, "end": 14.05, "source": "E"}
     ]
 
 
@@ -1069,33 +717,19 @@ def test_d6_same_timestamp_selection_is_deterministic():
             "fight_mode": "one_rotation",
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": [],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []})],
         }
     )
     events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source=None),
-        key=lambda event: (event["time"], event["sequence"]),
+        _events(combat, attacker="main", target="enemy:Braum", source=None), key=lambda event: (event["time"], event["sequence"])
     )
     assert len(events) == 4
     assert all(event["time"] == pytest.approx(0.0) for event in events)
-    modes = [
-        event["projectile_defense"]["mode"] if event.get("projectile_defense") else None
-        for event in events
-    ]
+    modes = [event["projectile_defense"]["mode"] if event.get("projectile_defense") else None for event in events]
     assert modes[0] == "full_block"
     assert modes[1:] == ["reduced", "reduced", "reduced"]
     assert [event["source"] for event in events] == ["W", "Q", "E", "R"]
-    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [
-        {"time": 0.0, "source": "W", "mode": "full_block"}
-    ]
+    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [{"time": 0.0, "source": "W", "mode": "full_block"}]
 
 
 def test_d6_target_state_gate_runs_before_projectile_defense():
@@ -1107,30 +741,21 @@ def test_d6_target_state_gate_runs_before_projectile_defense():
             **_ezreal_timed(),
             "enemies": [
                 _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    },
+                    {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]},
                     items=["Zhonya's Hourglass"],
                     item_options={"Zhonya's Hourglass": {"stasis_active_seconds": 2}},
                 )
             ],
         }
     )
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="Q"), key=_BY_TIME)
     in_stasis, after_stasis, _ = q_events
     assert in_stasis["time"] == pytest.approx(0.25)
     assert in_stasis["skipped_reason"] == "target_state_blocked"
     assert "projectile_defense" not in in_stasis
     assert after_stasis["time"] == pytest.approx(3.5)
     assert after_stasis["projectile_defense"]["mode"] == "full_block"
-    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [
-        {"time": 3.5, "source": "Q", "mode": "full_block"}
-    ]
+    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [{"time": 3.5, "source": "Q", "mode": "full_block"}]
 
 
 def test_d6_a_held_attackers_cast_waits_and_then_meets_the_full_block():
@@ -1143,20 +768,13 @@ def test_d6_a_held_attackers_cast_waits_and_then_meets_the_full_block():
             **_ezreal_timed(),
             "enemies": [
                 _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    },
+                    {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]},
                     ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 3},
                 )
             ],
         }
     )
-    q_events = sorted(
-        _events(combat, attacker="main", target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, attacker="main", target="enemy:Braum", source="Q"), key=_BY_TIME)
     held, later, after = q_events
     assert held["time"] == pytest.approx(2.0)
     assert held["projectile_defense"]["mode"] == "full_block"
@@ -1165,9 +783,7 @@ def test_d6_a_held_attackers_cast_waits_and_then_meets_the_full_block():
     assert later["projectile_defense"]["mode"] == "reduced"
     assert after["time"] == pytest.approx(6.75)
     assert "projectile_defense" not in after
-    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [
-        {"time": 2.0, "source": "Q", "mode": "full_block"}
-    ]
+    assert survival_of(combat, "enemy:Braum")["projectile_defense_blocked"] == [{"time": 2.0, "source": "Q", "mode": "full_block"}]
 
 
 # ---------------------------------------------------------------------------
@@ -1188,15 +804,7 @@ def test_d7_true_damage_bypasses_braum_e():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["W"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["W"]})],
         }
     )
     w_events = _events(combat, attacker="main", target="enemy:Braum", source="W")
@@ -1223,15 +831,7 @@ def test_d7_true_damage_is_destroyed_by_yasuo_w():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["W"],
-                    }
-                )
-            ],
+            "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["W"]})],
         }
     )
     w_first = _events(combat, attacker="main", target="enemy:Yasuo", source="W")[0]
@@ -1245,20 +845,7 @@ def test_d7_area_skillshot_against_braum_uses_projectile_reduction():
     """An area-marked skillshot (Ezreal R) is a projectile first: the
     ranked projectile reduction applies (449.1 x 0.45 = 202.1), and the
     typed delivery receipt declares both classes (area + projectile)."""
-    combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": [],
-                    }
-                )
-            ],
-        }
-    )
+    combat = _calculate({**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []})]})
     r_first = _events(combat, attacker="main", target="enemy:Braum", source="R")[0]
     assert r_first["skillshot"] is True
     assert r_first["area_damage"] is True
@@ -1285,15 +872,7 @@ def test_d7_true_damage_part_skips_the_area_reduction_receipt():
             "fight_duration": 6,
             "include_auto_attacks": False,
             "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["E", "Q"],
-                    }
-                )
-            ],
+            "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["E", "Q"]})],
         }
     )
     q_events = _events(combat, attacker="main", target="enemy:Braum", source="Q")
@@ -1302,10 +881,7 @@ def test_d7_true_damage_part_skips_the_area_reduction_receipt():
     assert magic_part["projectile_defense"]["mode"] == "reduced"
     assert magic_part["projectile_defense"]["reduction"] == pytest.approx(0.55)
     assert magic_part["damage"] == pytest.approx(36.4)
-    assert magic_part["projectile_defense"]["delivery"]["classes"] == [
-        "area",
-        "projectile",
-    ]
+    assert magic_part["projectile_defense"]["delivery"]["classes"] == ["area", "projectile"]
     assert true_part["damage"] == pytest.approx(135.0)
     assert "projectile_defense" not in true_part
 
@@ -1320,24 +896,8 @@ def test_d8_blocked_list_matches_per_event_receipts():
     receipts whose mode is full_block or destroyed (reduced events are
     not listed), for both defense kinds."""
     for enemy, options, target in (
-        (
-            "Braum",
-            {
-                "e_active": True,
-                "e_active_seconds": 4.0,
-                "e_blocked_skillshots": ["Q"],
-            },
-            "enemy:Braum",
-        ),
-        (
-            "Yasuo",
-            {
-                "w_active": True,
-                "w_active_seconds": 4.0,
-                "w_blocked_skillshots": ["Q"],
-            },
-            "enemy:Yasuo",
-        ),
+        ("Braum", {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]}, "enemy:Braum"),
+        ("Yasuo", {"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]}, "enemy:Yasuo"),
     ):
         combat = _calculate(
             {
@@ -1346,11 +906,7 @@ def test_d8_blocked_list_matches_per_event_receipts():
                     _enemy(
                         enemy,
                         options=options,
-                        ability_ranks=(
-                            {"Q": 0, "W": 0, "E": 5, "R": 0}
-                            if enemy == "Braum"
-                            else {"Q": 0, "W": 5, "E": 0, "R": 0}
-                        ),
+                        ability_ranks=({"Q": 0, "W": 0, "E": 5, "R": 0} if enemy == "Braum" else {"Q": 0, "W": 5, "E": 0, "R": 0}),
                     )
                 ],
             }
@@ -1360,10 +916,7 @@ def test_d8_blocked_list_matches_per_event_receipts():
             receipt = event.get("projectile_defense")
             if receipt is None:
                 continue
-            assert receipt["source"] in {
-                "Braum E · Unbreakable",
-                "Yasuo W · Wind Wall",
-            }
+            assert receipt["source"] in {"Braum E · Unbreakable", "Yasuo W · Wind Wall"}
             # Contract item 8: every receipt — full_block, reduced, and
             # destroyed alike — carries the typed delivery declaration and
             # the eligibility verdict; the use counter is only meaningful
@@ -1373,13 +926,7 @@ def test_d8_blocked_list_matches_per_event_receipts():
             assert receipt["delivery"]["unknown_markers"] == []
             assert "projectile" in receipt["delivery"]["classes"]
             if receipt["mode"] in ("full_block", "destroyed"):
-                listed.append(
-                    {
-                        "time": round(float(event["time"]), 3),
-                        "source": event["source"],
-                        "mode": receipt["mode"],
-                    }
-                )
+                listed.append({"time": round(float(event["time"]), 3), "source": event["source"], "mode": receipt["mode"]})
             else:
                 assert receipt["mode"] == "reduced"
         assert survival_of(combat, target)["projectile_defense_blocked"] == listed
@@ -1388,18 +935,7 @@ def test_d8_blocked_list_matches_per_event_receipts():
 def test_d8_full_block_events_have_zero_damage():
     """Every full_block receipt corresponds to a zero-damage event."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})]}
     )
     for event in _events(combat, attacker="main", target="enemy:Braum", source="Q"):
         receipt = event.get("projectile_defense")
@@ -1411,18 +947,7 @@ def test_d8_destroyed_events_carry_kind_skipped_reason():
     """Every destroyed event is skipped with the defense kind as the
     skipped_reason."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]})]}
     )
     destroyed = [
         event
@@ -1440,18 +965,7 @@ def test_d8_reduced_events_preserve_pair_math_and_listing():
     damage + mitigated == pair_damage, and damage == pair_damage x
     (1 - reduction). Reduced events never enter the blocked list."""
     combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})]}
     )
     reduced = next(
         event
@@ -1476,41 +990,12 @@ def test_d8_defense_receipts_carry_sourced_atom_hashes():
     (Barrier Duration d6f463652bc9c57b, Damage reduction 3e8de1fe75f419da,
     Wind Wall active duration df1b544914798426)."""
     braum_combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _braum(
-                    {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_braum({"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]})]}
     )
-    atoms = survival_of(braum_combat, "enemy:Braum")["projectile_defense"][
-        "source_atoms"
-    ]
-    assert [atom["hash"] for atom in atoms] == [
-        "d6f463652bc9c57b",
-        "3e8de1fe75f419da",
-    ]
+    atoms = survival_of(braum_combat, "enemy:Braum")["projectile_defense"]["source_atoms"]
+    assert [atom["hash"] for atom in atoms] == ["d6f463652bc9c57b", "3e8de1fe75f419da"]
     yasuo_combat = _calculate(
-        {
-            **_ezreal_timed(),
-            "enemies": [
-                _yasuo(
-                    {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["Q"],
-                    }
-                )
-            ],
-        }
+        {**_ezreal_timed(), "enemies": [_yasuo({"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]})]}
     )
-    atoms = survival_of(yasuo_combat, "enemy:Yasuo")["projectile_defense"][
-        "source_atoms"
-    ]
+    atoms = survival_of(yasuo_combat, "enemy:Yasuo")["projectile_defense"]["source_atoms"]
     assert [atom["hash"] for atom in atoms] == ["df1b544914798426"]

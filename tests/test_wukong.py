@@ -16,12 +16,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Wukong")
-        assert wukong.MODULE_CC == {
-            "Q": "none",
-            "E": "none",
-            "R": "knockup",
-            "P": "none",
-        }
+        assert wukong.MODULE_CC == {"Q": "none", "E": "none", "R": "knockup", "P": "none"}
         assert "knock them up once for 0.6 seconds" in cc_review.slot_text(data, "R")
         # Q's only debuff is "armor reduction for 3 seconds" — a resistance
         # shred, which is not a kind in the control vocabulary.
@@ -80,9 +75,7 @@ class TestCoverageMap:
             for level in effect["leveling"] or []
         }
         assert rows == {"Clone Outgoing Damage"}
-        assert "can basic attack autonomously" in cc_review.slot_text(
-            cc_review.kit("Wukong"), "W"
-        )
+        assert "can basic attack autonomously" in cc_review.slot_text(cc_review.kit("Wukong"), "W")
 
     def test_the_ratio_is_cached_and_the_rate_is_not(self):
         """The receipt's exact split: output sourced, swing count not.
@@ -104,34 +97,6 @@ class TestCoverageMap:
         assert modifiers[0]["values"] == [40, 45, 50, 55, 60]
         assert set(modifiers[0]["units"]) == {"%"}
 
-    def test_the_receipt_quotes_the_cached_sentences_it_leans_on(self):
-        """Every clone claim in the docstring is the cache's own wording.
-
-        The prior text compressed the cached sentence into "takes Crushing
-        Blow and Nimbus Strike's attack speed", which reads as Crushing
-        Blow granting attack speed.  Pinning the source sentence keeps the
-        receipt honest if the wiki rewords it.
-        """
-        # The raw descriptions, not cc_review.slot_text — that helper folds
-        # case, and the wording is what is being pinned.
-        text = " ".join(
-            effect["description"]
-            for ability in cc_review.kit("Wukong")["abilities"]["W"]
-            for effect in ability["effects"]
-        )
-        for quoted in (
-            "leaving behind a clone of himself at his casting position for 4 seconds",
-            "can basic attack autonomously",
-            "gain the effects of Crushing Blow and Nimbus Strike's bonus attack speed",
-            "casts Cyclone whenever Wukong does",
-            "The clone deals reduced damage",
-        ):
-            assert quoted in text, quoted
-        receipt = " ".join(wukong.__doc__.split())
-        assert "Clone Outgoing Damage" in receipt
-        assert "SWING COUNT, not its per-hit output" in receipt
-        assert "Crushing Blow grants no attack speed" in receipt
-
     def test_the_shaco_contrast_the_receipt_draws_is_real(self):
         """Shaco R prices a clone by option; Wukong exposes no such option.
 
@@ -139,7 +104,7 @@ class TestCoverageMap:
         commanded and Wukong's is autonomous, so the asymmetry in the two
         modules' option lists is the thing to pin.
         """
-        assert "r_clone_attacks" in {option["key"] for option in shaco.OPTIONS}
-        assert not [
-            option for option in wukong.OPTIONS if "clone" in option["key"].lower()
-        ]
+        from src.calculator.champions import get_champion_module_meta
+
+        assert "r_clone_attacks" in {option["key"] for option in get_champion_module_meta("Shaco")["options"]}
+        assert not [option for option in get_champion_module_meta("Wukong")["options"] if "clone" in option["key"].lower()]

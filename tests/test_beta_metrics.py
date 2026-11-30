@@ -30,11 +30,7 @@ ROOT = Path(__file__).parents[1]
 def _recorded_events():
     """Every persisted metrics event, through the ORM the scorecard reads."""
     with db.session() as db_session:
-        return list(
-            db_session.execute(
-                select(db.MetricsEvent).order_by(db.MetricsEvent.id)
-            ).scalars()
-        )
+        return list(db_session.execute(select(db.MetricsEvent).order_by(db.MetricsEvent.id)).scalars())
 
 
 # Fixed beta timeline: 2 complete weeks, UTC-naive (storage convention).
@@ -95,11 +91,7 @@ def _add_share(db_module, session_id, build_id, created_at):
     with db_module.session() as s:
         s.add(
             db_module.ShareLink(
-                token=db_module._generate_token(),
-                build_id=build_id,
-                slug=None,
-                session_id=session_id,
-                created_at=created_at,
+                token=db_module._generate_token(), build_id=build_id, slug=None, session_id=session_id, created_at=created_at
             )
         )
         s.commit()
@@ -126,15 +118,7 @@ def _add_receipt(db_module, session_id, champion, delta, created_at, tdd=1000.0)
 
 def _add_event(db_module, session_id, took_ms, created_at, event="page_view"):
     with db_module.session() as s:
-        s.add(
-            db_module.MetricsEvent(
-                event=event,
-                session_id=session_id,
-                took_ms=took_ms,
-                payload={},
-                created_at=created_at,
-            )
-        )
+        s.add(db_module.MetricsEvent(event=event, session_id=session_id, took_ms=took_ms, payload={}, created_at=created_at))
         s.commit()
 
 
@@ -142,12 +126,7 @@ def _write_staleness_report(path, checked_at, patch="16.15"):
     """Write a minimal patch-regression report at an explicit checked_at."""
     Path(path).write_text(
         json.dumps(
-            {
-                "patch": patch,
-                "checked_at": checked_at.replace(tzinfo=UTC).isoformat(),
-                "champions": {"Ahri": {"stale": False}},
-                "items": {},
-            }
+            {"patch": patch, "checked_at": checked_at.replace(tzinfo=UTC).isoformat(), "champions": {"Ahri": {"stale": False}}, "items": {}}
         ),
         encoding="utf-8",
     )
@@ -160,9 +139,7 @@ def _write_staleness_report(path, checked_at, patch="16.15"):
 
 def test_metrics_event_records_and_mints_anon_session(sqlite_database):
     client = _client()
-    first = client.post(
-        "/api/metrics/event", json={"event": "page_view", "took_ms": 500}
-    )
+    first = client.post("/api/metrics/event", json={"event": "page_view", "took_ms": 500})
     assert first.status_code == 201
     body = first.get_json()
     assert isinstance(body["event_id"], int)
@@ -174,9 +151,7 @@ def test_metrics_event_records_and_mints_anon_session(sqlite_database):
     anon = anon_cookie.value
     assert len(anon) >= 20
 
-    second = client.post(
-        "/api/metrics/event", json={"event": "page_view", "took_ms": 900}
-    )
+    second = client.post("/api/metrics/event", json={"event": "page_view", "took_ms": 900})
     assert second.status_code == 201
 
     events = _recorded_events()
@@ -221,17 +196,13 @@ def test_metrics_event_rate_limited(sqlite_database, monkeypatch):
     monkeypatch.setitem(app_module.app.config, "TESTING", False)
     monkeypatch.setitem(app_module.app.config, "RATE_LIMIT_ENABLED", True)
     client = _client()
-    denied = client.post(
-        "/api/metrics/event", json={"event": "page_view", "took_ms": 100}
-    )
+    denied = client.post("/api/metrics/event", json={"event": "page_view", "took_ms": 100})
     assert denied.status_code == 429
     assert denied.headers["Retry-After"] == "7"
     assert "Metrics is busy" in denied.get_json()["error"]
 
     monkeypatch.setattr(app_module, "_rate_limiter", Allowed())
-    allowed = client.post(
-        "/api/metrics/event", json={"event": "page_view", "took_ms": 100}
-    )
+    allowed = client.post("/api/metrics/event", json={"event": "page_view", "took_ms": 100})
     assert allowed.status_code == 201
 
 
@@ -258,10 +229,7 @@ def invite_env(monkeypatch):
     """Auth gate on, exactly like the production closed beta."""
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "1")
     monkeypatch.setenv("SCRYGLASS_AUTH_SECRET", "p1b-metrics-secret")
-    monkeypatch.setenv(
-        "SCRYGLASS_AUTH_USERS",
-        json.dumps({"BetaResearcher": _test_password_hash()}),
-    )
+    monkeypatch.setenv("SCRYGLASS_AUTH_USERS", json.dumps({"BetaResearcher": _test_password_hash()}))
     monkeypatch.setenv("SCRYGLASS_INVITE_CODES", "BETA-2026")
     return app_module
 
@@ -269,9 +237,7 @@ def invite_env(monkeypatch):
 def test_metrics_event_is_pre_auth(invite_env, sqlite_database):
     """Funnel events must be collectable without an approved session."""
     client = _client()
-    response = client.post(
-        "/api/metrics/event", json={"event": "page_view", "took_ms": 250}
-    )
+    response = client.post("/api/metrics/event", json={"event": "page_view", "took_ms": 250})
     assert response.status_code == 201
     assert len(_recorded_events()) == 1
 
@@ -284,12 +250,7 @@ def test_metrics_scorecard_is_auth_gated(invite_env, sqlite_database):
 
     login = client.post(
         "/auth/login",
-        data={
-            "username": "BetaResearcher",
-            "password": "secret",
-            "invite_code": "BETA-2026",
-            "next": "/",
-        },
+        data={"username": "BetaResearcher", "password": "secret", "invite_code": "BETA-2026", "next": "/"},
         follow_redirects=False,
     )
     assert login.status_code == 302
@@ -299,12 +260,7 @@ def test_metrics_scorecard_is_auth_gated(invite_env, sqlite_database):
     body = scorecard.get_json()
     # The exact shape the post-deploy smoke in docs/deploy.md asserts.
     assert set(body) >= {"generated_at", "beta", "criteria", "gate"}
-    assert set(body["criteria"]) == {
-        "retention",
-        "receipts",
-        "bias",
-        "staleness",
-    }
+    assert set(body["criteria"]) == {"retention", "receipts", "bias", "staleness"}
     assert body["gate"]["status"] in {"pass", "pending", "fail"}
     assert body["gate"]["verdict"] in {"PASS", "PENDING", "FAIL"}
 
@@ -318,10 +274,7 @@ def test_session_id_recorded_on_build_share_and_receipt(sqlite_database):
     client = _client()
 
     # The first product write mints the anon session cookie.
-    build = client.post(
-        "/api/builds",
-        json={"champion": "Ahri", "level": 18, "items": []},
-    )
+    build = client.post("/api/builds", json={"champion": "Ahri", "level": 18, "items": []})
     assert build.status_code == 201
     build_id = build.get_json()["build_id"]
     anon = client.get_cookie("scryglass_anon").value
@@ -334,9 +287,7 @@ def test_session_id_recorded_on_build_share_and_receipt(sqlite_database):
     assert share.status_code == 201
     token = share.get_json()["token"]
     with db.session() as s:
-        share_row = s.execute(
-            db.select(db.ShareLink).where(db.ShareLink.token == token)
-        ).scalar_one()
+        share_row = s.execute(db.select(db.ShareLink).where(db.ShareLink.token == token)).scalar_one()
         assert share_row.session_id == anon
 
     receipt = client.post(
@@ -400,9 +351,9 @@ def _seed_pass_scenario(db_module, tmp_path):
 
 def test_scorecard_pass_gate_from_seeded_rows(sqlite_database, tmp_path):
     report = _seed_pass_scenario(db, tmp_path)
-    scorecard = __import__(
-        "src.metrics", fromlist=["compute_scorecard"]
-    ).compute_scorecard(now=NOW, beta_start=BETA_START, weeks=2, staleness_path=report)
+    scorecard = __import__("src.metrics", fromlist=["compute_scorecard"]).compute_scorecard(
+        now=NOW, beta_start=BETA_START, weeks=2, staleness_path=report
+    )
 
     assert scorecard["beta"]["complete"] is True
     assert scorecard["data_sources"]["sessions_observed"] == 10
@@ -432,11 +383,7 @@ def test_scorecard_pass_gate_from_seeded_rows(sqlite_database, tmp_path):
 
     assert scorecard["gate"]["status"] == "pass"
     assert scorecard["gate"]["verdict"] == "PASS"
-    assert scorecard["gate"]["missed_weeks"] == {
-        "receipts": 0,
-        "bias": 0,
-        "staleness": 0,
-    }
+    assert scorecard["gate"]["missed_weeks"] == {"receipts": 0, "bias": 0, "staleness": 0}
 
 
 def test_scorecard_fail_gate_two_weeks_running(sqlite_database, tmp_path):
@@ -459,9 +406,9 @@ def test_scorecard_fail_gate_two_weeks_running(sqlite_database, tmp_path):
     report = tmp_path / "staleness.json"
     _write_staleness_report(report, BETA_START - 3 * DAY)
 
-    scorecard = __import__(
-        "src.metrics", fromlist=["compute_scorecard"]
-    ).compute_scorecard(now=NOW, beta_start=BETA_START, weeks=2, staleness_path=report)
+    scorecard = __import__("src.metrics", fromlist=["compute_scorecard"]).compute_scorecard(
+        now=NOW, beta_start=BETA_START, weeks=2, staleness_path=report
+    )
     criteria = scorecard["criteria"]
     assert criteria["retention"]["status"] == "fail"
     assert criteria["receipts"]["status"] == "fail"
@@ -470,11 +417,7 @@ def test_scorecard_fail_gate_two_weeks_running(sqlite_database, tmp_path):
 
     assert scorecard["gate"]["status"] == "fail"
     assert scorecard["gate"]["verdict"] == "FAIL"
-    assert scorecard["gate"]["missed_weeks"] == {
-        "receipts": 2,
-        "bias": 0,
-        "staleness": 2,
-    }
+    assert scorecard["gate"]["missed_weeks"] == {"receipts": 2, "bias": 0, "staleness": 2}
 
 
 def test_scorecard_pending_on_single_week_miss(sqlite_database, tmp_path):
@@ -489,27 +432,15 @@ def test_scorecard_pending_on_single_week_miss(sqlite_database, tmp_path):
     # Receipts: 25 in week 1 (days 0-6), 5 in week 2 (days 7-10), all from
     # existing sessions.
     for offset in range(25):
-        _add_receipt(
-            db,
-            f"session-{offset % 10 + 1:02d}",
-            "Orianna",
-            30.0,
-            BETA_START + (offset % 7) * DAY,
-        )
+        _add_receipt(db, f"session-{offset % 10 + 1:02d}", "Orianna", 30.0, BETA_START + (offset % 7) * DAY)
     for offset in range(5):
-        _add_receipt(
-            db,
-            f"session-{offset % 10 + 1:02d}",
-            "Orianna",
-            30.0,
-            BETA_START + 7 * DAY + (offset % 4) * DAY,
-        )
+        _add_receipt(db, f"session-{offset % 10 + 1:02d}", "Orianna", 30.0, BETA_START + 7 * DAY + (offset % 4) * DAY)
     report = tmp_path / "staleness.json"
     _write_staleness_report(report, NOW - DAY)
 
-    scorecard = __import__(
-        "src.metrics", fromlist=["compute_scorecard"]
-    ).compute_scorecard(now=NOW, beta_start=BETA_START, weeks=2, staleness_path=report)
+    scorecard = __import__("src.metrics", fromlist=["compute_scorecard"]).compute_scorecard(
+        now=NOW, beta_start=BETA_START, weeks=2, staleness_path=report
+    )
     assert scorecard["criteria"]["receipts"]["status"] == "at_risk"
     assert scorecard["criteria"]["retention"]["status"] == "pass"
     assert scorecard["criteria"]["staleness"]["status"] == "pass"
@@ -523,19 +454,13 @@ def test_scorecard_pending_while_beta_in_progress(sqlite_database, tmp_path):
     for index in range(1, 11):
         _add_build(db, f"session-{index:02d}", BETA_START + 2 * DAY)
     for offset in range(25):
-        _add_receipt(
-            db,
-            f"session-{offset % 10 + 1:02d}",
-            "Orianna",
-            30.0,
-            BETA_START + (offset % 7) * DAY,
-        )
+        _add_receipt(db, f"session-{offset % 10 + 1:02d}", "Orianna", 30.0, BETA_START + (offset % 7) * DAY)
     report = tmp_path / "staleness.json"
     _write_staleness_report(report, now - timedelta(hours=6))
 
-    scorecard = __import__(
-        "src.metrics", fromlist=["compute_scorecard"]
-    ).compute_scorecard(now=now, beta_start=BETA_START, weeks=2, staleness_path=report)
+    scorecard = __import__("src.metrics", fromlist=["compute_scorecard"]).compute_scorecard(
+        now=now, beta_start=BETA_START, weeks=2, staleness_path=report
+    )
     assert scorecard["beta"]["complete"] is False
     # Week 1 (complete) judged; week 2 (in progress) never judged.
     weeks = scorecard["criteria"]["receipts"]["weeks"]
@@ -545,9 +470,7 @@ def test_scorecard_pending_while_beta_in_progress(sqlite_database, tmp_path):
     assert scorecard["gate"]["status"] == "pending"
 
 
-def test_scorecard_retention_insufficient_until_7_days_elapse(
-    sqlite_database, tmp_path
-):
+def test_scorecard_retention_insufficient_until_7_days_elapse(sqlite_database, tmp_path):
     """A session that first appears < 7 days ago cannot be judged yet."""
     now = BETA_START + 8 * DAY
     _add_build(db, "brand-new", now - 2 * DAY)
@@ -556,9 +479,9 @@ def test_scorecard_retention_insufficient_until_7_days_elapse(
     report = tmp_path / "staleness.json"
     _write_staleness_report(report, now - timedelta(hours=6))
 
-    scorecard = __import__(
-        "src.metrics", fromlist=["compute_scorecard"]
-    ).compute_scorecard(now=now, beta_start=BETA_START, weeks=2, staleness_path=report)
+    scorecard = __import__("src.metrics", fromlist=["compute_scorecard"]).compute_scorecard(
+        now=now, beta_start=BETA_START, weeks=2, staleness_path=report
+    )
     retention = scorecard["criteria"]["retention"]
     assert retention["numerator"] == 1
     assert retention["denominator"] == 1  # only the eligible session
@@ -571,9 +494,7 @@ def test_scorecard_retention_insufficient_until_7_days_elapse(
 # ---------------------------------------------------------------------------
 
 
-def test_metrics_schema_backfills_preexisting_tables(
-    sqlite_database, monkeypatch, tmp_path
-):
+def test_metrics_schema_backfills_preexisting_tables(sqlite_database, monkeypatch, tmp_path):
     """A database created before P1b gains session_id columns via ALTER."""
     import sqlalchemy as sa
 
@@ -581,15 +502,9 @@ def test_metrics_schema_backfills_preexisting_tables(
     db.reset()
     legacy = sa.create_engine(os.environ["DATABASE_URL"], future=True)
     with legacy.begin() as conn:
-        conn.execute(
-            sa.text(
-                "CREATE TABLE builds (id INTEGER PRIMARY KEY, champion VARCHAR(100))"
-            )
-        )
+        conn.execute(sa.text("CREATE TABLE builds (id INTEGER PRIMARY KEY, champion VARCHAR(100))"))
         conn.execute(sa.text("CREATE TABLE share_links (id INTEGER PRIMARY KEY)"))
-        conn.execute(
-            sa.text("CREATE TABLE validation_feedback (id INTEGER PRIMARY KEY)")
-        )
+        conn.execute(sa.text("CREATE TABLE validation_feedback (id INTEGER PRIMARY KEY)"))
         conn.execute(sa.text("CREATE TABLE cached_results (id INTEGER PRIMARY KEY)"))
         conn.execute(sa.text("CREATE TABLE cache_counters (id INTEGER PRIMARY KEY)"))
 
@@ -643,13 +558,7 @@ def test_beta_metrics_cli_json(sqlite_database, tmp_path):
         _add_build(fail_db, session, BETA_START + 10 * DAY)
     _add_build(fail_db, "session-01", BETA_START + 4 * DAY)
     for offset in range(10):
-        _add_receipt(
-            fail_db,
-            f"session-{offset % 10 + 1:02d}",
-            "Zed",
-            200.0,
-            BETA_START + 10 * DAY + (offset % 4) * DAY,
-        )
+        _add_receipt(fail_db, f"session-{offset % 10 + 1:02d}", "Zed", 200.0, BETA_START + 10 * DAY + (offset % 4) * DAY)
     stale_report = tmp_path / "staleness-fail.json"
     _write_staleness_report(stale_report, BETA_START - 3 * DAY)
     failing = subprocess.run(

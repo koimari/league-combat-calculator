@@ -11,6 +11,7 @@ from .module_helpers import ability_slot, named_damage, no_damage, ranked_slot
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 
+
 @ability_slot()
 def _tentacle(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     count = min(max(int(ctx.option("p_tentacles")), 0), 12)
@@ -28,13 +29,14 @@ def _tentacle(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         "proc_count": count,
         "event_phase": "effect",
         "damage_events": [
-            {"time": i * 0.5, "damage_type": "physical", "damage": value, "event_precision": "phase_order"}
-            for i in range(count)
+            {"time": i * 0.5, "damage_type": "physical", "damage": value, "event_precision": "phase_order"} for i in range(count)
         ],
         "detail": (f"{count} Tentacle strike(s), including the sourced Q rank increase of " f"{increase:g}%."),
     }
 
+
 _tentacle.phase = ONHIT
+
 
 @ranked_slot
 def _harsh_lesson(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -43,19 +45,19 @@ def _harsh_lesson(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     ad_ratio = extract_value(ability, "Additional Physical Damage", rank, 1) / 100.0
     minimum = extract_value(ability, "Minimum Physical Damage", rank)
     value = max(minimum, pct * target_max + ad_ratio * ctx.stat("attack_damage"))
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical")
     entry["parts"] = (DamagePart("physical", value, basic_damage=True, time_offset=0.1),)
     entry["empowers_next_auto"] = True
     entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
-    entry["detail"] = (f"Empowered attack: max-health ratio {pct:.3f}, AD ratio {ad_ratio:.3f}, " f"minimum {minimum:g}.")
+    entry["detail"] = f"Empowered attack: max-health ratio {pct:.3f}, AD ratio {ad_ratio:.3f}, " f"minimum {minimum:g}."
     return entry
+
 
 _leap_of_faith = named_damage(
     "Physical Damage",
     "physical",
     time_offset=0.4,
-    detail="One area slam; the champion-hit tentacle summons and Harsh Lesson cooldown "
-    "reduction are explicit state.",
+    detail="One area slam; the champion-hit tentacle summons and Harsh Lesson cooldown " "reduction are explicit state.",
 )
 
 SLOTS = {
@@ -70,8 +72,7 @@ SLOTS = {
         ctx,
         name="Test of Spirit",
         reason=(
-            "Spirit health/armor/magic-resist redirection and Vessel spawning are "
-            "target-state branches, not direct outgoing damage."
+            "Spirit health/armor/magic-resist redirection and Vessel spawning are " "target-state branches, not direct outgoing damage."
         ),
     ),
     "R": _leap_of_faith,
@@ -79,6 +80,7 @@ SLOTS = {
 MODULE_CC = {"W": "none", "R": "none", "P": "none", "Q": "none", "E": "slow"}
 
 parse_abilities = build_parser(SLOTS, "Illaoi", cc_kinds=MODULE_CC)
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -95,5 +97,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         for event in tentacle_hits
     )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Illaoi")(derive_self_healing)

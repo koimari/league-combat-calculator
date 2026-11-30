@@ -30,11 +30,7 @@ def test_runtime_manifest_excludes_local_tools():
     runtime_lock = Path("requirements-runtime.txt").read_text(encoding="utf-8")
 
     assert "Flask==3.1.3" in runtime_input
-    gunicorn_pin = next(
-        line.strip()
-        for line in runtime_input.splitlines()
-        if line.startswith("gunicorn==")
-    )
+    gunicorn_pin = next(line.strip() for line in runtime_input.splitlines() if line.startswith("gunicorn=="))
     assert gunicorn_pin in runtime_lock
     for local_only in ("pytest", "pylint", "bandit", "requests", "lxml"):
         assert local_only not in runtime_lock.lower()
@@ -106,19 +102,10 @@ def test_the_container_smoke_returns_the_status_of_its_checks(fail, status):
     """The smoke's own functions run against stubbed docker, curl and sleep:
     a check that fails must fail the step, never pass it."""
     container = Path("ci/container.sh").read_text(encoding="utf-8")
-    functions = re.findall(
-        r"^smoke(?:_checks)?\(\) \{.*?^\}", container, re.MULTILINE | re.DOTALL
-    )
-    assert (
-        len(functions) == 2
-    ), "ci/container.sh no longer defines smoke and smoke_checks"
+    functions = re.findall(r"^smoke(?:_checks)?\(\) \{.*?^\}", container, re.MULTILINE | re.DOTALL)
+    assert len(functions) == 2, "ci/container.sh no longer defines smoke and smoke_checks"
     script = "\n".join([_SMOKE_STUBS, *functions, "smoke"])
 
-    result = subprocess.run(
-        [BASH, "-c", script],
-        env={**os.environ, "FAIL": fail},
-        capture_output=True,
-        check=False,
-    )
+    result = subprocess.run([BASH, "-c", script], env={**os.environ, "FAIL": fail}, capture_output=True, check=False)
 
     assert result.returncode == status

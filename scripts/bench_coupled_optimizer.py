@@ -68,13 +68,7 @@ CASSIOPEIA_SCENARIO = {
     "fight_mode": "one_rotation",
     "role": "mid",
     "enemies": [
-        {
-            "champion": "Alistar",
-            "level": 13,
-            "role": "support",
-            "boots": "Plated Steelcaps",
-            "items": ["Randuin's Omen", "Bramble Vest"],
-        },
+        {"champion": "Alistar", "level": 13, "role": "support", "boots": "Plated Steelcaps", "items": ["Randuin's Omen", "Bramble Vest"]},
         {
             "champion": "Dr. Mundo",
             "level": 13,
@@ -89,25 +83,9 @@ CASSIOPEIA_SCENARIO = {
 # goal: the same front line plus an ally and a third enemy.
 FIVE_CHAMPION_SCENARIO = {
     **CASSIOPEIA_SCENARIO,
-    "allies": [
-        {
-            "champion": "Alistar",
-            "level": 13,
-            "role": "support",
-            "boots": "Mercury's Treads",
-            "items": ["Dead Man's Plate"],
-        },
-    ],
+    "allies": [{"champion": "Alistar", "level": 13, "role": "support", "boots": "Mercury's Treads", "items": ["Dead Man's Plate"]}],
     "enemies": CASSIOPEIA_SCENARIO["enemies"]
-    + [
-        {
-            "champion": "Vayne",
-            "level": 13,
-            "role": "bottom",
-            "boots": "Berserker's Greaves",
-            "items": ["Kraken Slayer", "Phantom Dancer"],
-        },
-    ],
+    + [{"champion": "Vayne", "level": 13, "role": "bottom", "boots": "Berserker's Greaves", "items": ["Kraken Slayer", "Phantom Dancer"]}],
 }
 
 # The issue's second live shape: a tank (enemy Dr. Mundo in the report,
@@ -118,20 +96,8 @@ MUNDO_SCENARIO = {
     "fight_mode": "one_rotation",
     "role": "top",
     "enemies": [
-        {
-            "champion": "Cassiopeia",
-            "level": 13,
-            "role": "mid",
-            "boots": "Sorcerer's Shoes",
-            "items": ["Rabadon's Deathcap", "Void Staff"],
-        },
-        {
-            "champion": "Vayne",
-            "level": 13,
-            "role": "bottom",
-            "boots": "Berserker's Greaves",
-            "items": ["Kraken Slayer", "Phantom Dancer"],
-        },
+        {"champion": "Cassiopeia", "level": 13, "role": "mid", "boots": "Sorcerer's Shoes", "items": ["Rabadon's Deathcap", "Void Staff"]},
+        {"champion": "Vayne", "level": 13, "role": "bottom", "boots": "Berserker's Greaves", "items": ["Kraken Slayer", "Phantom Dancer"]},
     ],
 }
 
@@ -168,43 +134,19 @@ SCENARIOS = {
 # figure is only comparable across commits when the build is the same one.
 PROBE_BUILDS = {
     "cassiopeia_3champ": {
-        "items": [
-            "Actualizer",
-            "Void Staff",
-            "Rabadon's Deathcap",
-            "Malignance",
-            "Stormsurge",
-        ],
+        "items": ["Actualizer", "Void Staff", "Rabadon's Deathcap", "Malignance", "Stormsurge"],
         "boots": "Sorcerer's Shoes",
     },
     "cassiopeia_5champ": {
-        "items": [
-            "Malignance",
-            "Void Staff",
-            "Rabadon's Deathcap",
-            "Actualizer",
-            "Stormsurge",
-        ],
+        "items": ["Malignance", "Void Staff", "Rabadon's Deathcap", "Actualizer", "Stormsurge"],
         "boots": "Sorcerer's Shoes",
     },
     "mundo_3champ": {
-        "items": [
-            "Serylda's Grudge",
-            "Stridebreaker",
-            "Voltaic Cyclosword",
-            "Bastionbreaker",
-            "Trinity Force",
-        ],
+        "items": ["Serylda's Grudge", "Stridebreaker", "Voltaic Cyclosword", "Bastionbreaker", "Trinity Force"],
         "boots": "Sorcerer's Shoes",
     },
     "syndra_mandate_3champ": {
-        "items": [
-            "Imperial Mandate",
-            "Void Staff",
-            "Rabadon's Deathcap",
-            "Actualizer",
-            "Stormsurge",
-        ],
+        "items": ["Imperial Mandate", "Void Staff", "Rabadon's Deathcap", "Actualizer", "Stormsurge"],
         "boots": "Sorcerer's Shoes",
     },
 }
@@ -280,9 +222,7 @@ def _fixed_work_payload(scenario: str) -> dict[str, Any]:
     return {**SCENARIOS[scenario], "time_budget_ms": TIME_BUDGET_CLAMP_MS}
 
 
-def report_from_response(
-    scenario: str, body: Mapping[str, Any], counters: WorkCounters, wall_ms: float
-) -> dict[str, Any]:
+def report_from_response(scenario: str, body: Mapping[str, Any], counters: WorkCounters, wall_ms: float) -> dict[str, Any]:
     """One repeat's counters, residual, rungs, winner, score and wall.
 
     Void when the optimizer reports ``truncated``: a search the wall clock
@@ -298,9 +238,7 @@ def report_from_response(
         "residual": residual(counters, _enemy_count(scenario)),
         "rungs": dict(sorted(counters.rungs.items())),
         "rung_receipts": dict(sorted(counters.rung_receipts.items())),
-        "timeline_complete": bool(
-            body.get("search_timeline_coverage", {}).get("complete", False)
-        ),
+        "timeline_complete": bool(body.get("search_timeline_coverage", {}).get("complete", False)),
         "winner": {"items": body.get("items"), "boots": body.get("boots")},
         "score": body.get("total_damage"),
         "wall_ms": round(wall_ms, 1),
@@ -311,10 +249,7 @@ def _single_run(scenario: str, *, compiled: bool) -> dict[str, Any]:
     """Post one scenario with the counters installed and report the run."""
     counters = WorkCounters()
     _measure_the_optimizer_not_the_cache()
-    app.config["OPTIMIZER_INSTRUMENTATION"] = {
-        "work_counters": counters,
-        "use_compiled_walk": compiled,
-    }
+    app.config["OPTIMIZER_INSTRUMENTATION"] = {"work_counters": counters, "use_compiled_walk": compiled}
     try:
         client = app.test_client()
         started = time.perf_counter()
@@ -323,9 +258,7 @@ def _single_run(scenario: str, *, compiled: bool) -> dict[str, Any]:
     finally:
         app.config["OPTIMIZER_INSTRUMENTATION"] = {}
     if response.status_code != 200:
-        raise RuntimeError(
-            f"{scenario}: optimizer returned {response.status_code}: {response.text}"
-        )
+        raise RuntimeError(f"{scenario}: optimizer returned {response.status_code}: {response.text}")
     body = response.get_json()
     counters.public_evaluations = int(body["evaluations"])
     return report_from_response(scenario, body, counters, wall_ms)
@@ -356,20 +289,15 @@ def _isolated_run(scenario: str, *, compiled: bool) -> dict[str, Any]:
     ]
     if not compiled:
         command.append("--no-compiled")
-    finished = subprocess.run(
-        command, cwd=ROOT, capture_output=True, text=True, check=False
-    )
+    finished = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
     if finished.returncode != 0:
         raise RuntimeError(
-            f"{scenario}: isolated repeat failed ({finished.returncode}): "
-            f"{(finished.stderr or finished.stdout).strip()[:400]}"
+            f"{scenario}: isolated repeat failed ({finished.returncode}): " f"{(finished.stderr or finished.stdout).strip()[:400]}"
         )
     return json.loads(finished.stdout)[scenario]["repeats"][0]
 
 
-def fixed_work_report(
-    scenario: str, *, isolate: bool, repeats: int, compiled: bool = True
-) -> dict[str, Any]:
+def fixed_work_report(scenario: str, *, isolate: bool, repeats: int, compiled: bool = True) -> dict[str, Any]:
     """One scenario's fixed-work reading, aggregated over its repeats.
 
     The reported counters come from the first non-void repeat and the wall
@@ -378,22 +306,10 @@ def fixed_work_report(
     gated.  A scenario whose every repeat voids is reported void — never as
     an absent-but-assumed-green counter.
     """
-    runs = [
-        (
-            _isolated_run(scenario, compiled=compiled)
-            if isolate
-            else _single_run(scenario, compiled=compiled)
-        )
-        for _ in range(repeats)
-    ]
+    runs = [(_isolated_run(scenario, compiled=compiled) if isolate else _single_run(scenario, compiled=compiled)) for _ in range(repeats)]
     live = [run for run in runs if not run["void"]]
     if not live:
-        return {
-            "scenario": scenario,
-            "void": True,
-            "reason": "every repeat reported truncated",
-            "repeats": runs,
-        }
+        return {"scenario": scenario, "void": True, "reason": "every repeat reported truncated", "repeats": runs}
     report = dict(live[0])
     report["wall_ms"] = min(run["wall_ms"] for run in live)
     report["repeats"] = runs
@@ -402,17 +318,10 @@ def fixed_work_report(
     return report
 
 
-_PROBED_COUNTERS = (
-    "public_evaluations",
-    "measured_proposals",
-    "score_memo_misses",
-    "pair_run_fight_calls",
-)
+_PROBED_COUNTERS = ("public_evaluations", "measured_proposals", "score_memo_misses", "pair_run_fight_calls")
 
 
-def determinism_probe(
-    reports: Sequence[Mapping[str, Any]],
-) -> dict[str, Literal["exact", "tolerant"]]:
+def determinism_probe(reports: Sequence[Mapping[str, Any]]) -> dict[str, Literal["exact", "tolerant"]]:
     """Which counters repeated exactly, and may therefore be equality gated.
 
     A counter that does not reproduce across five isolated repeats is
@@ -443,9 +352,7 @@ def determinism_spread(reports: Sequence[Mapping[str, Any]]) -> dict[str, int]:
     return spread
 
 
-def routing_divergences(
-    compiled_report: Mapping[str, Any], receipt_report: Mapping[str, Any]
-) -> tuple[str, ...]:
+def routing_divergences(compiled_report: Mapping[str, Any], receipt_report: Mapping[str, Any]) -> tuple[str, ...]:
     """Where the two routings answered differently — the comparison's verdict.
 
     The comparison runs one scenario through the compiled score path and again
@@ -458,37 +365,22 @@ def routing_divergences(
     """
     scenario = compiled_report.get("scenario") or receipt_report.get("scenario") or "?"
     voided = [
-        f"{scenario}: the {label} routing voided "
-        f"({report.get('reason', 'a repeat reported truncated')})"
-        for label, report in (
-            ("compiled", compiled_report),
-            ("receipt-walk", receipt_report),
-        )
+        f"{scenario}: the {label} routing voided " f"({report.get('reason', 'a repeat reported truncated')})"
+        for label, report in (("compiled", compiled_report), ("receipt-walk", receipt_report))
         if report.get("void")
     ]
     if voided:
         return tuple(voided)
     failures = []
     if compiled_report["winner"] != receipt_report["winner"]:
-        failures.append(
-            f"{scenario}: winner {compiled_report['winner']} "
-            f"-> {receipt_report['winner']}"
-        )
+        failures.append(f"{scenario}: winner {compiled_report['winner']} " f"-> {receipt_report['winner']}")
     if compiled_report["score"] != receipt_report["score"]:
-        failures.append(
-            f"{scenario}: score {compiled_report['score']} "
-            f"-> {receipt_report['score']}"
-        )
+        failures.append(f"{scenario}: score {compiled_report['score']} " f"-> {receipt_report['score']}")
     return tuple(failures)
 
 
 def routing_comparison(
-    scenarios: Sequence[str],
-    *,
-    isolate: bool,
-    repeats: int,
-    determinism: bool = False,
-    report: Callable[..., dict[str, Any]] | None = None,
+    scenarios: Sequence[str], *, isolate: bool, repeats: int, determinism: bool = False, report: Callable[..., dict[str, Any]] | None = None
 ) -> dict[str, dict[str, Any]]:
     """Every named scenario run both ways, each carrying its own verdict.
 
@@ -507,9 +399,7 @@ def routing_comparison(
         receipt_report = measure(name, isolate=isolate, repeats=repeats, compiled=False)
         entry = dict(receipt_report)
         entry["compiled_run"] = compiled_report
-        entry["routing_divergences"] = list(
-            routing_divergences(compiled_report, receipt_report)
-        )
+        entry["routing_divergences"] = list(routing_divergences(compiled_report, receipt_report))
         if determinism and not entry["void"]:
             entry["determinism"] = determinism_probe(entry["repeats"])
             entry["spread"] = determinism_spread(entry["repeats"])
@@ -562,9 +452,7 @@ def attach_allocation_peaks(reports: MutableMapping[str, Any]) -> None:
         report["allocation_peak_bytes"] = allocation_probe(name)
 
 
-def run_scenario(
-    name: str, payload: Mapping[str, Any], repeats: int = 3
-) -> dict[str, Any]:
+def run_scenario(name: str, payload: Mapping[str, Any], repeats: int = 3) -> dict[str, Any]:
     """POST one scenario through the real optimize endpoint and time it."""
     client = app.test_client()
     timings = []
@@ -574,9 +462,7 @@ def run_scenario(
         response = client.post("/api/optimize", json=payload)
         elapsed = time.perf_counter() - started
         if response.status_code != 200:
-            raise RuntimeError(
-                f"{name}: optimizer returned {response.status_code}: {response.text}"
-            )
+            raise RuntimeError(f"{name}: optimizer returned {response.status_code}: {response.text}")
         body = response.get_json()
         timings.append(elapsed)
     if body is None:
@@ -619,21 +505,12 @@ def _run_row_eleven(args: argparse.Namespace, selected: Mapping[str, Any]) -> No
     and it reports its verdict as an exit code, because a gate whose failure
     is a paragraph a human must notice is no gate.
     """
-    reports = routing_comparison(
-        sorted(selected),
-        isolate=args.isolate,
-        repeats=args.repeats,
-        determinism=args.determinism,
-    )
+    reports = routing_comparison(sorted(selected), isolate=args.isolate, repeats=args.repeats, determinism=args.determinism)
     if args.json:
         print(json.dumps(reports, indent=2))
     else:
         _print_fixed_work(reports)
-    diverged = [
-        failure
-        for report in reports.values()
-        for failure in report["routing_divergences"]
-    ]
+    diverged = [failure for report in reports.values() for failure in report["routing_divergences"]]
     for failure in diverged:
         print(f"ROUTING DIVERGENCE — {failure}", file=sys.stderr)
     if diverged:
@@ -644,47 +521,23 @@ def _build_parser() -> argparse.ArgumentParser:
     """The CLI: the latency bench, the fixed-work instrument, the probes."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--profile", action="store_true", help="cProfile one run")
-    parser.add_argument(
-        "--scenario", choices=sorted(SCENARIOS), default=None, help="run only one"
-    )
+    parser.add_argument("--scenario", choices=sorted(SCENARIOS), default=None, help="run only one")
     parser.add_argument("--json", action="store_true", help="emit JSON")
-    parser.add_argument(
-        "--fixed-work",
-        action="store_true",
-        help="counters, residual and rungs at the time-budget ceiling",
-    )
-    parser.add_argument(
-        "--isolate",
-        action="store_true",
-        help="one subprocess per repeat, so no cache survives into the next",
-    )
+    parser.add_argument("--fixed-work", action="store_true", help="counters, residual and rungs at the time-budget ceiling")
+    parser.add_argument("--isolate", action="store_true", help="one subprocess per repeat, so no cache survives into the next")
     parser.add_argument(
         "--no-compiled",
         action="store_true",
-        help=(
-            "run each scenario on the receipt walk and again on the compiled "
-            "path, and exit non-zero if they disagree"
-        ),
+        help=("run each scenario on the receipt walk and again on the compiled " "path, and exit non-zero if they disagree"),
     )
     parser.add_argument(
         "--single-routing",
         action="store_true",
-        help=(
-            "measure only the routing asked for, skipping the comparison "
-            "— what an isolated repeat's child process runs"
-        ),
+        help=("measure only the routing asked for, skipping the comparison " "— what an isolated repeat's child process runs"),
     )
-    parser.add_argument(
-        "--repeats", type=int, default=1, help="repeats per fixed-work scenario"
-    )
-    parser.add_argument(
-        "--determinism",
-        action="store_true",
-        help="classify each counter exact or tolerant over the repeats",
-    )
-    parser.add_argument(
-        "--alloc", action="store_true", help="tracemalloc peak for one evaluation"
-    )
+    parser.add_argument("--repeats", type=int, default=1, help="repeats per fixed-work scenario")
+    parser.add_argument("--determinism", action="store_true", help="classify each counter exact or tolerant over the repeats")
+    parser.add_argument("--alloc", action="store_true", help="tracemalloc peak for one evaluation")
     return parser
 
 
@@ -696,13 +549,7 @@ def _run_fixed_work(args: argparse.Namespace, selected: Mapping[str, Any]) -> No
     criterion 4.
     """
     reports = {
-        name: fixed_work_report(
-            name,
-            isolate=args.isolate,
-            repeats=args.repeats,
-            compiled=not args.no_compiled,
-        )
-        for name in selected
+        name: fixed_work_report(name, isolate=args.isolate, repeats=args.repeats, compiled=not args.no_compiled) for name in selected
     }
     if not args.single_routing:
         attach_allocation_peaks(reports)
@@ -723,9 +570,7 @@ def main() -> None:
     args = _build_parser().parse_args()
     _measure_the_optimizer_not_the_cache()
 
-    selected = (
-        {args.scenario: SCENARIOS[args.scenario]} if args.scenario else dict(SCENARIOS)
-    )
+    selected = {args.scenario: SCENARIOS[args.scenario]} if args.scenario else dict(SCENARIOS)
 
     if args.alloc:
         peaks = {name: allocation_probe(name) for name in selected}

@@ -8,10 +8,12 @@ from .state import FightState
 
 DEFAULT_CAST_ORDER = ("Q", "Q2", "W", "E", "R")
 
+
 def _base_slot(key: str) -> str:
     return key.split("_", 1)[0].rstrip("0123456789")
 
-def _slot_is_cast(key: str, info: Mapping[str, Any], cast_order: "list[str] | None", casts_nothing: bool = False,) -> bool:
+
+def _slot_is_cast(key: str, info: Mapping[str, Any], cast_order: "list[str] | None", casts_nothing: bool = False) -> bool:
     base = _base_slot(key)
     if base not in ("Q", "W", "E", "R") or info.get("innate_grant"):
         return True
@@ -20,6 +22,7 @@ def _slot_is_cast(key: str, info: Mapping[str, Any], cast_order: "list[str] | No
     if info.get("off_rotation_grant") or cast_order is None:
         return True
     return key in cast_order or base in cast_order
+
 
 def slot_cast_start(state: FightState, key: str) -> float:
     base = _base_slot(key)
@@ -30,13 +33,15 @@ def slot_cast_start(state: FightState, key: str) -> float:
         cast_start += float(ability_field(ability_payload(state.ability_damages, slot), "cast_time"))
     return 0.0
 
+
 def _armed_at(state: FightState, key: str, base: str) -> float:
     rules = declared_rules(state.ability_damages)
     rule = rules.get(key) or rules.get(base)
     if rule is None:
         return 0.0
-    armed = ready_at(rule, state.ambient_impacts(),)
+    armed = ready_at(rule, state.ambient_impacts())
     return min(armed, state.fight_duration_seconds)
+
 
 def _damaging_cast_times(state: FightState, rotation: RotationResult) -> list[float]:
     damaging_slots = {slot for slot, entry in state.ability_damages.items() if float(ability_field(entry, "total_raw")) > 0}

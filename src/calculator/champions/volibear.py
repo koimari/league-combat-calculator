@@ -8,7 +8,7 @@ from .healing_contract import SelfHealCtx, self_healing_rule
 from .module_helpers import ability_slot, ranked_slot
 from .packet_module import build_packet_module
 from .slot_entries import attach_self_shield, damage_entry
-from .slot_extract import (ability_name, extract_cast_time, extract_cooldown, extract_named,)
+from .slot_extract import ability_name, extract_cast_time, extract_cooldown, extract_named
 
 PACKET_SHA256 = "29b4dc9dac0b65fb99cbe14df3e85aebbb307f341cae112415f1b9504c9f3cce"
 
@@ -17,15 +17,16 @@ _R_IMPACT_SECONDS = 1.0
 _VOLIBEAR_P_SPELL = spell_object("Volibear", "VolibearP")
 _RELENTLESS_STORM_MAX_STACKS = int(data_value(_VOLIBEAR_P_SPELL, "BounceCounterMax"))
 _STORM_AS_PER_STACK = data_value(_VOLIBEAR_P_SPELL, "PAttackSpeed") * 100.0
-_STORM_AS_PER_100_AP = (calculation_coefficient(_VOLIBEAR_P_SPELL, "AttackSpeedCalc") * 10000.0)
+_STORM_AS_PER_100_AP = calculation_coefficient(_VOLIBEAR_P_SPELL, "AttackSpeedCalc") * 10000.0
 _STORM_STACK_SECONDS = data_value(_VOLIBEAR_P_SPELL, "BuffDuration")
 _VOLIBEAR_W_SPELL = spell_object("Volibear", "VolibearW")
 _WOUNDED_BONUS_BASE = data_value(_VOLIBEAR_W_SPELL, "W2DamageMultiplier") - 1.0
-_WOUNDED_BONUS_PER_100_BONUS_AD = (data_value(_VOLIBEAR_W_SPELL, "W2BonusADDamageMultiplier") * 100.0)
+_WOUNDED_BONUS_PER_100_BONUS_AD = data_value(_VOLIBEAR_W_SPELL, "W2BonusADDamageMultiplier") * 100.0
 _VOLIBEAR_E_SPELL = spell_object("Volibear", "VolibearE")
 _SKY_SPLITTER_SHIELD_MAX_HP_RATIO = data_value(_VOLIBEAR_E_SPELL, "ShieldAmount")
 _SKY_SPLITTER_SHIELD_AP_RATIO = data_value(_VOLIBEAR_E_SPELL, "ShieldAPRatio")
 _SKY_SPLITTER_SHIELD_DURATION_SECONDS = data_value(_VOLIBEAR_E_SPELL, "ShieldDuration")
+
 
 @ability_slot()
 def _relentless_storm(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -66,12 +67,14 @@ def _relentless_storm(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] |
     stacks = min(max(int(requested), 0), _RELENTLESS_STORM_MAX_STACKS)
     bonus_as = stacks * per_stack
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
-    entry["detail"] = (f"{stacks}/{_RELENTLESS_STORM_MAX_STACKS} stack(s); " f"{bonus_as:g}% bonus attack speed ({per_stack:g}% per stack)")
+    entry["detail"] = f"{stacks}/{_RELENTLESS_STORM_MAX_STACKS} stack(s); " f"{bonus_as:g}% bonus attack speed ({per_stack:g}% per stack)"
     if stacks >= _RELENTLESS_STORM_MAX_STACKS and per_hit > 0:
         entry["on_hit"] = claws
     return entry
 
+
 _relentless_storm.phase = BUFF
+
 
 @ranked_slot
 def _frenzied_maul(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -87,12 +90,13 @@ def _frenzied_maul(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
         return entry
 
     bonus_ad = ctx.stat("bonus_attack_damage")
-    extra_ratio = (_WOUNDED_BONUS_BASE + _WOUNDED_BONUS_PER_100_BONUS_AD * bonus_ad / 100.0)
+    extra_ratio = _WOUNDED_BONUS_BASE + _WOUNDED_BONUS_PER_100_BONUS_AD * bonus_ad / 100.0
     extra = base * extra_ratio
     entry = damage_entry(name, rank, cooldown, base + extra, "physical")
-    entry["parts"] = (DamagePart("physical", base, time_offset=bite), DamagePart("physical", extra, time_offset=bite),)
-    entry["detail"] = (f"Wounded 2nd bite: +{extra_ratio * 100:g}% increased damage " f"(+{extra:g} over the {base:g} base)")
+    entry["parts"] = (DamagePart("physical", base, time_offset=bite), DamagePart("physical", extra, time_offset=bite))
+    entry["detail"] = f"Wounded 2nd bite: +{extra_ratio * 100:g}% increased damage " f"(+{extra:g} over the {base:g} base)"
     return entry
+
 
 def _sky_splitter(packet_e):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -111,6 +115,7 @@ def _sky_splitter(packet_e):
 
     return parse
 
+
 MODULE_CC = {"Q": "stun", "W": "none", "E": "slow", "R": "slow", "P": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -122,6 +127,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     slot_wrappers={"E": _sky_splitter},
     cc_kinds=MODULE_CC,
 )
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     w_rank = _healing.parsed_rank(ctx.ability_damages, "W")
@@ -135,5 +141,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         amount_formula=_healing.flat_plus_missing_heal(w_flat, w_missing_pct),
         skip_casts=1,
     )
+
 
 SELF_HEALING_RULE = self_healing_rule("Volibear")(derive_self_healing)

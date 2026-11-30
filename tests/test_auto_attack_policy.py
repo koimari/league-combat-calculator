@@ -1,9 +1,6 @@
 """Front-door tests for the sourced auto-attack uptime policy."""
 
-from src.calculator.auto_attack_policy import (
-    AUTO_ATTACK_UPTIME_MODE_CALCULATED,
-    resolve_auto_attack_policy,
-)
+from src.calculator.auto_attack_policy import AUTO_ATTACK_UPTIME_MODE_CALCULATED, resolve_auto_attack_policy
 
 
 def test_calculated_policy_prices_sourced_cast_lockout() -> None:

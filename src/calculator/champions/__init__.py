@@ -12,6 +12,7 @@ from .module_contract import contract_from_module, external_champion_metadata
 
 _CHAMPION_MODULE_NAMES: dict[str, str] = {k: str(v["module"]) for k, v in external_champion_metadata().items() if "module" in v}
 
+
 class _LazyChampionModules(MutableMapping[str, ModuleType]):
     def __init__(self, names: dict[str, str]) -> None:
         self._names = names
@@ -48,12 +49,15 @@ class _LazyChampionModules(MutableMapping[str, ModuleType]):
             return default
         return self[key]
 
+
 _CHAMPION_MODULES: MutableMapping[str, ModuleType] = _LazyChampionModules(_CHAMPION_MODULE_NAMES)
 
 _MODULE_CONTRACTS: dict[str, ChampionModuleContract] = {}
 
+
 def module_basename(module: ModuleType) -> str:
     return module.__name__.rpartition(".")[2]
+
 
 def get_champion_module_contract(champion_name: str) -> ChampionModuleContract:
     module = _CHAMPION_MODULES.get(champion_name)
@@ -66,7 +70,9 @@ def get_champion_module_contract(champion_name: str) -> ChampionModuleContract:
     _MODULE_CONTRACTS[champion_name] = contract
     return contract
 
+
 RESERVED_OPTION_KEYS = frozenset({"fight_duration_seconds", "auto_attack_uptime", "auto_attacks_only"})
+
 
 def parse_abilities(
     champion_name: str,
@@ -90,6 +96,7 @@ def parse_abilities(
         target_stats=target_stats,
     )
 
+
 def parse_champion_abilities(
     champion_data: dict[str, Any],
     level: int,
@@ -111,16 +118,20 @@ def parse_champion_abilities(
         champion_options=champion_options,
     )
 
+
 def get_champion_cast_order(champion_name: str) -> list[str] | None:
     return _optional_declaration(champion_name, "CAST_ORDER", list)
+
 
 def _cast_echo(declared: Any) -> CastEcho:
     if not isinstance(declared, CastEcho):
         raise TypeError(f"CAST_ECHO must be a CastEcho, not {type(declared).__name__}")
     return declared
 
+
 def get_champion_cast_echo(champion_name: str) -> CastEcho | None:
     return _optional_declaration(champion_name, "CAST_ECHO", _cast_echo)
+
 
 def _module_declaration(champion_name: str, attribute: str) -> Any:
     try:
@@ -128,9 +139,11 @@ def _module_declaration(champion_name: str, attribute: str) -> Any:
     except KeyError:
         return None
 
+
 def _optional_declaration[Declaration](champion_name: str, attribute: str, coerce: Callable[[Any], Declaration]) -> Declaration | None:
     declared = _module_declaration(champion_name, attribute)
     return coerce(declared) if declared else None
+
 
 def get_champion_ultimate_recasts(champion_name: str) -> bool:
     try:
@@ -138,17 +151,20 @@ def get_champion_ultimate_recasts(champion_name: str) -> bool:
     except KeyError:
         return False
 
+
 def get_champion_cast_dependencies(champion_name: str) -> tuple[CastDependency, ...]:
     try:
         return get_champion_module_contract(champion_name).cast_dependencies
     except KeyError:
         return ()
 
+
 def get_champion_stat_conversion(champion_name: str) -> BonusHealthConversion | None:
     try:
         return get_champion_module_contract(champion_name).stat_conversion
     except KeyError:
         return None
+
 
 def get_champion_options_meta(champion_name: str) -> dict[str, Any]:
     try:
@@ -157,9 +173,11 @@ def get_champion_options_meta(champion_name: str) -> dict[str, Any]:
         return {"options": [], "assumptions": [], "sources": []}
     return {"options": list(contract.options), "assumptions": list(contract.assumptions), "sources": list(contract.sources)}
 
+
 _ROTATION_ROLES = frozenset({"setup", "consume", "self_state", "execute", "irrelevant", "unsupported"})
 
-def get_champion_option_rotation(champion_name: str,) -> dict[str, dict[str, Any] | None]:
+
+def get_champion_option_rotation(champion_name: str) -> dict[str, dict[str, Any] | None]:
     try:
         contract = get_champion_module_contract(champion_name)
     except KeyError:
@@ -170,6 +188,7 @@ def get_champion_option_rotation(champion_name: str,) -> dict[str, dict[str, Any
         classified = isinstance(decl, dict) and decl.get("role") in _ROTATION_ROLES
         result[str(opt.get("key", ""))] = dict(decl) if classified else None
     return result
+
 
 def get_champion_module_meta(champion_name: str) -> dict[str, Any]:
     try:
@@ -191,8 +210,10 @@ def get_champion_module_meta(champion_name: str) -> dict[str, Any]:
     result["registration"] = contract.review_status
     return result
 
+
 def get_custom_cast_order_refusal(champion_name: str) -> str | None:
     return _optional_declaration(champion_name, "CUSTOM_CAST_ORDER_REFUSAL", str)
+
 
 def champion_options_meta_map() -> dict[str, dict[str, list]]:
     result = {}
@@ -202,15 +223,19 @@ def champion_options_meta_map() -> dict[str, dict[str, list]]:
             result[name] = meta
     return result
 
+
 def registered_champion_names() -> list[str]:
     return sorted(_CHAMPION_MODULES)
+
 
 def engine_registration_kind(champion_name: str) -> str | None:
     if champion_name not in _CHAMPION_MODULES:
         return None
     return get_champion_module_contract(champion_name).review_status
 
+
 def declared_options_rows(champion_name: str) -> list[dict[str, Any]]:
     return get_champion_options_meta(champion_name)["options"]
+
 
 use_options_rows(declared_options_rows)

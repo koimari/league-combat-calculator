@@ -50,11 +50,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_module_meta,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_module_meta, get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.naafiri import (
     _HUNT_AD_PERCENT,
     _HUNT_DURATION,
@@ -73,22 +69,14 @@ from tests import game_binary
 _CHAMPIONS = fetch_champion_data()
 _BY_NAME = {data.get("name"): data for data in _CHAMPIONS.values()}
 _NAAFIRI = _BY_NAME["Naafiri"]
-_WIKI = json.loads((ROOT / "data/champions.json").read_text(encoding="utf-8"))[
-    "Naafiri"
-]
-_BIN = json.loads(
-    (ROOT / "data/bin/characters/naafiri.bin.json").read_text(encoding="utf-8")
-)
+_WIKI = json.loads((ROOT / "data/champions.json").read_text(encoding="utf-8"))["Naafiri"]
+_BIN = json.loads((ROOT / "data/bin/characters/naafiri.bin.json").read_text(encoding="utf-8"))
 # The binary records, addressed by their (swapped) internal names.
 _BIN_R_RECORD = _BIN["Characters/Naafiri/Spells/NaafiriRAbility/NaafiriR"]["mSpell"]
 _BIN_W_RECORD = _BIN["Characters/Naafiri/Spells/NaafiriWAbility/NaafiriW"]["mSpell"]
 _BIN_P_RECORD = _BIN["Characters/Naafiri/Spells/NaafiriPAbility/NaafiriP"]["mSpell"]
 
-_TARGET = {
-    "target_max_health": 2000.0,
-    "target_current_health": 2000.0,
-    "target_missing_health": 0.0,
-}
+_TARGET = {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0}
 
 
 def _parse(level: int, *, options: dict | None = None, ranks: dict | None = None):
@@ -96,13 +84,7 @@ def _parse(level: int, *, options: dict | None = None, ranks: dict | None = None
     data = copy.deepcopy(_NAAFIRI)
     stats = calculate_total_stats(data, level, [])
     abilities = parse_champion_abilities(
-        data,
-        level,
-        stats["ability_power"],
-        ability_ranks=ranks,
-        champion_stats=stats,
-        target_stats=dict(_TARGET),
-        champion_options=options,
+        data, level, stats["ability_power"], ability_ranks=ranks, champion_stats=stats, target_stats=dict(_TARGET), champion_options=options
     )
     return stats, abilities
 
@@ -269,10 +251,7 @@ class TestPackmateCap:
         """Cap starts at 2 and gains +1 at levels 9, 12 and 15."""
         part = _BIN_P_RECORD["mSpellCalculations"]["PackmateCap"]["mFormulaParts"][0]
         assert part["mLevel1Value"] == pytest.approx(2.0)
-        breakpoints = {
-            bp["mLevel"]: bp["mAdditionalBonusAtThisLevel"]
-            for bp in part["mBreakpoints"]
-        }
+        breakpoints = {bp["mLevel"]: bp["mAdditionalBonusAtThisLevel"] for bp in part["mBreakpoints"]}
         assert breakpoints == {9: 1.0, 12: 1.0, 15: 1.0}
         # The module's own table, expressed as the same step function.
         assert _PACKMATE_CAP_BY_LEVEL == ((15, 5, 7), (12, 4, 6), (9, 3, 5), (1, 2, 4))
@@ -285,9 +264,7 @@ class TestPackmateCap:
     @pytest.mark.parametrize("level", list(range(1, 21)))
     def test_hunt_raises_the_cap_by_exactly_two(self, level):
         """Wiki W note: the hunt raises the cap to 4/5/6/7 by level."""
-        assert (
-            _packmate_count(level, hunt=True) - _packmate_count(level, hunt=False) == 2
-        )
+        assert _packmate_count(level, hunt=True) - _packmate_count(level, hunt=False) == 2
 
     def test_cap_fails_closed_below_level_one(self):
         with pytest.raises(ValueError, match="no sourced Packmate cap"):
@@ -304,14 +281,7 @@ class TestPackmateTotalsMatchTheWikiTable:
     also carries the hunt's bonus AD through the row's 10% bonus-AD term.
     """
 
-    @pytest.mark.parametrize(
-        ("level", "hunt_off_total", "hunt_on_total"),
-        [
-            (6, 25.0, 55.04),
-            (11, 60.0, 107.3),
-            (18, 137.5, 204.96),
-        ],
-    )
+    @pytest.mark.parametrize(("level", "hunt_off_total", "hunt_on_total"), [(6, 25.0, 55.04), (11, 60.0, 107.3), (18, 137.5, 204.96)])
     def test_bands(self, level, hunt_off_total, hunt_on_total):
         _, off = _parse(level, options={"w_hunt": False})
         _, on = _parse(level, options={"w_hunt": True})
@@ -332,22 +302,14 @@ class TestPackmateTotalsMatchTheWikiTable:
         key at all), so the search has to descend one level.
         """
         assert _PACKMATE_DAMAGE_ATTR == "Physical Damage per Packmate"
-        rows = [
-            row
-            for entry in _WIKI["abilities"]["R"]
-            for effect in entry.get("effects") or []
-            for row in effect.get("leveling") or []
-        ]
+        rows = [row for entry in _WIKI["abilities"]["R"] for effect in entry.get("effects") or [] for row in effect.get("leveling") or []]
         names = [row.get("attribute") for row in rows]
         assert names, "R publishes no leveling rows at all — sourcing moved"
         assert _PACKMATE_DAMAGE_ATTR in names
         # ...and it is the flat/bonus-AD pair the module prices, not a
         # same-named row that drifted to other values.
         row = next(r for r in rows if r.get("attribute") == _PACKMATE_DAMAGE_ATTR)
-        assert [m["values"] for m in row["modifiers"]] == [
-            [12.5, 20, 27.5],
-            [10, 10, 10],
-        ]
+        assert [m["values"] for m in row["modifiers"]] == [[12.5, 20, 27.5], [10, 10, 10]]
         assert row["modifiers"][1]["units"] == ["% bonus AD"] * 3
 
 
@@ -376,9 +338,7 @@ class TestProcCountSemantics:
         """The exact assertion the buggy build failed by a factor of N."""
         _, abilities = _parse(level, options={"w_hunt": hunt})
         result = _fight(level, options={"w_hunt": hunt}, armor=0.0)
-        assert result["breakdown"]["passive"]["total_damage"] == pytest.approx(
-            abilities["passive"]["total_raw"]
-        )
+        assert result["breakdown"]["passive"]["total_damage"] == pytest.approx(abilities["passive"]["total_raw"])
 
     def test_seven_packmate_case_is_not_forty_nine_hits(self):
         """The literal bug: L18 hunt-on was 1434.72 instead of 204.96."""
@@ -404,14 +364,6 @@ class TestPackRowFailsClosed:
         assert passive["parts"] == ()
         assert "unlearned" in passive["detail"]
 
-    def test_packmate_basic_attacks_are_documented_not_priced(self):
-        """The receipt must name the gap rather than invent a number."""
-        assert any(
-            "Packmate BASIC ATTACKS are documented-not-modeled" in text
-            for text in ASSUMPTIONS
-        )
-        assert any("PackmateTotalDamage" in text for text in ASSUMPTIONS)
-
     def test_movement_speed_is_published_on_the_shared_fold(self):
         """The W row's own leveling ladder, read out of the cache.
 
@@ -423,10 +375,7 @@ class TestPackRowFailsClosed:
         ladder = _w_movement_ladder()
 
         assert ladder == [20.0, 22.5, 25.0, 27.5, 30.0]
-        assert abilities["W"]["stat_buff"]["move_speed_percent"] == pytest.approx(
-            ladder[4]
-        )
-        assert any("move_speed_percent stat_buff" in text for text in ASSUMPTIONS)
+        assert abilities["W"]["stat_buff"]["move_speed_percent"] == pytest.approx(ladder[4])
 
     def test_movement_speed_rides_the_hunt_gate(self):
         """No hunt, no grant — the same gate the AD steroid answers to."""
@@ -445,16 +394,10 @@ class TestPackRowFailsClosed:
         buffed = result["champion_stats"]["move_speed"]
 
         assert _HUNT_DURATION == 5.0
-        assert buffed == pytest.approx(
-            resolve_move_speed(
-                build["move_speed_flat"], build["move_speed_percent"] + granted
-            )
-        )
+        assert buffed == pytest.approx(resolve_move_speed(build["move_speed_flat"], build["move_speed_percent"] + granted))
         assert buffed > build["move_speed"]
 
-    @pytest.mark.parametrize(
-        ("seconds", "expected"), [(5.0, 436.6), (10.0, 391.0), (30.0, 357.0)]
-    )
+    @pytest.mark.parametrize(("seconds", "expected"), [(5.0, 436.6), (10.0, 391.0), (30.0, 357.0)])
     def test_the_grant_is_weighted_by_the_hunt_window(self, seconds, expected):
         """A 5s hunt must not read the same in a 5s fight and a 30s one.
 

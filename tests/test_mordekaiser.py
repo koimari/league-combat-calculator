@@ -18,22 +18,13 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Mordekaiser")
-        assert mordekaiser.MODULE_CC == {
-            "Q": "none",
-            "E": "pull",
-            "P": "none",
-            "passive_darkness_rise": "none",
-            "W": "none",
-            "R": "slow",
-        }
+        assert mordekaiser.MODULE_CC == {"Q": "none", "E": "pull", "P": "none", "passive_darkness_rise": "none", "W": "none", "R": "slow"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert "pulls them over 250 units" in cc_review.slot_text(data, "E")
 
     def test_deaths_grasp_lands_on_its_sourced_claw_delay(self):
         data = cc_review.kit("Mordekaiser")
-        assert "After 0.5 seconds, it deals magic damage to enemies within" in (
-            data["abilities"]["E"][0]["effects"][1]["description"]
-        )
+        assert "After 0.5 seconds, it deals magic damage to enemies within" in (data["abilities"]["E"][0]["effects"][1]["description"])
         (part,) = parse_champion_abilities(data, 18, 100.0, _RANKS)["E"]["parts"]
         assert part.time_offset == 0.5
         assert part.cc_kind == "pull"

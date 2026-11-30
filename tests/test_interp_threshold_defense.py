@@ -16,11 +16,7 @@ import pytest
 
 from src.calculator import item_behavior_catalog as catalog
 from src.calculator.interpreters import INTERPRETERS, RESOLVERS, resolve_defense
-from src.calculator.interpreters.defense_state import (
-    DefenseSlot,
-    compiled_shape,
-    declared_defenses,
-)
+from src.calculator.interpreters.defense_state import DefenseSlot, compiled_shape, declared_defenses
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.interpreters.threshold_defense import (
     THRESHOLD_HEALTH_MECHANIC,
@@ -30,14 +26,7 @@ from src.calculator.interpreters.threshold_defense import (
     threshold_health_owner,
     threshold_health_tick_interval,
 )
-from src.calculator.item_behavior import (
-    BehaviorRule,
-    DefenseExclusivity,
-    DefenseMechanic,
-    DefenseSubject,
-    EngineLane,
-    RuleFamily,
-)
+from src.calculator.item_behavior import BehaviorRule, DefenseExclusivity, DefenseMechanic, DefenseSubject, EngineLane, RuleFamily
 
 
 def _subject(level: int = 18, **stats: float) -> DefenseSubject:
@@ -62,10 +51,7 @@ def _granted(outcome) -> dict[str, object]:
 
 def test_the_family_is_registered_on_the_lane_that_builds_it() -> None:
     """A threshold defence is built before any walk."""
-    assert (
-        INTERPRETERS[(RuleFamily.THRESHOLD_DEFENSE, EngineLane.DEFENSE_RESOLVER)]
-        is compiled_shape
-    )
+    assert INTERPRETERS[(RuleFamily.THRESHOLD_DEFENSE, EngineLane.DEFENSE_RESOLVER)] is compiled_shape
     assert RESOLVERS[RuleFamily.THRESHOLD_DEFENSE] is resolve_threshold_defense
 
 
@@ -73,42 +59,15 @@ def test_the_family_is_registered_on_the_lane_that_builds_it() -> None:
     ("owner", "mechanic", "stats", "expected"),
     [
         ("Immortal Shieldbow", DefenseMechanic.LIFELINE_SHIELDBOW, {}, 700.0),
-        (
-            "Hexdrinker",
-            DefenseMechanic.LIFELINE_HEXDRINKER,
-            {"is_melee": True},
-            280.0,
-        ),
+        ("Hexdrinker", DefenseMechanic.LIFELINE_HEXDRINKER, {"is_melee": True}, 280.0),
         ("Hexdrinker", DefenseMechanic.LIFELINE_HEXDRINKER, {}, 210.0),
-        (
-            "Maw of Malmortius",
-            DefenseMechanic.LIFELINE_MAW,
-            {"is_melee": True, "bonus_attack_damage": 60.0},
-            290.0,
-        ),
-        (
-            "Maw of Malmortius",
-            DefenseMechanic.LIFELINE_MAW,
-            {"bonus_attack_damage": 60.0},
-            217.5,
-        ),
-        (
-            "Seraph's Embrace",
-            DefenseMechanic.LIFELINE_SERAPH,
-            {"max_mana": 2500.0},
-            450.0,
-        ),
-        (
-            "Sterak's Gage",
-            DefenseMechanic.LIFELINE_STERAK,
-            {"bonus_health": 500.0},
-            300.0,
-        ),
+        ("Maw of Malmortius", DefenseMechanic.LIFELINE_MAW, {"is_melee": True, "bonus_attack_damage": 60.0}, 290.0),
+        ("Maw of Malmortius", DefenseMechanic.LIFELINE_MAW, {"bonus_attack_damage": 60.0}, 217.5),
+        ("Seraph's Embrace", DefenseMechanic.LIFELINE_SERAPH, {"max_mana": 2500.0}, 450.0),
+        ("Sterak's Gage", DefenseMechanic.LIFELINE_STERAK, {"bonus_health": 500.0}, 300.0),
     ],
 )
-def test_each_lifeline_is_worth_what_its_own_shape_says(
-    owner: str, mechanic: DefenseMechanic, stats: dict, expected: float
-) -> None:
+def test_each_lifeline_is_worth_what_its_own_shape_says(owner: str, mechanic: DefenseMechanic, stats: dict, expected: float) -> None:
     """Five shapes for one word, each read off the declaration that carries it."""
     outcome = resolve_defense(_rule(owner, mechanic), _subject(**stats))
 
@@ -117,12 +76,8 @@ def test_each_lifeline_is_worth_what_its_own_shape_says(
 
 def test_a_magic_lifeline_says_so_and_a_general_one_does_not() -> None:
     """The published sentence is qualified by what the shield stands in front of."""
-    magic = resolve_defense(
-        _rule("Hexdrinker", DefenseMechanic.LIFELINE_HEXDRINKER), _subject()
-    )
-    general = resolve_defense(
-        _rule("Immortal Shieldbow", DefenseMechanic.LIFELINE_SHIELDBOW), _subject()
-    )
+    magic = resolve_defense(_rule("Hexdrinker", DefenseMechanic.LIFELINE_HEXDRINKER), _subject())
+    general = resolve_defense(_rule("Immortal Shieldbow", DefenseMechanic.LIFELINE_SHIELDBOW), _subject())
 
     assert "triggers before magic damage" in magic.notes[0]
     assert _granted(magic)["threshold_shield_damage_type"] == "magic"
@@ -132,9 +87,7 @@ def test_a_magic_lifeline_says_so_and_a_general_one_does_not() -> None:
 
 def test_maws_omnivamp_is_a_second_statement_about_one_mechanic() -> None:
     """The temporary stat is granted after the shield, and says so."""
-    outcome = resolve_defense(
-        _rule("Maw of Malmortius", DefenseMechanic.LIFELINE_MAW), _subject()
-    )
+    outcome = resolve_defense(_rule("Maw of Malmortius", DefenseMechanic.LIFELINE_MAW), _subject())
 
     assert _granted(outcome)["maw_lifeline_omnivamp_percent"] == pytest.approx(10.0)
     assert len(outcome.notes) == 2
@@ -144,8 +97,7 @@ def test_maws_omnivamp_is_a_second_statement_about_one_mechanic() -> None:
 def test_protoplasms_heal_reads_the_subjects_own_resistances() -> None:
     """A lifeline that grants health rather than a shield, and heals with it."""
     outcome = resolve_defense(
-        _rule("Protoplasm Harness", DefenseMechanic.LIFELINE_PROTOPLASM),
-        _subject(level=7, bonus_armor=20.0, bonus_magic_resistance=30.0),
+        _rule("Protoplasm Harness", DefenseMechanic.LIFELINE_PROTOPLASM), _subject(level=7, bonus_armor=20.0, bonus_magic_resistance=30.0)
     )
 
     granted = _granted(outcome)
@@ -156,9 +108,7 @@ def test_protoplasms_heal_reads_the_subjects_own_resistances() -> None:
 
 def test_rebirth_restores_a_share_of_base_health_and_names_its_source() -> None:
     """The one threshold defence armed by death rather than by a fraction."""
-    outcome = resolve_defense(
-        _rule("Guardian Angel", DefenseMechanic.REBIRTH), _subject(base_health=1800.0)
-    )
+    outcome = resolve_defense(_rule("Guardian Angel", DefenseMechanic.REBIRTH), _subject(base_health=1800.0))
 
     granted = _granted(outcome)
     assert granted["revive_health_amount"] == pytest.approx(900.0)
@@ -250,10 +200,7 @@ def test_the_heal_cadence_is_read_off_the_declaration_not_the_config() -> None:
     assert declared > 0.0
 
 
-def test_a_declaration_without_the_cadence_key_stops_rather_than_guesses(
-    monkeypatch: pytest.MonkeyPatch,
-    cold_memo,
-) -> None:
+def test_a_declaration_without_the_cadence_key_stops_rather_than_guesses(monkeypatch: pytest.MonkeyPatch, cold_memo) -> None:
     """The banned shape: a silent default cadence standing in for a number.
 
     Stripping the declared key must raise and name it, because a cadence
@@ -272,11 +219,7 @@ def test_a_declaration_without_the_cadence_key_stops_rather_than_guesses(
                     rule,
                     payload=replace(
                         rule.payload,
-                        values=tuple(
-                            reference
-                            for reference in rule.payload.values
-                            if getattr(reference, "key", "") != TICK_INTERVAL_KEY
-                        ),
+                        values=tuple(reference for reference in rule.payload.values if getattr(reference, "key", "") != TICK_INTERVAL_KEY),
                     ),
                 )
                 if getattr(rule.payload, "mechanic", None) is THRESHOLD_HEALTH_MECHANIC
@@ -293,9 +236,7 @@ def test_a_declaration_without_the_cadence_key_stops_rather_than_guesses(
     assert TICK_INTERVAL_KEY in str(excinfo.value)
 
 
-def test_two_declared_temporary_health_lifelines_stop_rather_than_guess(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_two_declared_temporary_health_lifelines_stop_rather_than_guess(monkeypatch: pytest.MonkeyPatch) -> None:
     """The red: the pools that raise carry no owner, so two is a stop.
 
     One item declares the mechanic today, so the second is planted.  A
@@ -305,15 +246,8 @@ def test_two_declared_temporary_health_lifelines_stop_rather_than_guess(
     from src.calculator.interpreters import threshold_defense
 
     real = threshold_defense.behavior_rules
-    twin = tuple(
-        replace(rule, owner="Cytoplasm Harness")
-        for rule in real(threshold_health_owner())
-    )
-    monkeypatch.setattr(
-        threshold_defense,
-        "behavior_rules",
-        lambda owner: twin if owner == "Recurve Bow" else real(owner),
-    )
+    twin = tuple(replace(rule, owner="Cytoplasm Harness") for rule in real(threshold_health_owner()))
+    monkeypatch.setattr(threshold_defense, "behavior_rules", lambda owner: twin if owner == "Recurve Bow" else real(owner))
     # A throwaway memo rather than a cleared one: this generation's answer is
     # already memoized by the reads above and a hit would never reach the
     # derivation, while clearing the real dict would leave the planted twin's

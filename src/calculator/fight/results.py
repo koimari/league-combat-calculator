@@ -3,15 +3,18 @@ from typing import Any, NamedTuple
 
 CHAMPION_PRODUCER_PREFIX = "champion:"
 
+
 class ShredDeclaration(NamedTuple):
     source_key: str
     debuff: Any
     opening_times: tuple[float, ...]
     after_its_trigger: bool = False
 
+
 class SwingStream(NamedTuple):
     times: list[float]
     effectiveness: float
+
 
 class OnHitShare(NamedTuple):
     producer_id: str
@@ -24,6 +27,7 @@ class OnHitShare(NamedTuple):
             return None
         return self.producer_id
 
+
 @dataclass(frozen=True)
 class AbilityItemApplication:
     effectiveness: float
@@ -31,6 +35,7 @@ class AbilityItemApplication:
     on_hit: bool
     on_attack: bool
     time: float | None = None
+
 
 @dataclass
 class RotationResult:
@@ -51,6 +56,7 @@ class RotationResult:
     resource_ledger: dict[str, Any] | None = None
     ability_item_applications: list[AbilityItemApplication] = field(default_factory=list)
 
+
 @dataclass(frozen=True)
 class CastPlan:
     counts: dict[str, int]
@@ -62,6 +68,7 @@ class CastPlan:
     resource_by_cast: dict[tuple[str, int], dict[str, float]] = field(default_factory=dict)
     resource_ledger: dict[str, Any] | None = None
 
+
 @dataclass(frozen=True)
 class StackApplication:
     time: float
@@ -69,12 +76,14 @@ class StackApplication:
     stacks_after: int
     buff_bonus_ad: float
 
+
 @dataclass(frozen=True)
 class CastPricing:
     bonus_attack_damage: float = 0.0
     dot_stacks: int = 0
     stack_level: int = 0
     ferocity_empowered: bool = False
+
 
 @dataclass(frozen=True)
 class StackTimeline:
@@ -124,10 +133,12 @@ class StackTimeline:
             return 0
         return previous.stacks_after
 
+
 @dataclass
 class AutoAttackResult:
     auto_damage_per_hit: float = 0.0
     double_shot_info: dict[str, Any] | None = None
+
 
 @dataclass
 class OnHitResult:
@@ -143,8 +154,9 @@ class OnHitResult:
     def static_on_hit_by_type(self) -> dict[str, float]:
         pooled: dict[str, float] = {}
         for share in self.static_on_hit_shares:
-            pooled[share.damage_type] = (pooled.get(share.damage_type, 0.0) + share.mitigated)
+            pooled[share.damage_type] = pooled.get(share.damage_type, 0.0) + share.mitigated
         return pooled
+
 
 @dataclass
 class SpellbladeResult:
@@ -154,6 +166,7 @@ class SpellbladeResult:
     double_on_hit_procs: int = 0
     mana_restored: float = 0.0
     self_healing: float = 0.0
+
 
 @dataclass
 class FerocityTimeline:

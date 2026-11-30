@@ -8,9 +8,16 @@ from .interpreters import sustain
 from .item_behavior import SustainStat
 from .item_sustain_events import _timestamped_damage_events
 from .rune_effects import (
-    KeystoneConquerorEffect, KeystoneFleetEffect, RuneHealEffect, RuneHealTrigger, RunePage, resolve_rune, resolve_rune_page,
+    KeystoneConquerorEffect,
+    KeystoneFleetEffect,
+    RuneHealEffect,
+    RuneHealTrigger,
+    RunePage,
+    resolve_rune,
+    resolve_rune_page,
 )
 from .trigger_stream import applies_control
+
 
 def _rune_heal_times(result: Mapping[str, Any], effect: RuneHealEffect) -> list[float]:
     rows = _timestamped_damage_events(result)
@@ -31,6 +38,7 @@ def _rune_heal_times(result: Mapping[str, Any], effect: RuneHealEffect) -> list[
         times.append(time + effect.delay_seconds)
         ready_at = time + effect.cooldown_seconds
     return times
+
 
 def _rune_self_healing_events(result: Mapping[str, Any], rune_page: RunePage | None) -> list[dict[str, Any]]:
     if rune_page is None:
@@ -65,13 +73,14 @@ def _rune_self_healing_events(result: Mapping[str, Any], rune_page: RunePage | N
             )
     return events
 
+
 def _keystone_self_healing_events(result: Mapping[str, Any], params: "FightParams") -> list[dict[str, Any]]:
     if params.keystone not in {"Fleet Footwork", "Conqueror"}:
         return []
     row = result.get("breakdown", {}).get(f"heal_{params.keystone}")
     if not isinstance(row, Mapping) or not isinstance(row.get("heal_events"), list):
         return []
-    source = ("Fleet Footwork · Energized heal" if params.keystone == "Fleet Footwork" else "Conqueror · max-stack heal")
+    source = "Fleet Footwork · Energized heal" if params.keystone == "Fleet Footwork" else "Conqueror · max-stack heal"
     effect = resolve_rune(params.keystone)
     if params.keystone == "Fleet Footwork" and not isinstance(effect, KeystoneFleetEffect):
         return []
@@ -89,12 +98,13 @@ def _keystone_self_healing_events(result: Mapping[str, Any], params: "FightParam
                 "kind": "keystone",
                 "healing_category": "direct",
                 "actor_wide": True,
-                "_event_id": event.get("_event_id", f"main:{slug}:heal:{index}",),
+                "_event_id": event.get("_event_id", f"main:{slug}:heal:{index}"),
             }
         )
     return events
 
-def _saturated_omnivamp_percent(items: Iterable[dict[str, Any]], fight_duration_seconds: float, *, is_melee: bool = True,) -> float:
+
+def _saturated_omnivamp_percent(items: Iterable[dict[str, Any]], fight_duration_seconds: float, *, is_melee: bool = True) -> float:
     return sustain.saturating_stat_percent(
         [str(item.get("name", "")) for item in items],
         SustainStat.OMNIVAMP_PERCENT,

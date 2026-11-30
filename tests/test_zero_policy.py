@@ -25,11 +25,7 @@ from pathlib import Path
 import pytest
 
 from src.calculator.ability_spec import DamagePart, Disposition, ZeroPolicy
-from src.calculator.champions.slot_entries import (
-    MODULE_FORMULA_ZERO,
-    STEROID_ZERO,
-    damage_entry,
-)
+from src.calculator.champions.slot_entries import MODULE_FORMULA_ZERO, STEROID_ZERO, damage_entry
 from src.calculator.champions.slotlib import simple_damage
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,18 +41,8 @@ def _defaulted_zero_policy_params(path: Path) -> list[tuple[str, int]]:
             continue
         args = node.args
         positional = args.posonlyargs + args.args
-        pairs = list(
-            zip(
-                positional[len(positional) - len(args.defaults) :],
-                args.defaults,
-                strict=False,
-            )
-        )
-        pairs += [
-            (arg, default)
-            for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=False)
-            if default is not None
-        ]
+        pairs = list(zip(positional[len(positional) - len(args.defaults) :], args.defaults, strict=False))
+        pairs += [(arg, default) for arg, default in zip(args.kwonlyargs, args.kw_defaults, strict=False) if default is not None]
         for arg, _default in pairs:
             if arg.arg == "zero_policy":
                 found.append((node.name, node.lineno))
@@ -86,9 +72,7 @@ def test_the_declared_default_is_keyword_only_at_both_builders() -> None:
     """
     for builder in (damage_entry, simple_damage):
         parameters = inspect.signature(builder).parameters
-        assert (
-            parameters["zero_policy"].kind is inspect.Parameter.KEYWORD_ONLY
-        ), f"{builder.__name__} must take zero_policy by keyword only"
+        assert parameters["zero_policy"].kind is inspect.Parameter.KEYWORD_ONLY, f"{builder.__name__} must take zero_policy by keyword only"
 
 
 def test_the_default_is_measured_and_carries_its_reason() -> None:
@@ -106,10 +90,7 @@ def test_the_default_reaches_the_leaf_not_only_the_entry() -> None:
 def test_a_mixed_entry_stamps_both_of_its_parts() -> None:
     """Two parts are two leaves, and neither may be born undispositioned."""
     entry = damage_entry("Q", 3, 8.0, 100.0, "mixed")
-    assert [part.zero_policy for part in entry["parts"]] == [
-        MODULE_FORMULA_ZERO,
-        MODULE_FORMULA_ZERO,
-    ]
+    assert [part.zero_policy for part in entry["parts"]] == [MODULE_FORMULA_ZERO, MODULE_FORMULA_ZERO]
 
 
 def test_the_default_is_overridable_per_call() -> None:

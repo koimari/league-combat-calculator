@@ -20,8 +20,10 @@ _POISON_AP_RATIO = data_value(_TWITCH_POISON_MARKER, "APRatio") * _POISON_DURATI
 _E_MAGIC_AP_RATIO = data_value(spell_object("Twitch", "TwitchExpunge"), "APRatioPerStack")
 _Q_ATTACK_SPEED_WINDOW = data_value(spell_object("Twitch", "TwitchHideInShadows"), "AttackSpeedDuration")
 
+
 def _poison_stacks(options: Mapping[str, Any]) -> int:
-    return min(_POISON_MAX_STACKS, max(0, int(options.get("poison_stacks", _POISON_MAX_STACKS))),)
+    return min(_POISON_MAX_STACKS, max(0, int(options.get("poison_stacks", _POISON_MAX_STACKS))))
+
 
 def _poison_total_per_stack(level: int, ap: float) -> float:
     base = _POISON_TOTAL_BREAKPOINTS[-1]
@@ -29,6 +31,7 @@ def _poison_total_per_stack(level: int, ap: float) -> float:
         if level >= min_level:
             base = value
     return base + _POISON_AP_RATIO * ap
+
 
 @ability_slot()
 def _deadly_venom(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -59,6 +62,7 @@ def _deadly_venom(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
         "detail": (f"{stacks} Deadly Venom stack(s) x {per_stack:.2f} total true " "damage per stack over 6s"),
     }
 
+
 @ranked_slot
 def _contaminate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -68,16 +72,17 @@ def _contaminate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     physical = base + per_stack * stacks
     magic = _E_MAGIC_AP_RATIO * ctx.stat("ability_power") * stacks
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), physical + magic, "mixed",)
-    entry["parts"] = (DamagePart("physical", physical, time_offset=0.0), DamagePart("magic", magic, time_offset=0.0),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), physical + magic, "mixed")
+    entry["parts"] = (DamagePart("physical", physical, time_offset=0.0), DamagePart("magic", magic, time_offset=0.0))
     entry["event_order_certified"] = "single_hit"
     entry["detail"] = f"{stacks} Deadly Venom stack(s) consumed"
     return entry
 
+
 @ability_slot()
 def _ambush(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     rank = ctx.rank_for()
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
     if rank < 1 or not ctx.option("q_ambush_break"):
         entry["detail"] = (
             "Camouflage and post-stealth attack speed: self buffs only, no "
@@ -101,16 +106,17 @@ def _ambush(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
+
 _ambush.phase = BUFF
+
 
 @ability_slot()
 def _venom_cask(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     rank = ctx.rank_for()
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic", parts=(),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic", parts=())
     if rank < 1:
         entry["detail"] = (
-            "Contaminated zone applies Deadly Venom stacks and slows; "
-            "stack applications are covered by the poison_stacks option."
+            "Contaminated zone applies Deadly Venom stacks and slows; " "stack applications are covered by the poison_stacks option."
         )
         return entry
     champion_data = {"name": ctx.champion_name, "abilities": ctx.abilities}
@@ -125,8 +131,9 @@ def _venom_cask(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
+
 SLOTS = {
-    "R": stat_buff("Bonus Attack Damage", "bonus_attack_damage", apply_to=("attack_damage", "bonus_attack_damage"),),
+    "R": stat_buff("Bonus Attack Damage", "bonus_attack_damage", apply_to=("attack_damage", "bonus_attack_damage")),
     "Q": _ambush,
     "W": _venom_cask,
     "E": _contaminate,

@@ -11,6 +11,7 @@ _DAMAGE_TYPE_HINTS: list[tuple[str, str]] = [
     ("mixed damage", "mixed"),
 ]
 
+
 def is_damage_attribute(attribute: str) -> bool:
     lower = attribute.lower()
 
@@ -18,6 +19,7 @@ def is_damage_attribute(attribute: str) -> bool:
         return False
 
     return not any(kw in lower for kw in _EXCLUDE_KEYWORDS)
+
 
 def is_primary_damage_attribute(attribute: str) -> bool:
     lower = attribute.lower()
@@ -34,6 +36,7 @@ def is_primary_damage_attribute(attribute: str) -> bool:
     }
     return lower in primary_names
 
+
 def infer_damage_type_from_attribute(attribute: str) -> str | None:
     lower = attribute.lower()
     for hint, dtype in _DAMAGE_TYPE_HINTS:
@@ -44,6 +47,7 @@ def infer_damage_type_from_attribute(attribute: str) -> str | None:
         return None
 
     return None
+
 
 def classify_damage_type(ability_data: Mapping) -> str:
     dtype_field = ability_data.get("damageType", "")

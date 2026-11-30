@@ -2,19 +2,25 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from typing import Any
 
-from .ally_effects import (ally_stat_disclosures, combine_ally_stat_effects, resolve_ally_stat_effects,)
+from .ally_effects import ally_stat_disclosures, combine_ally_stat_effects, resolve_ally_stat_effects
 from .champion_loadout import (
-    MAX_LOADOUT_ITEMS, ChampionLoadout, ResolvedLoadout, _validate_champion_options, load_public_champion, resolve_named_item,
+    MAX_LOADOUT_ITEMS,
+    ChampionLoadout,
+    ResolvedLoadout,
+    _validate_champion_options,
+    load_public_champion,
+    resolve_named_item,
 )
 from .combat_events import roster_ids
 from .fight_params import FightParams
 from .fight_request_bounds import MAX_ALLIES, MAX_ENEMIES
 from .interaction_effects import target_physical_damage_reduction_params
-from .item_coverage import (require_calculation_item_coverage, require_target_item_coverage,)
+from .item_coverage import require_calculation_item_coverage, require_target_item_coverage
 from .loadout_rules import validate_resolved_loadout
-from .request_parsing import (request_int, request_string, request_string_list,)
+from .request_parsing import request_int, request_string, request_string_list
 from .role_quests import require_level_within_cap
 from .stats import MAX_LEVEL
+
 
 def parse_roster(data: Mapping[str, object], key: str, *, maximum: int) -> tuple[ChampionLoadout, ...]:
     raw_roster = data.get(key, [])
@@ -30,6 +36,7 @@ def parse_roster(data: Mapping[str, object], key: str, *, maximum: int) -> tuple
         raise ValueError(f"{key} must not contain duplicate champions")
     return roster
 
+
 @dataclass(frozen=True, slots=True)
 class ScenarioRequest:
     champion: str
@@ -41,7 +48,8 @@ class ScenarioRequest:
     enemies: tuple[ChampionLoadout, ...]
     allies: tuple[ChampionLoadout, ...]
 
-def parse_scenario_request(data: Mapping[str, object], *, deterministic: bool = False, parse_crossover: bool = True,) -> ScenarioRequest:
+
+def parse_scenario_request(data: Mapping[str, object], *, deterministic: bool = False, parse_crossover: bool = True) -> ScenarioRequest:
     champion = request_string(data, "champion", required=True)
     level = request_int(data, "level", 1, minimum=1, maximum=MAX_LEVEL)
     item_names = request_string_list(data, "items", maximum=MAX_LOADOUT_ITEMS)
@@ -67,6 +75,7 @@ def parse_scenario_request(data: Mapping[str, object], *, deterministic: bool = 
         allies=allies,
     )
 
+
 @dataclass(frozen=True, slots=True)
 class ResolvedScenario:
     champion_data: dict[str, Any]
@@ -77,20 +86,18 @@ class ResolvedScenario:
     target_fight_params: tuple[FightParams, ...]
     ally_effects: tuple[Any, ...]
 
+
 def resolve_scenario(request: ScenarioRequest) -> ResolvedScenario:
     champion_data = load_public_champion(request.champion)
     request.fight_params.validate_for_champion(champion_data["name"], request.level)
-    _validate_champion_options(request.fight_params.champion_options, champion_data["name"], field="champion_options",)
-    resolved_boots = (resolve_named_item(request.boots, kind="Boots") if request.boots else None)
+    _validate_champion_options(request.fight_params.champion_options, champion_data["name"], field="champion_options")
+    resolved_boots = resolve_named_item(request.boots, kind="Boots") if request.boots else None
     ordinary_items = [resolve_named_item(name) for name in request.items]
     validate_resolved_loadout(
-        ordinary_items,
-        boots=resolved_boots,
-        role=request.fight_params.role,
-        role_quest_complete=request.fight_params.role_quest_complete,
+        ordinary_items, boots=resolved_boots, role=request.fight_params.role, role_quest_complete=request.fight_params.role_quest_complete
     )
     items = ((resolved_boots,) if resolved_boots else ()) + tuple(ordinary_items)
-    require_calculation_item_coverage(list(items), participant="Attacker", allow_ally_effects=True,)
+    require_calculation_item_coverage(list(items), participant="Attacker", allow_ally_effects=True)
     try:
         enemies = tuple(loadout.resolve() for loadout in request.enemies)
         allies = tuple(loadout.resolve() for loadout in request.allies)
@@ -104,13 +111,10 @@ def resolve_scenario(request: ScenarioRequest) -> ResolvedScenario:
         require_target_item_coverage(list(enemy.item_data))
     for ally in allies:
         participant = f"Ally {ally.champion_data['name']}"
-        require_calculation_item_coverage(list(ally.item_data), participant=participant, allow_ally_effects=True,)
+        require_calculation_item_coverage(list(ally.item_data), participant=participant, allow_ally_effects=True)
 
     ally_effects = tuple(
-        effect
-        for ally in allies
-        if ally.request.ally_effects_enabled
-        for effect in resolve_ally_stat_effects(ally.item_data)
+        effect for ally in allies if ally.request.ally_effects_enabled for effect in resolve_ally_stat_effects(ally.item_data)
     )
     fight_params = request.fight_params
     if ally_effects:

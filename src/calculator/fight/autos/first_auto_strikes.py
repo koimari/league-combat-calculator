@@ -3,10 +3,11 @@ from collections.abc import Collection
 from ..items.energized_packets import _author_energized_ability_proc
 from ..items.secondary_delivery import _add_chain_copied_delivery
 from ..resists import _mitigate, _resistance_met_fields
-from ..results import (OnHitResult, RotationResult, SpellbladeResult, SwingStream,)
+from ..results import OnHitResult, RotationResult, SpellbladeResult, SwingStream
 from ..rotation.shaped_charge import _strike_declaration
 from ..state import FightState, _damage_inputs
 from .decaying_health_walk import DecayingTarget
+
 
 def _author_energized_ability_procs(state: FightState, rotation: RotationResult, *, swings: SwingStream) -> set[str]:
     return {
@@ -14,6 +15,7 @@ def _author_energized_ability_procs(state: FightState, rotation: RotationResult,
         for effect in state.declared.charged_strikes.first_autos
         if _author_energized_ability_proc(state, rotation, effect, swings.effectiveness)
     }
+
 
 def _add_first_auto_strikes(
     state: FightState,
@@ -44,8 +46,7 @@ def _add_first_auto_strikes(
                 continue
         if effect.energized_max_stacks > 0:
             proc_indices = effect.proc_indices(
-                num_auto_attacks,
-                initial_stacks=(0.0 if source.item_name in ability_consumed_items else float(effect.energized_max_stacks)),
+                num_auto_attacks, initial_stacks=(0.0 if source.item_name in ability_consumed_items else float(effect.energized_max_stacks))
             )
             procs = len(proc_indices)
         else:
@@ -56,9 +57,9 @@ def _add_first_auto_strikes(
         proc_times = [swing_times[index] for index in proc_indices if index < len(swing_times)]
         proc_damages: list[float] = []
         declared_raws: list[float] = []
-        basic_share = (state.target_basic_damage_multiplier if source.basic_damage and source.damage_type != "true" else 1.0)
+        basic_share = state.target_basic_damage_multiplier if source.basic_damage and source.damage_type != "true" else 1.0
         for proc_time in proc_times:
-            proc_inputs = _damage_inputs(state, target_current_health=DecayingTarget.ledger_health(state, proc_time),)
+            proc_inputs = _damage_inputs(state, target_current_health=DecayingTarget.ledger_health(state, proc_time))
             raw_proc = source.raw_damage(proc_inputs) * effectiveness
             mitigated_proc = _mitigate(raw_proc, source.damage_type, resists, state.magic_amp)
             if source.basic_damage and source.damage_type != "true":
@@ -95,7 +96,7 @@ def _add_first_auto_strikes(
                 "roster_target_count": state.roster_target_count,
                 "copied_on_hit_effects": True,
             }
-        temporary_lethality = (effect.temporary_lethality_melee if state.is_melee else effect.temporary_lethality_ranged)
+        temporary_lethality = effect.temporary_lethality_melee if state.is_melee else effect.temporary_lethality_ranged
         if temporary_lethality > 0 and effect.temporary_lethality_duration > 0:
             breakdown[source.breakdown_key]["temporary_lethality"] = {
                 "amount": temporary_lethality,
@@ -104,8 +105,7 @@ def _add_first_auto_strikes(
                 "applied_to_triggering_event": True,
                 "applied_to_later_events": False,
                 "note": (
-                    "Firmament's additional lethality is applied before its "
-                    "own packet and the triggering attack, per the sourced Wiki."
+                    "Firmament's additional lethality is applied before its " "own packet and the triggering attack, per the sourced Wiki."
                 ),
             }
         if swing_times and all(proc_index < len(swing_times) for proc_index in proc_indices):

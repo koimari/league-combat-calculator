@@ -13,6 +13,7 @@ from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 
+
 def _mantra_variant(ctx: SlotCtx, slot: str, toggle: str) -> tuple[dict[str, Any], int] | None:
     mantra = bool(ctx.option(toggle))
     ability = ctx.ability(slot, 1 if mantra else 0)
@@ -21,6 +22,7 @@ def _mantra_variant(ctx: SlotCtx, slot: str, toggle: str) -> tuple[dict[str, Any
     rank = ctx.rank_for("R") if mantra else ctx.rank_for(slot)
     return ability, max(1, min(rank, 4 if mantra else 5))
 
+
 def _inner_flame(ctx: SlotCtx) -> dict[str, Any] | None:
     variant = _mantra_variant(ctx, "Q", "q_mantra")
     if variant is None:
@@ -28,10 +30,11 @@ def _inner_flame(ctx: SlotCtx) -> dict[str, Any] | None:
     ability, rank = variant
     attr = "Total Damage" if bool(ctx.option("q_mantra")) else "Magic Damage"
     value = extract_named(ability, attr, rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ctx.ability("Q", 0), rank), value, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ctx.ability("Q", 0), rank), value, "magic")
     entry["parts"] = (DamagePart("magic", value, time_offset=0.25),)
-    entry["detail"] = ("Mantra Soulflare field/detonation is included only when the explicit Mantra toggle is on.")
+    entry["detail"] = "Mantra Soulflare field/detonation is included only when the explicit Mantra toggle is on."
     return entry
+
 
 def _focused_resolve(ctx: SlotCtx) -> dict[str, Any] | None:
     variant = _mantra_variant(ctx, "W", "w_renewal")
@@ -43,29 +46,27 @@ def _focused_resolve(ctx: SlotCtx) -> dict[str, Any] | None:
     holds = bool(ctx.option("w_tether_holds"))
     parts = [DamagePart("magic", value, time_offset=0.1, cc_kind="none")]
     if holds:
-        parts.append(
-            DamagePart("magic", value, time_offset=2.0, cc_kind="root", cc_duration=extract_value(ability, "Root Duration", rank),)
-        )
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ctx.ability("W", 0), rank), value * (2 if holds else 1), "magic",)
+        parts.append(DamagePart("magic", value, time_offset=2.0, cc_kind="root", cc_duration=extract_value(ability, "Root Duration", rank)))
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ctx.ability("W", 0), rank), value * (2 if holds else 1), "magic")
     entry["parts"] = tuple(parts)
     entry["cc_reviewed"] = True
-    entry["detail"] = (f"{'Renewal' if renewal else 'Focused Resolve'}; tether holds={holds}. " f"Healing/root duration are utility/state.")
+    entry["detail"] = f"{'Renewal' if renewal else 'Focused Resolve'}; tether holds={holds}. " f"Healing/root duration are utility/state."
     return entry
 
+
 SLOTS = {
-    "P": lambda ctx: no_damage(ctx, name="Gathering Fire", reason="Mantra cooldown refunds are a cast-state mechanic.",),
+    "P": lambda ctx: no_damage(ctx, name="Gathering Fire", reason="Mantra cooldown refunds are a cast-state mechanic."),
     "Q": _inner_flame,
     "W": _focused_resolve,
-    "E": lambda ctx: no_damage(ctx, name="Inspire/Defiance", reason="Shield, ally spread and movement speed are ally-facing utility.",),
+    "E": lambda ctx: no_damage(ctx, name="Inspire/Defiance", reason="Shield, ally spread and movement speed are ally-facing utility."),
     "R": lambda ctx: no_damage(
-        ctx,
-        name="Mantra",
-        reason="Mantra empowers the next Q/W/E variant; the toggle itself has no outgoing damage.",
+        ctx, name="Mantra", reason="Mantra empowers the next Q/W/E variant; the toggle itself has no outgoing damage."
     ),
 }
 MODULE_CC = {"Q": "slow", "W": CC_PER_PART, "P": "none", "E": "none", "R": "none"}
 
 parse_abilities = build_parser(SLOTS, "Karma", cc_kinds=MODULE_CC)
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -93,5 +94,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 for offset in (0.0, 2.0)
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Karma")(derive_self_healing)

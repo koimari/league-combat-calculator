@@ -23,10 +23,11 @@ _REV_UP_STACK = CachedSentence(
     ),
 )
 
+
 @ranked_slot
 def _switcheroo(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     weapon = str(ctx.option("jinx_weapon")).lower()
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical")
     if weapon in {"rocket", "fishbones"}:
         entry["auto_attack_override"] = {"name": "Fishbones rockets", "damage_ratio": 1.10, "damage_type": "physical"}
         entry["detail"] = "Fishbones: 110% AD basic attacks"
@@ -51,12 +52,14 @@ def _switcheroo(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         else:
             stacks = min(max(int(requested), 0), max_stacks)
             bonus_as = 0.0 if stacks <= 0 else first + (stacks - 1) * subsequent
-            ctx.stats["attack_speed"] = (ctx.stat("attack_speed") + ctx.stat("attack_speed_ratio") * bonus_as / 100.0)
+            ctx.stats["attack_speed"] = ctx.stat("attack_speed") + ctx.stat("attack_speed_ratio") * bonus_as / 100.0
             entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
-            entry["detail"] = (f"Pow-Pow: {stacks} Rev'd Up stack(s), {bonus_as:g}% bonus " "attack speed")
+            entry["detail"] = f"Pow-Pow: {stacks} Rev'd Up stack(s), {bonus_as:g}% bonus " "attack speed"
     return entry
 
+
 _switcheroo.phase = BUFF
+
 
 @ability_slot()
 def _get_excited(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -65,10 +68,11 @@ def _get_excited(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None
     if stacks == 0:
         return None
     bonus_total_as = _JINX_PASSIVE_AS_PERCENT * stacks
-    entry = damage_entry(ability_name(ability), 1, 0.0, 0.0, "physical",)
+    entry = damage_entry(ability_name(ability), 1, 0.0, 0.0, "physical")
     entry["stat_buff"] = {"total_attack_speed_percent": bonus_total_as}
-    entry["detail"] = (f"{stacks} champion takedown stack(s), {bonus_total_as:g}% total attack speed")
+    entry["detail"] = f"{stacks} champion takedown stack(s), {bonus_total_as:g}% total attack speed"
     return entry
+
 
 _get_excited.phase = BUFF
 
@@ -80,8 +84,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     assumption_overrides=(
         "Pow-Pow uses the selected Rev'd Up stack count; Fishbones uses 110% AD per basic attack.",
         "Get Excited! is opt-in because takedowns are not implied by a damage package.",
-        "W, E, and R use the pinned Wiki rank packets; R's missing-health term is evaluated after "
-        "prior damage events.",
+        "W, E, and R use the pinned Wiki rank packets; R's missing-health term is evaluated after " "prior damage events.",
     ),
     single_hit_slots=frozenset({"W", "R"}),
     packet_part_timings={"E": {"time_offset": _E_ARMING_SECONDS}},

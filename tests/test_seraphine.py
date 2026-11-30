@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Seraphine")
-        assert seraphine.MODULE_CC == {
-            "Q": "none",
-            "E": "slow",
-            "R": "charm",
-            "P": "none",
-            "W": "none",
-        }
+        assert seraphine.MODULE_CC == {"Q": "none", "E": "slow", "R": "charm", "P": "none", "W": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert "slows them by 99%" in cc_review.slot_text(data, "E")
         assert "charms them" in cc_review.slot_text(data, "R")
@@ -56,21 +50,13 @@ class TestStagePresenceRider:
         assert rider_probe.RIDER_ROW not in result["breakdown"]
 
     def test_every_slot_now_prices_something(self):
-        assert get_champion_module_contract("Seraphine").coverage == dict.fromkeys(
-            "PQWER", "modeled"
-        )
+        assert get_champion_module_contract("Seraphine").coverage == dict.fromkeys("PQWER", "modeled")
 
 
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 
@@ -101,10 +87,7 @@ def test_seraphine_api_q_always_at_least_the_flat_base():
     # The assertion covers High Note's missing-health amplifier. Disable
     # other damaging and control casts so their state does not change the
     # target before Q lands.
-    combat = _closure_fight(
-        "Seraphine",
-        ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-    )
+    combat = _closure_fight("Seraphine", ranks={"Q": 5, "W": 0, "E": 0, "R": 0})
     enemy_stats = closure.enemy_stats(combat)
     base_mitigated = 160.0 * 100.0 / (100.0 + enemy_stats["magic_resistance"])
     max_mitigated = 280.0 * 100.0 / (100.0 + enemy_stats["magic_resistance"])
@@ -171,11 +154,7 @@ def test_an_echoed_basic_cast_lands_again_a_beat_later():
         "enemies": [{"champion": "Garen", "level": 13, "items": [], "role": "top"}],
     }
     events = calculate_payload(request, deterministic=True)["combat"]["events"]
-    q_times = {
-        round(event["time"], 3)
-        for event in events
-        if event.get("attacker") == "main" and event["source"] == "Q"
-    }
+    q_times = {round(event["time"], 3) for event in events if event.get("attacker") == "main" and event["source"] == "Q"}
     assert any(round(time + 0.033, 3) in q_times for time in q_times)
 
 
@@ -183,10 +162,7 @@ def test_an_echoed_beat_drop_roots_the_target_its_first_cast_slowed():
     """The first Beat Drop slows; the echo 0.033s later finds the target
     "already slowed" and roots it, for the same duration."""
     combat = _closure_fight("Seraphine", ranks={"Q": 0, "W": 0, "E": 5, "R": 0})
-    slows = [
-        (event["time"], event["cc_kind"])
-        for event in closure.main_damage_events(combat, "E")
-    ]
+    slows = [(event["time"], event["cc_kind"]) for event in closure.main_damage_events(combat, "E")]
     assert slows[:2] == [(0.0, "slow"), (pytest.approx(0.033), "root")]
 
 

@@ -6,28 +6,25 @@ from dataclasses import dataclass
 from typing import Any
 
 from .stack_rules import StackRule
-from .state_timeline import (_EPS, TIER_CONSUME, TIER_EXPIRE, TIER_GAIN, EventStamp, StateTimeline, Transition, TransitionKind,)
+from .state_timeline import _EPS, TIER_CONSUME, TIER_EXPIRE, TIER_GAIN, EventStamp, StateTimeline, Transition, TransitionKind
+
 
 @dataclass(frozen=True, slots=True)
 class _StackEntry:
     gained_at: float
     source_tag: str
 
+
 class TimedStackState:
     def __init__(
-        self,
-        rule: StackRule,
-        *,
-        starting_stacks: int = 0,
-        starting_time: float = 0.0,
-        timeline: StateTimeline | None = None,
+        self, rule: StackRule, *, starting_stacks: int = 0, starting_time: float = 0.0, timeline: StateTimeline | None = None
     ) -> None:
         rule.validate()
         self.rule = rule
         self._timeline = timeline if timeline is not None else StateTimeline()
         seed = max(0, min(int(starting_stacks), rule.max_stacks))
         self._entries: list[_StackEntry] = [_StackEntry(starting_time, "option") for _ in range(seed)]
-        self._shared_deadline: float | None = (starting_time + rule.duration_seconds if seed else None)
+        self._shared_deadline: float | None = starting_time + rule.duration_seconds if seed else None
         self._decay_steps_applied = 0
         self._instances: dict[str, float] = {}
         self._freeze_until: float | None = None
@@ -140,13 +137,7 @@ class TimedStackState:
         return out
 
     def apply_gain(
-        self,
-        stamp: EventStamp,
-        *,
-        kind: str = "",
-        packet: str = "",
-        instance: str | None = None,
-        meta: Mapping[str, Any] | None = None,
+        self, stamp: EventStamp, *, kind: str = "", packet: str = "", instance: str | None = None, meta: Mapping[str, Any] | None = None
     ) -> list[Transition]:
         time = stamp.time
         if not math.isfinite(time) or time < 0.0:
@@ -155,8 +146,7 @@ class TimedStackState:
 
         if self.rule.combat_extension_seconds > 0.0:
             self._freeze_until = max(
-                self._freeze_until if self._freeze_until is not None else float("-inf"),
-                time + self.rule.combat_extension_seconds,
+                self._freeze_until if self._freeze_until is not None else float("-inf"), time + self.rule.combat_extension_seconds
             )
             out.append(
                 self._timeline.record(
@@ -253,7 +243,7 @@ class TimedStackState:
             transition_kind = "gain"
         else:
             if self.rule.refresh == "extend":
-                self._shared_deadline = max(self._shared_deadline or float("-inf"), time + self.rule.duration_seconds,)
+                self._shared_deadline = max(self._shared_deadline or float("-inf"), time + self.rule.duration_seconds)
                 transition_kind = "extend" if before > 0 else "gain"
             else:
                 self._shared_deadline = time + self.rule.duration_seconds
@@ -288,12 +278,11 @@ class TimedStackState:
     def materialize_expiries(self, time: float, sequence: int = 0) -> list[Transition]:
         return self._materialize_expiries(EventStamp(time, sequence))
 
-    def note_activity(self, stamp: EventStamp, *, kind: str = "",) -> Transition | None:
+    def note_activity(self, stamp: EventStamp, *, kind: str = "") -> Transition | None:
         if self.rule.combat_extension_seconds <= 0.0:
             return None
         self._freeze_until = max(
-            self._freeze_until if self._freeze_until is not None else float("-inf"),
-            stamp.time + self.rule.combat_extension_seconds,
+            self._freeze_until if self._freeze_until is not None else float("-inf"), stamp.time + self.rule.combat_extension_seconds
         )
         return self._timeline.record(
             stamp,
@@ -308,7 +297,7 @@ class TimedStackState:
             },
         )
 
-    def consume(self, stamp: EventStamp, *, meta: Mapping[str, Any] | None = None,) -> Transition | None:
+    def consume(self, stamp: EventStamp, *, meta: Mapping[str, Any] | None = None) -> Transition | None:
         self._materialize_expiries(stamp)
         if self.stacks < self.rule.max_stacks:
             self._timeline.record(
@@ -341,7 +330,7 @@ class TimedStackState:
         self._instances.clear()
         return before
 
-    def reset(self, time: float, *, to: int = 0, sequence: int = 0, reason: str = "reset",) -> Transition | None:
+    def reset(self, time: float, *, to: int = 0, sequence: int = 0, reason: str = "reset") -> Transition | None:
         to = max(0, min(int(to), self.rule.max_stacks))
         if self.stacks == to and reason != "reset":
             return None

@@ -19,6 +19,7 @@ _MATRIX_SPECS = (
 
 _MATRIX_DPS_CACHE: dict[tuple[str, int], list[list[tuple[str, float]]]] = {}
 
+
 def _matrix_dps_rows(champion_name: str, champion_data: Mapping[str, Any], aoe: Mapping[str, int]) -> list[list[tuple[str, float]]]:
     cache_key = (champion_name, data_version())
     cached = _MATRIX_DPS_CACHE.get(cache_key)
@@ -44,12 +45,9 @@ def _matrix_dps_rows(champion_name: str, champion_data: Mapping[str, Any], aoe: 
     _MATRIX_DPS_CACHE[cache_key] = rows
     return rows
 
+
 def rank_ability_dps(
-    ability_damages: Mapping[str, Any],
-    *,
-    ability_haste: float = 0.0,
-    target_count: int = 1,
-    aoe: Mapping[str, int] | None = None,
+    ability_damages: Mapping[str, Any], *, ability_haste: float = 0.0, target_count: int = 1, aoe: Mapping[str, int] | None = None
 ) -> list[tuple[str, float, float, float]]:
     aoe = aoe or {}
     target_count = max(1, int(target_count))

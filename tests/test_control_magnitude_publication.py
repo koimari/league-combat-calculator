@@ -41,17 +41,11 @@ def _fight(champion: str) -> dict:
 
 def _control_rows(payload: dict, slot: str) -> list[dict]:
     """The published zero-damage control rows this slot's casts landed."""
-    return [
-        event
-        for event in payload["combat"]["events"]
-        if event.get("source") == slot and event.get("cc_duration") is not None
-    ]
+    return [event for event in payload["combat"]["events"] if event.get("source") == slot and event.get("cc_duration") is not None]
 
 
 @pytest.mark.parametrize(
-    ("champion", "slot", "kind", "duration", "magnitude"),
-    MAGNITUDE_CARRIERS,
-    ids=[case[0] for case in MAGNITUDE_CARRIERS],
+    ("champion", "slot", "kind", "duration", "magnitude"), MAGNITUDE_CARRIERS, ids=[case[0] for case in MAGNITUDE_CARRIERS]
 )
 def test_a_magnitude_carrier_publishes_its_duration_and_its_strength(
     champion: str, slot: str, kind: str, duration: float, magnitude: float
@@ -65,9 +59,7 @@ def test_a_magnitude_carrier_publishes_its_duration_and_its_strength(
         assert row["damage"] == 0.0
 
 
-def test_a_control_kind_with_no_magnitude_publishes_no_leaf_rather_than_a_zero() -> (
-    None
-):
+def test_a_control_kind_with_no_magnitude_publishes_no_leaf_rather_than_a_zero() -> None:
     """Rammus' taunt has a sourced duration and no strength to state."""
     rows = _control_rows(_fight("Rammus"), "E")
     assert rows, "Rammus E published no control row"

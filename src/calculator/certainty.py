@@ -67,6 +67,7 @@ _OPTION_SLOT_OVERRIDES = {
 _AUDIT_GLOB = "batch-p1-*.json"
 _AUDIT_CACHE: dict[str, object] = {"loaded": False, "entries": {}}
 
+
 def _audit_entries() -> dict[str, dict]:
     if _AUDIT_CACHE["loaded"]:
         return _AUDIT_CACHE["entries"]
@@ -84,6 +85,7 @@ def _audit_entries() -> dict[str, dict]:
     _AUDIT_CACHE["entries"] = entries
     return entries
 
+
 def _option_affects_slot(option: Mapping[str, Any], slot: str, ability_names: Mapping[str, list[str]]) -> bool:
     key = str(option["key"]).lower()
     label = str(option["label"])
@@ -98,6 +100,7 @@ def _option_affects_slot(option: Mapping[str, Any], slot: str, ability_names: Ma
         return True
     return any(name and name.lower() in label.lower() for name in ability_names.get(slot, ()))
 
+
 def classify_assumption(text: str) -> str | None:
     lowered = text.lower()
     is_estimate = any(marker in lowered for marker in _ESTIMATE_MARKERS)
@@ -107,6 +110,7 @@ def classify_assumption(text: str) -> str | None:
         return CERTAINTY_BOUNDARY
     return None
 
+
 def _line_mentions_slot(line: str, slot: str, ability_names: Mapping[str, list[str]]) -> bool:
     if re.search(rf"\b{slot}\b", line):
         return True
@@ -114,7 +118,9 @@ def _line_mentions_slot(line: str, slot: str, ability_names: Mapping[str, list[s
         return True
     return any(name and name in line for name in ability_names.get(slot, ()))
 
+
 _Verdict = tuple[str, str]
+
 
 def _certified_boundary(
     slot: str,
@@ -130,29 +136,29 @@ def _certified_boundary(
     cov_state = coverage.get(slot)
     if audit_state == "out_of_scope" or cov_state == "out_of_scope":
         return CERTAINTY_BOUNDARY, (
-            f"{slot} is documented out of scope: the module deliberately does "
-            f"not compute it (no damage row is priced)."
+            f"{slot} is documented out of scope: the module deliberately does " f"not compute it (no damage row is priced)."
         )
     if audit_state == "no_damage" or cov_state == "no_damage":
         return CERTAINTY_BOUNDARY, (
-            f"{slot} is documented as dealing no enemy damage in the model; "
-            f"only a zero-damage/utility receipt exists."
+            f"{slot} is documented as dealing no enemy damage in the model; " f"only a zero-damage/utility receipt exists."
         )
     if slot not in module_slots and slot in ability_names:
         return CERTAINTY_BOUNDARY, (f"{slot} is not modeled: the champion module has no slot entry " f"for it, so no damage row is priced.")
     return None
 
+
 def _option_labels(options: Iterable[Mapping[str, Any]]) -> str:
     return ", ".join(f"'{option.get('key')}' (default {option.get('default')})" for option in options)
+
 
 def _slot_option_estimate(slot: str, options: Iterable[Mapping[str, Any]], ability_names: dict[str, list[str]]) -> _Verdict | None:
     slot_options = [option for option in options if _option_affects_slot(option, slot, ability_names)]
     if not slot_options:
         return None
     return CERTAINTY_ESTIMATE, (
-        f"Uses player-controlled defaulted option(s): {_option_labels(slot_options)}; "
-        f"the damage row depends on the supplied value."
+        f"Uses player-controlled defaulted option(s): {_option_labels(slot_options)}; " f"the damage row depends on the supplied value."
     )
+
 
 def _assumption_verdict(slot: str, assumptions: Iterable[str], ability_names: dict[str, list[str]]) -> _Verdict | None:
     slot_lines = [line for line in assumptions if _line_mentions_slot(line, slot, ability_names)]
@@ -164,11 +170,10 @@ def _assumption_verdict(slot: str, assumptions: Iterable[str], ability_names: di
             return CERTAINTY_ESTIMATE, f"Documented approximation/assumption: {line}"
     return None
 
+
 def _global_option_estimate(slot: str, options: Iterable[Mapping[str, Any]], ability_names: dict[str, list[str]]) -> _Verdict | None:
     global_options = [
-        option
-        for option in options
-        if not any(_option_affects_slot(option, other, ability_names) for other in ability_names)
+        option for option in options if not any(_option_affects_slot(option, other, ability_names) for other in ability_names)
     ]
     if not global_options:
         return None
@@ -176,6 +181,7 @@ def _global_option_estimate(slot: str, options: Iterable[Mapping[str, Any]], abi
         f"Kit-wide player-controlled option(s) {_option_labels(global_options)} "
         f"can change the damage rows; {slot} inherits the estimate."
     )
+
 
 def _slot_certainty(
     slot: str,
@@ -189,7 +195,7 @@ def _slot_certainty(
     registration: str,
 ) -> _Verdict:
     verdict = (
-        _certified_boundary(slot, coverage, module_slots=module_slots, ability_names=ability_names, audit=audit,)
+        _certified_boundary(slot, coverage, module_slots=module_slots, ability_names=ability_names, audit=audit)
         or _slot_option_estimate(slot, options, ability_names)
         or _assumption_verdict(slot, assumptions, ability_names)
         or _global_option_estimate(slot, options, ability_names)
@@ -203,6 +209,7 @@ def _slot_certainty(
             f"numbers as estimates."
         )
     return CERTAINTY_EXACT, (f"Every damaging/heal row for {slot} is a sourced formula with no " f"player-controlled default.")
+
 
 def derive_certainty(champion: str, champion_data: Mapping[str, Any]) -> dict[str, Any]:
     meta = get_champion_module_meta(champion)

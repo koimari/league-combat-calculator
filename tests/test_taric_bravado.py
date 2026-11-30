@@ -27,10 +27,7 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_module_contract,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_module_contract, parse_champion_abilities
 from src.calculator.champions.taric import _bravado_window_terms
 
 # MERGE: coverage has one home — the validated module contract; a module
@@ -144,11 +141,7 @@ class TestEmpowerWindowProcs:
         Eight swings inside one 5s window spend two charges, not eight —
         the exact overcount ``empowers_next_auto`` would have produced.
         """
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW,
-            arm_times=[0.0],
-            consumer_times=_autos(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0),
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0], consumer_times=_autos(0.5, 1.0, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0))
         assert procs == [0.5, 1.0]
 
     def test_re_arming_refreshes_rather_than_stacks(self) -> None:
@@ -158,36 +151,22 @@ class TestEmpowerWindowProcs:
         attacks."  With ``charges_per_arm == max_charges`` an arm tops
         the window back up instead of adding to it.
         """
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW,
-            arm_times=[0.0, 0.25, 0.5, 0.5],
-            consumer_times=_autos(1.0, 1.5, 2.0, 2.5, 3.0),
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0, 0.25, 0.5, 0.5], consumer_times=_autos(1.0, 1.5, 2.0, 2.5, 3.0))
         assert procs == [1.0, 1.5]
 
     def test_partial_spend_is_topped_back_up_by_a_later_cast(self) -> None:
         """ "...grant another empowered attack if Taric has one remaining"."""
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW,
-            arm_times=[0.0, 2.0],
-            consumer_times=_autos(1.0, 3.0, 4.0, 5.0),
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0, 2.0], consumer_times=_autos(1.0, 3.0, 4.0, 5.0))
         # One charge spent at 1.0; the 2.0 cast restores it to two, so the
         # three later swings spend both.
         assert procs == [1.0, 3.0, 4.0]
 
     def test_a_lapsed_window_grants_nothing(self) -> None:
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW, arm_times=[0.0], consumer_times=_autos(5.001, 9.0)
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0], consumer_times=_autos(5.001, 9.0))
         assert procs == []
 
     def test_a_fresh_cast_after_expiry_arms_a_fresh_window(self) -> None:
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW,
-            arm_times=[0.0, 20.0],
-            consumer_times=_autos(1.0, 2.0, 3.0, 21.0, 22.0, 23.0),
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0, 20.0], consumer_times=_autos(1.0, 2.0, 3.0, 21.0, 22.0, 23.0))
         assert procs == [1.0, 2.0, 21.0, 22.0]
 
     def test_a_consumer_at_the_arming_instant_does_not_proc(self) -> None:
@@ -197,60 +176,36 @@ class TestEmpowerWindowProcs:
         would let a simultaneous action spend a buff that did not exist
         when it landed — the direction that INVENTS damage.
         """
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW, arm_times=[0.0], consumer_times=_autos(0.0, 1.0, 2.0)
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0], consumer_times=_autos(0.0, 1.0, 2.0))
         assert procs == [1.0, 2.0]
 
     def test_consumed_by_filters_non_matching_actions(self) -> None:
         """Bravado empowers BASIC ATTACKS, so ability hits spend nothing."""
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW,
-            arm_times=[0.0],
-            consumer_times=[(1.0, "ability_hit"), (2.0, "ability_hit")],
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0], consumer_times=[(1.0, "ability_hit"), (2.0, "ability_hit")])
         assert procs == []
 
     def test_refresh_on_consume_extends_the_window(self) -> None:
         """ "The first attack refreshes Bravado's duration"."""
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW, arm_times=[0.0], consumer_times=_autos(4.9, 9.5)
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[0.0], consumer_times=_autos(4.9, 9.5))
         assert procs == [4.9, 9.5]
 
     def test_without_refresh_on_consume_the_window_runs_from_the_arm(self) -> None:
         window = dict(_BRAVADO_WINDOW)
         window.pop("refresh_on_consume")
-        procs = _empower_window_procs(
-            window, arm_times=[0.0], consumer_times=_autos(4.9, 9.5)
-        )
+        procs = _empower_window_procs(window, arm_times=[0.0], consumer_times=_autos(4.9, 9.5))
         assert procs == [4.9]
 
     def test_charges_accumulate_when_an_arm_grants_fewer_than_the_cap(self) -> None:
         window = dict(_BRAVADO_WINDOW, charges_per_arm=1, max_charges=3)
-        procs = _empower_window_procs(
-            window,
-            arm_times=[0.0, 0.5, 1.0, 1.5],
-            consumer_times=_autos(2.0, 2.5, 3.0, 3.5, 4.0),
-        )
+        procs = _empower_window_procs(window, arm_times=[0.0, 0.5, 1.0, 1.5], consumer_times=_autos(2.0, 2.5, 3.0, 3.5, 4.0))
         # Four arms, capped at three held charges.
         assert procs == [2.0, 2.5, 3.0]
 
     def test_no_arming_cast_means_no_procs(self) -> None:
-        procs = _empower_window_procs(
-            _BRAVADO_WINDOW, arm_times=[], consumer_times=_autos(1.0, 2.0)
-        )
+        procs = _empower_window_procs(_BRAVADO_WINDOW, arm_times=[], consumer_times=_autos(1.0, 2.0))
         assert procs == []
 
-    @pytest.mark.parametrize(
-        "override",
-        [
-            {"duration": 0.0},
-            {"duration": -1.0},
-            {"charges_per_arm": 0},
-            {"max_charges": 0},
-        ],
-    )
+    @pytest.mark.parametrize("override", [{"duration": 0.0}, {"duration": -1.0}, {"charges_per_arm": 0}, {"max_charges": 0}])
     def test_a_degenerate_window_fails_closed(self, override: dict) -> None:
         window = dict(_BRAVADO_WINDOW, **override)
         with pytest.raises(ValueError):
@@ -286,9 +241,7 @@ class TestBravadoSources:
         assert values[0] == 25
         assert values[17] == 93
         assert values[-1] == 101
-        assert all(
-            values[i + 1] - values[i] == 4 for i in range(len(values) - 1)
-        ), values
+        assert all(values[i + 1] - values[i] == 4 for i in range(len(values) - 1)), values
 
     def test_the_cached_description_declares_the_window_shape(self) -> None:
         description = _TARIC_P["effects"][0]["description"]
@@ -325,14 +278,7 @@ class TestBravadoSources:
 
     def test_an_unknown_attack_count_word_fails_closed(self) -> None:
         broken = {
-            "effects": [
-                {
-                    "description": (
-                        "Taric empowers his next seventeen basic attacks "
-                        "within 5 seconds (+ 15% bonus armor)."
-                    )
-                }
-            ]
+            "effects": [{"description": ("Taric empowers his next seventeen basic attacks " "within 5 seconds (+ 15% bonus armor).")}]
         }
         with pytest.raises(ValueError, match="not a known count"):
             _bravado_window_terms(broken)
@@ -345,21 +291,10 @@ class TestBravadoSources:
 
 class TestBravadoEntry:
     def test_p_is_closed_as_modeled(self) -> None:
-        assert MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}
 
-    @pytest.mark.parametrize(
-        ("level", "expected"),
-        [(1, 25.0), (6, 45.0), (11, 65.0), (18, 93.0), (20, 101.0)],
-    )
-    def test_per_hit_damage_at_the_level_endpoints(
-        self, level: int, expected: float
-    ) -> None:
+    @pytest.mark.parametrize(("level", "expected"), [(1, 25.0), (6, 45.0), (11, 65.0), (18, 93.0), (20, 101.0)])
+    def test_per_hit_damage_at_the_level_endpoints(self, level: int, expected: float) -> None:
         """25 + 4 x (level - 1), the cached row read at the champion level.
 
         A no-item Taric holds no BONUS armor (his 113 armor at 18 is all
@@ -452,9 +387,7 @@ class TestBravadoFight:
         # 0.5) and INSIDE the 5s window those casts opened.
         assert all(0.5 < time <= 5.5 for time in times), times
         # And the ledger reconciles with the aggregate the row reports.
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
 
     def test_a_fight_without_swings_grants_nothing(self) -> None:
         """One-rotation prices the cast rotation only: no autos to empower."""
@@ -465,9 +398,5 @@ class TestBravadoFight:
     def test_the_passive_adds_exactly_its_row_to_the_fight_total(self) -> None:
         data = _fight(mode="timed", duration=10.0)
         breakdown = data["breakdown"]
-        assert data["total_damage"] == pytest.approx(
-            sum(row["total_damage"] for row in breakdown.values())
-        )
-        assert breakdown["on_hit_ability_passive"]["total_damage"] == pytest.approx(
-            3 * 93.0
-        )
+        assert data["total_damage"] == pytest.approx(sum(row["total_damage"] for row in breakdown.values()))
+        assert breakdown["on_hit_ability_passive"]["total_damage"] == pytest.approx(3 * 93.0)

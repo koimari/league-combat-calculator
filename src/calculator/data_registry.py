@@ -16,15 +16,18 @@ CACHE_FILES = frozenset({"champions.json", "items.json", "runes.json"})
 
 _DATA_VERSION = 0
 
+
 def data_version() -> int:
     return _DATA_VERSION
 
-def store_for_generation[K, V](memo: MutableMapping[tuple[int, K], V], key: tuple[int, K], value: V,) -> None:
+
+def store_for_generation[K, V](memo: MutableMapping[tuple[int, K], V], key: tuple[int, K], value: V) -> None:
     for existing in memo:
         if existing[0] != key[0]:
             memo.clear()
         break
     memo[key] = value
+
 
 class Invalidator(Enum):
     DATA_VERSION = "data_version"
@@ -54,6 +57,7 @@ class Invalidator(Enum):
     design, which is the reason not to let the counter member stand for the
     whole key."""
 
+
 @dataclass(frozen=True, slots=True)
 class MemoGovernance:
     invalidated_by: frozenset[Invalidator]
@@ -69,11 +73,13 @@ class MemoGovernance:
         if not self.why.strip():
             raise ValueError("a memo governance with no reason is undeclared")
 
+
 def _governed(*invalidators: Invalidator):
     def declare(why: str) -> MemoGovernance:
         return MemoGovernance(invalidated_by=frozenset(invalidators), why=why)
 
     return declare
+
 
 _version_keyed = _governed(Invalidator.DATA_VERSION)
 
@@ -135,12 +141,9 @@ ROTATION_MEMOS: dict[str, MemoGovernance] = {
 
 UNGOVERNED_MEMOS: dict[str, MemoGovernance] = {
     "calculator.certainty._AUDIT_CACHE": _governed(Invalidator.HAND_AUTHORED_ARTIFACT)(
-        "derived from data/wiki-full-entry-audit.json, a HAND_AUTHORED "
-        "artifact rather than a runtime cache"
+        "derived from data/wiki-full-entry-audit.json, a HAND_AUTHORED " "artifact rather than a runtime cache"
     ),
-    "calculator.champions.__init__._MODULE_CONTRACTS": _governed(
-        Invalidator.IMPORTED_MODULE
-    )(
+    "calculator.champions.__init__._MODULE_CONTRACTS": _governed(Invalidator.IMPORTED_MODULE)(
         "the validated contract of an imported champion module, re-verified "
         "against the registered module name on every hit; a module object "
         "cannot change inside a process, so no data/ refresh reaches it"
@@ -161,12 +164,9 @@ _CHAMPION_MEMO_DEFERRAL = (
 )
 
 REFRESH_CLEARED_MEMOS: dict[str, MemoGovernance] = {
-    "calculator.item_effects._RESOLVED_DAMAGE_EFFECTS": _governed(
-        Invalidator.REFRESH_CLEAR
-    )(
-        "refresh_item_effects() clears it in the same call that rebuilds "
-        "ITEM_EFFECTS"
-    ),
+    "calculator.item_effects._RESOLVED_DAMAGE_EFFECTS": _governed(Invalidator.REFRESH_CLEAR)(
+        "refresh_item_effects() clears it in the same call that rebuilds " "ITEM_EFFECTS"
+    )
 }
 
 _deferred = _governed(Invalidator.OBJECT_IDENTITY)
@@ -187,8 +187,10 @@ GOVERNED_MEMOS: dict[str, MemoGovernance] = {
     **DEFERRED_MEMOS,
 }
 
+
 def every_declaration() -> dict[str, frozenset[Invalidator]]:
     return {name: governance.invalidated_by for name, governance in GOVERNED_MEMOS.items()}
+
 
 def write_runtime_cache(
     data_directory: Path,

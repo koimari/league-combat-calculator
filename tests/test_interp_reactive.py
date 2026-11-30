@@ -18,25 +18,10 @@ import pytest
 
 from src.calculator import item_behavior_catalog as catalog
 from src.calculator.interpreters import INTERPRETERS, RESOLVERS, resolve_defense
-from src.calculator.interpreters.defense_state import (
-    compiled_shape,
-)
+from src.calculator.interpreters.defense_state import compiled_shape
 from src.calculator.interpreters.interpretation_error import InterpretationError
-from src.calculator.interpreters.reactive import (
-    THORNS_FIELDS,
-    resolve_reactive,
-    thorns_effects,
-    thorns_fields,
-)
-from src.calculator.item_behavior import (
-    BehaviorRule,
-    DefenseMechanic,
-    DefenseSubject,
-    EngineLane,
-    FightFacts,
-    RuleFamily,
-    TriggerEvent,
-)
+from src.calculator.interpreters.reactive import THORNS_FIELDS, resolve_reactive, thorns_effects, thorns_fields
+from src.calculator.item_behavior import BehaviorRule, DefenseMechanic, DefenseSubject, EngineLane, FightFacts, RuleFamily, TriggerEvent
 
 
 def _ctx(owner: str):
@@ -46,15 +31,7 @@ def _ctx(owner: str):
     none of this; it is here because ``compile`` takes a context and a test
     that passed one carrying real fight facts would imply the walk has them.
     """
-    return catalog.build_context(
-        owner,
-        FightFacts(
-            level=18,
-            fight_duration_seconds=0.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    return catalog.build_context(owner, FightFacts(level=18, fight_duration_seconds=0.0, target_bonus_health=0.0, holder_is_melee=True))
 
 
 def _subject(**stats: float) -> DefenseSubject:
@@ -84,10 +61,7 @@ def _build(*names: str) -> list[dict[str, str]]:
 
 def test_the_family_is_registered_on_the_lane_that_builds_it() -> None:
     """A reactive defence's schedule is built before any walk."""
-    assert (
-        INTERPRETERS[(RuleFamily.REACTIVE, EngineLane.DEFENSE_RESOLVER)]
-        is compiled_shape
-    )
+    assert INTERPRETERS[(RuleFamily.REACTIVE, EngineLane.DEFENSE_RESOLVER)] is compiled_shape
     assert RESOLVERS[RuleFamily.REACTIVE] is resolve_reactive
 
 
@@ -98,9 +72,7 @@ def test_the_family_is_registered_on_the_lane_that_builds_it() -> None:
         ("Chainlaced Crushers", DefenseMechanic.NOXIAN_PERSISTENCE, "magic"),
     ],
 )
-def test_both_noxian_boots_grant_a_typed_ramped_shield(
-    owner: str, mechanic: DefenseMechanic, damage_type: str
-) -> None:
+def test_both_noxian_boots_grant_a_typed_ramped_shield(owner: str, mechanic: DefenseMechanic, damage_type: str) -> None:
     """One shape, two names, two citations — and two damage typings."""
     outcome = resolve_defense(_rule(owner, mechanic), _subject(bonus_health=500.0))
 
@@ -115,12 +87,8 @@ def test_both_noxian_boots_grant_a_typed_ramped_shield(
 
 def test_only_the_boots_that_also_plate_declare_a_plating_multiplier() -> None:
     """The exclusion that tells the two Noxian mechanics apart."""
-    endurance = resolve_defense(
-        _rule("Armored Advance", DefenseMechanic.NOXIAN_ENDURANCE), _subject()
-    )
-    persistence = resolve_defense(
-        _rule("Chainlaced Crushers", DefenseMechanic.NOXIAN_PERSISTENCE), _subject()
-    )
+    endurance = resolve_defense(_rule("Armored Advance", DefenseMechanic.NOXIAN_ENDURANCE), _subject())
+    persistence = resolve_defense(_rule("Chainlaced Crushers", DefenseMechanic.NOXIAN_PERSISTENCE), _subject())
 
     assert _granted(endurance)["basic_damage_multiplier"] == pytest.approx(0.90)
     assert "basic_damage_multiplier" not in _granted(persistence)
@@ -166,9 +134,7 @@ def test_thorns_packets_come_out_in_build_order_and_empty_without_one() -> None:
     assert thorns_effects(_build("Wit's End")) == ()
 
 
-def test_a_missing_thorns_key_fails_loud_with_item_and_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_missing_thorns_key_fails_loud_with_item_and_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """Rule 5's discipline: the declaration names where the number lives."""
     from src.calculator import item_effects
 
@@ -180,22 +146,14 @@ def test_a_missing_thorns_key_fails_loud_with_item_and_key(
         thorns_effects(_build("Thornmail"))
 
 
-def test_deleting_the_interpreter_withholds_rather_than_granting_nothing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_deleting_the_interpreter_withholds_rather_than_granting_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 11 for this family."""
     from src.calculator import interpreters
 
-    remaining = {
-        family: resolver
-        for family, resolver in RESOLVERS.items()
-        if family is not RuleFamily.REACTIVE
-    }
+    remaining = {family: resolver for family, resolver in RESOLVERS.items() if family is not RuleFamily.REACTIVE}
     monkeypatch.setattr(interpreters, "RESOLVERS", remaining)
     with pytest.raises(RuntimeError, match="withheld"):
-        resolve_defense(
-            _rule("Armored Advance", DefenseMechanic.NOXIAN_ENDURANCE), _subject()
-        )
+        resolve_defense(_rule("Armored Advance", DefenseMechanic.NOXIAN_ENDURANCE), _subject())
 
 
 # ── the walk lane: the strike-back the coupled timeline compiles itself ────
@@ -228,10 +186,7 @@ def test_the_accessor_and_the_interpreter_share_one_arithmetic_home() -> None:
     asserted is identity of the values rather than that both merely run.
     """
     rule = _rule("Thornmail", DefenseMechanic.THORNS)
-    fields = {
-        field.name: float(field.value)
-        for field in thorns_fields(rule, _ctx(rule.owner), EngineLane.RECEIPT_WALK)
-    }
+    fields = {field.name: float(field.value) for field in thorns_fields(rule, _ctx(rule.owner), EngineLane.RECEIPT_WALK)}
     (packet,) = thorns_effects(_build("Thornmail"))
     assert packet.damage == fields["base"]
     assert packet.bonus_armor_ratio == fields["bonus_armor_ratio"]

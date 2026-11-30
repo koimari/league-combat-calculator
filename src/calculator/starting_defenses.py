@@ -2,7 +2,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from .item_behavior import (DEFENSE_FIELD_COMBINE, DefenseCombine, DefenseField, DefenseMechanic, KernelField,)
+from .item_behavior import DEFENSE_FIELD_COMBINE, DefenseCombine, DefenseField, DefenseMechanic, KernelField
 from .item_behavior_catalog import DEFENSE_RECEIPTS
 from .value_ref import receipt_for
 from .value_source_receipt import SourceReceipt
@@ -35,6 +35,7 @@ DEFENSE_SOURCE_LABEL: Mapping[DefenseMechanic, str] = {
     DefenseMechanic.THORNS: "{owner} — Thorns",
 }
 
+
 @dataclass(frozen=True, slots=True)
 class DefenseCitation:
     mechanic: DefenseMechanic
@@ -57,12 +58,12 @@ class DefenseCitation:
     def revision_timestamp(self) -> str:
         return self.receipt.revision_timestamp
 
+
 def defense_source(owner: str, mechanic: DefenseMechanic) -> DefenseCitation:
     return DefenseCitation(
-        mechanic=mechanic,
-        owner=owner,
-        receipt=receipt_for("ITEM_EFFECTS", owner, declared=DEFENSE_RECEIPTS.get(mechanic)),
+        mechanic=mechanic, owner=owner, receipt=receipt_for("ITEM_EFFECTS", owner, declared=DEFENSE_RECEIPTS.get(mechanic))
     )
+
 
 @dataclass(frozen=True, slots=True)
 class StartingDefenses:
@@ -146,7 +147,7 @@ class StartingDefenses:
                     "source": self.incoming_damage_source,
                 }
             )
-        if (self.champion_damage_flat_reduction > 0.0 or self.champion_dot_damage_flat_reduction > 0.0 or self.champion_damage_flat_source):
+        if self.champion_damage_flat_reduction > 0.0 or self.champion_dot_damage_flat_reduction > 0.0 or self.champion_damage_flat_source:
             incoming_damage.update(
                 {
                     "champion_damage_flat_reduction": round(self.champion_damage_flat_reduction, 2),
@@ -225,11 +226,13 @@ class StartingDefenses:
             "coverage": self.coverage,
         }
 
+
 _DEFAULTS = StartingDefenses()
 
 _COVERAGE_ITEM_DEFENSES = "modeled_starting_defenses"
 
 _COVERAGE_CHAMPION_PASSIVE = "modeled_starting_passive"
+
 
 class _DefenseLedger:
     __slots__ = ("citations", "fields", "notes")

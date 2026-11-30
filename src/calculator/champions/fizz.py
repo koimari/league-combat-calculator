@@ -11,36 +11,37 @@ from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 
 _nimble_fighter = no_damage_slot(
-    "Ghosting and incoming pre-mitigation damage reduction are defensive "
-    "state, not outgoing TDD.",
-    name="Nimble Fighter",
+    "Ghosting and incoming pre-mitigation damage reduction are defensive " "state, not outgoing TDD.", name="Nimble Fighter"
 )
+
 
 @ranked_slot
 def _urchin_strike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     magic = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     attack_damage = ctx.stat("attack_damage")
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), magic + attack_damage, "mixed",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), magic + attack_damage, "mixed")
     entry["parts"] = (
         DamagePart("magic", magic, time_offset=0.0),
         DamagePart("physical", attack_damage, basic_damage=True, time_offset=0.0),
     )
     entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
     entry["applies_dot_stack"] = True
-    entry["detail"] = ("Fixed-distance dash: magic spell damage plus one 100% AD attack component.")
+    entry["detail"] = "Fixed-distance dash: magic spell damage plus one 100% AD attack component."
     return entry
+
 
 _FIZZ_W_SPELL = spell_object("Fizz", "FizzW")
 _W_PASSIVE_DURATION = data_value(_FIZZ_W_SPELL, "PassiveDoTDuration")
 _W_PASSIVE_TICK_INTERVAL = 1.0 / data_value(_FIZZ_W_SPELL, "DoTTicksPerSecond")
 _W_ON_HIT_WINDOW = data_value(_FIZZ_W_SPELL, "OnHitBuffDuration")
 
+
 @ranked_slot
 def _seastone_trident(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     active = extract_named(ability, "Active Magic Damage", rank, ctx.stats, ctx.target)
     rend = extract_named(ability, "Total Passive Magic Damage", rank, ctx.stats, ctx.target)
     on_hit = extract_named(ability, "Active On-Hit Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), active, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), active, "magic")
     entry["parts"] = (DamagePart("magic", active, time_offset=0.0),)
     entry["stacking_dot"] = {
         "name": "Seastone Trident (rend)",
@@ -69,6 +70,7 @@ def _seastone_trident(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
     )
     return entry
 
+
 def _playful(ctx: SlotCtx) -> dict[str, Any] | None:
     variant = min(max(int(ctx.option("e_variant")), 0), 1)
     ranked = ctx.ranked("E", variant)
@@ -77,16 +79,13 @@ def _playful(ctx: SlotCtx) -> dict[str, Any] | None:
     ability, rank = ranked
     value = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     entry = damage_entry(
-        ability.get("name", "Playful" if variant == 0 else "Trickster"),
-        rank,
-        extract_cooldown(ctx.ability("E"), rank),
-        value,
-        "magic",
+        ability.get("name", "Playful" if variant == 0 else "Trickster"), rank, extract_cooldown(ctx.ability("E"), rank), value, "magic"
     )
     entry["parts"] = (DamagePart("magic", value, cc_kind="slow" if variant == 0 else "none"),)
     entry["event_order_certified"] = "single_hit"
-    entry["detail"] = ("Playful applies the sourced slow; Trickster is the early, smaller-radius recast.")
+    entry["detail"] = "Playful applies the sourced slow; Trickster is the early, smaller-radius recast."
     return entry
+
 
 def _chum_the_waters(ctx: SlotCtx) -> dict[str, Any] | None:
     size = min(max(int(ctx.option("r_size")), 0), 2)
@@ -96,10 +95,11 @@ def _chum_the_waters(ctx: SlotCtx) -> dict[str, Any] | None:
     ability, rank = ranked
     attributes = ("Guppy Damage", "Chomper Damage", "Gigalodon Damage")
     value = extract_named(ability, attributes[size], rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic")
     entry["parts"] = (DamagePart("magic", value, time_offset=2.0),)
     entry["detail"] = ("Guppy", "Chomper", "Gigalodon")[size] + " lure size selected; slow/radius/knockback remain sourced utility."
     return entry
+
 
 SLOTS = {"P": _nimble_fighter, "Q": _urchin_strike, "W": _seastone_trident, "E": _playful, "R": _chum_the_waters}
 MODULE_CC = {"Q": "none", "W": "none", "E": CC_PER_PART, "R": "knockback", "P": "none"}

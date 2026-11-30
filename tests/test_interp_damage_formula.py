@@ -13,27 +13,11 @@ import pytest
 
 from src.calculator.interpreters import damage_formula
 from src.calculator.interpreters.interpretation_error import InterpretationError
-from src.calculator.item_behavior import (
-    AtLeast,
-    Basis,
-    BuildContext,
-    DamageFormula,
-    EngineLane,
-    MeleeRangedSplit,
-    NoFloor,
-    Term,
-)
+from src.calculator.item_behavior import AtLeast, Basis, BuildContext, DamageFormula, EngineLane, MeleeRangedSplit, NoFloor, Term
 from src.calculator.item_effects import DamageInputs
 from src.calculator.value_ref import Const
 
-CTX = BuildContext(
-    level=10,
-    owner="Test Item",
-    data_version=0,
-    fight_duration_seconds=5.0,
-    target_bonus_health=0.0,
-    holder_is_melee=True,
-)
+CTX = BuildContext(level=10, owner="Test Item", data_version=0, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
 
 INPUTS = DamageInputs(
     champion_stats={
@@ -62,12 +46,7 @@ def _formula(*terms: Term, floor=_NO_FLOOR, scaling=None) -> DamageFormula:
     from src.calculator.ability_spec import DamageClass
     from src.calculator.item_behavior import NoScaling
 
-    return DamageFormula(
-        terms=terms,
-        scaling=NoScaling() if scaling is None else scaling,
-        floor=floor,
-        damage_class=DamageClass.MAGIC,
-    )
+    return DamageFormula(terms=terms, scaling=NoScaling() if scaling is None else scaling, floor=floor, damage_class=DamageClass.MAGIC)
 
 
 def test_every_basis_has_a_reading() -> None:
@@ -86,35 +65,21 @@ def test_the_holder_and_target_split_is_in_the_member_name() -> None:
 
 def test_a_flat_term_is_a_term_like_any_other() -> None:
     """The constant basis is what stops "flat" being a special case."""
-    raw = damage_formula.compile_formula(
-        _formula(Term(Const(30, "count"), Basis.FLAT)), CTX
-    )
+    raw = damage_formula.compile_formula(_formula(Term(Const(30, "count"), Basis.FLAT)), CTX)
     assert raw(INPUTS) == 30.0
 
 
 def test_terms_fold_in_the_declarations_order() -> None:
     """The property the no-number-moved claim rests on, stated as a test."""
     raw = damage_formula.compile_formula(
-        _formula(
-            Term(Const(30, "count"), Basis.FLAT),
-            Term(Const(1, "unit_scale"), Basis.ABILITY_POWER),
-        ),
-        CTX,
+        _formula(Term(Const(30, "count"), Basis.FLAT), Term(Const(1, "unit_scale"), Basis.ABILITY_POWER)), CTX
     )
     assert raw(INPUTS) == 30.0 + 200.0
 
 
 def test_a_range_split_coefficient_picks_at_event_time() -> None:
     """Both rates resolve at build time; the swing decides which one is paid."""
-    raw = damage_formula.compile_formula(
-        _formula(
-            Term(
-                MeleeRangedSplit(Const(2, "count"), Const(1, "count")),
-                Basis.FLAT,
-            )
-        ),
-        CTX,
-    )
+    raw = damage_formula.compile_formula(_formula(Term(MeleeRangedSplit(Const(2, "count"), Const(1, "count")), Basis.FLAT)), CTX)
     import dataclasses
 
     assert raw(INPUTS) == 2.0
@@ -123,10 +88,7 @@ def test_a_range_split_coefficient_picks_at_event_time() -> None:
 
 def test_a_floor_is_its_own_axis_not_a_term() -> None:
     """ "At least this much" is a mechanic, and it clamps the sum, not a share."""
-    raw = damage_formula.compile_formula(
-        _formula(Term(Const(1, "count"), Basis.FLAT), floor=AtLeast(Const(5, "count"))),
-        CTX,
-    )
+    raw = damage_formula.compile_formula(_formula(Term(Const(1, "count"), Basis.FLAT), floor=AtLeast(Const(5, "count"))), CTX)
     assert raw(INPUTS) == 5.0
 
 
@@ -136,12 +98,7 @@ def test_a_formula_with_no_terms_is_refused_at_declaration_time() -> None:
     from src.calculator.item_behavior import NoScaling
 
     with pytest.raises(ValueError, match="at least one term"):
-        DamageFormula(
-            terms=(),
-            scaling=NoScaling(),
-            floor=NoFloor(),
-            damage_class=DamageClass.MAGIC,
-        )
+        DamageFormula(terms=(), scaling=NoScaling(), floor=NoFloor(), damage_class=DamageClass.MAGIC)
 
 
 def test_a_basis_with_no_reading_stops_the_build_not_the_fight() -> None:
@@ -173,8 +130,7 @@ def test_a_scaling_multiplies_the_whole_sum_and_not_a_share() -> None:
         scaling=TimesValue(Const(2.0, "count")),
     )
     unscaled = _formula(
-        Term(coefficient=Const(3.0, "count"), basis=Basis.FLAT),
-        Term(coefficient=Const(2.0, "count"), basis=Basis.PER_LEVEL),
+        Term(coefficient=Const(3.0, "count"), basis=Basis.FLAT), Term(coefficient=Const(2.0, "count"), basis=Basis.PER_LEVEL)
     )
     raw_scaled = damage_formula.compile_formula(scaled, CTX)
     raw_plain = damage_formula.compile_formula(unscaled, CTX)
@@ -188,18 +144,11 @@ class TestFieldReading:
     def _rule(**attributes):
         return SimpleNamespace(
             mechanic_id="test_item.active",
-            payload=SimpleNamespace(
-                formula=_formula(
-                    Term(coefficient=Const(3.0, "count"), basis=Basis.FLAT)
-                ),
-                **attributes,
-            ),
+            payload=SimpleNamespace(formula=_formula(Term(coefficient=Const(3.0, "count"), basis=Basis.FLAT)), **attributes),
         )
 
     def test_the_bound_reading_names_the_field_and_stamps_the_lane(self) -> None:
-        read = damage_formula.field_reading(
-            SimpleNamespace, "cooldown", "active_cooldown"
-        )
+        read = damage_formula.field_reading(SimpleNamespace, "cooldown", "active_cooldown")
         rule = self._rule(cooldown=Const(9.0, "count"))
         (field,) = read(rule, CTX, EngineLane.PAIR_ENGINE)
         assert (field.name, field.value) == ("active_cooldown", 9.0)
@@ -208,9 +157,7 @@ class TestFieldReading:
 
     def test_both_lanes_read_the_same_declaration(self) -> None:
         """The pair engine and the walk cannot drift over which field they read."""
-        read = damage_formula.field_reading(
-            SimpleNamespace, "interval", "periodic_interval"
-        )
+        read = damage_formula.field_reading(SimpleNamespace, "interval", "periodic_interval")
         rule = self._rule(interval=Const(2.0, "count"))
         pair = read(rule, CTX, EngineLane.PAIR_ENGINE)
         walk = read(rule, CTX, EngineLane.RECEIPT_WALK)
@@ -221,11 +168,7 @@ class TestFieldReading:
         """A misspelled field name fails at build time, not mid-fight."""
         read = damage_formula.field_reading(SimpleNamespace, "clock", "active_cooldown")
         with pytest.raises(AttributeError):
-            read(
-                self._rule(cooldown=Const(9.0, "count")),
-                CTX,
-                EngineLane.PAIR_ENGINE,
-            )
+            read(self._rule(cooldown=Const(9.0, "count")), CTX, EngineLane.PAIR_ENGINE)
 
     def test_a_payload_of_another_family_is_a_refusal(self) -> None:
         """The registry key says whose payload this is; anything else stops.
@@ -236,8 +179,4 @@ class TestFieldReading:
         """
         read = damage_formula.field_reading(DamageFormula, "clock", "active_cooldown")
         with pytest.raises(InterpretationError, match="is not a DamageFormula"):
-            read(
-                self._rule(cooldown=Const(9.0, "count")),
-                CTX,
-                EngineLane.PAIR_ENGINE,
-            )
+            read(self._rule(cooldown=Const(9.0, "count")), CTX, EngineLane.PAIR_ENGINE)

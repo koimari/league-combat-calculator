@@ -40,18 +40,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts.generated_file import (
-    write_or_check,
-)
-from src.calculator import (
-    item_effects,
-    rune_effects,
-)
-from src.calculator.champions import (
-    _CHAMPION_MODULES,
-    get_champion_module_contract,
-    get_champion_options_meta,
-)
+from scripts.generated_file import write_or_check
+from src.calculator import item_effects, rune_effects
+from src.calculator.champions import _CHAMPION_MODULES, get_champion_module_contract, get_champion_options_meta
 
 TARGET = ROOT / "docs" / "coverage-status.md"
 SLOTS = ("P", "Q", "W", "E", "R")
@@ -63,19 +54,7 @@ SLOTS = ("P", "Q", "W", "E", "R")
 # schedule. A count of state the champion walked in WITH (stacks farmed
 # over a game, souls collected, a mark already on the target) is a
 # scenario fact no engine can derive, and asking for it is correct.
-_COUNT_WORDS = (
-    "procs",
-    "stacks",
-    "autos",
-    "casts",
-    "recasts",
-    "hits",
-    "windows",
-    "charges",
-    "shots",
-    "ticks",
-    "attacks",
-)
+_COUNT_WORDS = ("procs", "stacks", "autos", "casts", "recasts", "hits", "windows", "charges", "shots", "ticks", "attacks")
 
 # The label phrases that say "this is what the champion arrived with".
 # Matching is on the label, not the key, because the label is where a
@@ -105,14 +84,8 @@ _PRE_FIGHT_PHRASES = (
 # derived" and "cannot be derived from anything here" are different
 # frontiers and only the second is blocked on data.
 _BLOCKED_ON_DATA = {
-    "q_turret_attacks:Heimerdinger": (
-        "the turret's attack speed, which is in no cached field and in no "
-        "spell object this repo tracks"
-    ),
-    "w_attacks:Kindred": (
-        "Wolf's base attack rate; the cache states only that it scales with "
-        "25% of Kindred's bonus attack speed"
-    ),
+    "q_turret_attacks:Heimerdinger": ("the turret's attack speed, which is in no cached field and in no " "spell object this repo tracks"),
+    "w_attacks:Kindred": ("Wolf's base attack rate; the cache states only that it scales with " "25% of Kindred's bonus attack speed"),
 }
 
 # An option the engine ALREADY answers whenever the fight has a clock, and
@@ -120,9 +93,8 @@ _BLOCKED_ON_DATA = {
 # direct parse). Nothing is owed here: a fight with a duration never asks.
 _CLOCKLESS_ONLY = {
     "e_ticks:Karthus": (
-        "a timed Karthus fight derives the Defile ticks from the window and "
-        "the mana pool; this option speaks only for one rotation"
-    ),
+        "a timed Karthus fight derives the Defile ticks from the window and " "the mana pool; this option speaks only for one rotation"
+    )
 }
 
 # A stack level the champion ACCUMULATES outside a fight: farm, kills,
@@ -142,10 +114,7 @@ _CARRIED_STACKS = {
 # Which enemy skillshots a blocking ability caught. That is what the ENEMY
 # threw and where they aimed it, so it is the same class as an evasion's
 # dodge count.
-_BLOCK_LISTS = (
-    "e_blocked_skillshots",
-    "w_blocked_skillshots",
-)
+_BLOCK_LISTS = ("e_blocked_skillshots", "w_blocked_skillshots")
 
 # A stack level the fight itself builds, from the attacks and ability hits
 # it already schedules, and reads at the moment of a cast. Deriving these
@@ -180,8 +149,7 @@ _ENEMY_OR_POSITIONAL = {
     "p_procs:Shaco": "whether each swing landed from behind the target",
     "p_procs:Miss Fortune": "how many distinct enemies the Love Taps tagged",
     "p_leverage_procs": "how many distinct enemies the mark moved between",
-    "jinx_get_excited_stacks:Jinx": "how many takedowns the fight scored, "
-    "which is a kill and not a hit",
+    "jinx_get_excited_stacks:Jinx": "how many takedowns the fight scored, " "which is a kill and not a hit",
     "r_stacks:Kassadin": "how many Riftwalks preceded this one, which the "
     "engine will not derive: the cast carries an escalating mana cost, and "
     "an ultimate with one is never recast for a module that has not "
@@ -193,9 +161,7 @@ _ENEMY_OR_POSITIONAL = {
     "e_shots:Akshan": "how long the hook held while he swung around the anchor",
     "soldier_autos:Azir": "whether the attacks were taken through a soldier",
     "q_casts:Shyvana": "how many strikes of the chain one cast spent",
-    "r_casts:Wukong": (
-        "whether the ultimate was recast, which the module does not certify"
-    ),
+    "r_casts:Wukong": ("whether the ultimate was recast, which the module does not certify"),
 }
 
 
@@ -239,14 +205,10 @@ _IN_FIGHT_KEYS = frozenset(
 )
 
 
-def _champion_slots() -> (
-    tuple[collections.Counter, dict[str, collections.Counter], list]
-):
+def _champion_slots() -> tuple[collections.Counter, dict[str, collections.Counter], list]:
     """Every registered module's own coverage claim, slot by slot."""
     totals: collections.Counter = collections.Counter()
-    per_slot: dict[str, collections.Counter] = {
-        slot: collections.Counter() for slot in SLOTS
-    }
+    per_slot: dict[str, collections.Counter] = {slot: collections.Counter() for slot in SLOTS}
     out_of_scope: list[tuple[str, str]] = []
     for name in sorted(_CHAMPION_MODULES):
         coverage = get_champion_module_contract(name).coverage
@@ -321,11 +283,7 @@ def _options() -> dict:
             if blocked is not None:
                 buckets["blocked"].append((name, key, blocked))
                 continue
-            whole = (
-                isinstance(default, (int, float))
-                and default == maximum
-                and maximum != minimum
-            )
+            whole = isinstance(default, (int, float)) and default == maximum and maximum != minimum
             if key in _IN_FIGHT_KEYS:
                 # Three readings, and only the last is debt. A default that
                 # already derives is an OVERRIDE. A default at the top of the
@@ -360,21 +318,13 @@ def _refused_runes() -> list[str]:
     overstates what the roster prices.
     """
     names = [str(entry["name"]) for entry in rune_effects.rune_catalog()]
-    return sorted(
-        name
-        for name in names
-        if isinstance(rune_effects.resolve_rune(name), rune_effects.RuneNoDamageEffect)
-    )
+    return sorted(name for name in names if isinstance(rune_effects.resolve_rune(name), rune_effects.RuneNoDamageEffect))
 
 
 def _backlog_rows() -> int:
     """Open rows in the surface-area backlog, which is a table of one each."""
     text = (ROOT / "docs" / "surface-area-backlog.md").read_text(encoding="utf-8")
-    return sum(
-        1
-        for line in text.splitlines()
-        if line.startswith("| ") and not line.startswith("| # ") and "---" not in line
-    )
+    return sum(1 for line in text.splitlines() if line.startswith("| ") and not line.startswith("| # ") and "---" not in line)
 
 
 def _swing_frontier() -> int:
@@ -415,9 +365,7 @@ def measure() -> dict[str, Any]:
         "frontiers": {
             "census_total": census["counts"]["total"],
             "residue_rows": len(residue),
-            "residue_reasons": dict(
-                collections.Counter(str(row["reason"]) for row in residue)
-            ),
+            "residue_reasons": dict(collections.Counter(str(row["reason"]) for row in residue)),
             "backlog_rows": _backlog_rows(),
             "swing_frontier": _swing_frontier(),
             # Derived from the same scan the slot tables use, so the row and
@@ -460,17 +408,12 @@ def render(data: Mapping[str, Any]) -> str:
         "",
         f"| Axis | Covered | Of |",
         "|---|---|---|",
-        f"| Champion slots priced or stateful | {modeled} | {slot_total} "
-        f"({_percent(modeled, slot_total)}) |",
-        f"| Champion slots with nothing left to price | {no_damage} | {slot_total} "
-        f"({_percent(no_damage, slot_total)}) |",
-        f"| Champion slots the engine has no axis for | {out_of_scope} | {slot_total} "
-        f"({_percent(out_of_scope, slot_total)}) |",
+        f"| Champion slots priced or stateful | {modeled} | {slot_total} " f"({_percent(modeled, slot_total)}) |",
+        f"| Champion slots with nothing left to price | {no_damage} | {slot_total} " f"({_percent(no_damage, slot_total)}) |",
+        f"| Champion slots the engine has no axis for | {out_of_scope} | {slot_total} " f"({_percent(out_of_scope, slot_total)}) |",
         f"| Runes compiled | {runes['compiled']} | every selectable rune |",
-        f"| Keystones compiled | {runes['keystones_compiled']} | "
-        f"{runes['keystones_compiled'] + runes['keystones_unmodeled']} |",
-        f"| Items swept clean by the census | {items['swept'] - items['coarse_pairs']} | "
-        f"{items['swept']} |",
+        f"| Keystones compiled | {runes['keystones_compiled']} | " f"{runes['keystones_compiled'] + runes['keystones_unmodeled']} |",
+        f"| Items swept clean by the census | {items['swept'] - items['coarse_pairs']} | " f"{items['swept']} |",
         "",
         "A slot is `modeled` when it carries a priced row or a state row the engine",
         "consumes, `no_damage` when it is emitted and has nothing left to price, and",
@@ -487,17 +430,8 @@ def render(data: Mapping[str, Any]) -> str:
     ]
     for slot in SLOTS:
         row = champions["per_slot"][slot]
-        lines.append(
-            f"| {slot} | {row.get('modeled', 0)} | {row.get('no_damage', 0)} | "
-            f"{row.get('out_of_scope', 0)} |"
-        )
-    lines += [
-        "",
-        f"The {out_of_scope} slots with no engine axis at all:",
-        "",
-        "| Champion | Slot |",
-        "|---|---|",
-    ]
+        lines.append(f"| {slot} | {row.get('modeled', 0)} | {row.get('no_damage', 0)} | " f"{row.get('out_of_scope', 0)} |")
+    lines += ["", f"The {out_of_scope} slots with no engine axis at all:", "", "| Champion | Slot |", "|---|---|"]
     for name, slot in champions["out_of_scope"]:
         lines.append(f"| {name} | {slot} |")
 
@@ -586,13 +520,7 @@ def render(data: Mapping[str, Any]) -> str:
             lines.append(f"| {name} | `{key}` | {missing} |")
 
     if axes["to_review"]:
-        lines += [
-            "",
-            "Counting options whose label states neither reading:",
-            "",
-            "| Champion | Option | Asks for |",
-            "|---|---|---|",
-        ]
+        lines += ["", "Counting options whose label states neither reading:", "", "| Champion | Option | Asks for |", "|---|---|---|"]
         for name, key, label in axes["to_review"]:
             lines.append(f"| {name} | `{key}` | {label} |")
 
@@ -623,19 +551,14 @@ def render(data: Mapping[str, Any]) -> str:
         "",
         "| Probe | Reading | Measured from |",
         "|---|---|---|",
-        f"| Champion slots with no engine axis | {out_of_scope} | each module's own"
-        " contract |",
+        f"| Champion slots with no engine axis | {out_of_scope} | each module's own" " contract |",
         f"| Compiled runes that price a number | "
         f"{runes['compiled'] - len(runes['refused'])} of {runes['compiled']} |"
         " `rune_catalog()` through `resolve_rune` |",
         "| Residue rows, by reason | "
-        + ", ".join(
-            f"{count} {reason}"
-            for reason, count in sorted(frontiers["residue_reasons"].items())
-        )
+        + ", ".join(f"{count} {reason}" for reason, count in sorted(frontiers["residue_reasons"].items()))
         + " | `docs/coverage-residue.json` |",
-        f"| Surface-area backlog rows open | {frontiers['backlog_rows']} |"
-        " `docs/surface-area-backlog.md` |",
+        f"| Surface-area backlog rows open | {frontiers['backlog_rows']} |" " `docs/surface-area-backlog.md` |",
         "",
         "## Where the remaining work is written down",
         "",
@@ -644,10 +567,8 @@ def render(data: Mapping[str, Any]) -> str:
         "",
         "| Receipt | Rows | What it holds |",
         "|---|---|---|",
-        f"| `docs/coverage-census.json` | {frontiers['census_total']} | champion and item"
-        " pairs that price coarsely or refuse |",
-        f"| `docs/coverage-residue.json` | {frontiers['residue_rows']} | frontier entries"
-        " that cannot close without inventing data |",
+        f"| `docs/coverage-census.json` | {frontiers['census_total']} | champion and item" " pairs that price coarsely or refuse |",
+        f"| `docs/coverage-residue.json` | {frontiers['residue_rows']} | frontier entries" " that cannot close without inventing data |",
         f"| `docs/surface-area-backlog.md` | {frontiers['backlog_rows']} | everything the"
         " surface-area campaigns surfaced and did not close |",
         f"| `scripts/swing_stream_audit.py` | {frontiers['swing_frontier']} | cached"

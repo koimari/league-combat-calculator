@@ -33,10 +33,12 @@ _PLANT_LIFETIME_SECONDS = _PLANT_LIFETIME.value(get_champion("Zyra")["abilities"
 _PLANT_FALLBACK_WINDOW = 5.0
 _PLANT_MAX_ATTACKS = 20
 
+
 def _plant_attack_damage(ctx: SlotCtx) -> float:
     span = _PLANT_DAMAGE_END - _PLANT_DAMAGE_START
     base = _PLANT_DAMAGE_START + span * (ctx.level - 1) / 17.0
     return base + _PLANT_AP_RATIO * ctx.stat("ability_power")
+
 
 @ability_slot()
 def _plants(ctx: SlotCtx, _ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -63,7 +65,7 @@ def _plants(ctx: SlotCtx, _ability: dict[str, Any]) -> dict[str, Any] | None:
         "cast_while_disabled": True,
         "cooldown": 0.0,
         "total_raw": per * count,
-        "parts": (DamagePart("magic", per, count=count, time_offset=0.0, hit_interval=1.0 / _PLANT_AS,),),
+        "parts": (DamagePart("magic", per, count=count, time_offset=0.0, hit_interval=1.0 / _PLANT_AS),),
         "detail": (
             f"{plants} plant(s) x {attacks} attacks = {count} attacks of {per:.2f} "
             "magic (15 : 75 based on level + 20% AP) spread over the 5s window; "
@@ -72,6 +74,7 @@ def _plants(ctx: SlotCtx, _ability: dict[str, Any]) -> dict[str, Any] | None:
         ),
     }
     return entry
+
 
 MODULE_CC = {"Q": "none", "E": "root", "R": "knockup", "P": "none", "W": CC_PER_PART}
 
@@ -92,27 +95,20 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Zyra",
     PACKET_SHA256,
     assumption_overrides=(
-        "Plant attack damage is 15 to 75 by level + 20% AP magic, 0.8 attack speed, "
-        "8s duration.",
-        "It is a game-file constant (ZyraP PlantDamage); verify on patch updates "
-        "against Community Dragon.",
-        "Thorn Spitters (Q) and Vine Lashers (E) share one formula; the Vine Lasher "
-        "slow is not modeled.",
-        "The Stranglethorns (R) enrage flurry, 2 shots per attack at 150%, is state, "
-        "not modeled.",
-        "The 50% falloff for plants that are not first to attack their target is not "
-        "modeled.",
+        "Plant attack damage is 15 to 75 by level + 20% AP magic, 0.8 attack speed, " "8s duration.",
+        "It is a game-file constant (ZyraP PlantDamage); verify on patch updates " "against Community Dragon.",
+        "Thorn Spitters (Q) and Vine Lashers (E) share one formula; the Vine Lasher " "slow is not modeled.",
+        "The Stranglethorns (R) enrage flurry, 2 shots per attack at 150%, is state, " "not modeled.",
+        "The 50% falloff for plants that are not first to attack their target is not " "modeled.",
         "Neither is the Monster Hunter bonus against non-epic monsters.",
-        "P (Garden of Thorns) has no enemy-damage formula: it spawns Seeds, vision "
-        "wards enemies destroy.",
-        "No term is dealt to an enemy, and the pinned packet declares the slot kind "
-        "no_damage.",
+        "P (Garden of Thorns) has no enemy-damage formula: it spawns Seeds, vision " "wards enemies destroy.",
+        "No term is dealt to an enemy, and the pinned packet declares the slot kind " "no_damage.",
         "So P is no_damage rather than an unmodeled gap.",
     ),
     single_hit_slots=frozenset({"E", "R"}),
     packet_part_timings={"Q": {"time_offset": _Q_SPROUT_SECONDS}},
     slot_parsers={"W": _plants},
-    slot_wrappers={"E": lambda compiled: with_control(compiled, duration_attr="Root Duration",)},
+    slot_wrappers={"E": lambda compiled: with_control(compiled, duration_attr="Root Duration")},
     slot_order=REQUIRED_CHAMPION_SLOTS,
     cc_kinds=MODULE_CC,
     charge_rules=CHARGE_RULES,

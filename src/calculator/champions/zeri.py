@@ -29,8 +29,7 @@ ZERI_P_EXECUTE_RECEIPT: Mapping[str, Any] = MappingProxyType(
             "wiki": {
                 "url": "https://wiki.leagueoflegends.com/en-us/Zeri",
                 "revision_id": 4019486,
-                "row": "data/champions.json P effects[1] 'Bonus Damage' "
-                "(degraded: values survive, units empty)",
+                "row": "data/champions.json P effects[1] 'Bonus Damage' " "(degraded: values survive, units empty)",
             },
             "binary": ("data/bin/characters/zeri.bin.json ZeriQ " "PassiveExecuteThreshold 70.0->160.0 + coefficient 0.2"),
         },
@@ -45,6 +44,7 @@ _BURST_ROUND_INTERVAL = 0.0
 
 _E_LIGHTNING_ROUNDS_ROUNDS = _BURST_ROUNDS
 _E_BONUS_CRIT_MULTIPLIER_AT_MAX = 2.3
+
 
 @ability_slot("P")
 def _living_battery(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -77,7 +77,9 @@ def _living_battery(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | N
     )
     return entry
 
+
 _living_battery.phase = ONHIT
+
 
 @ranked_slot
 def _spark_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -86,7 +88,7 @@ def _spark_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     multiplier = 1.0 + (_E_BONUS_CRIT_MULTIPLIER_AT_MAX - 1.0) * crit_chance
     per_round *= multiplier
     total = per_round * _E_LIGHTNING_ROUNDS_ROUNDS
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (
         DamagePart(
             "magic",
@@ -97,10 +99,10 @@ def _spark_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         ),
     )
     entry["detail"] = (
-        f"{_E_LIGHTNING_ROUNDS_ROUNDS} Burst Fire rounds x {per_round:g} "
-        f"bonus magic damage (crit multiplier {multiplier:.3f})"
+        f"{_E_LIGHTNING_ROUNDS_ROUNDS} Burst Fire rounds x {per_round:g} " f"bonus magic damage (crit multiplier {multiplier:.3f})"
     )
     return entry
+
 
 MODULE_CC = {"Q": "none", "W": "slow", "E": "none", "R": "none", "P": "none"}
 

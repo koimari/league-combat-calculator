@@ -14,6 +14,7 @@ UNACCOUNTED_ROW_TOTAL = "unaccounted_row_total"
 
 _NO_ROW: Mapping[str, Any] = {}
 
+
 @dataclass(frozen=True)
 class TraceLine:
     time: float
@@ -30,6 +31,7 @@ class TraceLine:
     def published(self) -> dict[str, Any]:
         return asdict(self) | {"refusals": list(self.refusals)}
 
+
 @dataclass(frozen=True)
 class FightTrace:
     lines: tuple[TraceLine, ...]
@@ -43,9 +45,11 @@ class FightTrace:
             "lines": [line.published() for line in self.lines],
         }
 
+
 def _declaration(event: Mapping[str, Any]) -> AuthoredDeclaration | None:
     declared = event.get("declared")
     return None if declared is None else AuthoredDeclaration(*declared)
+
 
 def _mechanic(row: Mapping[str, Any], declaration: AuthoredDeclaration | None) -> str:
     for stated in (row.get("pair_preview_of"), row.get("mechanic")):
@@ -53,16 +57,19 @@ def _mechanic(row: Mapping[str, Any], declaration: AuthoredDeclaration | None) -
             return str(stated)
     return "" if declaration is None else str(declaration.rule_id)
 
+
 def _amplifier_factor(row: Mapping[str, Any]) -> float | None:
     for stated in (row.get("multiplier"), row.get("amplifier")):
         if stated is not None:
             return float(stated)
     return None
 
+
 def _refusals(*facts: tuple[str, object]) -> tuple[str, ...]:
     return tuple(name for name, stated in facts if stated is None)
 
-def _packet_line(source: str, event: Mapping[str, Any], row: Mapping[str, Any], steps: Mapping[str, str],) -> TraceLine:
+
+def _packet_line(source: str, event: Mapping[str, Any], row: Mapping[str, Any], steps: Mapping[str, str]) -> TraceLine:
     declaration = _declaration(event)
     raw = event.get("raw_damage")
     if raw is None and declaration is not None:
@@ -87,12 +94,13 @@ def _packet_line(source: str, event: Mapping[str, Any], row: Mapping[str, Any], 
         step=steps.get(source, NO_STEP_MEASURED),
         refusals=_refusals(
             (NO_RAW_PUBLISHED, raw),
-            (NO_RESISTANCE_PUBLISHED, resistance if meets_resistance else damage_class,),
+            (NO_RESISTANCE_PUBLISHED, resistance if meets_resistance else damage_class),
             (NO_STEP_MEASURED, steps.get(source)),
         ),
     )
 
-def _amplifier_line(source: str, row: Mapping[str, Any], steps: Mapping[str, str], pool: Sequence[Mapping[str, Any]],) -> TraceLine:
+
+def _amplifier_line(source: str, row: Mapping[str, Any], steps: Mapping[str, str], pool: Sequence[Mapping[str, Any]]) -> TraceLine:
     classes = {str(event["damage_type"]) for event in pool}
     return TraceLine(
         time=float(pool[0]["time"]),
@@ -107,7 +115,8 @@ def _amplifier_line(source: str, row: Mapping[str, Any], steps: Mapping[str, str
         refusals=_refusals((NO_STEP_MEASURED, steps.get(source))),
     )
 
-def _residue_lines(breakdown: Mapping[str, Any], lines: Sequence[TraceLine], steps: Mapping[str, str],) -> list[TraceLine]:
+
+def _residue_lines(breakdown: Mapping[str, Any], lines: Sequence[TraceLine], steps: Mapping[str, str]) -> list[TraceLine]:
     accounted: dict[str, float] = {}
     latest: dict[str, float] = {}
     classes: dict[str, set[str]] = {}
@@ -135,10 +144,11 @@ def _residue_lines(breakdown: Mapping[str, Any], lines: Sequence[TraceLine], ste
                 amp="",
                 mitigated=residue,
                 step=steps.get(source, NO_STEP_MEASURED),
-                refusals=(UNACCOUNTED_ROW_TOTAL, *_refusals((NO_STEP_MEASURED, steps.get(source))),),
+                refusals=(UNACCOUNTED_ROW_TOTAL, *_refusals((NO_STEP_MEASURED, steps.get(source)))),
             )
         )
     return residues
+
 
 def fight_trace(result: Mapping[str, Any]) -> FightTrace:
     if result.get("damage_events_tuple"):
@@ -161,4 +171,4 @@ def fight_trace(result: Mapping[str, Any]) -> FightTrace:
             booked.add(source)
             lines.append(_amplifier_line(source, breakdown[source], steps, pools[source]))
     lines.extend(_residue_lines(breakdown, lines, steps))
-    return FightTrace(tuple(lines), float(result["effective_armor"]), float(result["effective_mr"]),)
+    return FightTrace(tuple(lines), float(result["effective_armor"]), float(result["effective_mr"]))

@@ -45,29 +45,15 @@ import pytest
 from src import app as app_module
 from src.calculator.champions.slot_extract import extract_named
 
-_DATA = json.loads(
-    Path(__file__)
-    .resolve()
-    .parents[1]
-    .joinpath("data", "champions.json")
-    .read_text(encoding="utf-8")
-)
+_DATA = json.loads(Path(__file__).resolve().parents[1].joinpath("data", "champions.json").read_text(encoding="utf-8"))
 
-_ENEMY = {
-    "champion": "Ahri",
-    "level": 18,
-    "items": [],
-    "role": "mid",
-    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-}
+_ENEMY = {"champion": "Ahri", "level": 18, "items": [], "role": "mid", "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}
 
 # One-decimal response rounding of per-event raw damage / heal amounts.
 _ROUNDING_TOLERANCE = 0.6
 
 
-def _fight(
-    champion: str, ranks: dict | None = None, options: dict | None = None
-) -> dict:
+def _fight(champion: str, ranks: dict | None = None, options: dict | None = None) -> dict:
     """One-rotation /api/calculate fight, no items, level 18."""
     payload: dict = {
         "champion": champion,
@@ -87,51 +73,24 @@ def _fight(
 
 
 def _main_events(data: dict, source: str) -> list[dict]:
-    return [
-        event
-        for event in data["combat"]["events"]
-        if event.get("attacker") == "main" and event.get("source") == source
-    ]
+    return [event for event in data["combat"]["events"] if event.get("attacker") == "main" and event.get("source") == source]
 
 
 def _main_heals(data: dict, source: str) -> list[dict]:
-    return [
-        heal
-        for heal in data["combat"]["healing_events"]
-        if heal.get("attacker") == "main" and heal.get("source") == source
-    ]
+    return [heal for heal in data["combat"]["healing_events"] if heal.get("attacker") == "main" and heal.get("source") == source]
 
 
 def _context(data: dict) -> tuple[dict, dict]:
     """(main stats, target stats) from the response participant ledger."""
-    main = next(
-        participant
-        for participant in data["combat"]["participants"]
-        if participant["participant_id"] == "main"
-    )
-    enemy = next(
-        participant
-        for participant in data["combat"]["participants"]
-        if participant["participant_id"].startswith("enemy")
-    )
+    main = next(participant for participant in data["combat"]["participants"] if participant["participant_id"] == "main")
+    enemy = next(participant for participant in data["combat"]["participants"] if participant["participant_id"].startswith("enemy"))
     main_stats = main["stats"]
     max_health = float(enemy["survival"]["max_health"])
-    target_stats = {
-        "target_max_health": max_health,
-        "target_current_health": max_health,
-        "target_missing_health": 0.0,
-    }
+    target_stats = {"target_max_health": max_health, "target_current_health": max_health, "target_missing_health": 0.0}
     return main_stats, target_stats
 
 
-def _expected_total(
-    champion: str,
-    slot: str,
-    attr: str,
-    rank: int,
-    main_stats: dict,
-    target_stats: dict,
-) -> float:
+def _expected_total(champion: str, slot: str, attr: str, rank: int, main_stats: dict, target_stats: dict) -> float:
     """Resolve the wiki "Total ..." row at *rank* against the fight context."""
     ability = _DATA[champion]["abilities"][slot][0]
     return extract_named(ability, attr, rank, main_stats, target_stats)
@@ -140,9 +99,7 @@ def _expected_total(
 def _assert_prices_full_total(data, source, expected, event_count, tolerance):
     events = _main_events(data, source)
     assert len(events) == event_count
-    assert sum(float(event["raw_damage"]) for event in events) == pytest.approx(
-        expected, abs=tolerance
-    )
+    assert sum(float(event["raw_damage"]) for event in events) == pytest.approx(expected, abs=tolerance)
 
 
 # ---------------------------------------------------------------------------
@@ -156,13 +113,9 @@ class TestSkarnerShatteredEarth:
     def test_q_prices_all_three_empowered_attacks(self):
         data = _fight("Skarner", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Skarner", "Q", "Total Bonus Physical Damage", 5, main_stats, target_stats
-        )
+        expected = _expected_total("Skarner", "Q", "Total Bonus Physical Damage", 5, main_stats, target_stats)
         assert expected == pytest.approx(150.0)
-        _assert_prices_full_total(
-            data, "Q", expected, event_count=3, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "Q", expected, event_count=3, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -177,15 +130,11 @@ class TestSorakaStarcall:
         """Heal per Tick x 12 == Total Heal (60/75/90/105/120)."""
         data = _fight("Soraka", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Soraka", "Q", "Total Heal", 5, main_stats, target_stats
-        )
+        expected = _expected_total("Soraka", "Q", "Total Heal", 5, main_stats, target_stats)
         assert expected == pytest.approx(120.0)
         heals = _main_heals(data, "Starcall · Rejuvenation")
         assert len(heals) == 12
-        assert sum(float(heal["amount"]) for heal in heals) == pytest.approx(
-            expected, abs=_ROUNDING_TOLERANCE
-        )
+        assert sum(float(heal["amount"]) for heal in heals) == pytest.approx(expected, abs=_ROUNDING_TOLERANCE)
 
     def test_q_damage_is_single_hit(self):
         """Starcall's magic damage is one hit (Magic Damage row)."""
@@ -206,13 +155,9 @@ class TestTeemoNoxiousTrap:
         """4 ticks of Magic Damage per Tick == Total Magic Damage (450)."""
         data = _fight("Teemo", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Teemo", "R", "Total Magic Damage", 3, main_stats, target_stats
-        )
+        expected = _expected_total("Teemo", "R", "Total Magic Damage", 3, main_stats, target_stats)
         assert expected == pytest.approx(450.0)
-        _assert_prices_full_total(
-            data, "R", expected, event_count=4, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "R", expected, event_count=4, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -227,26 +172,18 @@ class TestTrundleSubjugate:
         """Magic Damage Per Second x 8 == Total Magic Damage (30% max HP)."""
         data = _fight("Trundle", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Trundle", "R", "Total Magic Damage", 3, main_stats, target_stats
-        )
+        expected = _expected_total("Trundle", "R", "Total Magic Damage", 3, main_stats, target_stats)
         assert expected == pytest.approx(0.30 * target_stats["target_max_health"])
-        _assert_prices_full_total(
-            data, "R", expected, event_count=8, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "R", expected, event_count=8, tolerance=_ROUNDING_TOLERANCE)
 
     def test_r_heals_for_the_drain_total(self):
         """Subjugate heals for the same amount as the drain (Total Healing)."""
         data = _fight("Trundle", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Trundle", "R", "Total Healing", 3, main_stats, target_stats
-        )
+        expected = _expected_total("Trundle", "R", "Total Healing", 3, main_stats, target_stats)
         heals = _main_heals(data, "Subjugate")
         assert len(heals) == 8
-        assert sum(float(heal["amount"]) for heal in heals) == pytest.approx(
-            expected, abs=_ROUNDING_TOLERANCE
-        )
+        assert sum(float(heal["amount"]) for heal in heals) == pytest.approx(expected, abs=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -264,13 +201,9 @@ class TestUdyrWingborneStorm:
         """
         data = _fight("Udyr", ranks=None)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Udyr", "R", "Total Magic Damage", 3, main_stats, target_stats
-        )
+        expected = _expected_total("Udyr", "R", "Total Magic Damage", 3, main_stats, target_stats)
         assert expected == pytest.approx(208.0)
-        _assert_prices_full_total(
-            data, "R", expected, event_count=8, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "R", expected, event_count=8, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -285,15 +218,11 @@ class TestViktorArcaneStorm:
         """Magic Damage + 6 x Magic Damage Per Tick == Total Magic Damage (1120)."""
         data = _fight("Viktor", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Viktor", "R", "Total Magic Damage", 3, main_stats, target_stats
-        )
+        expected = _expected_total("Viktor", "R", "Total Magic Damage", 3, main_stats, target_stats)
         assert expected == pytest.approx(1120.0)
         # 1 impact event + 6 storm bolts (the worklist's 7.54 Total/PerTick
         # ratio counts the impact as 1.54 per-tick equivalents).
-        _assert_prices_full_total(
-            data, "R", expected, event_count=7, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "R", expected, event_count=7, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -313,13 +242,9 @@ class TestVladimirSanguinePool:
         """
         data = _fight("Vladimir", self.RANKS, options={"r_hemoplague_debuff": False})
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Vladimir", "W", "Total Magic Damage", 5, main_stats, target_stats
-        )
+        expected = _expected_total("Vladimir", "W", "Total Magic Damage", 5, main_stats, target_stats)
         assert expected == pytest.approx(300.0)
-        _assert_prices_full_total(
-            data, "W", expected, event_count=4, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "W", expected, event_count=4, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -334,13 +259,9 @@ class TestXayahDoubleDaggers:
         """2 x Physical Damage Per Hit == Total Physical Damage (210)."""
         data = _fight("Xayah", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Xayah", "Q", "Total Physical Damage", 5, main_stats, target_stats
-        )
+        expected = _expected_total("Xayah", "Q", "Total Physical Damage", 5, main_stats, target_stats)
         assert expected == pytest.approx(210.0)
-        _assert_prices_full_total(
-            data, "Q", expected, event_count=2, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "Q", expected, event_count=2, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -355,15 +276,11 @@ class TestYuumiFinalChapter:
         """Magic Damage per Hit + 4 x Reduced Damage per Hit == Total (350)."""
         data = _fight("Yuumi", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Yuumi", "R", "Total Magic Damage", 3, main_stats, target_stats
-        )
+        expected = _expected_total("Yuumi", "R", "Total Magic Damage", 3, main_stats, target_stats)
         assert expected == pytest.approx(350.0)
         # 5 wave events; the worklist's 2.0 Total/PerHit ratio counts the
         # four reduced waves at 0.25 each (1 + 4 x 0.25 == 2.0).
-        _assert_prices_full_total(
-            data, "R", expected, event_count=5, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "R", expected, event_count=5, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -383,13 +300,9 @@ class TestZaahenDarkinGlaive:
         """
         data = _fight("Zaahen", self.RANKS, options={"p_determination_stacks": 0})
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Zaahen", "Q", "Total Physical Damage", 5, main_stats, target_stats
-        )
+        expected = _expected_total("Zaahen", "Q", "Total Physical Damage", 5, main_stats, target_stats)
         assert expected == pytest.approx(75.0 + main_stats["attack_damage"])
-        _assert_prices_full_total(
-            data, "Q", expected, event_count=2, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "Q", expected, event_count=2, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -404,15 +317,11 @@ class TestZacLetsBounce:
         """Magic Damage Per Hit + 3 x Reduced Damage Per Hit == Total (650)."""
         data = _fight("Zac", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Zac", "R", "Total Magic Damage", 3, main_stats, target_stats
-        )
+        expected = _expected_total("Zac", "R", "Total Magic Damage", 3, main_stats, target_stats)
         assert expected == pytest.approx(650.0)
         # 4 bounce events; the worklist's 2.5 Total/PerHit ratio counts the
         # three reduced bounces at 0.5 each (1 + 3 x 0.5 == 2.5).
-        _assert_prices_full_total(
-            data, "R", expected, event_count=4, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "R", expected, event_count=4, tolerance=_ROUNDING_TOLERANCE)
 
 
 # ---------------------------------------------------------------------------
@@ -427,10 +336,6 @@ class TestZeriBurstFire:
         """7 x Physical Damage per Hit == Total Physical Damage (38 + 110% AD)."""
         data = _fight("Zeri", self.RANKS)
         main_stats, target_stats = _context(data)
-        expected = _expected_total(
-            "Zeri", "Q", "Total Physical Damage", 5, main_stats, target_stats
-        )
+        expected = _expected_total("Zeri", "Q", "Total Physical Damage", 5, main_stats, target_stats)
         assert expected == pytest.approx(38.0 + 1.10 * main_stats["attack_damage"])
-        _assert_prices_full_total(
-            data, "Q", expected, event_count=7, tolerance=_ROUNDING_TOLERANCE
-        )
+        _assert_prices_full_total(data, "Q", expected, event_count=7, tolerance=_ROUNDING_TOLERANCE)

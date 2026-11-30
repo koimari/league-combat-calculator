@@ -27,13 +27,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import ivern
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert ivern.MODULE_CC == {
-            "Q": "root",
-            "E": "slow",
-            "R": CC_PER_PART,
-            "P": "none",
-            "W": "none",
-        }
+        assert ivern.MODULE_CC == {"Q": "root", "E": "slow", "R": CC_PER_PART, "P": "none", "W": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["Q", "root"], ["E", "slow"]]:

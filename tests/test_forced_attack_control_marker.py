@@ -16,17 +16,12 @@ from tests import cc_review
 
 NO_STREAM = (
     pytest.param({"fight_mode": "one_rotation"}, id="one_rotation"),
-    pytest.param(
-        {"fight_mode": "timed", "include_auto_attacks": False}, id="timed_autos_off"
-    ),
+    pytest.param({"fight_mode": "timed", "include_auto_attacks": False}, id="timed_autos_off"),
 )
 
 
 @pytest.mark.parametrize("window", NO_STREAM)
-@pytest.mark.parametrize(
-    "champion",
-    ["Jax", "Vayne", "Leona", "Fizz", "Vi", "Shen", "Camille", "Jayce", "Kayle"],
-)
+@pytest.mark.parametrize("champion", ["Jax", "Vayne", "Leona", "Fizz", "Vi", "Shen", "Camille", "Jayce", "Kayle"])
 def test_a_reviewed_kit_certifies_without_an_auto_stream(champion, window):
     assert cc_review.unreviewed_ability_slots(champion, **window) == []
     coverage = cc_review.fimbulwinter_coverage(champion, **window)
@@ -37,17 +32,11 @@ def test_a_reviewed_kit_certifies_without_an_auto_stream(champion, window):
 def test_the_forced_attack_lump_carries_the_declared_kind():
     """Jax W (declared none) authors no events of its own in one rotation;
     the ledger's lump for it is the attack the cast forced."""
-    lumps = [
-        event
-        for event in cc_review.damage_events("Jax", fight_mode="one_rotation")
-        if event["source_key"] == "W"
-    ]
+    lumps = [event for event in cc_review.damage_events("Jax", fight_mode="one_rotation") if event["source_key"] == "W"]
 
     assert lumps
     assert all(event.get("basic_attack") for event in lumps)
-    assert {(event["cc_kind"], event["cc_reviewed"]) for event in lumps} == {
-        ("none", True)
-    }
+    assert {(event["cc_kind"], event["cc_reviewed"]) for event in lumps} == {("none", True)}
 
 
 def test_a_forced_stun_is_an_immobilize_event_at_its_cast():

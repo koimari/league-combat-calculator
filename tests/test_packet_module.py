@@ -21,10 +21,7 @@ import pytest
 from src.calculator.champion_loadout import load_public_champion
 from src.calculator.champions import parse_champion_abilities
 from src.calculator.champions.engine import SlotCtx
-from src.calculator.champions.packet_module import (
-    build_packet_module,
-    packet_spec_sha256,
-)
+from src.calculator.champions.packet_module import build_packet_module, packet_spec_sha256
 from src.calculator.champions.packet_parsers import _packet_parser
 from src.calculator.champions.slot_extract import extract_cooldown
 
@@ -48,11 +45,7 @@ STATS = {
     "max_mana": 1000.0,
     "bonus_mana": 400.0,
 }
-TARGET = {
-    "target_max_health": 2500.0,
-    "target_current_health": 2500.0,
-    "target_missing_health": 0.0,
-}
+TARGET = {"target_max_health": 2500.0, "target_current_health": 2500.0, "target_missing_health": 0.0}
 
 _ASSET = Path(__file__).resolve().parents[1] / "static" / "reviewed-packets.json"
 
@@ -66,11 +59,7 @@ def _packet_specs():
             if spec.get("kind") == "packet":
                 rows.append((champion, slot, spec))
             elif spec.get("kind") == "variants":
-                rows.extend(
-                    (champion, slot, variant)
-                    for variant in spec.get("variants") or []
-                    if variant.get("kind") == "packet"
-                )
+                rows.extend((champion, slot, variant) for variant in spec.get("variants") or [] if variant.get("kind") == "packet")
     return rows
 
 
@@ -112,9 +101,7 @@ class TestPacketCooldownProvenance:
         cache = json.loads(source.read_text(encoding="utf-8"))
         version = next(iter(cache.values()))["icon"].split("/cdn/")[1].split("/")[0]
         assert asset["patch"] == ".".join(version.split(".")[:2])
-        assert asset["source_receipts"]["champions.json"]["sha256"] == source_sha256(
-            source
-        )
+        assert asset["source_receipts"]["champions.json"]["sha256"] == source_sha256(source)
 
     def test_stored_scalar_is_only_ever_the_cache_rank_one_value(self) -> None:
         """Every packet scalar agrees with its source cooldown at rank one."""
@@ -153,19 +140,12 @@ class TestPacketCooldownProvenance:
             entry = _compiled(champion, slot, spec)
             if entry is None:
                 continue
-            if extract_cooldown(ability, 1) != extract_cooldown(
-                ability, entry["rank"], level=LEVEL
-            ):
+            if extract_cooldown(ability, 1) != extract_cooldown(ability, entry["rank"], level=LEVEL):
                 varying += 1
         assert varying > 100
 
-    @pytest.mark.parametrize(
-        ("champion", "slot"),
-        [("Thresh", "Q"), ("Vladimir", "E"), ("Talon", "R"), ("Samira", "Q")],
-    )
-    def test_a_maxed_ability_is_served_its_maxed_cooldown(
-        self, champion: str, slot: str
-    ) -> None:
+    @pytest.mark.parametrize(("champion", "slot"), [("Thresh", "Q"), ("Vladimir", "E"), ("Talon", "R"), ("Samira", "Q")])
+    def test_a_maxed_ability_is_served_its_maxed_cooldown(self, champion: str, slot: str) -> None:
         """End to end, through the champion's own registered module."""
         ability = load_public_champion(champion)["abilities"][slot][0]
         parsed = parse_champion_abilities(
@@ -187,9 +167,7 @@ class TestPacketCooldownProvenance:
         cooldown row is not Javelin Toss's.
         """
         spec = next(
-            spec
-            for champion, slot, spec in PACKET_SPECS
-            if champion == "Nidalee" and slot == "Q" and spec.get("name") == "Takedown"
+            spec for champion, slot, spec in PACKET_SPECS if champion == "Nidalee" and slot == "Q" and spec.get("name") == "Takedown"
         )
         assert list(spec["source"]) == ["Q", 1]
         abilities = load_public_champion("Nidalee")["abilities"]["Q"]
@@ -198,14 +176,8 @@ class TestPacketCooldownProvenance:
 
     def test_per_level_cooldown_row_is_read_at_the_level(self) -> None:
         """Aphelios' weapon cooldowns hold one value per level, not per rank."""
-        spec = next(
-            spec
-            for champion, slot, spec in PACKET_SPECS
-            if champion == "Aphelios" and slot == "Q"
-        )
-        values = _source_ability("Aphelios", "Q", spec)["cooldown"]["modifiers"][0][
-            "values"
-        ]
+        spec = next(spec for champion, slot, spec in PACKET_SPECS if champion == "Aphelios" and slot == "Q")
+        values = _source_ability("Aphelios", "Q", spec)["cooldown"]["modifiers"][0]["values"]
         assert len(values) >= 18
         entry = _compiled("Aphelios", "Q", spec)
         assert entry["cooldown"] == pytest.approx(float(values[LEVEL - 1]))
@@ -215,8 +187,7 @@ class TestPacketCooldownProvenance:
         rows = [
             (champion, slot, spec)
             for champion, slot, spec in PACKET_SPECS
-            if (ability := _source_ability(champion, slot, spec)) is not None
-            and not (ability.get("cooldown") or {}).get("modifiers")
+            if (ability := _source_ability(champion, slot, spec)) is not None and not (ability.get("cooldown") or {}).get("modifiers")
         ]
         assert rows
         for champion, slot, spec in rows:
@@ -310,9 +281,7 @@ class TestModuleOverrides:
         plain, *_ = self._build("Zac")
         certified, *_ = self._build("Zac", single_hit_slots=frozenset({"Q"}))
         assert "event_order_certified" not in self._parse(plain, "Zac")["Q"]
-        assert (
-            self._parse(certified, "Zac")["Q"]["event_order_certified"] == "single_hit"
-        )
+        assert self._parse(certified, "Zac")["Q"]["event_order_certified"] == "single_hit"
 
     def test_single_hit_slots_naming_a_slot_with_no_row_is_refused(self) -> None:
         """The same refusal ``slot_wrappers`` and ``slot_order`` give a typo:
@@ -324,8 +293,4 @@ class TestModuleOverrides:
         with pytest.raises(KeyError, match=r"single_hit_slots names \['W'\]"):
             self._build("Singed", single_hit_slots=frozenset({"W"}))
         with pytest.raises(KeyError, match=r"single_hit_slots names \['W'\]"):
-            self._build(
-                "Zac",
-                single_hit_slots=frozenset({"W"}),
-                wiki_attribute_tick_fixes={"W": {"ticks": 1}},
-            )
+            self._build("Zac", single_hit_slots=frozenset({"W"}), wiki_attribute_tick_fixes={"W": {"ticks": 1}})

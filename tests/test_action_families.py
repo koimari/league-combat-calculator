@@ -6,19 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from src.calculator.survival.action_families import (
-    CORE,
-    FAMILIES,
-    FAMILY_OF,
-    DamageAction,
-    HealAction,
-    StateAction,
-)
-from src.calculator.survival.typed_action import (
-    ACTION_FIELDS,
-    ActionKind,
-    SurvivalAction,
-)
+from src.calculator.survival.action_families import CORE, FAMILIES, FAMILY_OF, DamageAction, HealAction, StateAction
+from src.calculator.survival.typed_action import ACTION_FIELDS, ActionKind, SurvivalAction
 
 
 def test_every_kind_is_claimed_by_exactly_one_record() -> None:
@@ -66,10 +55,7 @@ def test_every_literal_kind_a_producer_names_belongs_to_its_record() -> None:
                 named.extend(
                     (node.func.id, ActionKind[keyword.value.attr])
                     for keyword in node.keywords
-                    if keyword.arg == "kind"
-                    and isinstance(keyword.value, ast.Attribute)
+                    if keyword.arg == "kind" and isinstance(keyword.value, ast.Attribute)
                 )
     assert named
-    assert [
-        (name, kind) for name, kind in named if kind not in records[name].kinds
-    ] == []
+    assert [(name, kind) for name, kind in named if kind not in records[name].kinds] == []

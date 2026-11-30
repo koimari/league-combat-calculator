@@ -1,6 +1,6 @@
 from typing import Any
 
-from ..ability_atoms import (AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom,)
+from ..ability_atoms import AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .cast_echo import CastEcho
@@ -26,6 +26,7 @@ _NOTE_CAP = 4
 
 _W_WINDOW_SOURCE = "Seraphine.W[0].effects[0].description"
 
+
 @ability_slot()
 def _stage_presence(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     per_note = extract_named(ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target, level=ctx.level)
@@ -41,7 +42,9 @@ def _stage_presence(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | N
     )
     return entry
 
+
 _stage_presence.phase = ONHIT
+
 
 def _w_window_seconds(ctx: SlotCtx) -> float:
     champion_data = {"name": ctx.champion_name, "abilities": ctx.abilities}
@@ -49,11 +52,12 @@ def _w_window_seconds(ctx: SlotCtx) -> float:
         ctx.champion_name,
         champion_data,
         "W",
-        query=AbilityAtomQuery(source=_W_WINDOW_SOURCE, behavior="timing", evidence_prefix="active duration@",),
+        query=AbilityAtomQuery(source=_W_WINDOW_SOURCE, behavior="timing", evidence_prefix="active duration@"),
     )
     if [str(unit).strip().lower() for unit in atom["units"]] != ["s"]:
         raise ValueError("Seraphine W active-duration atom must use seconds")
     return ranked_ability_atom_value(atom, 1, source=_W_WINDOW_SOURCE)
+
 
 def _surround_sound(packet_w):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -78,18 +82,17 @@ def _surround_sound(packet_w):
 
     return parse
 
+
 @ranked_slot
 def _high_note(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     base = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     maximum = extract_named(ability, "Maximum Enhanced Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), base, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), base, "magic")
     entry["parts"] = (
         DamagePart("magic", base, time_offset=0.0),
         DamagePart(
             "magic",
-            hp_scaled_damage=lambda missing, *, base=base: base
-            * _Q_MISSING_HEALTH_MAX_BONUS
-            * max(0.0, min(1.0, missing)),
+            hp_scaled_damage=lambda missing, *, base=base: base * _Q_MISSING_HEALTH_MAX_BONUS * max(0.0, min(1.0, missing)),
             time_offset=0.0,
         ),
     )
@@ -101,6 +104,7 @@ def _high_note(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, An
     )
     entry["event_order_certified"] = "single_hit"
     return entry
+
 
 MODULE_CC = {"Q": "none", "E": "slow", "R": "charm", "P": "none", "W": "none"}
 

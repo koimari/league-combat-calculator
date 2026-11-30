@@ -8,14 +8,15 @@ from ..ability_spec import DamagePart
 from ..binary_roots import calculation_coefficient, data_value_at_rank, spell_object
 from .charge_cadence import ChargeRule
 from .engine import SlotCtx, build_parser
-from .module_helpers import (no_damage, no_damage_slot, ranked_slot, require_named_leveling,)
+from .module_helpers import no_damage, no_damage_slot, ranked_slot, require_named_leveling
 from .slot_control import extract_recharge
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cast_time, extract_cooldown, extract_named,)
+from .slot_extract import ability_name, extract_cast_time, extract_cooldown, extract_named
 from .source_receipts import state_receipt
 
 _HEIMER_Q_SPELL = spell_object("Heimerdinger", "HeimerdingerQ")
 _HEIMER_R_SPELL = spell_object("Heimerdinger", "HeimerdingerR")
+
 
 def _turret_damage(ctx: SlotCtx) -> dict[str, Any] | None:
     ability = ctx.ability("Q", min(max(int(ctx.option("q_variant")), 0), 1))
@@ -29,12 +30,12 @@ def _turret_damage(ctx: SlotCtx) -> dict[str, Any] | None:
     attacks = min(max(int(ctx.option("q_turret_attacks")), 1), 12)
     ap = ctx.stat("ability_power")
     if variant == 0:
-        shot = (data_value_at_rank(_HEIMER_Q_SPELL, "BaseDamage", rank) + data_value_at_rank(_HEIMER_Q_SPELL, "TurretAPRatio", rank) * ap)
-        beam = (data_value_at_rank(_HEIMER_Q_SPELL, "BaseDamageBeam", rank) + data_value_at_rank(_HEIMER_Q_SPELL, "BeamAPRatio", rank) * ap)
+        shot = data_value_at_rank(_HEIMER_Q_SPELL, "BaseDamage", rank) + data_value_at_rank(_HEIMER_Q_SPELL, "TurretAPRatio", rank) * ap
+        beam = data_value_at_rank(_HEIMER_Q_SPELL, "BaseDamageBeam", rank) + data_value_at_rank(_HEIMER_Q_SPELL, "BeamAPRatio", rank) * ap
         name = "H-28G Evolution Turret"
     else:
         r_rank = min(max(ctx.rank_for("R"), 1), 3)
-        shot = (data_value_at_rank(_HEIMER_R_SPELL, "QUltBaseDamage", r_rank) + calculation_coefficient(_HEIMER_R_SPELL, "QUltDamage") * ap)
+        shot = data_value_at_rank(_HEIMER_R_SPELL, "QUltBaseDamage", r_rank) + calculation_coefficient(_HEIMER_R_SPELL, "QUltDamage") * ap
         beam = (
             data_value_at_rank(_HEIMER_R_SPELL, "QUltBaseDamageBeam", r_rank)
             + calculation_coefficient(_HEIMER_R_SPELL, "QUltDamageBeam") * ap
@@ -42,21 +43,23 @@ def _turret_damage(ctx: SlotCtx) -> dict[str, Any] | None:
         name = "H-28Q Apex Turret"
     total_shots = turret_count * attacks
     beam_count = min(max(int(ctx.option("q_beams")), 0), turret_count)
-    parts = [DamagePart("magic", shot, count=total_shots, time_offset=0.0, hit_interval=1.0 if variant else 1.75,)]
+    parts = [DamagePart("magic", shot, count=total_shots, time_offset=0.0, hit_interval=1.0 if variant else 1.75)]
     if beam_count:
         parts.append(DamagePart("magic", beam, count=beam_count, time_offset=2.0, hit_interval=1.0))
     cooldown = extract_recharge(ctx.ability("Q", 0), rank)
-    entry = damage_entry(name, rank, cooldown, sum(p.amount * p.count for p in parts), "magic",)
+    entry = damage_entry(name, rank, cooldown, sum(p.amount * p.count for p in parts), "magic")
     entry["parts"] = tuple(parts)
     entry["event_order_certified"] = "sourced turret attack and beam cadence"
-    entry["detail"] = (f"{turret_count} {name} unit(s), {attacks} shot(s) each, {beam_count} charged beam(s).")
+    entry["detail"] = f"{turret_count} {name} unit(s), {attacks} shot(s) each, {beam_count} charged beam(s)."
     return entry
+
 
 _W_LATER_TIME_OFFSET = 0.35
 _W_HIT_INTERVAL = 0.08
 _E_TIME_OFFSET = 0.6
 _E_UPGRADED_VALUES = (100.0, 200.0, 300.0)
 _E_UPGRADED_AP_RATIO = 0.60
+
 
 class _MicroRocketsRule(NamedTuple):
     first_row_attribute: str
@@ -71,6 +74,7 @@ class _MicroRocketsRule(NamedTuple):
 
     def public_receipt(self) -> dict[str, Any]:
         return state_receipt("Heimerdinger — Hextech Micro-Rockets (W)", self)
+
 
 HEIMER_W_ROCKETS_RULE = _MicroRocketsRule(
     first_row_attribute="Initial Rocket Magic Damage",
@@ -95,6 +99,7 @@ HEIMER_W_ROCKETS_RULE = _MicroRocketsRule(
     ),
 )
 
+
 class _GrenadeRule(NamedTuple):
     base_row_attribute: str
     upgraded_values: tuple[float, ...]
@@ -105,6 +110,7 @@ class _GrenadeRule(NamedTuple):
 
     def public_receipt(self) -> dict[str, Any]:
         return state_receipt("Heimerdinger — CH-2/CH-3X Electron Storm Grenade (E)", self)
+
 
 HEIMER_E_GRENADE_RULE = _GrenadeRule(
     base_row_attribute="Magic Damage",
@@ -127,6 +133,7 @@ HEIMER_E_GRENADE_RULE = _GrenadeRule(
     ),
 )
 
+
 @ranked_slot
 def _micro_rockets(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     rockets = min(max(int(ctx.option("w_rockets")), 1), 5)
@@ -136,11 +143,12 @@ def _micro_rockets(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
     later = extract_named(ability, "Subsequent Rocket Magic Damage", rank, ctx.stats, ctx.target)
     parts = [DamagePart("magic", first, time_offset=extract_cast_time(ability))]
     if rockets > 1:
-        parts.append(DamagePart("magic", later, count=rockets - 1, time_offset=_W_LATER_TIME_OFFSET, hit_interval=_W_HIT_INTERVAL,))
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), first + later * (rockets - 1), "magic",)
+        parts.append(DamagePart("magic", later, count=rockets - 1, time_offset=_W_LATER_TIME_OFFSET, hit_interval=_W_HIT_INTERVAL))
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), first + later * (rockets - 1), "magic")
     entry["parts"] = tuple(parts)
-    entry["detail"] = (f"{rockets} authored rockets; subsequent rockets use the reduced champion damage row.")
+    entry["detail"] = f"{rockets} authored rockets; subsequent rockets use the reduced champion damage row."
     return entry
+
 
 def _grenade(ctx: SlotCtx) -> dict[str, Any] | None:
     variant = min(max(int(ctx.option("e_upgrade")), 0), 1)
@@ -154,19 +162,18 @@ def _grenade(ctx: SlotCtx) -> dict[str, Any] | None:
     else:
         r_rank = min(max(ctx.rank_for("R"), 1), 3)
         value = _E_UPGRADED_VALUES[r_rank - 1] + _E_UPGRADED_AP_RATIO * ctx.stat("ability_power")
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ctx.ability("E", 0), rank), value, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ctx.ability("E", 0), rank), value, "magic")
     entry["parts"] = (DamagePart("magic", value, time_offset=_E_TIME_OFFSET),)
-    entry["detail"] = ("One champion damage instance; bounces, stun and slow are sourced control state.")
+    entry["detail"] = "One champion damage instance; bounces, stun and slow are sourced control state."
     return entry
 
+
 _upgrade = no_damage_slot(
-    "The ultimate is an empowerment toggle; its selected Q/W/E variant "
-    "carries the outgoing damage.",
-    name="UPGRADE!!!",
+    "The ultimate is an empowerment toggle; its selected Q/W/E variant " "carries the outgoing damage.", name="UPGRADE!!!"
 )
 
 SLOTS = {
-    "P": lambda ctx: no_damage(ctx, name="Hextech Affinity", reason="The passive is movement speed near allied structures or turrets.",),
+    "P": lambda ctx: no_damage(ctx, name="Hextech Affinity", reason="The passive is movement speed near allied structures or turrets."),
     "Q": _turret_damage,
     "W": _micro_rockets,
     "E": _grenade,

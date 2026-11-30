@@ -15,7 +15,7 @@ from .packet_module import build_packet_module
 from .shared_option_keys import RENGAR_FEROCITY
 from .slot_cc import CC_PER_PART
 from .slot_entries import STEROID_ZERO, damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 
 PACKET_SHA256 = "bc9f962c63c4eaabd3333b892d9f7d876578e1d3ae0f9fe1fb0256afb3232d50"
 
@@ -24,13 +24,14 @@ _FEROCITY_MAX = int(data_value(_RENGAR_P_SPELL, "MaxFerocity"))
 
 _R_SHRED_SECONDS = data_value(spell_object("Rengar", "RengarR"), "ArmorShredDuration")
 
+
 @ranked_slot
 def _thrill_of_the_hunt(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     landed = bool(ctx.option("r_thrill_attack"))
     shred = extract_value(ability, "Armor Reduction", rank)
     movement = extract_value(ability, "Bonus Movement Speed", rank)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
     if landed and shred > 0.0:
         entry["target_debuff"] = {"armor_reduction_flat": shred, "duration": _R_SHRED_SECONDS}
     entry["detail"] = (
@@ -44,6 +45,7 @@ def _thrill_of_the_hunt(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         else ("not armed: r_thrill_attack is off, so no empowered attack " f"lands and the {shred:g} armour shred is not applied")
     )
     return entry
+
 
 _thrill_of_the_hunt.phase = DEBUFF
 
@@ -64,6 +66,7 @@ RENGAR_FEROCITY_STACK_RULE = StackRule(
     ),
 )
 
+
 def _ferocity_bonus(ctx: SlotCtx, ability: Mapping[str, Any], attribute: str) -> float | None:
     for effect in ability.get("effects", []):
         if "Ferocity Bonus" not in effect.get("description", ""):
@@ -74,11 +77,14 @@ def _ferocity_bonus(ctx: SlotCtx, ability: Mapping[str, Any], attribute: str) ->
         return sum_modifiers(leveling, ctx.level, ctx.stats, ctx.target)
     return None
 
+
 def _ferocity_state(ctx: SlotCtx) -> TimedStackState:
-    return TimedStackState(RENGAR_FEROCITY_STACK_RULE, starting_stacks=max(0, min(int(ctx.option(RENGAR_FEROCITY)), _FEROCITY_MAX)),)
+    return TimedStackState(RENGAR_FEROCITY_STACK_RULE, starting_stacks=max(0, min(int(ctx.option(RENGAR_FEROCITY)), _FEROCITY_MAX)))
+
 
 def _ferocity(ctx: SlotCtx) -> int:
     return _ferocity_state(ctx).stacks
+
 
 @ability_slot()
 def _unseen_predator(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -94,6 +100,7 @@ def _unseen_predator(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | 
         reason=(f"Ferocity: {state}.  Bonetooth Necklace trophies (up to 5, " "1-36% bonus AD) are state; brush leap is mobility state."),
     )
 
+
 class _FerocityBranch(NamedTuple):
     dmg_type: str
     base_row: str
@@ -102,6 +109,7 @@ class _FerocityBranch(NamedTuple):
     empowered_detail: str
     base_cc: str | None = None
     ferocity_cc: str | None = None
+
 
 _SAVAGERY = _FerocityBranch(
     dmg_type="physical",
@@ -135,6 +143,7 @@ _BOLA_STRIKE = _FerocityBranch(
     ferocity_cc="root",
 )
 
+
 def _ferocity_entry(ctx: SlotCtx, ability: Mapping[str, Any], rank: int, branch: _FerocityBranch) -> dict[str, Any]:
     dmg_type = branch.dmg_type
     base = extract_named(ability, branch.base_row, rank, ctx.stats, ctx.target)
@@ -153,17 +162,21 @@ def _ferocity_entry(ctx: SlotCtx, ability: Mapping[str, Any], rank: int, branch:
     entry["detail"] = branch.empowered_detail if empowered else branch.base_detail
     return entry
 
+
 @ranked_slot
 def _savagery(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return _ferocity_entry(ctx, ability, rank, _SAVAGERY)
+
 
 @ranked_slot
 def _battle_roar(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return _ferocity_entry(ctx, ability, rank, _BATTLE_ROAR)
 
+
 @ranked_slot
 def _bola_strike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return _ferocity_entry(ctx, ability, rank, _BOLA_STRIKE)
+
 
 MODULE_CC = {"Q": "none", "W": "none", "E": CC_PER_PART, "P": "none", "R": "none"}
 
@@ -171,38 +184,26 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Rengar",
     PACKET_SHA256,
     assumption_overrides=(
-        "W (Battle Roar) stores 50% of post-mitigation damage taken in the last 1.5s "
-        "as grey health.",
-        "The active heals the stored pool; the grey-health primitive authors it at "
-        "each W cast.",
+        "W (Battle Roar) stores 50% of post-mitigation damage taken in the last 1.5s " "as grey health.",
+        "The active heals the stored pool; the grey-health primitive authors it at " "each W cast.",
         "Ferocity is a typed kernel stack state: cap 4, each stack lasting 1 second.",
-        "A later trigger does not refresh the timer; expiry is held off for 10s after "
-        "damage dealt or taken.",
+        "A later trigger does not refresh the timer; expiry is held off for 10s after " "damage dealt or taken.",
         "That exclusion covers damage-over-time and proc damage.",
-        "At 4 stacks the next Q, W or E cast is empowered and prices the wiki "
-        "Ferocity Bonus, spending all.",
+        "At 4 stacks the next Q, W or E cast is empowered and prices the wiki " "Ferocity Bonus, spending all.",
         "The 1-second value is prose in the reviewed P template, rev 2864152.",
-        "Live in-fight gains are not wired: the resolver feeds no per-cast stack "
-        "events into champion parses.",
-        "The fight starts from the seeded state and the kernel receipt documents the "
-        "rule.",
+        "Live in-fight gains are not wired: the resolver feeds no per-cast stack " "events into champion parses.",
+        "The fight starts from the seeded state and the kernel receipt documents the " "rule.",
         "p_ferocity is the explicit pre-stack state; 0 prices base Q/W/E",
         "Q's base damage is the rank array, 20 to 160 + 5% AD.",
         "Q's empower is the per-level Ferocity Bonus array, 35 to 260 + 20% AD.",
-        "R (Thrill of the Hunt) prices its armour reduction as a target_debuff: "
-        "15/20/25 for the sourced 4s.",
+        "R (Thrill of the Hunt) prices its armour reduction as a target_debuff: " "15/20/25 for the sourced 4s.",
         "R applies it when r_thrill_attack is on (the default).",
-        "The engine weights the shred by the fight share its window covers, timed "
-        "from the cast.",
+        "The engine weights the shred by the fight share its window covers, timed " "from the cast.",
         "That is 2 seconds before the empowered attack lands.",
-        "The 100% AD rider on that attack, the camouflage and the movement speed are "
-        "not priced.",
-        "rengar.bin.json RengarR carries BonusDamage at bonus-AD coefficient 1.0 "
-        "against the wiki's '100% AD'.",
-        "It also carries a 7-value ArmorShred array against the wiki's 3-value "
-        "leveling row.",
-        "No marked-target or Unseen-Predator proc kernel exists to gate the ambush "
-        "attack.",
+        "The 100% AD rider on that attack, the camouflage and the movement speed are " "not priced.",
+        "rengar.bin.json RengarR carries BonusDamage at bonus-AD coefficient 1.0 " "against the wiki's '100% AD'.",
+        "It also carries a 7-value ArmorShred array against the wiki's 3-value " "leveling row.",
+        "No marked-target or Unseen-Predator proc kernel exists to gate the ambush " "attack.",
     ),
     slot_parsers={"P": _unseen_predator, "Q": _savagery, "W": _battle_roar, "E": _bola_strike, "R": _thrill_of_the_hunt},
     slot_order=REQUIRED_CHAMPION_SLOTS,

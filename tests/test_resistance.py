@@ -11,11 +11,7 @@ import pytest
 from src.calculator.fight.resists import Resists
 from src.calculator.interpreters import resistance_shred
 from src.calculator.item_behavior import FightFacts, Resistance
-from src.calculator.resistance import (
-    apply_armor_penetration,
-    apply_magic_penetration,
-    apply_resistance,
-)
+from src.calculator.resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance
 
 
 class TestApplyResistance:
@@ -124,12 +120,7 @@ class TestServedEffectiveMr:
             mr_shred=resistance_shred.resolve_slot(
                 ["Bloodletter's Curse"],
                 Resistance.MAGIC_RESIST,
-                facts=FightFacts(
-                    level=18,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=False,
-                ),
+                facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=False),
             ),
         )
         resists.resolve_magic()
@@ -141,16 +132,15 @@ class TestServedEffectiveMr:
         stacked = self._resists()
         stacked.apply_shred_stacks(6)
 
-        assert stacked.effective_mr == pytest.approx(21.12)
+        assert stacked.effective_mr == pytest.approx(20.533333333333335)
         assert stacked.effective_mr < unshredded.effective_mr
 
     def test_a_cast_meets_the_averaged_terminus_pen_a_swing_does(self) -> None:
-        """30% stat pen carries the 10% max-stack share; the fight serves the
-        20% average folded onto the other 20%: 1 - 0.8 x 0.8 = 36%."""
+        """30% stat pen unfolds the 10% max-stack share multiplicatively: 1 - (0.7 / 0.9) * 0.8 = 17/45."""
         resists = self._resists()
 
-        assert resists.effective_magic_pen_percent == pytest.approx(0.36)
-        assert resists.effective_mr_pre_ult == pytest.approx(60.0 * 0.64)
+        assert resists.effective_magic_pen_percent == pytest.approx(17.0 / 45.0)
+        assert resists.effective_mr_pre_ult == pytest.approx(60.0 * (28.0 / 45.0))
         assert resists.effective_mr == resists.effective_mr_pre_ult
 
     def test_no_stacks_serves_the_plain_variant(self) -> None:

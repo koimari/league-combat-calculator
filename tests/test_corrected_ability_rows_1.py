@@ -47,15 +47,7 @@ def _fight(
 ) -> dict:
     """Run one /api/calculate one-rotation fight and return the full JSON."""
     if enemies is None:
-        enemies = [
-            {
-                "champion": enemy,
-                "level": 18,
-                "items": [],
-                "role": "mid",
-                "ability_ranks": dict(_ENEMY_RANKS),
-            }
-        ]
+        enemies = [{"champion": enemy, "level": 18, "items": [], "role": "mid", "ability_ranks": dict(_ENEMY_RANKS)}]
     payload = {
         "champion": champion,
         "level": level,
@@ -78,23 +70,16 @@ def _main_sources(data: dict) -> dict[str, float]:
     """Main participant's per-ability fight damage by ability name."""
     for participant in data["combat"]["breakdown"]:
         if participant["participant_id"] == "main":
-            return {
-                source["name"]: source["total_damage"]
-                for source in participant["sources"]
-            }
+            return {source["name"]: source["total_damage"] for source in participant["sources"]}
     raise AssertionError("main participant missing")
 
 
 def _main_stats(data: dict) -> dict:
-    return next(
-        p for p in data["combat"]["participants"] if p["participant_id"] == "main"
-    )["stats"]
+    return next(p for p in data["combat"]["participants"] if p["participant_id"] == "main")["stats"]
 
 
 def _enemy_stats(data: dict) -> dict:
-    return next(
-        p for p in data["combat"]["participants"] if p["participant_id"] != "main"
-    )["stats"]
+    return next(p for p in data["combat"]["participants"] if p["participant_id"] != "main")["stats"]
 
 
 def _mitigated(raw: float, resistance: float) -> float:
@@ -107,11 +92,7 @@ def _parse(champion: str, *, ranks: dict | None = None, options: dict | None = N
     from src.calculator.champions import parse_champion_abilities
 
     with Path("data/champions.json").open(encoding="utf-8") as handle:
-        champion_data = next(
-            value
-            for value in json.load(handle).values()
-            if value.get("name") == champion
-        )
+        champion_data = next(value for value in json.load(handle).values() if value.get("name") == champion)
     stats = _fight(champion, ranks=ranks, options=options)["champion_stats"]
     return parse_champion_abilities(
         champion_data,
@@ -119,11 +100,7 @@ def _parse(champion: str, *, ranks: dict | None = None, options: dict | None = N
         float(stats["ability_power"]),
         ability_ranks=ranks or dict(_RANKS),
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 1000.0,
-            "target_current_health": 1000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 1000.0, "target_current_health": 1000.0, "target_missing_health": 0.0},
         champion_options=options or {},
     )
 
@@ -143,19 +120,13 @@ def test_tryndamere_q_deals_no_damage():
     # Spinning Slash (rank 5: 240 flat + 100% bonus AD + 80% AP) is the
     # only ability damage; bonus AD and AP are 0 with no items.
     assert "Spinning Slash" in sources
-    assert sources["Spinning Slash"] == pytest.approx(
-        _mitigated(240.0, float(data["effective_armor"])), abs=0.06
-    )
+    assert sources["Spinning Slash"] == pytest.approx(_mitigated(240.0, float(data["effective_armor"])), abs=0.06)
 
 
 def test_tryndamere_bloodlust_heal_still_fires_after_row_removal():
     """E1's Bloodlust heal must survive the removal of the Q damage row."""
     data = _fight("Tryndamere")
-    heals = [
-        event
-        for event in data["combat"]["healing_events"]
-        if event.get("attacker") == "main" and event.get("source") == "Bloodlust"
-    ]
+    heals = [event for event in data["combat"]["healing_events"] if event.get("attacker") == "main" and event.get("source") == "Bloodlust"]
     assert heals, "Bloodlust heal missing after Q damage-row removal"
     # Minimum Heal rank 5 = 70 flat + 30% AP; no items -> 0 AP.
     assert all(event["raw_amount"] == pytest.approx(70.0) for event in heals)
@@ -183,9 +154,7 @@ def test_zed_death_mark_fight_damage_matches_stored_formula():
     ad = float(data["champion_stats"]["attack_damage"])
     expected_raw = ad + 0.55 * (240.0 + 160.0)
     sources = _main_sources(data)
-    assert sources["Death Mark"] == pytest.approx(
-        _mitigated(expected_raw, float(data["effective_armor"])), abs=0.06
-    )
+    assert sources["Death Mark"] == pytest.approx(_mitigated(expected_raw, float(data["effective_armor"])), abs=0.06)
 
 
 # ---------------------------------------------------------------------------
@@ -215,9 +184,7 @@ def test_twisted_fate_w_fight_uses_gold_card_default():
     ap = float(data["champion_stats"]["ability_power"])
     expected_raw = 45.0 + ad + 0.5 * ap
     sources = _main_sources(data)
-    assert sources["Gold Card"] == pytest.approx(
-        _mitigated(expected_raw, float(data["effective_mr"])), abs=0.06
-    )
+    assert sources["Gold Card"] == pytest.approx(_mitigated(expected_raw, float(data["effective_mr"])), abs=0.06)
     assert "Pick a Card" not in sources
 
 
@@ -238,25 +205,16 @@ def test_kled_w_reads_actual_rank_not_level():
 
 
 def test_kled_w_fight_uses_actual_w_rank():
-    data = _fight(
-        "Kled",
-        ranks={"Q": 5, "W": 3, "E": 5, "R": 3},
-    )
+    data = _fight("Kled", ranks={"Q": 5, "W": 3, "E": 5, "R": 3})
     main_stats = _main_stats(data)
     enemy_stats = _enemy_stats(data)
     # Rank 3: 40 flat + 5.5% of the target's maximum health; with no auto
     # stream the empowered fourth attack also carries the forced swing
     # (100% AD).  The target is the enemy champion, so its max health is
     # the enemy's actual health.
-    expected_raw = (
-        40.0
-        + (5.5 / 100.0) * float(enemy_stats["health"])
-        + float(main_stats["attack_damage"])
-    )
+    expected_raw = 40.0 + (5.5 / 100.0) * float(enemy_stats["health"]) + float(main_stats["attack_damage"])
     sources = _main_sources(data)
-    assert sources["Violent Tendencies"] == pytest.approx(
-        _mitigated(expected_raw, float(data["effective_armor"])), abs=0.06
-    )
+    assert sources["Violent Tendencies"] == pytest.approx(_mitigated(expected_raw, float(data["effective_armor"])), abs=0.06)
 
 
 # ---------------------------------------------------------------------------
@@ -275,9 +233,7 @@ def test_sion_q_uses_min_max_physical_damage_rows():
     assert min_charge["total_raw"] == pytest.approx(90.0 + 0.8 * ad)
     # Half charge interpolates between the two rows.
     half = _parse("Sion", options={"q_charge_fraction": 0.5})["Q"]
-    assert half["total_raw"] == pytest.approx(
-        (90.0 + 0.8 * ad + 350.0 + 2.4 * ad) / 2.0
-    )
+    assert half["total_raw"] == pytest.approx((90.0 + 0.8 * ad + 350.0 + 2.4 * ad) / 2.0)
 
 
 def test_sion_q_fight_damage_uses_maximum_physical_damage():
@@ -289,9 +245,7 @@ def test_sion_q_fight_damage_uses_maximum_physical_damage():
     # so the 25% armor-reduction shred is applied BEFORE Q's own hit — the
     # fully charged Decimating Smash mitigates at the shredded armor.
     enemy_armor = float(_enemy_stats(data)["armor"])
-    assert sources["Decimating Smash"] == pytest.approx(
-        _mitigated(expected_raw, enemy_armor * 0.75), abs=0.06
-    )
+    assert sources["Decimating Smash"] == pytest.approx(_mitigated(expected_raw, enemy_armor * 0.75), abs=0.06)
 
 
 # ---------------------------------------------------------------------------

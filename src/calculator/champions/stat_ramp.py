@@ -7,6 +7,7 @@ from typing import Any
 
 from ..ability_atoms import declared_payload, required_declaration
 
+
 @dataclass(frozen=True)
 class StatRampRule:
     per_stack: Mapping[str, float]
@@ -28,8 +29,7 @@ class StatRampRule:
             raise ValueError(f"{self.owner or 'stat_ramp'}: stat_ramp names no stream to " "stack it, so the level never leaves zero")
         if self.stack_duration <= 0.0:
             raise ValueError(
-                f"{self.owner or 'stat_ramp'}: stat_ramp declares no positive "
-                "stack_duration; a stack with no life cannot be walked"
+                f"{self.owner or 'stat_ramp'}: stat_ramp declares no positive " "stack_duration; a stack with no life cannot be walked"
             )
 
     def grant(self, level: float) -> dict[str, float]:
@@ -37,7 +37,8 @@ class StatRampRule:
         scale = self.filled_multiplier if held >= self.max_stacks else 1.0
         return {stat: value * held * scale for stat, value in self.per_stack.items()}
 
-def declared_rule(ability_damages: Mapping[str, Any],) -> tuple[str, StatRampRule] | None:
+
+def declared_rule(ability_damages: Mapping[str, Any]) -> tuple[str, StatRampRule] | None:
     declared = declared_payload(ability_damages, "stat_ramp", one="one stack count carries one stat ramp")
     if declared is None:
         return None
@@ -56,11 +57,9 @@ def declared_rule(ability_damages: Mapping[str, Any],) -> tuple[str, StatRampRul
         owner=owner,
     )
 
+
 def mean_stack_level(
-    rule: StatRampRule,
-    swing_times: Sequence[float],
-    ability_cast_times: Sequence[float],
-    duration_seconds: float,
+    rule: StatRampRule, swing_times: Sequence[float], ability_cast_times: Sequence[float], duration_seconds: float
 ) -> float:
     events: list[float] = []
     if rule.stacks_from_swings:
@@ -72,6 +71,7 @@ def mean_stack_level(
         return 0.0
     met = [_held_at(rule, events[:index], time) for index, time in enumerate(events)]
     return sum(met) / len(met)
+
 
 def _held_at(rule: StatRampRule, events: Sequence[float], instant: float) -> int:
     live: list[float] = []

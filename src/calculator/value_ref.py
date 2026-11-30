@@ -6,10 +6,19 @@ from dataclasses import dataclass
 
 from . import item_effects, rune_effects
 from .reference_vocabulary import (
-    _LINEAR_RAMP_CAP, DERIVED_OPS, LEVEL_SCALES, STRUCTURAL_REASONS, VALUE_REGISTRIES, DerivedOp, LevelScale, StructuralReason,
-    ValueRefError, ValueRegistry,
+    _LINEAR_RAMP_CAP,
+    DERIVED_OPS,
+    LEVEL_SCALES,
+    STRUCTURAL_REASONS,
+    VALUE_REGISTRIES,
+    DerivedOp,
+    LevelScale,
+    StructuralReason,
+    ValueRefError,
+    ValueRegistry,
 )
-from .value_source_receipt import (SourceReceipt, live_registry,)
+from .value_source_receipt import SourceReceipt, live_registry
+
 
 def _entry_receipt(source: ValueSource) -> SourceReceipt | None:
     entry = live_registry(source.registry).get(source.owner)
@@ -24,7 +33,8 @@ def _entry_receipt(source: ValueSource) -> SourceReceipt | None:
         return None
     return SourceReceipt(url=url, revision_id=revision, revision_timestamp=stamp)
 
-def receipt_for(registry: ValueRegistry, owner: str, *, declared: SourceReceipt | None = None,) -> SourceReceipt:
+
+def receipt_for(registry: ValueRegistry, owner: str, *, declared: SourceReceipt | None = None) -> SourceReceipt:
     source = ValueSource(registry, owner)
     entry = _entry_receipt(source)
     if entry is not None:
@@ -37,6 +47,7 @@ def receipt_for(registry: ValueRegistry, owner: str, *, declared: SourceReceipt 
         "family declared no constant receipt — a rule may not be declared "
         "against an unsourced number"
     )
+
 
 @dataclass(frozen=True, slots=True)
 class Const:
@@ -63,6 +74,7 @@ class Const:
         del level
         return float(self.value)
 
+
 @dataclass(frozen=True, slots=True)
 class ValueRef:
     registry: ValueRegistry
@@ -86,6 +98,7 @@ class ValueRef:
             return item_effects.ally_item_effect_value(self.owner, self.key)
         return rune_effects.rune_effect_value(self.owner, self.key)
 
+
 @dataclass(frozen=True, slots=True)
 class ValueSource:
     registry: ValueRegistry
@@ -100,6 +113,7 @@ class ValueSource:
 
     def receipt(self, *, declared: SourceReceipt | None = None) -> SourceReceipt:
         return receipt_for(self.registry, self.owner, declared=declared)
+
 
 @dataclass(frozen=True, slots=True)
 class LevelValueRef:
@@ -136,6 +150,7 @@ class LevelValueRef:
         clamped = max(1, min(cap, int(level)))
         return low + (high - low) * (clamped - 1) / float(cap - 1)
 
+
 @dataclass(frozen=True, slots=True)
 class LateLevelValueRef:
     registry: ValueRegistry
@@ -165,6 +180,7 @@ class LateLevelValueRef:
         increments = max(1, end - start + 1)
         return min(high, low + (high - low) * (level - start + 1) / increments)
 
+
 @dataclass(frozen=True, slots=True)
 class DerivedValueRef:
     op: DerivedOp
@@ -193,8 +209,7 @@ class DerivedValueRef:
             numerator, denominator = values
             if denominator == 0.0:
                 raise ValueRefError(
-                    f"RATIO over {self.operands!r} divides by zero — a zero "
-                    "denominator is a registry defect, not a result"
+                    f"RATIO over {self.operands!r} divides by zero — a zero " "denominator is a registry defect, not a result"
                 )
             return numerator / denominator
         product = 1.0
@@ -202,9 +217,11 @@ class DerivedValueRef:
             product *= value
         return product
 
+
 AnyValueRef = Const | ValueRef | LevelValueRef | LateLevelValueRef | DerivedValueRef
 
-VALUE_REF_TYPES: tuple[type, ...] = (Const, ValueRef, LevelValueRef, LateLevelValueRef, DerivedValueRef,)
+VALUE_REF_TYPES: tuple[type, ...] = (Const, ValueRef, LevelValueRef, LateLevelValueRef, DerivedValueRef)
+
 
 def _resolve(reference: AnyValueRef, level: int | None) -> float:
     if isinstance(reference, (LevelValueRef, LateLevelValueRef)):
@@ -213,10 +230,12 @@ def _resolve(reference: AnyValueRef, level: int | None) -> float:
         return reference.get(level)
     return reference.get(level)
 
+
 def resolve(reference: AnyValueRef, level: int | None = None) -> float:
     if not isinstance(reference, VALUE_REF_TYPES):
         raise ValueRefError(f"{reference!r} is not a value reference; a declaration holds " "references, never numbers")
     return _resolve(reference, level)
+
 
 def resolve_flat(references: Sequence[AnyValueRef]) -> tuple[float, ...]:
     for reference in references:
@@ -228,11 +247,13 @@ def resolve_flat(references: Sequence[AnyValueRef]) -> tuple[float, ...]:
             )
     return tuple(reference.get() for reference in references)
 
-def declared_reference[T](values: Iterable[object], kind: type[T], key: str, stop: type[Exception], *, missing: str,) -> T:
+
+def declared_reference[T](values: Iterable[object], kind: type[T], key: str, stop: type[Exception], *, missing: str) -> T:
     for reference in values:
         if isinstance(reference, kind) and reference.key == key:
             return reference
     raise stop(missing)
+
 
 @dataclass(frozen=True, slots=True)
 class DeclaredNumbers:
@@ -248,8 +269,7 @@ class DeclaredNumbers:
         return self._declared(
             ValueRef,
             key,
-            f"{self.mechanic_id} declares no {key!r} value; {self.noun} reads "
-            "the numbers its declaration names and no others",
+            f"{self.mechanic_id} declares no {key!r} value; {self.noun} reads " "the numbers its declaration names and no others",
         ).get()
 
     def _ramp[T](self, kind: type[T], key: str, level: int, noun: str) -> float:
@@ -262,7 +282,19 @@ class DeclaredNumbers:
     def late_ramp(self, key: str, level: int) -> float:
         return self._ramp(LateLevelValueRef, key, level, "late level ramp")
 
+
 __all__ = [
-    'VALUE_REF_TYPES', 'AnyValueRef', 'Const', 'DeclaredNumbers', 'DerivedValueRef', 'LateLevelValueRef', 'LevelValueRef',
-    'ValueRef', 'ValueSource', 'declared_reference', 'receipt_for', 'resolve', 'resolve_flat',
+    "VALUE_REF_TYPES",
+    "AnyValueRef",
+    "Const",
+    "DeclaredNumbers",
+    "DerivedValueRef",
+    "LateLevelValueRef",
+    "LevelValueRef",
+    "ValueRef",
+    "ValueSource",
+    "declared_reference",
+    "receipt_for",
+    "resolve",
+    "resolve_flat",
 ]

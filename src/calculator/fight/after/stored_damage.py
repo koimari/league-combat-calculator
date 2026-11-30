@@ -10,6 +10,7 @@ from ..results import RotationResult
 from ..rotation.cast_schedule import _CAST_SCHEDULE_EPS
 from ..state import FightState
 
+
 def _add_stored_damage(state: FightState, rotation: RotationResult) -> None:
     source_events = _ordered_damage_events(
         state.breakdown,

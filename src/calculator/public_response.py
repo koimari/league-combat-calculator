@@ -9,11 +9,12 @@ from .champion_loadout import ChampionLoadout
 from .champions import engine_registration_kind
 from .event_row_field import optional_field, required_field
 from .fight_result_row import result_breakdown
-from .timeline_coverage import (aggregate_timeline_coverage,)
+from .timeline_coverage import aggregate_timeline_coverage
 
 _result_field = partial(required_field, kind="fight result", stamper="pipeline.run_fight outside score mode")
 
 ICON_HOSTS = frozenset({"cdn.communitydragon.org", "ddragon.leagueoflegends.com", "raw.communitydragon.org"})
+
 
 def https_icon(url: object) -> str:
     if not isinstance(url, str):
@@ -35,11 +36,13 @@ def https_icon(url: object) -> str:
         return ""
     return url
 
+
 def public_engine_mode(champion_name: str) -> str:
     registration = engine_registration_kind(champion_name)
     if registration == "reviewed_module":
         return "reviewed_event_order"
     return "unregistered"
+
 
 def public_loadout_summary(loadout: ChampionLoadout) -> dict[str, Any]:
     summary = loadout.public_summary()
@@ -47,6 +50,7 @@ def public_loadout_summary(loadout: ChampionLoadout) -> dict[str, Any]:
     summary["item_icons"] = [https_icon(icon) for icon in summary["item_icons"]]
     summary["engine_registration"] = engine_registration_kind(summary["champion"])
     return summary
+
 
 def _public_event_time(event: Mapping[str, object]) -> float | None:
     if "time" not in event:
@@ -62,6 +66,7 @@ def _public_event_time(event: Mapping[str, object]) -> float | None:
         return None
     return round(parsed, 3)
 
+
 def _target_effective_health(result: Mapping[str, object]) -> float:
     return (
         float(_result_field(result, "target_effective_max_health"))
@@ -69,8 +74,10 @@ def _target_effective_health(result: Mapping[str, object]) -> float:
         + float(_result_field(result, "target_healing_received"))
     )
 
+
 def _legacy_overkill(result: Mapping[str, object]) -> float:
-    return max(0.0, float(_result_field(result, "total_damage")) - _target_effective_health(result),)
+    return max(0.0, float(_result_field(result, "total_damage")) - _target_effective_health(result))
+
 
 def _public_damage_event(event: Mapping[str, object]) -> dict[str, object]:
     row: dict[str, object] = {
@@ -102,6 +109,7 @@ def _public_damage_event(event: Mapping[str, object]) -> dict[str, object]:
         row["trigger_time"] = _public_event_time({"time": event.get("trigger_time")})
     return row
 
+
 def serialize_fight_result(result: Mapping[str, object]) -> dict[str, Any]:
     api_breakdown = {}
     for key, entry in result_breakdown(result).items():
@@ -122,13 +130,11 @@ def serialize_fight_result(result: Mapping[str, object]) -> dict[str, Any]:
             "num_non_crits": entry.get("num_non_crits"),
             "crit_damage_per_hit": (round(entry["crit_damage_per_hit"], 1) if entry.get("crit_damage_per_hit") is not None else None),
             "non_crit_damage_per_hit": (
-                round(entry["non_crit_damage_per_hit"], 1)
-                if entry.get("non_crit_damage_per_hit") is not None
-                else None
+                round(entry["non_crit_damage_per_hit"], 1) if entry.get("non_crit_damage_per_hit") is not None else None
             ),
         }
         if has_amount:
-            row["amount_per_proc"] = (round(entry["amount_per_proc"], 1) if entry.get("amount_per_proc") is not None else None)
+            row["amount_per_proc"] = round(entry["amount_per_proc"], 1) if entry.get("amount_per_proc") is not None else None
             row["proc_times"] = optional_field(entry, "proc_times", list) or []
             row["output_type"] = "mana" if entry.get("unit") == "mana" else "health"
         for display_key in ("detail", "damage_display"):
@@ -209,6 +215,7 @@ def serialize_fight_result(result: Mapping[str, object]) -> dict[str, Any]:
         ],
     }
 
+
 def _primary(key: str, results: list[dict[str, Any]]) -> object:
     value = results[0][key]
     if isinstance(value, Mapping):
@@ -217,20 +224,26 @@ def _primary(key: str, results: list[dict[str, Any]]) -> object:
         return list(value)
     return value
 
+
 def _any_true(key: str, results: list[dict[str, Any]]) -> object:
     return any(result[key] for result in results)
+
 
 def _concat(key: str, results: list[dict[str, Any]]) -> object:
     return [event for result in results for event in result[key]]
 
+
 def _concat_stamped(key: str, results: list[dict[str, Any]]) -> object:
     return [dict(event, target_index=target_index) for target_index, result in enumerate(results) for event in result[key]]
+
 
 def _summed(key: str, results: list[dict[str, Any]]) -> object:
     return round(sum(float(result[key]) for result in results), 1)
 
-def _summed_measure(measure: Callable[[Mapping[str, object]], float],) -> Callable[[str, list[dict[str, Any]]], object]:
+
+def _summed_measure(measure: Callable[[Mapping[str, object]], float]) -> Callable[[str, list[dict[str, Any]]], object]:
     return lambda _key, results: round(sum(measure(result) for result in results), 1)
+
 
 def _summed_by_damage_type(key: str, results: list[dict[str, Any]]) -> object:
     damage_types = {"physical": 0.0, "magic": 0.0, "true": 0.0}
@@ -239,8 +252,10 @@ def _summed_by_damage_type(key: str, results: list[dict[str, Any]]) -> object:
             damage_types[damage_type] = damage_types.get(damage_type, 0.0) + amount
     return {damage_type: round(amount, 1) for damage_type, amount in damage_types.items()}
 
+
 def _combined_timeline_coverage(_key: str, results: list[dict[str, Any]]) -> object:
     return aggregate_timeline_coverage(results)
+
 
 def _summed_breakdown(key: str, results: list[dict[str, Any]]) -> object:
     target_count = len(results)
@@ -278,6 +293,7 @@ def _summed_breakdown(key: str, results: list[dict[str, Any]]) -> object:
         entry["detail"] = f"Across {target_count} selected {target_label}"
     return breakdown
 
+
 _PUBLIC_FIELD_POLICIES: dict[str, Callable[[str, list[dict[str, Any]]], object]] = {
     "champion_stats": _primary,
     "champion_stats_state": _primary,
@@ -314,6 +330,7 @@ _PUBLIC_FIELD_POLICIES: dict[str, Callable[[str, list[dict[str, Any]]], object]]
     "auto_attack_schedule": _primary,
     "damage_events": _concat_stamped,
 }
+
 
 def aggregate_public_results(results: list[dict[str, Any]]) -> dict[str, Any]:
     return {key: combine(key, results) for key, combine in _PUBLIC_FIELD_POLICIES.items()}

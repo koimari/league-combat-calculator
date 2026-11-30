@@ -6,7 +6,15 @@ from functools import partial
 
 from ..ability_spec import DamageClass
 from ..item_behavior import (
-    BehaviorRule, BuildContext, CompiledSlot, EngineLane, FightFacts, KernelField, RampModel, Resistance, ResistanceShredRule,
+    BehaviorRule,
+    BuildContext,
+    CompiledSlot,
+    EngineLane,
+    FightFacts,
+    KernelField,
+    RampModel,
+    Resistance,
+    ResistanceShredRule,
     RuleFamily,
 )
 from ..item_behavior_catalog import build_context
@@ -22,10 +30,12 @@ MIXED_DAMAGE_TYPE = "mixed"
 
 _CESARO_SATURATED_STACK_FRACTION = 0.8
 
+
 def event_damage_classes(damage_type: str) -> frozenset[DamageClass]:
     if damage_type == MIXED_DAMAGE_TYPE:
         return frozenset({DamageClass.MAGIC, DamageClass.PHYSICAL})
     return frozenset(damage_class for damage_class in DamageClass if damage_class.value == damage_type)
+
 
 def ramp_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
@@ -41,13 +51,14 @@ def ramp_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tupl
         field(SHRED_LEADING_STACKS_FIELD, resolve(ramp.leading_stacks, ctx.level)),
     )
 
+
 @dataclass(frozen=True, slots=True)
 class ShredSlot(CompiledSlot):
     resistance: Resistance
     rule: BehaviorRule
     fields: tuple[KernelField, ...]
     stop = InterpretationError
-    missing = ("{mechanic_id} compiles no {name!r} field; the engine asked its " "declaration a question it does not answer")
+    missing = "{mechanic_id} compiles no {name!r} field; the engine asked its " "declaration a question it does not answer"
 
     @property
     def _payload(self) -> ResistanceShredRule:
@@ -78,7 +89,7 @@ class ShredSlot(CompiledSlot):
             )
         cap = self.max_stacks
         hits = applying_events + int(self.value(SHRED_LEADING_STACKS_FIELD))
-        average_stacks = (cap * _CESARO_SATURATED_STACK_FRACTION if hits >= cap else hits / 2.0)
+        average_stacks = cap * _CESARO_SATURATED_STACK_FRACTION if hits >= cap else hits / 2.0
         return self.per_stack * average_stacks
 
     def reduction_percent(self, stacks: int) -> float:
@@ -95,14 +106,14 @@ class ShredSlot(CompiledSlot):
     def owner(self) -> str:
         return self.rule.owner
 
+
 def shred_rules(owners: Sequence[str], resistance: Resistance) -> tuple[BehaviorRule, ...]:
     return tuple(
-        rule
-        for rule in rules_of(owners, RuleFamily.RESISTANCE_SHRED, ResistanceShredRule)
-        if rule.payload.resistance is resistance
+        rule for rule in rules_of(owners, RuleFamily.RESISTANCE_SHRED, ResistanceShredRule) if rule.payload.resistance is resistance
     )
 
-def _resolve_slot(owners: Sequence[str], resistance: Resistance, lane: EngineLane, *, facts: FightFacts,) -> ShredSlot | None:
+
+def _resolve_slot(owners: Sequence[str], resistance: Resistance, lane: EngineLane, *, facts: FightFacts) -> ShredSlot | None:
     rules = shred_rules(owners, resistance)
     if not rules:
         return None
@@ -114,15 +125,26 @@ def _resolve_slot(owners: Sequence[str], resistance: Resistance, lane: EngineLan
             "fold"
         )
     rule = rules[0]
-    return ShredSlot(resistance=resistance, rule=rule, fields=ramp_fields(rule, build_context(rule.owner, facts), lane,),)
+    return ShredSlot(resistance=resistance, rule=rule, fields=ramp_fields(rule, build_context(rule.owner, facts), lane))
 
-def resolve_slot(owners: Sequence[str], resistance: Resistance, *, facts: FightFacts,) -> ShredSlot | None:
+
+def resolve_slot(owners: Sequence[str], resistance: Resistance, *, facts: FightFacts) -> ShredSlot | None:
     return _resolve_slot(owners, resistance, EngineLane.PAIR_ENGINE, facts=facts)
 
-def walk_slot(owners: Sequence[str], resistance: Resistance, *, facts: FightFacts,) -> ShredSlot | None:
+
+def walk_slot(owners: Sequence[str], resistance: Resistance, *, facts: FightFacts) -> ShredSlot | None:
     return _resolve_slot(owners, resistance, EngineLane.RECEIPT_WALK, facts=facts)
 
+
 __all__ = [
-    'MIXED_DAMAGE_TYPE', 'SHRED_LEADING_STACKS_FIELD', 'SHRED_MAX_STACKS_FIELD', 'SHRED_PER_STACK_FIELD', 'ShredSlot',
-    'event_damage_classes', 'ramp_fields', 'resolve_slot', 'shred_rules', 'walk_slot',
+    "MIXED_DAMAGE_TYPE",
+    "SHRED_LEADING_STACKS_FIELD",
+    "SHRED_MAX_STACKS_FIELD",
+    "SHRED_PER_STACK_FIELD",
+    "ShredSlot",
+    "event_damage_classes",
+    "ramp_fields",
+    "resolve_slot",
+    "shred_rules",
+    "walk_slot",
 ]

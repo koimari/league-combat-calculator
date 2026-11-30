@@ -68,9 +68,7 @@ class TestLegendAlacrity:
     def test_the_default_is_no_stacks_and_the_disclosure_says_so(self):
         effect = rune_effects.resolve_rune("Legend: Alacrity")
         assert "18% at its 10-stack maximum" in effect.disclosures[0]
-        assert "'legend_stacks' option, whose default is no stacks" in (
-            effect.disclosures[0]
-        )
+        assert "'legend_stacks' option, whose default is no stacks" in (effect.disclosures[0])
 
     def test_its_option_is_a_count_bounded_by_the_cached_ceiling(self):
         option = precision.OPTIONS["Legend: Alacrity"][0]
@@ -90,28 +88,17 @@ class TestLegendBloodline:
         """0.45% life steal per stack; 85 bonus health only at fifteen."""
         effect = rune_effects.resolve_rune("Legend: Bloodline")
         assert isinstance(effect, rune_effects.RuneMultiStatGrantEffect)
-        assert effect.stats == (
-            rune_effects.RuneStat.LIFESTEAL_PERCENT,
-            rune_effects.RuneStat.BONUS_HEALTH,
-        )
+        assert effect.stats == (rune_effects.RuneStat.LIFESTEAL_PERCENT, rune_effects.RuneStat.BONUS_HEALTH)
         steal = rune_effects.RuneStat.LIFESTEAL_PERCENT
         health = rune_effects.RuneStat.BONUS_HEALTH
         assert effect.declared_amounts(_context()) == {steal: 0.0, health: 0.0}
-        assert effect.declared_amounts(_context(stacks=14)) == {
-            steal: pytest.approx(6.3),
-            health: 0.0,
-        }
-        assert effect.declared_amounts(_context(stacks=15)) == {
-            steal: pytest.approx(6.75),
-            health: pytest.approx(85.0),
-        }
+        assert effect.declared_amounts(_context(stacks=14)) == {steal: pytest.approx(6.3), health: 0.0}
+        assert effect.declared_amounts(_context(stacks=15)) == {steal: pytest.approx(6.75), health: pytest.approx(85.0)}
 
     def test_the_life_steal_reaches_the_channel_the_heal_walk_reads(self):
         """6.75% at fifteen stacks, and the fight turns it into heal packets."""
         effect = rune_effects.resolve_rune("Legend: Bloodline")
-        assert "0.45% life steal per Legend stack (6.75% at its 15-stack" in (
-            effect.disclosures[0]
-        )
+        assert "0.45% life steal per Legend stack (6.75% at its 15-stack" in (effect.disclosures[0])
         assert "life-steal walk turns into heal packets" in effect.disclosures[0]
 
     def test_a_channel_the_rune_did_not_declare_is_refused(self):
@@ -146,10 +133,7 @@ class TestLegendHaste:
 
     def test_the_channel_is_not_the_one_the_ultimate_reads(self):
         """The whole reason for a second haste channel, pinned."""
-        assert (
-            rune_effects.RuneStat.BASIC_ABILITY_HASTE
-            is not rune_effects.RuneStat.ABILITY_HASTE
-        )
+        assert rune_effects.RuneStat.BASIC_ABILITY_HASTE is not rune_effects.RuneStat.ABILITY_HASTE
         effect = rune_effects.resolve_rune("Legend: Haste")
         assert "15 at its 10-stack maximum" in effect.disclosures[0]
         assert "basic abilities' cooldowns and nothing else" in effect.disclosures[1]
@@ -166,32 +150,15 @@ class TestLegendHaste:
         ultimate's cooldown is untouched (one cast either way) while Q and W
         each gain one, and the total moves by exactly those two casts.
         """
-        request = {
-            "champion": "Ahri",
-            "level": 11,
-            "items": [],
-            "fight_mode": "time_based",
-            "fight_duration": 20.0,
-        }
+        request = {"champion": "Ahri", "level": 11, "items": [], "fight_mode": "time_based", "fight_duration": 20.0}
         bare = calculate_payload(dict(request))
-        stacked = calculate_payload(
-            {
-                **request,
-                "minor_runes": ["Legend: Haste"],
-                "rune_options": {"Legend: Haste": {"legend_stacks": 10}},
-            }
-        )
+        stacked = calculate_payload({**request, "minor_runes": ["Legend: Haste"], "rune_options": {"Legend: Haste": {"legend_stacks": 10}}})
         assert bare["champion_stats"]["basic_ability_haste"] == 0.0
         assert stacked["champion_stats"]["basic_ability_haste"] == pytest.approx(15.0)
-        assert bare["champion_stats"]["ability_haste"] == (
-            stacked["champion_stats"]["ability_haste"]
-        )
+        assert bare["champion_stats"]["ability_haste"] == (stacked["champion_stats"]["ability_haste"])
 
         def casts(result):
-            return {
-                slot: result["breakdown"][slot]["casts"]
-                for slot in ("Q", "W", "E", "R")
-            }
+            return {slot: result["breakdown"][slot]["casts"] for slot in ("Q", "W", "E", "R")}
 
         assert casts(bare) == {"Q": 3, "W": 3, "E": 2, "R": 1}
         assert casts(stacked) == {"Q": 4, "W": 4, "E": 2, "R": 1}
@@ -199,13 +166,7 @@ class TestLegendHaste:
         assert stacked["total_damage"] == pytest.approx(1365.5, abs=0.05)
 
     def test_without_stacks_it_grants_nothing_and_the_fight_is_unchanged(self):
-        request = {
-            "champion": "Ahri",
-            "level": 11,
-            "items": [],
-            "fight_mode": "time_based",
-            "fight_duration": 20.0,
-        }
+        request = {"champion": "Ahri", "level": 11, "items": [], "fight_mode": "time_based", "fight_duration": 20.0}
         bare = calculate_payload(dict(request))
         unstacked = calculate_payload({**request, "minor_runes": ["Legend: Haste"]})
         assert unstacked["champion_stats"] == bare["champion_stats"]
@@ -215,12 +176,7 @@ class TestLegendHaste:
 class TestTheRowThatPaysOnATakedown:
     """Row 1: Triumph's takedown the fight can score, and two it cannot."""
 
-    @pytest.mark.parametrize(
-        ("name", "phrase"),
-        [
-            ("Presence of Mind", "not gated by a resource"),
-        ],
-    )
+    @pytest.mark.parametrize(("name", "phrase"), [("Presence of Mind", "not gated by a resource")])
     def test_each_is_withheld_for_the_reason_it_states(self, name, phrase):
         effect = rune_effects.resolve_rune(name)
         assert isinstance(effect, rune_effects.RuneNoDamageEffect)
@@ -248,9 +204,7 @@ class TestTheRowThatPaysOnATakedown:
         assert isinstance(effect, rune_effects.RuneHealEffect)
         assert effect.trigger is rune_effects.RuneHealTrigger.TAKEDOWNS
         assert effect.delay_seconds == 0.0
-        assert effect.amount(_heal_inputs(health=2358.0, level=18)) == (
-            pytest.approx(23.0)
-        )
+        assert effect.amount(_heal_inputs(health=2358.0, level=18)) == (pytest.approx(23.0))
 
     def test_absorb_life_pays_a_fight_that_kills_and_not_one_that_does_not(self):
         def fight(*, runes=(), enemy_level=6, duration=10):
@@ -261,14 +215,7 @@ class TestTheRowThatPaysOnATakedown:
                     "role": "top",
                     "items": ["Infinity Edge"],
                     "boots": "",
-                    "enemies": [
-                        {
-                            "kind": "champion",
-                            "champion": "Darius",
-                            "level": enemy_level,
-                            "role": "top",
-                        }
-                    ],
+                    "enemies": [{"kind": "champion", "champion": "Darius", "level": enemy_level, "role": "top"}],
                     "fight_duration": duration,
                     "fight_mode": "time_based",
                     "include_auto_attacks": True,
@@ -303,9 +250,7 @@ class TestTheRowThatPaysOnATakedown:
 
     def test_triumph_s_two_unreachable_halves_are_named_with_their_numbers(self):
         effect = rune_effects.resolve_rune("Triumph")
-        assert "5% of the holder's *missing* health) is withheld" in (
-            effect.disclosures[1]
-        )
+        assert "5% of the holder's *missing* health) is withheld" in (effect.disclosures[1])
         assert "20 gold is not damage" in effect.disclosures[1]
 
     def test_the_takedown_is_the_fight_s_own_or_it_does_not_happen(self):
@@ -328,32 +273,16 @@ class TestTheRowThatPaysOnATakedown:
         survived = calculate_payload({**request, "target_health": 10000.0})
         killed = calculate_payload({**request, "target_health": 300.0})
         assert survived["target_ending_health"] > 0.0
-        assert not [
-            event
-            for event in survived["self_healing_events"]
-            if event["kind"] == "rune_proc"
-        ]
+        assert not [event for event in survived["self_healing_events"] if event["kind"] == "rune_proc"]
         assert killed["target_ending_health"] == 0.0
-        packets = [
-            event
-            for event in killed["self_healing_events"]
-            if event["kind"] == "rune_proc"
-        ]
-        assert [(packet["source"], packet["amount"]) for packet in packets] == [
-            ("Triumph (rune)", pytest.approx(59.0, abs=0.05))
-        ]
+        packets = [event for event in killed["self_healing_events"] if event["kind"] == "rune_proc"]
+        assert [(packet["source"], packet["amount"]) for packet in packets] == [("Triumph (rune)", pytest.approx(59.0, abs=0.05))]
         assert killed["champion_stats"]["health"] == 2358
 
 
 def _heal_inputs(*, health, level=18):
     """A heal input carrying only the stats these heals' formulas read."""
-    return DamageInputs(
-        champion_stats={"health": health},
-        level=level,
-        is_melee=False,
-        target_max_health=1000.0,
-        target_current_health=0.0,
-    )
+    return DamageInputs(champion_stats={"health": health}, level=level, is_melee=False, target_max_health=1000.0, target_current_health=0.0)
 
 
 class TestTheGrantsReachTheRealPipeline:
@@ -366,40 +295,22 @@ class TestTheGrantsReachTheRealPipeline:
         through a row of its own.
         """
         bare = calculate_payload(dict(_ATTACK_SPEED_PROBE))
-        unstacked = calculate_payload(
-            {**_ATTACK_SPEED_PROBE, "minor_runes": ["Legend: Alacrity"]}
-        )
+        unstacked = calculate_payload({**_ATTACK_SPEED_PROBE, "minor_runes": ["Legend: Alacrity"]})
         stacked = calculate_payload(
-            {
-                **_ATTACK_SPEED_PROBE,
-                "minor_runes": ["Legend: Alacrity"],
-                "rune_options": {"Legend: Alacrity": {"legend_stacks": 10}},
-            }
+            {**_ATTACK_SPEED_PROBE, "minor_runes": ["Legend: Alacrity"], "rune_options": {"Legend: Alacrity": {"legend_stacks": 10}}}
         )
-        speeds = [
-            result["champion_stats"]["attack_speed"]
-            for result in (bare, unstacked, stacked)
-        ]
-        assert speeds == [
-            pytest.approx(1.3428, abs=5e-5),
-            pytest.approx(1.3615, abs=5e-5),
-            pytest.approx(1.4553, abs=5e-5),
-        ]
+        speeds = [result["champion_stats"]["attack_speed"] for result in (bare, unstacked, stacked)]
+        assert speeds == [pytest.approx(1.3428, abs=5e-5), pytest.approx(1.3615, abs=5e-5), pytest.approx(1.4553, abs=5e-5)]
         # Bonus attack speed enters as base_AS + AS_ratio x percent/100, so
         # the eighteen-percent delta is exactly six times the three-percent
         # one — the grant is a percent of the ratio, never of the total.
         assert speeds[2] - speeds[0] == pytest.approx(6 * (speeds[1] - speeds[0]))
-        autos = [
-            result["auto_attack_schedule"]["expected_autos_total"]
-            for result in (bare, unstacked, stacked)
-        ]
+        autos = [result["auto_attack_schedule"]["expected_autos_total"] for result in (bare, unstacked, stacked)]
         # Impact k lands once the timer has run k + phase cycles.
         seconds = _ATTACK_SPEED_PROBE["fight_duration"]
         uptime = bare["auto_attack_policy"]["uptime"]
         phase = champion_windup(get_champion("Jinx")).phase
-        assert autos == [
-            math.ceil(speed * uptime * seconds - phase(speed)) for speed in speeds
-        ]
+        assert autos == [math.ceil(speed * uptime * seconds - phase(speed)) for speed in speeds]
         assert autos == [31, 31, 34]
         # Re-captured at the landing instant (hp-scaled parts).
         assert bare["total_damage"] == pytest.approx(2237.5, abs=0.05)
@@ -411,12 +322,8 @@ class TestTheGrantsReachTheRealPipeline:
         bare = calculate_payload(dict(_HEALTH_PROBE))
         request = {**_HEALTH_PROBE, "minor_runes": ["Legend: Bloodline"]}
         unstacked = calculate_payload(dict(request))
-        short = calculate_payload(
-            {**request, "rune_options": {"Legend: Bloodline": {"legend_stacks": 14}}}
-        )
-        full = calculate_payload(
-            {**request, "rune_options": {"Legend: Bloodline": {"legend_stacks": 15}}}
-        )
+        short = calculate_payload({**request, "rune_options": {"Legend: Bloodline": {"legend_stacks": 14}}})
+        full = calculate_payload({**request, "rune_options": {"Legend: Bloodline": {"legend_stacks": 15}}})
         assert bare["champion_stats"]["health"] == 2327
         assert unstacked["champion_stats"]["health"] == 2327
         assert short["champion_stats"]["health"] == 2327
@@ -433,9 +340,7 @@ class TestTheGrantsReachTheRealPipeline:
         request = {**_ATTACK_SPEED_PROBE, "minor_runes": ["Legend: Bloodline"]}
         bare = calculate_payload(dict(_ATTACK_SPEED_PROBE))
         unstacked = calculate_payload(dict(request))
-        stacked = calculate_payload(
-            {**request, "rune_options": {"Legend: Bloodline": {"legend_stacks": 15}}}
-        )
+        stacked = calculate_payload({**request, "rune_options": {"Legend: Bloodline": {"legend_stacks": 15}}})
         assert bare["champion_stats"]["lifesteal_percent"] == 0.0
         assert stacked["champion_stats"]["lifesteal_percent"] == pytest.approx(6.75)
         assert unstacked["self_healing"] == pytest.approx(bare["self_healing"])
@@ -447,14 +352,10 @@ class TestTheGrantsReachTheRealPipeline:
 
     def test_a_withheld_rune_publishes_its_receipt_and_moves_no_number(self):
         bare = calculate_payload(dict(_HEALTH_PROBE))
-        withheld = calculate_payload(
-            {**_HEALTH_PROBE, "minor_runes": ["Presence of Mind"]}
-        )
+        withheld = calculate_payload({**_HEALTH_PROBE, "minor_runes": ["Presence of Mind"]})
         assert withheld["total_damage"] == pytest.approx(bare["total_damage"])
         assert withheld["champion_stats"] == bare["champion_stats"]
-        assert any(
-            "Presence of Mind is not priced" in note for note in withheld["notes"]
-        )
+        assert any("Presence of Mind is not priced" in note for note in withheld["notes"])
 
 
 class TestThePathIsCovered:
@@ -481,12 +382,5 @@ def _context(*, stacks=None):
     """A stat context at level 18, optionally carrying a Legend stack count."""
     options = {}
     if stacks is not None:
-        options = {
-            name: {"legend_stacks": stacks}
-            for name in ("Legend: Alacrity", "Legend: Bloodline", "Legend: Haste")
-        }
-    return rune_effects.RuneStatContext(
-        level=18,
-        is_melee=False,
-        options=options,
-    )
+        options = {name: {"legend_stacks": stacks} for name in ("Legend: Alacrity", "Legend: Bloodline", "Legend: Haste")}
+    return rune_effects.RuneStatContext(level=18, is_melee=False, options=options)

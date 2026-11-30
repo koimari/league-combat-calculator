@@ -5,12 +5,30 @@ from ..ability_spec import Disposition
 from ..champions.inputs import champion_stat
 from ..item_effects import DamageInputs
 from ..rune_effects import (
-    RuneAmpContext, RuneConditionalAmpEffect, RuneEffect, RuneFlatAmpEffect, RuneHealEffect, RuneHealTrigger,
-    RuneMultiStatGrantEffect, RuneOption, RuneOptionKind, RuneStat, RuneStatContext, RuneStatGrantEffect, RuneValues, at_level,
-    breakdown_key, display_name, no_damage_compiler, per_stack_grant, required_leveling, stack_count_option,
+    RuneAmpContext,
+    RuneConditionalAmpEffect,
+    RuneEffect,
+    RuneFlatAmpEffect,
+    RuneHealEffect,
+    RuneHealTrigger,
+    RuneMultiStatGrantEffect,
+    RuneOption,
+    RuneOptionKind,
+    RuneStat,
+    RuneStatContext,
+    RuneStatGrantEffect,
+    RuneValues,
+    at_level,
+    breakdown_key,
+    display_name,
+    no_damage_compiler,
+    per_stack_grant,
+    required_leveling,
+    stack_count_option,
 )
 
 _LEGEND_STACKS = "legend_stacks"
+
 
 def _legend_stack_option(rune_name: str) -> RuneOption:
     return stack_count_option(
@@ -20,6 +38,7 @@ def _legend_stack_option(rune_name: str) -> RuneOption:
         f"How many Legend stacks {rune_name} has banked when the fight "
         "opens; the engine simulates one fight and earns no stacks during it.",
     )
+
 
 def _compile_legend_alacrity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Legend: Alacrity"
@@ -38,6 +57,7 @@ def _compile_legend_alacrity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
             f"{_LEGEND_STACKS!r} option, whose default is no stacks.",
         ),
     )
+
 
 def _compile_legend_bloodline(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
     name = "Legend: Bloodline"
@@ -64,6 +84,7 @@ def _compile_legend_bloodline(entry: Mapping[str, Any]) -> RuneMultiStatGrantEff
         ),
     )
 
+
 def _compile_legend_haste(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Legend: Haste"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -88,17 +109,19 @@ def _compile_legend_haste(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 def _target_health_amp(name: str) -> RuneConditionalAmpEffect:
-    return RuneConditionalAmpEffect(rune_name=name, breakdown_key=breakdown_key(name), display_name=display_name(name),)
+    return RuneConditionalAmpEffect(rune_name=name, breakdown_key=breakdown_key(name), display_name=display_name(name))
+
 
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     "Presence of Mind": (
         Disposition.WITHHELD,
-        "it restores mana or energy, and the fight's rotation is not gated by "
-        "a resource — nothing it refills would buy another cast",
+        "it restores mana or energy, and the fight's rotation is not gated by " "a resource — nothing it refills would buy another cast",
         ("Presence of Mind's takedown refund is withheld for a second " "reason as well: the simulated fight scores no takedown.",),
-    ),
+    )
 }
+
 
 def _compile_absorb_life(entry: Mapping[str, Any]) -> RuneHealEffect:
     name = "Absorb Life"
@@ -126,6 +149,7 @@ def _compile_absorb_life(entry: Mapping[str, Any]) -> RuneHealEffect:
             "rather than the rune's full reading.",
         ),
     )
+
 
 def _compile_triumph(entry: Mapping[str, Any]) -> RuneHealEffect:
     name = "Triumph"
@@ -155,12 +179,15 @@ def _compile_triumph(entry: Mapping[str, Any]) -> RuneHealEffect:
         ),
     )
 
+
 _SELF_HEALTH_PERCENT = "self_health_percent"
 _FULL_HEALTH_PERCENT = 100.0
+
 
 class _RampEnd(NamedTuple):
     health: float
     ratio: float
+
 
 def _ramp_end(name: str, effects: RuneValues, prefix: str) -> _RampEnd:
     gate = str(effects.value(f"{prefix}damage_amp_health_gate"))
@@ -171,7 +198,8 @@ def _ramp_end(name: str, effects: RuneValues, prefix: str) -> _RampEnd:
             "arms below a share of the holder's own health — wiki "
             "description reordered"
         )
-    return _RampEnd(health=effects.number(f"{prefix}damage_amp_health_ratio"), ratio=effects.number(f"{prefix}damage_amp_ratio"),)
+    return _RampEnd(health=effects.number(f"{prefix}damage_amp_health_ratio"), ratio=effects.number(f"{prefix}damage_amp_ratio"))
+
 
 def _compile_last_stand(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
     name = "Last Stand"
@@ -188,7 +216,7 @@ def _compile_last_stand(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
     span = armed.health - peak.health
 
     def amp_ratio(context: RuneAmpContext) -> float:
-        health = (context.option(name, _SELF_HEALTH_PERCENT, _FULL_HEALTH_PERCENT) / 100.0)
+        health = context.option(name, _SELF_HEALTH_PERCENT, _FULL_HEALTH_PERCENT) / 100.0
         if health >= armed.health:
             return 0.0
         if health <= peak.health:
@@ -211,6 +239,7 @@ def _compile_last_stand(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
             "health, so the rise is read as linear in the holder's health.",
         ),
     )
+
 
 COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     **{name: no_damage_compiler(name, *declaration) for name, declaration in _NO_DAMAGE.items()},

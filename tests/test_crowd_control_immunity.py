@@ -146,30 +146,17 @@ def _calculate(payload: dict) -> dict:
 
 
 def _events(combat: dict, *, target: str, source: str | None = None) -> list[dict]:
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target
-        and (source is None or event.get("source") == source)
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and (source is None or event.get("source") == source)]
 
 
 def _cc_blocked(combat: dict, target: str) -> list[dict]:
     """Events whose control was blocked by Black Shield immunity."""
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target and event.get("crowd_control_blocked")
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and event.get("crowd_control_blocked")]
 
 
 def _cc_applied(combat: dict, target: str) -> list[dict]:
     """Events whose control landed (action downtime added)."""
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target and event.get("crowd_control")
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and event.get("crowd_control")]
 
 
 def _morgana(*, shield_target: int = 1, duration: float = 6.0) -> dict:
@@ -194,12 +181,7 @@ def _ally(
     options: dict | None = None,
     ranks: dict | None = None,
 ) -> dict:
-    ally: dict = {
-        "champion": champion,
-        "level": 18,
-        "items": items or [],
-        "ally_effects_enabled": True,
-    }
+    ally: dict = {"champion": champion, "level": 18, "items": items or [], "ally_effects_enabled": True}
     if ranks is not None:
         ally["ability_ranks"] = ranks
     if options is not None:
@@ -209,9 +191,7 @@ def _ally(
     return ally
 
 
-def _enemy(
-    champion: str, *, ranks: dict | None = None, cast: list[str] | None = None
-) -> dict:
+def _enemy(champion: str, *, ranks: dict | None = None, cast: list[str] | None = None) -> dict:
     enemy: dict = {"champion": champion, "level": 18, "items": []}
     enemy["ability_ranks"] = ranks or {"Q": 0, "W": 0, "E": 5, "R": 0}
     if cast is not None:
@@ -244,18 +224,9 @@ def _two_allies() -> list[dict]:
 # -- timeline-level helpers --------------------------------------------------
 
 
-def _dummy_combatant(
-    participant_id: str,
-    team: str,
-    health: float = 3000.0,
-) -> Combatant:
+def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0) -> Combatant:
     """Minimal combatant for timeline tests, mirroring the pinned suite."""
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -267,22 +238,14 @@ def _dummy_combatant(
     )
 
 
-def _braum_combatant(
-    participant_id: str = "target", health: float = 3000.0
-) -> Combatant:
+def _braum_combatant(participant_id: str = "target", health: float = 3000.0) -> Combatant:
     """A Braum defender with e_active armed, for timeline walk-order rows."""
     from src.calculator.data_fetcher import get_champion
 
     data = get_champion("Braum")
     # ``Combatant`` admits a typed ``ActorRequest`` and nothing else; the
     # level rides the combatant itself, not the request.
-    request = ActorRequest(
-        champion_options={
-            "e_active": True,
-            "e_active_seconds": 4.0,
-            "e_blocked_skillshots": [],
-        },
-    )
+    request = ActorRequest(champion_options={"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": []})
     return Combatant(
         participant_id=participant_id,
         team="main",
@@ -290,19 +253,12 @@ def _braum_combatant(
         level=18,
         items=(),
         stats={"health": health, "armor": 0.0, "magic_resistance": 0.0},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
         request=request,
     )
 
 
-def _black_shield_template(
-    amount: float = 320.0, duration: float = 5.0, time: float = 0.0
-) -> dict:
+def _black_shield_template(amount: float = 320.0, duration: float = 5.0, time: float = 0.0) -> dict:
     """The authored Black Shield support template (timeline rows)."""
     return {
         "time": time,
@@ -359,25 +315,12 @@ def _control_packet(
 
 
 def _simulate(
-    packets: list[dict],
-    supports: list[dict] | None = None,
-    *,
-    combatants: list[Combatant] | None = None,
-    duration: float = 10.0,
+    packets: list[dict], supports: list[dict] | None = None, *, combatants: list[Combatant] | None = None, duration: float = 10.0
 ) -> tuple[dict[str, dict[str, Any]], list[dict]]:
     """One timeline run; returns (survival result, annotated packets)."""
     if combatants is None:
-        combatants = [
-            _dummy_combatant("enemy", "enemy"),
-            _dummy_combatant("target", "main"),
-        ]
-    result = simulate_survival(
-        combatants,
-        {"target": packets},
-        {},
-        {"target": supports or []},
-        duration,
-    )
+        combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
+    result = simulate_survival(combatants, {"target": packets}, {}, {"target": supports or []}, duration)
     return result, packets
 
 
@@ -417,28 +360,16 @@ class _CcAction:
 
 def _holder(amount: float = 320.0, expires_at: float = 5.0) -> shield_pools.TimedShield:
     """One exact Black Shield ledger entry (the immunity holder)."""
-    return shield_pools.TimedShield(
-        amount=amount,
-        expires_at=expires_at,
-        pool=shield_pools.MAGIC,
-        source="Black Shield",
-    )
+    return shield_pools.TimedShield(amount=amount, expires_at=expires_at, pool=shield_pools.MAGIC, source="Black Shield")
 
 
-def _eligibility(
-    start: float = 0.0,
-    until: float = 5.0,
-    holder_source: str = "Black Shield",
-):
+def _eligibility(start: float = 0.0, until: float = 5.0, holder_source: str = "Black Shield"):
     """One contract eligibility declaration (kernel rows)."""
     return cce.CrowdControlEligibility(
         name="crowd_control_immunity",
         window=DefenseWindow(start=start, until=until),
         holder_source=holder_source,
-        source=SourceReceipt(
-            label="Local League Wiki cache — Morgana E Black Shield",
-            url="https://wiki.leagueoflegends.com",
-        ),
+        source=SourceReceipt(label="Local League Wiki cache — Morgana E Black Shield", url="https://wiki.leagueoflegends.com"),
     )
 
 
@@ -451,13 +382,7 @@ def test_r1_black_shield_protects_the_selected_ally_only():
     """The shield lands on the selected ally only: the recipient's CC is
     blocked with zero added downtime, the unselected ally takes the full
     control, and the contract receipt names the recipient + holder."""
-    combat = _calculate(
-        {
-            **_morgana(),
-            "enemies": [_ahri_e()],
-            "allies": _two_allies(),
-        }
-    )
+    combat = _calculate({**_morgana(), "enemies": [_ahri_e()], "allies": _two_allies()})
 
     # CURRENT behavior: ally:Lux (selected) blocked, ally:Jinx takes CC.
     blocked = _cc_blocked(combat, "ally:Lux")
@@ -499,13 +424,7 @@ def test_r1_black_shield_protects_the_selected_ally_only():
 def test_r2_damage_attached_cc_blocked_while_shield_remains():
     """Ahri E is damage-attached: the magic damage applies (absorbed by the
     shield), the charm is blocked, and zero action downtime is added."""
-    combat = _calculate(
-        {
-            **_morgana(),
-            "enemies": [_ahri_e()],
-            "allies": _two_allies(),
-        }
-    )
+    combat = _calculate({**_morgana(), "enemies": [_ahri_e()], "allies": _two_allies()})
 
     # CURRENT behavior: damage absorbed, CC blocked, zero downtime.
     (charm,) = _cc_blocked(combat, "ally:Lux")
@@ -533,9 +452,7 @@ def test_r2_damage_attached_cc_blocked_while_shield_remains():
     assert decision["shield_amount_before"] == pytest.approx(320.0)
     assert decision["active_until"] == pytest.approx(5.0)
     assert receipt["shield_amount_after"] == pytest.approx(162.1)
-    assert receipt["shield_amount_after"] == pytest.approx(
-        decision["shield_amount_before"] - charm["damage"]
-    )
+    assert receipt["shield_amount_after"] == pytest.approx(decision["shield_amount_before"] - charm["damage"])
 
 
 # ---------------------------------------------------------------------------
@@ -548,13 +465,7 @@ def test_r3_control_only_packet_blocked_while_shield_remains():
     damage): while the shield remains it is blocked with zero added
     downtime — the SAME gate the damage-attached packet of R2 rides (R16
     pins the single contract identity)."""
-    combat = _calculate(
-        {
-            **_morgana(duration=4.0),
-            "enemies": [_veigar_qe()],
-            "allies": _two_allies(),
-        }
-    )
+    combat = _calculate({**_morgana(duration=4.0), "enemies": [_veigar_qe()], "allies": _two_allies()})
 
     # CURRENT behavior: control-only packet blocked, zero downtime.
     (cage,) = _cc_blocked(combat, "ally:Lux")
@@ -587,10 +498,7 @@ def test_r3_control_only_packet_blocked_timeline_level():
     """Timeline level: an authored control-only packet (kind
     'crowd_control', cc fields, zero damage) is blocked while the shield
     holds: zero downtime, zero damage, blocked receipt."""
-    result, packets = _simulate(
-        [_control_packet(1.0, kind="stun", duration=2.5)],
-        [_black_shield_template()],
-    )
+    result, packets = _simulate([_control_packet(1.0, kind="stun", duration=2.5)], [_black_shield_template()])
     target = result["target"]
     assert target["action_downtime"] == pytest.approx(0.0)
     assert target["crowd_control_until"] == pytest.approx(0.0)
@@ -616,10 +524,7 @@ def test_r4_physical_before_control_does_not_consume_magic_pool():
     combat = _calculate(
         {
             **_morgana(),
-            "enemies": [
-                _enemy("Aatrox", ranks={"Q": 5, "W": 0, "E": 0, "R": 0}),
-                _enemy("Veigar", ranks={"Q": 0, "W": 0, "E": 5, "R": 0}),
-            ],
+            "enemies": [_enemy("Aatrox", ranks={"Q": 5, "W": 0, "E": 0, "R": 0}), _enemy("Veigar", ranks={"Q": 0, "W": 0, "E": 5, "R": 0})],
             "allies": _two_allies(),
         }
     )
@@ -630,9 +535,7 @@ def test_r4_physical_before_control_does_not_consume_magic_pool():
     # (200 general shield, granted at 1.5s) — a general pool, not Black
     # Shield's magic one, which the decision below still reads at full.
     swings = [
-        event
-        for event in _events(combat, target="ally:Lux")
-        if event.get("attacker") == "enemy:Aatrox" and event.get("source") == "Q"
+        event for event in _events(combat, target="ally:Lux") if event.get("attacker") == "enemy:Aatrox" and event.get("source") == "Q"
     ]
     assert [event["damage_type"] for event in swings] == ["physical"] * 3
     assert sum(event["damage"] for event in swings) == pytest.approx(629.6)
@@ -641,9 +544,7 @@ def test_r4_physical_before_control_does_not_consume_magic_pool():
     assert lux["shield_absorbed"] == pytest.approx(200.0)
     assert lux["health_damage"] == pytest.approx(429.6)
     (cage,) = [
-        event
-        for event in _events(combat, target="ally:Lux")
-        if event.get("attacker") == "enemy:Veigar" and event.get("source") == "E"
+        event for event in _events(combat, target="ally:Lux") if event.get("attacker") == "enemy:Veigar" and event.get("source") == "E"
     ]
     assert cage["crowd_control_blocked"]["source"] == "Black Shield"
     assert lux["action_downtime"] == pytest.approx(0.0)
@@ -651,9 +552,7 @@ def test_r4_physical_before_control_does_not_consume_magic_pool():
     # NEW-CONTRACT: the decision sees the FULL holder amount (physical
     # damage never touched the magic pool).
     _require_contract()
-    assert cage["crowd_control_blocked"]["decision"]["shield_amount_before"] == (
-        pytest.approx(320.0)
-    )
+    assert cage["crowd_control_blocked"]["decision"]["shield_amount_before"] == (pytest.approx(320.0))
 
 
 def test_r4_physical_before_control_timeline_level():
@@ -661,14 +560,7 @@ def test_r4_physical_before_control_timeline_level():
     320, immunity persists, control blocked."""
     result, packets = _simulate(
         [
-            _control_packet(
-                1.0,
-                damage=200.0,
-                damage_type="physical",
-                sequence=0,
-                source="A",
-                kind="",
-            ),
+            _control_packet(1.0, damage=200.0, damage_type="physical", sequence=0, source="A", kind=""),
             _control_packet(2.0, sequence=1, source="B"),
         ],
         [_black_shield_template()],
@@ -696,20 +588,10 @@ def test_r4_physical_before_control_timeline_level():
 def test_r5_magic_below_shield_strength_persists_immunity():
     """Magic damage below the shield strength drains the pool but the
     immunity persists: the later control is blocked."""
-    combat = _calculate(
-        {
-            **_morgana(duration=4.0),
-            "enemies": [_veigar_qe()],
-            "allies": _two_allies(),
-        }
-    )
+    combat = _calculate({**_morgana(duration=4.0), "enemies": [_veigar_qe()], "allies": _two_allies()})
 
     # CURRENT behavior: Q (157.9 magic) drains the pool; E still blocked.
-    (q,) = [
-        event
-        for event in _events(combat, target="ally:Lux")
-        if event.get("source") == "Q"
-    ]
+    (q,) = [event for event in _events(combat, target="ally:Lux") if event.get("source") == "Q"]
     assert q["damage"] == pytest.approx(157.9)
     assert "crowd_control_blocked" not in q
     (cage,) = _cc_blocked(combat, "ally:Lux")
@@ -732,10 +614,7 @@ def test_r5_magic_below_shield_strength_timeline_level():
     """Timeline level: magic 200 < 320 then control-only: pool drains by
     200, immunity persists, control blocked."""
     result, packets = _simulate(
-        [
-            _control_packet(1.0, damage=200.0, sequence=0, source="A", kind=""),
-            _control_packet(2.0, sequence=1, source="B"),
-        ],
+        [_control_packet(1.0, damage=200.0, sequence=0, source="A", kind=""), _control_packet(2.0, sequence=1, source="B")],
         [_black_shield_template()],
     )
     target = result["target"]
@@ -767,10 +646,7 @@ def test_r6a_same_packet_damage_breaks_shield_variant_blocked():
     the shield still has its control blocked (320 absorbed, 80 to health,
     zero downtime).  Pinned ONLY if RLM-2 A verifies the gate-before-absorb
     ordering; otherwise R6a-alt is pinned."""
-    result, packets = _simulate(
-        [_control_packet(1.0, damage=400.0, sequence=0)],
-        [_black_shield_template()],
-    )
+    result, packets = _simulate([_control_packet(1.0, damage=400.0, sequence=0)], [_black_shield_template()])
     target = result["target"]
     assert target["shield_absorbed"] == pytest.approx(320.0)
     assert target["health_damage"] == pytest.approx(80.0)
@@ -800,10 +676,7 @@ def test_r6a_alt_variant_lands_does_not_occur_the_walk_deterministically_blocks(
     cite, not about what the walk currently does — the walk has exactly
     one behavior, and this row asserts it directly instead of pretending
     the alternate is reachable."""
-    result, packets = _simulate(
-        [_control_packet(1.0, damage=400.0, sequence=0)],
-        [_black_shield_template()],
-    )
+    result, packets = _simulate([_control_packet(1.0, damage=400.0, sequence=0)], [_black_shield_template()])
     target = result["target"]
     assert target["shield_absorbed"] == pytest.approx(320.0)
     assert target["health_damage"] == pytest.approx(80.0)
@@ -830,10 +703,7 @@ def test_r6b_depletion_before_later_control_packet_cc_lands():
     depletion) lands: the immunity holder is gone and the control applies
     its full sourced duration."""
     result, packets = _simulate(
-        [
-            _control_packet(1.0, damage=400.0, sequence=0, source="A"),
-            _control_packet(2.0, sequence=1, source="B"),
-        ],
+        [_control_packet(1.0, damage=400.0, sequence=0, source="A"), _control_packet(2.0, sequence=1, source="B")],
         [_black_shield_template()],
     )
     target = result["target"]
@@ -860,13 +730,7 @@ def test_r6b_app_depletion_then_stun_lands():
     combat = _calculate(
         {
             **_morgana(shield_target=0),
-            "enemies": [
-                _enemy(
-                    "Morgana",
-                    ranks={"Q": 5, "W": 0, "E": 0, "R": 3},
-                    cast=["R", "Q", "W", "E"],
-                )
-            ],
+            "enemies": [_enemy("Morgana", ranks={"Q": 5, "W": 0, "E": 0, "R": 3}, cast=["R", "Q", "W", "E"])],
             "allies": [_ally("Lux")],
         }
     )
@@ -918,16 +782,10 @@ def test_r7_window_boundaries_start_inclusive_end_exclusive():
     )
     target = result["target"]
     intervals = target["crowd_control_intervals"]
-    assert [(entry["start"], entry["end"], entry["source"]) for entry in intervals] == [
-        (1.0, 2.5, "A"),
-        (5.0, 6.5, "D"),
-    ]
+    assert [(entry["start"], entry["end"], entry["source"]) for entry in intervals] == [(1.0, 2.5, "A"), (5.0, 6.5, "D")]
     assert target["action_downtime"] == pytest.approx(3.0)
     blocked = [packet for packet in packets if packet.get("crowd_control_blocked")]
-    assert sorted((packet["time"], packet["source"]) for packet in blocked) == [
-        (2.0, "B"),
-        (4.999, "C"),
-    ]
+    assert sorted((packet["time"], packet["source"]) for packet in blocked) == [(2.0, "B"), (4.999, "C")]
 
     # NEW-CONTRACT: the kernel decision reproduces the same boundary
     # convention (start inclusive, end exclusive) on the eligibility window.
@@ -958,10 +816,7 @@ def test_r8_another_shield_does_not_keep_immunity():
     source (Lux Prismatic Barrier) does NOT keep immunity: the later
     control lands even though a shield remains on the target."""
     result, packets = _simulate(
-        [
-            _control_packet(1.0, damage=400.0, sequence=0, source="A"),
-            _control_packet(2.0, sequence=1, source="B"),
-        ],
+        [_control_packet(1.0, damage=400.0, sequence=0, source="A"), _control_packet(2.0, sequence=1, source="B")],
         [
             _black_shield_template(),
             {
@@ -990,16 +845,8 @@ def test_r8_another_shield_does_not_keep_immunity():
     # immunity holder — the general entry never matches.
     cce = _require_contract()
     pools = shield_pools.build_pools(health=2000.0)
-    shield_pools.grant(
-        pools, 320.0, pool=shield_pools.MAGIC, expires_at=5.0, source="Black Shield"
-    )
-    shield_pools.grant(
-        pools,
-        500.0,
-        pool=shield_pools.GENERAL,
-        expires_at=4.5,
-        source="Prismatic Barrier",
-    )
+    shield_pools.grant(pools, 320.0, pool=shield_pools.MAGIC, expires_at=5.0, source="Black Shield")
+    shield_pools.grant(pools, 500.0, pool=shield_pools.GENERAL, expires_at=4.5, source="Prismatic Barrier")
     shield_ledger.absorb(pools, 400.0, "magic", 1.0)  # drains the Black Shield entry
     assert cce.immunity_holder(pools, "Black Shield", event_time=2.0) is None
     assert cce.immunity_holder(pools, "Prismatic Barrier", event_time=2.0) is not None
@@ -1017,23 +864,15 @@ def test_r9_two_same_time_controls_are_deterministic():
     total order: both are decided in-window, the walk's outcome is
     identical across repeated runs, and the kernel decisions carry the
     stable event key (source_key:time:sequence)."""
-    packets_a = [
-        _control_packet(1.0, source="A", sequence=0, kind="stun"),
-        _control_packet(1.0, source="B", sequence=1, kind="root"),
-    ]
+    packets_a = [_control_packet(1.0, source="A", sequence=0, kind="stun"), _control_packet(1.0, source="B", sequence=1, kind="root")]
 
     def run():
-        return _simulate(
-            [dict(packet) for packet in packets_a], [_black_shield_template()]
-        )
+        return _simulate([dict(packet) for packet in packets_a], [_black_shield_template()])
 
     result_one, events_one = run()
     result_two, _events_two = run()
     assert result_one == result_two
-    assert [event["crowd_control_blocked"]["source"] for event in events_one] == [
-        "Black Shield",
-        "Black Shield",
-    ]
+    assert [event["crowd_control_blocked"]["source"] for event in events_one] == ["Black Shield", "Black Shield"]
     assert events_one[0]["time"] == events_one[1]["time"] == pytest.approx(1.0)
     assert result_one["target"]["action_downtime"] == pytest.approx(0.0)
 
@@ -1042,19 +881,11 @@ def test_r9_two_same_time_controls_are_deterministic():
     _require_contract()
     eligibility = _eligibility()
     holder = _holder()
-    first = eligibility.decide(
-        _CcAction(time=1.0, source_key="A", sequence=0, cc_kind="stun"),
-        holder=holder,
-    )
-    second = eligibility.decide(
-        _CcAction(time=1.0, source_key="B", sequence=1, cc_kind="root"),
-        holder=holder,
-    )
+    first = eligibility.decide(_CcAction(time=1.0, source_key="A", sequence=0, cc_kind="stun"), holder=holder)
+    second = eligibility.decide(_CcAction(time=1.0, source_key="B", sequence=1, cc_kind="root"), holder=holder)
     assert first.eligible is True
     assert second.eligible is True
-    assert first.event_key == stable_event_key(
-        _CcAction(time=1.0, source_key="A", sequence=0)
-    )
+    assert first.event_key == stable_event_key(_CcAction(time=1.0, source_key="A", sequence=0))
     assert first.event_key == "A:1.0:0"
     assert second.event_key == "B:1.0:1"
     ordered = sorted([second, first], key=lambda decision: decision.event_key)
@@ -1106,20 +937,12 @@ def test_r11a_spell_shield_blocks_the_cast_entirely():
                 _ally(
                     "Yasuo",
                     items=["Banshee's Veil"],
-                    options={
-                        "w_active": True,
-                        "w_active_from": 1.0,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["E"],
-                    },
+                    options={"w_active": True, "w_active_from": 1.0, "w_active_seconds": 4.0, "w_blocked_skillshots": ["E"]},
                 )
             ],
         }
     )
-    e_events = sorted(
-        _events(combat, target="ally:Yasuo", source="E"),
-        key=_BY_TIME,
-    )
+    e_events = sorted(_events(combat, target="ally:Yasuo", source="E"), key=_BY_TIME)
     annul_blocked, later = e_events
     assert annul_blocked["time"] == pytest.approx(0.0)
     assert annul_blocked["skipped_reason"] == "spell_shield"
@@ -1147,22 +970,11 @@ def test_r11b_projectile_defense_destroys_the_packet():
             **_morgana(shield_target=0, duration=14.0),
             "enemies": [_ahri_e()],
             "allies": [
-                _ally(
-                    "Yasuo",
-                    items=["Banshee's Veil"],
-                    options={
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["E"],
-                    },
-                )
+                _ally("Yasuo", items=["Banshee's Veil"], options={"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["E"]})
             ],
         }
     )
-    e_events = sorted(
-        _events(combat, target="ally:Yasuo", source="E"),
-        key=_BY_TIME,
-    )
+    e_events = sorted(_events(combat, target="ally:Yasuo", source="E"), key=_BY_TIME)
     destroyed, annul_blocked = e_events
     assert destroyed["time"] == pytest.approx(0.0)
     assert destroyed["skipped_reason"] == "yasuo_wind_wall"
@@ -1190,22 +1002,10 @@ def test_r11c_full_blocked_packet_drops_its_cc_without_receipt():
         {
             **_morgana(shield_target=0, duration=14.0),
             "enemies": [_ahri_e()],
-            "allies": [
-                _ally(
-                    "Braum",
-                    options={
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["E"],
-                    },
-                )
-            ],
+            "allies": [_ally("Braum", options={"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["E"]})],
         }
     )
-    e_events = sorted(
-        _events(combat, target="ally:Braum", source="E"),
-        key=_BY_TIME,
-    )
+    e_events = sorted(_events(combat, target="ally:Braum", source="E"), key=_BY_TIME)
     full_blocked, later = e_events
     assert full_blocked["time"] == pytest.approx(0.0)
     assert full_blocked["projectile_defense"]["mode"] == "full_block"
@@ -1232,13 +1032,7 @@ def test_r11d_stasis_blocked_packets_skip_every_later_gate():
         {
             **_morgana(shield_target=0, duration=14.0),
             "enemies": [_ahri_e()],
-            "allies": [
-                _ally(
-                    "Lux",
-                    items=["Zhonya's Hourglass"],
-                    item_options={"Zhonya's Hourglass": {"stasis_active_seconds": 2.5}},
-                )
-            ],
+            "allies": [_ally("Lux", items=["Zhonya's Hourglass"], item_options={"Zhonya's Hourglass": {"stasis_active_seconds": 2.5}})],
         }
     )
     e_events = sorted(_events(combat, target="ally:Lux", source="E"), key=_BY_TIME)
@@ -1251,9 +1045,7 @@ def test_r11d_stasis_blocked_packets_skip_every_later_gate():
     assert later["crowd_control"]["duration"] == pytest.approx(1.8)
     survival = survival_of(combat, "ally:Lux")
     intervals = survival["crowd_control_intervals"]
-    assert [(entry["kind"], entry["start"], entry["end"]) for entry in intervals] == [
-        ("immobilize", 12.25, 14.05)
-    ]
+    assert [(entry["kind"], entry["start"], entry["end"]) for entry in intervals] == [("immobilize", 12.25, 14.05)]
     # 4.3 = 2.5s sourced stasis window + 1.8s landed charm; the stasis
     # packet itself added no CC receipt (it never reached the gate).
     assert survival["action_downtime"] == pytest.approx(4.3)
@@ -1286,14 +1078,7 @@ def test_r11e_reduced_but_not_blocked_packet_still_hits_the_cc_gate():
                 "sequence": 0,
                 "_event_id": "q1",
             },
-            _control_packet(
-                2.0,
-                damage=200.0,
-                sequence=1,
-                source="E",
-                skillshot=True,
-                event_id="e1",
-            ),
+            _control_packet(2.0, damage=200.0, sequence=1, source="E", skillshot=True, event_id="e1"),
         ],
         [_black_shield_template()],
         combatants=[_dummy_combatant("enemy", "enemy"), braum],
@@ -1315,9 +1100,7 @@ def test_r11e_reduced_but_not_blocked_packet_still_hits_the_cc_gate():
     decision = reduced["crowd_control_blocked"]["decision"]
     assert decision["eligible"] is True
     assert decision["shield_amount_before"] == pytest.approx(320.0)
-    assert reduced["crowd_control_blocked"]["shield_amount_after"] == pytest.approx(
-        230.0
-    )
+    assert reduced["crowd_control_blocked"]["shield_amount_after"] == pytest.approx(230.0)
 
 
 # ---------------------------------------------------------------------------
@@ -1332,24 +1115,14 @@ def test_r12_receipt_result_parity():
     downtime; the new contract receipt mirrors the blocked events with
     shield amounts before/after and the immunity-ended reason."""
     combat = _calculate(
-        {
-            **_morgana(),
-            "enemies": [
-                _ahri_e(),
-                _enemy("Veigar", ranks={"Q": 0, "W": 0, "E": 5, "R": 0}),
-            ],
-            "allies": _two_allies(),
-        }
+        {**_morgana(), "enemies": [_ahri_e(), _enemy("Veigar", ranks={"Q": 0, "W": 0, "E": 5, "R": 0})], "allies": _two_allies()}
     )
 
     # CURRENT parity: Lux blocked both controls (zero downtime); Jinx has
     # both intervals and the merged downtime equals their sourced sum.
     lux_blocked = _cc_blocked(combat, "ally:Lux")
     assert len(lux_blocked) == 2
-    assert {(event["time"], event["attacker"]) for event in lux_blocked} == {
-        (0.0, "enemy:Ahri"),
-        (0.5, "enemy:Veigar"),
-    }
+    assert {(event["time"], event["attacker"]) for event in lux_blocked} == {(0.0, "enemy:Ahri"), (0.5, "enemy:Veigar")}
     lux = survival_of(combat, "ally:Lux")
     assert lux["crowd_control_intervals"] == []
     assert lux["action_downtime"] == pytest.approx(0.0)
@@ -1358,18 +1131,11 @@ def test_r12_receipt_result_parity():
     assert len(jinx_applied) == 2
     jinx = survival_of(combat, "ally:Jinx")
     intervals = jinx["crowd_control_intervals"]
-    assert {(entry["kind"], entry["source"]) for entry in intervals} == {
-        ("immobilize", "E"),
-        ("stun", "Event Horizon"),
-    }
+    assert {(entry["kind"], entry["source"]) for entry in intervals} == {("immobilize", "E"), ("stun", "Event Horizon")}
     assert jinx["action_downtime"] == pytest.approx(3.0)
-    assert sum(
-        event["crowd_control"]["duration"] for event in jinx_applied
-    ) == pytest.approx(4.3)
+    assert sum(event["crowd_control"]["duration"] for event in jinx_applied) == pytest.approx(4.3)
     # Merged intervals: [0, 1.8] + [0.5, 3.0] overlap -> 3.0, not 4.3.
-    assert jinx["action_downtime"] < sum(
-        event["crowd_control"]["duration"] for event in jinx_applied
-    )
+    assert jinx["action_downtime"] < sum(event["crowd_control"]["duration"] for event in jinx_applied)
 
     # NEW-CONTRACT receipt: recipient, holder source atoms, window,
     # active-until, ended reason, blocked entries, decision receipts.
@@ -1387,30 +1153,17 @@ def test_r12_receipt_result_parity():
     assert receipt["reason_immunity_ended"] == "expired"
     # Every per-event blocked receipt is mirrored in the survival row.
     blocked_entries = receipt["blocked"]
-    assert {(entry["time"], entry["source"]) for entry in blocked_entries} == {
-        (event["time"], event["source"]) for event in lux_blocked
-    }
+    assert {(entry["time"], entry["source"]) for entry in blocked_entries} == {(event["time"], event["source"]) for event in lux_blocked}
     # The decisions carry the control kinds in walk order: Ahri's Charm
     # resolves with the damage it rides at t=0 and Veigar's control-only
     # cage stuns at its sourced 0.5s delay.
-    assert [entry["control_kind"] for entry in blocked_entries] == [
-        "immobilize",
-        "stun",
-    ]
+    assert [entry["control_kind"] for entry in blocked_entries] == ["immobilize", "stun"]
     # Shield amounts before/after per blocked packet.
-    assert [entry["shield_amount_before"] for entry in blocked_entries] == [
-        pytest.approx(320.0),
-        pytest.approx(162.1),
-    ]
-    assert [entry["shield_amount_after"] for entry in blocked_entries] == [
-        pytest.approx(162.1),
-        pytest.approx(162.1),
-    ]
+    assert [entry["shield_amount_before"] for entry in blocked_entries] == [pytest.approx(320.0), pytest.approx(162.1)]
+    assert [entry["shield_amount_after"] for entry in blocked_entries] == [pytest.approx(162.1), pytest.approx(162.1)]
     # Per-event decision receipts carry the same amounts.  Both casters use
     # their E slot, so the caster is what tells the two packets apart.
-    by_attacker = {
-        event["attacker"]: event["crowd_control_blocked"] for event in lux_blocked
-    }
+    by_attacker = {event["attacker"]: event["crowd_control_blocked"] for event in lux_blocked}
     ahri = by_attacker["enemy:Ahri"]
     veigar = by_attacker["enemy:Veigar"]
     assert ahri["decision"]["shield_amount_before"] == pytest.approx(320.0)
@@ -1464,13 +1217,7 @@ def test_r13_score_path_represents_the_immunity_template_today():
 def test_r14_non_control_damage_never_reports_a_control_block():
     """A damage packet with no control kind never produces a
     crowd_control_blocked receipt anywhere in the fight."""
-    combat = _calculate(
-        {
-            **_morgana(),
-            "enemies": [_enemy("Aatrox", ranks={"Q": 5, "W": 0, "E": 0, "R": 0})],
-            "allies": _two_allies(),
-        }
-    )
+    combat = _calculate({**_morgana(), "enemies": [_enemy("Aatrox", ranks={"Q": 5, "W": 0, "E": 0, "R": 0})], "allies": _two_allies()})
     assert not any(event.get("crowd_control_blocked") for event in combat["events"])
     assert not any(event.get("crowd_control") for event in combat["events"])
     for pid in ("ally:Lux", "ally:Jinx"):
@@ -1546,9 +1293,7 @@ def test_r15_physical_damage_never_consumes_the_magic_pool():
     # drains it.
     cce = _require_contract()
     timed = shield_pools.build_pools(health=2000.0)
-    shield_pools.grant(
-        timed, 320.0, pool=shield_pools.MAGIC, expires_at=5.0, source="Black Shield"
-    )
+    shield_pools.grant(timed, 320.0, pool=shield_pools.MAGIC, expires_at=5.0, source="Black Shield")
     shield_ledger.absorb(timed, 200.0, "physical", 1.0)
     holder = cce.immunity_holder(timed, "Black Shield", event_time=1.0)
     assert holder is not None
@@ -1572,14 +1317,7 @@ def test_r16_damage_attached_and_control_only_share_one_contract():
     holder = _holder()
 
     attached = _CcAction(time=1.0, source_key="E", sequence=0, damage=100.0)
-    control_only = _CcAction(
-        time=1.0,
-        source_key="W",
-        sequence=1,
-        damage=0.0,
-        kind="crowd_control",
-        cc_kind="polymorph",
-    )
+    control_only = _CcAction(time=1.0, source_key="W", sequence=1, damage=0.0, kind="crowd_control", cc_kind="polymorph")
 
     decision_a = eligibility.decide(attached, holder=holder)
     decision_b = eligibility.decide(control_only, holder=holder)
@@ -1594,20 +1332,14 @@ def test_r16_damage_attached_and_control_only_share_one_contract():
     assert receipt_a["eligible"] == receipt_b["eligible"] is True
     assert receipt_a["reason"] == receipt_b["reason"] == ""
     assert receipt_a["shield_source"] == receipt_b["shield_source"] == "Black Shield"
-    assert (
-        receipt_a["shield_amount_before"] == receipt_b["shield_amount_before"] == 320.0
-    )
+    assert receipt_a["shield_amount_before"] == receipt_b["shield_amount_before"] == 320.0
     assert receipt_a["active_until"] == receipt_b["active_until"] == 5.0
 
     def _without_identity(receipt: dict) -> dict:
         # The packet identity and the authored kind differ by design; the
         # contract path (gate, reasons, holder fields) must be identical.
-        normalized = {
-            key: value for key, value in receipt.items() if key != "event_key"
-        }
-        normalized["control"] = {
-            key: value for key, value in receipt["control"].items() if key != "kind"
-        }
+        normalized = {key: value for key, value in receipt.items() if key != "event_key"}
+        normalized["control"] = {key: value for key, value in receipt["control"].items() if key != "kind"}
         return normalized
 
     assert _without_identity(receipt_a) == _without_identity(receipt_b)
@@ -1629,9 +1361,7 @@ def test_r17_kernel_decision_reasons_and_soft_control():
     _require_contract()
     reasons: dict[str, object] = {}
 
-    outside = _eligibility(start=0.0, until=5.0).decide(
-        _CcAction(time=6.0), holder=_holder()
-    )
+    outside = _eligibility(start=0.0, until=5.0).decide(_CcAction(time=6.0), holder=_holder())
     reasons[outside.reason] = outside
 
     soft = _eligibility().decide(_CcAction(cc_kind="slow"), holder=_holder())
@@ -1649,13 +1379,7 @@ def test_r17_kernel_decision_reasons_and_soft_control():
     eligible = _eligibility().decide(_CcAction(), holder=_holder())
     reasons[eligible.reason] = eligible
 
-    assert set(reasons) == {
-        "",
-        "outside_window",
-        "control_not_blocking",
-        "unknown_control",
-        "shield_not_held",
-    }
+    assert set(reasons) == {"", "outside_window", "control_not_blocking", "unknown_control", "shield_not_held"}
     assert reasons[""].eligible is True
     assert all(not reasons[reason].eligible for reason in reasons if reason)
     # Soft kinds are KNOWN: silence must never fail closed as unknown.
@@ -1676,16 +1400,8 @@ def test_r18_immunity_tied_to_the_exact_ledger_entry():
     fresh re-grant is a NEW holder."""
     cce = _require_contract()
     pools = shield_pools.build_pools(health=2000.0)
-    shield_pools.grant(
-        pools, 320.0, pool=shield_pools.MAGIC, expires_at=5.0, source="Black Shield"
-    )
-    shield_pools.grant(
-        pools,
-        500.0,
-        pool=shield_pools.GENERAL,
-        expires_at=4.5,
-        source="Prismatic Barrier",
-    )
+    shield_pools.grant(pools, 320.0, pool=shield_pools.MAGIC, expires_at=5.0, source="Black Shield")
+    shield_pools.grant(pools, 500.0, pool=shield_pools.GENERAL, expires_at=4.5, source="Prismatic Barrier")
 
     holder = cce.immunity_holder(pools, "Black Shield", event_time=1.0)
     assert holder is not None
@@ -1694,9 +1410,7 @@ def test_r18_immunity_tied_to_the_exact_ledger_entry():
     assert holder.expires_at == pytest.approx(5.0)
     # The exact entry is the ONLY holder: the general entry never matches.
     assert cce.immunity_holder(pools, "Prismatic Barrier", event_time=1.0) is not None
-    assert cce.immunity_holder(
-        pools, "Black Shield", event_time=1.0
-    ) is not cce.immunity_holder(pools, "Prismatic Barrier", event_time=1.0)
+    assert cce.immunity_holder(pools, "Black Shield", event_time=1.0) is not cce.immunity_holder(pools, "Prismatic Barrier", event_time=1.0)
     assert cce.immunity_holder(pools, "Some Other Shield", event_time=1.0) is None
 
     # Drain the Black Shield entry: it stops being a holder even though
@@ -1706,9 +1420,7 @@ def test_r18_immunity_tied_to_the_exact_ledger_entry():
     assert cce.immunity_holder(pools, "Black Shield", event_time=2.0) is None
 
     # A fresh grant is a NEW holder with its own identity.
-    shield_pools.grant(
-        pools, 100.0, pool=shield_pools.MAGIC, expires_at=7.0, source="Black Shield"
-    )
+    shield_pools.grant(pools, 100.0, pool=shield_pools.MAGIC, expires_at=7.0, source="Black Shield")
     new_holder = cce.immunity_holder(pools, "Black Shield", event_time=2.0)
     assert new_holder is not None
     assert new_holder.amount == pytest.approx(100.0)
@@ -1738,12 +1450,7 @@ def test_r20_kernel_receipt_shapes():
     assert stun.kind == "stun"
     assert stun.blocking is True
     assert stun.unknown is False
-    assert set(stun.public_receipt()) == {
-        "kind",
-        "blocking",
-        "unknown",
-        "unknown_markers",
-    }
+    assert set(stun.public_receipt()) == {"kind", "blocking", "unknown", "unknown_markers"}
     assert stun.public_receipt()["kind"] == "stun"
 
     # Eligibility declaration: name, window, holder source, source.
@@ -1753,23 +1460,12 @@ def test_r20_kernel_receipt_shapes():
     assert declaration["name"] == "crowd_control_immunity"
     assert declaration["holder_source"] == "Black Shield"
     assert set(declaration["window"]) == {"start", "until", "source_atoms"}
-    assert (
-        declaration["source"]["label"]
-        == "Local League Wiki cache — Morgana E Black Shield"
-    )
+    assert declaration["source"]["label"] == "Local League Wiki cache — Morgana E Black Shield"
 
     # Decision receipt shape.
     decision = eligibility.decide(_CcAction(), holder=_holder())
     receipt = decision.public_receipt()
-    assert set(receipt) == {
-        "eligible",
-        "reason",
-        "control",
-        "shield_source",
-        "shield_amount_before",
-        "active_until",
-        "event_key",
-    }
+    assert set(receipt) == {"eligible", "reason", "control", "shield_source", "shield_amount_before", "active_until", "event_key"}
     assert receipt["eligible"] is True
     assert receipt["reason"] == ""
     assert receipt["shield_source"] == "Black Shield"

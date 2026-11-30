@@ -4,13 +4,14 @@ from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, at_level, no_damage, ranked_slot,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, at_level, no_damage, ranked_slot
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import proc_damage, simple_damage, with_item_on_hits
 
 _KATARINA_R_SPELL = spell_object("Katarina", "KatarinaR")
 _DEATH_LOTUS_DURATION = data_value(_KATARINA_R_SPELL, "Duration")
+
 
 @ranked_slot
 def _death_lotus(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -25,15 +26,16 @@ def _death_lotus(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         (physical + magic) * daggers,
         "mixed",
         parts=(
-            DamagePart("physical", physical, count=daggers, time_offset=0.166, hit_interval=interval,),
-            DamagePart("magic", magic, count=daggers, time_offset=0.166, hit_interval=interval,),
+            DamagePart("physical", physical, count=daggers, time_offset=0.166, hit_interval=interval),
+            DamagePart("magic", magic, count=daggers, time_offset=0.166, hit_interval=interval),
         ),
         detail=(f"{daggers} sourced daggers at 0.166-second cadence; " "on-hit/Grievous Wounds are ordered state."),
     )
 
+
 _packet_slots = {
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-    "W": lambda ctx: no_damage(ctx, name="Preparation", reason="Dagger toss, movement speed and landing location are utility state.",),
+    "W": lambda ctx: no_damage(ctx, name="Preparation", reason="Dagger toss, movement speed and landing location are utility state."),
     "E": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": _death_lotus,
 }
@@ -59,7 +61,8 @@ _packet_options = [
     },
 ]
 
-_AP_RATIO_BANDS: tuple[tuple[int, float], ...] = ((16, 1.00), (11, 0.90), (6, 0.80), (1, 0.70),)
+_AP_RATIO_BANDS: tuple[tuple[int, float], ...] = ((16, 1.00), (11, 0.90), (6, 0.80), (1, 0.70))
+
 
 def _spin_damage(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     flat = extract_value(ability, "Bonus Magic Damage", ctx.level, 0)
@@ -68,13 +71,9 @@ def _spin_damage(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     ap = ctx.stat("ability_power")
     return flat + bonus_ad_ratio * ad + at_level(_AP_RATIO_BANDS, ctx.level) * ap
 
+
 _sinister_steel = proc_damage(
-    _spin_damage,
-    "magic",
-    count_option="p_daggers",
-    default_count=1,
-    name="Voracity (Sinister Steel)",
-    phase_order_events=True,
+    _spin_damage, "magic", count_option="p_daggers", default_count=1, name="Voracity (Sinister Steel)", phase_order_events=True
 )
 
 GRIEVOUS_WOUNDS_SOURCES = frozenset({"R"})

@@ -23,14 +23,7 @@ FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 TARGET_2000 = {"target_max_health": 2000.0}
 
 
-def _stats(
-    *,
-    ad=100.0,
-    bonus_ad=0.0,
-    ap=0.0,
-    health=0.0,
-    crit=0.0,
-):
+def _stats(*, ad=100.0, bonus_ad=0.0, ap=0.0, health=0.0, crit=0.0):
     return {
         "armor_penetration_bonus_percent": 0.0,
         "bonus_mana": 0.0,
@@ -61,14 +54,7 @@ def _stats(
     }
 
 
-def _parse(
-    champion_key,
-    level=18,
-    stats=None,
-    options=None,
-    ranks=None,
-    target=None,
-):
+def _parse(champion_key, level=18, stats=None, options=None, ranks=None, target=None):
     """Parse one champion's kit at level 18 with explicit stats/options."""
     return parse_abilities(
         get_champion(champion_key),
@@ -97,28 +83,19 @@ class TestVarusQCharge:
         assert abilities["Q"]["total_raw"] == pytest.approx(360.0 + 300.0)
 
     def test_zero_charge_prices_the_minimum_row(self) -> None:
-        abilities = _parse(
-            "Varus",
-            options={"q_charge_fraction": 0.0, "w_active_empower": False},
-        )
+        abilities = _parse("Varus", options={"q_charge_fraction": 0.0, "w_active_empower": False})
         # Minimum Physical Damage rank 5: 240 (+120% bonus AD).
         assert abilities["Q"]["parts"][0].amount == pytest.approx(240.0)
         assert "charge" in abilities["Q"].get("detail", "")
 
     def test_half_charge_interpolates_between_the_rows(self) -> None:
-        abilities = _parse(
-            "Varus",
-            options={"q_charge_fraction": 0.5, "w_active_empower": False},
-        )
+        abilities = _parse("Varus", options={"q_charge_fraction": 0.5, "w_active_empower": False})
         # 240 + (360 - 240) x 0.5 = 300; detonation unchanged (300).
         assert abilities["Q"]["parts"][0].amount == pytest.approx(300.0)
         assert abilities["Q"]["total_raw"] == pytest.approx(600.0)
 
     def test_charge_fraction_clamps(self) -> None:
-        abilities = _parse(
-            "Varus",
-            options={"q_charge_fraction": 2.0, "w_active_empower": False},
-        )
+        abilities = _parse("Varus", options={"q_charge_fraction": 2.0, "w_active_empower": False})
         assert abilities["Q"]["parts"][0].amount == pytest.approx(360.0)
 
 
@@ -126,28 +103,20 @@ class TestVladimirECharge:
     """e_charge_fraction interpolates each sourced modifier min -> max."""
 
     def test_default_fully_charged_matches_the_packet_max_rows(self) -> None:
-        abilities = _parse(
-            "Vladimir",
-            stats=_stats(ap=100.0, health=2500.0),
-            options={"r_hemoplague_debuff": False},
-        )
+        abilities = _parse("Vladimir", stats=_stats(ap=100.0, health=2500.0), options={"r_hemoplague_debuff": False})
         # Max rows at E rank 5: 180 + 6% x 2500 + 80% x 100 = 410.
         assert abilities["E"]["total_raw"] == pytest.approx(410.0)
 
     def test_zero_charge_prices_the_minimum_rows(self) -> None:
         abilities = _parse(
-            "Vladimir",
-            stats=_stats(ap=100.0, health=2500.0),
-            options={"e_charge_fraction": 0.0, "r_hemoplague_debuff": False},
+            "Vladimir", stats=_stats(ap=100.0, health=2500.0), options={"e_charge_fraction": 0.0, "r_hemoplague_debuff": False}
         )
         # Min rows: 90 + 1.5% x 2500 + 35% x 100 = 162.5.
         assert abilities["E"]["total_raw"] == pytest.approx(162.5)
 
     def test_half_charge_interpolates_each_modifier(self) -> None:
         abilities = _parse(
-            "Vladimir",
-            stats=_stats(ap=100.0, health=2500.0),
-            options={"e_charge_fraction": 0.5, "r_hemoplague_debuff": False},
+            "Vladimir", stats=_stats(ap=100.0, health=2500.0), options={"e_charge_fraction": 0.5, "r_hemoplague_debuff": False}
         )
         # flat 135 + maxhp 93.75 + AP 57.5 = 286.25.
         assert abilities["E"]["total_raw"] == pytest.approx(286.25)
@@ -235,9 +204,7 @@ class TestAuroraQSubsequentBolts:
         assert len(abilities["Q"]["parts"]) == 2
 
     def test_extra_marks_add_subsequent_bolt_hits(self) -> None:
-        abilities = _parse(
-            "Aurora", stats=_stats(ap=100.0), options={"q_marked_enemies": 2}
-        )
+        abilities = _parse("Aurora", stats=_stats(ap=100.0), options={"q_marked_enemies": 2})
         # bolt min = 29 + 8 = 37; bound adds 2 x 37.
         assert abilities["Q"]["total_raw"] == pytest.approx(370.0 + 74.0)
         bolt = abilities["Q"]["parts"][2]
@@ -256,9 +223,7 @@ class TestCaitlynQSecondaryTargets:
         assert abilities["Q"]["total_raw"] == pytest.approx(415.0)
 
     def test_secondary_targets_take_the_reduced_row(self) -> None:
-        abilities = _parse(
-            "Caitlyn", stats=_stats(ad=100.0), options={"q_secondary_targets": 2}
-        )
+        abilities = _parse("Caitlyn", stats=_stats(ad=100.0), options={"q_secondary_targets": 2})
         # reduced = 126 + 123% x 100 = 249; total 415 + 2 x 249.
         assert abilities["Q"]["total_raw"] == pytest.approx(913.0)
         reduced = abilities["Q"]["parts"][1]
@@ -275,9 +240,7 @@ class TestOriannaQSecondaryTargets:
         assert abilities["Q"]["total_raw"] == pytest.approx(235.0)
 
     def test_secondary_targets_take_the_reduced_row(self) -> None:
-        abilities = _parse(
-            "Orianna", stats=_stats(ap=100.0), options={"q_secondary_targets": 2}
-        )
+        abilities = _parse("Orianna", stats=_stats(ap=100.0), options={"q_secondary_targets": 2})
         # reduced = 126 + 38.5 = 164.5; total 235 + 2 x 164.5.
         assert abilities["Q"]["total_raw"] == pytest.approx(564.0)
         assert abilities["Q"]["parts"][1].count == 2
@@ -292,9 +255,7 @@ class TestGnarQMiniSecondaryTargets:
         assert abilities["Q"]["total_raw"] == pytest.approx(290.0)
 
     def test_mini_secondary_targets_on_the_return_pass(self) -> None:
-        abilities = _parse(
-            "Gnar", stats=_stats(ad=100.0), options={"q_secondary_targets": 2}
-        )
+        abilities = _parse("Gnar", stats=_stats(ad=100.0), options={"q_secondary_targets": 2})
         # reduced = 82.5 + 62.5 = 145; total 290 + 2 x 145.
         assert abilities["Q"]["total_raw"] == pytest.approx(580.0)
         assert abilities["Q"]["parts"][1].count == 2
@@ -303,11 +264,7 @@ class TestGnarQMiniSecondaryTargets:
         from src.calculator.champions import gnar
         from src.calculator.stats import growth_stat
 
-        abilities = _parse(
-            "Gnar",
-            stats=_stats(ad=100.0),
-            options={"mega": True, "q_secondary_targets": 2},
-        )
+        abilities = _parse("Gnar", stats=_stats(ad=100.0), options={"mega": True, "q_secondary_targets": 2})
         # Mega Rage Gene raises BASE AD by the game-file delta (+45.1 at
         # 18): boulder = 225 + 140% x (100 + 45.1) = 428.14; Mega has no
         # Reduced Damage row, so the option adds nothing.
@@ -324,22 +281,14 @@ class TestXayahCleanCutsSecondaryFeathers:
         assert "on_hit" not in abilities["passive"]
 
     def test_secondary_targets_price_the_level_ratio(self) -> None:
-        abilities = _parse(
-            "Xayah",
-            stats=_stats(ad=100.0),
-            options={"clean_cuts_secondary_targets": 2},
-        )
+        abilities = _parse("Xayah", stats=_stats(ad=100.0), options={"clean_cuts_secondary_targets": 2})
         # Level 18 -> 55% AD; 2 targets x 0.55 x 100 = 110 per auto.
         on_hit = abilities["passive"]["on_hit"]
         assert on_hit["damage_per_hit"] == pytest.approx(110.0)
         assert on_hit["damage_type"] == "physical"
 
     def test_crit_rider_scales_with_crit_chance(self) -> None:
-        abilities = _parse(
-            "Xayah",
-            stats=_stats(ad=100.0, crit=100.0),
-            options={"clean_cuts_secondary_targets": 2},
-        )
+        abilities = _parse("Xayah", stats=_stats(ad=100.0, crit=100.0), options={"clean_cuts_secondary_targets": 2})
         # (200% + 30%) crit expectation: 110 x (1 + 0.30 x 1.0) = 143.
         assert abilities["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(143.0)
 
@@ -359,11 +308,7 @@ class TestApheliosMoonlightVigilFollowups:
         assert "applies_item_on_hits" not in abilities["R"]
 
     def test_followup_attacks_at_100_ad_with_on_hits(self) -> None:
-        abilities = _parse(
-            "Aphelios",
-            stats=_stats(ad=100.0, ap=100.0),
-            options={"r_followup_targets": 2},
-        )
+        abilities = _parse("Aphelios", stats=_stats(ad=100.0, ap=100.0), options={"r_followup_targets": 2})
         # 0% crit -> follow-up expected multiplier 1.0: 2 x 100 = 200.
         assert abilities["R"]["total_raw"] == pytest.approx(325.0 + 200.0)
         followup = abilities["R"]["parts"][1]
@@ -376,11 +321,7 @@ class TestApheliosMoonlightVigilFollowups:
         assert declared["hits"] == 2
 
     def test_followup_special_crit_scaling(self) -> None:
-        abilities = _parse(
-            "Aphelios",
-            stats=_stats(ad=100.0, ap=100.0, crit=100.0),
-            options={"r_followup_targets": 2},
-        )
+        abilities = _parse("Aphelios", stats=_stats(ad=100.0, ap=100.0, crit=100.0), options={"r_followup_targets": 2})
         # 100% crit: E = 1 + (0.30 + 0.09) x 1.0^2 = 1.39 -> 139 per attack.
         assert abilities["R"]["total_raw"] == pytest.approx(325.0 + 2 * 139.0)
         assert abilities["R"]["parts"][1].amount == pytest.approx(139.0)
@@ -419,47 +360,30 @@ class TestFightIntegration:
         stats = _stats(ad=100.0, bonus_ad=0.0, health=0.0)
         base_fight = _fight(base, stats)
         recast_fight = _fight(recast, stats)
-        assert recast_fight["breakdown"]["R"]["total_damage"] == pytest.approx(
-            2.0 * base_fight["breakdown"]["R"]["total_damage"]
-        )
+        assert recast_fight["breakdown"]["R"]["total_damage"] == pytest.approx(2.0 * base_fight["breakdown"]["R"]["total_damage"])
 
     def test_varus_charge_fraction_lowers_q_in_fight(self) -> None:
         full = _parse("Varus", options={"w_active_empower": False})
-        none = _parse(
-            "Varus",
-            options={"q_charge_fraction": 0.0, "w_active_empower": False},
-        )
+        none = _parse("Varus", options={"q_charge_fraction": 0.0, "w_active_empower": False})
         stats = _stats(ad=100.0)
         full_fight = _fight(full, stats)
         none_fight = _fight(none, stats)
         # Arrow only: 360 -> 240; the detonation (300) is unchanged.
-        assert none_fight["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            full_fight["breakdown"]["Q"]["total_damage"] - 120.0
-        )
+        assert none_fight["breakdown"]["Q"]["total_damage"] == pytest.approx(full_fight["breakdown"]["Q"]["total_damage"] - 120.0)
 
     def test_xayah_secondary_feathers_price_per_auto(self) -> None:
         plain = _parse("Xayah", stats=_stats(ad=100.0))
-        feathered = _parse(
-            "Xayah",
-            stats=_stats(ad=100.0),
-            options={"clean_cuts_secondary_targets": 2},
-        )
+        feathered = _parse("Xayah", stats=_stats(ad=100.0), options={"clean_cuts_secondary_targets": 2})
         stats = _stats(ad=100.0, bonus_ad=0.0)
         # One rotation at zero auto uptime has no autos, so the on-hit
         # rider must not fire (conservative; feathers ride autos only).
         plain_fight = _fight(plain, stats)
         feathered_fight = _fight(feathered, stats)
-        assert feathered_fight["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            plain_fight["breakdown"]["Q"]["total_damage"]
-        )
+        assert feathered_fight["breakdown"]["Q"]["total_damage"] == pytest.approx(plain_fight["breakdown"]["Q"]["total_damage"])
 
     def test_aphelios_followups_land_in_the_r_row(self) -> None:
         blast = _parse("Aphelios", stats=_stats(ap=100.0))
-        followups = _parse(
-            "Aphelios",
-            stats=_stats(ad=100.0, ap=100.0),
-            options={"r_followup_targets": 2},
-        )
+        followups = _parse("Aphelios", stats=_stats(ad=100.0, ap=100.0), options={"r_followup_targets": 2})
         stats = _stats(ad=100.0, ap=100.0)
         blast_fight = _fight(blast, stats)
         followup_fight = _fight(followups, stats)

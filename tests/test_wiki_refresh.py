@@ -18,9 +18,7 @@ from scripts.patch_update import _build_parser
 from scripts.wiki_refresh import refresh as refresh_source
 from scripts.wiki_refresh import run_audit, scheduled_refresh
 
-posix_lock = pytest.mark.skipif(
-    os.name != "posix", reason="launchd refresh uses POSIX locks"
-)
+posix_lock = pytest.mark.skipif(os.name != "posix", reason="launchd refresh uses POSIX locks")
 
 
 def refresh(**kwargs):
@@ -37,10 +35,7 @@ def _database(path, vault):
             "CREATE TABLE sections (body TEXT);"
             "INSERT INTO sections VALUES ('source text');"
         )
-        connection.executemany(
-            "INSERT INTO meta VALUES (?, ?)",
-            [("snapshot_complete", "true"), ("vault_path", json.dumps(str(vault)))],
-        )
+        connection.executemany("INSERT INTO meta VALUES (?, ?)", [("snapshot_complete", "true"), ("vault_path", json.dumps(str(vault)))])
 
 
 @pytest.fixture
@@ -71,10 +66,7 @@ def test_review_drift_publishes_only_source_index(source, tmp_path):
     active = tmp_path / "active.sqlite3"
     active.write_bytes(b"legacy revision index")
     report = refresh(
-        source_root=source,
-        database=active,
-        runner=_runner,
-        packet_report=lambda **_: {"clean": False, "problems": ["revision changed"]},
+        source_root=source, database=active, runner=_runner, packet_report=lambda **_: {"clean": False, "problems": ["revision changed"]}
     )
     assert report["review_required"] is True
     assert report["formula_authority"] is False
@@ -85,12 +77,7 @@ def test_review_drift_publishes_only_source_index(source, tmp_path):
 
 @posix_lock
 def test_template_changes_need_review_even_with_clean_packets(source, tmp_path):
-    report = refresh(
-        source_root=source,
-        database=tmp_path / "active.sqlite3",
-        runner=_runner,
-        packet_report=lambda **_: {"clean": True},
-    )
+    report = refresh(source_root=source, database=tmp_path / "active.sqlite3", runner=_runner, packet_report=lambda **_: {"clean": True})
     assert report["source_pages_written"] == 1
     assert report["review_required"] is True
 
@@ -104,10 +91,7 @@ def test_missing_packet_inputs_preserve_active_index(source, tmp_path):
             source_root=source,
             database=active,
             runner=_runner,
-            packet_report=lambda **_: {
-                "clean": False,
-                "rebuild_skipped": "missing Axword source",
-            },
+            packet_report=lambda **_: {"clean": False, "rebuild_skipped": "missing Axword source"},
         )
     assert active.read_bytes() == b"accepted"
 
@@ -133,17 +117,10 @@ def test_failed_stage_keeps_active_index_and_seed(source, tmp_path, stage):
         return {"clean": True}
 
     with pytest.raises(RuntimeError, match="stage failed"):
-        refresh(
-            source_root=source, database=active, runner=runner, packet_report=packets
-        )
+        refresh(source_root=source, database=active, runner=runner, packet_report=packets)
     assert active.read_bytes() == original
     assert (seed / "document").read_text() == "accepted source"
-    refresh(
-        source_root=source,
-        database=active,
-        runner=_runner,
-        packet_report=lambda **_: {"clean": True},
-    )
+    refresh(source_root=source, database=active, runner=_runner, packet_report=lambda **_: {"clean": True})
 
 
 @posix_lock
@@ -158,12 +135,7 @@ def test_acquisition_errors_cannot_reuse_old_text_as_success(source, tmp_path):
         return result
 
     with pytest.raises(ValueError, match="acquisition failed"):
-        refresh(
-            source_root=source,
-            database=active,
-            runner=runner,
-            packet_report=lambda **_: pytest.fail("report ran"),
-        )
+        refresh(source_root=source, database=active, runner=runner, packet_report=lambda **_: pytest.fail("report ran"))
     assert active.read_bytes() == b"active"
 
 
@@ -185,10 +157,7 @@ refresh(source_root=Path(sys.argv[1]), database=Path(sys.argv[2]),
         audit_report=lambda **_: {})
 """
     with subprocess.Popen(
-        [sys.executable, "-c", script, str(source), str(active)],
-        cwd=Path(__file__).resolve().parents[1],
-        stdout=subprocess.PIPE,
-        text=True,
+        [sys.executable, "-c", script, str(source), str(active)], cwd=Path(__file__).resolve().parents[1], stdout=subprocess.PIPE, text=True
     ) as child:
         try:
             with selectors.DefaultSelector() as selector:
@@ -205,12 +174,7 @@ refresh(source_root=Path(sys.argv[1]), database=Path(sys.argv[2]),
                 )
             child.kill()
             child.wait(timeout=10)
-            result = refresh(
-                source_root=source,
-                database=active,
-                runner=_runner,
-                packet_report=lambda **_: {"clean": True},
-            )
+            result = refresh(source_root=source, database=active, runner=_runner, packet_report=lambda **_: {"clean": True})
             assert result["database"] == str(active)
         finally:
             child.kill()
@@ -218,12 +182,7 @@ refresh(source_root=Path(sys.argv[1]), database=Path(sys.argv[2]),
 
 @pytest.mark.parametrize("day", [date(2026, 9, 8), date(2026, 9, 2)])
 def test_schedule_skips_other_dates(tmp_path, day):
-    result = scheduled_refresh(
-        anchor=date(2026, 9, 9),
-        today=day,
-        state_dir=tmp_path,
-        action=lambda: pytest.fail("refresh ran"),
-    )
+    result = scheduled_refresh(anchor=date(2026, 9, 9), today=day, state_dir=tmp_path, action=lambda: pytest.fail("refresh ran"))
     assert result["skipped"] == "outside_fortnight"
 
 
@@ -231,11 +190,7 @@ def test_schedule_records_failure_and_prevents_duplicate_attempt(tmp_path):
     def fail():
         raise RuntimeError("download interrupted")
 
-    args = {
-        "anchor": date(2026, 9, 9),
-        "today": date(2026, 9, 23),
-        "state_dir": tmp_path,
-    }
+    args = {"anchor": date(2026, 9, 9), "today": date(2026, 9, 23), "state_dir": tmp_path}
     with pytest.raises(RuntimeError):
         scheduled_refresh(**args, action=fail)
     assert json.loads((tmp_path / "2026-09-23.json").read_text())["status"] == "failed"
@@ -245,12 +200,7 @@ def test_schedule_records_failure_and_prevents_duplicate_attempt(tmp_path):
 
 def test_schedule_records_completed_review_report(tmp_path):
     report = {"review_required": True, "formula_authority": False}
-    scheduled_refresh(
-        anchor=date(2026, 9, 9),
-        today=date(2026, 9, 9),
-        state_dir=tmp_path,
-        action=lambda: report,
-    )
+    scheduled_refresh(anchor=date(2026, 9, 9), today=date(2026, 9, 9), state_dir=tmp_path, action=lambda: report)
     record = json.loads((tmp_path / "2026-09-09.json").read_text())
     assert record["status"] == "review_required"
     assert record["report"] == report
@@ -258,18 +208,10 @@ def test_schedule_records_completed_review_report(tmp_path):
 
 def test_delayed_wakeup_catches_up_once_for_the_due_period(tmp_path):
     report = {"review_required": False}
-    scheduled_refresh(
-        anchor=date(2026, 9, 9),
-        today=date(2026, 9, 10),
-        state_dir=tmp_path,
-        action=lambda: report,
-    )
+    scheduled_refresh(anchor=date(2026, 9, 9), today=date(2026, 9, 10), state_dir=tmp_path, action=lambda: report)
     assert (tmp_path / "2026-09-09.json").exists()
     result = scheduled_refresh(
-        anchor=date(2026, 9, 9),
-        today=date(2026, 9, 16),
-        state_dir=tmp_path,
-        action=lambda: pytest.fail("duplicate period"),
+        anchor=date(2026, 9, 9), today=date(2026, 9, 16), state_dir=tmp_path, action=lambda: pytest.fail("duplicate period")
     )
     assert result["skipped"] == "already_attempted"
 
@@ -280,13 +222,9 @@ def test_every_documented_wiki_refresh_command_runs(monkeypatch):
     goes through the real parser, so a block missing a required flag fails
     here rather than at the first fortnightly wake."""
     monkeypatch.delenv("LCC_SCRYGLASS_ROOT", raising=False)
-    doc = (Path(__file__).parent.parent / "docs/wiki-refresh.md").read_text(
-        encoding="utf-8"
-    )
+    doc = (Path(__file__).parent.parent / "docs/wiki-refresh.md").read_text(encoding="utf-8")
     blocks = [
-        shlex.split(block.replace("\\\n", " "))
-        for block in re.findall(r"```bash\n(.*?)```", doc, re.DOTALL)
-        if "wiki-refresh" in block
+        shlex.split(block.replace("\\\n", " ")) for block in re.findall(r"```bash\n(.*?)```", doc, re.DOTALL) if "wiki-refresh" in block
     ]
     assert blocks, "the doc documents no wiki-refresh command"
     for words in blocks:
@@ -299,11 +237,7 @@ def test_audit_infrastructure_failure_is_distinct_from_review_drift(tmp_path):
 
     def runner(_command, **kwargs):
         assert kwargs["env"]["SCRYGLASS_LEAGUE_WIKI_DB"] == str(candidate)
-        return SimpleNamespace(
-            returncode=1,
-            stdout=json.dumps({"passed": False, "infrastructure": {"ok": False}}),
-            stderr="",
-        )
+        return SimpleNamespace(returncode=1, stdout=json.dumps({"passed": False, "infrastructure": {"ok": False}}), stderr="")
 
     with pytest.raises(RuntimeError, match="could not read"):
         run_audit(wiki_db=candidate, runner=runner)

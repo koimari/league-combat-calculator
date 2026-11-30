@@ -10,6 +10,7 @@ from .champions.inputs import champion_stat
 from .data_fetcher import fetch_rune_data
 from .item_effects import DamageInputs
 from .request_parsing import request_positional_string_list, request_string_list
+
 ADAPTIVE_FORCE_KEY = "adaptive_force"
 DEFAULT_LEVEL_COUNT = 18
 SHARDS_KEY = "shards"
@@ -18,38 +19,46 @@ from .stack_rules import StackRule
 from .state_timeline import SourceReceipt
 from .timed_stacks import TimedStackState
 
+
 def _load_rune_cache() -> dict[str, Any]:
     try:
         return dict(fetch_rune_data())
     except FileNotFoundError:
         return {}
 
-def _split_cache(contents: Mapping[str, Any],) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
+
+def _split_cache(contents: Mapping[str, Any]) -> tuple[dict[str, dict[str, Any]], dict[str, Any], dict[str, Any]]:
     if not contents:
         return {}, {}, {}
     for key in (SHARDS_KEY, ADAPTIVE_FORCE_KEY):
         if not isinstance(contents.get(key), Mapping):
             raise KeyError(f"data/runes.json has no {key!r} table")
     runes = {name: entry for name, entry in contents.items() if name not in RESERVED_CACHE_KEYS}
-    return (runes, dict(contents[SHARDS_KEY]), dict(contents[ADAPTIVE_FORCE_KEY]),)
+    return (runes, dict(contents[SHARDS_KEY]), dict(contents[ADAPTIVE_FORCE_KEY]))
+
 
 RUNE_EFFECTS: dict[str, dict[str, Any]]
 RUNE_SHARDS: dict[str, Any]
 ADAPTIVE_FORCE: dict[str, Any]
 RUNE_EFFECTS, RUNE_SHARDS, ADAPTIVE_FORCE = _split_cache(_load_rune_cache())
 
+
 def at_level(values: "tuple[float, ...] | list[float]", level: int) -> float:
     return values[max(1, min(level, len(values))) - 1]
+
 
 def _slot_word(rune_name: str) -> str:
     row = RUNE_EFFECTS.get(rune_name, {}).get("row", 0)
     return "keystone" if int(row or 0) == 0 else "rune"
 
+
 def breakdown_key(rune_name: str) -> str:
     return f"{_slot_word(rune_name)}_{rune_name}"
 
+
 def display_name(rune_name: str) -> str:
     return f"{rune_name} ({_slot_word(rune_name)})"
+
 
 def refresh_rune_effects() -> None:
     runes, shards, adaptive = _split_cache(_load_rune_cache())
@@ -60,6 +69,7 @@ def refresh_rune_effects() -> None:
     ADAPTIVE_FORCE.clear()
     ADAPTIVE_FORCE.update(adaptive)
 
+
 def rune_effect_value(rune_name: str, key: str) -> float:
     entry = RUNE_EFFECTS.get(rune_name)
     if not isinstance(entry, Mapping):
@@ -69,12 +79,12 @@ def rune_effect_value(rune_name: str, key: str) -> float:
     top_level = entry.get(key) is not None
     if top_level and effects.get(key) is not None:
         raise KeyError(
-            f"RUNE_EFFECTS[{rune_name!r}] holds {key!r} at both levels; two "
-            "numbers under one name is a parse defect, not a preference"
+            f"RUNE_EFFECTS[{rune_name!r}] holds {key!r} at both levels; two " "numbers under one name is a parse defect, not a preference"
         )
     if top_level:
         return RuneValues(rune_name, entry).number(key)
     return RuneValues(rune_name, effects).number(key)
+
 
 class RuneTrigger(Enum):
     DAMAGE_INSTANCES = "damage_instances"
@@ -83,9 +93,11 @@ class RuneTrigger(Enum):
     IMPAIRED_INSTANCES = "impaired_instances"
     SELF_SHIELD_EVENTS = "self_shield_events"
 
+
 def _always_armed(options: "Mapping[str, Mapping[str, float]]") -> bool:
     del options
     return True
+
 
 ASSUMPTIONS: tuple[str, ...] = (
     "Unsealed Spellbook is the one keystone that books no damage. It is a "
@@ -117,9 +129,11 @@ ASSUMPTIONS: tuple[str, ...] = (
     "lands the damage at trigger + delay is making an engine-side choice.",
 )
 
+
 def zero_receipts(rune_name: str, zero_policy: ZeroPolicy, disclosures: tuple[str, ...] = ()) -> tuple[str, ...]:
-    verdict = ("deals no damage in any fight" if zero_policy.disposition is Disposition.STRUCTURAL_ZERO else "is not priced")
+    verdict = "deals no damage in any fight" if zero_policy.disposition is Disposition.STRUCTURAL_ZERO else "is not priced"
     return (f"{rune_name} {verdict}: {zero_policy.reason}.", *disclosures)
+
 
 @dataclass(frozen=True, slots=True)
 class RuneProcEffect:
@@ -137,10 +151,12 @@ class RuneProcEffect:
     disclosures: tuple[str, ...] = ()
     armed: "Callable[[Mapping[str, Mapping[str, float]]], bool]" = _always_armed
 
+
 class RuneHealTrigger(Enum):
     DAMAGE_DEALT = "damage_dealt"
     IMPAIRING_INSTANCES = "impairing_instances"
     TAKEDOWNS = "takedowns"
+
 
 @dataclass(frozen=True, slots=True)
 class RuneHealEffect:
@@ -155,6 +171,7 @@ class RuneHealEffect:
     def source(self) -> str:
         return display_name(self.rune_name)
 
+
 @dataclass(frozen=True, slots=True)
 class RuneRegenerationEffect:
     rune_name: str
@@ -165,6 +182,7 @@ class RuneRegenerationEffect:
     @property
     def source(self) -> str:
         return display_name(self.rune_name)
+
 
 @dataclass(frozen=True, slots=True)
 class RunePlatingEffect:
@@ -179,6 +197,7 @@ class RunePlatingEffect:
     def source(self) -> str:
         return display_name(self.rune_name)
 
+
 @dataclass(frozen=True, slots=True)
 class RuneNoDamageEffect:
     rune_name: str
@@ -188,6 +207,7 @@ class RuneNoDamageEffect:
     @property
     def receipts(self) -> tuple[str, ...]:
         return zero_receipts(self.rune_name, self.zero_policy, self.disclosures)
+
 
 @dataclass(frozen=True, slots=True)
 class RuneWindowAmpEffect:
@@ -200,6 +220,7 @@ class RuneWindowAmpEffect:
 
     def gold_conversion(self, is_melee: bool) -> float:
         return self.gold_conversion_melee if is_melee else self.gold_conversion_ranged
+
 
 @dataclass(frozen=True, slots=True)
 class RuneProcAmpEffect:
@@ -220,6 +241,7 @@ class RuneProcAmpEffect:
     def amp_display_name(self) -> str:
         return f"{self.rune_name} amp ({_slot_word(self.rune_name)})"
 
+
 @dataclass(frozen=True, slots=True)
 class RuneAbilityProcEffect:
     rune_name: str
@@ -234,6 +256,7 @@ class RuneAbilityProcEffect:
 
     def cooldown_at(self, level: int) -> float:
         return at_level(self.cooldown_by_level, level)
+
 
 class RuneStat(Enum):
     ADAPTIVE_FORCE = "adaptive_force"
@@ -253,9 +276,11 @@ class RuneStat(Enum):
     HEAL_AND_SHIELD_POWER = "heal_and_shield_power_percent"
     MAX_MANA = "max_mana"
 
+
 class RuneOptionKind(Enum):
     SWITCH = "switch"
     COUNT = "count"
+
 
 @dataclass(frozen=True, slots=True)
 class RuneOption:
@@ -288,9 +313,11 @@ class RuneOption:
             raise ValueError(f"rune option {self.key!r} must be between {low:g} and {high:g}")
         return number
 
-def _option_value(options: Mapping[str, Mapping[str, float]], rune_name: str, key: str, default: float,) -> float:
+
+def _option_value(options: Mapping[str, Mapping[str, float]], rune_name: str, key: str, default: float) -> float:
     value = options.get(rune_name, {}).get(key)
     return default if value is None else float(value)
+
 
 def armed_by_option(rune_name: str, key: str, default: float = 0.0) -> Callable[[Mapping[str, Mapping[str, float]]], bool]:
 
@@ -299,7 +326,8 @@ def armed_by_option(rune_name: str, key: str, default: float = 0.0) -> Callable[
 
     return armed
 
-def stack_count_option(rune_name: str, key: str, label: str, disclosure: str, *, ceiling_key: str = "max_stacks",) -> RuneOption:
+
+def stack_count_option(rune_name: str, key: str, label: str, disclosure: str, *, ceiling_key: str = "max_stacks") -> RuneOption:
     ceiling = rune_effect_value(rune_name, ceiling_key)
     if ceiling < 1.0:
         raise KeyError(f"RUNE_EFFECTS[{rune_name!r}] {ceiling_key} is {ceiling:g} and " "bounds nothing — wiki parse degraded")
@@ -312,6 +340,7 @@ def stack_count_option(rune_name: str, key: str, label: str, disclosure: str, *,
         disclosure=f"{disclosure} The count runs 0 to {ceiling:g}, 0 by default.",
     )
 
+
 @dataclass(frozen=True, slots=True)
 class RuneStatContext:
     level: int
@@ -322,12 +351,14 @@ class RuneStatContext:
     def option(self, rune_name: str, key: str, default: float) -> float:
         return _option_value(self.options, rune_name, key, default)
 
+
 @dataclass(frozen=True, slots=True)
 class RuneStatGrantEffect:
     rune_name: str
     stat: RuneStat
     amount: Callable[[RuneStatContext], float]
     disclosures: tuple[str, ...] = ()
+
 
 @dataclass(frozen=True, slots=True)
 class RuneMultiStatGrantEffect:
@@ -347,7 +378,9 @@ class RuneMultiStatGrantEffect:
             )
         return amounts
 
-RUNE_RECEIPT_ONLY_KINDS = (RuneStatGrantEffect, RuneMultiStatGrantEffect, RuneHealEffect, RuneRegenerationEffect, RunePlatingEffect,)
+
+RUNE_RECEIPT_ONLY_KINDS = (RuneStatGrantEffect, RuneMultiStatGrantEffect, RuneHealEffect, RuneRegenerationEffect, RunePlatingEffect)
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneAeryEffect:
@@ -378,8 +411,9 @@ class KeystoneAeryEffect:
 
     def shield_amount(self, level: int, stats: Mapping[str, float]) -> float:
         return self.raw_shield(
-            DamageInputs(champion_stats=stats, level=level, is_melee=False, target_max_health=0.0, target_current_health=0.0,)
+            DamageInputs(champion_stats=stats, level=level, is_melee=False, target_max_health=0.0, target_current_health=0.0)
         )
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneGuardianEffect:
@@ -407,6 +441,7 @@ class KeystoneGuardianEffect:
             + self.ap_ratio * champion_stat(stats, "ability_power")
             + self.bonus_health_ratio * champion_stat(stats, "bonus_health")
         )
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneAftershockEffect:
@@ -442,6 +477,7 @@ class KeystoneAftershockEffect:
     def shockwave_raw_damage(self, level: int, stats: Mapping[str, float]) -> float:
         return at_level(self.shockwave_damage_by_level, level) + self.bonus_health_ratio * champion_stat(stats, "bonus_health")
 
+
 @dataclass(frozen=True, slots=True)
 class KeystoneGraspEffect:
     rune_name: str
@@ -475,6 +511,7 @@ class KeystoneGraspEffect:
     def heal_amount(self, stats: Mapping[str, float], is_melee: bool) -> float:
         return self.heal_ratio(is_melee) * champion_stat(stats, "health")
 
+
 @dataclass(frozen=True, slots=True)
 class KeystoneHailOfBladesEffect:
     rune_name: str
@@ -500,6 +537,7 @@ class KeystoneHailOfBladesEffect:
     def raw_damage(self, inputs: DamageInputs) -> float:
         return leveled_adaptive_damage(self.damage_by_level, self.bonus_ad_ratio, self.ap_ratio, inputs)
 
+
 @dataclass(frozen=True, slots=True)
 class KeystoneLethalTempoEffect:
     rune_name: str
@@ -523,11 +561,12 @@ class KeystoneLethalTempoEffect:
         return self._select(self.attack_speed_percent_melee_ranged, is_melee) * max(0, min(int(stacks), self.max_stacks))
 
     def bolt_raw_damage(self, inputs: DamageInputs, is_melee: bool, stacks: int) -> float:
-        table = (self.bolt_damage_melee_by_level if is_melee else self.bolt_damage_ranged_by_level)
+        table = self.bolt_damage_melee_by_level if is_melee else self.bolt_damage_ranged_by_level
         base = at_level(table, inputs.level)
         total_bonus_attack_speed = champion_stat(inputs.champion_stats, "bonus_attack_speed") + self.attack_speed_percent(is_melee, stacks)
         increase = self._select(self.bolt_damage_increase_ratio_melee_ranged, is_melee)
         return base * (1.0 + total_bonus_attack_speed * increase)
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneGlacialEffect:
@@ -553,16 +592,11 @@ class KeystoneGlacialEffect:
     def slow_ratio(self, stats: Mapping[str, float]) -> float:
         return (
             self.slow_base_ratio
-            + self.slow_bonus_ad_ratio_per_100
-            * max(0.0, champion_stat(stats, "bonus_attack_damage"))
-            / 100.0
-            + self.slow_ap_ratio_per_100
-            * max(0.0, champion_stat(stats, "ability_power"))
-            / 100.0
-            + self.slow_heal_shield_ratio_per_10
-            * max(0.0, champion_stat(stats, "heal_and_shield_power_percent"))
-            / 10.0
+            + self.slow_bonus_ad_ratio_per_100 * max(0.0, champion_stat(stats, "bonus_attack_damage")) / 100.0
+            + self.slow_ap_ratio_per_100 * max(0.0, champion_stat(stats, "ability_power")) / 100.0
+            + self.slow_heal_shield_ratio_per_10 * max(0.0, champion_stat(stats, "heal_and_shield_power_percent")) / 10.0
         )
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneStormraiderEffect:
@@ -583,6 +617,7 @@ class KeystoneStormraiderEffect:
     def bonus_move_speed_percent(self, is_melee: bool) -> float:
         return self.bonus_move_speed_melee_ranged[0 if is_melee else 1]
 
+
 @dataclass(frozen=True, slots=True)
 class KeystoneFleetEffect:
     rune_name: str
@@ -602,14 +637,12 @@ class KeystoneFleetEffect:
     def _select(values: tuple[float, float], is_melee: bool) -> float:
         return values[0 if is_melee else 1]
 
-    def heal_amount(self, level: int, stats: Mapping[str, float], is_melee: bool, *, against_minion: bool = False,) -> float:
-        base = at_level(self.heal_melee_by_level if is_melee else self.heal_ranged_by_level, level,)
+    def heal_amount(self, level: int, stats: Mapping[str, float], is_melee: bool, *, against_minion: bool = False) -> float:
+        base = at_level(self.heal_melee_by_level if is_melee else self.heal_ranged_by_level, level)
         amount = (
             base
-            + self._select(self.bonus_ad_ratio_melee_ranged, is_melee)
-            * champion_stat(stats, "bonus_attack_damage")
-            + self._select(self.ap_ratio_melee_ranged, is_melee)
-            * champion_stat(stats, "ability_power")
+            + self._select(self.bonus_ad_ratio_melee_ranged, is_melee) * champion_stat(stats, "bonus_attack_damage")
+            + self._select(self.ap_ratio_melee_ranged, is_melee) * champion_stat(stats, "ability_power")
         )
         if against_minion:
             amount *= self.minion_heal_effectiveness
@@ -617,6 +650,7 @@ class KeystoneFleetEffect:
 
     def bonus_move_speed_percent(self, is_melee: bool) -> float:
         return self._select(self.bonus_move_speed_melee_ranged, is_melee)
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneConquerorEffect:
@@ -645,12 +679,14 @@ class KeystoneConquerorEffect:
     def heal_amount(self, post_mitigation_damage: float, is_melee: bool) -> float:
         return max(0.0, float(post_mitigation_damage)) * self.heal_ratio(is_melee)
 
+
 _CONQUEROR_SOURCE = SourceReceipt(
     label="data/runes.json (League Wiki rune data templates)",
     url="https://wiki.leagueoflegends.com/en-us/Conqueror",
     revision_id=0,
     revision_timestamp="cached data/runes.json",
 )
+
 
 def conqueror_stack_state(effect: "KeystoneConquerorEffect", *, starting_stacks: int = 0) -> TimedStackState:
     rule = StackRule(
@@ -666,6 +702,7 @@ def conqueror_stack_state(effect: "KeystoneConquerorEffect", *, starting_stacks:
         source=_CONQUEROR_SOURCE,
     )
     return TimedStackState(rule, starting_stacks=starting_stacks)
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneDeathfireEffect:
@@ -688,16 +725,16 @@ class KeystoneDeathfireEffect:
         except KeyError as exc:
             raise KeyError(f"RUNE_EFFECTS[{self.rune_name!r}] is missing burn duration " f"category {category!r}") from exc
 
-    def raw_tick(self, level: int, stats: Mapping[str, float], *, amplified: bool = False,) -> float:
+    def raw_tick(self, level: int, stats: Mapping[str, float], *, amplified: bool = False) -> float:
         state = 1 if amplified else 0
-        base = at_level(self.amplified_damage_by_level if amplified else self.damage_by_level, level,)
+        base = at_level(self.amplified_damage_by_level if amplified else self.damage_by_level, level)
         return max(
             0.0,
             base
-            + self.bonus_ad_ratios_by_state[state]
-            * champion_stat(stats, "bonus_attack_damage")
+            + self.bonus_ad_ratios_by_state[state] * champion_stat(stats, "bonus_attack_damage")
             + self.ap_ratios_by_state[state] * champion_stat(stats, "ability_power"),
         )
+
 
 @dataclass(frozen=True, slots=True)
 class KeystoneDarkHarvestEffect:
@@ -724,13 +761,16 @@ class KeystoneDarkHarvestEffect:
             + self.ap_ratio * champion_stat(stats, "ability_power")
         )
 
+
 @dataclass(frozen=True, slots=True)
 class RuneConditionalAmpEffect:
     rune_name: str
     breakdown_key: str
     display_name: str
 
+
 ULTIMATE_SLOT = "R"
+
 
 @dataclass(frozen=True, slots=True)
 class RuneAmpContext:
@@ -744,6 +784,7 @@ class RuneAmpContext:
     def option(self, rune_name: str, key: str, default: float) -> float:
         return _option_value(self.options, rune_name, key, default)
 
+
 @dataclass(frozen=True, slots=True)
 class RuneFlatAmpEffect:
     rune_name: str
@@ -751,6 +792,7 @@ class RuneFlatAmpEffect:
     display_name: str
     amp_ratio: Callable[[RuneAmpContext], float]
     disclosures: tuple[str, ...] = ()
+
 
 RuneEffect = (
     RuneProcEffect
@@ -779,6 +821,7 @@ RuneEffect = (
     | KeystoneDarkHarvestEffect
 )
 
+
 class RuneValues:
     def __init__(self, rune_name: str, values: Mapping[str, Any]) -> None:
         self.rune_name = rune_name
@@ -787,8 +830,7 @@ class RuneValues:
     def value(self, key: str) -> Any:
         if key not in self.values or self.values[key] is None:
             raise KeyError(
-                f"RUNE_EFFECTS[{self.rune_name!r}] is missing {key!r} — "
-                "wiki parse degraded; check rune_parser and data/runes.json"
+                f"RUNE_EFFECTS[{self.rune_name!r}] is missing {key!r} — " "wiki parse degraded; check rune_parser and data/runes.json"
             )
         return self.values[key]
 
@@ -798,9 +840,11 @@ class RuneValues:
     def numbers(self, *keys: str) -> tuple[float, ...]:
         return tuple(self.number(key) for key in keys)
 
+
 _FULL_LEVEL_COUNT = 20
 
 LEVEL_TABLE_SIZES = (DEFAULT_LEVEL_COUNT, _FULL_LEVEL_COUNT)
+
 
 def _certified_level_table(name: str, key: str, values: Sequence[Any]) -> list[float]:
     if not isinstance(values, (list, tuple)):
@@ -814,6 +858,7 @@ def _certified_level_table(name: str, key: str, values: Sequence[Any]) -> list[f
         raise KeyError(f"RUNE_EFFECTS[{name!r}] {key} covers {len(by_level)} " f"levels; the wiki renders {widths} — wiki parse degraded")
     return by_level
 
+
 def _required_table(name: str, effects: RuneValues, key: str, index: int) -> Sequence[Any]:
     tables = effects.value(key)
     if not isinstance(tables, (list, tuple)):
@@ -822,15 +867,19 @@ def _required_table(name: str, effects: RuneValues, key: str, index: int) -> Seq
         raise KeyError(f"RUNE_EFFECTS[{name!r}] {key} holds {len(tables)} tables and " f"table {index} was required — wiki parse degraded")
     return tables[index]
 
+
 def cached_effects(rune_name: str) -> RuneValues:
     return RuneValues(rune_name, RUNE_EFFECTS.get(rune_name, {}).get("effects", {}))
 
-def required_leveling(name: str, effects: RuneValues, key: str = "leveling", index: int = 0,) -> list[float]:
+
+def required_leveling(name: str, effects: RuneValues, key: str = "leveling", index: int = 0) -> list[float]:
     table = _required_table(name, effects, key, index)
     return _certified_level_table(name, key, table)
 
+
 def required_level_table(name: str, effects: RuneValues, key: str) -> list[float]:
     return _certified_level_table(name, key, effects.value(key))
+
 
 def keyed_columns(name: str, effects: RuneValues, key: str, index: int) -> tuple[float, ...]:
     table = _required_table(name, effects, key, index)
@@ -846,11 +895,13 @@ def keyed_columns(name: str, effects: RuneValues, key: str, index: int) -> tuple
         )
     return columns
 
+
 def threshold_gates(name: str, effects: RuneValues, key: str) -> tuple[tuple[int, float], ...]:
     gates = tuple((int(level), float(bonus)) for level, bonus in effects.value(key))
     if not gates:
         raise KeyError(f"RUNE_EFFECTS[{name!r}] {key} states no gates — wiki parse degraded")
     return gates
+
 
 def required_pair(name: str, effects: RuneValues, key: str) -> tuple[float, float]:
     values = [float(value) for value in effects.value(key)]
@@ -858,9 +909,11 @@ def required_pair(name: str, effects: RuneValues, key: str) -> tuple[float, floa
         raise KeyError(f"RUNE_EFFECTS[{name!r}] {key} holds {len(values)} values and is " "not a melee/ranged pair — wiki parse degraded")
     return values[0], values[1]
 
+
 def pure_adaptive_type(stats: Mapping[str, float]) -> str:
     bonus_ad = champion_stat(stats, "bonus_attack_damage")
     return "physical" if bonus_ad > champion_stat(stats, "ability_power") else "magic"
+
 
 def stated_type(damage_type: str) -> Callable[[Mapping[str, float]], str]:
     def stated(stats: Mapping[str, float]) -> str:
@@ -869,14 +922,15 @@ def stated_type(damage_type: str) -> Callable[[Mapping[str, float]], str]:
 
     return stated
 
+
 def required_cooldown_by_level(name: str, entry: Mapping[str, Any]) -> tuple[float, ...]:
     cooldown = entry.get("cooldown")
     if not isinstance(cooldown, list) or len(cooldown) < 20:
         raise KeyError(
-            f"RUNE_EFFECTS[{name!r}] cooldown is not a 20-level list — "
-            "wiki parse degraded; check rune_parser and data/runes.json"
+            f"RUNE_EFFECTS[{name!r}] cooldown is not a 20-level list — " "wiki parse degraded; check rune_parser and data/runes.json"
         )
     return tuple(float(value) for value in cooldown)
+
 
 def ratio_adaptive_type(bonus_ad_ratio: float, ap_ratio: float) -> Callable[[Mapping[str, float]], str]:
 
@@ -887,23 +941,23 @@ def ratio_adaptive_type(bonus_ad_ratio: float, ap_ratio: float) -> Callable[[Map
 
     return adaptive_type
 
+
 def required_leveling_pair(name: str, effects: RuneValues, tables: str) -> tuple[tuple[float, ...], tuple[float, ...]]:
     leveling = effects.value("leveling")
     if not isinstance(leveling, list) or len(leveling) < 2:
         raise KeyError(
-            f"RUNE_EFFECTS[{name!r}] leveling must contain {tables} tables — "
-            "wiki parse degraded; check rune_parser and data/runes.json"
+            f"RUNE_EFFECTS[{name!r}] leveling must contain {tables} tables — " "wiki parse degraded; check rune_parser and data/runes.json"
         )
     first = tuple(float(value) for value in leveling[0])
     second = tuple(float(value) for value in leveling[1])
     if len(first) < 20 or len(second) < 20:
         raise KeyError(
-            f"RUNE_EFFECTS[{name!r}] leveling tables must cover 20 levels — "
-            "wiki parse degraded; check rune_parser and data/runes.json"
+            f"RUNE_EFFECTS[{name!r}] leveling tables must cover 20 levels — " "wiki parse degraded; check rune_parser and data/runes.json"
         )
     return first, second
 
-def leveled_adaptive_damage(by_level: Sequence[float], bonus_ad_ratio: float, ap_ratio: float, inputs: DamageInputs,) -> float:
+
+def leveled_adaptive_damage(by_level: Sequence[float], bonus_ad_ratio: float, ap_ratio: float, inputs: DamageInputs) -> float:
     stats = inputs.champion_stats
     return (
         at_level(by_level, inputs.level)
@@ -911,10 +965,12 @@ def leveled_adaptive_damage(by_level: Sequence[float], bonus_ad_ratio: float, ap
         + ap_ratio * champion_stat(stats, "ability_power")
     )
 
+
 class AdaptiveFormula(NamedTuple):
     price: Callable[[DamageInputs], float]
     bonus_ad_ratio: float
     ap_ratio: float
+
 
 def adaptive_formula(name: str, effects: RuneValues) -> AdaptiveFormula:
     by_level = required_leveling(name, effects)
@@ -923,9 +979,11 @@ def adaptive_formula(name: str, effects: RuneValues) -> AdaptiveFormula:
     pricer = partial(leveled_adaptive_damage, by_level, bonus_ad_ratio, ap_ratio)
     return AdaptiveFormula(pricer, bonus_ad_ratio, ap_ratio)
 
+
 def leveled_damage(name: str, effects: RuneValues) -> Callable[[DamageInputs], float]:
     by_level = required_leveling(name, effects)
     return lambda inputs: at_level(by_level, inputs.level)
+
 
 def per_stack_grant(name: str, base: float, per_stack: float, option: str) -> Callable[[RuneStatContext], float]:
 
@@ -933,6 +991,7 @@ def per_stack_grant(name: str, base: float, per_stack: float, option: str) -> Ca
         return base + per_stack * context.option(name, option, 0.0)
 
     return amount
+
 
 def option_gated_level_grant(name: str, by_level: Sequence[float], option: str, default: float) -> Callable[[RuneStatContext], float]:
 
@@ -943,22 +1002,22 @@ def option_gated_level_grant(name: str, by_level: Sequence[float], option: str, 
 
     return amount
 
+
 def no_damage_compiler(
-    name: str,
-    disposition: Disposition,
-    reason: str,
-    disclosures: tuple[str, ...] = (),
+    name: str, disposition: Disposition, reason: str, disclosures: tuple[str, ...] = ()
 ) -> Callable[[Mapping[str, Any]], RuneNoDamageEffect]:
 
     def compile_declared(entry: Mapping[str, Any]) -> RuneNoDamageEffect:
         del entry
-        return RuneNoDamageEffect(rune_name=name, zero_policy=ZeroPolicy(disposition, reason), disclosures=disclosures,)
+        return RuneNoDamageEffect(rune_name=name, zero_policy=ZeroPolicy(disposition, reason), disclosures=disclosures)
 
     return compile_declared
 
+
 _COMPILERS: Mapping[str, Callable[[Mapping[str, Any]], RuneEffect]] | None = None
-_SHARD_COMPILERS: Mapping[tuple[int, str], Callable[[Mapping], RuneEffect]] | None = (None)
+_SHARD_COMPILERS: Mapping[tuple[int, str], Callable[[Mapping], RuneEffect]] | None = None
 _DECLARED_OPTIONS: Mapping[str, tuple[RuneOption, ...]] | None = None
+
 
 def register_rune_compilers(
     keystones: Mapping[str, Callable[[Mapping[str, Any]], RuneEffect]],
@@ -976,27 +1035,34 @@ def register_rune_compilers(
     _SHARD_COMPILERS = MappingProxyType(dict(shards))
     _DECLARED_OPTIONS = MappingProxyType(dict(options))
 
+
 def _registered[KeyT, ValueT](table: Mapping[KeyT, ValueT] | None, what: str) -> Mapping[KeyT, ValueT]:
     if table is None:
         raise ValueError(f"No {what} are registered; src.calculator.rune_paths publishes " "them through register_rune_compilers")
     return table
 
+
 def _ensure_compilers() -> None:
     if _COMPILERS is None:
         from .rune_paths import publish_rune_compilers
+
         publish_rune_compilers()
+
 
 def _compilers() -> Mapping[str, Callable[[Mapping[str, Any]], RuneEffect]]:
     _ensure_compilers()
     return _registered(_COMPILERS, "rune compilers")
 
+
 def _shard_compilers() -> Mapping[tuple[int, str], Callable[[Mapping], RuneEffect]]:
     _ensure_compilers()
     return _registered(_SHARD_COMPILERS, "stat-shard compilers")
 
+
 def _declared_options() -> Mapping[str, tuple[RuneOption, ...]]:
     _ensure_compilers()
     return _registered(_DECLARED_OPTIONS, "rune options")
+
 
 def resolve_rune(name: str) -> RuneEffect | None:
     if not name:
@@ -1009,10 +1075,12 @@ def resolve_rune(name: str) -> RuneEffect | None:
         raise ValueError(f"Rune {name!r} is not modeled yet; its numbers would be " "estimates. Choose an implemented rune or none.")
     return compiler(entry)
 
+
 def resolve_keystone(name: str) -> RuneEffect | None:
     if name and _rune_row(name) != KEYSTONE_ROW:
         raise ValueError(f"Rune {name!r} is not a keystone")
     return resolve_rune(name)
+
 
 def resolve_shard(row: int, name: str) -> RuneEffect | None:
     if not name:
@@ -1020,10 +1088,10 @@ def resolve_shard(row: int, name: str) -> RuneEffect | None:
     compiler = _shard_compilers().get((row, name))
     if compiler is None:
         raise ValueError(
-            f"Stat shard {name!r} in row {row} is not modeled yet; its "
-            "numbers would be estimates. Choose an implemented shard or none."
+            f"Stat shard {name!r} in row {row} is not modeled yet; its " "numbers would be estimates. Choose an implemented shard or none."
         )
     return compiler(_shard_option(row, name))
+
 
 def _shard_option(row: int, name: str) -> Mapping[str, Any]:
     for option in _shard_row_options(row):
@@ -1031,11 +1099,14 @@ def _shard_option(row: int, name: str) -> Mapping[str, Any]:
             return option
     raise ValueError(f"Stat shard row {row} offers no option named {name!r}")
 
+
 def _shard_row_options(row: int) -> list[Mapping[str, Any]]:
     return list(_shard_row(row).get("options", ()))
 
+
 def shard_row_name(row: int) -> str:
     return str(RuneValues(f"stat shard row {row}", _shard_row(row)).value("name"))
+
 
 def _shard_row(row: int) -> Mapping[str, Any]:
     for slot in RUNE_SHARDS.get("slots", ()):
@@ -1043,8 +1114,10 @@ def _shard_row(row: int) -> Mapping[str, Any]:
             return slot
     return {}
 
+
 SECONDARY_PATH_MINORS = 2
 KEYSTONE_ROW = 0
+
 
 @dataclass(frozen=True, slots=True)
 class RunePage:
@@ -1057,6 +1130,7 @@ class RunePage:
     def rune_names(self) -> tuple[str, ...]:
         return ((self.keystone,) if self.keystone else ()) + self.minor_runes
 
+
 def _rune_path(name: str) -> str:
     entry = RUNE_EFFECTS.get(name)
     if entry is None:
@@ -1066,22 +1140,23 @@ def _rune_path(name: str) -> str:
         raise KeyError(f"RUNE_EFFECTS[{name!r}] states no path — wiki parse degraded")
     return str(path)
 
+
 def _minor_rows() -> tuple[int, ...]:
     rows = {int(entry.get("row", KEYSTONE_ROW)) for entry in RUNE_EFFECTS.values() if int(entry.get("row", KEYSTONE_ROW)) != KEYSTONE_ROW}
     return tuple(sorted(rows))
 
+
 def _shard_rows() -> tuple[int, ...]:
     return tuple(int(slot.get("row", 0)) for slot in RUNE_SHARDS.get("slots", ()))
+
 
 def _name_list(value: Any, field: str, limit: int, *, positional: bool) -> list[str]:
     reader = request_positional_string_list if positional else request_string_list
     return reader({field: [] if value is None else value}, field, maximum=limit)
 
+
 def validate_rune_page(
-    keystone: object = "",
-    minor_runes: object = None,
-    stat_shards: object = None,
-    rune_options: object = None,
+    keystone: object = "", minor_runes: object = None, stat_shards: object = None, rune_options: object = None
 ) -> RunePage:
     name = _validated_keystone(keystone)
     minors = _validated_minor_runes(minor_runes)
@@ -1091,6 +1166,7 @@ def validate_rune_page(
     shards = _validated_stat_shards(stat_shards)
     page = RunePage(name, minors, shards)
     return RunePage(name, minors, shards, _validated_rune_options(rune_options, page))
+
 
 def _validated_keystone(value: Any) -> str:
     if value is None:
@@ -1103,6 +1179,7 @@ def _validated_keystone(value: Any) -> str:
     if _rune_row(name) != KEYSTONE_ROW:
         raise ValueError(f"{name!r} is a minor rune, not a keystone; it belongs in " "minor_runes")
     return name
+
 
 def keystone_input_options_meta() -> dict[str, dict[str, Any]]:
     options: dict[str, dict[str, Any]] = {}
@@ -1131,13 +1208,13 @@ def keystone_input_options_meta() -> dict[str, dict[str, Any]]:
                     "max": conqueror.max_stacks,
                     "label": "Starting Conqueror stacks",
                     "description": (
-                        "Stacks held before the fight window. They expire "
-                        f"after {conqueror.stack_duration_seconds:g}s without damage."
+                        "Stacks held before the fight window. They expire " f"after {conqueror.stack_duration_seconds:g}s without damage."
                     ),
                 }
             }
         }
     return options
+
 
 def validate_keystone_options(value: object, rune_name: str) -> dict[str, int | float]:
     if value is None:
@@ -1158,20 +1235,23 @@ def validate_keystone_options(value: object, rune_name: str) -> dict[str, int | 
         parsed[option_name] = supplied
     return parsed
 
-def rune_page_from_request(value: Mapping[str, Any],) -> tuple[RunePage, dict[str, int | float]]:
-    page = validate_rune_page(value.get("keystone"), value.get("minor_runes"), value.get("stat_shards"), value.get("rune_options"),)
+
+def rune_page_from_request(value: Mapping[str, Any]) -> tuple[RunePage, dict[str, int | float]]:
+    page = validate_rune_page(value.get("keystone"), value.get("minor_runes"), value.get("stat_shards"), value.get("rune_options"))
     requested = value.get("keystone_options")
     keystone_options = validate_keystone_options(requested, page.keystone)
     if not (isinstance(requested, Mapping) and requested):
         return page, keystone_options
     folded = {**page.options.get(page.keystone, {}), **{key: float(option) for key, option in keystone_options.items()}}
-    return (replace(page, options={**page.options, page.keystone: folded}), keystone_options,)
+    return (replace(page, options={**page.options, page.keystone: folded}), keystone_options)
+
 
 def _rune_row(name: str) -> int:
     entry = RUNE_EFFECTS.get(name)
     if entry is None:
         raise ValueError(f"Unknown rune {name!r}")
     return int(entry.get("row", KEYSTONE_ROW))
+
 
 def _validated_minor_runes(value: Any) -> tuple[str, ...]:
     rows = _minor_rows()
@@ -1187,6 +1267,7 @@ def _validated_minor_runes(value: Any) -> tuple[str, ...]:
             raise ValueError(f"a rune page takes one rune per row: {held!r} and {name!r} " f"are both in {path} row {row}")
         claimed[(path, row)] = name
     return tuple(requested)
+
 
 def _certify_path_shape(keystone: str, minors: Sequence[str]) -> None:
     counts: dict[str, int] = {}
@@ -1210,10 +1291,12 @@ def _certify_path_shape(keystone: str, minors: Sequence[str]) -> None:
             role = "primary" if path == primary else "secondary"
             raise ValueError(f"a rune page takes at most {limit} minor runes from its " f"{role} path; {count} came from {path}")
 
+
 def _primary_path(keystone: str, counts: Mapping[str, int]) -> str:
     if keystone:
         return _rune_path(keystone)
     return max(sorted(counts), key=lambda path: counts[path], default="")
+
 
 def _validated_stat_shards(value: Any) -> tuple[str, ...]:
     rows = _shard_rows()
@@ -1233,6 +1316,7 @@ def _validated_stat_shards(value: Any) -> tuple[str, ...]:
             )
         resolve_shard(row, name)
     return requested
+
 
 def _validated_rune_options(value: Any, page: RunePage) -> dict[str, dict[str, float]]:
     if value is None:
@@ -1258,6 +1342,7 @@ def _validated_rune_options(value: Any, page: RunePage) -> dict[str, dict[str, f
             resolved[rune] = entry
     return resolved
 
+
 def resolve_rune_page(page: RunePage) -> tuple[RuneEffect, ...]:
     effects = [resolve_rune(name) for name in page.rune_names]
     rows = _shard_rows()
@@ -1266,10 +1351,13 @@ def resolve_rune_page(page: RunePage) -> tuple[RuneEffect, ...]:
             effects.append(resolve_shard(rows[index], name))
     return tuple(effect for effect in effects if effect is not None)
 
+
 def adaptive_force_attack_damage_ratio() -> float:
     return RuneValues("adaptive force", ADAPTIVE_FORCE).number("attack_damage_ratio")
 
+
 _TIE_GRANTS_ABILITY_POWER: Mapping[str, bool] = MappingProxyType({"PHYSICAL_DAMAGE": False, "MAGIC_DAMAGE": True})
+
 
 def adaptive_force_split(force: float, bonus_attack_damage: float, ability_power: float, adaptive_type: str) -> tuple[float, float]:
     if not force:
@@ -1280,12 +1368,12 @@ def adaptive_force_split(force: float, bonus_attack_damage: float, ability_power
         grants_ability_power = _TIE_GRANTS_ABILITY_POWER[adaptive_type]
     else:
         raise RuntimeError(
-            f"adaptiveType {adaptive_type!r} names neither physical nor magic "
-            "damage, so an adaptive-force tie has no stat to grant"
+            f"adaptiveType {adaptive_type!r} names neither physical nor magic " "damage, so an adaptive-force tie has no stat to grant"
         )
     if grants_ability_power:
         return 0.0, force
     return force * adaptive_force_attack_damage_ratio(), 0.0
+
 
 @dataclass(frozen=True, slots=True)
 class RuneStatGrants:
@@ -1305,6 +1393,7 @@ class RuneStatGrants:
     magic_resist: float = 0.0
     heal_and_shield_power_percent: float = 0.0
     max_mana: float = 0.0
+
 
 _STAT_FIELDS: Mapping[RuneStat, str] = MappingProxyType(
     {
@@ -1327,6 +1416,7 @@ _STAT_FIELDS: Mapping[RuneStat, str] = MappingProxyType(
     }
 )
 
+
 def resolve_stat_grants(effects: Sequence[RuneEffect], context: RuneStatContext) -> RuneStatGrants:
     totals: dict[str, float] = {}
 
@@ -1342,13 +1432,14 @@ def resolve_stat_grants(effects: Sequence[RuneEffect], context: RuneStatContext)
                 add(stat, amount)
     return RuneStatGrants(**totals)
 
+
 def rune_stat_grants(page: RunePage | None, *, level: int, is_melee: bool, item_stat_types: int = 0) -> RuneStatGrants:
     if page is None:
         return RuneStatGrants()
     return resolve_stat_grants(
-        resolve_rune_page(page),
-        RuneStatContext(level=level, is_melee=is_melee, options=page.options, item_stat_types=item_stat_types,),
+        resolve_rune_page(page), RuneStatContext(level=level, is_melee=is_melee, options=page.options, item_stat_types=item_stat_types)
     )
+
 
 def rune_catalog() -> list[dict[str, Any]]:
     compilers = _compilers()
@@ -1366,8 +1457,10 @@ def rune_catalog() -> list[dict[str, Any]]:
         for name, entry in RUNE_EFFECTS.items()
     ]
 
+
 def rune_options_catalog() -> dict[str, list[dict[str, Any]]]:
     return {name: [option.as_catalog_entry() for option in options] for name, options in _declared_options().items()}
+
 
 def shard_catalog() -> list[dict[str, Any]]:
     compilers = _shard_compilers()

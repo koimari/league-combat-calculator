@@ -8,12 +8,7 @@ from src.calculator.data_registry import data_version, write_runtime_cache
 
 
 def test_runtime_cache_write_has_metadata_and_rejects_foreign_files(tmp_path) -> None:
-    write_runtime_cache(
-        tmp_path,
-        "champions.json",
-        {"champion": "Ahri"},
-        source_url="https://example.test/cache",
-    )
+    write_runtime_cache(tmp_path, "champions.json", {"champion": "Ahri"}, source_url="https://example.test/cache")
 
     assert json.loads((tmp_path / "champions.json").read_text()) == {"champion": "Ahri"}
     metadata = json.loads((tmp_path / ".champions.json.meta").read_text())

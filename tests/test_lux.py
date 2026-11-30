@@ -18,10 +18,7 @@ from tests import cc_review
 from tests import champion_closure as closure
 
 # The phrase each declared kind was read from, in that slot's cached text.
-QUOTED = {
-    "Q": "roots them for 2 seconds",
-    "E": "slow nearby enemies",
-}
+QUOTED = {"Q": "roots them for 2 seconds", "E": "slow nearby enemies"}
 
 # No reviewed-absent slot's cached text carries a control word at all.
 UNCONTROLLED_MENTIONS: dict[str, list[str]] = {}
@@ -34,13 +31,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert lux.MODULE_CC == {
-            "Q": "root",
-            "E": "slow",
-            "R": "none",
-            "P": "none",
-            "W": "none",
-        }
+        assert lux.MODULE_CC == {"Q": "root", "E": "slow", "R": "none", "P": "none", "W": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 

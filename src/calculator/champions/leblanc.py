@@ -5,16 +5,17 @@ from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, ability_slot, no_damage, ranked_slot,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_slot, no_damage, ranked_slot
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import simple_damage
 
+
 @ability_slot()
 def _sigil_of_malice(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     rank = ctx.rank_for()
-    attribute = ("Total Magic Damage" if bool(ctx.option("q_consume")) else "Magic Damage")
+    attribute = "Total Magic Damage" if bool(ctx.option("q_consume")) else "Magic Damage"
     value = extract_named(ability, attribute, rank, ctx.stats, ctx.target)
     return damage_entry(
         ability_name(ability),
@@ -26,7 +27,9 @@ def _sigil_of_malice(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | 
         detail=("Sigil orb plus optional mark consumption are one explicitly " "ordered target sequence."),
     )
 
+
 _E_TETHER_SECONDS = data_value(spell_object("LeBlanc", "LeblancE"), "TetherDuration")
+
 
 @ranked_slot
 def _ethereal_chains(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -43,16 +46,15 @@ def _ethereal_chains(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
                 "Damage' no longer equals 'Total Damage' - the two-hit "
                 "split authored here has changed upstream"
             )
-        parts.append(DamagePart("magic", fracture, time_offset=_E_TETHER_SECONDS, cc_kind="root",))
+        parts.append(DamagePart("magic", fracture, time_offset=_E_TETHER_SECONDS, cc_kind="root"))
         total = cached_total
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = tuple(parts)
     entry["detail"] = "chain hit at the cast" + (
-        f", then the tether's fracture {_E_TETHER_SECONDS:g}s later"
-        if completes
-        else " (the tether is broken before it fractures)"
+        f", then the tether's fracture {_E_TETHER_SECONDS:g}s later" if completes else " (the tether is broken before it fractures)"
     )
     return entry
+
 
 @ability_slot()
 def _mimic(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -66,9 +68,10 @@ def _mimic(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         extract_cooldown(ability, rank),
         value,
         "magic",
-        parts=(DamagePart("magic", value, time_offset=0.2, cc_kind=None if choice == "E" else "none",),),
+        parts=(DamagePart("magic", value, time_offset=0.2, cc_kind=None if choice == "E" else "none"),),
         detail=(f"Mimic variant {choice}; copied basic-ability effects remain in " "the explicit variant choice."),
     )
+
 
 SLOTS = {
     "P": lambda ctx: no_damage(

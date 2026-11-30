@@ -46,10 +46,7 @@ import pytest
 
 from src import app as app_module
 from src.calculator import state_timeline, timed_stacks
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.rengar import RENGAR_FEROCITY_STACK_RULE
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
@@ -235,10 +232,7 @@ class TestSeededStateCompatibility:
         assert "0/4" in abilities["passive"]["detail"]
         response = _api({"p_ferocity": 5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.p_ferocity must be between 0 and 4"
-        )
+        assert response.get_json()["error"] == "champion_options.p_ferocity must be between 0 and 4"
         response = _api({"p_ferocity": -1})
         assert response.status_code == 400
         assert "must be between 0 and 4" in response.get_json()["error"]
@@ -259,17 +253,11 @@ class TestSeededStateCompatibility:
             )
         response = _api({"p_ferocity": "abc"})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.p_ferocity must be a number"
-        )
+        assert response.get_json()["error"] == "champion_options.p_ferocity must be a number"
         # A float for the int option is also rejected at the API boundary.
         response = _api({"p_ferocity": 2.5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.p_ferocity must be an integer"
-        )
+        assert response.get_json()["error"] == "champion_options.p_ferocity must be an integer"
 
     def test_empowered_pricing_at_4_matches_wiki_ferocity_bonus(self):
         stats, empowered = _parse({"p_ferocity": 4})
@@ -315,9 +303,7 @@ class TestAcceptedCastStackGains:
 
     def test_each_accepted_qwe_cast_gains_one_stack(self):
         result = _fight({"p_ferocity": 0}, duration=6.0)
-        gains = [
-            r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"
-        ]
+        gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"]
         # Q@0, W@0, E@0, Q@4 (rank-5 Q cooldown 4s) -> 4 accepted gains.
         assert len(gains) == 4
         assert [g["amount"] for g in gains] == [1.0, 1.0, 1.0, 1.0]
@@ -327,18 +313,12 @@ class TestAcceptedCastStackGains:
 
     def test_p_and_r_casts_do_not_add_stacks(self):
         result = _fight({"p_ferocity": 0}, cast_order=["R"], duration=10.0)
-        gains = [
-            r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"
-        ]
+        gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"]
         assert gains == []
 
     def test_empowered_cast_consumes_at_cap(self):
         result = _fight({"p_ferocity": 4}, duration=6.0)
-        consumes = [
-            r
-            for r in result["resource_ledger"]["receipts"]
-            if r["operation"] == "consume"
-        ]
+        consumes = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "consume"]
         assert len(consumes) == 1
         assert consumes[0]["current_before"] == 4
         assert consumes[0]["current_after"] == 0
@@ -359,13 +339,9 @@ class TestCapBehavior:
         # cap clears to 0 with empowered=True.
         state = timed_stacks.TimedStackState(RENGAR_FEROCITY_STACK_RULE)
         for seq in range(4):
-            state.apply_gain(
-                state_timeline.EventStamp(float(seq), seq), kind="basic_ability_cast"
-            )
+            state.apply_gain(state_timeline.EventStamp(float(seq), seq), kind="basic_ability_cast")
         assert state.stacks == 4
-        denied = state.apply_gain(
-            state_timeline.EventStamp(4.0, 4), kind="basic_ability_cast"
-        )
+        denied = state.apply_gain(state_timeline.EventStamp(4.0, 4), kind="basic_ability_cast")
         assert state.stacks == 4
         assert denied[-1].kind == "gain_denied"
         assert denied[-1].detail["reason"] == "at_cap"
@@ -381,11 +357,7 @@ class TestCapBehavior:
 
     def test_fight_cap_noop_receipts(self):
         result = _fight({"p_ferocity": 4}, duration=6.0)
-        denials = [
-            r
-            for r in result["resource_ledger"]["receipts"]
-            if r["operation"] == "gain" and not r["accepted"]
-        ]
+        denials = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain" and not r["accepted"]]
         assert denials
         assert all(d["reason"] == "at_cap" for d in denials)
         assert result["resource_ledger"]["closing_current"] == 3
@@ -403,14 +375,10 @@ class TestTimerAndCombatExtension:
         # apply_gain re-arms the 10s freeze, which is pinned separately);
         # the fight window (Q CD 4s) CAN observe expiry between casts when
         # no combat freeze is live.
-        rule = dataclasses.replace(
-            RENGAR_FEROCITY_STACK_RULE, combat_extension_seconds=0.0
-        )
+        rule = dataclasses.replace(RENGAR_FEROCITY_STACK_RULE, combat_extension_seconds=0.0)
         state = timed_stacks.TimedStackState(rule)
         for time, seq in ((0.0, 0), (0.4, 1), (0.8, 2)):
-            state.apply_gain(
-                state_timeline.EventStamp(time, seq), kind="basic_ability_cast"
-            )
+            state.apply_gain(state_timeline.EventStamp(time, seq), kind="basic_ability_cast")
         assert state.stacks == 3
         state._materialize_expiries(state_timeline.EventStamp(1.0, 99))
         assert state.stacks == 2
@@ -435,10 +403,7 @@ class TestTimerAndCombatExtension:
         state._materialize_expiries(state_timeline.EventStamp(10.5, 99))
         assert state.stacks == 0
         freeze = [t for t in state.timeline.transitions() if t.kind == "combat_freeze"]
-        assert [f.detail["freeze_until"] for f in freeze] == [
-            pytest.approx(10.0),
-            pytest.approx(10.5),
-        ]
+        assert [f.detail["freeze_until"] for f in freeze] == [pytest.approx(10.0), pytest.approx(10.5)]
 
     def test_fight_expiry_and_extension_receipts(self):
         result = _fight({"p_ferocity": 0}, duration=6.0)
@@ -453,25 +418,13 @@ class TestTimerAndCombatExtension:
         # trigger, which is how a reader tells them apart.
         result = _fight({"p_ferocity": 2}, duration=6.0, auto_attack_uptime=1.0)
         ferocity = result["breakdown"]["ferocity"]
-        freezes = [
-            transition
-            for transition in ferocity["state_transitions"]
-            if transition["kind"] == "combat_freeze"
-        ]
+        freezes = [transition for transition in ferocity["state_transitions"] if transition["kind"] == "combat_freeze"]
         swing_freezes = [
-            round(float(transition["time"]), 3)
-            for transition in freezes
-            if transition["detail"].get("trigger_kind") == "auto_attack"
+            round(float(transition["time"]), 3) for transition in freezes if transition["detail"].get("trigger_kind") == "auto_attack"
         ]
-        cast_freezes = [
-            round(float(transition["time"]), 3)
-            for transition in freezes
-            if "trigger_kind" not in transition["detail"]
-        ]
+        cast_freezes = [round(float(transition["time"]), 3) for transition in freezes if "trigger_kind" not in transition["detail"]]
         assert swing_freezes == _auto_swing_times(result)
-        assert cast_freezes == [
-            round(float(row["time"]), 3) for row in ferocity["stack_events"]
-        ]
+        assert cast_freezes == [round(float(row["time"]), 3) for row in ferocity["stack_events"]]
 
 
 # ---------------------------------------------------------------------------
@@ -481,10 +434,7 @@ class TestTimerAndCombatExtension:
 
 def _auto_swing_times(result: dict) -> list[float]:
     """Every auto-attack swing timestamp the fight published."""
-    return [
-        round(float(event["time"]), 3)
-        for event in result["breakdown"]["auto_attacks"]["damage_events"]
-    ]
+    return [round(float(event["time"]), 3) for event in result["breakdown"]["auto_attacks"]["damage_events"]]
 
 
 class TestDotProcExclusion:
@@ -514,24 +464,13 @@ class TestDotProcExclusion:
         # freeze re-arms on the auto swings, which the wiki counts as damage
         # dealt, and on nothing else: one receipt per swing and none between
         # them, where a burn tick would land.
-        result = _fight(
-            {"p_ferocity": 0},
-            duration=6.0,
-            cast_order=[],
-            auto_attack_uptime=1.0,
-        )
-        gains = [
-            r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"
-        ]
+        result = _fight({"p_ferocity": 0}, duration=6.0, cast_order=[], auto_attack_uptime=1.0)
+        gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"]
         assert gains == []
         freezes = [
-            transition
-            for transition in result["breakdown"]["ferocity"]["state_transitions"]
-            if transition["kind"] == "combat_freeze"
+            transition for transition in result["breakdown"]["ferocity"]["state_transitions"] if transition["kind"] == "combat_freeze"
         ]
-        assert [t["detail"]["trigger_kind"] for t in freezes] == ["auto_attack"] * len(
-            freezes
-        )
+        assert [t["detail"]["trigger_kind"] for t in freezes] == ["auto_attack"] * len(freezes)
         assert [t["time"] for t in freezes] == _auto_swing_times(result)
 
 
@@ -551,18 +490,14 @@ class TestMalformedCastDataFailClosed:
         row = result["breakdown"]["ferocity"]
         assert row["count"] == 0
         assert row["max_stacks"] == 4
-        assert "recorded no accepted basic-ability casts" in json.dumps(
-            result.get("notes", [])
-        )
+        assert "recorded no accepted basic-ability casts" in json.dumps(result.get("notes", []))
         # A P "cast" (the passive is not a castable slot) behaves the same.
         result = _fight({"p_ferocity": 0}, cast_order=["P"], duration=10.0)
         assert result["cast_timeline"] == []
 
     def test_unknown_cast_slot_named_receipt(self):
         result = _fight({"p_ferocity": 0}, cast_order=["X"], duration=10.0)
-        denials = [
-            r for r in result["resource_ledger"]["receipts"] if not r["accepted"]
-        ]
+        denials = [r for r in result["resource_ledger"]["receipts"] if not r["accepted"]]
         assert denials
         assert any("unknown" in d["reason"].lower() for d in denials)
 
@@ -588,13 +523,9 @@ class TestScoreReceiptParity:
     def test_live_stack_score_parity(self):
         full = _fight({"p_ferocity": 0}, duration=6.0)
         scored = _fight({"p_ferocity": 0}, duration=6.0, score_only=True)
-        assert (
-            full["resource_ledger"]["receipts"] == scored["resource_ledger"]["receipts"]
-        )
+        assert full["resource_ledger"]["receipts"] == scored["resource_ledger"]["receipts"]
         # The empowered pricing derives from the same live stack count.
-        assert (
-            full["breakdown"]["Q"]["total_raw"] == scored["breakdown"]["Q"]["total_raw"]
-        )
+        assert full["breakdown"]["Q"]["total_raw"] == scored["breakdown"]["Q"]["total_raw"]
 
 
 # ---------------------------------------------------------------------------

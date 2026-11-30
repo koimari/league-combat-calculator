@@ -31,15 +31,18 @@ TOP_QUEST_FUTURE_XP_PERCENT: Final[float] = 12.5
 BASE_LEVEL_CAP: Final[int] = 18
 TOP_QUEST_LEVEL_CAP: Final[int] = 20
 
+
 def level_cap(role: str, quest_complete: bool) -> int:
     if role == "top" and quest_complete:
         return TOP_QUEST_LEVEL_CAP
     return BASE_LEVEL_CAP
 
+
 def require_level_within_cap(level: int, role: str, quest_complete: bool, *, field: str = "level") -> None:
     cap = level_cap(role, quest_complete)
     if level > cap:
         raise ValueError(f"{field} above {cap} requires a completed top-lane role quest")
+
 
 def validate_role(role: object) -> str:
     if role in (None, ""):
@@ -51,6 +54,7 @@ def validate_role(role: object) -> str:
         raise ValueError("role must be top, jungle, mid, bottom, or support")
     return normalized
 
+
 def role_quest_meta(role: str, complete: bool) -> dict[str, object]:
     if not complete:
         return {"role": role, "complete": False, "effect": "Not active"}
@@ -60,21 +64,23 @@ def role_quest_meta(role: str, complete: bool) -> dict[str, object]:
         "mid": "8% bonus AD, 8% AP, and tier-3 boots",
         "bottom": "Boots move to the quest slot, allowing six ordinary items",
         "support": (
-            "Support quest complete: one upgraded support item is legal; "
-            "the item remains part of the six combat inventory slots"
+            "Support quest complete: one upgraded support item is legal; " "the item remains part of the six combat inventory slots"
         ),
     }
     return {"role": role, "complete": True, "effect": effects[role]}
+
 
 def max_champion_level(role: str, complete: bool) -> int:
     if not role:
         return TOP_QUEST_LEVEL_CAP
     return level_cap(role, complete)
 
+
 def support_quest_item_stage(item_name: object) -> str | None:
     if not isinstance(item_name, str):
         return None
     return SUPPORT_QUEST_ITEM_STAGES.get(item_name)
+
 
 def support_quest_item_contract() -> dict[str, object]:
     return {
@@ -90,8 +96,10 @@ def support_quest_item_contract() -> dict[str, object]:
         "note": ("A completed support role quest is required before an upgraded " "support item can be equipped."),
     }
 
+
 def boot_upgrade_contract() -> dict[str, dict[str, str]]:
     return {base: {"base": base, "upgraded": upgraded} for base, upgraded in BOOT_UPGRADES.items()}
+
 
 def _quest_role(role: str, role_quest_complete: bool) -> str:
     parsed_role = validate_role(role)
@@ -99,15 +107,19 @@ def _quest_role(role: str, role_quest_complete: bool) -> str:
         raise ValueError("role is required when role_quest_complete is true")
     return parsed_role
 
-def _completed_quest_grant(role: str, role_quest_complete: bool, *, quest_role: str, granted: int, ordinary: int,) -> int:
+
+def _completed_quest_grant(role: str, role_quest_complete: bool, *, quest_role: str, granted: int, ordinary: int) -> int:
     owning = _quest_role(role, role_quest_complete) == quest_role
     return granted if owning and role_quest_complete else ordinary
+
 
 def inventory_capacity(role: str, role_quest_complete: bool) -> int:
     return _completed_quest_grant(role, role_quest_complete, quest_role="bottom", granted=7, ordinary=6)
 
+
 def required_boots_tier(role: str, role_quest_complete: bool) -> int:
     return _completed_quest_grant(role, role_quest_complete, quest_role="mid", granted=3, ordinary=2)
+
 
 def role_quest_domain_contract() -> dict[str, object]:
     states = (("incomplete", False), ("complete", True))
@@ -120,15 +132,13 @@ def role_quest_domain_contract() -> dict[str, object]:
         "inventory_capacity": {
             "default": inventory_capacity("", False),
             "by_role": {
-                role: {state_name: inventory_capacity(role, complete) for state_name, complete in states}
-                for role in sorted(ROLES)
+                role: {state_name: inventory_capacity(role, complete) for state_name, complete in states} for role in sorted(ROLES)
             },
         },
         "boots_tier": {
             "default": required_boots_tier("", False),
             "by_role": {
-                role: {state_name: required_boots_tier(role, complete) for state_name, complete in states}
-                for role in sorted(ROLES)
+                role: {state_name: required_boots_tier(role, complete) for state_name, complete in states} for role in sorted(ROLES)
             },
         },
     }

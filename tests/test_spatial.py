@@ -2,12 +2,7 @@
 
 import pytest
 
-from src.calculator.spatial import (
-    SPATIAL_UNAVAILABLE,
-    _position_of,
-    enemies_within_range,
-    euclidean,
-)
+from src.calculator.spatial import SPATIAL_UNAVAILABLE, _position_of, enemies_within_range, euclidean
 
 
 def _actor(name, team, position=None):
@@ -75,31 +70,21 @@ class TestEuclidean:
 class TestEnemiesWithinRange:
     def test_zero_enemies_in_range_all_outside(self):
         holder = _actor("main", "main", (0.0, 0.0))
-        enemies = [
-            _actor("e1", "enemy", (2000.0, 0.0)),
-            _actor("e2", "enemy", (-2000.0, 0.0)),
-        ]
+        enemies = [_actor("e1", "enemy", (2000.0, 0.0)), _actor("e2", "enemy", (-2000.0, 0.0))]
         count, reason = enemies_within_range(holder, enemies, 1200.0)
         assert count == 0
         assert reason is None
 
     def test_one_enemy_in_range(self):
         holder = _actor("main", "main", (0.0, 0.0))
-        enemies = [
-            _actor("e1", "enemy", (600.0, 0.0)),
-            _actor("e2", "enemy", (1500.0, 0.0)),
-        ]
+        enemies = [_actor("e1", "enemy", (600.0, 0.0)), _actor("e2", "enemy", (1500.0, 0.0))]
         count, reason = enemies_within_range(holder, enemies, 1200.0)
         assert count == 1
         assert reason is None
 
     def test_two_enemies_in_range(self):
         holder = _actor("main", "main", (0.0, 0.0))
-        enemies = [
-            _actor("e1", "enemy", (300.0, 400.0)),
-            _actor("e2", "enemy", (0.0, 1100.0)),
-            _actor("e3", "enemy", (2000.0, 0.0)),
-        ]
+        enemies = [_actor("e1", "enemy", (300.0, 400.0)), _actor("e2", "enemy", (0.0, 1100.0)), _actor("e3", "enemy", (2000.0, 0.0))]
         count, reason = enemies_within_range(holder, enemies, 1200.0)
         assert count == 2
         assert reason is None
@@ -130,10 +115,7 @@ class TestEnemiesWithinRange:
 
     def test_enemy_missing_position(self):
         holder = _actor("main", "main", (0.0, 0.0))
-        enemies = [
-            _actor("e1", "enemy", None),  # missing position
-            _actor("e2", "enemy", (600.0, 0.0)),
-        ]
+        enemies = [_actor("e1", "enemy", None), _actor("e2", "enemy", (600.0, 0.0))]  # missing position
         count, reason = enemies_within_range(holder, enemies, 1200.0)
         assert count == 0
         assert reason == SPATIAL_UNAVAILABLE
@@ -167,9 +149,7 @@ class TestEnemiesWithinRange:
 
     def test_holder_position_none_dominates(self):
         holder = _actor("main", "main", None)
-        enemies = [
-            _actor("e1", "enemy", None),  # also missing
-        ]
+        enemies = [_actor("e1", "enemy", None)]  # also missing
         count, reason = enemies_within_range(holder, enemies, 1200.0)
         assert count == 0
         assert reason == "missing_holder_position"

@@ -48,10 +48,7 @@ class _StubState:
 
 @dataclasses.dataclass
 class _StubRotation:
-    cast_events: tuple = (
-        {"slot": "Q", "time": 0.0},
-        {"slot": "E", "time": 0.0},
-    )
+    cast_events: tuple = ({"slot": "Q", "time": 0.0}, {"slot": "E", "time": 0.0})
 
 
 def _fight(*, items: list[str], mode: str = "time_based", autos: bool = True) -> dict:
@@ -107,10 +104,7 @@ def test_the_entry_carries_the_reviewed_flag_and_declares_no_parts():
     assert entry["stored_damage"]["ratio"] > 0.0
 
 
-@pytest.mark.parametrize(
-    ("mode", "autos"),
-    [("one_rotation", True), ("time_based", True), ("time_based", False)],
-)
+@pytest.mark.parametrize(("mode", "autos"), [("one_rotation", True), ("time_based", True), ("time_based", False)])
 def test_a_control_armed_holder_shield_certifies_on_every_window(mode, autos):
     """The gate this closes. Before the stamp, all three read coarse.
 
@@ -126,13 +120,7 @@ def test_a_control_armed_holder_shield_certifies_on_every_window(mode, autos):
 
 def test_the_stored_events_carry_the_flag_they_inherited():
     """Read off the published row, not inferred from the coverage verdict."""
-    row = next(
-        source
-        for source in _fight(items=["Fimbulwinter"])["combat"]["breakdown"][0][
-            "sources"
-        ]
-        if source["name"] == "Fate Sealed"
-    )
+    row = next(source for source in _fight(items=["Fimbulwinter"])["combat"]["breakdown"][0]["sources"] if source["name"] == "Fate Sealed")
     assert row["total_damage"] > 0.0
 
 
@@ -148,14 +136,7 @@ def test_an_unreviewed_stored_row_stamps_nothing():
     from src.calculator.fight.after.stored_damage import _add_stored_damage
 
     def _events(*, reviewed: bool) -> list[dict]:
-        entry = {
-            "stored_damage": {
-                "ratio": 0.5,
-                "duration": 5.0,
-                "source_slots": ("Q",),
-                "include_auto_attacks": False,
-            }
-        }
+        entry = {"stored_damage": {"ratio": 0.5, "duration": 5.0, "source_slots": ("Q",), "include_auto_attacks": False}}
         if reviewed:
             entry["cc_reviewed"] = True
         row = {"casts": 1}
@@ -163,17 +144,7 @@ def test_an_unreviewed_stored_row_stamps_nothing():
             ability_damages={"E": entry, "Q": {}},
             breakdown={
                 "E": row,
-                "Q": {
-                    "casts": 1,
-                    "damage_events": [
-                        {
-                            "time": 1.0,
-                            "damage": 100.0,
-                            "damage_type": "physical",
-                            "source_key": "Q",
-                        }
-                    ],
-                },
+                "Q": {"casts": 1, "damage_events": [{"time": 1.0, "damage": 100.0, "damage_type": "physical", "source_key": "Q"}]},
             },
         )
         _add_stored_damage(state, _StubRotation())
@@ -182,8 +153,6 @@ def test_an_unreviewed_stored_row_stamps_nothing():
     stamped = _events(reviewed=True)
     bare = _events(reviewed=False)
     assert stamped, "the probe built no stored event to inspect"
-    assert [event["damage"] for event in stamped] == [
-        event["damage"] for event in bare
-    ], "only the marker may differ between the two runs"
+    assert [event["damage"] for event in stamped] == [event["damage"] for event in bare], "only the marker may differ between the two runs"
     assert all(event.get("cc_reviewed") is True for event in stamped)
     assert all("cc_reviewed" not in event for event in bare)

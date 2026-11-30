@@ -6,6 +6,7 @@ from typing import Any
 
 SUM_PANELS: tuple[str, ...] = ("events", "healing_events", "support_events")
 
+
 @dataclass(frozen=True, slots=True)
 class SumPlan:
     members: tuple[tuple[str, str], ...]
@@ -15,8 +16,7 @@ class SumPlan:
         for member in self.members:
             if member in seen:
                 raise ValueError(
-                    f"panel {member[0]!r} publishes event id {member[1]!r} twice; "
-                    "its own rows would count that event twice"
+                    f"panel {member[0]!r} publishes event id {member[1]!r} twice; " "its own rows would count that event twice"
                 )
             seen[member] = True
 
@@ -42,6 +42,7 @@ class SumPlan:
 
     def of(self, panel: str) -> tuple[str, ...]:
         return tuple(event_id for member_panel, event_id in self.members if member_panel == panel)
+
 
 def sum_plan(panels: Mapping[str, Sequence[Mapping[str, Any]]]) -> SumPlan:
     unknown = sorted(panel for panel in panels if panel not in SUM_PANELS)

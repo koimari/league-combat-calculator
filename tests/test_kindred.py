@@ -32,13 +32,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert kindred.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "slow",
-            "P": "none",
-            "R": "none",
-        }
+        assert kindred.MODULE_CC == {"Q": "none", "W": "none", "E": "slow", "P": "none", "R": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 
@@ -122,12 +116,7 @@ class TestKindred:
         # The bar is STATED full: unset it derives, and six seconds of
         # attacks do not fill it (champions/kindred.py's counter).
         data = _closure_fight(
-            "Kindred",
-            options={"w_hunters_vigor_stacks": 100},
-            mode="time_based",
-            duration=6,
-            include_autos=True,
-            enemy=closure.AHRI,
+            "Kindred", options={"w_hunters_vigor_stacks": 100}, mode="time_based", duration=6, include_autos=True, enemy=closure.AHRI
         )
         heals = closure.response_heals(data, "Hunter's Vigor")
         assert len(heals) == 1
@@ -140,9 +129,5 @@ class TestKindred:
         data = _closure_fight("Kindred")
         stats = closure.fight_stats(data)
         target = closure.target_stats(data)
-        per = extract_named(
-            closure.ability_row("Kindred", "W"), "Magic Damage", 5, stats, target
-        )
-        assert closure.slot_total(data, "W") == pytest.approx(
-            per * 3, abs=closure.ROUNDING
-        )
+        per = extract_named(closure.ability_row("Kindred", "W"), "Magic Damage", 5, stats, target)
+        assert closure.slot_total(data, "W") == pytest.approx(per * 3, abs=closure.ROUNDING)

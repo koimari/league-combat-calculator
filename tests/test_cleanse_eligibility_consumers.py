@@ -12,10 +12,7 @@ import pytest
 from src.app import app
 from src.calculator.participant_timeline import Combatant, _WalkCompiler
 from src.calculator.starting_defenses import StartingDefenses
-from src.calculator.survival.compile import (
-    UncompilableActionError,
-    unrepresentable_template_receipt,
-)
+from src.calculator.survival.compile import UncompilableActionError, unrepresentable_template_receipt
 from src.calculator.survival.typed_action import ActionKind
 from tests.survival_probe import simulate_survival
 
@@ -25,12 +22,7 @@ MERCURIAL_SOURCE = "Mercurial Scimitar — Quicksilver"
 
 
 def _combatant(participant_id: str, team: str, health: float = 3000.0) -> Combatant:
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -42,15 +34,7 @@ def _combatant(participant_id: str, team: str, health: float = 3000.0) -> Combat
     )
 
 
-def _control(
-    time: float,
-    kind: str,
-    duration: float,
-    *,
-    source: str = "E",
-    target: str = "target",
-    sequence: int = 0,
-) -> dict:
+def _control(time: float, kind: str, duration: float, *, source: str = "E", target: str = "target", sequence: int = 0) -> dict:
     return {
         "time": time,
         "damage": 0.0,
@@ -68,14 +52,7 @@ def _control(
     }
 
 
-def _cleanse(
-    time: float,
-    *,
-    target: str = "target",
-    attacker: str = "target",
-    source: str = QUICKSILVER_SOURCE,
-    sequence: int = 0,
-) -> dict:
+def _cleanse(time: float, *, target: str = "target", attacker: str = "target", source: str = QUICKSILVER_SOURCE, sequence: int = 0) -> dict:
     return {
         "time": time,
         "kind": "cleanse",
@@ -90,14 +67,7 @@ def _cleanse(
     }
 
 
-def _purify(
-    time: float,
-    *,
-    target: str = "target",
-    attacker: str = "caster",
-    amount: float = 100.0,
-    sequence: int = 0,
-) -> dict:
+def _purify(time: float, *, target: str = "target", attacker: str = "caster", amount: float = 100.0, sequence: int = 0) -> dict:
     return {
         "time": time,
         "kind": "heal",
@@ -130,25 +100,10 @@ def _movement(time: float, *, target: str = "target", attacker: str = "target") 
     }
 
 
-def _run(
-    incoming: list[dict],
-    supports: list[dict],
-    *,
-    combatants: list[Combatant] | None = None,
-) -> dict[str, dict]:
+def _run(incoming: list[dict], supports: list[dict], *, combatants: list[Combatant] | None = None) -> dict[str, dict]:
     if combatants is None:
-        combatants = [
-            _combatant("enemy", "enemy"),
-            _combatant("target", "main"),
-            _combatant("caster", "main"),
-        ]
-    return simulate_survival(
-        combatants,
-        {"target": [dict(p) for p in incoming]},
-        {},
-        {"target": [dict(p) for p in supports]},
-        10.0,
-    )
+        combatants = [_combatant("enemy", "enemy"), _combatant("target", "main"), _combatant("caster", "main")]
+    return simulate_survival(combatants, {"target": [dict(p) for p in incoming]}, {}, {"target": [dict(p) for p in supports]}, 10.0)
 
 
 # ---------------------------------------------------------------------------
@@ -157,32 +112,15 @@ def _run(
 
 
 def test_self_cast_truncates_the_holders_own_interval():
-    result = _run(
-        [_control(1.0, "stun", 2.0)],
-        [_cleanse(1.5)],
-    )
+    result = _run([_control(1.0, "stun", 2.0)], [_cleanse(1.5)])
     receipt = result["target"]["cleanse"]
     assert receipt["decision"]["reason"] == ""
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(1.5),
-            "end": pytest.approx(3.0),
-            "reason": "",
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(1.5), "end": pytest.approx(3.0), "reason": ""}
     ]
     assert result["target"]["action_downtime"] == pytest.approx(0.5)
     assert result["target"]["crowd_control_until"] == pytest.approx(1.5)
-    assert result["target"]["crowd_control_intervals"] == [
-        {
-            "recipient": "target",
-            "kind": "stun",
-            "start": 1.0,
-            "end": 1.5,
-            "source": "E",
-        }
-    ]
+    assert result["target"]["crowd_control_intervals"] == [{"recipient": "target", "kind": "stun", "start": 1.0, "end": 1.5, "source": "E"}]
     use = result["target"]["cleanse_use"]
     assert use["uses_before"] == 1
     assert use["uses_after"] == 0
@@ -200,15 +138,10 @@ def test_self_cast_while_not_ccd_still_consumes_the_use():
 
 
 def test_second_activation_is_denied_use_spent():
-    result = _run(
-        [_control(1.0, "stun", 2.0)],
-        [_cleanse(1.5, sequence=0), _cleanse(2.0, sequence=1)],
-    )
+    result = _run([_control(1.0, "stun", 2.0)], [_cleanse(1.5, sequence=0), _cleanse(2.0, sequence=1)])
     first = result["target"]["cleanse"]
     assert first["decision"]["reason"] == ""
-    assert result["target"]["cleanse_denied"] == [
-        {"time": pytest.approx(2.0), "reason": "use_spent"}
-    ]
+    assert result["target"]["cleanse_denied"] == [{"time": pytest.approx(2.0), "reason": "use_spent"}]
     use = result["target"]["cleanse_use"]
     assert use["uses_after"] == 0
     assert use["activations"] == 2
@@ -217,10 +150,7 @@ def test_second_activation_is_denied_use_spent():
 
 
 def test_suppressed_caster_cannot_cast_self_cleanse():
-    result = _run(
-        [_control(1.0, "suppression", 2.0)],
-        [_cleanse(1.5)],
-    )
+    result = _run([_control(1.0, "suppression", 2.0)], [_cleanse(1.5)])
     receipt = result["target"]["cleanse"]
     assert receipt["decision"]["reason"] == "caster_control_blocks_cleanse"
     assert receipt["removed_controls"] == []
@@ -240,16 +170,9 @@ def test_mikaels_purify_truncates_the_selected_ally_only():
     ]
     result = simulate_survival(
         combatants,
-        {
-            "ally:one": [_control(1.0, "stun", 2.0, target="ally:one")],
-            "ally:two": [_control(1.0, "stun", 2.0, target="ally:two")],
-        },
+        {"ally:one": [_control(1.0, "stun", 2.0, target="ally:one")], "ally:two": [_control(1.0, "stun", 2.0, target="ally:two")]},
         {},
-        {
-            "ally:one": [
-                _purify(1.5, target="ally:one", attacker="caster", amount=100.0)
-            ]
-        },
+        {"ally:one": [_purify(1.5, target="ally:one", attacker="caster", amount=100.0)]},
         10.0,
     )
     one = result["ally:one"]
@@ -266,17 +189,10 @@ def test_mikaels_purify_truncates_the_selected_ally_only():
 
 
 def test_mikaels_heal_is_gated_while_the_caster_is_ccd():
-    combatants = [
-        _combatant("enemy", "enemy"),
-        _combatant("target", "main"),
-        _combatant("caster", "main"),
-    ]
+    combatants = [_combatant("enemy", "enemy"), _combatant("target", "main"), _combatant("caster", "main")]
     result = simulate_survival(
         combatants,
-        {
-            "target": [_control(1.0, "stun", 2.0, target="target")],
-            "caster": [_control(0.5, "stun", 2.0, target="caster", source="W")],
-        },
+        {"target": [_control(1.0, "stun", 2.0, target="target")], "caster": [_control(0.5, "stun", 2.0, target="caster", source="W")]},
         {},
         {"target": [_purify(1.5, target="target", attacker="caster")]},
         10.0,
@@ -293,10 +209,7 @@ def test_mikaels_heal_is_gated_while_the_caster_is_ccd():
 
 
 def test_mercurial_cleanse_and_movement_are_separate_effects():
-    result = _run(
-        [_control(1.0, "stun", 2.0)],
-        [_cleanse(1.5, source=MERCURIAL_SOURCE), _movement(1.5)],
-    )
+    result = _run([_control(1.0, "stun", 2.0)], [_cleanse(1.5, source=MERCURIAL_SOURCE), _movement(1.5)])
     receipt = result["target"]["cleanse"]
     assert receipt["item"] == "Mercurial Scimitar"
     assert receipt["removed_controls"][0]["control_kind"] == "stun"
@@ -317,10 +230,7 @@ def test_a_pull_survives_quicksilver_as_the_displacement_it_is():
     (``excluded_control_kind``), not because the kernel had never heard of
     the kind.  An excluded kind still spends the activation.
     """
-    result = _run(
-        [_control(1.0, "pull", 2.0)],
-        [_cleanse(1.5)],
-    )
+    result = _run([_control(1.0, "pull", 2.0)], [_cleanse(1.5)])
     receipt = result["target"]["cleanse"]
     assert receipt["decision"]["reason"] == "excluded_control_kind"
     assert receipt["rejected_controls"][0]["reason"] == "excluded_control_kind"
@@ -337,36 +247,19 @@ def test_the_walk_truncates_exactly_what_the_kernel_decided():
     excluded-only one denies before any truncation runs.
     """
     result = _run(
-        [
-            _control(0.5, "knockup", 2.5, source="Q", sequence=0),
-            _control(0.5, "stun", 2.5, source="W", sequence=1),
-        ],
+        [_control(0.5, "knockup", 2.5, source="Q", sequence=0), _control(0.5, "stun", 2.5, source="W", sequence=1)],
         [_cleanse(1.0, sequence=2)],
     )
     decision = result["target"]["cleanse"]["decision"]
     assert decision["reason"] == ""
-    assert [
-        (row["control_kind"], row["end"]) for row in decision["intervals_after"]
-    ] == [
+    assert [(row["control_kind"], row["end"]) for row in decision["intervals_after"]] == [
         ("knockup", pytest.approx(3.0)),
         ("stun", pytest.approx(1.0)),
     ]
     # The walk's own ledger, which the view republishes, says the same.
     assert result["target"]["crowd_control_intervals"] == [
-        {
-            "recipient": "target",
-            "kind": "knockup",
-            "start": 0.5,
-            "end": 3.0,
-            "source": "Q",
-        },
-        {
-            "recipient": "target",
-            "kind": "stun",
-            "start": 0.5,
-            "end": 1.0,
-            "source": "W",
-        },
+        {"recipient": "target", "kind": "knockup", "start": 0.5, "end": 3.0, "source": "Q"},
+        {"recipient": "target", "kind": "stun", "start": 0.5, "end": 1.0, "source": "W"},
     ]
     assert result["target"]["crowd_control_until"] == pytest.approx(3.0)
     assert result["target"]["action_downtime"] == pytest.approx(2.5)
@@ -396,33 +289,13 @@ def test_a_stasis_downtime_row_survives_a_cleanse_inside_its_window():
     }
     result = _run(
         [_control(0.5, "stun", 2.5, source="W", sequence=0)],
-        [
-            stasis,
-            _cleanse(
-                1.0,
-                attacker="caster",
-                source="Milio R — Breath of Life",
-                sequence=1,
-            ),
-        ],
+        [stasis, _cleanse(1.0, attacker="caster", source="Milio R — Breath of Life", sequence=1)],
     )
     target = result["target"]
     assert target["cleanse"]["decision"]["reason"] == ""
     assert target["action_downtime_intervals"] == [
-        {
-            "recipient": "target",
-            "kind": "stun",
-            "start": 0.5,
-            "end": 1.0,
-            "source": "W",
-        },
-        {
-            "recipient": "target",
-            "kind": "stasis",
-            "start": 0.8,
-            "end": 2.3,
-            "source": "Zhonya's Hourglass — Time Stop",
-        },
+        {"recipient": "target", "kind": "stun", "start": 0.5, "end": 1.0, "source": "W"},
+        {"recipient": "target", "kind": "stasis", "start": 0.8, "end": 2.3, "source": "Zhonya's Hourglass — Time Stop"},
     ]
     # [0.5, 1.0) ∪ [0.8, 2.3) is one 1.8 s block, and it agrees with the
     # stasis window the state ledger kept.
@@ -462,24 +335,11 @@ def _main(item: str) -> dict:
         "fight_duration": 4.0,
         "include_auto_attacks": False,
         "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
-        "enemies": [
-            {
-                "champion": "Ahri",
-                "level": 18,
-                "items": [],
-                "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-            }
-        ],
+        "enemies": [{"champion": "Ahri", "level": 18, "items": [], "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0}}],
     }
 
 
-@pytest.mark.parametrize(
-    ("item", "source"),
-    [
-        ("Quicksilver Sash", QUICKSILVER_SOURCE),
-        ("Mercurial Scimitar", MERCURIAL_SOURCE),
-    ],
-)
+@pytest.mark.parametrize(("item", "source"), [("Quicksilver Sash", QUICKSILVER_SOURCE), ("Mercurial Scimitar", MERCURIAL_SOURCE)])
 def test_app_self_cleanse_option_truncates_the_charm(item, source):
     combat = _calculate(_main(item))
     rows = {p["participant_id"]: p["survival"] for p in combat["participants"]}
@@ -510,14 +370,7 @@ def test_app_mikaels_heal_and_cleanse_receipts():
             **_main("Mikael's Blessing"),
             "item_options": {"Mikael's Blessing": {"active_seconds": 2.5}},
             "support_target_selections": {"heal:Mikael's Blessing — Purify": 0},
-            "enemies": [
-                {
-                    "champion": "Lulu",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 5, "W": 5, "E": 0, "R": 0},
-                }
-            ],
+            "enemies": [{"champion": "Lulu", "level": 18, "items": [], "ability_ranks": {"Q": 5, "W": 5, "E": 0, "R": 0}}],
             "allies": [
                 {
                     "champion": "Jinx",
@@ -533,9 +386,7 @@ def test_app_mikaels_heal_and_cleanse_receipts():
     jinx = rows["ally:Jinx"]
     assert jinx["cleanse"]["decision"]["reason"] == "control_not_active"
     assert jinx["cleanse"]["heal"]["source"] == MIKAELS_SOURCE
-    assert {atom["hash"] for atom in jinx["cleanse"]["heal"]["source_atoms"]} == {
-        "cf9fe930ebd40602"
-    }
+    assert {atom["hash"] for atom in jinx["cleanse"]["heal"]["source_atoms"]} == {"cf9fe930ebd40602"}
     assert rows["main"]["cleanse_use"]["item"] == "Mikael's Blessing"
 
 
@@ -579,18 +430,7 @@ def test_compiled_walk_still_fails_closed_on_movement_templates():
     compiler = _WalkCompiler()
     with pytest.raises(UncompilableActionError) as excinfo:
         compiler.add_support_templates(
-            [
-                {
-                    "kind": "movement",
-                    "amount": 50.0,
-                    "duration": 2.0,
-                    "attacker": "main",
-                    "target": "main",
-                    "time": 1.0,
-                }
-            ],
-            0,
-            {"main": 0},
+            [{"kind": "movement", "amount": 50.0, "duration": 2.0, "attacker": "main", "target": "main", "time": 1.0}], 0, {"main": 0}
         )
     assert "support_kind=movement" in str(excinfo.value)
 
@@ -599,12 +439,7 @@ def test_compiled_walk_stages_the_mikaels_heal_marker():
     """The heal+cleanse marker compiles as a heal that still carries its
     marker, so the kernel's ``_apply_cleanse`` runs off the compiled action
     exactly as it runs off the receipt walk's."""
-    assert (
-        unrepresentable_template_receipt(
-            {"kind": "heal", "amount": 100.0, "cleanse": True}
-        )
-        is None
-    )
+    assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0, "cleanse": True}) is None
     compiler = _WalkCompiler()
     compiler.add_support_templates(
         [
@@ -629,17 +464,7 @@ def test_compiled_walk_stages_the_mikaels_heal_marker():
     # A plain heal stays a plain heal.
     compiler = _WalkCompiler()
     compiler.add_support_templates(
-        [
-            {
-                "kind": "heal",
-                "amount": 100.0,
-                "attacker": "caster",
-                "target": "main",
-                "time": 2.5,
-            }
-        ],
-        0,
-        {"main": 0, "caster": 1},
+        [{"kind": "heal", "amount": 100.0, "attacker": "caster", "target": "main", "time": 2.5}], 0, {"main": 0, "caster": 1}
     )
     (action,) = compiler.actions
     assert action.kind is ActionKind.HEAL

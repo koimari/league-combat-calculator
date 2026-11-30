@@ -12,7 +12,7 @@ from .module_helpers import named_damage, ranked_slot
 from .packet_module import build_packet_module
 from .slot_control import with_control
 from .slot_entries import damage_entry, fixed_count_pet_row
-from .slot_extract import (ability_name, extract_cooldown, extract_value, find_named_leveling,)
+from .slot_extract import ability_name, extract_cooldown, extract_value, find_named_leveling
 
 _MALZAHAR_E_SPELL = spell_object("Malzahar", "MalzaharE")
 _MALZAHAR_R_SPELL = spell_object("Malzahar", "MalzaharR")
@@ -31,15 +31,16 @@ _VOIDLING_DEFAULT_WINDOW = 5.0
 _VOIDLING_MAX_ATTACKS_PER_UNIT = 40
 _VOIDLING_ATTACK_ATTR = "Magic Damage"
 
+
 def _voidling_attack_speed(level: int) -> float:
     return _VOIDLING_AS_BASE * (1.0 + _VOIDLING_AS_GROWTH * (level - 1) * growth_multiplier(level))
 
-def _voidling_attack_damage(ability: dict[str, Any], level: int, w_rank: int, stats: dict[str, float],) -> float:
+
+def _voidling_attack_damage(ability: dict[str, Any], level: int, w_rank: int, stats: dict[str, float]) -> float:
     leveling = find_named_leveling(ability, _VOIDLING_ATTACK_ATTR)
     if leveling is None:
         raise ValueError(
-            "Malzahar W: 'Magic Damage' leveling entry is missing from "
-            "the ability JSON — cannot compute voidling attack damage"
+            "Malzahar W: 'Magic Damage' leveling entry is missing from " "the ability JSON — cannot compute voidling attack damage"
         )
     flat_level = extract_value(ability, _VOIDLING_ATTACK_ATTR, level, 0)
     flat_rank = extract_value(ability, _VOIDLING_ATTACK_ATTR, w_rank, 1)
@@ -51,6 +52,7 @@ def _voidling_attack_damage(ability: dict[str, Any], level: int, w_rank: int, st
         + bad_ratio / 100.0 * champion_stat(stats, "bonus_attack_damage")
         + ap_ratio / 100.0 * champion_stat(stats, "ability_power")
     )
+
 
 @ranked_slot
 def _void_swarm(ctx: SlotCtx, ability: dict[str, Any], w_rank: int) -> dict[str, Any] | None:
@@ -91,22 +93,13 @@ def _void_swarm(ctx: SlotCtx, ability: dict[str, Any], w_rank: int) -> dict[str,
         detail=(f"Summons {count} Voidling(s); their attacks are priced on the " "voidling_attacks row."),
     )
 
+
 _malefic_visions = named_damage(
-    "Total Magic Damage",
-    "magic",
-    ticks=_E_TICKS,
-    time_offset=_E_TICK_INTERVAL,
-    hit_interval=_E_TICK_INTERVAL,
-    dot_duration=_E_DURATION,
+    "Total Magic Damage", "magic", ticks=_E_TICKS, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL, dot_duration=_E_DURATION
 )
 
 _nether_grasp = named_damage(
-    "Total Magic Damage",
-    "magic",
-    ticks=_R_TICKS,
-    time_offset=_R_TICK_INTERVAL,
-    hit_interval=_R_TICK_INTERVAL,
-    dot_duration=_R_DURATION,
+    "Total Magic Damage", "magic", ticks=_R_TICKS, time_offset=_R_TICK_INTERVAL, hit_interval=_R_TICK_INTERVAL, dot_duration=_R_DURATION
 )
 
 PACKET_SHA256 = "e1c6fe3b8c168990c3791edc8d20ed60157d8670ebf0d4ad1be01494bab33e8b"

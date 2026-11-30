@@ -77,10 +77,7 @@ import pytest
 
 from src import app as app_module
 from src.calculator.atomizer import hash_domain_file
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.fight.config import FightConfig
@@ -91,15 +88,9 @@ from src.calculator.stats import calculate_total_stats
 from tests.committed_bytes import sha256_as_committed
 
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
-_ABILITIES_ATOMS = json.loads(
-    Path("data/atoms/abilities.json").read_text(encoding="utf-8")
-)["objects"]
-_STATS_ATOMS = json.loads(Path("data/atoms/stats.json").read_text(encoding="utf-8"))[
-    "objects"
-]
-_ATOM_MANIFEST = json.loads(
-    Path("data/atoms/manifest.json").read_text(encoding="utf-8")
-)
+_ABILITIES_ATOMS = json.loads(Path("data/atoms/abilities.json").read_text(encoding="utf-8"))["objects"]
+_STATS_ATOMS = json.loads(Path("data/atoms/stats.json").read_text(encoding="utf-8"))["objects"]
+_ATOM_MANIFEST = json.loads(Path("data/atoms/manifest.json").read_text(encoding="utf-8"))
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _LEVEL = 18
 _YASUO_Q = _CHAMPION_DATA["Yasuo"]["abilities"]["Q"][0]
@@ -112,13 +103,7 @@ _YONE_P = _CHAMPION_DATA["Yone"]["abilities"]["P"][0]
 # ---------------------------------------------------------------------------
 
 
-def _parse(
-    name: str,
-    options: dict | None = None,
-    item_names: list[str] | None = None,
-    *,
-    level: int = _LEVEL,
-):
+def _parse(name: str, options: dict | None = None, item_names: list[str] | None = None, *, level: int = _LEVEL):
     items = [get_item_by_name(n) for n in (item_names or [])]
     champ = get_champion(name)
     stats = calculate_total_stats(champ, level, items)
@@ -129,11 +114,7 @@ def _parse(
         ability_ranks=_RANKS,
         champion_stats=stats,
         champion_options=options,
-        target_stats={
-            "target_max_health": 3000.0,
-            "target_current_health": 3000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 3000.0, "target_current_health": 3000.0, "target_missing_health": 0.0},
     )
     return stats, abilities, items
 
@@ -172,12 +153,7 @@ def _fight(
 
 
 def _run(
-    name: str,
-    item_names: list[str] | None = None,
-    options: dict | None = None,
-    *,
-    score_only: bool = False,
-    duration: float = 6.0,
+    name: str, item_names: list[str] | None = None, options: dict | None = None, *, score_only: bool = False, duration: float = 6.0
 ) -> dict:
     params = FightParams.from_request(
         {
@@ -196,12 +172,7 @@ def _run(
 
 
 def _api(
-    name: str,
-    item_names: list[str] | None = None,
-    options: dict | None = None,
-    *,
-    duration: float = 6.0,
-    fight_mode: str = "time_based",
+    name: str, item_names: list[str] | None = None, options: dict | None = None, *, duration: float = 6.0, fight_mode: str = "time_based"
 ):
     return app_module.app.test_client().post(
         "/api/calculate",
@@ -256,14 +227,8 @@ class TestSourceEvidence:
     def test_yasuo_q_physical_damage_rows_verbatim(self):
         rows = _YASUO_Q["effects"][0]["leveling"]
         phys = next(r for r in rows if r["attribute"] == "Physical Damage")
-        assert [m["values"] for m in phys["modifiers"]] == [
-            [20, 45, 70, 95, 120],
-            [105, 105, 105, 105, 105],
-        ]
-        assert [m["units"] for m in phys["modifiers"]] == [
-            ["", "", "", "", ""],
-            ["% AD", "% AD", "% AD", "% AD", "% AD"],
-        ]
+        assert [m["values"] for m in phys["modifiers"]] == [[20, 45, 70, 95, 120], [105, 105, 105, 105, 105]]
+        assert [m["units"] for m in phys["modifiers"]] == [["", "", "", "", ""], ["% AD", "% AD", "% AD", "% AD", "% AD"]]
 
     def test_yasuo_q_degraded_crit_damage_row_verbatim(self):
         rows = _YASUO_Q["effects"][0]["leveling"]
@@ -283,14 +248,8 @@ class TestSourceEvidence:
     def test_yone_q_physical_damage_rows_verbatim(self):
         rows = _YONE_Q["effects"][0]["leveling"]
         phys = next(r for r in rows if r["attribute"] == "Physical Damage")
-        assert [m["values"] for m in phys["modifiers"]] == [
-            [25, 50, 75, 100, 125],
-            [110, 110, 110, 110, 110],
-        ]
-        assert [m["units"] for m in phys["modifiers"]] == [
-            ["", "", "", "", ""],
-            ["% AD", "% AD", "% AD", "% AD", "% AD"],
-        ]
+        assert [m["values"] for m in phys["modifiers"]] == [[25, 50, 75, 100, 125], [110, 110, 110, 110, 110]]
+        assert [m["units"] for m in phys["modifiers"]] == [["", "", "", "", ""], ["% AD", "% AD", "% AD", "% AD", "% AD"]]
 
     def test_yone_q_degraded_crit_damage_row_verbatim(self):
         rows = _YONE_Q["effects"][0]["leveling"]
@@ -304,14 +263,12 @@ class TestSourceEvidence:
         assert crit["modifiers"][2]["units"] == ["%) AD"] * 5
 
     def test_q_descriptions_verbatim(self):
-        assert (
-            "Steel Tempest's damage based on its AD ratio can critically strike "
-            "for (180% + 27%) damage."
-        ) in _YASUO_Q["effects"][0]["description"]
-        assert (
-            "Mortal Steel's damage based on its AD ratio can critically strike "
-            "for (180% + 27%) damage."
-        ) in _YONE_Q["effects"][0]["description"]
+        assert ("Steel Tempest's damage based on its AD ratio can critically strike " "for (180% + 27%) damage.") in _YASUO_Q["effects"][0][
+            "description"
+        ]
+        assert ("Mortal Steel's damage based on its AD ratio can critically strike " "for (180% + 27%) damage.") in _YONE_Q["effects"][0][
+            "description"
+        ]
 
     def test_gathering_storm_window_and_knockup_prose_verbatim(self):
         assert (
@@ -319,33 +276,23 @@ class TestSourceEvidence:
             "2 times and refreshing on subsequent hits. At 2 stacks, the next "
             "Steel Tempest cast consumes them all to become empowered"
         ) in _YASUO_Q["effects"][1]["description"]
-        assert ("additionally knocks up enemies hit for 0.9 seconds.") in _YASUO_Q[
-            "effects"
-        ][2]["description"]
-        assert (
-            "additionally knocking up enemies hit in their path for 0.75 " "seconds"
-        ) in _YONE_Q["effects"][2]["description"]
+        assert ("additionally knocks up enemies hit for 0.9 seconds.") in _YASUO_Q["effects"][2]["description"]
+        assert ("additionally knocking up enemies hit in their path for 0.75 " "seconds") in _YONE_Q["effects"][2]["description"]
 
     def test_p_intent_prose_verbatim_both_champions(self):
         for p in (_YASUO_P, _YONE_P):
-            assert (
-                "total critical strike chance is doubled from all other " "sources"
-            ) in p["effects"][0]["description"]
-            assert (
-                "every 1% critical strike chance in excess of 100% is "
-                "converted into 0.5 bonus attack damage"
-            ) in p["effects"][0]["description"]
-            assert ("90% of the critical damage champions usually have") in p[
-                "effects"
-            ][1]["description"]
+            assert ("total critical strike chance is doubled from all other " "sources") in p["effects"][0]["description"]
+            assert ("every 1% critical strike chance in excess of 100% is " "converted into 0.5 bonus attack damage") in p["effects"][0][
+                "description"
+            ]
+            assert ("90% of the critical damage champions usually have") in p["effects"][1]["description"]
 
     def test_cooldown_rows_verbatim(self):
         for q in (_YASUO_Q, _YONE_Q):
             assert q["cooldown"]["modifiers"][0]["values"] == [4, 4, 4, 4, 4]
             assert q["cooldown"]["affectedByCdr"] is False
             assert q["cooldown"]["modifiers"][0]["units"][0] == (
-                " x (1 - (0.01 per 1.67% bonus attack speed)). This is capped "
-                "at 67% reduction at 111.1% bonus attack speed."
+                " x (1 - (0.01 per 1.67% bonus attack speed)). This is capped " "at 67% reduction at 111.1% bonus attack speed."
             )
 
     def test_q_atoms_hashes_stable(self):
@@ -354,35 +301,15 @@ class TestSourceEvidence:
         pins = [
             (yasuo_atoms, "ability.physical _damage.modifier_0", "c3ffc6c95d1d8051"),
             (yasuo_atoms, "ability.physical _damage.modifier_1", "8fe6f87c3a6fd5fa"),
-            (
-                yasuo_atoms,
-                "ability.critical _strike _damage.modifier_0",
-                "89cbd975f1075810",
-            ),
-            (
-                yasuo_atoms,
-                "ability.critical _strike _damage.modifier_1",
-                "ad38810cc04c7723",
-            ),
+            (yasuo_atoms, "ability.critical _strike _damage.modifier_0", "89cbd975f1075810"),
+            (yasuo_atoms, "ability.critical _strike _damage.modifier_1", "ad38810cc04c7723"),
             (yasuo_atoms, "timing.control_duration", "560aedf0e7aa7083"),
             (yasuo_atoms, "timing.cooldown", "587e43c4d9ab67ac"),
             (yone_atoms, "ability.physical _damage.modifier_0", "efb4e3d0a05287f8"),
             (yone_atoms, "ability.physical _damage.modifier_1", "40cec347de913604"),
-            (
-                yone_atoms,
-                "ability.critical _strike _damage.modifier_0",
-                "ad0e75d8563916f2",
-            ),
-            (
-                yone_atoms,
-                "ability.critical _strike _damage.modifier_1",
-                "6f43777074cc9c33",
-            ),
-            (
-                yone_atoms,
-                "ability.critical _strike _damage.modifier_2",
-                "83e6154bf72561e7",
-            ),
+            (yone_atoms, "ability.critical _strike _damage.modifier_0", "ad0e75d8563916f2"),
+            (yone_atoms, "ability.critical _strike _damage.modifier_1", "6f43777074cc9c33"),
+            (yone_atoms, "ability.critical _strike _damage.modifier_2", "83e6154bf72561e7"),
             (yone_atoms, "timing.control_duration", "636ebc1eea9d43bf"),
             (yone_atoms, "timing.cooldown", "45be56f96e10407f"),
         ]
@@ -398,18 +325,12 @@ class TestSourceEvidence:
             assert atom["values"] == [0.0, 0.0, 0.0, 0.0, 0.0]
 
     def test_knockup_duration_atoms_match_cc_prose(self):
-        assert _atom(_ABILITIES_ATOMS["Yasuo"], "timing.control_duration")[
-            "values"
-        ] == [0.9]
-        assert _atom(_ABILITIES_ATOMS["Yone"], "timing.control_duration")["values"] == [
-            0.75
-        ]
+        assert _atom(_ABILITIES_ATOMS["Yasuo"], "timing.control_duration")["values"] == [0.9]
+        assert _atom(_ABILITIES_ATOMS["Yone"], "timing.control_duration")["values"] == [0.75]
 
     def test_crit_damage_modifier_stat_atoms_both_champions(self):
         # The 0.9 factor is a champion game stat for BOTH champions.
-        assert _atom(
-            _STATS_ATOMS["Yasuo"], "stat.critical_strike_damage_modifier.flat"
-        ) == {
+        assert _atom(_STATS_ATOMS["Yasuo"], "stat.critical_strike_damage_modifier.flat") == {
             "atom_id": "stat.critical_strike_damage_modifier.flat",
             "behavior": "stat",
             "source": "Yasuo.stats.criticalStrikeDamageModifier.flat",
@@ -419,12 +340,7 @@ class TestSourceEvidence:
             "evidence": ["stats.criticalStrikeDamageModifier.flat"],
             "hash": "f375a24fbf0555e1",
         }
-        assert (
-            _atom(_STATS_ATOMS["Yone"], "stat.critical_strike_damage_modifier.flat")[
-                "hash"
-            ]
-            == "1142fbe0a600fcc8"
-        )
+        assert _atom(_STATS_ATOMS["Yone"], "stat.critical_strike_damage_modifier.flat")["hash"] == "1142fbe0a600fcc8"
 
     def test_manifest_source_ref_pins_champions_cache(self):
         abilities_domain = _ATOM_MANIFEST["domains"]["abilities"]
@@ -436,22 +352,13 @@ class TestSourceEvidence:
         # against a recomputed sha256 of the on-disk champions.json cache
         # file — both stronger than a literal because they check the
         # actual bytes every run.
-        assert abilities_domain["sha256"] == hash_domain_file(
-            Path("data/atoms/abilities.json")
-        )
+        assert abilities_domain["sha256"] == hash_domain_file(Path("data/atoms/abilities.json"))
         actual = sha256_as_committed("data/champions.json")
-        assert (
-            abilities_domain["source_ref"]
-            == f"data/champions.json@sha256:{actual[:16]}"
-        )
+        assert abilities_domain["source_ref"] == f"data/champions.json@sha256:{actual[:16]}"
 
     def test_module_sources_pin_wiki_revisions(self):
-        yasuo_sources = {
-            row["label"]: row for row in get_champion_options_meta("Yasuo")["sources"]
-        }
-        yone_sources = {
-            row["label"]: row for row in get_champion_options_meta("Yone")["sources"]
-        }
+        yasuo_sources = {row["label"]: row for row in get_champion_options_meta("Yasuo")["sources"]}
+        yone_sources = {row["label"]: row for row in get_champion_options_meta("Yone")["sources"]}
         assert yasuo_sources["Yasuo parent entry"]["revision_id"] == 4007969
         assert yasuo_sources["Yasuo P ability entry"]["revision_id"] == 2864196
         assert yasuo_sources["Yasuo Q ability entry"]["revision_id"] == 2864047
@@ -504,9 +411,7 @@ class TestNormalVsQ3Parity:
 
     def test_q3_detail_strings(self):
         _, yasuo, _ = _parse("Yasuo", {"q_gathering_storm": 2})
-        assert yasuo["Q"]["detail"].startswith(
-            "Gathering Storm at 2 stacks: this cast is the Q3 whirlwind"
-        )
+        assert yasuo["Q"]["detail"].startswith("Gathering Storm at 2 stacks: this cast is the Q3 whirlwind")
         assert "0.9s knock-up" in yasuo["Q"]["detail"]
         _, yasuo1, _ = _parse("Yasuo", {"q_gathering_storm": 1})
         assert "Gathering Storm 1/2 stacks" in yasuo1["Q"]["detail"]
@@ -514,19 +419,12 @@ class TestNormalVsQ3Parity:
     def test_q3_fight_damage_identical_per_cast(self):
         for name in ("Yasuo", "Yone"):
             base = _fight(name, one_rotation=True, duration=10.0)
-            q3 = _fight(
-                name, options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0
-            )
-            assert (
-                q3["breakdown"]["Q"]["total_damage"]
-                == base["breakdown"]["Q"]["total_damage"]
-            )
+            q3 = _fight(name, options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0)
+            assert q3["breakdown"]["Q"]["total_damage"] == base["breakdown"]["Q"]["total_damage"]
             assert q3["breakdown"]["Q"]["casts"] == base["breakdown"]["Q"]["casts"] == 1
 
     def test_yasuo_q3_events_carry_knockup_cc(self):
-        result = _fight(
-            "Yasuo", options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0
-        )
+        result = _fight("Yasuo", options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0)
         q_events = [e for e in result["damage_events"] if e.get("source_key") == "Q"]
         assert q_events
         for event in q_events:
@@ -537,9 +435,7 @@ class TestNormalVsQ3Parity:
     def test_yone_q3_events_carry_no_cc_fields(self):
         # Yone's Q3 knock-up (P4 fix) flows into the damage events like
         # Yasuo's: cc_kind/cc_duration on the Q events.
-        result = _fight(
-            "Yone", options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0
-        )
+        result = _fight("Yone", options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0)
         q_events = [e for e in result["damage_events"] if e.get("source_key") == "Q"]
         assert q_events
         assert any(e.get("cc_kind") == "knockup" for e in q_events)
@@ -548,12 +444,8 @@ class TestNormalVsQ3Parity:
     def test_q3_does_not_change_cast_timeline(self):
         for name in ("Yasuo", "Yone"):
             base = _fight(name, one_rotation=True, duration=10.0)
-            q3 = _fight(
-                name, options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0
-            )
-            assert [row["slot"] for row in base["cast_timeline"]] == [
-                row["slot"] for row in q3["cast_timeline"]
-            ]
+            q3 = _fight(name, options={"q_gathering_storm": 2}, one_rotation=True, duration=10.0)
+            assert [row["slot"] for row in base["cast_timeline"]] == [row["slot"] for row in q3["cast_timeline"]]
             assert [row["slot"] for row in q3["cast_timeline"]] == ["Q", "W", "E", "R"]
 
 
@@ -570,10 +462,7 @@ class TestGatheringStormState:
                 _, abilities, _ = _parse(name, {"q_gathering_storm": stacks})
                 # "none" is the reviewed no-control marker; see
                 # TestNormalVsQ3Parity for the rule.
-                assert [p.cc_kind for p in abilities["Q"]["parts"]] == [
-                    "none",
-                    None,
-                ]
+                assert [p.cc_kind for p in abilities["Q"]["parts"]] == ["none", None]
                 assert f"{stacks}/2 stacks" in abilities["Q"]["detail"]
             _, q3, _ = _parse(name, {"q_gathering_storm": 2})
             assert "at 2 stacks" in q3["Q"]["detail"]
@@ -594,10 +483,7 @@ class TestGatheringStormState:
         assert option["min"] == 0
         assert option["max"] == 2
         assert option["label"] == "Gathering Storm stacks (2 = Q3 ready)"
-        assert any(
-            "Q3" in text and "same sourced damage" in text
-            for text in meta["assumptions"]
-        )
+        assert any("Q3" in text and "same sourced damage" in text for text in meta["assumptions"])
 
     def test_api_rejects_out_of_range_and_unknown(self):
         for options, fragment in [
@@ -616,9 +502,7 @@ class TestGatheringStormState:
         # transition after the Q3 cast.  Pinned as the documented boundary.
         _, abilities, _ = _parse("Yasuo", {"q_gathering_storm": 2})
         assert abilities["Q"]["detail"]  # Q3 state is the option value
-        assert ("generates a stack of Gathering Storm for 6 seconds") in _YASUO_Q[
-            "effects"
-        ][1]["description"]
+        assert ("generates a stack of Gathering Storm for 6 seconds") in _YASUO_Q["effects"][1]["description"]
 
 
 # ---------------------------------------------------------------------------
@@ -644,114 +528,60 @@ class TestCritConversionPercentiles:
         assert stats["critical_strike_chance"] == pytest.approx(25.0)
         ad_part = abilities["Q"]["parts"][1].amount
         result = _fight("Yasuo", ["Phantom Dancer"], one_rotation=True, duration=10.0)
-        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            120.0 + ad_part * 1.4
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            stats["attack_damage"] * 1.4
-        )
+        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(120.0 + ad_part * 1.4)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(stats["attack_damage"] * 1.4)
 
     def test_50pct_crit_converted_100pct_everything_crits(self):
         # 50% raw -> converted 100% (the 2.0 multiplier, capped): the Q AD
         # part and every auto crit at (2.0 + 0.30) x 0.9 = 2.07 (IE).
-        stats, abilities, _ = _parse(
-            "Yasuo", item_names=["Phantom Dancer", "Infinity Edge"]
-        )
+        stats, abilities, _ = _parse("Yasuo", item_names=["Phantom Dancer", "Infinity Edge"])
         assert stats["critical_strike_chance"] == pytest.approx(50.0)
         ad_part = abilities["Q"]["parts"][1].amount
-        result = _fight(
-            "Yasuo",
-            ["Phantom Dancer", "Infinity Edge"],
-            one_rotation=True,
-            duration=10.0,
-        )
+        result = _fight("Yasuo", ["Phantom Dancer", "Infinity Edge"], one_rotation=True, duration=10.0)
         expected_q = 120.0 + ad_part * 2.07
         assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(expected_q)
         assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(506.883)
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            stats["attack_damage"] * 2.07
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            368.46
-        )
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(stats["attack_damage"] * 2.07)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(368.46)
 
     def test_50pct_crit_no_ie_multiplier_180(self):
         # Without IE the 0.9 factor alone gives 2.0 x 0.9 = 1.8.
-        stats, abilities, _ = _parse(
-            "Yasuo", item_names=["Phantom Dancer", "Stormrazor"]
-        )
+        stats, abilities, _ = _parse("Yasuo", item_names=["Phantom Dancer", "Stormrazor"])
         ad_part = abilities["Q"]["parts"][1].amount
-        result = _fight(
-            "Yasuo", ["Phantom Dancer", "Stormrazor"], one_rotation=True, duration=10.0
-        )
-        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            120.0 + ad_part * 1.8
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            stats["attack_damage"] * 1.8
-        )
+        result = _fight("Yasuo", ["Phantom Dancer", "Stormrazor"], one_rotation=True, duration=10.0)
+        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(120.0 + ad_part * 1.8)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(stats["attack_damage"] * 1.8)
 
     def test_100pct_crit_capped_and_excess(self):
         # 100% raw -> converted 200% capped at 100% (same blend as 50% raw),
         # plus 100 excess percent -> +50 bonus AD on autos; the Q part keeps
         # its parse-time AD amount (boundary: excess AD is auto-only).
-        stats, abilities, _ = _parse(
-            "Yasuo",
-            item_names=[
-                "Phantom Dancer",
-                "Infinity Edge",
-                "Stormrazor",
-                "Rapid Firecannon",
-            ],
-        )
+        stats, abilities, _ = _parse("Yasuo", item_names=["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon"])
         assert stats["critical_strike_chance"] == pytest.approx(100.0)
         ad_part = abilities["Q"]["parts"][1].amount
-        result = _fight(
-            "Yasuo",
-            ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon"],
-            one_rotation=True,
-            duration=10.0,
-        )
+        result = _fight("Yasuo", ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon"], one_rotation=True, duration=10.0)
         converted_ad = stats["base_attack_damage"] + stats["bonus_attack_damage"] + 50.0
         assert converted_ad == pytest.approx(277.0)
-        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            120.0 + ad_part * 2.07
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            converted_ad * 2.07
-        )
+        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(120.0 + ad_part * 2.07)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(converted_ad * 2.07)
 
     def test_yone_q_never_crits(self):
         # P4 fix: Yone's Q NOW crits — the P carries the same crit_modifier
         # payload as Yasuo's and the Q's AD-ratio part carries
         # crit_effectiveness=1.0 (converted 100% at 50% raw + IE: the Q
         # AD part = 171 x 1.1 x 2.07 = 389.27 blended).
-        stats, abilities, _ = _parse(
-            "Yone", item_names=["Phantom Dancer", "Infinity Edge"]
-        )
+        stats, abilities, _ = _parse("Yone", item_names=["Phantom Dancer", "Infinity Edge"])
         assert abilities["passive"]["crit_modifier"]["crit_chance_multiplier"] == 2.0
-        assert (
-            abilities["passive"]["crit_modifier"]["crit_damage_multiplier_factor"]
-            == 0.9
-        )
+        assert abilities["passive"]["crit_modifier"]["crit_damage_multiplier_factor"] == 0.9
         parts = abilities["Q"]["parts"]
         assert parts[0].crit_effectiveness == 0.0
         assert parts[1].crit_effectiveness == pytest.approx(1.0)
-        result = _fight(
-            "Yone",
-            ["Phantom Dancer", "Infinity Edge"],
-            one_rotation=True,
-            duration=10.0,
-        )
+        result = _fight("Yone", ["Phantom Dancer", "Infinity Edge"], one_rotation=True, duration=10.0)
         # The converted 100% crit (50% raw x 2) with IE: the Q AD part
         # blends at the full 2.07 multiplier (514.367 = 125 + 171 x 1.1 x
         # 2.07) and the autos at AD x 2.07.
-        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            125.0 + stats["attack_damage"] * 1.1 * 2.07
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            stats["attack_damage"] * 2.07
-        )
+        assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(125.0 + stats["attack_damage"] * 1.1 * 2.07)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(stats["attack_damage"] * 2.07)
 
 
 # ---------------------------------------------------------------------------
@@ -764,16 +594,7 @@ class TestExcessCritConversion:
         # 125% raw -> 250% converted; 150 excess percent x 0.5 = +75 bonus
         # AD.  The public champion_stats show the converted AD (302 =
         # 102 base + 125 item bonus + 75 conversion).
-        result = _run(
-            "Yasuo",
-            [
-                "Phantom Dancer",
-                "Infinity Edge",
-                "Stormrazor",
-                "Rapid Firecannon",
-                "Runaan's Hurricane",
-            ],
-        )
+        result = _run("Yasuo", ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon", "Runaan's Hurricane"])
         stats = result["champion_stats"]
         assert stats["critical_strike_chance"] == pytest.approx(125.0)
         assert stats["bonus_attack_damage"] == pytest.approx(200.0)
@@ -781,25 +602,14 @@ class TestExcessCritConversion:
         # Engine-level (0 armor): every auto crits at 302 x 2.07 = 625.14.
         fight = _fight(
             "Yasuo",
-            [
-                "Phantom Dancer",
-                "Infinity Edge",
-                "Stormrazor",
-                "Rapid Firecannon",
-                "Runaan's Hurricane",
-            ],
+            ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon", "Runaan's Hurricane"],
             one_rotation=True,
             duration=10.0,
         )
-        assert fight["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            302.0 * 2.07
-        )
+        assert fight["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(302.0 * 2.07)
 
     def test_100pct_raw_converts_100_excess_to_50_ad(self):
-        result = _run(
-            "Yasuo",
-            ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon"],
-        )
+        result = _run("Yasuo", ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon"])
         stats = result["champion_stats"]
         assert stats["bonus_attack_damage"] == pytest.approx(175.0)
         assert stats["attack_damage"] == pytest.approx(277.0)
@@ -815,28 +625,14 @@ class TestExcessCritConversion:
         # parse time from the PRE-conversion AD, so the 125% build's Q
         # damage equals the 100% build's Q damage even though autos gain
         # +75 AD.
-        q100 = _fight(
-            "Yasuo",
-            ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon"],
-            one_rotation=True,
-            duration=10.0,
-        )
+        q100 = _fight("Yasuo", ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon"], one_rotation=True, duration=10.0)
         q125 = _fight(
             "Yasuo",
-            [
-                "Phantom Dancer",
-                "Infinity Edge",
-                "Stormrazor",
-                "Rapid Firecannon",
-                "Runaan's Hurricane",
-            ],
+            ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon", "Runaan's Hurricane"],
             one_rotation=True,
             duration=10.0,
         )
-        assert (
-            q100["breakdown"]["Q"]["total_damage"]
-            == q125["breakdown"]["Q"]["total_damage"]
-        )
+        assert q100["breakdown"]["Q"]["total_damage"] == q125["breakdown"]["Q"]["total_damage"]
         assert q125["breakdown"]["Q"]["total_damage"] == pytest.approx(615.558)
 
 
@@ -857,39 +653,21 @@ class TestReducedCritDamage:
         assert crit["excess_crit_bonus_ad_per_percent"] == 0.5
         stats, _, _ = _parse("Yasuo", item_names=["Phantom Dancer", "Stormrazor"])
         assert stats["attack_damage"] == pytest.approx(152.0)
-        result = _fight(
-            "Yasuo", ["Phantom Dancer", "Stormrazor"], one_rotation=True, duration=10.0
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            152.0 * 1.8
-        )
+        result = _fight("Yasuo", ["Phantom Dancer", "Stormrazor"], one_rotation=True, duration=10.0)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(152.0 * 1.8)
 
     def test_multiplier_with_ie_bonus(self):
         # (2.0 + 0.30 IE bonus) x 0.9 = 2.07.
-        result = _fight(
-            "Yasuo",
-            ["Phantom Dancer", "Infinity Edge"],
-            one_rotation=True,
-            duration=10.0,
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            178.0 * 2.07
-        )
+        result = _fight("Yasuo", ["Phantom Dancer", "Infinity Edge"], one_rotation=True, duration=10.0)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(178.0 * 2.07)
 
     def test_yone_has_no_090_factor(self):
         # P4 fix: Yone's autos NOW use the 0.9 crit-damage factor (the
         # cached stat criticalStrikeDamageModifier.flat 0.9, atom
         # 1142fbe0a600fcc8) — 171 x (0.5 + 0.5 x 2.07) = 353.97 at the
         # converted 100% + IE.
-        result = _fight(
-            "Yone",
-            ["Phantom Dancer", "Infinity Edge"],
-            one_rotation=True,
-            duration=10.0,
-        )
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            171.0 * 2.07
-        )
+        result = _fight("Yone", ["Phantom Dancer", "Infinity Edge"], one_rotation=True, duration=10.0)
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(171.0 * 2.07)
 
 
 # ---------------------------------------------------------------------------
@@ -920,9 +698,7 @@ class TestDegradedRowFailClosed:
         # = 217.35% AD.  The engine reproduces the exact math at converted
         # 100% crit WITH IE: 1.05 x 2.07 = 2.1735.  Without IE the first
         # half (189% = 1.05 x 1.8) is reproduced.
-        stats, abilities, _ = _parse(
-            "Yasuo", item_names=["Phantom Dancer", "Infinity Edge"]
-        )
+        stats, abilities, _ = _parse("Yasuo", item_names=["Phantom Dancer", "Infinity Edge"])
         ad_part = abilities["Q"]["parts"][1].amount
         # 105% AD x (180% + 27%) = 217.35% AD == 1.05 x 2.07 x AD.
         assert ad_part * 2.07 == pytest.approx(2.1735 * stats["attack_damage"])
@@ -960,9 +736,7 @@ class TestAtomAndSourceReceipts:
         assert crit["crit_chance_multiplier"] == 2.0
         assert crit["crit_damage_multiplier_factor"] == 0.9
         assert crit["excess_crit_bonus_ad_per_percent"] == 0.5
-        assert _atom(
-            _STATS_ATOMS["Yasuo"], "stat.critical_strike_damage_modifier.flat"
-        )["values"] == [0.9]
+        assert _atom(_STATS_ATOMS["Yasuo"], "stat.critical_strike_damage_modifier.flat")["values"] == [0.9]
 
     def test_atom_backed_certification_of_p_constants(self):
         # The completion should expose an atom-backed certification (atom
@@ -970,9 +744,7 @@ class TestAtomAndSourceReceipts:
         # CRIT_DAMAGE_MULTIPLIER_FACTOR, and
         # EXCESS_CRIT_BONUS_AD_PER_PERCENT so a patch that changes the
         # roots trips the tests.
-        from src.calculator.champions import (
-            yasuo as yasuo_module,
-        )
+        from src.calculator.champions import yasuo as yasuo_module
 
         # A typed certification surface (like AURELION_SOL_STARDUST_RULE's
         # certified_constants / atom_ids / public_receipt) must exist and
@@ -996,11 +768,14 @@ class TestAtomAndSourceReceipts:
 _SCORE_DROPPED = {
     "ability_damage",
     "auto_attack_damage",
+    "auto_attack_policy",
+    "auto_attack_schedule",
     "damage_by_type",
     "general_shield_absorbed",
     "health_damage",
     "magic_shield_absorbed",
     "physical_shield_absorbed",
+    "rotation",
     "self_healing",
     "shield_absorbed",
     "target_effective_max_health",
@@ -1031,13 +806,7 @@ class TestScoreReceiptParity:
             ("Yasuo", ["Phantom Dancer", "Infinity Edge"], {"q_gathering_storm": 2}),
             (
                 "Yasuo",
-                [
-                    "Phantom Dancer",
-                    "Infinity Edge",
-                    "Stormrazor",
-                    "Rapid Firecannon",
-                    "Runaan's Hurricane",
-                ],
+                ["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon", "Runaan's Hurricane"],
                 {"q_gathering_storm": 2},
             ),
             ("Yone", [], None),
@@ -1054,13 +823,7 @@ class TestScoreReceiptParity:
         # values; it omits the full-path-only receipt fields.  Every shared
         # field must be byte-identical, and the omitted set must stay within
         # the documented receipt fields (fail-closed on new divergences).
-        _FULL_PATH_EVENT_RECEIPT_FIELDS = {
-            "order",
-            "ordinal",
-            "phase",
-            "event_precision",
-            "source_missing_ratio",
-        }
+        _FULL_PATH_EVENT_RECEIPT_FIELDS = {"order", "ordinal", "phase", "event_precision", "source_missing_ratio"}
         assert len(score["damage_events"]) == len(full["damage_events"])
         # A build whose adequacy conditions all hold is served the LIGHT
         # tuple ledger, so the two paths publish one ledger in two shapes.
@@ -1069,9 +832,7 @@ class TestScoreReceiptParity:
         # set of indices here, and asks of both shapes exactly the fields
         # both carry (``SHARED_ROW_FIELDS``).
         light = bool(score.get("damage_events_tuple"))
-        for score_event, full_event in zip(
-            score["damage_events"], full["damage_events"], strict=False
-        ):
+        for score_event, full_event in zip(score["damage_events"], full["damage_events"], strict=False):
             if light:
                 row = LightRow._make(score_event)
                 assert row.sort_key[0] == full_event["time"]
@@ -1080,53 +841,29 @@ class TestScoreReceiptParity:
                 # authored them; ``raw_damage`` rides only the rows that
                 # carry a raw figure, so the comparison is over what
                 # BOTH rows hold rather than what the light shape packs.
-                score_event = {
-                    field: getattr(row, field)
-                    for field in SHARED_ROW_FIELDS
-                    if field in full_event
-                }
+                score_event = {field: getattr(row, field) for field in SHARED_ROW_FIELDS if field in full_event}
             assert set(score_event) <= set(full_event)
             assert set(full_event) - set(score_event) <= (
-                _FULL_PATH_EVENT_RECEIPT_FIELDS
-                if not light
-                else set(full_event) - set(SHARED_ROW_FIELDS)
+                _FULL_PATH_EVENT_RECEIPT_FIELDS if not light else set(full_event) - set(SHARED_ROW_FIELDS)
             )
             shared = set(score_event) & set(full_event)
-            assert _json_bytes({k: score_event[k] for k in shared}) == _json_bytes(
-                {k: full_event[k] for k in shared}
-            )
+            assert _json_bytes({k: score_event[k] for k in shared}) == _json_bytes({k: full_event[k] for k in shared})
         # timeline_coverage: the certification note is full-path only; the
         # coverage facts agree (exact_sources order differs - score lists Q
         # first, full lists the engine order E/Q/R).
-        assert (
-            score["timeline_coverage"]["complete"]
-            == full["timeline_coverage"]["complete"]
-        )
-        assert set(score["timeline_coverage"]["exact_sources"]) == set(
-            full["timeline_coverage"]["exact_sources"]
-        )
+        assert score["timeline_coverage"]["complete"] == full["timeline_coverage"]["complete"]
+        assert set(score["timeline_coverage"]["exact_sources"]) == set(full["timeline_coverage"]["exact_sources"])
 
     def test_timed_fight_score_parity(self):
         # Timed fights with autos at converted 100% crit are deterministic:
         # totals, the Q row, and the auto row agree byte-identically.
         for options in (None, {"q_gathering_storm": 2}):
             full = _run("Yasuo", ["Phantom Dancer", "Infinity Edge"], options)
-            score = _run(
-                "Yasuo",
-                ["Phantom Dancer", "Infinity Edge"],
-                options,
-                score_only=True,
-            )
+            score = _run("Yasuo", ["Phantom Dancer", "Infinity Edge"], options, score_only=True)
             assert full["total_damage"] == score["total_damage"]
-            assert _json_bytes(full["breakdown"]["Q"]) == _json_bytes(
-                score["breakdown"]["Q"]
-            )
-            assert _json_bytes(full["breakdown"]["auto_attacks"]) == _json_bytes(
-                score["breakdown"]["auto_attacks"]
-            )
-            assert _json_bytes(full["champion_stats"]) == _json_bytes(
-                score["champion_stats"]
-            )
+            assert _json_bytes(full["breakdown"]["Q"]) == _json_bytes(score["breakdown"]["Q"])
+            assert _json_bytes(full["breakdown"]["auto_attacks"]) == _json_bytes(score["breakdown"]["auto_attacks"])
+            assert _json_bytes(full["champion_stats"]) == _json_bytes(score["champion_stats"])
 
 
 # ---------------------------------------------------------------------------
@@ -1139,12 +876,7 @@ class TestApiSurface:
         # Aatrox armor 120 -> mitigation 100/220.  At 50% raw crit the
         # converted chance is 100%, so every auto crits and the API result
         # is deterministic.
-        resp = _api(
-            "Yasuo",
-            item_names=["Phantom Dancer", "Infinity Edge"],
-            options={"q_gathering_storm": 2},
-            duration=4.0,
-        )
+        resp = _api("Yasuo", item_names=["Phantom Dancer", "Infinity Edge"], options={"q_gathering_storm": 2}, duration=4.0)
         assert resp.status_code == 200
         payload = resp.get_json()
         q_events = [e for e in payload["damage_events"] if e.get("source") == "Q"]
@@ -1153,24 +885,14 @@ class TestApiSurface:
             assert event["damage"] == pytest.approx(506.883 * 100.0 / 220.0, rel=1e-2)
             assert event["cc_kind"] == "knockup"
             assert event["cc_duration"] == pytest.approx(0.9)
-        autos = [
-            e for e in payload["damage_events"] if e.get("source") == "auto_attacks"
-        ]
+        autos = [e for e in payload["damage_events"] if e.get("source") == "auto_attacks"]
         assert autos
         assert autos[0]["damage"] == pytest.approx(368.46 * 100.0 / 220.0, rel=1e-2)
         assert payload["champion_stats"]["attack_damage"] == pytest.approx(178.0)
 
     def test_api_excess_crit_visible_in_champion_stats(self):
         resp = _api(
-            "Yasuo",
-            item_names=[
-                "Phantom Dancer",
-                "Infinity Edge",
-                "Stormrazor",
-                "Rapid Firecannon",
-                "Runaan's Hurricane",
-            ],
-            duration=4.0,
+            "Yasuo", item_names=["Phantom Dancer", "Infinity Edge", "Stormrazor", "Rapid Firecannon", "Runaan's Hurricane"], duration=4.0
         )
         assert resp.status_code == 200
         stats = resp.get_json()["champion_stats"]

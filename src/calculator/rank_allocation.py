@@ -4,6 +4,7 @@ SPECIAL_CHAMPIONS = ("Elise", "Jayce", "Karma", "Nidalee", "Udyr")
 _FREE_ULTIMATE = frozenset({"Elise", "Jayce", "Karma", "Nidalee"})
 _BASIC_LEVELS = (1, 3, 5, 7, 9)
 
+
 def rank_rules(champion: str) -> dict[str, object]:
     basic = (*_BASIC_LEVELS, 11) if champion == "Jayce" else _BASIC_LEVELS
     if champion == "Udyr":
@@ -17,6 +18,7 @@ def rank_rules(champion: str) -> dict[str, object]:
         "rank_unlock_levels": {"Q": list(basic), "W": list(basic), "E": list(basic), "R": list(ultimate)},
         "free_ranks": {"Q": 0, "W": 0, "E": 0, "R": int(champion in _FREE_ULTIMATE)},
     }
+
 
 def validate_manual_ranks(champion: str, level: int, ranks: Mapping[str, int]) -> None:
     rules = rank_rules(champion)

@@ -2,7 +2,7 @@ import re
 from collections.abc import Callable, Mapping
 from typing import Any
 
-from .attribute_classifier import (classify_damage_type, is_damage_attribute, is_primary_damage_attribute,)
+from .attribute_classifier import classify_damage_type, is_damage_attribute, is_primary_damage_attribute
 from .inputs import target_stat
 from .scaling import is_flat_unit, resolve_scaling
 
@@ -18,9 +18,11 @@ _PRIMARY_LEVELING_MEMO: dict[int, tuple[dict, Any]] = {}
 
 _PER_LEVEL_VALUES = 18
 
+
 def _axis_index(values: list[Any], rank: int, level: int | None) -> int:
     axis = level if level is not None and len(values) >= _PER_LEVEL_VALUES else rank
     return min(axis - 1, len(values) - 1)
+
 
 def sum_modifiers(
     leveling: dict[str, Any],
@@ -58,6 +60,7 @@ def sum_modifiers(
             total += resolve_scaling(unit, value, stats, target)
     return total
 
+
 def extract_named(
     ability: dict[str, Any],
     attribute: str,
@@ -72,7 +75,8 @@ def extract_named(
         return 0.0
     return sum_modifiers(leveling, rank, stats, target, level=level)
 
-def _find_primary_damage_leveling(ability: dict[str, Any],) -> dict[str, Any] | None:
+
+def _find_primary_damage_leveling(ability: dict[str, Any]) -> dict[str, Any] | None:
     memo = _PRIMARY_LEVELING_MEMO.get(id(ability))
     if memo is not None and memo[0] is ability:
         return memo[1]
@@ -92,6 +96,7 @@ def _find_primary_damage_leveling(ability: dict[str, Any],) -> dict[str, Any] | 
     _PRIMARY_LEVELING_MEMO[id(ability)] = (ability, result)
     return result
 
+
 def extract_auto(
     ability: dict[str, Any],
     rank: int,
@@ -106,7 +111,8 @@ def extract_auto(
         return 0.0, damage_type
     return sum_modifiers(leveling, rank, stats, target, level=level), damage_type
 
-def find_named_leveling(ability: dict[str, Any], attribute: str, occurrence: int = 0,) -> dict[str, Any] | None:
+
+def find_named_leveling(ability: dict[str, Any], attribute: str, occurrence: int = 0) -> dict[str, Any] | None:
     memo_key = (id(ability), attribute, occurrence)
     memo = _NAMED_LEVELING_MEMO.get(memo_key)
     if memo is not None and memo[0] is ability:
@@ -125,7 +131,8 @@ def find_named_leveling(ability: dict[str, Any], attribute: str, occurrence: int
     _NAMED_LEVELING_MEMO[memo_key] = (ability, found)
     return found
 
-def _modifier_value(leveling: Mapping[str, Any], modifier_index: int, rank: int, level: int | None = None,) -> float:
+
+def _modifier_value(leveling: Mapping[str, Any], modifier_index: int, rank: int, level: int | None = None) -> float:
     modifiers = leveling.get("modifiers", [])
     if modifier_index >= len(modifiers):
         return 0.0
@@ -134,19 +141,15 @@ def _modifier_value(leveling: Mapping[str, Any], modifier_index: int, rank: int,
         return 0.0
     return float(values[_axis_index(values, rank, level)])
 
+
 def extract_value(
-    ability: dict[str, Any],
-    attribute: str,
-    rank: int,
-    modifier_index: int = 0,
-    *,
-    level: int | None = None,
-    occurrence: int = 0,
+    ability: dict[str, Any], attribute: str, rank: int, modifier_index: int = 0, *, level: int | None = None, occurrence: int = 0
 ) -> float:
     leveling = find_named_leveling(ability, attribute, occurrence=occurrence)
     if leveling is None:
         return 0.0
     return _modifier_value(leveling, modifier_index, rank, level)
+
 
 def pct_health_per_hit(
     ability: dict[str, Any],
@@ -173,11 +176,13 @@ def pct_health_per_hit(
         per_proc = max(per_proc, extract_value(ability, floor_attr, rank))
     return per_proc / stacks_required
 
+
 def ability_name(ability: Mapping[str, Any]) -> str:
     name = ability.get("name")
     if not isinstance(name, str) or not name:
         raise KeyError(f"cached ability row carries no 'name' (data/champions.json, " f"icon {ability.get('icon')!r})")
     return name
+
 
 def extract_cooldown(ability: Mapping[str, Any], rank: int, *, level: int | None = None) -> float:
     cd_data = ability.get("cooldown")
@@ -190,6 +195,7 @@ def extract_cooldown(ability: Mapping[str, Any], rank: int, *, level: int | None
 
     return float(values[_axis_index(values, rank, level)])
 
+
 def extract_resource_cost(ability: Mapping[str, Any], rank: int, level: int) -> float:
     modifiers = (ability.get("cost") or {}).get("modifiers", [])
     values = modifiers[0].get("values", []) if modifiers else []
@@ -200,9 +206,11 @@ def extract_resource_cost(ability: Mapping[str, Any], rank: int, level: int) -> 
         return 0.0
     return float(values[min(index, len(values) - 1)])
 
+
 _NUMBER = re.compile(r"\d+(?:\.\d+)?")
 
 _PERCENT = re.compile(r"\d+(?:\.\d+)?\s*%")
+
 
 def extract_cast_time(ability: Mapping[str, Any]) -> float:
     raw = ability.get("castTime")
@@ -214,7 +222,8 @@ def extract_cast_time(ability: Mapping[str, Any]) -> float:
     match = _NUMBER.search(_PERCENT.sub("", first_cast_segment))
     return float(match.group()) if match else 0.0
 
-def build_stats_context(champion_stats: dict[str, float] | None, total_ability_power: float,) -> dict[str, float]:
+
+def build_stats_context(champion_stats: dict[str, float] | None, total_ability_power: float) -> dict[str, float]:
     ctx = dict(champion_stats) if champion_stats else {}
     ctx["ability_power"] = total_ability_power
     return ctx

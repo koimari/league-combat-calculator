@@ -13,52 +13,80 @@ from .ally_packet_recipient import RETARGETABLE_SCOPES, repriced_for_recipient
 from .attack_windows import AttackSpeedWindow
 from .binary_roots import data_value_at_rank, spell_object
 from .breakdown_row import (
-    breakdown_champion, breakdown_participant_id, breakdown_sources, breakdown_team, breakdown_total_damage,
-    survival_effective_health, survival_healing_received, survival_healing_reduced, survival_health_damage,
-    survival_shield_absorbed, survival_support_shield_received,
+    breakdown_champion,
+    breakdown_participant_id,
+    breakdown_sources,
+    breakdown_team,
+    breakdown_total_damage,
+    survival_effective_health,
+    survival_healing_received,
+    survival_healing_reduced,
+    survival_health_damage,
+    survival_shield_absorbed,
+    survival_support_shield_received,
 )
 from .capabilities import SUPPORT_TARGET_RESOLUTION_SCOPES
-from .cast_event_row import (cast_ordinal as _row_cast_ordinal,)
-from .cast_event_row import (cast_slot as _row_cast_slot,)
-from .cast_event_row import (cast_time as _row_cast_time,)
+from .cast_event_row import cast_ordinal as _row_cast_ordinal
+from .cast_event_row import cast_slot as _row_cast_slot
+from .cast_event_row import cast_time as _row_cast_time
 from .champion_loadout import ResolvedLoadout
 from .champions.lulu_events import derive_lulu_support_events
 from .combat_events import certified_recipients
-from .composed_event_row import (row_attacker, row_damage, row_damage_type, row_sequence, row_source_key, row_target, row_time,)
+from .composed_event_row import row_attacker, row_damage, row_damage_type, row_sequence, row_source_key, row_target, row_time
 from .defensive_effects import armed_revive
 from .fight_params import FightParams
 from .fight_result_row import (
-    result_breakdown, result_cast_timeline, result_damage_events, result_keystone, result_keystone_state_events,
-    result_self_healing_events, result_self_state_events, result_timeline_coverage, result_total_damage,
+    result_breakdown,
+    result_cast_timeline,
+    result_damage_events,
+    result_keystone,
+    result_keystone_state_events,
+    result_self_healing_events,
+    result_self_state_events,
+    result_timeline_coverage,
+    result_total_damage,
 )
 from .heal_event_row import healed_time
 from .healing import GREY_HEALTH_RULE_CHAMPIONS
-from .healing_reduction import (champion_grievous_wound_sources, healing_reduction_profiles,)
+from .healing_reduction import champion_grievous_wound_sources, healing_reduction_profiles
 from .interaction_atoms import rank_for
 from .interpreters import uncompilable_item_receipt
-from .interpreters.damage_routing import (walk_deferral, walk_execution, walk_venom,)
+from .interpreters.damage_routing import walk_deferral, walk_execution, walk_venom
 from .interpreters.part_amp import StaticHolderAmps, resolve_static_holder_amps
 from .interpreters.reactive import thorns_effects
-from .interpreters.stat_derivation import (declared_stat_derivations,)
+from .interpreters.stat_derivation import declared_stat_derivations
 from .interpreters.sustain import SustainSlot
 from .interpreters.sustain import walk_slot as _sustain_walk_slot
-from .item_behavior import (BelowHalfHealingRule, FightFacts, PacketKind, RegenerationRule, ThresholdRegenRule, is_denial_receipt,)
-from .item_effects import (ThornsEffect, actualizer_active_seconds,)
+from .item_behavior import BelowHalfHealingRule, FightFacts, PacketKind, RegenerationRule, ThresholdRegenRule, is_denial_receipt
+from .item_effects import ThornsEffect, actualizer_active_seconds
 from .item_support_effects import derive_item_support_effects, schedule_knights_vow
 from .pipeline import run_fight
 from .program import route as program_route
 
-from .program.amp import (AmpRiders, ArmingLedger, LiveAmpRider, live_amp_riders,)
+from .program.amp import AmpRiders, ArmingLedger, LiveAmpRider, live_amp_riders
 from .program.build import ParamPatch, roster_program
 from .program.capability import arming_stacking, dropped_pair_previews
 from .program.compile import (
-    PairFight, PairView, WalkCompiler, WalkSlots, ability_instance_for_event, action_from_event, grey_health_heal_action,
-    grey_health_shield_action, is_authored_ability_event, knights_vow_target_factor, modifier_delivery_receipt, pair_view,
-    revive_candidate_actions, routed_declaration, stage_knights_vow_heals, stage_knights_vow_redirect_actions,
+    PairFight,
+    PairView,
+    WalkCompiler,
+    WalkSlots,
+    ability_instance_for_event,
+    action_from_event,
+    grey_health_heal_action,
+    grey_health_shield_action,
+    is_authored_ability_event,
+    knights_vow_target_factor,
+    modifier_delivery_receipt,
+    pair_view,
+    revive_candidate_actions,
+    routed_declaration,
+    stage_knights_vow_heals,
+    stage_knights_vow_redirect_actions,
 )
-from .program.dependency import (CrossPassDependency, PassRequest, incomplete_dependency, run_passes,)
+from .program.dependency import CrossPassDependency, PassRequest, incomplete_dependency, run_passes
 from .program.identity import MechanicId, PIdx
-from .program.rung import (CompiledFast, CompiledFull, FallbackScope, ReceiptWalk, SearchPoisoned, counter_entry, gate_rung,)
+from .program.rung import CompiledFast, CompiledFull, FallbackScope, ReceiptWalk, SearchPoisoned, counter_entry, gate_rung
 from .program.views import breakdown as _breakdown_view
 from .program.views import score as _score_view
 from .program.views import survival as _survival_view
@@ -66,37 +94,58 @@ from .program.views.leaf import DISCARD, LeafWriter
 from .program.walk import AttackerOutcome, WalkResult, walk
 from .resistance import rescale_mitigated
 from .roster_composition import (
-    ActorRequest, Combatant, actor_params_with_resource_restores, defensive_signature, from_loadout, main_combatant,
-    mana_spent_heal_slot, target_overrides, target_params,
+    ActorRequest,
+    Combatant,
+    actor_params_with_resource_restores,
+    defensive_signature,
+    from_loadout,
+    main_combatant,
+    mana_spent_heal_slot,
+    target_overrides,
+    target_params,
 )
-from .roster_composition import (actor_params as _actor_params,)
-from .roster_composition import (coalesce_darius_q_heals as _coalesce_darius_q_heals,)
-from .roster_composition import (resource_restores as _declared_resource_restores,)
+from .roster_composition import actor_params as _actor_params
+from .roster_composition import coalesce_darius_q_heals as _coalesce_darius_q_heals
+from .roster_composition import resource_restores as _declared_resource_restores
 from .starting_defenses import StartingDefenses
 from .state_lifecycle import TriggerGate
 from .support_effects import derive_ally_effects
 from .support_event_view import resolve_knights_vow_tether
 from .survival import (
-    EVENT_SLOTS, SUPPORT_RANK_KEY, PlatingWindow, ReceiptLedger, RegenerationWindow, ScoreLedger, SurvivalAction,
-    TransitionContext, TransitionRank, UncompilableActionError, accumulate_damage_totals, accumulate_support_values, action_key,
-    build_states, coalesce_darius_q_heals, support_transition_rank, thorns_return_damage,
+    EVENT_SLOTS,
+    SUPPORT_RANK_KEY,
+    PlatingWindow,
+    ReceiptLedger,
+    RegenerationWindow,
+    ScoreLedger,
+    SurvivalAction,
+    TransitionContext,
+    TransitionRank,
+    UncompilableActionError,
+    accumulate_damage_totals,
+    accumulate_support_values,
+    action_key,
+    build_states,
+    coalesce_darius_q_heals,
+    support_transition_rank,
+    thorns_return_damage,
 )
-from .survival import (resolve_grievous as _grievous_pack,)
-from .timeline.grey_health import (_apply_grey_health, _grey_action_records, _grey_health_receipts,)
+from .survival import resolve_grievous as _grievous_pack
+from .timeline.grey_health import _apply_grey_health, _grey_action_records, _grey_health_receipts
 from .timeline.receipt import _compose_receipt
-from .timeline.records import (GreySubject, Ledgers, PairCacheKey, Roster, TimelineScene, Walked,)
+from .timeline.records import GreySubject, Ledgers, PairCacheKey, Roster, TimelineScene, Walked
 from .timeline.utility import _utility_outcome_receipt
 from .timeline_coverage import combine_timeline_coverages
-from .trigger_stream import (TriggerKind, enriched_view_items, event_triggers, holders_in, is_immobilizing_event,)
+from .trigger_stream import TriggerKind, enriched_view_items, event_triggers, holders_in, is_immobilizing_event
 from .work_counters import WorkCounterSink, record_rung
 
 _WalkCompiler = WalkCompiler
 
 _CONTEXT_POISONED_RECEIPT = "context_marked_uncompilable"
 _GATE_REFUSAL_RECEIPT = (
-    "the request shape excludes the compiled panel walk: no roster, receipt "
-    "mode, Enemy Hits disabled, or a cross-pass patch"
+    "the request shape excludes the compiled panel walk: no roster, receipt " "mode, Enemy Hits disabled, or a cross-pass patch"
 )
+
 
 def _pair_run_fight(
     work_counters: WorkCounterSink | None,
@@ -111,21 +160,23 @@ def _pair_run_fight(
         work_counters.pair_run_fight_calls += 1
     return run_fight(champion_data, level, items, replace(params, roster_composed=True), **kwargs)
 
+
 _UNPATCHED_RESTORES: tuple[tuple[float, float], ...] = ()
 
 _RESOURCE_RESTORES = "resource_restores"
 
+
 def _cross_pass_dependency(slot: SustainSlot) -> CrossPassDependency:
-    return CrossPassDependency(mechanic=MechanicId(slot.rule.mechanic_id), max_passes=2, reads=_RESOURCE_RESTORES,)
+    return CrossPassDependency(mechanic=MechanicId(slot.rule.mechanic_id), max_passes=2, reads=_RESOURCE_RESTORES)
+
 
 def _cross_pass_dependencies(
-    items: Sequence[Mapping[str, Any]],
-    enemies: Sequence[ResolvedLoadout],
-    allies: Sequence[ResolvedLoadout],
+    items: Sequence[Mapping[str, Any]], enemies: Sequence[ResolvedLoadout], allies: Sequence[ResolvedLoadout]
 ) -> tuple[CrossPassDependency, ...]:
     builds = [items, *(loadout.item_data for loadout in (*enemies, *allies))]
     slots = [slot for build in builds if (slot := mana_spent_heal_slot(build)) is not None]
     return tuple(dict.fromkeys(_cross_pass_dependency(slot) for slot in slots))
+
 
 def _compiled_lane_is_open(request: Composition, patch: ParamPatch | None) -> bool:
     return bool(
@@ -138,13 +189,12 @@ def _compiled_lane_is_open(request: Composition, patch: ParamPatch | None) -> bo
         and request.params.enemies_attack
     )
 
+
 def _pair_cache_key(
-    attacker_id: str,
-    defender_id: str,
-    defensive: tuple[float | str, ...],
-    restores: tuple[tuple[float, float], ...],
+    attacker_id: str, defender_id: str, defensive: tuple[float | str, ...], restores: tuple[tuple[float, float], ...]
 ) -> PairCacheKey:
     return (attacker_id, defender_id, defensive, restores)
+
 
 def _stamp_ability_instances(result: MutableMapping[str, Any]) -> None:
     cast_timeline = result_cast_timeline(result)
@@ -159,14 +209,14 @@ def _stamp_ability_instances(result: MutableMapping[str, Any]) -> None:
         if row_source_key(event) == "auto_attacks":
             event["basic_attack"] = True
 
+
 def _holder_amps_of(attacker: Combatant, defender: Combatant, params: FightParams) -> StaticHolderAmps:
     return resolve_static_holder_amps(
         list(attacker.items),
         holder_stats=attacker.stats,
         ability_amp_armed=(
             params.include_actives
-            and actualizer_active_seconds(attacker.items, params.item_options, fight_duration_seconds=params.fight_duration_seconds,)
-            > 0.0
+            and actualizer_active_seconds(attacker.items, params.item_options, fight_duration_seconds=params.fight_duration_seconds) > 0.0
         ),
         facts=FightFacts(
             level=attacker.level,
@@ -175,6 +225,7 @@ def _holder_amps_of(attacker: Combatant, defender: Combatant, params: FightParam
             holder_is_melee=bool(attacker.stats.get("is_melee")),
         ),
     )
+
 
 def _live_amps_of(attacker: Combatant, defender: Combatant, params: FightParams) -> tuple[LiveAmpRider, ...]:
     return live_amp_riders(
@@ -187,10 +238,11 @@ def _live_amps_of(attacker: Combatant, defender: Combatant, params: FightParams)
         ),
     )
 
-def _regeneration_windows(combatants: Sequence[Combatant],) -> tuple[RegenerationWindow | None, ...]:
+
+def _regeneration_windows(combatants: Sequence[Combatant]) -> tuple[RegenerationWindow | None, ...]:
     windows: list[RegenerationWindow | None] = []
     for combatant in combatants:
-        slot = _sustain_walk_slot(sorted({str(item.get("name", "")) for item in combatant.items}), RegenerationRule,)
+        slot = _sustain_walk_slot(sorted({str(item.get("name", "")) for item in combatant.items}), RegenerationRule)
         rune = _one_rune_walk_effect(combatant, rune_effects.RuneRegenerationEffect)
         if slot is None and rune is None:
             windows.append(None)
@@ -210,7 +262,8 @@ def _regeneration_windows(combatants: Sequence[Combatant],) -> tuple[Regeneratio
         )
     return tuple(windows)
 
-def _plating_windows(combatants: Sequence[Combatant],) -> tuple[PlatingWindow | None, ...]:
+
+def _plating_windows(combatants: Sequence[Combatant]) -> tuple[PlatingWindow | None, ...]:
     windows: list[PlatingWindow | None] = []
     for combatant in combatants:
         plating = _one_rune_walk_effect(combatant, rune_effects.RunePlatingEffect)
@@ -227,6 +280,7 @@ def _plating_windows(combatants: Sequence[Combatant],) -> tuple[PlatingWindow | 
         )
     return tuple(windows)
 
+
 def _one_rune_walk_effect(combatant: Combatant, kind: type) -> Any | None:
     page = combatant.request.rune_page
     if page is None:
@@ -241,23 +295,24 @@ def _one_rune_walk_effect(combatant: Combatant, kind: type) -> Any | None:
         )
     return declared[0] if declared else None
 
-def _below_half_healing_bonuses(combatants: Sequence[Combatant],) -> tuple[float, ...]:
+
+def _below_half_healing_bonuses(combatants: Sequence[Combatant]) -> tuple[float, ...]:
     return tuple(
         0.0 if slot is None else slot.value("bonus")
         for slot in (
-            _sustain_walk_slot(sorted({str(item.get("name", "")) for item in combatant.items}), BelowHalfHealingRule,)
+            _sustain_walk_slot(sorted({str(item.get("name", "")) for item in combatant.items}), BelowHalfHealingRule)
             for combatant in combatants
         )
     )
 
+
 def _warmog_heart_tick_events(combatant: Combatant, duration: float) -> list[dict[str, Any]]:
-    slots = declared_stat_derivations(sorted({str(item.get("name", "")) for item in combatant.items}), ThresholdRegenRule,)
+    slots = declared_stat_derivations(sorted({str(item.get("name", "")) for item in combatant.items}), ThresholdRegenRule)
     if not slots:
         return []
     if len(slots) > 1:
         raise ValueError(
-            f"{[slot.owner for slot in slots]} all declare a threshold "
-            "regeneration and nothing declares how two of them tick together"
+            f"{[slot.owner for slot in slots]} all declare a threshold " "regeneration and nothing declares how two of them tick together"
         )
     slot = slots[0]
     if float(combatant.stats.get("bonus_health", 0.0)) < slot.value("bonus_health_threshold"):
@@ -288,6 +343,7 @@ def _warmog_heart_tick_events(combatant: Combatant, duration: float) -> list[dic
         time_value += tick
     return events
 
+
 def _routed_pair_defender_id(pair_defender_id: str | None, all_actors: Sequence[Combatant]) -> str | None:
     if pair_defender_id is None:
         return None
@@ -295,8 +351,7 @@ def _routed_pair_defender_id(pair_defender_id: str | None, all_actors: Sequence[
     subject = slots.get(pair_defender_id)
     if subject is None:
         raise program_route.unroutable_event(
-            program_route.RouteScope.PAIR_DEFENDER,
-            f"{pair_defender_id!r} is not a participant of this roster",
+            program_route.RouteScope.PAIR_DEFENDER, f"{pair_defender_id!r} is not a participant of this roster"
         )
     resolved = program_route.resolve_route(
         program_route.RouteScope.PAIR_DEFENDER,
@@ -305,7 +360,8 @@ def _routed_pair_defender_id(pair_defender_id: str | None, all_actors: Sequence[
     )
     return all_actors[int(resolved[0])].participant_id
 
-def _support_target_ids(attacker: Combatant, effect: Mapping[str, Any], all_actors: Iterable[Combatant],) -> tuple[list[str], str]:
+
+def _support_target_ids(attacker: Combatant, effect: Mapping[str, Any], all_actors: Iterable[Combatant]) -> tuple[list[str], str]:
     target_scope = effect.get("target_scope")
     if target_scope not in SUPPORT_TARGET_RESOLUTION_SCOPES:
         raise ValueError(
@@ -321,8 +377,7 @@ def _support_target_ids(attacker: Combatant, effect: Mapping[str, Any], all_acto
     allies = [
         actor
         for actor in all_actors
-        if ("main" if actor.team in {"main", "ally"} else actor.team) == attacker_side
-        and actor.participant_id != attacker.participant_id
+        if ("main" if actor.team in {"main", "ally"} else actor.team) == attacker_side and actor.participant_id != attacker.participant_id
     ]
     if not allies:
         if target_scope in {"self_and_all_teammates", "self_and_one_teammate"}:
@@ -342,7 +397,7 @@ def _support_target_ids(attacker: Combatant, effect: Mapping[str, Any], all_acto
                 f"roster for {attacker.participant_id} from "
                 f"{effect.get('source', '')!r}"
             )
-        policy = ("self_and_selected_teammate" if selected_explicit else "self_and_first_selected_teammate")
+        policy = "self_and_selected_teammate" if selected_explicit else "self_and_first_selected_teammate"
         return [attacker.participant_id, allies[selected_index].participant_id], policy
     if target_scope == "all_teammates":
         return [actor.participant_id for actor in allies], "all_selected_teammates"
@@ -358,9 +413,9 @@ def _support_target_ids(attacker: Combatant, effect: Mapping[str, Any], all_acto
             )
         return [allies[selected_index].participant_id], "selected_teammate"
     raise AssertionError(
-        f"unhandled support target_scope {target_scope!r} — the closed "
-        "resolution vocabulary and this branch list have drifted"
+        f"unhandled support target_scope {target_scope!r} — the closed " "resolution vocabulary and this branch list have drifted"
     )
+
 
 def _support_selection(attacker: Combatant, effect: Mapping[str, Any]) -> tuple[int, bool]:
     selections = getattr(attacker.request, "support_target_selections", None)
@@ -374,7 +429,8 @@ def _support_selection(attacker: Combatant, effect: Mapping[str, Any]) -> tuple[
         return 0, False
     return max(0, value), True
 
-def _apply_item_support_selection(attacker: Combatant, template: Mapping[str, Any], all_actors: Iterable[Combatant],) -> dict[str, Any]:
+
+def _apply_item_support_selection(attacker: Combatant, template: Mapping[str, Any], all_actors: Iterable[Combatant]) -> dict[str, Any]:
     kind = str(template.get("kind", ""))
     scope = str(template.get("target_scope", ""))
     if kind not in {"shield", "heal"} or scope not in RETARGETABLE_SCOPES:
@@ -386,8 +442,7 @@ def _apply_item_support_selection(attacker: Combatant, template: Mapping[str, An
     allies = [
         actor
         for actor in all_actors
-        if ("main" if actor.team in {"main", "ally"} else actor.team) == attacker_side
-        and actor.participant_id != attacker.participant_id
+        if ("main" if actor.team in {"main", "ally"} else actor.team) == attacker_side and actor.participant_id != attacker.participant_id
     ]
     if selected_index >= len(allies):
         raise ValueError(
@@ -396,9 +451,9 @@ def _apply_item_support_selection(attacker: Combatant, template: Mapping[str, An
             f"{template.get('source', '')!r}"
         )
     return repriced_for_recipient(
-        {**template, "target": allies[selected_index].participant_id, "target_policy": "selected_teammate"},
-        allies[selected_index],
+        {**template, "target": allies[selected_index].participant_id, "target_policy": "selected_teammate"}, allies[selected_index]
     )
+
 
 def _guardian_target(holder: Combatant, all_actors: Iterable[Combatant]) -> tuple[Combatant, str] | None:
     if holder.team == "ally" and not getattr(holder.request, "ally_effects_enabled", False):
@@ -407,8 +462,7 @@ def _guardian_target(holder: Combatant, all_actors: Iterable[Combatant]) -> tupl
     allies = [
         actor
         for actor in all_actors
-        if ("main" if actor.team in {"main", "ally"} else actor.team) == holder_side
-        and actor.participant_id != holder.participant_id
+        if ("main" if actor.team in {"main", "ally"} else actor.team) == holder_side and actor.participant_id != holder.participant_id
     ]
     if not allies:
         return None
@@ -416,27 +470,26 @@ def _guardian_target(holder: Combatant, all_actors: Iterable[Combatant]) -> tupl
     selected_index, selected_explicit = _support_selection(holder, selection)
     if selected_index >= len(allies):
         raise ValueError(
-            f"Support target index {selected_index} is outside the teammate "
-            f"roster for {holder.participant_id} from 'Guardian'"
+            f"Support target index {selected_index} is outside the teammate " f"roster for {holder.participant_id} from 'Guardian'"
         )
     policy = "selected_teammate" if selected_explicit else "first_selected_teammate"
     return allies[selected_index], policy
 
+
 def _guardian_selection_template() -> dict[str, Any]:
     return {"source": "Guardian · Guard target", "target_selection_key": "guardian:target"}
 
+
 def _keystone_holder[KeystoneEffect](
-    all_actors: Iterable[Combatant],
-    keystone_name: str,
-    name: str,
-    effect_type: type[KeystoneEffect],
+    all_actors: Iterable[Combatant], keystone_name: str, name: str, effect_type: type[KeystoneEffect]
 ) -> tuple[Combatant, KeystoneEffect] | None:
     if keystone_name != name:
         return None
     effect = rune_effects.resolve_keystone(name)
     if not isinstance(effect, effect_type):
         return None
-    return next(((actor, effect) for actor in all_actors if actor.participant_id == "main"), None,)
+    return next(((actor, effect) for actor in all_actors if actor.participant_id == "main"), None)
+
 
 def _reactive_candidate(
     *,
@@ -480,7 +533,8 @@ def _reactive_candidate(
         candidate["_sk"] = action_key(time, rank, recipient, candidate)
     return candidate
 
-def _schedule_guardian_events(scene: TimelineScene, *, keystone_name: str,) -> None:
+
+def _schedule_guardian_events(scene: TimelineScene, *, keystone_name: str) -> None:
     resolved = _keystone_holder(scene.all_actors, keystone_name, "Guardian", rune_effects.KeystoneGuardianEffect)
     if resolved is None:
         return
@@ -504,7 +558,7 @@ def _schedule_guardian_events(scene: TimelineScene, *, keystone_name: str,) -> N
             trigger_amount = row_damage(trigger)
             if trigger_amount <= 0.0:
                 continue
-            trigger_id = str(trigger.get("_event_id", f"{attacker.participant_id}:{trigger_target_id}:guardian:{event_index}",))
+            trigger_id = str(trigger.get("_event_id", f"{attacker.participant_id}:{trigger_target_id}:guardian:{event_index}"))
             owners = trigger.setdefault("_guardian_owner_ids", [])
             if holder.participant_id not in owners:
                 owners.append(holder.participant_id)
@@ -540,9 +594,11 @@ def _schedule_guardian_events(scene: TimelineScene, *, keystone_name: str,) -> N
                     )
                 )
 
+
 _CONTROL_TRIGGER_ONLY = frozenset({TriggerKind.CC})
 
-def _immobilizing_controls(events: Iterable[Mapping[str, Any]],) -> list[tuple[Mapping[str, Any], str, float]]:
+
+def _immobilizing_controls(events: Iterable[Mapping[str, Any]]) -> list[tuple[Mapping[str, Any], str, float]]:
     rows: list[tuple[Mapping[str, Any], str, float]] = []
     for event in events:
         if not is_immobilizing_event(event):
@@ -558,14 +614,17 @@ def _immobilizing_controls(events: Iterable[Mapping[str, Any]],) -> list[tuple[M
     rows.sort(key=lambda row: _sequence_reading_order(row[0]))
     return rows
 
+
 def _sequence_reading_order(event: Mapping[str, Any]) -> tuple[float, int, str]:
-    return (row_time(event), row_sequence(event), str(event.get("_event_id", "")),)
+    return (row_time(event), row_sequence(event), str(event.get("_event_id", "")))
+
 
 def _trigger_reading_order(event: Mapping[str, Any], holder_id: str) -> tuple[float, int, str]:
-    return (row_time(event), 0 if row_target(event) != holder_id else 1, str(event.get("_event_id", "")),)
+    return (row_time(event), 0 if row_target(event) != holder_id else 1, str(event.get("_event_id", "")))
 
-def _schedule_aftershock_events(scene: TimelineScene, *, keystone_name: str,) -> None:
-    resolved = _keystone_holder(scene.all_actors, keystone_name, "Aftershock", rune_effects.KeystoneAftershockEffect,)
+
+def _schedule_aftershock_events(scene: TimelineScene, *, keystone_name: str) -> None:
+    resolved = _keystone_holder(scene.all_actors, keystone_name, "Aftershock", rune_effects.KeystoneAftershockEffect)
     if resolved is None:
         return
     holder, effect = resolved
@@ -601,8 +660,9 @@ def _schedule_aftershock_events(scene: TimelineScene, *, keystone_name: str,) ->
         )
         gate.arm(trigger_time)
 
-def _schedule_grasp_events(scene: TimelineScene, *, keystone_name: str,) -> None:
-    resolved = _keystone_holder(scene.all_actors, keystone_name, "Grasp of the Undying", rune_effects.KeystoneGraspEffect,)
+
+def _schedule_grasp_events(scene: TimelineScene, *, keystone_name: str) -> None:
+    resolved = _keystone_holder(scene.all_actors, keystone_name, "Grasp of the Undying", rune_effects.KeystoneGraspEffect)
     if resolved is None:
         return
     holder, effect = resolved
@@ -635,8 +695,9 @@ def _schedule_grasp_events(scene: TimelineScene, *, keystone_name: str,) -> None
             )
         )
 
-def _schedule_glacial_events(scene: TimelineScene, *, keystone_name: str,) -> None:
-    resolved = _keystone_holder(scene.all_actors, keystone_name, "Glacial Augment", rune_effects.KeystoneGlacialEffect,)
+
+def _schedule_glacial_events(scene: TimelineScene, *, keystone_name: str) -> None:
+    resolved = _keystone_holder(scene.all_actors, keystone_name, "Glacial Augment", rune_effects.KeystoneGlacialEffect)
     if resolved is None:
         return
     holder, effect = resolved
@@ -644,8 +705,7 @@ def _schedule_glacial_events(scene: TimelineScene, *, keystone_name: str,) -> No
     allied_targets = [
         actor
         for actor in scene.all_actors
-        if actor.participant_id != holder.participant_id
-        and ("main" if actor.team in {"main", "ally"} else actor.team) == "main"
+        if actor.participant_id != holder.participant_id and ("main" if actor.team in {"main", "ally"} else actor.team) == "main"
     ]
     slow_percent = effect.slow_ratio(holder.stats) * 100.0
     gate = TriggerGate(effect.cooldown_seconds, inclusive=True)
@@ -724,13 +784,14 @@ def _schedule_glacial_events(scene: TimelineScene, *, keystone_name: str,) -> No
             )
         gate.arm(trigger_time)
 
-def _schedule_stormraider_events(scene: TimelineScene, *, keystone_name: str,) -> None:
-    resolved = _keystone_holder(scene.all_actors, keystone_name, "Stormraider's Surge", rune_effects.KeystoneStormraiderEffect,)
+
+def _schedule_stormraider_events(scene: TimelineScene, *, keystone_name: str) -> None:
+    resolved = _keystone_holder(scene.all_actors, keystone_name, "Stormraider's Surge", rune_effects.KeystoneStormraiderEffect)
     if resolved is None:
         return
     holder, effect = resolved
     actors_by_id = {actor.participant_id: actor for actor in scene.all_actors}
-    events_by_target: dict[str, list[tuple[float, int, dict[str, Any], float]]] = (defaultdict(list))
+    events_by_target: dict[str, list[tuple[float, int, dict[str, Any], float]]] = defaultdict(list)
     for event_index, event in enumerate(scene.outgoing.get(holder.participant_id, [])):
         target_id = row_target(event)
         target = actors_by_id.get(target_id)
@@ -756,7 +817,7 @@ def _schedule_stormraider_events(scene: TimelineScene, *, keystone_name: str,) -
         left = 0
         for index, (event_time, event_index, event, damage) in enumerate(target_events):
             window_damage += damage
-            while (left < index and target_events[left][0] < event_time - effect.damage_window_seconds - 1e-9):
+            while left < index and target_events[left][0] < event_time - effect.damage_window_seconds - 1e-9:
                 window_damage -= target_events[left][3]
                 left += 1
             if window_damage + 1e-9 >= threshold:
@@ -766,8 +827,8 @@ def _schedule_stormraider_events(scene: TimelineScene, *, keystone_name: str,) -
     gate = TriggerGate(effect.cooldown_at(holder.level), inclusive=True)
     move_speed = effect.bonus_move_speed_percent(bool(holder.stats.get("is_melee", True)))
     slow_resist_percent = effect.slow_resist_ratio * 100.0
-    for (trigger_time, event_index, target_id, trigger, window_damage,) in trigger_candidates:
-        trigger_id = str(trigger.get("_event_id", f"{holder.participant_id}:{target_id}:stormraider:{event_index}",))
+    for trigger_time, event_index, target_id, trigger, window_damage in trigger_candidates:
+        trigger_id = str(trigger.get("_event_id", f"{holder.participant_id}:{target_id}:stormraider:{event_index}"))
         if not gate.accepts(trigger_time, trigger_id):
             continue
         scene.support_effects[holder.participant_id].append(
@@ -796,10 +857,9 @@ def _schedule_stormraider_events(scene: TimelineScene, *, keystone_name: str,) -
         )
         gate.arm(trigger_time)
 
+
 def _aery_support_templates(
-    attacker: Combatant,
-    result: Mapping[str, Any],
-    trigger_effects: Iterable[Mapping[str, Any]],
+    attacker: Combatant, result: Mapping[str, Any], trigger_effects: Iterable[Mapping[str, Any]]
 ) -> list[dict[str, Any]]:
     if result_keystone(result) != "Summon Aery":
         return []
@@ -848,8 +908,9 @@ def _aery_support_templates(
                 "aery_trigger_source": str(trigger.get("source", "")),
             }
         )
-        gate.arm(trigger_time + effect.shield_flight_seconds, cooldown=effect.linger_seconds,)
+        gate.arm(trigger_time + effect.shield_flight_seconds, cooldown=effect.linger_seconds)
     return templates
+
 
 def _owned_state_event_id(participant_id: str, effect: Mapping[str, Any], state_index: int) -> str:
     authored = effect.get("_event_id")
@@ -859,7 +920,9 @@ def _owned_state_event_id(participant_id: str, effect: Mapping[str, Any], state_
     prefix = f"{participant_id}:"
     return text if text.startswith(prefix) else f"{prefix}{text}"
 
+
 RECIPIENT_SCALED_KEY = "_recipient_scaled"
+
 
 def _support_effect_templates(
     attacker: Combatant,
@@ -915,8 +978,7 @@ def _support_effect_templates(
                 (
                     event
                     for event in result["combat_events"]
-                    if event["slot"] == effect.get("slot")
-                    and abs(event["time"] - float(effect.get("time", 0))) < 0.00051
+                    if event["slot"] == effect.get("slot") and abs(event["time"] - float(effect.get("time", 0))) < 0.00051
                 ),
                 None,
             )
@@ -947,13 +1009,10 @@ def _support_effect_templates(
                 "attacker": attacker.participant_id,
                 "target": ally_target_id,
                 "target_policy": target_policy,
-                "_event_id": str(effect.get("_event_id", f"{attacker.participant_id}:support:{effect_index}:{target_index}",)),
+                "_event_id": str(effect.get("_event_id", f"{attacker.participant_id}:support:{effect_index}:{target_index}")),
             }
             if "combat_events" in result:
-                resolved_template["_event_id"] = (
-                    f"authored:{authored['id']}:support"
-                    + (f":{target_index}" if len(target_ids) > 1 else "")
-                )
+                resolved_template["_event_id"] = f"authored:{authored['id']}:support" + (f":{target_index}" if len(target_ids) > 1 else "")
                 resolved_template["cast_blocked_by_attacker_control"] = True
             if is_denial_receipt(resolved_template):
                 if denial_receipts is not None:
@@ -975,9 +1034,9 @@ def _support_effect_templates(
             continue
         resolved_heal_event = dict(heal_event)
         if not resolved_heal_event.get("target_selection_key"):
-            resolved_heal_event["target_selection_key"] = (f"heal:{resolved_heal_event.get('source', 'ability')}:{heal_index}")
+            resolved_heal_event["target_selection_key"] = f"heal:{resolved_heal_event.get('source', 'ability')}:{heal_index}"
         target_ids, target_policy = _support_target_ids(attacker, resolved_heal_event, all_actors)
-        if ("combat_events" in result and str(heal_event.get("target_scope", "")) == "self_and_one_teammate"):
+        if "combat_events" in result and str(heal_event.get("target_scope", "")) == "self_and_one_teammate":
             slot_names = {
                 slot: entries[0].get("name")
                 for slot, entries in attacker.champion_data.get("abilities", {}).items()
@@ -988,8 +1047,7 @@ def _support_effect_templates(
                     authored
                     for authored in result["combat_events"]
                     if slot_names.get(authored["slot"]) == heal_event.get("source")
-                    and abs(authored["time"] - float(heal_event.get("time", 0)))
-                    < 0.00051
+                    and abs(authored["time"] - float(heal_event.get("time", 0))) < 0.00051
                 ),
                 None,
             )
@@ -999,7 +1057,7 @@ def _support_effect_templates(
                     target_ids.append(authored_heal["recipient_id"])
                 target_policy = "authored_cast_recipient_and_self"
         raw_id = heal_event.get("_event_id") or (f"{attacker.participant_id}:heal:{heal_index}")
-        applied_self_id = (f"{raw_id}:{applied_pair_defender}" if applied_pair_defender else str(raw_id))
+        applied_self_id = f"{raw_id}:{applied_pair_defender}" if applied_pair_defender else str(raw_id)
         for ally_index, heal_target_id in enumerate(target_ids):
             if heal_target_id == attacker.participant_id:
                 continue
@@ -1019,10 +1077,10 @@ def _support_effect_templates(
     else:
         item_result = dict(result)
         item_result["damage_events"] = list(damage_events)
-        if (target_id and float(result.get("target_ending_health", 1.0) or 0.0) <= 0.0 and item_result["damage_events"]):
+        if target_id and float(result.get("target_ending_health", 1.0) or 0.0) <= 0.0 and item_result["damage_events"]:
             kill_time = max(row_time(event) for event in item_result["damage_events"] if isinstance(event, Mapping))
             item_result["takedown_events"] = [{"time": kill_time, "target": target_id, "attacker": attacker.participant_id}]
-    item_templates = derive_item_support_effects(attacker, item_result, all_actors, trigger_effects=templates,)
+    item_templates = derive_item_support_effects(attacker, item_result, all_actors, trigger_effects=templates)
     for template in item_templates:
         if is_denial_receipt(template):
             if denial_receipts is not None:
@@ -1156,7 +1214,7 @@ def _support_effect_templates(
                 continue
             cast_time = float(_row_cast_time(cast))
             group = f"{attacker.participant_id}:milio:r:{cast_index}"
-            recipients, _target_policy = _support_target_ids(attacker, {"target_scope": "self_and_all_teammates"}, all_actors,)
+            recipients, _target_policy = _support_target_ids(attacker, {"target_scope": "self_and_all_teammates"}, all_actors)
             templates.extend(
                 {
                     "kind": PacketKind.CLEANSE.value,
@@ -1267,6 +1325,7 @@ def _support_effect_templates(
     templates.extend(_aery_support_templates(attacker, result, templates))
     return templates
 
+
 def _attached_support_templates(
     view: PairView,
     attacker: Combatant,
@@ -1298,6 +1357,7 @@ def _attached_support_templates(
         view.support_denials = denials
     return templates
 
+
 def _attach_support_effects(
     attacker: Combatant,
     result: Mapping[str, Any],
@@ -1308,12 +1368,13 @@ def _attach_support_effects(
     incoming: dict[str, list[dict[str, Any]]] | None = None,
     denial_receipts: list[dict[str, Any]] | None = None,
 ) -> None:
-    for template in _support_effect_templates(attacker, result, all_actors, pair_defender_id=None, denial_receipts=denial_receipts,):
+    for template in _support_effect_templates(attacker, result, all_actors, pair_defender_id=None, denial_receipts=denial_receipts):
         packet = dict(template)
         support_effects[template["target"]].append(packet)
-        if (template.get("kind") == "damage" and outgoing is not None and incoming is not None):
+        if template.get("kind") == "damage" and outgoing is not None and incoming is not None:
             outgoing[template["attacker"]].append(packet)
             incoming[template["target"]].append(packet)
+
 
 def _roster_actors(loadouts: Sequence[ResolvedLoadout], team: str) -> list[Combatant]:
     seen: dict[str, int] = {}
@@ -1325,7 +1386,8 @@ def _roster_actors(loadouts: Sequence[ResolvedLoadout], team: str) -> list[Comba
         actors.append(from_loadout(base if occurrence == 1 else f"{base}:{occurrence}", team, loadout))
     return actors
 
-def _schedule_thorns_events(scene: TimelineScene,) -> None:
+
+def _schedule_thorns_events(scene: TimelineScene) -> None:
     combatant_by_id = {actor.participant_id: actor for actor in scene.all_actors}
     for holder in scene.all_actors:
         profiles = thorns_effects(list(holder.items))
@@ -1334,14 +1396,9 @@ def _schedule_thorns_events(scene: TimelineScene,) -> None:
         strikes = [
             event
             for event in scene.incoming.get(holder.participant_id, [])
-            if event.get("source_key") == "auto_attacks"
-            or bool(event.get("basic_attack"))
-            if not any(
-                bool(event.get(marker))
-                for marker in ("dodged", "blocked", "missed", "blinded", "blind", "evaded", "attack_missed",)
-            )
-            and str(event.get("skipped_reason", ""))
-            not in {"dodged", "blocked", "missed", "blinded", "evaded"}
+            if event.get("source_key") == "auto_attacks" or bool(event.get("basic_attack"))
+            if not any(bool(event.get(marker)) for marker in ("dodged", "blocked", "missed", "blinded", "blind", "evaded", "attack_missed"))
+            and str(event.get("skipped_reason", "")) not in {"dodged", "blocked", "missed", "blinded", "evaded"}
         ]
         for index, strike in enumerate(strikes):
             striker = combatant_by_id.get(str(strike.get("attacker")))
@@ -1368,7 +1425,8 @@ def _schedule_thorns_events(scene: TimelineScene,) -> None:
                 scene.incoming.setdefault(striker.participant_id, []).append(event)
                 scene.outgoing.setdefault(holder.participant_id, []).append(event)
 
-def _schedule_authored_reactive_events(incoming: dict[str, list[dict[str, Any]]], outgoing: dict[str, list[dict[str, Any]]],) -> None:
+
+def _schedule_authored_reactive_events(incoming: dict[str, list[dict[str, Any]]], outgoing: dict[str, list[dict[str, Any]]]) -> None:
     known_ids = {str(participant_id) for participant_id in incoming}
     for entries in incoming.values():
         known_ids.update(attacker for event in entries if (attacker := row_attacker(event)))
@@ -1414,6 +1472,7 @@ def _schedule_authored_reactive_events(incoming: dict[str, list[dict[str, Any]]]
                 incoming.setdefault(target, []).append(event)
                 outgoing.setdefault(event["attacker"], []).append(event)
 
+
 def _routing_build(combatant: Combatant, duration: float) -> tuple[list[str], FightFacts]:
     return [str(item.get("name", "")) for item in combatant.items], FightFacts(
         level=int(combatant.level),
@@ -1422,14 +1481,17 @@ def _routing_build(combatant: Combatant, duration: float) -> tuple[list[str], Fi
         holder_is_melee=bool(combatant.stats.get("is_melee", True)),
     )
 
+
 def _venom_profile(combatant: Combatant, duration: float) -> tuple[float, float] | None:
     owners, facts = _routing_build(combatant, duration)
     venom = walk_venom(owners, facts=facts)
     return None if venom is None else (venom.keep, venom.duration)
 
+
 def _execution_rider(combatant: Combatant, duration: float) -> Any:
     owners, facts = _routing_build(combatant, duration)
     return walk_execution(owners, facts=facts)
+
 
 def _simulate_survival(
     combatants: Iterable[Combatant],
@@ -1445,8 +1507,7 @@ def _simulate_survival(
     combatant_list = list(combatants)
     combatant_by_id = {combatant.participant_id: combatant for combatant in combatant_list}
     reduction_profiles = {
-        participant_id: healing_reduction_profiles(combatant.items)
-        for participant_id, combatant in combatant_by_id.items()
+        participant_id: healing_reduction_profiles(combatant.items) for participant_id, combatant in combatant_by_id.items()
     }
     venom_profiles = {participant_id: _venom_profile(combatant, duration) for participant_id, combatant in combatant_by_id.items()}
     states_list = build_states(combatant_list, _below_half_healing_bonuses(combatant_list))
@@ -1543,7 +1604,7 @@ def _simulate_survival(
                         except (KeyError, TypeError, ValueError, ZeroDivisionError):
                             raw_amount = None
                     if raw_amount is None or not math.isfinite(raw_amount):
-                        event["redirect_skipped_reason"] = ("pre_mitigation_receipt_unavailable")
+                        event["redirect_skipped_reason"] = "pre_mitigation_receipt_unavailable"
                         event["redirect_fraction"] = 0.0
                         expanded_incoming[target_id].append(event)
                         continue
@@ -1553,7 +1614,7 @@ def _simulate_survival(
                     holder = combatant_by_id.get(redirect_target)
                     damage_type = row_damage_type(event)
                     if source is None or protected is None or holder is None:
-                        event["redirect_skipped_reason"] = ("participant_receipt_unavailable")
+                        event["redirect_skipped_reason"] = "participant_receipt_unavailable"
                         event["redirect_fraction"] = 0.0
                         expanded_incoming[target_id].append(event)
                         continue
@@ -1575,12 +1636,12 @@ def _simulate_survival(
                     protected_share = knights_vow_target_factor(target=protected, **split)
                     holder_share = knights_vow_target_factor(target=holder, **split)
                     if protected_share is None or holder_share is None:
-                        event["redirect_skipped_reason"] = ("target_mitigation_receipt_unavailable")
+                        event["redirect_skipped_reason"] = "target_mitigation_receipt_unavailable"
                         event["redirect_fraction"] = 0.0
                         expanded_incoming[target_id].append(event)
                         continue
-                    direct_amount = (raw_amount * (1.0 - redirect_fraction) * protected_share.factor)
-                    redirected_amount = (raw_amount * redirect_fraction * holder_share.factor)
+                    direct_amount = raw_amount * (1.0 - redirect_fraction) * protected_share.factor
+                    redirected_amount = raw_amount * redirect_fraction * holder_share.factor
                 else:
                     direct_amount = original_amount * (1.0 - redirect_fraction)
                     redirected_amount = original_amount * redirect_fraction
@@ -1602,13 +1663,13 @@ def _simulate_survival(
                     if holder_share.effective_resistance is not None:
                         redirected.pop("_baseline_effective_armor", None)
                         redirected.pop("_baseline_effective_mr", None)
-                        redirected[
-                            ("_baseline_effective_armor" if damage_type == "physical" else "_baseline_effective_mr")
-                        ] = holder_share.effective_resistance
+                        redirected[("_baseline_effective_armor" if damage_type == "physical" else "_baseline_effective_mr")] = (
+                            holder_share.effective_resistance
+                        )
                     if declared is not None:
                         redirected["_declared"] = routed_declaration(declared, redirect_fraction)
                         original["_declared"] = routed_declaration(declared, 1.0 - redirect_fraction)
-                redirected["_sk"] = action_key(row_time(redirected), TransitionRank.REACTIVE, redirect_target, redirected,)
+                redirected["_sk"] = action_key(row_time(redirected), TransitionRank.REACTIVE, redirect_target, redirected)
                 redirect_children[str(event.get("_event_id", ""))] = redirected
                 expanded_incoming[redirect_target].append(redirected)
                 _insert_receipt_clone(event, redirected)
@@ -1641,7 +1702,7 @@ def _simulate_survival(
                     deferred_ticks = int(event.get("deferred_ticks", 0) or 0)
                 except (TypeError, ValueError):
                     deferred_fraction, deferred_duration, deferred_ticks = 0.0, 0.0, 0
-            if (deferred_fraction > 0.0 and deferred_duration > 0.0 and deferred_ticks > 0 and row_damage(event) > 0.0):
+            if deferred_fraction > 0.0 and deferred_duration > 0.0 and deferred_ticks > 0 and row_damage(event) > 0.0:
                 deferred_fraction = min(1.0, deferred_fraction)
                 full_amount = float(event["damage"])
                 immediate_amount = full_amount * (1.0 - deferred_fraction)
@@ -1652,13 +1713,12 @@ def _simulate_survival(
                 tick_amount = full_amount * deferred_fraction / deferred_ticks
                 batch_id = str(event.get("_event_id", ""))
                 target_state = states[target_id]
-                target_state["deferred_batches"][EVENT_SLOTS.slot(batch_id)] = (full_amount * deferred_fraction)
-                target_state["damage_deferral_pending"] += (full_amount * deferred_fraction)
+                target_state["deferred_batches"][EVENT_SLOTS.slot(batch_id)] = full_amount * deferred_fraction
+                target_state["damage_deferral_pending"] += full_amount * deferred_fraction
                 for tick in range(1, deferred_ticks + 1):
                     deferred = {
                         **event,
-                        "time": row_time(event)
-                        + deferred_duration * tick / deferred_ticks,
+                        "time": row_time(event) + deferred_duration * tick / deferred_ticks,
                         "damage": tick_amount,
                         "damage_type": "true",
                         "source_key": f"deferred_{row_source_key(event)}",
@@ -1669,7 +1729,7 @@ def _simulate_survival(
                         "_deferred_from": event.get("_event_id"),
                         "_deferred_batch_id": batch_id,
                     }
-                    deferred["_sk"] = action_key(row_time(deferred), TransitionRank.DAMAGE, target_id, deferred,)
+                    deferred["_sk"] = action_key(row_time(deferred), TransitionRank.DAMAGE, target_id, deferred)
                     expanded_incoming[target_id].append(deferred)
                     _insert_receipt_clone(original, deferred)
             expanded_incoming[target_id].append(event)
@@ -1724,25 +1784,21 @@ def _simulate_survival(
             event.setdefault("_event_id", f"{participant_id}:support:{support_index}")
             if event.get("kind") == "damage":
                 continue
-            dropped = arming.admit(
-                str(event.get("source", "")),
-                index_of[participant_id],
-                index_of.get(str(event.get("attacker", "")), -1),
-            )
+            dropped = arming.admit(str(event.get("source", "")), index_of[participant_id], index_of.get(str(event.get("attacker", "")), -1))
             if dropped is not None:
                 event["dedupe"] = dropped.receipt()
                 event["applied_amount"] = 0.0
                 continue
             arm_rank = support_transition_rank(event)
-            actions.append(action_from_event(event, arm_rank, index_of[participant_id], index_of, subject_id=participant_id,))
+            actions.append(action_from_event(event, arm_rank, index_of[participant_id], index_of, subject_id=participant_id))
     for participant_id, events in incoming.items():
         subject = index_of[participant_id]
         for event in events:
-            phase = (TransitionRank.REACTIVE if event.get("_reactive") else TransitionRank.DAMAGE)
-            actions.append(action_from_event(event, phase, subject, index_of, subject_id=participant_id,))
+            phase = TransitionRank.REACTIVE if event.get("_reactive") else TransitionRank.DAMAGE
+            actions.append(action_from_event(event, phase, subject, index_of, subject_id=participant_id))
     for participant_id, events in healing.items():
         subject = index_of[participant_id]
-        actions.extend(action_from_event(event, TransitionRank.RECOVERY, subject, index_of, subject_id=participant_id,) for event in events)
+        actions.extend(action_from_event(event, TransitionRank.RECOVERY, subject, index_of, subject_id=participant_id) for event in events)
     actions.sort(key=itemgetter(0))
     for slot, action in enumerate(actions):
         actions[slot] = action._replace(aidx=slot)
@@ -1750,9 +1806,7 @@ def _simulate_survival(
     redirect_children_actions = {
         EVENT_SLOTS.slot(str(child.event["_trigger_event_id"])): child
         for child in actions
-        if child.redirected
-        and child.event is not None
-        and child.event.get("_trigger_event_id") is not None
+        if child.redirected and child.event is not None and child.event.get("_trigger_event_id") is not None
     }
     ledger = ReceiptLedger(
         actions=actions,
@@ -1775,6 +1829,7 @@ def _simulate_survival(
         redirect_children=redirect_children_actions,
     )
     return walk(actions, ctx, counters=work_counters)
+
 
 class CoupledSearchContext:
     __slots__ = (
@@ -1800,7 +1855,7 @@ class CoupledSearchContext:
         "work_counters",
     )
 
-    def __init__(self, *, work_counters: WorkCounterSink | None = None, compiled_walk_enabled: bool = True,) -> None:
+    def __init__(self, *, work_counters: WorkCounterSink | None = None, compiled_walk_enabled: bool = True) -> None:
         self.panels: dict[tuple[Any, ...], _SignaturePanel] = {}
         self.uncompilable = False
         self.work_counters = work_counters
@@ -1822,15 +1877,12 @@ class CoupledSearchContext:
         self.kv_redirect_children: dict[int, SurvivalAction] = {}
         self.main_champion_wounds: dict[str, Any] | None = None
 
+
 class _SignaturePanel:
     __slots__ = ("kv_redirect_children", "n_actions", "sig", "sorted_actions")
 
     def __init__(
-        self,
-        base_sorted: list[tuple[Any, ...]],
-        sig: _WalkCompiler,
-        *,
-        kv_redirect_children: dict[int, SurvivalAction] | None = None,
+        self, base_sorted: list[tuple[Any, ...]], sig: _WalkCompiler, *, kv_redirect_children: dict[int, SurvivalAction] | None = None
     ) -> None:
         self.sig = sig
         self.kv_redirect_children = kv_redirect_children or {}
@@ -1839,8 +1891,10 @@ class _SignaturePanel:
         merged.sort(key=itemgetter(0))
         self.sorted_actions = merged
 
+
 def _champion_wounds_of(champion_data: Mapping[str, Any]) -> dict[str, Any]:
     return {str(packet.get("source_key", "")): packet for packet in champion_grievous_wound_sources(champion_data)}
+
 
 def _roster_champion_wounds(context: CoupledSearchContext, actor: Combatant) -> dict[str, Any]:
     wounds = context.roster_champion_wounds.get(actor.participant_id)
@@ -1849,12 +1903,14 @@ def _roster_champion_wounds(context: CoupledSearchContext, actor: Combatant) -> 
         context.roster_champion_wounds[actor.participant_id] = wounds
     return wounds
 
+
 def _grievous_packs_for(context: CoupledSearchContext, actor_i: int, profiles: tuple[Any, ...]) -> dict[str, Any]:
     packs = context.grievous_packs.get(actor_i)
     if packs is None:
         packs = {damage_type: _grievous_pack(profiles, damage_type) for damage_type in ("physical", "magic", "true")}
         context.grievous_packs[actor_i] = packs
     return packs
+
 
 def _context_setup(
     context: CoupledSearchContext,
@@ -1872,7 +1928,7 @@ def _context_setup(
     for loadout in (*enemies, *allies):
         if loadout.is_practice_dummy:
             continue
-        item_receipt = uncompilable_item_receipt(loadout.item_data, loadout_stats=loadout.stats, threshold_ticks_compiled=True,)
+        item_receipt = uncompilable_item_receipt(loadout.item_data, loadout_stats=loadout.stats, threshold_ticks_compiled=True)
         if item_receipt is not None:
             raise UncompilableActionError(
                 receipt=f"roster:{loadout.champion_data.get('name', '')}:{item_receipt}",
@@ -1927,9 +1983,7 @@ def _context_setup(
             ordered_defenders = [(1 + position, defender) for position, defender in enumerate(ally_actors)]
             defender_count = 1 + len(ally_actors)
         for defender_index, defender in ordered_defenders:
-            context.roster_pair_params[
-                (attacker.participant_id, defender.participant_id)
-            ] = replace(
+            context.roster_pair_params[(attacker.participant_id, defender.participant_id)] = replace(
                 attacker_params,
                 enforce_resource_limits=True,
                 roster_target_index=defender_index,
@@ -1941,9 +1995,7 @@ def _context_setup(
     context.base_heal_dedup = {context.index_of[actor.participant_id]: {} for actor in context.roster_actors}
     support_attached: set[str] = set()
     enemy_attackers = [actor for actor in enemy_actors if not actor.is_practice_dummy]
-    base_pairs = [
-        (attacker, defender) for attacker in ally_actors for defender in enemy_actors
-    ] + [
+    base_pairs = [(attacker, defender) for attacker in ally_actors for defender in enemy_actors] + [
         (attacker, defender) for attacker in enemy_attackers for defender in ally_actors
     ]
     enemy_index = {defender.participant_id: index for index, defender in enumerate(enemy_actors)}
@@ -1952,9 +2004,7 @@ def _context_setup(
         pair_id = (attacker.participant_id, defender.participant_id)
         cache_key = _pair_cache_key(*pair_id, (), _UNPATCHED_RESTORES)
         defender_index = (
-            enemy_index.get(defender.participant_id, 0)
-            if attacker.team == "ally"
-            else 1 + ally_index.get(defender.participant_id, -1)
+            enemy_index.get(defender.participant_id, 0) if attacker.team == "ally" else 1 + ally_index.get(defender.participant_id, -1)
         )
         wounds = _roster_champion_wounds(context, attacker)
         view = pair_result_cache.get(cache_key)
@@ -1972,18 +2022,13 @@ def _context_setup(
                 defender.participant_id,
                 defender_index,
                 champion_wounds=wounds,
-                amps=AmpRiders(_live_amps_of(attacker, defender, params), _holder_amps_of(attacker, defender, params),),
+                amps=AmpRiders(_live_amps_of(attacker, defender, params), _holder_amps_of(attacker, defender, params)),
             )
             pair_result_cache[cache_key] = view
         attacker_i = context.index_of[attacker.participant_id]
         base.add_engine_result(
             PairFight(
-                view.engine,
-                attacker.participant_id,
-                defender.participant_id,
-                defender_index,
-                champion_wounds=wounds,
-                amps=view.amps,
+                view.engine, attacker.participant_id, defender.participant_id, defender_index, champion_wounds=wounds, amps=view.amps
             ),
             WalkSlots(
                 attacker_i,
@@ -1998,11 +2043,7 @@ def _context_setup(
         if attacker.team == "ally" and attacker.participant_id not in support_attached:
             base.add_support_templates(
                 _attached_support_templates(
-                    view,
-                    attacker,
-                    all_actors_by_index,
-                    pair_defender_id=defender.participant_id,
-                    damage_events=view.events,
+                    view, attacker, all_actors_by_index, pair_defender_id=defender.participant_id, damage_events=view.events
                 ),
                 attacker_i,
                 context.index_of,
@@ -2030,7 +2071,7 @@ def _context_setup(
     for actor in context.roster_actors:
         actor_i = context.index_of[actor.participant_id]
         base.actions.extend(
-            action_from_event(event, TransitionRank.RECOVERY, actor_i, context.index_of, subject_id=actor.participant_id,)
+            action_from_event(event, TransitionRank.RECOVERY, actor_i, context.index_of, subject_id=actor.participant_id)
             for event in _warmog_heart_tick_events(actor, params.fight_duration_seconds)
         )
     kv_children: dict[int, SurvivalAction] = {}
@@ -2045,6 +2086,7 @@ def _context_setup(
     context.kv_redirect_children = kv_children
     context.base_compiler = base
     context.base_sorted = sorted(base.actions, key=itemgetter(0))
+
 
 def _build_signature_panel(
     context: CoupledSearchContext,
@@ -2085,12 +2127,12 @@ def _build_signature_panel(
                 attacker.participant_id,
                 "main",
                 champion_wounds=wounds,
-                amps=AmpRiders(_live_amps_of(attacker, main, params), _holder_amps_of(attacker, main, params),),
+                amps=AmpRiders(_live_amps_of(attacker, main, params), _holder_amps_of(attacker, main, params)),
             )
             pair_result_cache[cache_key] = view
         attacker_i = context.index_of[attacker.participant_id]
         sig.add_engine_result(
-            PairFight(view.engine, attacker.participant_id, "main", champion_wounds=wounds, amps=view.amps,),
+            PairFight(view.engine, attacker.participant_id, "main", champion_wounds=wounds, amps=view.amps),
             WalkSlots(
                 attacker_i,
                 0,
@@ -2101,7 +2143,7 @@ def _build_signature_panel(
             ),
         )
         sig.add_support_templates(
-            _attached_support_templates(view, attacker, all_actors, pair_defender_id=main.participant_id, damage_events=view.events,),
+            _attached_support_templates(view, attacker, all_actors, pair_defender_id=main.participant_id, damage_events=view.events),
             attacker_i,
             context.index_of,
         )
@@ -2114,6 +2156,7 @@ def _build_signature_panel(
         sig_aidx = stage_knights_vow_redirect_actions(sig, all_actors, kv_tether, sig_children, next_aidx=sig_aidx)
     sig.next_aidx = sig_aidx
     return _SignaturePanel(context.base_sorted, sig, kv_redirect_children=sig_children)
+
 
 def _score_with_search_context(
     champion_data: dict[str, Any],
@@ -2131,10 +2174,10 @@ def _score_with_search_context(
     published: bool,
 ) -> dict[str, Any]:
     if context.uncompilable:
-        raise UncompilableActionError(receipt=_CONTEXT_POISONED_RECEIPT, source=str(champion_data.get("name", "")),)
+        raise UncompilableActionError(receipt=_CONTEXT_POISONED_RECEIPT, source=str(champion_data.get("name", "")))
     main_item_receipt = uncompilable_item_receipt(items)
     if main_item_receipt is not None:
-        raise UncompilableActionError(receipt=f"main:{main_item_receipt}", source=str(champion_data.get("name", "")),)
+        raise UncompilableActionError(receipt=f"main:{main_item_receipt}", source=str(champion_data.get("name", "")))
     if context.roster_actors is None:
         setup_allies = _roster_actors(allies, "ally")
         setup_enemies = _roster_actors(enemies, "enemy")
@@ -2178,7 +2221,7 @@ def _score_with_search_context(
     compiled_rung = CompiledFast() if panel is not None else CompiledFull()
     if panel is None:
         try:
-            panel = _build_signature_panel(context, main, params, pair_result_cache, signature=signature, all_actors=all_actors,)
+            panel = _build_signature_panel(context, main, params, pair_result_cache, signature=signature, all_actors=all_actors)
         except UncompilableActionError as exc:
             raise UncompilableActionError(receipt=exc.receipt, source=exc.source, invariant=True) from exc
         context.panels[signature] = panel
@@ -2217,7 +2260,7 @@ def _score_with_search_context(
                 defender.participant_id,
                 defender_index,
                 champion_wounds=main_champion_wounds,
-                amps=AmpRiders(_live_amps_of(main, defender, params), _holder_amps_of(main, defender, params),),
+                amps=AmpRiders(_live_amps_of(main, defender, params), _holder_amps_of(main, defender, params)),
             ),
             WalkSlots(
                 0,
@@ -2230,7 +2273,7 @@ def _score_with_search_context(
         )
     if first_result is not None and first_defender is not None:
         if first_result.get("damage_events_tuple") or not holders_in(main.items, enriched_view_items()):
-            support_templates = _support_effect_templates(main, first_result, all_actors, pair_defender_id=first_defender.participant_id,)
+            support_templates = _support_effect_templates(main, first_result, all_actors, pair_defender_id=first_defender.participant_id)
         else:
             first_defender_id = first_defender.participant_id
             scan_previewed = dropped_pair_previews(result_breakdown(first_result))
@@ -2254,8 +2297,7 @@ def _score_with_search_context(
         if not profiles:
             continue
         strikes = [
-            (aidx, time_value, sequence, main, 0)
-            for aidx, time_value, sequence, _striker_i in (fresh.auto_strikes_into.get(holder_i, ()))
+            (aidx, time_value, sequence, main, 0) for aidx, time_value, sequence, _striker_i in (fresh.auto_strikes_into.get(holder_i, ()))
         ]
         if strikes:
             fresh.add_thorns(
@@ -2274,14 +2316,14 @@ def _score_with_search_context(
             for aidx, time_value, sequence, striker_i in (panel.sig.auto_strikes_into.get(0, ()))
         ]
         if strikes:
-            fresh.add_thorns(main, 0, strikes, main_thorns, grievous_by_dtype=main_packs, duration=duration, id_namespace="fresh",)
+            fresh.add_thorns(main, 0, strikes, main_thorns, grievous_by_dtype=main_packs, duration=duration, id_namespace="fresh")
 
     grey_summary: dict[str, float | str] = {}
-    if (str(champion_data.get("name", "")) in GREY_HEALTH_RULE_CHAMPIONS and enemy_actors):
+    if str(champion_data.get("name", "")) in GREY_HEALTH_RULE_CHAMPIONS and enemy_actors:
         in_records = _grey_action_records(panel.sig.actions, duration, taken=True)
         in_records.extend(_grey_action_records(fresh.actions, duration, taken=True))
         out_records = _grey_action_records(fresh.actions, duration, taken=False)
-        main_cast_timeline = (list(result_cast_timeline(first_result)) if first_result is not None else [])
+        main_cast_timeline = list(result_cast_timeline(first_result)) if first_result is not None else []
         receipts = _grey_health_receipts(
             str(champion_data.get("name", "")),
             champion_data,
@@ -2304,7 +2346,7 @@ def _score_with_search_context(
             aidx = fresh.next_aidx
             fresh.next_aidx += 1
             fresh.actions.append(
-                grey_health_shield_action(shield.time, shield.source, shield.amount, shield.window, index=index, aidx=aidx,)
+                grey_health_shield_action(shield.time, shield.source, shield.amount, shield.window, index=index, aidx=aidx)
             )
 
     delivery_receipt = modifier_delivery_receipt((fresh, context.base_compiler, panel.sig))
@@ -2325,7 +2367,7 @@ def _score_with_search_context(
         actions = actions + revive_actions
     actions.sort(key=itemgetter(0))
     states = build_states(all_actors, _below_half_healing_bonuses(all_actors))
-    ledger = ScoreLedger(n_actions, actions=actions, index_of=context.index_of, compile_event=action_from_event,)
+    ledger = ScoreLedger(n_actions, actions=actions, index_of=context.index_of, compile_event=action_from_event)
     venom_packs = [_venom_profile(actor, duration) for actor in all_actors]
     ctx = TransitionContext(
         duration=duration,
@@ -2341,11 +2383,8 @@ def _score_with_search_context(
     base = context.base_compiler
     coverage_reports = fresh.coverage + base.coverage + panel.sig.coverage
     program = roster_program(all_actors)
-    walk_result = walk(
-        actions, ctx, counters=context.work_counters, rung=compiled_rung
-    ).projected(
-        grey_health=grey_summary or None,
-        timeline_coverage=combine_timeline_coverages(coverage_reports, target_count=len(coverage_reports),),
+    walk_result = walk(actions, ctx, counters=context.work_counters, rung=compiled_rung).projected(
+        grey_health=grey_summary or None, timeline_coverage=combine_timeline_coverages(coverage_reports, target_count=len(coverage_reports))
     )
     record_rung(context.work_counters, *counter_entry(walk_result.rung))
     rows_by_id = _survival_view.survival_leaves(program, walk_result, DISCARD, _survival_view.participant_paths(program))
@@ -2354,11 +2393,7 @@ def _score_with_search_context(
 
     count = len(all_actors)
     support_value, healing_output = accumulate_support_values(
-        applied,
-        fresh.support_entries,
-        base.support_entries,
-        panel.sig.support_entries,
-        count=count,
+        applied, fresh.support_entries, base.support_entries, panel.sig.support_entries, count=count
     )
     totals = accumulate_damage_totals(
         survival_rows,
@@ -2387,6 +2422,7 @@ def _score_with_search_context(
         LeafWriter() if published else DISCARD,
     )
 
+
 def _attacker_outcome(
     identity: Mapping[str, Any],
     total_damage: float,
@@ -2402,8 +2438,7 @@ def _attacker_outcome(
         team=breakdown_team(identity),
         champion=breakdown_champion(identity),
         total_damage=float(total_damage),
-        incoming_damage=float(survival_health_damage(survival_row))
-        + float(survival_shield_absorbed(survival_row)),
+        incoming_damage=float(survival_health_damage(survival_row)) + float(survival_shield_absorbed(survival_row)),
         health_damage=survival_health_damage(survival_row),
         shield_absorbed=survival_shield_absorbed(survival_row),
         effective_health=survival_effective_health(survival_row),
@@ -2417,6 +2452,7 @@ def _attacker_outcome(
         sources=tuple(sources),
         utility_outcomes=utility_outcomes,
     )
+
 
 @dataclass(frozen=True)
 class Composition:
@@ -2439,6 +2475,7 @@ class Composition:
     @property
     def work_counters(self) -> WorkCounterSink | None:
         return self.search_context.work_counters if self.search_context else None
+
 
 def build_participant_timeline(
     champion_data: dict[str, Any],
@@ -2482,11 +2519,7 @@ def build_participant_timeline(
     if params.combat_events is None:
         return run_passes(compose, _cross_pass_dependencies(items, enemies, allies))
     request = replace(
-        request,
-        params=replace(params, event_attack_speed_windows=()),
-        pair_result_cache=None,
-        include_receipt=True,
-        search_context=None,
+        request, params=replace(params, event_attack_speed_windows=()), pair_result_cache=None, include_receipt=True, search_context=None
     )
     for _ in range(len(params.combat_events) + 2):
         receipt = run_passes(compose, _cross_pass_dependencies(items, enemies, allies))
@@ -2505,13 +2538,14 @@ def build_participant_timeline(
         )
         if windows == request.params.event_attack_speed_windows:
             return receipt
-        request = replace(request, params=replace(request.params, event_attack_speed_windows=windows),)
+        request = replace(request, params=replace(request.params, event_attack_speed_windows=windows))
     raise ValueError("Authored support casts did not reach a stable causal timeline")
+
 
 def _compose_pass(request: Composition, *, patch: ParamPatch | None, pass_index: int) -> Any:
     restores = patch.overrides[_RESOURCE_RESTORES] if patch is not None else None
     if restores is not None:
-        request = replace(request, params=replace(request.params, resource_restore_events=tuple(restores.get("main", ())),),)
+        request = replace(request, params=replace(request.params, resource_restore_events=tuple(restores.get("main", ()))))
     scored = _compiled_lane_pass(request, patch)
     if scored is not None:
         return scored
@@ -2527,8 +2561,9 @@ def _compose_pass(request: Composition, *, patch: ParamPatch | None, pass_index:
     grey_summary = _apply_grey_health(_grey_subject(request, roster), ledgers)
     walked = _walk_composition(request, roster, ledgers, grey_summary)
     if not request.include_receipt:
-        return _score_view.score_leaves(walked.program, walked.result, LeafWriter() if request.published else DISCARD,)
+        return _score_view.score_leaves(walked.program, walked.result, LeafWriter() if request.published else DISCARD)
     return _compose_receipt(request.focus_participant_id, roster, ledgers, walked)
+
 
 def _grey_subject(request: Composition, roster: Roster) -> GreySubject:
     return GreySubject(
@@ -2539,6 +2574,7 @@ def _grey_subject(request: Composition, roster: Roster) -> GreySubject:
         request.params,
         len(roster.enemy_actors),
     )
+
 
 def _compiled_lane_pass(request: Composition, patch: ParamPatch | None) -> Any | None:
     work_counters = request.work_counters
@@ -2573,32 +2609,29 @@ def _compiled_lane_pass(request: Composition, patch: ParamPatch | None) -> Any |
         record_rung(work_counters, *counter_entry(gate_rung(_GATE_REFUSAL_RECEIPT)))
     return None
 
+
 def _compose_roster(request: Composition) -> Roster:
     main = main_combatant(
-        request.champion_data,
-        request.level,
-        request.items,
-        stats=request.main_stats,
-        defenses=request.main_defenses,
-        params=request.params,
+        request.champion_data, request.level, request.items, stats=request.main_stats, defenses=request.main_defenses, params=request.params
     )
     enemy_actors = _roster_actors(request.enemies, "enemy")
     enemy_attackers = [actor for actor in enemy_actors if not actor.is_practice_dummy]
     ally_actors = _roster_actors(request.allies, "ally")
-    return Roster(main, ally_actors, enemy_actors, enemy_attackers, [main, *ally_actors, *enemy_actors],)
+    return Roster(main, ally_actors, enemy_actors, enemy_attackers, [main, *ally_actors, *enemy_actors])
+
 
 def _refuse_uncertified_casts(params: FightParams, roster: Roster) -> None:
     if params.combat_events is None:
         return
     actors_by_id = {actor.participant_id: actor for actor in roster.all_actors}
     for event in params.combat_events:
-        if (event.caster_id not in actors_by_id or event.recipient_id not in actors_by_id):
+        if event.caster_id not in actors_by_id or event.recipient_id not in actors_by_id:
             raise ValueError(f"Cast {event.id}: caster and recipient must exist in the roster")
-        caster, recipient = (actors_by_id[event.caster_id], actors_by_id[event.recipient_id],)
+        caster, recipient = (actors_by_id[event.caster_id], actors_by_id[event.recipient_id])
         if caster.is_practice_dummy or (caster.team == "enemy" and not params.enemies_attack):
             raise ValueError(f"Cast {event.id}: this caster cannot act")
         friendly = (caster.team == "enemy") == (recipient.team == "enemy")
-        recipient_kind = ("self" if recipient.participant_id == caster.participant_id else "ally" if friendly else "enemy")
+        recipient_kind = "self" if recipient.participant_id == caster.participant_id else "ally" if friendly else "enemy"
         allowed = certified_recipients(caster.champion_data["name"], event.slot)
         if allowed is None or recipient_kind not in allowed:
             raise ValueError(
@@ -2606,8 +2639,9 @@ def _refuse_uncertified_casts(params: FightParams, roster: Roster) -> None:
                 f"cannot name {recipient_kind!r} as its recipient; certified "
                 f"recipients: {list(allowed or ())}"
             )
-        if (caster.team == "ally" and friendly and not caster.request.ally_effects_enabled):
+        if caster.team == "ally" and friendly and not caster.request.ally_effects_enabled:
             raise ValueError(f"Cast {event.id}: enable ally effects for this caster")
+
 
 class _Pair(NamedTuple):
     attacker: Combatant
@@ -2619,6 +2653,7 @@ class _Pair(NamedTuple):
     @property
     def cacheable(self) -> bool:
         return self.attacker.participant_id != "main"
+
 
 class _PairCtx(NamedTuple):
     request: Composition
@@ -2632,11 +2667,9 @@ class _PairCtx(NamedTuple):
     def over(cls, request: Composition, roster: Roster, ledgers: Ledgers) -> _PairCtx:
         return cls(request, roster, ledgers, set(), set(), set())
 
+
 def _compose_pair_fights(
-    request: Composition,
-    roster: Roster,
-    ledgers: Ledgers,
-    restores: Mapping[str, tuple[tuple[float, float], ...]] | None,
+    request: Composition, roster: Roster, ledgers: Ledgers, restores: Mapping[str, tuple[tuple[float, float], ...]] | None
 ) -> None:
     params = request.params
     ctx = _PairCtx.over(request, roster, ledgers)
@@ -2669,13 +2702,7 @@ def _compose_pair_fights(
         fallback = (
             fb_pre[1]
             if fb_pre is not None and fb_pre[0] == fb_params
-            else _pair_run_fight(
-                request.work_counters,
-                attacker.champion_data,
-                attacker.level,
-                list(attacker.items),
-                params=fb_params,
-            )
+            else _pair_run_fight(request.work_counters, attacker.champion_data, attacker.level, list(attacker.items), params=fb_params)
         )
         _attach_support_effects(
             attacker,
@@ -2688,9 +2715,10 @@ def _compose_pair_fights(
         )
         ctx.support_attached.add(attacker.participant_id)
 
+
 def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
     request = ctx.request
-    pair_params = replace(pair.actor_params, roster_target_index=pair.defender_index, roster_target_count=pair.defender_count,)
+    pair_params = replace(pair.actor_params, roster_target_index=pair.defender_index, roster_target_count=pair.defender_count)
     cache = request.pair_result_cache if pair.cacheable else None
     cache_key = _pair_cache_key(
         pair.attacker.participant_id,
@@ -2708,21 +2736,24 @@ def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
         if pre_entry is not None and pre_entry[0] == wanted_params:
             pre_fight = pre_entry[1]
     view = pair_view(
-        pre_fight if pre_fight is not None else _pair_run_fight(
-            request.work_counters,
-            pair.attacker.champion_data,
-            pair.attacker.level,
-            list(pair.attacker.items),
-            params=wanted_params,
-            precomputed_stats=(pair.attacker.stats if request.reuse_main_stats and pair.attacker.participant_id == "main" else None),
+        (
+            pre_fight
+            if pre_fight is not None
+            else _pair_run_fight(
+                request.work_counters,
+                pair.attacker.champion_data,
+                pair.attacker.level,
+                list(pair.attacker.items),
+                params=wanted_params,
+                precomputed_stats=(pair.attacker.stats if request.reuse_main_stats and pair.attacker.participant_id == "main" else None),
+            )
         ),
         pair.attacker.participant_id,
         pair.defender.participant_id,
         pair.defender_index,
         champion_wounds=_champion_wounds_of(pair.attacker.champion_data),
         amps=AmpRiders(
-            _live_amps_of(pair.attacker, pair.defender, request.params),
-            _holder_amps_of(pair.attacker, pair.defender, request.params),
+            _live_amps_of(pair.attacker, pair.defender, request.params), _holder_amps_of(pair.attacker, pair.defender, request.params)
         ),
     )
     if cache is not None:
@@ -2730,6 +2761,7 @@ def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
     if pair.attacker.participant_id == "main" and not ctx.ledgers.main_cast_timeline:
         ctx.ledgers.main_cast_timeline.extend(result_cast_timeline(view.result))
     return view
+
 
 def _fold_pair_view(ctx: _PairCtx, pair: _Pair, view: PairView) -> None:
     ledgers, result = ctx.ledgers, view.result
@@ -2785,17 +2817,16 @@ def _fold_pair_view(ctx: _PairCtx, pair: _Pair, view: PairView) -> None:
         for source, template in view.source_names.items():
             row_sources.setdefault(source, template)
 
+
 def _fold_self_shield(ctx: _PairCtx, attacker: Combatant, enriched: MutableMapping[str, Any]) -> None:
     shield_payload = enriched.get("self_shield")
     shield_event_id = str(enriched.get("_event_id", ""))
     if not isinstance(shield_payload, Mapping) or not shield_event_id:
         return
     shield_key = (
-        (attacker.participant_id, str(shield_payload.get("source", "")), row_time(enriched),)
-        if shield_payload.get("actor_wide")
-        else None
+        (attacker.participant_id, str(shield_payload.get("source", "")), row_time(enriched)) if shield_payload.get("actor_wide") else None
     )
-    if (shield_event_id in ctx.ordered_item_support_ids or shield_key in ctx.actor_wide_shield_keys):
+    if shield_event_id in ctx.ordered_item_support_ids or shield_key in ctx.actor_wide_shield_keys:
         return
     try:
         shield_amount = max(0.0, float(shield_payload["amount"]))
@@ -2838,6 +2869,7 @@ def _fold_self_shield(ctx: _PairCtx, attacker: Combatant, enriched: MutableMappi
     if shield_key is not None:
         ctx.actor_wide_shield_keys.add(shield_key)
 
+
 def _resource_restore_request(request: Composition, roster: Roster, ledgers: Ledgers, pass_index: int) -> PassRequest | None:
     resource_restores: dict[str, tuple[tuple[float, float], ...]] = {}
     for actor in roster.all_actors:
@@ -2857,7 +2889,8 @@ def _resource_restore_request(request: Composition, roster: Roster, ledgers: Led
     if not resource_restores:
         return None
     requester = next(actor for actor in roster.all_actors if actor.participant_id in resource_restores)
-    return PassRequest(_cross_pass_dependency(mana_spent_heal_slot(requester.items)), resource_restores,)
+    return PassRequest(_cross_pass_dependency(mana_spent_heal_slot(requester.items)), resource_restores)
+
 
 def _schedule_composed_events(request: Composition, roster: Roster, ledgers: Ledgers) -> None:
     schedule_knights_vow(roster.all_actors, ledgers.incoming, ledgers.outgoing, ledgers.support_effects)
@@ -2878,7 +2911,8 @@ def _schedule_composed_events(request: Composition, roster: Roster, ledgers: Led
         for participant_id, events in list(ledger.items()):
             ledger[participant_id] = [event for event in events if row_attacker(event) not in enemy_ids]
 
-def _walk_composition(request: Composition, roster: Roster, ledgers: Ledgers, grey_summary: Mapping[str, float | str],) -> Walked:
+
+def _walk_composition(request: Composition, roster: Roster, ledgers: Ledgers, grey_summary: Mapping[str, float | str]) -> Walked:
     program = roster_program(roster.all_actors, focus=request.focus_participant_id)
     include_receipt = request.include_receipt
     walk_result = _simulate_survival(
@@ -2892,12 +2926,12 @@ def _walk_composition(request: Composition, roster: Roster, ledgers: Ledgers, gr
         work_counters=request.work_counters,
     ).projected(
         grey_health=grey_summary or None,
-        timeline_coverage=combine_timeline_coverages(ledgers.coverage_reports, target_count=len(ledgers.coverage_reports),),
+        timeline_coverage=combine_timeline_coverages(ledgers.coverage_reports, target_count=len(ledgers.coverage_reports)),
     )
     survival = _survival_view.survival_leaves(program, walk_result, DISCARD, _survival_view.participant_paths(program))
     for actor in roster.all_actors:
         death_time = survival[actor.participant_id]["death_time"]
-        cutoff = (request.params.fight_duration_seconds if death_time is None else death_time)
+        cutoff = request.params.fight_duration_seconds if death_time is None else death_time
         events = [event for event in ledgers.outgoing[actor.participant_id] if row_time(event) <= cutoff]
         row = ledgers.breakdown[actor.participant_id]
         row["total_damage"] = round(sum(row_damage(event) for event in events), 1)
@@ -2915,9 +2949,7 @@ def _walk_composition(request: Composition, roster: Roster, ledgers: Ledgers, gr
 
     utility_by_actor = {
         actor.participant_id: _utility_outcome_receipt(
-            actor,
-            ledgers.support_effects.get(actor.participant_id, []),
-            ledgers.outgoing.get(actor.participant_id, []),
+            actor, ledgers.support_effects.get(actor.participant_id, []), ledgers.outgoing.get(actor.participant_id, [])
         )
         for actor in roster.all_actors
     }
@@ -2947,4 +2979,4 @@ def _walk_composition(request: Composition, roster: Roster, ledgers: Ledgers, gr
             )
         )
     walk_result = walk_result.projected(outcomes=outcomes)
-    return Walked(program, walk_result, survival, _breakdown_view.breakdown(program, walk_result), support_by_attacker,)
+    return Walked(program, walk_result, survival, _breakdown_view.breakdown(program, walk_result), support_by_attacker)

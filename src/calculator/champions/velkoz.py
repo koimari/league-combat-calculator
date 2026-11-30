@@ -14,6 +14,7 @@ _VELKOZ_PASSIVE_SPELL = spell_object("Vel'Koz", "VelkozPassive")
 _PROC_AP_RATIO = calculation_coefficient(_VELKOZ_PASSIVE_SPELL, "TotalDamage")
 _PROC_STACKS = int(data_value(_VELKOZ_PASSIVE_SPELL, "MaxStacks"))
 
+
 @ability_slot()
 def _organic_deconstruction(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
 
@@ -46,9 +47,11 @@ def _organic_deconstruction(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, 
         "detail": (f"3 Deconstruction stacks consumed at level {ctx.level} " f"({flat:.2f} + {_PROC_AP_RATIO * 100:g}% AP)"),
     }
 
+
 _R_TICKS = 13
 _R_TICK_INTERVAL_SECONDS = 0.2
 _R_CHANNEL_SECONDS = 2.6
+
 
 @ranked_slot
 def _disintegration_ray(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -69,12 +72,12 @@ def _disintegration_ray(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         ),
     )
 
+
 SLOTS = {
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "W": simple_damage(attr="Total Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "E": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Knock Up Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Knock Up Duration"
     ),
     "R": _disintegration_ray,
     "P": _organic_deconstruction,
@@ -88,7 +91,7 @@ CHARGE_RULES = {
             "W (Void Rift) banks rifts on its cached rechargeRate (15s "
             "at rank 5), not on the 1.5s gap between two banked casts, "
             "and its cached stock is 2."
-        ),
+        )
     )
 }
 parse_abilities = build_parser(SLOTS, "Vel'Koz", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES)

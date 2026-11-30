@@ -3,7 +3,14 @@ from typing import Any
 
 from ..ability_spec import Disposition
 from ..rune_effects import (
-    RuneEffect, RuneStat, RuneStatContext, RuneStatGrantEffect, RuneValues, at_level, no_damage_compiler, required_leveling,
+    RuneEffect,
+    RuneStat,
+    RuneStatContext,
+    RuneStatGrantEffect,
+    RuneValues,
+    at_level,
+    no_damage_compiler,
+    required_leveling,
     shard_row_name,
 )
 
@@ -28,7 +35,7 @@ _GRANT_DISCLOSURES: Mapping[tuple[int, str], tuple[str, ...]] = {
         "The movement speed shard raises the build's movement speed and no "
         "damage number: the fight engine prices a rotation, not the "
         "positioning that reaches it.",
-    ),
+    )
 }
 
 _NO_DAMAGE: Mapping[tuple[int, str], tuple[Disposition, str, tuple[str, ...]]] = {
@@ -42,11 +49,13 @@ _NO_DAMAGE: Mapping[tuple[int, str], tuple[Disposition, str, tuple[str, ...]]] =
             "either, so no figure the engine could have spent is being "
             "held back.",
         ),
-    ),
+    )
 }
+
 
 def _shard_name(row: int, name: str) -> str:
     return f"{shard_row_name(row)} shard: {name}"
+
 
 def _flat_grant_compiler(row: int, name: str, stat: RuneStat, key: str) -> ShardCompiler:
 
@@ -58,9 +67,10 @@ def _flat_grant_compiler(row: int, name: str, stat: RuneStat, key: str) -> Shard
             del context
             return granted
 
-        return RuneStatGrantEffect(rune_name=shard, stat=stat, amount=amount, disclosures=_GRANT_DISCLOSURES.get((row, name), ()),)
+        return RuneStatGrantEffect(rune_name=shard, stat=stat, amount=amount, disclosures=_GRANT_DISCLOSURES.get((row, name), ()))
 
     return compile_shard
+
 
 def _leveled_grant_compiler(row: int, name: str, stat: RuneStat) -> ShardCompiler:
     def compile_shard(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
@@ -70,9 +80,10 @@ def _leveled_grant_compiler(row: int, name: str, stat: RuneStat) -> ShardCompile
         def amount(context: RuneStatContext) -> float:
             return at_level(by_level, context.level)
 
-        return RuneStatGrantEffect(rune_name=shard, stat=stat, amount=amount, disclosures=_GRANT_DISCLOSURES.get((row, name), ()),)
+        return RuneStatGrantEffect(rune_name=shard, stat=stat, amount=amount, disclosures=_GRANT_DISCLOSURES.get((row, name), ()))
 
     return compile_shard
+
 
 def _no_damage_shard_compiler(row: int, name: str, declaration: tuple[Disposition, str, tuple[str, ...]]) -> ShardCompiler:
 
@@ -80,6 +91,7 @@ def _no_damage_shard_compiler(row: int, name: str, declaration: tuple[Dispositio
         return no_damage_compiler(_shard_name(row, name), *declaration)(entry)
 
     return compile_shard
+
 
 COMPILERS: dict[tuple[int, str], ShardCompiler] = {
     **{(row, name): _flat_grant_compiler(row, name, stat, key) for (row, name), (stat, key) in _FLAT_GRANTS.items()},

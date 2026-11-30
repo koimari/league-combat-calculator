@@ -58,18 +58,7 @@ from src.calculator.resource_ledger import ResourceAccount, ResourceLedger
 # ---------------------------------------------------------------------------
 
 
-def _event(
-    operation,
-    amount,
-    *,
-    time=0.0,
-    sequence=0,
-    tier=0.0,
-    source="test",
-    owner="Ahri",
-    atoms=(),
-    detail=None,
-):
+def _event(operation, amount, *, time=0.0, sequence=0, tier=0.0, source="test", owner="Ahri", atoms=(), detail=None):
     """Keyword-constructed mana event with sane defaults."""
     return ResourceEvent(
         owner=owner,
@@ -114,9 +103,7 @@ def _declaration(**decl_kw):
 
 
 def _tear(*, owner="Ahri", authored=0.0, **decl_kw):
-    return ManaflowLedger(
-        _declaration(**decl_kw), owner=owner, authored_bonus_mana=authored
-    )
+    return ManaflowLedger(_declaration(**decl_kw), owner=owner, authored_bonus_mana=authored)
 
 
 def _assert_json_safe(value, path="$"):
@@ -144,9 +131,7 @@ def _tick_index(event):
     for key in ("tick", "tick_index"):
         if key in event.detail:
             return event.detail[key]
-    raise AssertionError(
-        f"enlighten event detail lacks a tick index; keys={sorted(event.detail)}"
-    )
+    raise AssertionError(f"enlighten event detail lacks a tick index; keys={sorted(event.detail)}")
 
 
 # ---------------------------------------------------------------------------
@@ -298,12 +283,8 @@ class TestKernel:
             ledger.apply(bad)
 
     # 11. invalid amount: negative or nan/inf -> ValueError.
-    @pytest.mark.parametrize(
-        "operation", [OP_GAIN, OP_SPEND, OP_REFUND, OP_REGEN, OP_MAX_INCREASE]
-    )
-    @pytest.mark.parametrize(
-        "amount", [-1.0, float("nan"), float("inf"), float("-inf")]
-    )
+    @pytest.mark.parametrize("operation", [OP_GAIN, OP_SPEND, OP_REFUND, OP_REGEN, OP_MAX_INCREASE])
+    @pytest.mark.parametrize("amount", [-1.0, float("nan"), float("inf"), float("-inf")])
     def test_11_invalid_amounts_raise(self, operation, amount):
         acct = _account()
         with pytest.raises(ValueError):
@@ -341,10 +322,7 @@ class TestKernel:
         # gain first (capped at max) then spend -> 997; reversed -> 1000.
         ledger = _ledger(current=1000.0)
         receipts = ledger.run(
-            [
-                _event(OP_GAIN, 5.0, time=20.0, tier=0.0, sequence=0),
-                _event(OP_SPEND, 3.0, time=20.0, tier=0.0, sequence=0),
-            ]
+            [_event(OP_GAIN, 5.0, time=20.0, tier=0.0, sequence=0), _event(OP_SPEND, 3.0, time=20.0, tier=0.0, sequence=0)]
         )
         assert [r.operation for r in receipts] == [OP_GAIN, OP_SPEND]
         assert receipts[0].reason == "CAPPED"
@@ -730,30 +708,21 @@ class TestEnlighten:
     #     assertion that no events exist otherwise).
     def test_30_no_level_up_no_gain_ops(self):
         ledger = _ledger(current=500.0)
-        receipts = ledger.run(
-            [
-                _event(OP_SPEND, 100.0, time=1.0),
-                _event(OP_REGEN, 50.0, time=2.0),
-            ]
-        )
+        receipts = ledger.run([_event(OP_SPEND, 100.0, time=1.0), _event(OP_REGEN, 50.0, time=2.0)])
         assert len(receipts) == 2
         assert all(r.operation != OP_GAIN for r in receipts)
         assert all(r.operation != OP_GAIN for r in ledger.receipts())
 
         # constructing a schedule is a pure function: it emits events but
         # never touches a ledger/account
-        schedule = enlighten_schedule(
-            level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration()
-        )
+        schedule = enlighten_schedule(level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration())
         assert len(schedule) == 3
         assert ledger.receipts()[-1].operation == OP_REGEN  # unchanged
 
     # 31. explicit level-up: schedule at t=2 with max 1000 -> 3 gain events
     #     at 3.0, 4.0, 5.0 each 66.666... (1000*0.2/3), amounts sum to 200.
     def test_31_explicit_level_up_schedule(self):
-        events = enlighten_schedule(
-            level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration()
-        )
+        events = enlighten_schedule(level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration())
         assert len(events) == 3
         assert [e.time for e in events] == pytest.approx([3.0, 4.0, 5.0])
         for e in events:
@@ -766,19 +735,13 @@ class TestEnlighten:
     #     ticks; total == 20%.
     def test_32_twenty_percent_tick_amounts(self):
         decl = EnlightenDeclaration(restore_percent=20.0, duration_seconds=3.0, ticks=3)
-        events = enlighten_schedule(
-            level_up_time=1.0, maximum_mana=1000.0, declaration=decl
-        )
+        events = enlighten_schedule(level_up_time=1.0, maximum_mana=1000.0, declaration=decl)
         for e in events:
             assert e.amount == pytest.approx(1000.0 * 20.0 / 100.0 / 3)
         assert sum(e.amount for e in events) == pytest.approx(1000.0 * 0.20)
 
-        custom = EnlightenDeclaration(
-            restore_percent=25.0, duration_seconds=4.0, ticks=4
-        )
-        events = enlighten_schedule(
-            level_up_time=0.0, maximum_mana=800.0, declaration=custom
-        )
+        custom = EnlightenDeclaration(restore_percent=25.0, duration_seconds=4.0, ticks=4)
+        events = enlighten_schedule(level_up_time=0.0, maximum_mana=800.0, declaration=custom)
         assert len(events) == 4
         for e in events:
             assert e.amount == pytest.approx(800.0 * 25.0 / 100.0 / 4)  # 50.0
@@ -793,26 +756,18 @@ class TestEnlighten:
     #     (see the ambiguity note at the end of this file).
     def test_33_three_second_schedule_times(self):
         decl = EnlightenDeclaration(duration_seconds=3.0, ticks=3)
-        events = enlighten_schedule(
-            level_up_time=2.0, maximum_mana=1000.0, declaration=decl
-        )
+        events = enlighten_schedule(level_up_time=2.0, maximum_mana=1000.0, declaration=decl)
         step = decl.duration_seconds / decl.ticks
         for k, e in enumerate(events, start=1):
             assert e.time == pytest.approx(2.0 + k * step)
         assert events[0].time == pytest.approx(2.0 + step)  # first tick at +1s
-        assert events[-1].time == pytest.approx(
-            2.0 + decl.duration_seconds
-        )  # last at +3s
-        assert events[-1].time - events[0].time == pytest.approx(
-            decl.duration_seconds * (decl.ticks - 1) / decl.ticks
-        )
+        assert events[-1].time == pytest.approx(2.0 + decl.duration_seconds)  # last at +3s
+        assert events[-1].time - events[0].time == pytest.approx(decl.duration_seconds * (decl.ticks - 1) / decl.ticks)
 
     # 34. near-full cap: applying the gain events to an account near maximum
     #     -> each tick clamps (CAPPED receipts), current never exceeds maximum.
     def test_34_near_full_cap_each_tick_clamps(self):
-        events = enlighten_schedule(
-            level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration()
-        )
+        events = enlighten_schedule(level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration())
         acct = ResourceAccount(events[0].owner, maximum=1000.0, current=990.0)
         receipts = [acct.apply(e) for e in events]
         assert len(receipts) == 3
@@ -830,44 +785,30 @@ class TestEnlighten:
         decl = EnlightenDeclaration()
         for bad_time in (-1.0, -0.001):
             with pytest.raises(ValueError):
-                enlighten_schedule(
-                    level_up_time=bad_time, maximum_mana=1000.0, declaration=decl
-                )
+                enlighten_schedule(level_up_time=bad_time, maximum_mana=1000.0, declaration=decl)
         for bad_max in (float("nan"), float("inf"), float("-inf")):
             with pytest.raises(ValueError):
-                enlighten_schedule(
-                    level_up_time=2.0, maximum_mana=bad_max, declaration=decl
-                )
+                enlighten_schedule(level_up_time=2.0, maximum_mana=bad_max, declaration=decl)
         # level_up_time == 0 is a valid single level-up timing
-        events = enlighten_schedule(
-            level_up_time=0.0, maximum_mana=1000.0, declaration=decl
-        )
+        events = enlighten_schedule(level_up_time=0.0, maximum_mana=1000.0, declaration=decl)
         assert [e.time for e in events] == pytest.approx([1.0, 2.0, 3.0])
 
     # 36. same-time cast order: gain tick at t and spend at t with tier 0 vs 1
     #     -> gain applies first (spend sees the restored mana).
     def test_36_same_time_gain_before_spend_by_tier(self):
-        events = enlighten_schedule(
-            level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration()
-        )
+        events = enlighten_schedule(level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration())
         ledger = ResourceLedger(events[0].owner, maximum=1000.0, current=100.0)
         gain_tick = events[1]  # t=4.0, tier 0
-        spend = _event(
-            OP_SPEND, 150.0, time=4.0, tier=1.0, sequence=0, owner=events[0].owner
-        )
+        spend = _event(OP_SPEND, 150.0, time=4.0, tier=1.0, sequence=0, owner=events[0].owner)
         receipts = ledger.run([spend, gain_tick])  # deliberate reverse input
         assert [r.operation for r in receipts] == [OP_GAIN, OP_SPEND]
         assert receipts[1].accepted is True  # 100 + 66.67 >= 150
-        assert receipts[1].current_after == pytest.approx(
-            100.0 + 66.66666666666667 - 150.0
-        )
+        assert receipts[1].current_after == pytest.approx(100.0 + 66.66666666666667 - 150.0)
 
     # 37. later cast enabled: a cast that would be denied before the level-up
     #     is accepted after the ticks land.
     def test_37_later_cast_enabled_after_ticks(self):
-        events = enlighten_schedule(
-            level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration()
-        )
+        events = enlighten_schedule(level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration())
         ledger = ResourceLedger(events[0].owner, maximum=1000.0, current=500.0)
         receipts = ledger.run(
             [
@@ -889,9 +830,7 @@ class TestEnlighten:
     #     operation OP_GAIN, and the tick index in detail; receipts after
     #     apply show before/after.
     def test_38_enlighten_event_and_receipt_fields(self):
-        events = enlighten_schedule(
-            level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration()
-        )
+        events = enlighten_schedule(level_up_time=2.0, maximum_mana=1000.0, declaration=EnlightenDeclaration())
         for k, e in enumerate(events, start=1):
             assert e.source == "Lost Chapter — Enlighten"
             assert e.operation == OP_GAIN
@@ -907,22 +846,16 @@ class TestEnlighten:
 
     def test_38b_schedule_owner_keyword_propagates(self):
         decl = EnlightenDeclaration()
-        events = enlighten_schedule(
-            level_up_time=1.0, maximum_mana=1000.0, declaration=decl, owner="Ahri"
-        )
+        events = enlighten_schedule(level_up_time=1.0, maximum_mana=1000.0, declaration=decl, owner="Ahri")
         assert all(e.owner == "Ahri" for e in events)
-        default_events = enlighten_schedule(
-            level_up_time=1.0, maximum_mana=1000.0, declaration=decl
-        )
+        default_events = enlighten_schedule(level_up_time=1.0, maximum_mana=1000.0, declaration=decl)
         assert all(e.owner == "" for e in default_events)
 
     # 39. parity: sum of tick amounts == 20% of the maximum at level-up time.
     def test_39_tick_amount_parity(self):
         decl = EnlightenDeclaration()
         for maximum in (500.0, 1000.0, 1234.5):
-            events = enlighten_schedule(
-                level_up_time=3.0, maximum_mana=maximum, declaration=decl
-            )
+            events = enlighten_schedule(level_up_time=3.0, maximum_mana=maximum, declaration=decl)
             assert sum(e.amount for e in events) == pytest.approx(maximum * 0.20)
 
 
@@ -991,9 +924,7 @@ class TestRegression:
         _, tear_event = tear.hit(time=2.0, hit_identity="cast-2")
         assert tear_event is not None
 
-        gains = enlighten_schedule(
-            level_up_time=4.0, maximum_mana=1000.0, declaration=EnlightenDeclaration()
-        )
+        gains = enlighten_schedule(level_up_time=4.0, maximum_mana=1000.0, declaration=EnlightenDeclaration())
         # kernel-generated events must share one owner convention
         owners = {tear_event.owner, *(e.owner for e in gains)}
         assert len(owners) == 1, f"kernel events must share one owner, got {owners}"
@@ -1014,9 +945,7 @@ class TestRegression:
         assert all(r.accepted for r in receipts)
 
         final = ledger.receipts()[-1]
-        assert final.current_after == pytest.approx(
-            400.0 - 300.0 + 3 * (1000.0 * 0.2 / 3) - 200.0
-        )
+        assert final.current_after == pytest.approx(400.0 - 300.0 + 3 * (1000.0 * 0.2 / 3) - 200.0)
         assert 0.0 <= final.current_after <= final.maximum_after
         # Tear side state: one proven hit, one grant
         assert tear.use_count == 1

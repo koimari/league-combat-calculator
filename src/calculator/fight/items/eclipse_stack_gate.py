@@ -14,6 +14,7 @@ from ..results import RotationResult
 from ..rotation.shaped_charge import _next_authored_event
 from ..state import FightState
 
+
 @dataclass(frozen=True, slots=True)
 class _EclipseStackTrigger:
     time: float
@@ -23,15 +24,15 @@ class _EclipseStackTrigger:
     target_id: str
     application_id: str
 
+
 class StackedProcTiming(NamedTuple):
     events: list[dict[str, Any]]
     gate: item_effects.WindowStackGate
     denials: list[dict[str, Any]]
 
+
 def _stacked_champion_proc_times(
-    state: FightState,
-    rotation: RotationResult,
-    effect: item_effects.CooldownProcEffect,
+    state: FightState, rotation: RotationResult, effect: item_effects.CooldownProcEffect
 ) -> StackedProcTiming | None:
     required = effect.stack_required
     window = effect.stack_window
@@ -44,7 +45,7 @@ def _stacked_champion_proc_times(
     forced_attack_events: list[tuple[float, str, str, str]] = []
     forced_event_slots: set[str] = set()
 
-    def deny(reason: str, *, source_key: str, time: float, cast_id: object = None, target_id: object = None,) -> None:
+    def deny(reason: str, *, source_key: str, time: float, cast_id: object = None, target_id: object = None) -> None:
         source = item_effects.eclipse_trigger_source_receipt()
         receipt: dict[str, Any] = {
             "source": "Eclipse (Ever Rising Moon)",
@@ -82,10 +83,10 @@ def _stacked_champion_proc_times(
         cast_id = cast_event.get("cast_id")
         target_id = cast_event.get("target_id")
         if not isinstance(cast_id, str) or not cast_id.strip():
-            deny("application_identity_unavailable", source_key=slot, time=event_time, target_id=target_id,)
+            deny("application_identity_unavailable", source_key=slot, time=event_time, target_id=target_id)
             continue
         if not isinstance(target_id, str) or not target_id.strip():
-            deny("target_identity_unavailable", source_key=slot, time=event_time, cast_id=cast_id,)
+            deny("target_identity_unavailable", source_key=slot, time=event_time, cast_id=cast_id)
             continue
         row = state.breakdown.get(slot)
         if not isinstance(row, Mapping):
@@ -96,10 +97,9 @@ def _stacked_champion_proc_times(
         if raw_damage is not None and math.isfinite(raw_damage) and raw_damage > 0.0:
             ability_info = state.ability_damages.get(slot)
             if isinstance(ability_info, Mapping) and (
-                ability_info.get("dot_duration") is not None
-                or ability_info.get("dot_tick_interval") is not None
+                ability_info.get("dot_duration") is not None or ability_info.get("dot_tick_interval") is not None
             ):
-                deny("dot_application_timing_unavailable", source_key=slot, time=event_time, cast_id=cast_id, target_id=target_id,)
+                deny("dot_application_timing_unavailable", source_key=slot, time=event_time, cast_id=cast_id, target_id=target_id)
                 continue
             trigger_time = event_time
             precision = _item_proc_precision(state, slot)
@@ -135,12 +135,7 @@ def _stacked_champion_proc_times(
                 trigger_time, precision = authored_time, authored_precision
             add_trigger(
                 _EclipseStackTrigger(
-                    time=trigger_time,
-                    phase=0,
-                    sequence=sequence,
-                    precision=precision,
-                    target_id=target_id,
-                    application_id=cast_id,
+                    time=trigger_time, phase=0, sequence=sequence, precision=precision, target_id=target_id, application_id=cast_id
                 )
             )
 
@@ -154,10 +149,10 @@ def _stacked_champion_proc_times(
         if not isinstance(source_key, str) or event_time is None or event_time < 0.0:
             return None
         if not isinstance(cast_id, str) or not cast_id.strip():
-            deny("application_identity_unavailable", source_key=source_key, time=event_time, target_id=target_id,)
+            deny("application_identity_unavailable", source_key=source_key, time=event_time, target_id=target_id)
             continue
         if not isinstance(target_id, str) or not target_id.strip():
-            deny("target_identity_unavailable", source_key=source_key, time=event_time, cast_id=cast_id,)
+            deny("target_identity_unavailable", source_key=source_key, time=event_time, cast_id=cast_id)
             continue
         if (target_id, cast_id) in accepted_applications:
             continue
@@ -168,11 +163,11 @@ def _stacked_champion_proc_times(
             or control_event.get("cc_reviewed") is not True
             or not applies_control(control_event)
         ):
-            deny("cc_review_unavailable", source_key=source_key, time=event_time, cast_id=cast_id, target_id=target_id,)
+            deny("cc_review_unavailable", source_key=source_key, time=event_time, cast_id=cast_id, target_id=target_id)
             continue
         precision = control_event.get("event_precision")
         if not isinstance(precision, str) or not precision.strip():
-            deny("cc_application_timing_unavailable", source_key=source_key, time=event_time, cast_id=cast_id, target_id=target_id,)
+            deny("cc_application_timing_unavailable", source_key=source_key, time=event_time, cast_id=cast_id, target_id=target_id)
             continue
         add_trigger(
             _EclipseStackTrigger(
@@ -185,7 +180,7 @@ def _stacked_champion_proc_times(
             )
         )
 
-    if (len(forced_attack_events) != rotation.forced_basic_attacks and rotation.forced_basic_attacks > 0):
+    if len(forced_attack_events) != rotation.forced_basic_attacks and rotation.forced_basic_attacks > 0:
         missing = rotation.forced_basic_attacks - len(forced_attack_events)
         for _sequence, cast_event in enumerate(rotation.cast_events):
             if missing <= 0:
@@ -204,26 +199,21 @@ def _stacked_champion_proc_times(
             if row.get("basic_attack") is not True:
                 continue
             ability_info = state.ability_damages.get(slot)
-            empower = (ability_info.get("empowers_next_auto") if isinstance(ability_info, Mapping) else None)
+            empower = ability_info.get("empowers_next_auto") if isinstance(ability_info, Mapping) else None
             hits = _empower_hits(empower) if empower is not None else 1
             cast_time = _finite_numeric_receipt(cast_event.get("time")) or 0.0
             cast_id = cast_event.get("cast_id")
             target_id = cast_event.get("target_id")
-            if (not isinstance(cast_id, str) or not cast_id.strip() or not isinstance(target_id, str) or not target_id.strip()):
+            if not isinstance(cast_id, str) or not cast_id.strip() or not isinstance(target_id, str) or not target_id.strip():
                 return None
-            forced_attack_events.extend((cast_time, "exact", target_id, f"{cast_id}:forced:{hit_index + 1}",) for hit_index in range(hits))
+            forced_attack_events.extend((cast_time, "exact", target_id, f"{cast_id}:forced:{hit_index + 1}") for hit_index in range(hits))
             missing -= hits
         if missing > 0:
             return None
     for index, (time, precision, target_id, application_id) in enumerate(forced_attack_events):
         add_trigger(
             _EclipseStackTrigger(
-                time=time,
-                phase=1,
-                sequence=len(triggers) + index,
-                precision=precision,
-                target_id=target_id,
-                application_id=application_id,
+                time=time, phase=1, sequence=len(triggers) + index, precision=precision, target_id=target_id, application_id=application_id
             )
         )
 
@@ -262,6 +252,6 @@ def _stacked_champion_proc_times(
                 "event_precision": proc.precision,
                 "target_id": proc.target,
             }
-            for proc in gate.feed(trigger.time, sequence=trigger.sequence, precision=trigger.precision, target=trigger.target_id,)
+            for proc in gate.feed(trigger.time, sequence=trigger.sequence, precision=trigger.precision, target=trigger.target_id)
         )
     return StackedProcTiming(proc_events, gate, denials)

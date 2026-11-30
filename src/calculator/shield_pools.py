@@ -11,12 +11,14 @@ GENERAL = "general"
 
 LIFELINE = "Lifeline"
 
+
 @dataclass(slots=True)
 class TimedShield:
     amount: float
     expires_at: float
     pool: str = GENERAL
     source: str = ""
+
 
 @dataclass(slots=True)
 class ThresholdShield:
@@ -27,6 +29,7 @@ class ThresholdShield:
     triggered: bool = False
     expired_at: float | None = None
 
+
 @dataclass(slots=True)
 class ThresholdHealth:
     bonus: float
@@ -36,6 +39,7 @@ class ThresholdHealth:
     triggered: bool = False
     expires_at: float | None = None
     expired: bool = False
+
 
 @dataclass(slots=True)
 class ShieldPools:
@@ -58,6 +62,7 @@ class ShieldPools:
     threshold_absorbed: float = 0.0
     shield_expired: float = 0.0
 
+
 class Absorption(NamedTuple):
     absorbed: float
     applied_to_health: float
@@ -68,6 +73,7 @@ class Absorption(NamedTuple):
     threshold_health_heal: float = 0.0
     threshold_health_healed: float = 0.0
     threshold_health_reduced: float = 0.0
+
 
 def build_pools(
     health: float,
@@ -111,6 +117,7 @@ def build_pools(
         threshold_health=threshold_health,
     )
 
+
 def is_inert(pools: ShieldPools) -> bool:
     threshold_shield = pools.threshold_shield
     threshold_health = pools.threshold_health
@@ -128,11 +135,13 @@ def is_inert(pools: ShieldPools) -> bool:
         )
     )
 
-def grant(pools: ShieldPools, amount: float, *, pool: str = GENERAL, expires_at: float | None = None, source: str = "",) -> None:
+
+def grant(pools: ShieldPools, amount: float, *, pool: str = GENERAL, expires_at: float | None = None, source: str = "") -> None:
     remaining, absorbed = _read_pool(pools, pool)
     _write_pool(pools, pool, remaining + amount, absorbed)
     if expires_at is not None:
         pools.timed.append(TimedShield(amount=amount, expires_at=expires_at, pool=pool, source=source))
+
 
 def expire_timed(pools: ShieldPools, event_time: float) -> float:
     if not pools.timed:
@@ -152,18 +161,21 @@ def expire_timed(pools: ShieldPools, event_time: float) -> float:
     pools.timed = surviving
     return expired_total
 
+
 def expire_temporary_max_health(pools: ShieldPools, amount: float) -> float:
     removed = min(max(0.0, amount), pools.max_health)
     pools.max_health -= removed
     pools.health = min(pools.health, pools.max_health)
     return removed
 
+
 def expire_threshold_health(pools: ShieldPools, event_time: float) -> float:
     health = pools.threshold_health
-    if (health is None or not health.triggered or health.expired or health.expires_at is None or event_time < health.expires_at - 1e-9):
+    if health is None or not health.triggered or health.expired or health.expires_at is None or event_time < health.expires_at - 1e-9:
         return 0.0
     health.expired = True
     return expire_temporary_max_health(pools, health.bonus)
+
 
 def _read_pool(pools: ShieldPools, pool: str) -> tuple[float, float]:
     if pool == PHYSICAL:
@@ -173,6 +185,7 @@ def _read_pool(pools: ShieldPools, pool: str) -> tuple[float, float]:
     if pool == GENERAL:
         return pools.general_shield, pools.general_absorbed
     raise ValueError(f"shield_ledger: unknown pool {pool!r}")
+
 
 def _write_pool(pools: ShieldPools, pool: str, remaining: float, absorbed: float) -> None:
     if pool == PHYSICAL:

@@ -3,9 +3,11 @@ from __future__ import annotations
 from collections.abc import Sequence
 from enum import Enum
 
+
 class ViewTag(Enum):
     THEORETICAL = "theoretical"
     APPLIED = "applied"
+
 
 class UnrankableNumber(TypeError):
     def __init__(self, surface: str, reason: str, paths: Sequence[str]) -> None:

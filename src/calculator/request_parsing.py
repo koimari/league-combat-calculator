@@ -1,7 +1,9 @@
 from collections.abc import Mapping
 
-def request_string(data: Mapping[str, object], key: str, default: str = "", *, required: bool = False,) -> str:
+
+def request_string(data: Mapping[str, object], key: str, default: str = "", *, required: bool = False) -> str:
     return short_string(data.get(key, default), key, required=required)
+
 
 def short_string(value: object, field: str, *, required: bool = False) -> str:
     if not isinstance(value, str):
@@ -13,7 +15,8 @@ def short_string(value: object, field: str, *, required: bool = False) -> str:
         raise ValueError(f"{field} must be at most 100 characters")
     return parsed
 
-def request_int(data: Mapping[str, object], key: str, default: int, *, minimum: int, maximum: int,) -> int:
+
+def request_int(data: Mapping[str, object], key: str, default: int, *, minimum: int, maximum: int) -> int:
     value = data.get(key, default)
     if isinstance(value, bool):
         raise ValueError(f"{key} must be an integer")
@@ -30,16 +33,19 @@ def request_int(data: Mapping[str, object], key: str, default: int, *, minimum: 
         raise ValueError(f"{key} must be between {minimum} and {maximum}")
     return parsed
 
-def request_optional_int(data: Mapping[str, object], key: str, *, maximum: int,) -> int | None:
+
+def request_optional_int(data: Mapping[str, object], key: str, *, maximum: int) -> int | None:
     if data.get(key) in (None, ""):
         return None
     return request_int(data, key, default=1, minimum=1, maximum=maximum)
+
 
 def request_bool(data: Mapping[str, object], key: str, default: bool) -> bool:
     value = data.get(key, default)
     if not isinstance(value, bool):
         raise ValueError(f"{key} must be true or false")
     return value
+
 
 def request_positional_string_list(data: Mapping[str, object], key: str, *, maximum: int) -> list[str]:
     value = data.get(key, [])
@@ -56,6 +62,7 @@ def request_positional_string_list(data: Mapping[str, object], key: str, *, maxi
             raise ValueError(f"{key} entries must be at most 100 characters")
         names.append(name)
     return names
+
 
 def request_string_list(data: Mapping[str, object], key: str, *, maximum: int) -> list[str]:
     value = data.get(key, [])
@@ -77,7 +84,8 @@ def request_string_list(data: Mapping[str, object], key: str, *, maximum: int) -
         raise ValueError(f"{key} must not contain duplicates")
     return names
 
-def request_index_map(value: object, *, field: str, maximum_index: int, maximum_entries: int = 64,) -> dict[str, int]:
+
+def request_index_map(value: object, *, field: str, maximum_index: int, maximum_entries: int = 64) -> dict[str, int]:
     if value is None:
         return {}
     if not isinstance(value, Mapping):

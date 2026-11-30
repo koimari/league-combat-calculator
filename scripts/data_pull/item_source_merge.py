@@ -14,11 +14,7 @@ _PASSIVE_KEY_MARKERS = ("pass", "aura")
 _ACTIVE_KEY_PREFIX = "act"
 
 
-def _resolve_inherited(
-    wiki_table: Mapping[str, Any],
-    item_name: str,
-    field: str,
-) -> Any:
+def _resolve_inherited(wiki_table: Mapping[str, Any], item_name: str, field: str) -> Any:
     """Follow ``=>Parent`` redirects for one Wiki field."""
     seen: set[str] = set()
     name = item_name
@@ -31,12 +27,7 @@ def _resolve_inherited(
     return None
 
 
-def _resolve_effect_entry(
-    wiki_table: Mapping[str, Any],
-    item_name: str,
-    key: str,
-    value: Any,
-) -> Any:
+def _resolve_effect_entry(wiki_table: Mapping[str, Any], item_name: str, key: str, value: Any) -> Any:
     """Follow ``=>Parent`` redirects for one Wiki effect sub-entry."""
     seen: set[str] = set()
     name = item_name
@@ -56,10 +47,7 @@ def _wiki_effect_kind(key: str) -> str | None:
     return None
 
 
-def _wiki_effects_by_kind(
-    wiki_table: Mapping[str, Any],
-    item_name: str,
-) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
+def _wiki_effects_by_kind(wiki_table: Mapping[str, Any], item_name: str) -> tuple[dict[str, list[dict[str, Any]]], list[str]]:
     """Group one Wiki item's effect entries by kind, naming what was dropped."""
     grouped: dict[str, list[dict[str, Any]]] = {"passive": [], "active": []}
     unclassified: list[str] = []
@@ -80,10 +68,7 @@ def _wiki_effects_by_kind(
 
 def _branch_texts(wiki_entry: Mapping[str, Any]) -> list[str]:
     """Return ``description``, ``description2``, ... in source order."""
-    keys = sorted(
-        (key for key in wiki_entry if key.startswith("description")),
-        key=lambda key: int(key[len("description") :] or 1),
-    )
+    keys = sorted((key for key in wiki_entry if key.startswith("description")), key=lambda key: int(key[len("description") :] or 1))
     return [str(wiki_entry[key]) for key in keys if wiki_entry[key]]
 
 
@@ -93,8 +78,7 @@ def _effect_name(entry: Mapping[str, Any]) -> str:
 
 
 def _align_effects(
-    cached_entries: Sequence[Mapping[str, Any]],
-    wiki_entries: Sequence[Mapping[str, Any]],
+    cached_entries: Sequence[Mapping[str, Any]], wiki_entries: Sequence[Mapping[str, Any]]
 ) -> tuple[list[int | None], list[int]]:
     """Pair each cached passive or active with the Wiki entry it came from.
 
@@ -114,29 +98,17 @@ def _align_effects(
         if index in unclaimed and _effect_name(wiki_entries[index]) == name:
             match: int | None = index
         else:
-            match = next(
-                (
-                    candidate
-                    for candidate in unclaimed
-                    if _effect_name(wiki_entries[candidate]) == name
-                ),
-                None,
-            )
+            match = next((candidate for candidate in unclaimed if _effect_name(wiki_entries[candidate]) == name), None)
         if match is not None:
             unclaimed.remove(match)
         chosen.append(match)
     return chosen, unclaimed
 
 
-def _champion_restriction(
-    item: Mapping[str, Any],
-    wiki_entry: Mapping[str, Any] | None,
-) -> list[str]:
+def _champion_restriction(item: Mapping[str, Any], wiki_entry: Mapping[str, Any] | None) -> list[str]:
     """Union the Wiki's champion list with Riot's required champion or ally."""
     restriction: list[str] = []
-    restriction.extend(
-        str(champion) for champion in (wiki_entry or {}).get("champion") or ()
-    )
+    restriction.extend(str(champion) for champion in (wiki_entry or {}).get("champion") or ())
     for key in ("requiredChampion", "requiredAlly"):
         value = str(item.get(key) or "")
         if value and value not in restriction:
@@ -144,11 +116,7 @@ def _champion_restriction(
     return restriction
 
 
-def _merge_effect_branches(
-    entry: Mapping[str, Any],
-    grouped: Mapping[str, list[dict[str, Any]]],
-    warnings: list[str],
-) -> None:
+def _merge_effect_branches(entry: Mapping[str, Any], grouped: Mapping[str, list[dict[str, Any]]], warnings: list[str]) -> None:
     """Replace each cached passive/active text with its full branch list.
 
     A cached effect with no Wiki source keeps whatever text it already had —
@@ -163,29 +131,17 @@ def _merge_effect_branches(
         for cached, match in zip(cached_entries, chosen, strict=False):
             texts = _branch_texts(wiki_entries[match]) if match is not None else []
             if not texts:
-                previous = list(cached.get("branches") or ()) or [
-                    str(cached.get("effects") or "")
-                ]
+                previous = list(cached.get("branches") or ()) or [str(cached.get("effects") or "")]
                 texts = [text for text in previous if text]
                 warnings.append(
-                    f"{name}: {kind} '{cached.get('name')}' has no Wiki source "
-                    "branch; only its previously cached text is available"
+                    f"{name}: {kind} '{cached.get('name')}' has no Wiki source " "branch; only its previously cached text is available"
                 )
             cached.pop("effects", None)
             cached["branches"] = texts
-        warnings.extend(
-            f"{name}: Wiki {kind} '{wiki_entries[index].get('name')}' is "
-            "absent from the cache"
-            for index in unclaimed
-        )
+        warnings.extend(f"{name}: Wiki {kind} '{wiki_entries[index].get('name')}' is " "absent from the cache" for index in unclaimed)
 
 
-def _merge_one_item(
-    item: Mapping[str, Any],
-    wiki_table: Mapping[str, Any],
-    wiki_name: str | None,
-    riot_description: str,
-) -> dict[str, Any]:
+def _merge_one_item(item: Mapping[str, Any], wiki_table: Mapping[str, Any], wiki_name: str | None, riot_description: str) -> dict[str, Any]:
     """Record one item's source facts, naming whatever could not be matched."""
     entry = deepcopy(dict(item))
     warnings: list[str] = []
@@ -197,24 +153,16 @@ def _merge_one_item(
     else:
         grouped, unclassified = _wiki_effects_by_kind(wiki_table, wiki_name)
         warnings.extend(
-            f"{name}: Wiki effect '{dropped}' is not a passive or active "
-            "and is not represented in the cache"
-            for dropped in unclassified
+            f"{name}: Wiki effect '{dropped}' is not a passive or active " "and is not represented in the cache" for dropped in unclassified
         )
 
     wiki_stats = _resolve_inherited(wiki_table, wiki_name, "stats")
     entry["modes"] = dict(_resolve_inherited(wiki_table, wiki_name, "modes") or {})
     if wiki_name is not None and not entry["modes"]:
         warnings.append(f"{name}: Wiki item-table entry has no mode availability")
-    entry["championRestriction"] = _champion_restriction(
-        entry, wiki_table.get(wiki_name) or {}
-    )
-    entry["acquisitionNote"] = str(
-        _resolve_inherited(wiki_table, wiki_name, "req") or ""
-    )
-    entry["specialStats"] = str(
-        wiki_stats.get("spec") or "" if isinstance(wiki_stats, Mapping) else ""
-    )
+    entry["championRestriction"] = _champion_restriction(entry, wiki_table.get(wiki_name) or {})
+    entry["acquisitionNote"] = str(_resolve_inherited(wiki_table, wiki_name, "req") or "")
+    entry["specialStats"] = str(wiki_stats.get("spec") or "" if isinstance(wiki_stats, Mapping) else "")
     entry["riotDescription"] = riot_description
 
     _merge_effect_branches(entry, grouped, warnings)
@@ -222,11 +170,7 @@ def _merge_one_item(
     return entry
 
 
-def merge_item_sources(
-    items: Mapping[str, Any],
-    wiki_table: Mapping[str, Any],
-    riot_descriptions: Mapping[int, str],
-) -> dict[str, Any]:
+def merge_item_sources(items: Mapping[str, Any], wiki_table: Mapping[str, Any], riot_descriptions: Mapping[int, str]) -> dict[str, Any]:
     """Record every source fact the calculator needs on each cached item.
 
     Args:
@@ -241,22 +185,13 @@ def merge_item_sources(
         that could not be matched is named in ``sourceWarnings`` rather than
         dropped.
     """
-    wiki_by_id = {
-        entry["id"]: name
-        for name, entry in wiki_table.items()
-        if isinstance(entry, Mapping) and "id" in entry
-    }
+    wiki_by_id = {entry["id"]: name for name, entry in wiki_table.items() if isinstance(entry, Mapping) and "id" in entry}
 
     def wiki_name_for(item: Mapping[str, Any], key: str) -> str | None:
         name = str(item.get("name") or key)
         return wiki_by_id.get(item.get("id")) or (name if name in wiki_table else None)
 
     return {
-        key: _merge_one_item(
-            item,
-            wiki_table,
-            wiki_name_for(item, key),
-            str(riot_descriptions.get(item.get("id"), "")),
-        )
+        key: _merge_one_item(item, wiki_table, wiki_name_for(item, key), str(riot_descriptions.get(item.get("id"), "")))
         for key, item in items.items()
     }

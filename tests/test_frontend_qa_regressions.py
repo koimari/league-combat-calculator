@@ -59,11 +59,7 @@ def soup(page: str) -> BeautifulSoup:
 
 def rule_block(css_text: str, selector: str) -> str:
     """Return the declaration block of the first rule matching ``selector``."""
-    match = re.search(
-        rf"(?:^|[}}\s]){re.escape(selector)}\s*(?:,[^{{}}]*?)?\{{([^}}]*)\}}",
-        css_text,
-        re.MULTILINE,
-    )
+    match = re.search(rf"(?:^|[}}\s]){re.escape(selector)}\s*(?:,[^{{}}]*?)?\{{([^}}]*)\}}", css_text, re.MULTILINE)
     assert match, f"no CSS rule found for {selector!r}"
     return match.group(1)
 
@@ -103,12 +99,8 @@ def test_brand_link_points_at_the_canonical_app_home(soup: BeautifulSoup):
 
 def test_calculator_shell_links_to_the_sister_research_site():
     for name in ("index.html", "calculator.html"):
-        soup = BeautifulSoup(
-            ROOT.joinpath("templates", name).read_text(), "html.parser"
-        )
-        research = soup.select_one(
-            '.calculator-shell-nav a[href="https://scryglass.xyz"]'
-        )
+        soup = BeautifulSoup(ROOT.joinpath("templates", name).read_text(), "html.parser")
+        research = soup.select_one('.calculator-shell-nav a[href="https://scryglass.xyz"]')
         assert research is not None
         assert "Research" in research.get_text()
         assert soup.select_one(".calculator-shell-brand")["href"] == "/"
@@ -194,10 +186,7 @@ def test_bis_prerequisite_message_sits_next_to_the_control(soup: BeautifulSoup):
     note = soup.select_one("#bisPrerequisite")
     assert note is not None, "the prerequisite note must live beside the BIS button"
     button = soup.select_one("#bisButton")
-    assert (
-        note.find_previous("button", id="bisButton") is button
-        or note.find_next("button", id="bisButton") is button
-    )
+    assert note.find_previous("button", id="bisButton") is button or note.find_next("button", id="bisButton") is button
 
 
 def test_bis_button_exposes_its_prerequisite_to_assistive_tech(soup: BeautifulSoup):
@@ -206,14 +195,9 @@ def test_bis_button_exposes_its_prerequisite_to_assistive_tech(soup: BeautifulSo
 
 
 def test_blocked_bis_offers_a_direct_path_to_add_enemy(source: str):
-    block = source.split("function applyPrerequisiteGates()")[1].split(
-        "\n}\n", maxsplit=1
-    )[0]
+    block = source.split("function applyPrerequisiteGates()")[1].split("\n}\n", maxsplit=1)[0]
     assert "bisAddEnemy" in block or "addEnemy" in block
-    soup = BeautifulSoup(
-        app_module.app.test_client().get("/advanced").get_data(as_text=True),
-        "html.parser",
-    )
+    soup = BeautifulSoup(app_module.app.test_client().get("/advanced").get_data(as_text=True), "html.parser")
     assert soup.select_one("#bisAddEnemy") is not None
 
 
@@ -248,10 +232,7 @@ def test_optimizer_receipt_has_a_visible_home(soup: BeautifulSoup, source: str):
     assert band.has_attr("hidden")
     assert band.find_parent(class_="canvas") is not None
     assert "function renderBuyBand()" in source
-    assert (
-        "renderBuyBand()"
-        in source.split("\nfunction render() {")[1].split("\n}\n", maxsplit=1)[0]
-    )
+    assert "renderBuyBand()" in source.split("\nfunction render() {")[1].split("\n}\n", maxsplit=1)[0]
     # Every truncation / withholding note survives into the band.
     receipt = source.split("function renderBuyBand()")[1].split("\n}\n", maxsplit=1)[0]
     assert "summary.notes" in receipt
@@ -303,10 +284,7 @@ def run_timeline_renderer(events: list[dict], duration: float) -> str:
     # Lift the helpers from app.js rather than restating them: a hand-written
     # copy of fmt()/one() drifts from the shipped formatting and the test
     # would then be asserting against a renderer nobody runs.
-    helpers = [
-        lift_const(source, name)
-        for name in ("escapeHtml", "fmt", "one", "plural", "eventTime")
-    ]
+    helpers = [lift_const(source, name) for name in ("escapeHtml", "fmt", "one", "plural", "eventTime")]
     limit = re.search(r"^const TIMELINE_EVENT_LIMIT = \d+;$", source, re.MULTILINE)
     assert limit, "TIMELINE_EVENT_LIMIT not found in app.js"
     harness = f"""
@@ -316,29 +294,18 @@ function renderEventTimeline({body}
 const events = {json.dumps(events)};
 process.stdout.write(renderEventTimeline(events, {duration}, (id) => id || "Participant"));
 """
-    result = subprocess.run(
-        [node, "-e", harness], capture_output=True, text=True, cwd=ROOT, check=False
-    )
+    result = subprocess.run([node, "-e", harness], capture_output=True, text=True, cwd=ROOT, check=False)
     assert result.returncode == 0, result.stderr
     return result.stdout
 
 
 def event(time: float, source: str, damage: float = 100.0, **extra) -> dict:
-    return {
-        "time": time,
-        "source": source,
-        "attacker": "Ahri",
-        "target": "Garen",
-        "damage": damage,
-        **extra,
-    }
+    return {"time": time, "source": source, "attacker": "Ahri", "target": "Garen", "damage": damage, **extra}
 
 
 @pytest.mark.needs_node
 def test_sparse_timeline_names_every_source_in_full():
-    html = run_timeline_renderer(
-        [event(0.5, "Orb of Deception"), event(3.25, "Charm")], 10
-    )
+    html = run_timeline_renderer([event(0.5, "Orb of Deception"), event(3.25, "Charm")], 10)
     assert html.count('class="timeline-event"') == 2
     # The old renderer cut these to "Orb" and "Cha".
     assert "Orb of Deception" in html
@@ -351,10 +318,7 @@ def test_sparse_timeline_names_every_source_in_full():
 @pytest.mark.needs_node
 def test_simultaneous_events_get_separate_lanes():
     """Same-timestamp events get separate lanes, never stacked markers."""
-    html = run_timeline_renderer(
-        [event(4.0, "Orb of Deception"), event(4.0, "Spellblade"), event(4.0, "Comet")],
-        10,
-    )
+    html = run_timeline_renderer([event(4.0, "Orb of Deception"), event(4.0, "Spellblade"), event(4.0, "Comet")], 10)
     assert html.count('class="timeline-event"') == 3
     for source in ("Orb of Deception", "Spellblade", "Comet"):
         assert source in html
@@ -395,18 +359,14 @@ def test_timeline_states_when_no_events_returned():
 
 @pytest.mark.needs_node
 def test_timeline_skips_events_without_a_usable_timestamp():
-    html = run_timeline_renderer(
-        [event(1.0, "Q"), event(None, "Withheld"), event(2.0, "W")], 10
-    )
+    html = run_timeline_renderer([event(1.0, "Q"), event(None, "Withheld"), event(2.0, "W")], 10)
     assert html.count('class="timeline-event"') == 2
     assert "Withheld" not in html
 
 
 @pytest.mark.needs_node
 def test_timeline_shows_a_reason_when_an_event_dealt_no_damage():
-    html = run_timeline_renderer(
-        [event(1.0, "Q", damage=0, skipped_reason="out of range")], 10
-    )
+    html = run_timeline_renderer([event(1.0, "Q", damage=0, skipped_reason="out of range")], 10)
     assert "out of range" in html
 
 

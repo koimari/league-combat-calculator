@@ -3,20 +3,21 @@ import time
 from dataclasses import replace
 from typing import Any
 
-from . import (build_evaluation, build_receipts, item_coverage, optimizer_candidates, purchase_plans,)
+from . import build_evaluation, build_receipts, item_coverage, optimizer_candidates, purchase_plans
 from .application_errors import NoCompleteEventOrder
 from .champion_loadout import ResolvedLoadout
 from .data_fetcher import get_item_by_name
 from .economy import is_purchasable, plan_incomplete_combine
 from .fight_params import FightParams
-from .item_coverage import (require_optimizer_item_coverage,)
+from .item_coverage import require_optimizer_item_coverage
 from .item_source import is_ordinary_sr_item
 from .loadout_rules import role_scoped_shop_items, validate_resolved_loadout
-from .optimizer_candidates import (_build_gold, _legal_locked_shop_item, item_gold,)
+from .optimizer_candidates import _build_gold, _legal_locked_shop_item, item_gold
 from .participant_timeline import CoupledSearchContext
-from .purchase_plans import (PurchaseSearch, plan_type, run_purchase_local_search, score_exhaustive_purchase_plans,)
+from .purchase_plans import PurchaseSearch, plan_type, run_purchase_local_search, score_exhaustive_purchase_plans
 from .role_quests import inventory_capacity
 from .work_counters import WorkCounterSink
+
 
 def optimize_purchase(
     champion_data: dict[str, Any],
@@ -59,7 +60,7 @@ def optimize_purchase(
     if target_fight_params:
         target_count = len(target_fight_params)
         params = tuple(
-            replace(target, deterministic=True, roster_target_index=index, roster_target_count=target_count,)
+            replace(target, deterministic=True, roster_target_index=index, roster_target_count=target_count)
             for index, target in enumerate(target_fight_params)
         )
     else:
@@ -71,7 +72,7 @@ def optimize_purchase(
 
     allowed_legendary_names = {
         item["name"]
-        for item in role_scoped_shop_items(item_coverage.optimizer_supported_items(optimizer_candidates.get_eligible_legendaries()), role,)
+        for item in role_scoped_shop_items(item_coverage.optimizer_supported_items(optimizer_candidates.get_eligible_legendaries()), role)
     }
     owned = []
     for name in locked_items or []:
@@ -92,7 +93,7 @@ def optimize_purchase(
             raise ValueError(f"{locked_boots} is not an ordinary shop item")
         require_optimizer_item_coverage(owned_boots)
         item_gold(owned_boots)
-    validate_resolved_loadout(owned, boots=owned_boots, role=role, role_quest_complete=role_quest_complete,)
+    validate_resolved_loadout(owned, boots=owned_boots, role=role, role_quest_complete=role_quest_complete)
 
     capacity = inventory_capacity(role, role_quest_complete)
     owned_names = {item["name"] for item in owned}
@@ -102,8 +103,7 @@ def optimize_purchase(
     pool = [
         item
         for item in optimizer_candidates.get_purchase_items(role)
-        if is_purchasable(item, include_starters=include_starters)
-        and item["name"] not in owned_names
+        if is_purchasable(item, include_starters=include_starters) and item["name"] not in owned_names
     ]
     boot_pool = []
     if include_boots and owned_boots is None:
@@ -136,16 +136,14 @@ def optimize_purchase(
         "withheld_builds": {},
     }
     combat_context = (
-        {"enemies": list(enemy_loadouts or ()), "allies": list(ally_loadouts or ())}
-        if enemy_loadouts or ally_loadouts
-        else None
+        {"enemies": list(enemy_loadouts or ()), "allies": list(ally_loadouts or ())} if enemy_loadouts or ally_loadouts else None
     )
     if combat_context is not None:
         combat_context.update(
             {
                 "pair_result_cache": {},
                 "score_memo": {},
-                "search_context": CoupledSearchContext(work_counters=work_counters, compiled_walk_enabled=use_compiled_walk,),
+                "search_context": CoupledSearchContext(work_counters=work_counters, compiled_walk_enabled=use_compiled_walk),
             }
         )
 
@@ -205,13 +203,13 @@ def optimize_purchase(
     if not search.candidates:
         message = "No complete legal purchase fits the selected constraints"
         if require_complete_timeline:
-            raise NoCompleteEventOrder(message.replace("legal purchase", "legal event-ordered purchase"), champion=champion_data["name"],)
+            raise NoCompleteEventOrder(message.replace("legal purchase", "legal event-ordered purchase"), champion=champion_data["name"])
         raise ValueError(message)
     scored = search.ranked()
     best_score, best_plan, best_spend = scored[0]
 
-    bought_nothing = (not best_plan.purchases and not best_plan.sell_items and best_plan.spend == 0)
-    if (exhaustive_complete and not truncated and len(search.candidates) == 1 and bought_nothing):
+    bought_nothing = not best_plan.purchases and not best_plan.sell_items and best_plan.spend == 0
+    if exhaustive_complete and not truncated and len(search.candidates) == 1 and bought_nothing:
         return {
             "optimization_scope": "purchase",
             "items": [item["name"] for item in owned],
@@ -242,10 +240,10 @@ def optimize_purchase(
 
     candidate_coverage = item_coverage.optimizer_candidate_coverage(buyables)
     search_coverage = build_receipts.public_search_timeline_coverage(timeline_audit)
-    exhaustive_within_scope = (exhaustive_complete and not truncated and candidate_coverage["complete"] and search_coverage["complete"])
+    exhaustive_within_scope = exhaustive_complete and not truncated and candidate_coverage["complete"] and search_coverage["complete"]
     winner_event_order_certified = bool(require_complete_timeline or search_coverage["complete"])
     if exhaustive_complete:
-        search_guarantee = ("best_evaluated_plan_truncated" if truncated else "exhaustive_purchase_scope")
+        search_guarantee = "best_evaluated_plan_truncated" if truncated else "exhaustive_purchase_scope"
     else:
         search_guarantee = "purchase_local_search"
     rank_count = min(3, len(scored))
@@ -270,7 +268,7 @@ def optimize_purchase(
     purchase_names = [*best_plan.purchases, *[row.item for row in best_plan.price_rows if row.combined_charged]]
     build_items = ([best_plan.final_boots] if best_plan.final_boots else []) + best_plan.final_items
     resulting_total = round(best_score, 1)
-    delta = (round(best_score - current_score, 1) if current_score is not None and math.isfinite(current_score) else None)
+    delta = round(best_score - current_score, 1) if current_score is not None and math.isfinite(current_score) else None
     if exhaustive_complete:
         searched_space = (
             f"{'truncated ' if truncated else 'exhaustive '}"

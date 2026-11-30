@@ -44,11 +44,7 @@ def _fight(items: list[str] | None = None, **overrides) -> dict:
 
 
 def _swing_times(result: dict) -> list[float]:
-    return [
-        event["time"]
-        for event in result["damage_events"]
-        if event["source"] == "auto_attacks"
-    ]
+    return [event["time"] for event in result["damage_events"] if event["source"] == "auto_attacks"]
 
 
 class TestCultivationOfSpiritRidesTheSwingStream:
@@ -59,11 +55,7 @@ class TestCultivationOfSpiritRidesTheSwingStream:
         passive = result["breakdown"]["on_hit_ability_Q_passive"]
         assert passive["count"] == result["breakdown"]["auto_attacks"]["count"]
         assert passive["damage_per_hit"] == pytest.approx(25.0)  # rank 5, 0 AP
-        assert {
-            event["damage_type"]
-            for event in result["damage_events"]
-            if event["source"] == "on_hit_ability_Q_passive"
-        } == {"magic"}
+        assert {event["damage_type"] for event in result["damage_events"] if event["source"] == "on_hit_ability_Q_passive"} == {"magic"}
 
     def test_the_passive_scales_with_ability_power(self):
         result = _fight(["Rabadon's Deathcap"])
@@ -78,9 +70,7 @@ class TestCultivationOfSpiritRidesTheSwingStream:
         abilities = yunara.parse_abilities(get_champion("Yunara"), 18, 0.0, _RANKS)
         assert "applies_item_on_hits" not in abilities["Q"]
         assert abilities["Q"]["stat_buff"] == {"bonus_attack_speed": 60.0}
-        assert abilities["Q"]["auto_attack_override"] == {
-            "active_duration": _UNLEASH_WINDOW
-        }
+        assert abilities["Q"]["auto_attack_override"] == {"active_duration": _UNLEASH_WINDOW}
 
     def test_unleash_swings_carry_the_active_on_hit(self):
         result = _fight()
@@ -99,12 +89,8 @@ class TestCultivationOfSpiritRidesTheSwingStream:
         buffed_as = base_as + ratio * 0.60
         phase = champion_windup(get_champion("Yunara")).phase(base_as)
 
-        cycles = buffed_as * _UNLEASH_WINDOW + base_as * (
-            _FIGHT_SECONDS - _UNLEASH_WINDOW
-        )
-        assert _fight()["breakdown"]["auto_attacks"]["count"] == math.ceil(
-            cycles - phase
-        )
+        cycles = buffed_as * _UNLEASH_WINDOW + base_as * (_FIGHT_SECONDS - _UNLEASH_WINDOW)
+        assert _fight()["breakdown"]["auto_attacks"]["count"] == math.ceil(cycles - phase)
         assert "on_hit_ability_Q_passive" not in unranked["breakdown"]
 
     def test_transcendent_state_keeps_unleash_up_for_the_whole_fight(self):
@@ -114,9 +100,7 @@ class TestCultivationOfSpiritRidesTheSwingStream:
         buffed_as = base_as + unranked["champion_stats"]["attack_speed_ratio"] * 0.60
         phase = champion_windup(get_champion("Yunara")).phase(buffed_as)
 
-        assert result["breakdown"]["auto_attacks"]["count"] == math.ceil(
-            buffed_as * _FIGHT_SECONDS - phase
-        )
+        assert result["breakdown"]["auto_attacks"]["count"] == math.ceil(buffed_as * _FIGHT_SECONDS - phase)
         passive = result["breakdown"]["on_hit_ability_Q_passive"]
         assert passive["damage_per_hit"] == pytest.approx(50.0)  # combined row
         assert passive["count"] == result["breakdown"]["auto_attacks"]["count"]
@@ -130,9 +114,7 @@ class TestCultivationOfSpiritRidesTheSwingStream:
         in_window = [t for t in times if t < _UNLEASH_WINDOW]
         gaps = [b - a for a, b in pairwise(in_window)]
 
-        assert rageblade["breakdown"]["auto_attacks"]["count"] > (
-            plain["breakdown"]["auto_attacks"]["count"]
-        )
+        assert rageblade["breakdown"]["auto_attacks"]["count"] > (plain["breakdown"]["auto_attacks"]["count"])
         assert gaps[:4] == sorted(gaps[:4], reverse=True)  # a stack per swing
         assert gaps[0] > gaps[3]
         assert rageblade["breakdown"]["on_hit_ability_Q"]["count"] == len(in_window)
@@ -179,13 +161,7 @@ class TestVowOfTheFirstLands:
 
     def _rider_fight(self, *, crit_chance: float, deterministic: bool) -> dict:
         stats = dict(self._STATS, critical_strike_chance=crit_chance)
-        abilities = yunara.parse_abilities(
-            get_champion("Yunara"),
-            18,
-            stats["ability_power"],
-            _RANKS,
-            champion_stats=stats,
-        )
+        abilities = yunara.parse_abilities(get_champion("Yunara"), 18, stats["ability_power"], _RANKS, champion_stats=stats)
         return calculate_fight_damage(
             stats,
             {"passive": abilities["passive"]},
@@ -205,17 +181,13 @@ class TestVowOfTheFirstLands:
         """ "10% (+ 10% per 100 AP)": 0.10 + 0.001 x AP."""
         base, per_ap = yunara._P_CRIT_MAGIC_BASE, yunara._P_CRIT_MAGIC_PER_AP
         assert (base, per_ap) == pytest.approx((0.10, 0.001))
-        passive = yunara.parse_abilities(
-            get_champion("Yunara"), 18, 100.0, _RANKS, champion_stats=self._STATS
-        )["passive"]
+        passive = yunara.parse_abilities(get_champion("Yunara"), 18, 100.0, _RANKS, champion_stats=self._STATS)["passive"]
         assert passive["critical_strike_magic_ratio"] == pytest.approx(0.20)
         assert passive["total_raw"] == 0.0
 
     def test_the_expected_share_of_each_crit_is_paid_as_magic(self):
         """8 autos at 200 AD, 50% crit, x2.0: 8 x 0.5 x 400 x 20% = 320."""
-        row = self._rider_fight(crit_chance=50.0, deterministic=True)["breakdown"][
-            "auto_attacks_critical_magic"
-        ]
+        row = self._rider_fight(crit_chance=50.0, deterministic=True)["breakdown"]["auto_attacks_critical_magic"]
         assert row["damage_type"] == "magic"
         assert row["count"] == 8
         assert row["total_damage"] == pytest.approx(320.0)
@@ -239,13 +211,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Yunara")
-        assert yunara.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "P": "none",
-            "E": "none",
-            "R": "none",
-        }
+        assert yunara.MODULE_CC == {"Q": "none", "W": "slow", "P": "none", "E": "none", "R": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         # Both W forms slow, so one slot-wide kind covers r_transcendent.
         w_text = cc_review.slot_text(data, "W")
@@ -256,7 +222,4 @@ class TestReviewedCrowdControl:
         """E is a dash, R is the Transcendent State buff shell."""
         assert yunara.MODULE_CC["E"] == "none"
         assert yunara.MODULE_CC["R"] == "none"
-        assert (
-            cc_review.control_words(cc_review.slot_text(cc_review.kit("Yunara"), "E"))
-            == []
-        )
+        assert cc_review.control_words(cc_review.slot_text(cc_review.kit("Yunara"), "E")) == []

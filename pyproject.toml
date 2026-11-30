@@ -33,7 +33,8 @@ dependencies = [
 ]
 
 [tool.black]
-line-length = 88
+line-length = 140
+skip-magic-trailing-comma = true
 extend-exclude = "vendor/"
 
 [tool.sightline]
@@ -142,6 +143,15 @@ ignore = [
 # collections.namedtuple takes a computed field list with defaults.
 "src/calculator/survival/action_families.py" = ["PYI024"]
 
+[tool.pylint.format]
+max-line-length = 140
+
 # Arity belongs to sightline #55 (the reason beside PLR0913 above).
 [tool.pylint."messages control"]
-disable = ["too-many-arguments", "too-many-positional-arguments"]
+disable = [
+  "too-many-arguments",
+  "too-many-positional-arguments",
+  "missing-module-docstring",
+  "missing-class-docstring",
+  "missing-function-docstring",
+]

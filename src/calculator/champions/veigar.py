@@ -12,6 +12,7 @@ from .slotlib import simple_damage
 
 _EXECUTE_MISSING_RATIO_CAP = 2.0 / 3.0
 
+
 @ranked_slot
 def _event_horizon(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     entry = damage_entry(
@@ -26,12 +27,14 @@ def _event_horizon(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     park_control_interval(entry, extract_value(ability, "Stun Duration", rank), time_offset=0.5)
     return entry
 
+
 def _primordial_burst_scaled(base: float) -> Callable[[float], float]:
     def scaled(missing_ratio: float) -> float:
-        boost = max(0.0, min(1.0, missing_ratio / _EXECUTE_MISSING_RATIO_CAP,),)
+        boost = max(0.0, min(1.0, missing_ratio / _EXECUTE_MISSING_RATIO_CAP))
         return base * (1.0 + boost)
 
     return scaled
+
 
 @ranked_slot
 def _primordial_burst(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -47,8 +50,9 @@ def _primordial_burst(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
         detail=("Minimum Magic Damage base, boosted up to +100% (Maximum row) " "at 66.66% missing health, then capped"),
     )
 
+
 SLOTS = {
-    "P": no_damage_parser("P", "Phenomenal Evil Power is a stacking AP passive; no enemy damage.",),
+    "P": no_damage_parser("P", "Phenomenal Evil Power is a stacking AP passive; no enemy damage."),
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "W": delayed_damage(delay=1.221, attr="Magic Damage", dmg_type="magic"),
     "E": _event_horizon,

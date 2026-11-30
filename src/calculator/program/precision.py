@@ -205,14 +205,15 @@ for _table in _TABLES:
 
 ROUNDING: Mapping[str, int] = MappingProxyType(_FLAT)
 
+
 def digits_for(field: str) -> int:
     try:
         return ROUNDING[field]
     except KeyError:
         raise KeyError(
-            f"{field!r} has no declared precision; add it to "
-            f"program.precision.ROUNDING rather than rounding at the call site"
+            f"{field!r} has no declared precision; add it to " f"program.precision.ROUNDING rather than rounding at the call site"
         ) from None
+
 
 def round_field(field: str, value: float) -> float:
     d = _FLAT.get(field)

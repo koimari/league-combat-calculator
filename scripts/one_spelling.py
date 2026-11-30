@@ -39,45 +39,24 @@ TARGETS = ("src", "scripts", "tests")
 SELF = frozenset({"scripts/one_spelling.py", "tests/test_one_spelling.py"})
 
 #: A word with no other sense in this tree, and the spelling that replaces it.
-RESPELLED: Mapping[str, str] = {
-    "declin": "refuse / refusal / withheld",
-    "catalogue": "catalog",
-    "wearer": "holder",
-}
+RESPELLED: Mapping[str, str] = {"declin": "refuse / refusal / withheld", "catalogue": "catalog", "wearer": "holder"}
 
 #: A word a published wire value spells, so only a defined name is banned.
-NAME_ONLY: Mapping[str, str] = {
-    "unavailab": "withheld / refusal",
-    "teammate": "ally",
-}
+NAME_ONLY: Mapping[str, str] = {"unavailab": "withheld / refusal", "teammate": "ally"}
 
 #: Every defined name that keeps a banned word, and what makes it the name.
 ALLOWED: Mapping[tuple[str, str], str] = {
-    ("src/calculator/item_coverage.py", "_AUTHORITY_UNAVAILABLE"): (
-        "names the published ``source_unavailable`` status value"
-    ),
-    ("src/calculator/spatial.py", "SPATIAL_UNAVAILABLE"): (
-        "names the published ``nearby_enemy_spatial_input_unavailable`` reason"
-    ),
-    ("src/calculator/minion_stats.py", "MinionStatUnavailable"): (
-        "a cached table that is absent, the sense ``CacheUnavailable`` owns"
-    ),
-    ("src/db.py", "CacheUnavailable"): (
-        "a cached table that is absent, and one of the six caught exceptions"
-    ),
-    ("src/calculator/survival/transitions.py", "declared_price_unavailable"): (
-        "a survival receipt key the walk writes onto the event"
-    ),
-    ("src/calculator/survival/transitions.py", "dynamic_resistance_unavailable"): (
-        "a survival receipt key the walk writes onto the event"
-    ),
+    ("src/calculator/item_coverage.py", "_AUTHORITY_UNAVAILABLE"): ("names the published ``source_unavailable`` status value"),
+    ("src/calculator/spatial.py", "SPATIAL_UNAVAILABLE"): ("names the published ``nearby_enemy_spatial_input_unavailable`` reason"),
+    ("src/calculator/minion_stats.py", "MinionStatUnavailable"): ("a cached table that is absent, the sense ``CacheUnavailable`` owns"),
+    ("src/db.py", "CacheUnavailable"): ("a cached table that is absent, and one of the six caught exceptions"),
+    ("src/calculator/survival/transitions.py", "declared_price_unavailable"): ("a survival receipt key the walk writes onto the event"),
+    ("src/calculator/survival/transitions.py", "dynamic_resistance_unavailable"): ("a survival receipt key the walk writes onto the event"),
     (
         "src/calculator/survival/transitions.py",
         "support_resistance_reduction_unavailable",
     ): "a survival receipt key the walk writes onto the event",
-    ("src/calculator/support_scan.py", "all_teammates"): (
-        "the ``all_teammates`` target scope it selects, read back as its name"
-    ),
+    ("src/calculator/support_scan.py", "all_teammates"): ("the ``all_teammates`` target scope it selects, read back as its name"),
 }
 
 

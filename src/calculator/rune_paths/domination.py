@@ -4,17 +4,37 @@ from typing import Any
 from ..ability_spec import Disposition
 from ..item_effects import DamageInputs
 from ..rune_effects import (
-    RuneEffect, RuneHealEffect, RuneHealTrigger, RuneOption, RuneOptionKind, RuneProcEffect, RuneStat, RuneStatGrantEffect,
-    RuneTrigger, RuneValues, adaptive_formula, armed_by_option, at_level, breakdown_key, display_name, leveled_damage,
-    no_damage_compiler, per_stack_grant, required_leveling, stack_count_option, stated_type,
+    RuneEffect,
+    RuneHealEffect,
+    RuneHealTrigger,
+    RuneOption,
+    RuneOptionKind,
+    RuneProcEffect,
+    RuneStat,
+    RuneStatGrantEffect,
+    RuneTrigger,
+    RuneValues,
+    adaptive_formula,
+    armed_by_option,
+    at_level,
+    breakdown_key,
+    display_name,
+    leveled_damage,
+    no_damage_compiler,
+    per_stack_grant,
+    required_leveling,
+    stack_count_option,
+    stated_type,
 )
 
 _QUOTED_LEVELS = (1, 18)
+
 
 def _level_span(name: str, effects: RuneValues) -> tuple[float, float]:
     first, last = _QUOTED_LEVELS
     table = required_leveling(name, effects)
     return at_level(table, first), at_level(table, last)
+
 
 def _compile_cheap_shot(entry: Mapping[str, Any]) -> RuneProcEffect:
     name = "Cheap Shot"
@@ -45,6 +65,7 @@ def _compile_cheap_shot(entry: Mapping[str, Any]) -> RuneProcEffect:
         ),
     )
 
+
 def _compile_taste_of_blood(entry: Mapping[str, Any]) -> RuneHealEffect:
     name = "Taste of Blood"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -69,7 +90,9 @@ def _compile_taste_of_blood(entry: Mapping[str, Any]) -> RuneHealEffect:
         ),
     )
 
+
 _DASHED = "dashed"
+
 
 def _compile_sudden_impact(entry: Mapping[str, Any]) -> RuneProcEffect:
     name = "Sudden Impact"
@@ -106,7 +129,9 @@ def _compile_sudden_impact(entry: Mapping[str, Any]) -> RuneProcEffect:
         ),
     )
 
+
 _HUNTER_STACKS = "hunter_stacks"
+
 
 def _compile_ultimate_hunter(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Ultimate Hunter"
@@ -132,8 +157,9 @@ def _compile_ultimate_hunter(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
-    "Sixth Sense": (Disposition.STRUCTURAL_ZERO, "it tracks and reveals enemy wards, which no source prices as damage", (),),
+    "Sixth Sense": (Disposition.STRUCTURAL_ZERO, "it tracks and reveals enemy wards, which no source prices as damage", ()),
     "Grisly Mementos": (
         Disposition.WITHHELD,
         "it grants trinket haste, and the engine reads no trinket — the only "
@@ -148,14 +174,12 @@ _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     ),
     "Treasure Hunter": (
         Disposition.WITHHELD,
-        "it pays gold per unique champion takedown, the simulated fight "
-        "scores none, and gold is not damage and never joins a total",
+        "it pays gold per unique champion takedown, the simulated fight " "scores none, and gold is not damage and never joins a total",
         (),
     ),
     "Relentless Hunter": (
         Disposition.STRUCTURAL_ZERO,
-        "its bonus movement speed applies only while out of combat, and the "
-        "fight prices combat",
+        "its bonus movement speed applies only while out of combat, and the " "fight prices combat",
         (),
     ),
 }

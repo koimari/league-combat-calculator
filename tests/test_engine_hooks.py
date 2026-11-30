@@ -26,12 +26,7 @@ def champion_data():
 
 
 def _resolve(champ: str, level: int = 18, *, items=(), **stats):
-    return resolve_starting_defenses(
-        champ,
-        level,
-        {"health": 2000.0, "ability_power": 0.0, **stats},
-        items=items,
-    )
+    return resolve_starting_defenses(champ, level, {"health": 2000.0, "ability_power": 0.0, **stats}, items=items)
 
 
 def test_anivia_rebirth_starting_defense(champion_data):
@@ -67,11 +62,7 @@ def test_non_revive_champion_fails_closed(champion_data):
 def test_guardian_angel_keeps_item_source(champion_data):
     from src.calculator.data_fetcher import get_item_by_name
 
-    d = _resolve(
-        "Ahri",
-        base_health=1500.0,
-        items=[get_item_by_name("Guardian Angel")],
-    )
+    d = _resolve("Ahri", base_health=1500.0, items=[get_item_by_name("Guardian Angel")])
     assert d.revive_health_amount == pytest.approx(750.0)
     assert d.revive_source == "Guardian Angel (Rebirth)"
 
@@ -86,18 +77,14 @@ def test_taric_q_prose_heal_deferred_to_the_e1_rule(champion_data):
     amount (45.0 here) and double-granted it in a separate ledger.
     """
     casts = [{"slot": "Q", "time": 1.0, "ability_name": "Starlight's Touch"}]
-    eff = derive_ally_effects(
-        champion_data["Taric"], 18, {"ability_power": 0.0, "health": 2000.0}, casts
-    )
+    eff = derive_ally_effects(champion_data["Taric"], 18, {"ability_power": 0.0, "health": 2000.0}, casts)
     heals = [e for e in eff if e["kind"] == "heal" and e["slot"] == "Q"]
     assert heals == [], "Taric Q heal must be authored by the E1 rule only"
 
 
 def test_bard_w_fully_charged_shrine_emits(champion_data):
     casts = [{"slot": "W", "time": 1.0, "ability_name": "Caretaker's Shrine"}]
-    eff = derive_ally_effects(
-        champion_data["Bard"], 18, {"ability_power": 0.0, "health": 2000.0}, casts
-    )
+    eff = derive_ally_effects(champion_data["Bard"], 18, {"ability_power": 0.0, "health": 2000.0}, casts)
     heals = [e for e in eff if e["kind"] == "heal" and e["slot"] == "W"]
     assert heals, "Bard W shrine heal missing"
     assert heals[0]["amount"] == pytest.approx(200.0)  # Maximum Heal rank 5
@@ -106,9 +93,7 @@ def test_bard_w_fully_charged_shrine_emits(champion_data):
 
 def test_yuumi_e_targets_anchor(champion_data):
     casts = [{"slot": "E", "time": 1.0, "ability_name": "Zoomies"}]
-    eff = derive_ally_effects(
-        champion_data["Yuumi"], 18, {"ability_power": 0.0, "health": 2000.0}, casts
-    )
+    eff = derive_ally_effects(champion_data["Yuumi"], 18, {"ability_power": 0.0, "health": 2000.0}, casts)
     shields = [e for e in eff if e["kind"] == "shield" and e["slot"] == "E"]
     assert shields, "Yuumi E shield missing"
     assert shields[0]["amount"] == pytest.approx(165.0)
@@ -119,13 +104,7 @@ def test_rakan_p_shield_rides_q(champion_data):
     from src.calculator.champions.rakan import parse_abilities
 
     out = parse_abilities(
-        champion_data["Rakan"],
-        18,
-        0.0,
-        {},
-        champion_options={},
-        champion_stats={"health": 2000.0, "ability_power": 0.0},
-        target_stats={},
+        champion_data["Rakan"], 18, 0.0, {}, champion_options={}, champion_stats={"health": 2000.0, "ability_power": 0.0}, target_stats={}
     )
     q = out.get("Q", {})
     payload = q.get("self_shield_events")

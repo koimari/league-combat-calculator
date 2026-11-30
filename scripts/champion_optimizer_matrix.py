@@ -28,15 +28,9 @@ from typing import Any
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
-from scripts.gate_receipt import (
-    build_receipt,
-)
+from scripts.gate_receipt import build_receipt
 
-EXPECTED_WITHHOLDING_PREFIXES = (
-    "No complete legal event-ordered build fits",
-    "Manual ability ranks unavailable",
-    "Time-based ",
-)
+EXPECTED_WITHHOLDING_PREFIXES = ("No complete legal event-ordered build fits", "Manual ability ranks unavailable", "Time-based ")
 
 
 def _payload(champion: str) -> dict[str, Any]:
@@ -67,25 +61,16 @@ def _classify(status: int, body: Mapping[str, Any]) -> str:
             if bool(body.get("is_certified_best")):
                 return "certified"
             candidate_coverage = body.get("candidate_coverage")
-            if isinstance(candidate_coverage, Mapping) and not bool(
-                candidate_coverage.get("complete")
-            ):
+            if isinstance(candidate_coverage, Mapping) and not bool(candidate_coverage.get("complete")):
                 return "certified_with_item_scope_gap"
         return "partial_or_unexhaustive"
     error = body.get("error")
-    if (
-        status == 400
-        and isinstance(error, str)
-        and error.startswith(EXPECTED_WITHHOLDING_PREFIXES)
-    ):
+    if status == 400 and isinstance(error, str) and error.startswith(EXPECTED_WITHHOLDING_PREFIXES):
         return "expected_withholding"
     return "unexpected_failure"
 
 
-def run_matrix(
-    post: Callable[[str, dict[str, Any]], tuple[int, dict[str, Any]]],
-    names: list[str],
-) -> dict[str, Any]:
+def run_matrix(post: Callable[[str, dict[str, Any]], tuple[int, dict[str, Any]]], names: list[str]) -> dict[str, Any]:
     """Exercise every supplied champion and return an auditable report."""
     results: list[dict[str, Any]] = []
     for champion in names:
@@ -104,18 +89,10 @@ def run_matrix(
                 "error": body.get("error"),
                 "elapsed_ms": elapsed_ms,
                 "search_timeline_coverage": coverage,
-                "candidate_coverage": (
-                    body.get("candidate_coverage", {})
-                    if isinstance(body.get("candidate_coverage", {}), dict)
-                    else {}
-                ),
+                "candidate_coverage": (body.get("candidate_coverage", {}) if isinstance(body.get("candidate_coverage", {}), dict) else {}),
                 "selection_certification": body.get("selection_certification"),
                 "outcome": _classify(int(status), body),
-                "build": (
-                    {"items": body.get("items"), "boots": body.get("boots")}
-                    if int(status) == 200
-                    else None
-                ),
+                "build": ({"items": body.get("items"), "boots": body.get("boots")} if int(status) == 200 else None),
             }
         )
 
@@ -125,10 +102,7 @@ def run_matrix(
     integrity_ok = (
         len(expected_names) == len(set(expected_names))
         and observed_names == expected_names
-        and all(
-            isinstance(row["elapsed_ms"], float) and row["elapsed_ms"] >= 0
-            for row in results
-        )
+        and all(isinstance(row["elapsed_ms"], float) and row["elapsed_ms"] >= 0 for row in results)
     )
     return {
         "matrix": "issue_38_champion_optimizer",
@@ -155,9 +129,7 @@ def build_gate_report(report: Mapping[str, Any], names: list[str]) -> dict[str, 
     counts = report["outcome_counts"]
     passing_outcomes = {"certified", "certified_with_item_scope_gap"}
     passed_count = sum(int(counts.get(outcome, 0)) for outcome in passing_outcomes)
-    withheld_count = int(counts.get("expected_withholding", 0)) + int(
-        counts.get("partial_or_unexhaustive", 0)
-    )
+    withheld_count = int(counts.get("expected_withholding", 0)) + int(counts.get("partial_or_unexhaustive", 0))
     failed_count = len(names) - passed_count
     return build_receipt(
         matrix="issue_38_champion_optimizer",
@@ -167,9 +139,7 @@ def build_gate_report(report: Mapping[str, Any], names: list[str]) -> dict[str, 
         total_count=len(names),
         withheld_count=withheld_count,
         failures=[
-            {"champion": row["champion"], "outcome": row["outcome"]}
-            for row in report["results"]
-            if row["outcome"] not in passing_outcomes
+            {"champion": row["champion"], "outcome": row["outcome"]} for row in report["results"] if row["outcome"] not in passing_outcomes
         ],
         extra={
             "registered_count": len(names),
@@ -187,19 +157,14 @@ def main() -> int:
     args = parser.parse_args()
 
     from src.app import app
-    from src.calculator.champions import (
-        registered_champion_names,
-    )
+    from src.calculator.champions import registered_champion_names
 
     app.config["RATE_LIMIT_ENABLED"] = False
     names = registered_champion_names()
     with app.test_client() as client:
         report = run_matrix(
             lambda path, payload: (
-                (
-                    response.status_code,
-                    response.get_json(silent=True) or {},
-                )
+                (response.status_code, response.get_json(silent=True) or {})
                 if (response := client.post(path, json=payload))
                 else (0, {"error": "no response"})
             ),
@@ -222,10 +187,7 @@ def main() -> int:
                 f"status={row['status']} elapsed_ms={row['elapsed_ms']} "
                 f"error={row['error'] or '-'}"
             )
-        print(
-            f"summary exercised={report['exercised_count']}/"
-            f"{report['registered_count']} passed={report['passed']}"
-        )
+        print(f"summary exercised={report['exercised_count']}/" f"{report['registered_count']} passed={report['passed']}")
     return 0 if report["passed"] else 1
 
 

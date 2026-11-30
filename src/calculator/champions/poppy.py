@@ -12,6 +12,7 @@ PACKET_SHA256 = "b6f179d37816f86a3c589048738bf588034d2340535ad6dde533391daf113d9
 
 _iron_ambassador = innate_on_hit("Bonus Magic Damage", "magic")
 
+
 def _keepers_verdict(packet_r):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         if not bool(ctx.option("r_charged")):
@@ -22,18 +23,14 @@ def _keepers_verdict(packet_r):
         ability, rank = ranked
         total = extract_named(ability, "Increased Damage", rank, ctx.stats, ctx.target)
         entry = damage_entry(
-            ability_name(ability),
-            rank,
-            extract_cooldown(ability, rank),
-            total,
-            "physical",
-            event_order_certified="single_hit",
+            ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical", event_order_certified="single_hit"
         )
         entry["parts"] = (DamagePart("physical", total),)
-        entry["detail"] = ("fully-charged Keeper's Verdict ('Increased Damage' row 200-400 " "+ 90% bonus AD == 2x the uncharged row)")
+        entry["detail"] = "fully-charged Keeper's Verdict ('Increased Damage' row 200-400 " "+ 90% bonus AD == 2x the uncharged row)"
         return entry
 
     return parse
+
 
 MODULE_CC = {"Q": "slow", "W": "knockup", "E": "immobilize", "R": "knockup", "P": "none"}
 

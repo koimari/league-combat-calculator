@@ -17,13 +17,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Shaco")
-        assert shaco.MODULE_CC == {
-            "Q": "none",
-            "W": "immobilize",
-            "E": "slow",
-            "P": "none",
-            "R": "per_part",
-        }
+        assert shaco.MODULE_CC == {"Q": "none", "W": "immobilize", "E": "slow", "P": "none", "R": "per_part"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         # Two immobilize kinds land together, so the reviewed kind is the
         # un-narrowed one rather than a choice between them.
@@ -40,14 +34,8 @@ class TestReviewedCrowdControl:
         assert "deploy three mini-boxes that activate instantly" in r_text
         # The explosion has no instant either: the cache times it to the
         # clone's death, and gives only the 18-second cap on its life.
-        assert (
-            "remaining within control range of him as a controllable clone "
-            "for up to 18 seconds" in r_text
-        )
-        assert (
-            "the clone will explode upon dying or expiring to deal magic "
-            "damage to nearby enemies" in r_text
-        )
+        assert "remaining within control range of him as a controllable clone " "for up to 18 seconds" in r_text
+        assert "the clone will explode upon dying or expiring to deal magic " "damage to nearby enemies" in r_text
         assert shaco.MODULE_CC["R"] == "per_part"
 
     def test_the_unreviewable_slot_keeps_the_fight_coarse(self):
@@ -95,36 +83,26 @@ class TestBackstab:
         on_hit = row_review.entry("Shaco", "passive")["on_hit"]
         assert on_hit["crit_effectiveness"] == shaco.BACKSTAB_CRIT_EFFECTIVENESS == 1.0
 
-        crit = rider_probe.fight(
-            "Shaco", items=["Infinity Edge", "Essence Reaver"], deterministic=True
-        )
+        crit = rider_probe.fight("Shaco", items=["Infinity Edge", "Essence Reaver"], deterministic=True)
         plain = rider_probe.fight("Shaco", deterministic=True)
         assert crit["champion_stats"]["critical_strike_chance"] == 50.0
         assert plain["champion_stats"]["critical_strike_chance"] == 0.0
         # 27.5 without the modifier; the 50%-crit expectation is 1.65x that.
-        assert crit["breakdown"][rider_probe.RIDER_ROW][
-            "total_damage"
-        ] == pytest.approx(45.4, abs=0.05)
-        assert plain["breakdown"][rider_probe.RIDER_ROW][
-            "total_damage"
-        ] == pytest.approx(15.0, abs=0.05)
+        assert crit["breakdown"][rider_probe.RIDER_ROW]["total_damage"] == pytest.approx(45.4, abs=0.05)
+        assert plain["breakdown"][rider_probe.RIDER_ROW]["total_damage"] == pytest.approx(15.0, abs=0.05)
 
     def test_a_frontal_duel_prices_nothing(self):
         result = rider_probe.fight("Shaco", champion_options={"p_procs": 0})
         assert rider_probe.RIDER_ROW not in result["breakdown"]
 
     def test_every_slot_now_prices_something(self):
-        assert get_champion_module_contract("Shaco").coverage == dict.fromkeys(
-            "PQWER", "modeled"
-        )
+        assert get_champion_module_contract("Shaco").coverage == dict.fromkeys("PQWER", "modeled")
 
 
 # One rotation at level 18 into the bare 2000-HP dummy, and the same fight
 # into an Ahri enemy, which is what produces the coupled participant ledger.
 _closure_fight = partial(closure.fight, role="mid", duration=5.0)
-_closure_enemy_fight = partial(
-    closure.fight, role="top", enemy=closure.AHRI, target_health=None
-)
+_closure_enemy_fight = partial(closure.fight, role="top", enemy=closure.AHRI, target_health=None)
 _closure_parse = closure.abilities
 
 
@@ -149,17 +127,10 @@ class TestShaco:
         stats = closure.stats("Shaco")
         data = _closure_fight("Shaco", options={"r_clone_attacks": 3})
         clone = 3 * 0.75 * float(stats["attack_damage"])
-        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(
-            300.0 + clone, abs=closure.ROUNDING
-        )
+        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(300.0 + clone, abs=closure.ROUNDING)
 
 
 def test_the_closed_slots_are_declared_modeled() -> None:
     """Every slot this module closed says so in its MODULE_COVERAGE."""
     coverage = closure.module_coverage("shaco")
-    assert {slot: coverage[slot] for slot in ("Q", "W", "E", "R")} == {
-        "Q": "modeled",
-        "W": "modeled",
-        "E": "modeled",
-        "R": "modeled",
-    }
+    assert {slot: coverage[slot] for slot in ("Q", "W", "E", "R")} == {"Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}

@@ -28,12 +28,7 @@ def test_unknown_empty_kit_uses_the_engine_default_order() -> None:
 
 
 def test_dps_ranking_uses_the_effective_cooldown() -> None:
-    ranked = rank_ability_dps(
-        {
-            "Q": {"total_raw": 100.0, "cooldown": 10.0},
-            "W": {"total_raw": 100.0, "cooldown": 5.0},
-        }
-    )
+    ranked = rank_ability_dps({"Q": {"total_raw": 100.0, "cooldown": 10.0}, "W": {"total_raw": 100.0, "cooldown": 5.0}})
 
     assert [slot for slot, *_ in ranked] == ["W", "Q"]
 
@@ -53,9 +48,7 @@ class TestAReviewedAbsenceOfControlOrdersNothing:
     @pytest.fixture(scope="class")
     def champion_data(self):
         champions = fetch_champion_data()
-        return next(
-            data for data in champions.values() if data.get("name") == self.CHAMPION
-        )
+        return next(data for data in champions.values() if data.get("name") == self.CHAMPION)
 
     @pytest.fixture(scope="class")
     def parsed(self, champion_data):
@@ -65,11 +58,7 @@ class TestAReviewedAbsenceOfControlOrdersNothing:
             18,
             stats["ability_power"],
             champion_stats=stats,
-            target_stats={
-                "target_max_health": 2000.0,
-                "target_current_health": 2000.0,
-                "target_missing_health": 0.0,
-            },
+            target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         )
 
     @staticmethod
@@ -78,27 +67,19 @@ class TestAReviewedAbsenceOfControlOrdersNothing:
 
     def test_the_kit_is_actually_declared_cc_free(self, parsed) -> None:
         """The premise: every part of every slot carries the review."""
-        kinds = {
-            part.cc_kind for entry in parsed.values() for part in entry.get("parts", ())
-        }
+        kinds = {part.cc_kind for entry in parsed.values() for part in entry.get("parts", ())}
         assert kinds == {"none"}
 
     def test_no_cc_setup_edge_is_fanned(self, parsed, champion_data) -> None:
         edges = self._edges(self.CHAMPION, parsed, champion_data)
         assert [e for e in edges if e.kind == "cc_setup"] == []
 
-    def test_no_derived_rationale_cites_crowd_control(
-        self, parsed, champion_data
-    ) -> None:
-        _order, rule = resolve_cast_order(
-            self.CHAMPION, parsed, champion_data=champion_data
-        )
+    def test_no_derived_rationale_cites_crowd_control(self, parsed, champion_data) -> None:
+        _order, rule = resolve_cast_order(self.CHAMPION, parsed, champion_data=champion_data)
         assert "cc_kind" not in (rule.rationale if rule else "")
         assert "crowd control" not in (rule.rationale if rule else "")
 
-    def test_a_real_kind_on_the_same_row_still_fans_edges(
-        self, parsed, champion_data
-    ) -> None:
+    def test_a_real_kind_on_the_same_row_still_fans_edges(self, parsed, champion_data) -> None:
         """The suppression is about the reviewed absence and nothing else:
         the same row carrying a real kind still orders the rotation.
 
@@ -109,9 +90,7 @@ class TestAReviewedAbsenceOfControlOrdersNothing:
         """
         stunned = dict(parsed)
         stunned["E"] = dict(parsed["E"])
-        stunned["E"]["parts"] = tuple(
-            dataclasses.replace(part, cc_kind="stun") for part in stunned["E"]["parts"]
-        )
+        stunned["E"]["parts"] = tuple(dataclasses.replace(part, cc_kind="stun") for part in stunned["E"]["parts"])
         edges = self._edges("Synthetic Fixture", stunned, champion_data)
         assert [(e.setup, e.consume) for e in edges if e.kind == "cc_setup"]
 
@@ -158,11 +137,7 @@ class TestAModuleAuthoredKitFactDoesNotOrderTheRotation:
             11,
             stats["ability_power"],
             champion_stats=stats,
-            target_stats={
-                "target_max_health": 2000.0,
-                "target_current_health": 2000.0,
-                "target_missing_health": 0.0,
-            },
+            target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         )
 
     @classmethod
@@ -170,13 +145,7 @@ class TestAModuleAuthoredKitFactDoesNotOrderTheRotation:
         """The kit with no crowd control marked anywhere."""
         parsed = cls._parse(champion_data)
         return {
-            slot: {
-                **entry,
-                "parts": tuple(
-                    dataclasses.replace(part, cc_kind=None)
-                    for part in entry.get("parts", ())
-                ),
-            }
+            slot: {**entry, "parts": tuple(dataclasses.replace(part, cc_kind=None) for part in entry.get("parts", ()))}
             for slot, entry in parsed.items()
         }
 
@@ -208,11 +177,7 @@ class TestAModuleAuthoredKitFactDoesNotOrderTheRotation:
         monkeypatch.setattr(
             champions_package,
             "get_champion_module_contract",
-            lambda name: (
-                dataclasses.replace(real(name), cc_kinds=dict.fromkeys(slots, "stun"))
-                if name == champion_name
-                else real(name)
-            ),
+            lambda name: (dataclasses.replace(real(name), cc_kinds=dict.fromkeys(slots, "stun")) if name == champion_name else real(name)),
         )
 
     @staticmethod
@@ -224,37 +189,24 @@ class TestAModuleAuthoredKitFactDoesNotOrderTheRotation:
         detection, the declared merge, the DPS ranking, the rationale) is
         the shipped code.
         """
-        monkeypatch.setattr(
-            champion_rotation_rule, "_canonical_kit_parse", lambda *_a, **_k: parsed
-        )
+        monkeypatch.setattr(champion_rotation_rule, "_canonical_kit_parse", lambda *_a, **_k: parsed)
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         return resolve_cast_order(
-            champion_name,
-            parsed,
-            champion_data=champion_data,
-            certified_order=get_champion_cast_order(champion_name),
+            champion_name, parsed, champion_data=champion_data, certified_order=get_champion_cast_order(champion_name)
         )
 
     @pytest.mark.parametrize("champion_name", CHAMPIONS)
     @pytest.mark.parametrize("authoring", ["declared", "authored"])
-    def test_recording_control_changes_no_order_and_no_rationale(
-        self, champions, monkeypatch, champion_name, authoring, cold_memo
-    ) -> None:
+    def test_recording_control_changes_no_order_and_no_rationale(self, champions, monkeypatch, champion_name, authoring, cold_memo) -> None:
         """The rule itself, on the strongest form of each authoring site:
         every slot of the kit carries a stun, and nothing moves."""
         data = champions[champion_name]
         silent = self._silent(data)
         marked = self._marked(champion_name, data)
 
-        silent_order, silent_rule = self._derive(
-            monkeypatch, champion_name, data, silent, cold_memo
-        )
-        self._declaring(
-            monkeypatch, champion_name, marked if authoring == "declared" else ()
-        )
-        marked_order, marked_rule = self._derive(
-            monkeypatch, champion_name, data, marked, cold_memo
-        )
+        silent_order, silent_rule = self._derive(monkeypatch, champion_name, data, silent, cold_memo)
+        self._declaring(monkeypatch, champion_name, marked if authoring == "declared" else ())
+        marked_order, marked_rule = self._derive(monkeypatch, champion_name, data, marked, cold_memo)
 
         assert marked_order == silent_order
         assert marked_rule.rationale == silent_rule.rationale
@@ -262,9 +214,7 @@ class TestAModuleAuthoredKitFactDoesNotOrderTheRotation:
         assert "crowd control" not in marked_rule.rationale
 
     @pytest.mark.parametrize("champion_name", CHAMPIONS)
-    def test_the_marks_actually_reached_every_part(
-        self, champions, champion_name
-    ) -> None:
+    def test_the_marks_actually_reached_every_part(self, champions, champion_name) -> None:
         """The premise: the pins above are not passing on an empty stamp.
 
         A slot with no damage parts carries no marker to stamp (it emits
@@ -280,15 +230,11 @@ class TestAModuleAuthoredKitFactDoesNotOrderTheRotation:
 
     @pytest.mark.parametrize("champion_name", CHAMPIONS)
     @pytest.mark.parametrize("authoring", ["declared", "authored"])
-    def test_neither_authoring_site_fans_a_setup_edge(
-        self, champions, monkeypatch, champion_name, authoring
-    ) -> None:
+    def test_neither_authoring_site_fans_a_setup_edge(self, champions, monkeypatch, champion_name, authoring) -> None:
         """The same claim at the edge level, where the fan-out lives."""
         data = champions[champion_name]
         marked = self._marked(champion_name, data)
-        self._declaring(
-            monkeypatch, champion_name, marked if authoring == "declared" else ()
-        )
+        self._declaring(monkeypatch, champion_name, marked if authoring == "declared" else ())
 
         edges = detect_setup_consume_edges(champion_name, marked, data, {})
 
@@ -325,13 +271,8 @@ class TestThePinnedPreCampaignOrdering:
     def champions(self):
         return {data.get("name"): data for data in fetch_champion_data().values()}
 
-    @pytest.mark.parametrize(
-        ("champion_name", "slot"),
-        [("Ahri", "E"), ("Pantheon", "W"), ("Syndra", "E")],
-    )
-    def test_each_pinned_slot_still_fans_its_edges(
-        self, champions, champion_name, slot
-    ) -> None:
+    @pytest.mark.parametrize(("champion_name", "slot"), [("Ahri", "E"), ("Pantheon", "W"), ("Syndra", "E")])
+    def test_each_pinned_slot_still_fans_its_edges(self, champions, champion_name, slot) -> None:
         data = champions[champion_name]
         stats = calculate_total_stats(data, 11, [])
         parsed = parse_champion_abilities(
@@ -339,11 +280,7 @@ class TestThePinnedPreCampaignOrdering:
             11,
             stats["ability_power"],
             champion_stats=stats,
-            target_stats={
-                "target_max_health": 2000.0,
-                "target_current_health": 2000.0,
-                "target_missing_health": 0.0,
-            },
+            target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         )
 
         marks = {part.cc_kind for part in parsed[slot].get("parts", ()) if part.cc_kind}
@@ -353,28 +290,14 @@ class TestThePinnedPreCampaignOrdering:
 
 
 def test_syndra_100_stack_execute_places_r_last() -> None:
-    syndra = next(
-        champion
-        for champion in fetch_champion_data().values()
-        if champion.get("name") == "Syndra"
-    )
+    syndra = next(champion for champion in fetch_champion_data().values() if champion.get("name") == "Syndra")
     stats = {"attack_damage": 80.0, "ability_power": 200.0}
     options = {"splinters": 100, "r_spheres": 3}
     abilities = parse_champion_abilities(
-        syndra,
-        11,
-        200.0,
-        ability_ranks={"Q": 5, "W": 3, "E": 1, "R": 2},
-        champion_stats=stats,
-        champion_options=options,
+        syndra, 11, 200.0, ability_ranks={"Q": 5, "W": 3, "E": 1, "R": 2}, champion_stats=stats, champion_options=options
     )
 
-    order, rule = resolve_cast_order(
-        "Syndra",
-        abilities,
-        champion_data=syndra,
-        champion_options=options,
-    )
+    order, rule = resolve_cast_order("Syndra", abilities, champion_data=syndra, champion_options=options)
 
     assert order[-1] == "R"
     assert rule is not None

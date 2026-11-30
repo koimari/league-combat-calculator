@@ -11,7 +11,7 @@ from .shared_mechanics import empowered_auto_entry
 from .shared_option_keys import E_WINDOW
 from .slot_control import with_control
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 _ASSAULT_STACK = CachedSentence(
@@ -25,6 +25,7 @@ _ASSAULT_STACK = CachedSentence(
         "times')"
     ),
 )
+
 
 @ability_slot()
 def _assault(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -54,7 +55,9 @@ def _assault(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         entry["stat_buff"] = {"bonus_attack_speed": per_stack * stacks}
     return entry
 
+
 _assault.phase = BUFF
+
 
 @ranked_slot
 def _empower(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -68,46 +71,45 @@ def _empower(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
         detail="Empowers one basic attack or Leap Strike and resets the attack timer.",
     )
 
+
 @ranked_slot
 def _counter_strike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     dodged = min(max(int(ctx.option("e_dodged_attacks")), 0), 5)
     low = extract_named(ability, "Minimum Magic Damage", rank, ctx.stats, ctx.target)
     high = extract_named(ability, "Maximum Magic Damage", rank, ctx.stats, ctx.target)
     value = low + (high - low) * dodged / 5.0
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic")
     entry["parts"] = (DamagePart("magic", value, time_offset=2.0),)
-    entry["detail"] = (f"{dodged} dodged attacks; evasion and area-damage reduction are defensive state.")
+    entry["detail"] = f"{dodged} dodged attacks; evasion and area-damage reduction are defensive state."
     return entry
+
 
 @ranked_slot
 def _grandmaster(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     value = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic")
     entry["parts"] = (DamagePart("magic", value, time_offset=0.4),)
     armor = (
         extract_value(ability, "Bonus Armor", rank)
-        + extract_value(ability, "Bonus Armor", rank, 1)
-        * ctx.stat("bonus_attack_damage")
-        / 100.0
+        + extract_value(ability, "Bonus Armor", rank, 1) * ctx.stat("bonus_attack_damage") / 100.0
     )
     mr = (
         extract_value(ability, "Bonus Magic Resistance", rank)
-        + extract_value(ability, "Bonus Magic Resistance", rank, 1)
-        * ctx.stat("bonus_attack_damage")
-        / 100.0
+        + extract_value(ability, "Bonus Magic Resistance", rank, 1) * ctx.stat("bonus_attack_damage") / 100.0
     )
     entry["stat_buff"] = {"bonus_armor": armor, "bonus_magic_resistance": mr}
     if bool(ctx.option("r_passive_ready")):
         proc = extract_named(ability, "Additional Magic Damage", rank, ctx.stats, ctx.target)
         entry["on_hit"] = {"name": "Grandmaster-at-Arms passive", "damage_per_hit": proc, "damage_type": "magic"}
-    entry["detail"] = (f"Active lantern swing; +{armor:g} armor/+{mr:g} magic resistance for the " f"authored 8-second window.")
+    entry["detail"] = f"Active lantern swing; +{armor:g} armor/+{mr:g} magic resistance for the " f"authored 8-second window."
     return entry
+
 
 SLOTS = {
     "P": _assault,
-    "Q": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
+    "Q": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
     "W": _empower,
-    "E": with_control(_counter_strike, duration_attr="Stun Duration", effect_index=1,),
+    "E": with_control(_counter_strike, duration_attr="Stun Duration", effect_index=1),
     "R": _grandmaster,
 }
 

@@ -11,7 +11,7 @@ from .engine import SlotCtx, build_parser
 from .module_helpers import ability_slot, clamp, ranked_slot
 from .slot_control import extract_recharge
 from .slot_entries import attach_self_shield, damage_entry
-from .slot_extract import (ability_name, extract_cast_time, extract_cooldown, extract_named, extract_value,)
+from .slot_extract import ability_name, extract_cast_time, extract_cooldown, extract_named, extract_value
 
 _VI_Q_SPELL = spell_object("Vi", "ViQ")
 _Q_MAX_CHARGE_SECONDS = uniform_spell_field(_VI_Q_SPELL, "mChannelDuration")
@@ -36,8 +36,9 @@ _R_GRAB_DAMAGE_DELAY = 0.75
 _R_GRAB_RANGE = 300.0
 _R_INITIAL_SPEED = data_value(_VI_R_SPELL, "RBaseSpeed")
 
+
 def _q_geometry(ctx: SlotCtx) -> tuple[float, float, float, float]:
-    charge = clamp(float(ctx.options.get("q_charge_seconds", _Q_MAX_CHARGE_SECONDS)), 0.0, _Q_MAX_CHARGE_SECONDS,)
+    charge = clamp(float(ctx.options.get("q_charge_seconds", _Q_MAX_CHARGE_SECONDS)), 0.0, _Q_MAX_CHARGE_SECONDS)
     fraction = charge / _Q_MAX_CHARGE_SECONDS
     allowed_range = _Q_MIN_RANGE + (_Q_MAX_RANGE - _Q_MIN_RANGE) * fraction
     requested_distance = max(0.0, float(ctx.option("q_dash_distance")))
@@ -45,22 +46,23 @@ def _q_geometry(ctx: SlotCtx) -> tuple[float, float, float, float]:
     speed = _Q_MIN_SPEED + (_Q_MAX_SPEED - _Q_MIN_SPEED) * fraction
     return fraction, distance, speed, charge + distance / speed
 
+
 def _is_primary_target(ctx: SlotCtx) -> bool:
     return int(ctx.target_stat("roster_target_index")) == 0
 
+
 _P_SHIELD = CachedSentence(
     re.compile(
-        r"shield equal to\s+(?P<percent>\d+(?:\.\d+)?)%\s+of her maximum health "
-        r"for\s+(?P<seconds>\d+(?:\.\d+)?)\s+seconds",
+        r"shield equal to\s+(?P<percent>\d+(?:\.\d+)?)%\s+of her maximum health " r"for\s+(?P<seconds>\d+(?:\.\d+)?)\s+seconds",
         re.IGNORECASE,
     ),
     missing=(
-        "Vi P (Blast Shield): the cached innate no longer states the shield "
-        "('shield equal to N% of her maximum health for N seconds')"
+        "Vi P (Blast Shield): the cached innate no longer states the shield " "('shield equal to N% of her maximum health for N seconds')"
     ),
 )
 
 _SHIELD_CARRIERS = ("Q", "E", "R")
+
 
 def _carry_blast_shield(ctx: SlotCtx, entry: dict[str, Any]) -> dict[str, Any]:
     if any((ctx.results.get(slot) or {}).get("self_shield_events") for slot in _SHIELD_CARRIERS):
@@ -82,10 +84,11 @@ def _carry_blast_shield(ctx: SlotCtx, entry: dict[str, Any]) -> dict[str, Any]:
         detail=(f"{entry.get('detail', '')}; Blast Shield {percent:g}% of " f"maximum health ({amount:.0f}) for {duration:g}s").strip("; "),
     )
 
+
 def _w_trigger_slot(ctx: SlotCtx) -> str | None:
     if ctx.rank_for("W") < 1:
         return None
-    stacks = int(clamp(float(ctx.option("denting_blows_starting_stacks")), 0.0, 2.0,))
+    stacks = int(clamp(float(ctx.option("denting_blows_starting_stacks")), 0.0, 2.0))
     if ctx.rank_for("Q") > 0:
         stacks += 1
         if stacks >= _W_STACKS_REQUIRED:
@@ -97,6 +100,7 @@ def _w_trigger_slot(ctx: SlotCtx) -> str | None:
             return "E"
     return None
 
+
 def _w_percent(ctx: SlotCtx) -> float:
     ability = ctx.ability("W")
     if ability is None:
@@ -106,8 +110,10 @@ def _w_percent(ctx: SlotCtx) -> float:
     per_100_bonus_ad = extract_value(ability, "Bonus Physical Damage", rank, modifier_index=1)
     return base_percent + per_100_bonus_ad * float(ctx.stat("bonus_attack_damage")) / (100.0)
 
+
 def _w_shred_debuff() -> dict[str, float]:
     return {"armor_reduction_percent": _W_ARMOR_REDUCTION_PERCENT, "duration": _W_DEBUFF_DURATION}
+
 
 def _w_proc(ctx: SlotCtx, hit_time: float) -> dict[str, Any]:
     ability = ctx.ability("W")
@@ -117,21 +123,23 @@ def _w_proc(ctx: SlotCtx, hit_time: float) -> dict[str, Any]:
     percent = _w_percent(ctx)
     raw = max_health * percent / 100.0
 
-    def max_health_damage(_missing_ratio: float, live_target_max_health: float | None = None,) -> float:
-        live_max = (max_health if live_target_max_health is None else live_target_max_health)
+    def max_health_damage(_missing_ratio: float, live_target_max_health: float | None = None) -> float:
+        live_max = max_health if live_target_max_health is None else live_target_max_health
         return live_max * percent / 100.0
 
     return {
         "name": ability_name(ability),
         "breakdown_key": "passive_proc_W",
-        "parts": (DamagePart("physical", raw, hp_scaled_damage=max_health_damage, time_offset=hit_time,),),
+        "parts": (DamagePart("physical", raw, hp_scaled_damage=max_health_damage, time_offset=hit_time),),
         "target_debuff": _w_shred_debuff(),
         "detail": (f"third stack: {percent:g}% target max HP, then " f"{_W_ARMOR_REDUCTION_PERCENT:g}% armor reduction"),
     }
 
+
 def _timed_window(ctx: SlotCtx) -> float | None:
     duration = ctx.options.get("fight_duration_seconds")
     return None if duration is None else float(duration)
+
 
 def _timed_cast_starts(ctx: SlotCtx, duration: float) -> dict[str, list[float]]:
     haste = ctx.stat("ability_haste") + ctx.stat("basic_ability_haste")
@@ -167,6 +175,7 @@ def _timed_cast_starts(ctx: SlotCtx, duration: float) -> dict[str, list[float]]:
         now += cast_times[key]
     return times
 
+
 def _denting_stream(ctx: SlotCtx, duration: float) -> list[tuple[float, int]]:
     swings = ctx.ambient_swings(duration)
     events = [(time, _ATTACK) for time in swings]
@@ -178,6 +187,7 @@ def _denting_stream(ctx: SlotCtx, duration: float) -> list[tuple[float, int]]:
             events.extend((start, _ABILITY_HIT) for start in starts["E"])
     events.sort()
     return events
+
 
 @ability_slot()
 def _denting_blows_timed(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -216,16 +226,17 @@ def _denting_blows_timed(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any
         "detail": (f"{procs} third-stack proc(s) ({percent:g}% target max HP each) " f"over {duration:g}s"),
     }
 
+
 @ranked_slot
 def _vault_breaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     minimum = extract_named(ability, "Minimum Physical Damage", rank, ctx.stats, ctx.target)
     fraction, distance, speed, hit_time = _q_geometry(ctx)
     multiplier = 1.0 + _Q_MAX_BONUS_MULTIPLIER * fraction
     raw = minimum * multiplier
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), raw, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), raw, "physical")
     entry["cast_time"] = fraction * _Q_MAX_CHARGE_SECONDS
     entry["parts"] = (DamagePart("physical", raw, time_offset=hit_time),)
-    entry["detail"] = (f"{fraction * _Q_MAX_CHARGE_SECONDS:.2f}s charge; " f"{distance:.0f} range at {speed:.0f} speed")
+    entry["detail"] = f"{fraction * _Q_MAX_CHARGE_SECONDS:.2f}s charge; " f"{distance:.0f} range at {speed:.0f} speed"
     if _timed_window(ctx) is not None:
         if "W" in ctx.results:
             entry["target_debuff"] = _w_shred_debuff()
@@ -234,10 +245,12 @@ def _vault_breaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
         entry["target_max_health_sensitive"] = True
     return _carry_blast_shield(ctx, entry)
 
+
 def _e_hit_time(ctx: SlotCtx) -> float:
     q_time = _q_geometry(ctx)[3] if ctx.rank_for("Q") > 0 else 0.0
-    delay = clamp(float(ctx.option("e_attack_delay")), 0.0, 2.0,)
+    delay = clamp(float(ctx.option("e_attack_delay")), 0.0, 2.0)
     return q_time + delay
+
 
 @ranked_slot
 def _relentless_force(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -249,7 +262,7 @@ def _relentless_force(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
 
     if primary:
         rider = flat + 0.10 * total_ad + ability_power
-        entry = damage_entry(ability_name(ability), rank, extract_recharge(ability, rank), rider, "physical",)
+        entry = damage_entry(ability_name(ability), rank, extract_recharge(ability, rank), rider, "physical")
         entry["parts"] = (DamagePart("physical", rider, time_offset=hit_time),)
         entry["empowers_next_auto"] = {"authored_timing": {"first_attack_delay": hit_time, "attack_interval": 1.0}}
         entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")}
@@ -259,28 +272,30 @@ def _relentless_force(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
             entry["target_max_health_sensitive"] = True
     else:
         raw = flat + 1.10 * total_ad + ability_power
-        entry = damage_entry(ability_name(ability), rank, extract_recharge(ability, rank), raw, "physical",)
+        entry = damage_entry(ability_name(ability), rank, extract_recharge(ability, rank), raw, "physical")
         entry["parts"] = (DamagePart("physical", raw, time_offset=hit_time),)
         entry["detail"] = "secondary cone target; no crit or W stack"
     if _timed_window(ctx) is not None and "W" in ctx.results and "Q" not in ctx.results:
         entry["target_debuff"] = _w_shred_debuff()
     return _carry_blast_shield(ctx, entry)
 
+
 @ranked_slot
 def _cease_and_desist(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     raw = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    sequence_start = (_e_hit_time(ctx) if ctx.rank_for("E") > 0 else (_q_geometry(ctx)[3] if ctx.rank_for("Q") > 0 else 0.0))
+    sequence_start = _e_hit_time(ctx) if ctx.rank_for("E") > 0 else (_q_geometry(ctx)[3] if ctx.rank_for("Q") > 0 else 0.0)
     distance = clamp(float(ctx.option("r_start_distance")), _R_GRAB_RANGE, 800.0)
     approach = max(0.0, distance - _R_GRAB_RANGE) / _R_INITIAL_SPEED
     cast_time = extract_cast_time(ability)
     hit_time = sequence_start + cast_time + approach + _R_GRAB_DAMAGE_DELAY
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), raw, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), raw, "physical")
     entry["parts"] = (DamagePart("physical", raw, time_offset=hit_time),)
-    entry["detail"] = ("primary grab" if _is_primary_target(ctx) else "enemy crossed in R path")
+    entry["detail"] = "primary grab" if _is_primary_target(ctx) else "enemy crossed in R path"
     return _carry_blast_shield(ctx, entry)
 
+
 CAST_ORDER = ("Q", "E", "R")
-CUSTOM_CAST_ORDER_REFUSAL = ("Vi uses the certified Q -> E -> R sequence; custom cast orders are not " "available yet.")
+CUSTOM_CAST_ORDER_REFUSAL = "Vi uses the certified Q -> E -> R sequence; custom cast orders are not " "available yet."
 
 SLOTS = {"W": _denting_blows_timed, "Q": _vault_breaker, "E": _relentless_force, "R": _cease_and_desist}
 

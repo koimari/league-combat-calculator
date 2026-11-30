@@ -5,6 +5,7 @@ from . import build_evaluation
 from .loadout_rules import ITEM_TO_EXCLUSIVITY_GROUPS
 from .optimizer_candidates import _conflicts_with_build, _get_occupied_groups
 
+
 def _greedy_fill(
     champion_data: dict[str, Any],
     level: int,
@@ -21,7 +22,7 @@ def _greedy_fill(
     current = list(locked_legendaries)
     boots = locked_boots
 
-    if (seed_item and slots_to_fill > 0 and seed_item["name"] not in {i["name"] for i in current}):
+    if seed_item and slots_to_fill > 0 and seed_item["name"] not in {i["name"] for i in current}:
         occupied = _get_occupied_groups(current)
         if not _conflicts_with_build(seed_item["name"], occupied):
             current.append(seed_item)
@@ -44,7 +45,7 @@ def _greedy_fill(
             if boots:
                 trial_items = [boots, *trial_items]
 
-            score = build_evaluation.evaluate_build(champion_data, level, trial_items, **eval_kwargs,)
+            score = build_evaluation.evaluate_build(champion_data, level, trial_items, **eval_kwargs)
             if score > best_score:
                 best_score = score
                 best_item = candidate
@@ -60,15 +61,16 @@ def _greedy_fill(
         best_boots = None
         for candidate in boots_pool:
             trial_items = [candidate, *current]
-            score = build_evaluation.evaluate_build(champion_data, level, trial_items, **eval_kwargs,)
+            score = build_evaluation.evaluate_build(champion_data, level, trial_items, **eval_kwargs)
             if score > best_score:
                 best_score = score
                 best_boots = candidate
         boots = best_boots
 
     final_items = ([boots] if boots else []) + current
-    final_score = build_evaluation.evaluate_build(champion_data, level, final_items, **eval_kwargs,)
+    final_score = build_evaluation.evaluate_build(champion_data, level, final_items, **eval_kwargs)
     return current, boots, final_score
+
 
 def _score_with_swap(
     champion_data: dict[str, Any],
@@ -84,6 +86,7 @@ def _score_with_swap(
     trial[index] = candidate
     trial_items = ([boots] if boots else []) + trial
     return trial, build_evaluation.evaluate_build(champion_data, level, trial_items, **eval_kwargs)
+
 
 def _hill_climb(
     champion_data: dict[str, Any],
@@ -105,7 +108,7 @@ def _hill_climb(
 
     all_items = ([current_boots] if current_boots else []) + current
     if initial_score is None:
-        best_score = build_evaluation.evaluate_build(champion_data, level, all_items, **eval_kwargs,)
+        best_score = build_evaluation.evaluate_build(champion_data, level, all_items, **eval_kwargs)
         evals += 1
     else:
         best_score = initial_score
@@ -131,13 +134,7 @@ def _hill_climb(
                     continue
 
                 trial, score = _score_with_swap(
-                    champion_data,
-                    level,
-                    current,
-                    slot_idx,
-                    candidate=candidate,
-                    boots=current_boots,
-                    eval_kwargs=eval_kwargs,
+                    champion_data, level, current, slot_idx, candidate=candidate, boots=current_boots, eval_kwargs=eval_kwargs
                 )
                 evals += 1
 
@@ -155,7 +152,7 @@ def _hill_climb(
                 if current_boots and candidate["name"] == current_boots["name"]:
                     continue
                 trial_items = [candidate, *current]
-                score = build_evaluation.evaluate_build(champion_data, level, trial_items, **eval_kwargs,)
+                score = build_evaluation.evaluate_build(champion_data, level, trial_items, **eval_kwargs)
                 evals += 1
                 if score > best_score:
                     best_score = score

@@ -4,6 +4,7 @@ from threading import Lock
 
 NO_SLOT = -1
 
+
 class EventSlots:
     __slots__ = ("_by_text", "_lock", "_texts")
 
@@ -31,5 +32,6 @@ class EventSlots:
 
     def __len__(self) -> int:
         return len(self._texts)
+
 
 EVENT_SLOTS = EventSlots()

@@ -12,13 +12,14 @@ _Q_SPELL = spell_object("Aurelion Sol", "AurelionSolQ")
 
 _E_SPELL = spell_object("Aurelion Sol", "AurelionSolE")
 
-_Q_BURST_MAXHP_PCT_PER_STARDUST = (data_value(_Q_SPELL, "QMaxHealthTrueDamagePerStack") * 100.0)
+_Q_BURST_MAXHP_PCT_PER_STARDUST = data_value(_Q_SPELL, "QMaxHealthTrueDamagePerStack") * 100.0
 
 _E_EXECUTE_BASE_PCT = data_value(_E_SPELL, "BaseExecutionThreshold")
 
-_E_EXECUTE_PCT_PER_100_STARDUST = (data_value(_E_SPELL, "ExecutionGrowthPerBreakpoint") * 100.0)
+_E_EXECUTE_PCT_PER_100_STARDUST = data_value(_E_SPELL, "ExecutionGrowthPerBreakpoint") * 100.0
 
 _STARDUST_PER_Q_BURST = data_value(_Q_SPELL, "QMassStolen")
+
 
 class _StardustRule(NamedTuple):
     per_stack_burst_maxhp_pct: float
@@ -39,6 +40,7 @@ class _StardustRule(NamedTuple):
 
     def public_receipt(self) -> dict[str, Any]:
         return state_receipt("Aurelion Sol — Cosmic Creator (Stardust)", self)
+
 
 _PER_STACK_BURST_MAXHP_PCT = 0.031
 

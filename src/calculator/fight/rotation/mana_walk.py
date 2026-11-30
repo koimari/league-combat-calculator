@@ -1,7 +1,7 @@
 import heapq
 from typing import Any
 
-from ... import (item_effects, mana_item_schedules, manaflow_ledger, resource_events, resource_ledger,)
+from ... import item_effects, mana_item_schedules, manaflow_ledger, resource_events, resource_ledger
 from ...ability_atoms import ability_field
 from ..config import declared_option_default
 from ..results import CastPlan
@@ -9,16 +9,26 @@ from ..state import FightState
 from .cast_plan import _cast_admission_events, _CastAdmission, _resource_timeline
 from .cast_schedule import _CAST_SCHEDULE_EPS
 from .mana_declarations import (
-    _auto_restore_decl, _auto_restore_schedule, _enlighten_decl_for, _kill_refund_decl, _kill_refund_decl_for_state,
-    _manaflow_hit_identity, _manaflow_ledger_for, _manaflow_swing_rows, _mark_refund_decl, _mark_refund_decl_for_state,
-    _return_denied_burst_budget, _walk_row_field,
+    _auto_restore_decl,
+    _auto_restore_schedule,
+    _enlighten_decl_for,
+    _kill_refund_decl,
+    _kill_refund_decl_for_state,
+    _manaflow_hit_identity,
+    _manaflow_ledger_for,
+    _manaflow_swing_rows,
+    _mark_refund_decl,
+    _mark_refund_decl_for_state,
+    _return_denied_burst_budget,
+    _walk_row_field,
 )
+
 
 def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
     base_maximum = float(state.champion_stats["max_mana"])
     regen = float(state.champion_stats["resource_regen_per_second"])
     owner = str(state.resource_ledger_owner)
-    ledger = resource_ledger.ResourceLedger(owner, maximum=base_maximum, current=base_maximum,)
+    ledger = resource_ledger.ResourceLedger(owner, maximum=base_maximum, current=base_maximum)
     manaflow = _manaflow_ledger_for(state, owner)
     enlighten_decl = _enlighten_decl_for(state)
 
@@ -49,11 +59,10 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
     if enlighten_decl is not None:
         unset = declared_option_default("item", enlighten_holder, "enlighten_level_up_seconds")
         enlighten_level_up = float(
-            ((state.item_options or {}).get(enlighten_holder) or {}).get("enlighten_level_up_seconds", unset)
-            or unset
+            ((state.item_options or {}).get(enlighten_holder) or {}).get("enlighten_level_up_seconds", unset) or unset
         )
     if enlighten_decl is not None and enlighten_level_up > 0.0:
-        timeline.append((enlighten_level_up, 0, -2, 0, "enlighten", enlighten_holder, 0.0),)
+        timeline.append((enlighten_level_up, 0, -2, 0, "enlighten", enlighten_holder, 0.0))
     auto_restore_decl = _auto_restore_decl(state)
     auto_restore_key = auto_restore_decl[0] if auto_restore_decl is not None else None
     auto_restore = auto_restore_decl[1] if auto_restore_decl is not None else None
@@ -80,8 +89,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
                 timeline.append((swing["time"], 0, -4, row_index, "auto_swing_restore", "", 0.0))
     manaflow_swings = _manaflow_swing_rows(state, plan, manaflow)
     timeline.extend(
-        (swing_row["time"], 0, -5, row_index, "manaflow_on_hit", "", 0.0)
-        for row_index, swing_row in enumerate(manaflow_swings)
+        (swing_row["time"], 0, -5, row_index, "manaflow_on_hit", "", 0.0) for row_index, swing_row in enumerate(manaflow_swings)
     )
     heapq.heapify(timeline)
 
@@ -94,7 +102,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
     mark_refund_key = _mark_refund_decl_for_state(state)
     kill_refund_key = _kill_refund_decl_for_state(state)
     while timeline:
-        (cast_time, _phase, _order_index, ordinal, kind, key, restore_amount,) = heapq.heappop(timeline)
+        cast_time, _phase, _order_index, ordinal, kind, key, restore_amount = heapq.heappop(timeline)
         regen_amount = max(0.0, cast_time - previous_time) * regen
         previous_time = cast_time
         if regen_amount > 0.0:
@@ -111,7 +119,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
             )
             sequence += 1
         if kind == "restore":
-            source = ("Catalyst of Aeons (Eternity)" if key else "Essence Reaver (Manaflow)")
+            source = "Catalyst of Aeons (Eternity)" if key else "Essence Reaver (Manaflow)"
             ledger.apply(
                 resource_events.ResourceEvent(
                     owner=owner,
@@ -127,13 +135,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
             continue
         if kind == "enlighten":
             enlighten_public = _schedule_enlighten(
-                state,
-                ledger,
-                owner,
-                enlighten_decl,
-                level_up_time=enlighten_level_up,
-                marker_time=cast_time,
-                timeline=timeline,
+                state, ledger, owner, enlighten_decl, level_up_time=enlighten_level_up, marker_time=cast_time, timeline=timeline
             )
             continue
         if kind == "enlighten_tick":
@@ -192,7 +194,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
                         }
                     )
                     if row["swing_index"] == 1:
-                        _return_denied_burst_budget(state, plan, auto_restore_rows, row, timeline=timeline,)
+                        _return_denied_burst_budget(state, plan, auto_restore_rows, row, timeline=timeline)
                     continue
             detail: dict[str, Any] = {"slot": auto_restore_key, "auto_index": row["auto_index"], "kind": row["kind"]}
             if row["kind"] == "swing":
@@ -219,7 +221,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
             admission.omit(key)
             continue
         cost = float(ability_field(info, "resource_cost"))
-        if (cost > 0.0 and state.actualizer_active_until > cast_time + _CAST_SCHEDULE_EPS):
+        if cost > 0.0 and state.actualizer_active_until > cast_time + _CAST_SCHEDULE_EPS:
             cost *= state.actualizer_resource_cost_multiplier
         spend = ledger.apply(
             resource_events.ResourceEvent(
@@ -257,21 +259,13 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
             sequence += 1
             remaining = restored_receipt.current_after
         accepted_ordinal = admission.accept(
-            key,
-            ordinal,
-            cast_time,
-            resource_before=before,
-            resource_restored=restored,
-            resource_after=remaining,
+            key, ordinal, cast_time, resource_before=before, resource_restored=restored, resource_after=remaining
         )
 
         if manaflow is not None:
             identity = _manaflow_hit_identity(key, accepted_ordinal, info)
             hit_receipt, manaflow_event = manaflow.hit(
-                time=cast_time,
-                hit_identity=identity,
-                target_kind=state.target_class,
-                sequence=sequence,
+                time=cast_time, hit_identity=identity, target_kind=state.target_class, sequence=sequence
             )
             sequence += 1
             manaflow_hits.append(hit_receipt)
@@ -282,7 +276,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
         mark_refund = _mark_refund_decl(info) if key == mark_refund_key else None
         kill_refund = _kill_refund_decl(info) if key == kill_refund_key else None
         if pending_marks:
-            while (pending_marks and cast_time - pending_marks[0]["time"] > pending_marks[0]["window_seconds"] + _CAST_SCHEDULE_EPS):
+            while pending_marks and cast_time - pending_marks[0]["time"] > pending_marks[0]["window_seconds"] + _CAST_SCHEDULE_EPS:
                 expired = pending_marks.pop(0)
                 expired["accepted"] = False
                 expired["reason"] = "mark_expired"
@@ -367,11 +361,11 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
             )
             sequence += 1
 
-        if (mana_restore_per_proc > 0.0 and spellblade is not None and spellblade_restore_count < state.num_auto_attacks):
-            proc_time = (max(cast_time, spellblade_cooldown_ready) + spellblade.weave_delay)
+        if mana_restore_per_proc > 0.0 and spellblade is not None and spellblade_restore_count < state.num_auto_attacks:
+            proc_time = max(cast_time, spellblade_cooldown_ready) + spellblade.weave_delay
             spellblade_cooldown_ready = proc_time + spellblade.cooldown
             if proc_time <= state.fight_duration_seconds + _CAST_SCHEDULE_EPS:
-                heapq.heappush(timeline, (proc_time, 0, -1, spellblade_restore_count, "restore", "", mana_restore_per_proc,),)
+                heapq.heappush(timeline, (proc_time, 0, -1, spellblade_restore_count, "restore", "", mana_restore_per_proc))
                 spellblade_restore_count += 1
 
     for mark in pending_marks:
@@ -417,6 +411,7 @@ def _apply_mana_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
         ),
     )
 
+
 def _schedule_enlighten(
     state: FightState,
     ledger: resource_ledger.ResourceLedger,
@@ -439,11 +434,7 @@ def _schedule_enlighten(
             "ticks_within_window": 0,
         }
     ticks = mana_item_schedules.enlighten_schedule(
-        level_up_time=level_up_time,
-        maximum_mana=ledger.account.maximum,
-        declaration=declaration,
-        sequence=0,
-        owner=owner,
+        level_up_time=level_up_time, maximum_mana=ledger.account.maximum, declaration=declaration, sequence=0, owner=owner
     )
     within_window = 0
     for tick in ticks:
@@ -451,8 +442,7 @@ def _schedule_enlighten(
             continue
         within_window += 1
         heapq.heappush(
-            timeline,
-            (tick.time, 0, -3, int(_walk_row_field(tick.detail, "tick")), "enlighten_tick", "Lost Chapter", tick.amount,),
+            timeline, (tick.time, 0, -3, int(_walk_row_field(tick.detail, "tick")), "enlighten_tick", "Lost Chapter", tick.amount)
         )
     return {
         "declaration": declaration.public(),
@@ -463,6 +453,7 @@ def _schedule_enlighten(
         "ticks_total": declaration.ticks,
         "ticks_within_window": within_window,
     }
+
 
 def _resource_ledger_public(
     ledger: resource_ledger.ResourceLedger,
@@ -491,9 +482,7 @@ def _resource_ledger_public(
         section["manaflow"] = {
             "declaration": manaflow.declaration.public(),
             "authored_bonus_mana": round(
-                manaflow.bonus_total
-                - sum(float(_walk_row_field(hit, "bonus_delta")) for hit in manaflow_hits),
-                6,
+                manaflow.bonus_total - sum(float(_walk_row_field(hit, "bonus_delta")) for hit in manaflow_hits), 6
             ),
             "hits": manaflow_hits,
             "use_count": manaflow.use_count,

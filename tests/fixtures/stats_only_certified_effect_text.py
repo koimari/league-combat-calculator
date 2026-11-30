@@ -80,12 +80,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         ),
     ),
     "Armored Advance": (
-        (
-            "passive",
-            "Plating",
-            "Reduces all incoming {{tip|basic damage}} by 10% (''excluding "
-            "from [[turret]] attacks'').",
-        ),
+        ("passive", "Plating", "Reduces all incoming {{tip|basic damage}} by 10% (''excluding " "from [[turret]] attacks'')."),
         (
             "passive",
             "Noxian Endurance",
@@ -150,8 +145,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             "passive",
             "Hackshorn",
-            "Dealing {{as|physical damage}} to enemy champions inflicts "
-            "them with {{tip|Grievous Wounds}} for 3 seconds.",
+            "Dealing {{as|physical damage}} to enemy champions inflicts " "them with {{tip|Grievous Wounds}} for 3 seconds.",
         ),
     ),
     "Cosmic Drive": (
@@ -164,11 +158,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         ),
     ),
     "Crimson Lucidity": (
-        (
-            "passive",
-            "Ionian Lucidity",
-            "Gain 20 [[Haste#Summoner spell haste|summoner spell haste]].",
-        ),
+        ("passive", "Ionian Lucidity", "Gain 20 [[Haste#Summoner spell haste|summoner spell haste]]."),
         (
             "passive",
             "Noxian Haste",
@@ -180,12 +170,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         ),
     ),
     "Doran's Helm": (
-        (
-            "passive",
-            "Helping Hand",
-            "Basic attacks deal {{as|5 '''bonus''' physical damage}} "
-            "[[on-hit]] against [[minions]].",
-        ),
+        ("passive", "Helping Hand", "Basic attacks deal {{as|5 '''bonus''' physical damage}} " "[[on-hit]] against [[minions]]."),
     ),
     "Edge of Night": (
         (
@@ -200,8 +185,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             "passive",
             "Grievous Wounds",
-            "Dealing {{as|physical damage}} to enemy champions inflicts "
-            "them with {{tip|Grievous Wounds}} for 3 seconds.",
+            "Dealing {{as|physical damage}} to enemy champions inflicts " "them with {{tip|Grievous Wounds}} for 3 seconds.",
         ),
     ),
     "Guardian Angel": (
@@ -217,12 +201,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         ),
     ),
     "Gustwalker Hatchling": (
-        (
-            "passive",
-            "Jungle Companions",
-            "Summon a ''Gustwalker Hatchling'' companion to assist you in "
-            "combat against monsters.",
-        ),
+        ("passive", "Jungle Companions", "Summon a ''Gustwalker Hatchling'' companion to assist you in " "combat against monsters."),
         (
             "passive",
             "Gustwalker's Gait",
@@ -253,13 +232,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
             "seconds.",
         ),
     ),
-    "Ionian Boots of Lucidity": (
-        (
-            "passive",
-            "Ionian Insight",
-            "Gain 10 [[Haste#Summoner spell haste|summoner spell haste]].",
-        ),
-    ),
+    "Ionian Boots of Lucidity": (("passive", "Ionian Insight", "Gain 10 [[Haste#Summoner spell haste|summoner spell haste]]."),),
     "Kaenic Rookern": (
         (
             "passive",
@@ -273,25 +246,18 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             "passive",
             "Grievous Wounds",
-            "Dealing {{as|magic damage}} to enemy champions inflicts them "
-            "with {{tip|Grievous Wounds}} for 3 seconds.",
+            "Dealing {{as|magic damage}} to enemy champions inflicts them " "with {{tip|Grievous Wounds}} for 3 seconds.",
         ),
     ),
     "Mortal Reminder": (
         (
             "passive",
             "Grievous Wounds",
-            "Dealing {{as|physical damage}} to enemy champions inflicts "
-            "them with {{tip|Grievous Wounds}} for 3 seconds.",
+            "Dealing {{as|physical damage}} to enemy champions inflicts " "them with {{tip|Grievous Wounds}} for 3 seconds.",
         ),
     ),
     "Mosstomper Seedling": (
-        (
-            "passive",
-            "Jungle Companions",
-            "Summon a ''Mosstomper Seedling'' companion to assist you in "
-            "combat against monsters.",
-        ),
+        ("passive", "Jungle Companions", "Summon a ''Mosstomper Seedling'' companion to assist you in " "combat against monsters."),
         (
             "passive",
             "Mosstomper's Courage",
@@ -305,20 +271,12 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             "passive",
             "Grievous Wounds",
-            "Dealing {{as|magic damage}} to enemy champions inflicts them "
-            "with {{tip|Grievous Wounds}} for 3 seconds.",
+            "Dealing {{as|magic damage}} to enemy champions inflicts them " "with {{tip|Grievous Wounds}} for 3 seconds.",
         ),
     ),
-    "Phantom Dancer": (
-        ("passive", "Spectral Waltz", "Become permanently {{tip|ghosted}}."),
-    ),
+    "Phantom Dancer": (("passive", "Spectral Waltz", "Become permanently {{tip|ghosted}}."),),
     "Plated Steelcaps": (
-        (
-            "passive",
-            "Plating",
-            "Reduces all incoming {{tip|basic damage}} by 10% (''excluding "
-            "from [[turret]] attacks'').",
-        ),
+        ("passive", "Plating", "Reduces all incoming {{tip|basic damage}} by 10% (''excluding " "from [[turret]] attacks'')."),
     ),
     "Protoplasm Harness": (
         (
@@ -336,41 +294,15 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         ),
     ),
     "Randuin's Omen": (
-        (
-            "passive",
-            "Resilience",
-            "Reduces incoming damage from {{tip|critical strike|critical "
-            "strikes}} by 30%.",
-        ),
-        (
-            "active",
-            "Humility",
-            "Unleash a shockwave around you that {{tip|slow|slows}} "
-            "nearby enemies by 70% for 2 seconds.",
-        ),
+        ("passive", "Resilience", "Reduces incoming damage from {{tip|critical strike|critical " "strikes}} by 30%."),
+        ("active", "Humility", "Unleash a shockwave around you that {{tip|slow|slows}} " "nearby enemies by 70% for 2 seconds."),
     ),
-    "Refillable Potion": (
-        (
-            "passive",
-            None,
-            "Holds charges that refill upon visiting the [[shop]].",
-        ),
-    ),
+    "Refillable Potion": (("passive", None, "Holds charges that refill upon visiting the [[shop]]."),),
     "Rylai's Crystal Scepter": (
-        (
-            "passive",
-            "Rimefrost",
-            "Dealing {{tip|ability damage}} {{tip|slow|slows}} affected "
-            "[[unit]]s by 30% for 1 second.",
-        ),
+        ("passive", "Rimefrost", "Dealing {{tip|ability damage}} {{tip|slow|slows}} affected " "[[unit]]s by 30% for 1 second."),
     ),
     "Scorchclaw Pup": (
-        (
-            "passive",
-            "Jungle Companions",
-            "Summon a ''Scorchclaw Pup'' companion to assist you in "
-            "combat against monsters.",
-        ),
+        ("passive", "Jungle Companions", "Summon a ''Scorchclaw Pup'' companion to assist you in " "combat against monsters."),
         (
             "passive",
             "Scorchclaw's Slash",
@@ -424,14 +356,12 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
         (
             "passive",
             "Haunt",
-            "Gain {{as|{{rd|20|10}} '''bonus''' movement speed}} while "
-            "out-of-combat with enemy champions for 3 seconds.",
+            "Gain {{as|{{rd|20|10}} '''bonus''' movement speed}} while " "out-of-combat with enemy champions for 3 seconds.",
         ),
         (
             "active",
             "Wraith Step",
-            "Gain {{as|{{rd|20%|15%}} '''bonus''' movement speed}} and "
-            "{{tip|ghosted|ghosting}} for {{rd|6|4}} seconds.",
+            "Gain {{as|{{rd|20%|15%}} '''bonus''' movement speed}} and " "{{tip|ghosted|ghosting}} for {{rd|6|4}} seconds.",
         ),
     ),
     "Zhonya's Hourglass": (
@@ -449,9 +379,7 @@ CERTIFIED_EFFECT_TEXT: dict[str, tuple[tuple[str, str, str], ...]] = {
 }
 
 
-def effect_fingerprint(
-    item: dict[str, Any],
-) -> tuple[tuple[str, str | None, str], ...]:
+def effect_fingerprint(item: dict[str, Any]) -> tuple[tuple[str, str | None, str], ...]:
     """One item's current ``(kind, effect_name, full_text)`` triples.
 
     The certification suite diffs a cached item's live passive and active text

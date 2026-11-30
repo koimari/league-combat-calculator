@@ -3,11 +3,12 @@ from typing import Any
 from ..healing_helpers import ability_json, cast_slot_times, parsed_rank
 from .engine import SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, ability_slot, no_damage, ranked_slot, typed_damage, with_item_on_hit_specs,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_slot, no_damage, ranked_slot, typed_damage, with_item_on_hit_specs
 from .shared_mechanics import empowered_auto_entry
 from .slot_entries import on_hit_entry
 from .slot_extract import extract_cooldown, extract_named
 from .slotlib import simple_damage
+
 
 @ability_slot()
 def _kayle_passive(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -19,8 +20,9 @@ def _kayle_passive(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         )
     value = extract_named(ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target)
     result = on_hit_entry("Divine Ascent (Aflame wave)", value, "magic")
-    result["detail"] = ("Level 11 Aflame wave on every Exalted basic attack; range and Zeal are state.")
+    result["detail"] = "Level 11 Aflame wave on every Exalted basic attack; range and Zeal are state."
     return result
+
 
 @ranked_slot
 def _kayle_e(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -37,20 +39,18 @@ def _kayle_e(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
         detail=("Passive on-hit plus one empowered attack; the active rider scales " "with target missing health and AP."),
     )
 
+
 def _kayle_r(ctx: SlotCtx) -> dict[str, Any] | None:
     result = typed_damage(ctx, "Magic Damage", "magic", time_offset=2.5)
     if result:
-        result["detail"] = ("Divine Judgment damage resolves after the sourced 2.5-second " "invulnerability window.")
+        result["detail"] = "Divine Judgment damage resolves after the sourced 2.5-second " "invulnerability window."
     return result
+
 
 SLOTS = {
     "P": _kayle_passive,
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-    "W": lambda ctx: no_damage(
-        ctx,
-        name="Celestial Blessing",
-        reason="Heal, ally targeting and movement speed are support/utility state.",
-    ),
+    "W": lambda ctx: no_damage(ctx, name="Celestial Blessing", reason="Heal, ally targeting and movement speed are support/utility state."),
     "E": _kayle_e,
     "R": _kayle_r,
 }
@@ -63,6 +63,7 @@ _ON_HIT_SPECS: dict[str, dict] = {"E": {"effectiveness": 1.0, "hits": 1, "trigge
 
 parse_abilities = with_item_on_hit_specs(parse_abilities, _ON_HIT_SPECS)
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     w_rank = parsed_rank(ctx.ability_damages, "W")
     w_heal = extract_named(ability_json(ctx.champion_data, "W"), "Heal", w_rank, ctx.champion_stats)
@@ -70,5 +71,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         {"time": cast_time, "amount": w_heal, "source": "Celestial Blessing", "kind": "champion_ability", "actor_wide": True}
         for cast_time in cast_slot_times(ctx.cast_timeline, "W")
     ]
+
 
 SELF_HEALING_RULE = self_healing_rule("Kayle")(derive_self_healing)

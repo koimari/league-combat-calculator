@@ -126,11 +126,7 @@ class Source:
         previous_end = 0
         for node in self.tree.body:
             spelled = isinstance(node, (ast.Import, ast.ImportFrom))
-            sorts_later = (
-                spelled
-                and not is_future_import(node)
-                and (import_sort_key(import_statement(node, node.names)) > key)
-            )
+            sorts_later = spelled and not is_future_import(node) and (import_sort_key(import_statement(node, node.names)) > key)
             if sorts_later:
                 return self._span_start(node, previous_end)
             previous_end = node.end_lineno or node.lineno
@@ -232,21 +228,15 @@ class Plan:
             reads = set().union(*(free_names(u.node) for u in module.units))
             for name in sorted(reads - module.bound):
                 if (target := self.home.get(name)) is not None:
-                    module.imports.append(
-                        relative_import(target.parts, module.pkg, name)
-                    )
+                    module.imports.append(relative_import(target.parts, module.pkg, name))
                     module.deps.add(target.key)
                 elif name in self.source.import_of:
                     module.imports.append(self.source.render_import(name, module.pkg))
                 elif name in residue_bound:
-                    module.imports.append(
-                        relative_import(self.source.parts, module.pkg, name)
-                    )
+                    module.imports.append(relative_import(self.source.parts, module.pkg, name))
                     module.deps.add(self.source.path.as_posix())
                 else:
-                    refusals.append(
-                        f"unresolved: {module.key} reads {name}, bound nowhere"
-                    )
+                    refusals.append(f"unresolved: {module.key} reads {name}, bound nowhere")
         if refusals:
             raise Refusal("\n".join(refusals))
         for module in self.modules:
@@ -264,9 +254,7 @@ class Plan:
             state[node] = 1
             for nxt in graph.get(node, ()):
                 if state.get(nxt) == 1:
-                    raise Refusal(
-                        "cycle: " + " -> ".join([*trail[trail.index(nxt) :], nxt])
-                    )
+                    raise Refusal("cycle: " + " -> ".join([*trail[trail.index(nxt) :], nxt]))
                 if nxt not in state:
                     walk(nxt, [*trail, nxt])
             state[node] = 2
@@ -279,18 +267,12 @@ class Plan:
         """The names the residue's ``__all__`` still publishes, in source order."""
         exports = self.source.exports
         elements = exports.node.value.elts if exports else []
-        return tuple(
-            element.value
-            for element in elements
-            if isinstance(element, ast.Constant) and element.value not in self.moved
-        )
+        return tuple(element.value for element in elements if isinstance(element, ast.Constant) and element.value not in self.moved)
 
     def _residue_reads(self) -> set[str]:
         """Every name the residue still needs, a re-export through ``__all__`` included."""
         body = self.source.tree.body
-        kept = [
-            n for n in body if not isinstance(n, MOVABLE) and not is_future_import(n)
-        ]
+        kept = [n for n in body if not isinstance(n, MOVABLE) and not is_future_import(n)]
         kept += [unit.node for unit in self.residue_units]
         reads = set().union(*(free_names(node) for node in kept)) if kept else set()
         return reads | set(self.kept_exports)
@@ -347,9 +329,7 @@ def build_residue(plan: Plan) -> str:
     dropped, replaced = _unread_imports(plan)
     export_lines, export_text = _residue_exports(plan)
     dropped |= export_lines
-    dropped.update(
-        n for m in plan.modules for u in m.units for n in range(u.start, u.end + 1)
-    )
+    dropped.update(n for m in plan.modules for u in m.units for n in range(u.start, u.end + 1))
     replaced |= export_text
     kept: list[str] = []
     at: dict[int, int] = {}
@@ -362,10 +342,7 @@ def build_residue(plan: Plan) -> str:
             kept.append(line)
         if number == source.import_end:
             anchor = len(kept)
-    placed = [
-        (at.get(source.import_anchor(statement), anchor), order, statement)
-        for order, statement in enumerate(plan.residue_imports)
-    ]
+    placed = [(at.get(source.import_anchor(statement), anchor), order, statement) for order, statement in enumerate(plan.residue_imports)]
     for index, _, statement in sorted(placed, reverse=True):
         kept.insert(index, statement)
     return source.newline.join(kept)
@@ -390,46 +367,28 @@ def print_plan(plan: Plan) -> str:
     """What a ``--check`` run prints: units, sizes, imports, graph, readers."""
     units = sum(len(m.units) for m in plan.modules)
     report = [
-        f"source: {plan.source.path.as_posix()} "
-        f"({len(plan.source.lines)} lines, {len(plan.source.units)} units)",
-        f"moving {units} units into {len(plan.modules)} modules; "
-        f"{len(plan.residue_units)} units stay\n",
+        f"source: {plan.source.path.as_posix()} " f"({len(plan.source.lines)} lines, {len(plan.source.units)} units)",
+        f"moving {units} units into {len(plan.modules)} modules; " f"{len(plan.residue_units)} units stay\n",
     ]
     for module in plan.modules:
         size = sum(unit.end - unit.start + 1 for unit in module.units)
         names = ", ".join(n for u in module.units for n in u.names)
-        report += [
-            f"{module.key}  ({size} lines, {len(module.units)} units)",
-            f"  units: {names}",
-        ]
+        report += [f"{module.key}  ({size} lines, {len(module.units)} units)", f"  units: {names}"]
         report += [f"    {s}" for s in module.imports] + [""]
-    edges = (
-        f"  {m.key} -> {', '.join(sorted(m.deps)) or '(leaf)'}" for m in plan.modules
-    )
+    edges = (f"  {m.key} -> {', '.join(sorted(m.deps)) or '(leaf)'}" for m in plan.modules)
     report += ["graph:", *edges]
-    report += [
-        "\nresidue imports back:",
-        *(f"  {s}" for s in plan.residue_imports or ["(none)"]),
-    ]
+    report += ["\nresidue imports back:", *(f"  {s}" for s in plan.residue_imports or ["(none)"])]
     sites = sum(len(v) for v in plan.rewrites.values())
     report.append(f"\nreaders: {sites} sites in {len(plan.rewrites)} files")
-    report += [
-        f"  {path}:{site}" for path, group in plan.rewrites.items() for site in group
-    ]
+    report += [f"  {path}:{site}" for path, group in plan.rewrites.items() for site in group]
     return "\n".join(report)
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        description="Split a module into a package of modules."
-    )
+    parser = argparse.ArgumentParser(description="Split a module into a package of modules.")
     parser.add_argument("assignment", type=Path, help="the assignment JSON")
-    parser.add_argument(
-        "--write", action="store_true", help="write instead of printing the plan"
-    )
-    parser.add_argument(
-        "--check", action="store_true", help="print the plan (the default)"
-    )
+    parser.add_argument("--write", action="store_true", help="write instead of printing the plan")
+    parser.add_argument("--check", action="store_true", help="print the plan (the default)")
     args = parser.parse_args(argv)
     assignment = json.loads(args.assignment.read_text(encoding="utf-8"))
     try:

@@ -14,6 +14,7 @@ PACKET_SHA256 = "004116a55524cf55d387d236bcd22e8fbad9b79deb5679fc0c2be4257d364c0
 
 _P_LEVEL_ROW = "Max Health Damage"
 
+
 def _fury_of_the_xersai(compiled):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = compiled(ctx)
@@ -27,13 +28,15 @@ def _fury_of_the_xersai(compiled):
         if amount <= 0.0:
             return entry
         entry["self_heal_state"] = {"fury": fury, "amount": amount}
-        entry["detail"] = (f"Burrow consumes {fury} Fury: {fury}% of {percent:g}% maximum " f"health ({amount:.1f})")
+        entry["detail"] = f"Burrow consumes {fury} Fury: {fury}% of {percent:g}% maximum " f"health ({amount:.1f})"
         return entry
 
     return parse
 
+
 def _queens_wrath(ctx: SlotCtx) -> dict[str, Any] | None:
     return typed_damage(ctx, "Total Bonus Physical Damage", "physical", time_offset=0.0)
+
 
 @ranked_slot
 def _furious_bite(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -49,11 +52,12 @@ def _furious_bite(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     else:
         value = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
         dtype = "physical"
-        detail = (f"Fury {fury}/100: the physical bite (70-170 + 60% bonus AD); " "at 100 Fury the E packet prices the true-damage variant")
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, dtype, event_order_certified="single_hit",)
+        detail = f"Fury {fury}/100: the physical bite (70-170 + 60% bonus AD); " "at 100 Fury the E packet prices the true-damage variant"
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, dtype, event_order_certified="single_hit")
     entry["parts"] = (DamagePart(dtype, value),)
     entry["detail"] = detail
     return entry
+
 
 MODULE_CC = {"Q": "none", "W": "knockup", "E": "none", "R": "none", "P": "none"}
 
@@ -67,6 +71,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     cc_kinds=MODULE_CC,
 )
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing: list[dict[str, Any]] = []
     burrow = ability_payload(ctx.ability_damages, "passive").get("self_heal_state")
@@ -78,5 +83,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 {"time": w_casts[0], "amount": amount, "source": "Fury of the Xer'Sai", "kind": "champion_passive", "actor_wide": True}
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Rek'Sai")(derive_self_healing)

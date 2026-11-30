@@ -11,7 +11,7 @@ from .module_helpers import ability_slot, ranked_slot, typed_damage
 from .packet_module import build_packet_module
 from .slot_cc import CC_PER_PART
 from .slot_entries import STEROID_ZERO, damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import with_item_on_hits
 
 PACKET_SHA256 = "3f503513da5502ab7521ed9ad58c654c8729e4f4bc857719f6e74c8ed5cbabb8"
@@ -23,6 +23,7 @@ _P_STACK_SECONDS = data_value(spell_object("Zaahen", "ZaahenPassive"), "FallOffD
 _P_PER_STACK_OCCURRENCE = 0
 _P_MAX_STACK_OCCURRENCE = 1
 
+
 def _determination_percent(ctx: SlotCtx, occurrence: int) -> float:
     ability = ctx.ability("P")
     leveling = find_named_leveling(ability, "Per-Level Scaling", occurrence=occurrence)
@@ -33,12 +34,13 @@ def _determination_percent(ctx: SlotCtx, occurrence: int) -> float:
         )
     return sum_modifiers(leveling, ctx.level, level=ctx.level)
 
+
 @ability_slot("P")
 def _cultivation_of_war(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     requested = ctx.options.get("p_determination_stacks")
     per_stack = _determination_percent(ctx, _P_PER_STACK_OCCURRENCE)
     filled = _determination_percent(ctx, _P_MAX_STACK_OCCURRENCE)
-    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO)
     if requested is None:
         entry["stat_ramp"] = {
             "per_stack": {"bonus_attack_damage": per_stack / 100.0 * ctx.stat("attack_damage")},
@@ -72,7 +74,9 @@ def _cultivation_of_war(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]
     )
     return entry
 
+
 _cultivation_of_war.phase = BUFF
+
 
 @ranked_slot
 def _darkin_glaive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -82,37 +86,32 @@ def _darkin_glaive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
     except (TypeError, ValueError):
         variant = 0
     variant = max(0, min(variant, 2))
-    attributes = ("Total Physical Damage", "Physical Damage per Hit", "Bonus Physical Damage",)
+    attributes = ("Total Physical Damage", "Physical Damage per Hit", "Bonus Physical Damage")
     attribute = attributes[variant]
     sourced_amount = extract_named(ability, attribute, rank, ctx.stats, ctx.target)
     count = 2 if variant < 2 else 1
     amount = sourced_amount / 2.0 if variant == 0 else sourced_amount
     entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        sourced_amount if variant != 1 else sourced_amount * count,
-        "physical",
+        ability_name(ability), rank, extract_cooldown(ability, rank), sourced_amount if variant != 1 else sourced_amount * count, "physical"
     )
     entry["parts"] = (
         DamagePart(
-            "physical",
-            amount=amount,
-            count=count,
-            time_offset=0.0,
-            hit_interval=0.0,
-            cc_kind="knockup" if variant == 2 else "none",
+            "physical", amount=amount, count=count, time_offset=0.0, hit_interval=0.0, cc_kind="knockup" if variant == 2 else "none"
         ),
     )
     entry["detail"] = f"Q variant: {attribute}."
     return entry
 
+
 _darkin_glaive.phase = "damage"
+
 
 def _dreaded_return(ctx: SlotCtx) -> dict[str, Any] | None:
     return typed_damage(ctx, "Total Physical Damage", "physical", time_offset=0.0)
 
+
 MODULE_CC = {"Q": CC_PER_PART, "W": "stun", "E": "none", "R": "none", "P": "none"}
+
 
 def _with_r_armor_pen(parser: Any) -> Any:
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -130,17 +129,15 @@ def _with_r_armor_pen(parser: Any) -> Any:
 
     return parse
 
+
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Zaahen",
     PACKET_SHA256,
     assumption_overrides=(
-        "The Darkin Glaive prices both strikes (Physical Damage per Hit x 2 "
-        "== Total Physical Damage).",
-        "Dreaded Return prices both legs: the cached Total Physical Damage row, "
-        "70/110/150/190/230.",
+        "The Darkin Glaive prices both strikes (Physical Damage per Hit x 2 " "== Total Physical Damage).",
+        "Dreaded Return prices both legs: the cached Total Physical Damage row, " "70/110/150/190/230.",
         "It adds 80% bonus AD and equals Initial + Subsequent Physical Damage.",
-        "W's aggregate is declared at the cast boundary; the glaive's travel to "
-        "maximum range is not authored.",
+        "W's aggregate is declared at the cast boundary; the glaive's travel to " "maximum range is not authored.",
     ),
     single_hit_slots=frozenset({"E"}),
     packet_part_timings={"R": {"time_offset": _R_SLAM_DELAY_SECONDS}},
@@ -149,17 +146,19 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     cc_kinds=MODULE_CC,
 )
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     q_rank = _healing.parsed_rank(ctx.ability_damages, "Q")
     q_heal_pct = _healing.leveling_value(_healing.ability_json(ctx.champion_data, "Q"), "Champion Healing", q_rank)
     q_heal = q_heal_pct / 100.0 * champion_stat(ctx.champion_stats, "health")
     for payment in ctx.payments(_healing.HealAnchor.CAST, "Q"):
-        _healing.heal_from_damage(healing, payment.event, q_heal, "The Darkin Glaive", link_to_damage=False,)
+        _healing.heal_from_damage(healing, payment.event, q_heal, "The Darkin Glaive", link_to_damage=False)
     r_rank = _healing.parsed_rank(ctx.ability_damages, "R")
-    r_heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Healing per Champion hit", r_rank, ctx.champion_stats, {},)
+    r_heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Healing per Champion hit", r_rank, ctx.champion_stats, {})
     for payment in ctx.payments(_healing.HealAnchor.CAST, "R"):
-        _healing.heal_from_damage(healing, payment.event, r_heal, "Grim Deliverance", link_to_damage=False,)
+        _healing.heal_from_damage(healing, payment.event, r_heal, "Grim Deliverance", link_to_damage=False)
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Zaahen")(derive_self_healing)

@@ -6,12 +6,10 @@ from typing import Any
 _LEVEL_ROW_NUMBER = re.compile(r"\d+(?:\.\d+)?")
 _PROSE_SECONDS_RE = re.compile(r"(?<![\w.])(?P<value>\d+(?:\.\d+)?)\s+seconds?\b", re.IGNORECASE)
 _PROSE_SHIELD_SECONDS_RE = re.compile(
-    r"\bshield(?:s|ed|ing)?\b.*?\bfor\s+(?:up to\s+)?"
-    r"(?P<value>\d+(?:\.\d+)?)\s+seconds?\b",
-    re.IGNORECASE,
+    r"\bshield(?:s|ed|ing)?\b.*?\bfor\s+(?:up to\s+)?" r"(?P<value>\d+(?:\.\d+)?)\s+seconds?\b", re.IGNORECASE
 )
-_PROSE_INVULNERABILITY_DELAY_RE = re.compile(r"\bdescends?\b.*?\bover\s+(?P<value>\d+(?:\.\d+)?)\s+seconds?\b", re.IGNORECASE,)
-_PROSE_INVULNERABILITY_DURATION_RE = re.compile(r"\binvulnerable\b.*?\bfor\s+(?P<value>\d+(?:\.\d+)?)\s+seconds?\b", re.IGNORECASE,)
+_PROSE_INVULNERABILITY_DELAY_RE = re.compile(r"\bdescends?\b.*?\bover\s+(?P<value>\d+(?:\.\d+)?)\s+seconds?\b", re.IGNORECASE)
+_PROSE_INVULNERABILITY_DURATION_RE = re.compile(r"\binvulnerable\b.*?\bfor\s+(?P<value>\d+(?:\.\d+)?)\s+seconds?\b", re.IGNORECASE)
 _PROSE_CONTROL_DURATION_RE = re.compile(
     r"\b(?:airborne|charm(?:s|ed|ing)?|fear(?:s|ed|ing)?|"
     r"immobiliz(?:e|es|ed|ing)|knockback|knockup|"
@@ -23,11 +21,10 @@ _PROSE_CONTROL_DURATION_RE = re.compile(
     re.IGNORECASE,
 )
 _PROSE_DAMAGE_REDUCTION_CAP_RE = re.compile(
-    r"\bcapped\s+at\s+(?P<value>\d+(?:\.\d+)?)\s*%\s+of\s+"
-    r"(?:the\s+)?damage\s+instance\b",
-    re.IGNORECASE,
+    r"\bcapped\s+at\s+(?P<value>\d+(?:\.\d+)?)\s*%\s+of\s+" r"(?:the\s+)?damage\s+instance\b", re.IGNORECASE
 )
-_PROSE_DAMAGE_REDUCTION_RE = re.compile(r"\b(?:gains?|has)\s+(?P<value>\d+(?:\.\d+)?)\s*%\s+" r"damage\s+reduction\b", re.IGNORECASE,)
+_PROSE_DAMAGE_REDUCTION_RE = re.compile(r"\b(?:gains?|has)\s+(?P<value>\d+(?:\.\d+)?)\s*%\s+" r"damage\s+reduction\b", re.IGNORECASE)
+
 
 def effect_description(ability: Mapping[str, Any], effect_index: int) -> str:
     effects = ability.get("effects")
@@ -38,6 +35,7 @@ def effect_description(ability: Mapping[str, Any], effect_index: int) -> str:
         return ""
     description = effect.get("description")
     return "" if description is None else str(description)
+
 
 @dataclass(frozen=True)
 class CachedSentence:
@@ -65,12 +63,15 @@ class CachedSentence:
         match = self.match(ability)
         return float(match.group("seconds")), int(match.group("stacks"))
 
+
 def _prose_value(pattern: re.Pattern[str], ability: Mapping[str, Any], effect_index: int) -> float | None:
     match = pattern.search(effect_description(ability, effect_index))
     return float(match.group("value")) if match else None
 
+
 def extract_description_duration(ability: Mapping[str, Any], effect_index: int = 0) -> float | None:
     return _prose_value(_PROSE_SECONDS_RE, ability, effect_index)
+
 
 def extract_description_shield_duration(ability: Mapping[str, Any], effect_index: int = 0) -> float | None:
     description = effect_description(ability, effect_index)
@@ -81,22 +82,27 @@ def extract_description_shield_duration(ability: Mapping[str, Any], effect_index
             return float(match.group("value"))
     return None
 
+
 def extract_description_invulnerability_timing(ability: Mapping[str, Any], effect_index: int = 0) -> tuple[float | None, float | None]:
     return (
         _prose_value(_PROSE_INVULNERABILITY_DELAY_RE, ability, effect_index),
         _prose_value(_PROSE_INVULNERABILITY_DURATION_RE, ability, effect_index),
     )
 
+
 def extract_description_control_duration(ability: dict[str, Any], effect_index: int = 0) -> float | None:
     durations = extract_description_control_durations(ability, effect_index)
     return durations[0] if durations else None
+
 
 def extract_description_control_durations(ability: Mapping[str, Any], effect_index: int = 0) -> list[float]:
     description = effect_description(ability, effect_index)
     return [float(match.group("value")) for match in _PROSE_CONTROL_DURATION_RE.finditer(description)]
 
+
 def extract_description_damage_reduction_cap(ability: Mapping[str, Any], effect_index: int = 0) -> float | None:
     return _prose_value(_PROSE_DAMAGE_REDUCTION_CAP_RE, ability, effect_index)
+
 
 def extract_description_damage_reduction(ability: Mapping[str, Any], effect_index: int = 0) -> float | None:
     return _prose_value(_PROSE_DAMAGE_REDUCTION_RE, ability, effect_index)

@@ -3,10 +3,12 @@ from __future__ import annotations
 from types import MappingProxyType
 from typing import NamedTuple
 
+
 class DefenseWindowOptions(NamedTuple):
     active: str
     active_from: str
     active_seconds: str
+
 
 W_WINDOW = DefenseWindowOptions("w_active", "w_active_from", "w_active_seconds")
 E_WINDOW = DefenseWindowOptions("e_active", "e_active_from", "e_active_seconds")

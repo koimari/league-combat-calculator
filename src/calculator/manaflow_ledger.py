@@ -4,13 +4,14 @@ import math
 from dataclasses import dataclass, fields
 from typing import Any
 
-from .resource_events import (_EPS, OP_MAX_INCREASE, RESOURCE_KIND_MANA, TIER_RESTORE, ResourceEvent,)
+from .resource_events import _EPS, OP_MAX_INCREASE, RESOURCE_KIND_MANA, TIER_RESTORE, ResourceEvent
 
 TRIGGER_ABILITY_CAST = "ability_cast"
 
 TRIGGER_BASIC_ATTACK = "basic_attack"
 
 MANAFLOW_TRIGGERS = frozenset({TRIGGER_ABILITY_CAST, TRIGGER_BASIC_ATTACK})
+
 
 @dataclass(frozen=True, slots=True)
 class ManaflowDeclaration:
@@ -50,8 +51,9 @@ class ManaflowDeclaration:
         published["atom"] = list(self.atom)
         return published
 
+
 class ManaflowLedger:
-    def __init__(self, declaration: ManaflowDeclaration, *, owner: str, authored_bonus_mana: float = 0.0,) -> None:
+    def __init__(self, declaration: ManaflowDeclaration, *, owner: str, authored_bonus_mana: float = 0.0) -> None:
         if isinstance(authored_bonus_mana, bool) or not math.isfinite(float(authored_bonus_mana)):
             raise ValueError(f"authored_bonus_mana must be finite, got {authored_bonus_mana!r}")
         if float(authored_bonus_mana) < 0.0:
@@ -63,7 +65,7 @@ class ManaflowLedger:
         self._last_time = 0.0
         from .state_machines import ManaflowChargeFSM
 
-        self._charges_fsm = ManaflowChargeFSM(max_charges=declaration.max_charges, charge_interval=declaration.charge_interval,)
+        self._charges_fsm = ManaflowChargeFSM(max_charges=declaration.max_charges, charge_interval=declaration.charge_interval)
 
     @property
     def owner(self) -> str:
@@ -132,7 +134,7 @@ class ManaflowLedger:
             )
         if target_kind not in {"champion", "minion"}:
             raise ValueError(f"unknown Manaflow target_kind {target_kind!r}; supported: " "champion, minion")
-        grant = (self._declaration.bonus_mana_per_champion if target_kind == "champion" else self._declaration.bonus_mana_per_trigger)
+        grant = self._declaration.bonus_mana_per_champion if target_kind == "champion" else self._declaration.bonus_mana_per_trigger
         room = self._declaration.bonus_mana_max - self._bonus_total
         if room <= _EPS:
             return (

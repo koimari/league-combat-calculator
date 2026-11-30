@@ -4,8 +4,17 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 
 from ..item_behavior import (
-    AttackCooldownRefundRule, BehaviorRule, BuildContext, CritDamageBonusRule, CritOccurrence, EngineLane, ForcedCritRule,
-    KernelField, RuleFamily, compiled_value, flat_fields,
+    AttackCooldownRefundRule,
+    BehaviorRule,
+    BuildContext,
+    CritDamageBonusRule,
+    CritOccurrence,
+    EngineLane,
+    ForcedCritRule,
+    KernelField,
+    RuleFamily,
+    compiled_value,
+    flat_fields,
 )
 from ..value_ref import AnyValueRef, resolve
 from .interpretation_error import InterpretationError
@@ -23,7 +32,7 @@ FORCED_CRIT_TEMP_HEALTH_DURATION_FIELD = "forced_crit_temporary_health_duration"
 CRIT_PAYLOAD_REFERENCES: Mapping[type, tuple[tuple[str, str], ...]] = {
     CritDamageBonusRule: ((CRIT_DAMAGE_BONUS_FIELD, "bonus"),),
     AttackCooldownRefundRule: ((COOLDOWN_REFUND_FIELD, "refund_fraction"),),
-    ForcedCritRule: ((FORCED_CRIT_RATIO_FIELD, "reduced_ratio"), (FORCED_CRIT_COOLDOWN_FIELD, "cooldown"),),
+    ForcedCritRule: ((FORCED_CRIT_RATIO_FIELD, "reduced_ratio"), (FORCED_CRIT_COOLDOWN_FIELD, "cooldown")),
 }
 
 FORCED_CRIT_HEAL_REFERENCES: tuple[tuple[str, str], ...] = (
@@ -32,6 +41,7 @@ FORCED_CRIT_HEAL_REFERENCES: tuple[tuple[str, str], ...] = (
     (FORCED_CRIT_HEAL_MISSING_HEALTH_FIELD, "missing_health_ratio"),
     (FORCED_CRIT_TEMP_HEALTH_DURATION_FIELD, "temporary_health_duration"),
 )
+
 
 def crit_references(rule: BehaviorRule) -> tuple[tuple[str, AnyValueRef], ...]:
     payload = rule.payload
@@ -43,14 +53,17 @@ def crit_references(rule: BehaviorRule) -> tuple[tuple[str, AnyValueRef], ...]:
         references.extend((name, getattr(payload.heal, attribute)) for name, attribute in FORCED_CRIT_HEAL_REFERENCES)
     return tuple(references)
 
+
 def crit_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     return tuple(
-        KernelField(name=name, value=resolve(reference, ctx.level), lane=lane, rule_id=rule.mechanic_id,)
+        KernelField(name=name, value=resolve(reference, ctx.level), lane=lane, rule_id=rule.mechanic_id)
         for name, reference in crit_references(rule)
     )
 
+
 def _flat_fields(rule: BehaviorRule, lane: EngineLane) -> tuple[KernelField, ...]:
-    return flat_fields(rule, crit_references(rule), lane, InterpretationError, reader="declared_crit_profile",)
+    return flat_fields(rule, crit_references(rule), lane, InterpretationError, reader="declared_crit_profile")
+
 
 @dataclass(frozen=True, slots=True)
 class ForcedCrit:
@@ -64,10 +77,12 @@ class ForcedCrit:
     heal_missing_health_ratio: float
     temporary_health_duration: float
 
+
 @dataclass(frozen=True, slots=True)
 class CooldownRefund:
     owner: str
     fraction: float
+
 
 @dataclass(frozen=True, slots=True)
 class CritProfile:
@@ -75,14 +90,15 @@ class CritProfile:
     forced_crit: ForcedCrit | None
     cooldown_refund: CooldownRefund | None
 
+
 def _field(fields: tuple[KernelField, ...], name: str) -> float:
     return compiled_value(
         fields,
         name,
         InterpretationError,
-        f"no crit-profile field named {name!r} was compiled; the engine asked "
-        "a declaration a question it does not answer",
+        f"no crit-profile field named {name!r} was compiled; the engine asked " "a declaration a question it does not answer",
     )
+
 
 def _forced_crit(rule: BehaviorRule, fields: tuple[KernelField, ...]) -> ForcedCrit:
     payload = rule.payload
@@ -101,10 +117,12 @@ def _forced_crit(rule: BehaviorRule, fields: tuple[KernelField, ...]) -> ForcedC
         temporary_health_duration=(_field(fields, FORCED_CRIT_TEMP_HEALTH_DURATION_FIELD) if heals else 0.0),
     )
 
+
 def declared_crit_profile(owners: Sequence[str]) -> CritProfile:
     return _fold(owners, lambda rule: _flat_fields(rule, EngineLane.PAIR_ENGINE))
 
-def _fold(owners: Sequence[str], compile_fields: Callable[[BehaviorRule], tuple[KernelField, ...]],) -> CritProfile:
+
+def _fold(owners: Sequence[str], compile_fields: Callable[[BehaviorRule], tuple[KernelField, ...]]) -> CritProfile:
     damage_bonus = 0.0
     forced: ForcedCrit | None = None
     refund: CooldownRefund | None = None
@@ -132,9 +150,22 @@ def _fold(owners: Sequence[str], compile_fields: Callable[[BehaviorRule], tuple[
             forced = _forced_crit(rule, fields)
     return CritProfile(damage_bonus=damage_bonus, forced_crit=forced, cooldown_refund=refund)
 
+
 __all__ = [
-    'COOLDOWN_REFUND_FIELD', 'CRIT_DAMAGE_BONUS_FIELD', 'CRIT_PAYLOAD_REFERENCES', 'FORCED_CRIT_COOLDOWN_FIELD',
-    'FORCED_CRIT_HEAL_BASE_AD_FIELD', 'FORCED_CRIT_HEAL_BASE_AD_RANGED_FIELD', 'FORCED_CRIT_HEAL_MISSING_HEALTH_FIELD',
-    'FORCED_CRIT_HEAL_REFERENCES', 'FORCED_CRIT_RATIO_FIELD', 'FORCED_CRIT_TEMP_HEALTH_DURATION_FIELD', 'CooldownRefund',
-    'CritProfile', 'ForcedCrit', 'crit_fields', 'crit_references', 'declared_crit_profile',
+    "COOLDOWN_REFUND_FIELD",
+    "CRIT_DAMAGE_BONUS_FIELD",
+    "CRIT_PAYLOAD_REFERENCES",
+    "FORCED_CRIT_COOLDOWN_FIELD",
+    "FORCED_CRIT_HEAL_BASE_AD_FIELD",
+    "FORCED_CRIT_HEAL_BASE_AD_RANGED_FIELD",
+    "FORCED_CRIT_HEAL_MISSING_HEALTH_FIELD",
+    "FORCED_CRIT_HEAL_REFERENCES",
+    "FORCED_CRIT_RATIO_FIELD",
+    "FORCED_CRIT_TEMP_HEALTH_DURATION_FIELD",
+    "CooldownRefund",
+    "CritProfile",
+    "ForcedCrit",
+    "crit_fields",
+    "crit_references",
+    "declared_crit_profile",
 ]

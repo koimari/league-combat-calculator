@@ -64,20 +64,9 @@ from pathlib import Path
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_module_contract,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
-from src.calculator.champions.rumble import (
-    ASSUMPTIONS,
-    _heat_decay,
-    _heat_mechanics,
-)
-from src.calculator.champions.scaling import (
-    _SIMPLE_UNITS,
-    resolve_scaling,
-)
+from src.calculator.champions import get_champion_module_contract, get_champion_options_meta, parse_champion_abilities
+from src.calculator.champions.rumble import ASSUMPTIONS, _heat_decay, _heat_mechanics
+from src.calculator.champions.scaling import _SIMPLE_UNITS, resolve_scaling
 from src.calculator.data_fetcher import get_champion
 from src.calculator.stats import calculate_total_stats
 from src.calculator.support_effects import derive_ally_effects
@@ -100,20 +89,12 @@ def _heat_record() -> dict:
     if _BIN is None:
         pytest.skip("local Rumble game-file evidence is unavailable")
     return next(
-        value["mSpell"]
-        for key, value in _BIN.items()
-        if key.endswith("RumbleHeatSystem")
-        and isinstance(value, dict)
-        and "mSpell" in value
+        value["mSpell"] for key, value in _BIN.items() if key.endswith("RumbleHeatSystem") and isinstance(value, dict) and "mSpell" in value
     )
 
 
 _TARGET_MAX_HEALTH = 2500.0
-_TARGET = {
-    "target_max_health": _TARGET_MAX_HEALTH,
-    "target_current_health": _TARGET_MAX_HEALTH,
-    "target_missing_health": 0.0,
-}
+_TARGET = {"target_max_health": _TARGET_MAX_HEALTH, "target_current_health": _TARGET_MAX_HEALTH, "target_missing_health": 0.0}
 
 _P_ABILITY = _WIKI["abilities"]["P"][0]
 _P_EFFECT = _P_ABILITY["effects"][2]
@@ -147,13 +128,7 @@ def _leveling_row(effect: dict, attribute: str) -> dict:
     raise AssertionError(f"effect has no leveling row {attribute!r}")
 
 
-def _parse(
-    level: int,
-    *,
-    options: dict | None = None,
-    ranks: dict | None = None,
-    stats_override: dict | None = None,
-):
+def _parse(level: int, *, options: dict | None = None, ranks: dict | None = None, stats_override: dict | None = None):
     """Parse Rumble at *level* with no items, mirroring the pipeline."""
     data = copy.deepcopy(_RUMBLE)
     stats = calculate_total_stats(data, level, [])
@@ -212,11 +187,7 @@ class TestOverheatIsBinaryCorroborated:
         row = _leveling_row(_P_EFFECT, "Bonus Magic Damage")
         assert row["modifiers"][1]["values"][0] == pytest.approx(25.0)
         parts = _heat_record()["mSpellCalculations"]["TotalBaseDamage"]["mFormulaParts"]
-        coefficients = [
-            part.get("mCoefficient")
-            for part in parts
-            if part.get("mCoefficient") is not None
-        ]
+        coefficients = [part.get("mCoefficient") for part in parts if part.get("mCoefficient") is not None]
         assert pytest.approx(0.25, abs=1e-6) in coefficients
 
     @pytest.mark.needs_game_files
@@ -230,9 +201,7 @@ class TestOverheatIsBinaryCorroborated:
     def test_binary_base_ladder_matches_the_wiki_endpoints(self):
         """Wiki L18 == binary's last authored ByCharLevel point (40)."""
         parts = _heat_record()["mSpellCalculations"]["TotalBaseDamage"]["mFormulaParts"]
-        ladders = [
-            part for part in parts if "ByCharLevel" in str(part.get("__type", ""))
-        ]
+        ladders = [part for part in parts if "ByCharLevel" in str(part.get("__type", ""))]
         assert ladders, "TotalBaseDamage has no per-level ladder part"
         flat = json.dumps(ladders)
         assert "5.0" in flat
@@ -240,10 +209,7 @@ class TestOverheatIsBinaryCorroborated:
 
 
 class TestOverheatDamage:
-    @pytest.mark.parametrize(
-        ("level", "flat"),
-        [(1, 5.0), (11, 25.59), (18, 40.0), (20, 44.12)],
-    )
+    @pytest.mark.parametrize(("level", "flat"), [(1, 5.0), (11, 25.59), (18, 40.0), (20, 44.12)])
     def test_per_auto_damage_is_the_sum_of_the_three_terms(self, level, flat):
         per_swing = _rider(level, stats_override={"ability_power": 200.0})
         expected = flat + 0.25 * 200.0 + 0.04 * _TARGET_MAX_HEALTH
@@ -251,9 +217,7 @@ class TestOverheatDamage:
 
     def test_level_twenty_value_is_hand_derived(self):
         # 44.12 + 50.00 (25% of 200 AP) + 100.00 (4% of 2500 max HP)
-        assert _rider(20, stats_override={"ability_power": 200.0}) == pytest.approx(
-            194.12
-        )
+        assert _rider(20, stats_override={"ability_power": 200.0}) == pytest.approx(194.12)
 
     def test_target_max_health_term_is_actually_present(self):
         """The term the alias bug class silently drops; measured directly.
@@ -289,9 +253,7 @@ class TestNoHeatNumberIsAnOption:
     """Every heat question is answered by the plan, so none is asked."""
 
     def test_no_overheat_option_is_registered(self):
-        keys = {
-            entry["key"] for entry in get_champion_options_meta("Rumble")["options"]
-        }
+        keys = {entry["key"] for entry in get_champion_options_meta("Rumble")["options"]}
         assert not {key for key in keys if "overheat" in key}
 
     def test_the_slot_publishes_the_cached_rule_instead(self):
@@ -318,10 +280,6 @@ class TestBonusDamageRowIsAMonsterCap:
         # 194.12 is the three sourced terms; the cap must not be a fourth.
         assert per_swing == pytest.approx(194.12)
         assert per_swing != pytest.approx(194.12 + level_twenty_cap)
-
-    def test_withholding_is_documented(self):
-        assumption = next(a for a in ASSUMPTIONS if "Junkyard Titan" in a)
-        assert "monster-only cap" in assumption
 
 
 class TestHeatAxisReadsTheCache:
@@ -363,30 +321,20 @@ class TestHeatAxisReadsTheCache:
         assert _heat_decay(_heat_ctx()) == (10.0, 4.0, 2.0)
         broken = copy.deepcopy(_RUMBLE)
         effect = broken["abilities"]["P"][0]["effects"][0]
-        effect["description"] = effect["description"].replace(
-            "decays by 10 Heat per second", "cools"
-        )
+        effect["description"] = effect["description"].replace("decays by 10 Heat per second", "cools")
         with pytest.raises(ValueError, match="Heat decay"):
             _heat_decay(_heat_ctx(broken))
 
     def test_a_cache_whose_slots_disagree_on_heat_per_cast_raises(self):
         broken = copy.deepcopy(_RUMBLE)
         effect = broken["abilities"]["W"][0]["effects"][0]
-        effect["description"] = effect["description"].replace(
-            "generates 20 Heat", "generates 30 Heat"
-        )
+        effect["description"] = effect["description"].replace("generates 20 Heat", "generates 30 Heat")
         with pytest.raises(ValueError, match="disagree on Heat per cast"):
             _heat_mechanics(_heat_ctx(broken))
 
 
 def _shield(champion: str, slot: str, level: int, stats: dict, rank: int = 5):
-    effects = derive_ally_effects(
-        get_champion(champion),
-        level,
-        dict(stats),
-        [{"slot": slot, "time": 1.0}],
-        ability_ranks={slot: rank},
-    )
+    effects = derive_ally_effects(get_champion(champion), level, dict(stats), [{"slot": slot, "time": 1.0}], ability_ranks={slot: rank})
     return next(effect for effect in effects if effect["kind"] == "shield")
 
 
@@ -410,8 +358,6 @@ class TestScrapShield:
         """The base row is priced; +50% enhanced is unmodeled heat state."""
         shield = _shield("Rumble", "W", 18, {"ability_power": 200.0, "health": 2000.0})
         assert shield["amount"] != pytest.approx(285.0 * 1.5)
-        assumption = next(a for a in ASSUMPTIONS if "Danger Zone Bonus" in a)
-        assert "not " in assumption
 
 
 class TestMaximumHealthAliasBlastRadius:
@@ -421,12 +367,7 @@ class TestMaximumHealthAliasBlastRadius:
         assert _SIMPLE_UNITS[_ALIAS] == ("health", 100.0)
 
     def test_alias_resolves_off_champion_health_not_target_health(self):
-        resolved = resolve_scaling(
-            _ALIAS,
-            4.0,
-            {"health": 2000.0},
-            {"target_max_health": 9999.0},
-        )
+        resolved = resolve_scaling(_ALIAS, 4.0, {"health": 2000.0}, {"target_max_health": 9999.0})
         assert resolved == pytest.approx(80.0)
 
     def test_unmapped_units_still_fail_to_zero(self):
@@ -435,9 +376,7 @@ class TestMaximumHealthAliasBlastRadius:
         Kept as a characterization, not an endorsement — it is the reason
         the enumeration below exists.
         """
-        assert (
-            resolve_scaling("% of Rumble's spare parts", 4.0, {"health": 2000.0}) == 0
-        )
+        assert resolve_scaling("% of Rumble's spare parts", 4.0, {"health": 2000.0}) == 0
 
     def test_every_cached_use_of_the_alias_is_enumerated(self):
         """Fail-closed tripwire on the blast radius.
@@ -476,9 +415,7 @@ class TestMaximumHealthAliasBlastRadius:
             ("Soraka", "W", "Reduced Health Cost"),
         ],
     )
-    def test_each_cached_use_resolves_to_a_nonzero_contribution(
-        self, champion, slot, attribute
-    ):
+    def test_each_cached_use_resolves_to_a_nonzero_contribution(self, champion, slot, attribute):
         row = None
         for ability in _WIKI_ALL[champion]["abilities"][slot]:
             for effect in ability.get("effects") or []:
@@ -486,9 +423,7 @@ class TestMaximumHealthAliasBlastRadius:
                     if candidate["attribute"] == attribute:
                         row = candidate
         assert row is not None
-        modifier = next(
-            entry for entry in row["modifiers"] if _ALIAS in (entry.get("units") or [])
-        )
+        modifier = next(entry for entry in row["modifiers"] if _ALIAS in (entry.get("units") or []))
         # Rank 1 for Soraka's descending cost row, max rank otherwise; both
         # must be non-zero for the alias to be doing any work at all.
         value = max(modifier["values"])

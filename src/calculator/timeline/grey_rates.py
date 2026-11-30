@@ -10,8 +10,10 @@ from ..champions.slot_extract import extract_cooldown
 from ..composed_event_row import row_damage, row_raw_damage
 from .records import GreyShield
 
+
 def _ranked_row(spell: dict[str, Any], name: str) -> tuple[float, ...]:
     return tuple(data_value_at_rank(spell, name, rank) for rank in range(1, 6))
+
 
 _PYKE_P_STORE_RATIO = 0.09
 
@@ -63,6 +65,7 @@ _LOCKE_W_AUTO_RECAST_SECONDS = 6.0
 
 _LOCKE_W_CONSUME_HEAL_RATIO = 1.0
 
+
 def _grey_leveling_values(ability: Mapping[str, Any], attribute: str) -> list[float]:
     for effect in ability.get("effects", []):
         for leveling in effect.get("leveling", []):
@@ -76,11 +79,13 @@ def _grey_leveling_values(ability: Mapping[str, Any], attribute: str) -> list[fl
                 return [float(value) for value in values]
     return []
 
+
 def _pyke_store_ratio(stats: Mapping[str, float], enemy_count: int) -> float:
     lethality = float(stats.get("lethality", 0.0) or 0.0)
     if enemy_count >= 2:
         return _PYKE_P_STORE_MULTI_RATIO + (_PYKE_P_STORE_MULTI_PER_LETHALITY * lethality)
     return _PYKE_P_STORE_RATIO + (_PYKE_P_STORE_PER_LETHALITY * lethality)
+
 
 def _grey_level_ratio(ability: Mapping[str, Any], attribute: str, level: int) -> float:
     values = _grey_leveling_values(ability, attribute)
@@ -89,10 +94,12 @@ def _grey_level_ratio(ability: Mapping[str, Any], attribute: str, level: int) ->
     index = min(max(int(level), 1) - 1, len(values) - 1)
     return float(values[index]) / 100.0
 
+
 def _declared_option(champion: str, options: Mapping[str, Any] | None, key: str) -> bool:
     if options is not None and key in options:
         return bool(options[key])
     return bool(declared_option_defaults(champion)[key])
+
 
 def _grey_cooldown(ability: Mapping[str, Any], rank: int, stats: Mapping[str, float]) -> float:
     base = extract_cooldown(dict(ability), rank)
@@ -101,11 +108,13 @@ def _grey_cooldown(ability: Mapping[str, Any], rank: int, stats: Mapping[str, fl
     haste = max(0.0, float(stats.get("ability_haste", 0.0) or 0.0))
     return base * 100.0 / (100.0 + haste)
 
-def _press_thick_skin(shields: list[GreyShield], press_time: float, banked: float, duration: float,) -> float:
+
+def _press_thick_skin(shields: list[GreyShield], press_time: float, banked: float, duration: float) -> float:
     if banked <= 0.0 or press_time > duration:
         return banked
-    shields.append(GreyShield(press_time, "Thick Skin (grey health)", banked, _TAHM_E_SHIELD_DURATION_SECONDS,))
+    shields.append(GreyShield(press_time, "Thick Skin (grey health)", banked, _TAHM_E_SHIELD_DURATION_SECONDS))
     return 0.0
+
 
 def _grey_ability(champion_data: Mapping[str, Any], slot: str) -> dict[str, Any]:
     abilities = champion_data.get("abilities")
@@ -115,6 +124,7 @@ def _grey_ability(champion_data: Mapping[str, Any], slot: str) -> dict[str, Any]
     if isinstance(entry, list):
         entry = entry[0] if entry else None
     return dict(entry) if isinstance(entry, Mapping) else {}
+
 
 def _grey_health_event_receipt(
     name: str,

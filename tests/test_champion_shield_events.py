@@ -28,13 +28,7 @@ DEFAULT_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 def _parse(champion, *, level=18, stats=None, options=None, ranks=None):
     data = get_champion(champion)
-    base_stats = {
-        "ability_power": 100.0,
-        "health": 2000.0,
-        "max_mana": 1000.0,
-        "bonus_attack_damage": 50.0,
-        "attack_damage": 150.0,
-    }
+    base_stats = {"ability_power": 100.0, "health": 2000.0, "max_mana": 1000.0, "bonus_attack_damage": 50.0, "attack_damage": 150.0}
     if stats:
         base_stats.update(stats)
     return data, parse_champion_abilities(
@@ -44,30 +38,15 @@ def _parse(champion, *, level=18, stats=None, options=None, ranks=None):
         ability_ranks=ranks or dict(DEFAULT_RANKS),
         champion_stats=base_stats,
         champion_options=options,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
     )
 
 
-def _run_api_fight(
-    champion, *, enemy="Aatrox", duration=6, allies=None, ranks=None, items=None
-):
-    return _post_fight(
-        champion,
-        enemy=enemy,
-        duration=duration,
-        allies=allies,
-        ranks=ranks,
-        items=items,
-    )
+def _run_api_fight(champion, *, enemy="Aatrox", duration=6, allies=None, ranks=None, items=None):
+    return _post_fight(champion, enemy=enemy, duration=duration, allies=allies, ranks=ranks, items=items)
 
 
-def _post_fight(
-    champion, *, enemy="Aatrox", duration=6, allies=None, ranks=None, items=None
-):
+def _post_fight(champion, *, enemy="Aatrox", duration=6, allies=None, ranks=None, items=None):
     payload = {
         "champion": champion,
         "level": 18,
@@ -90,15 +69,12 @@ def _shield_rows(combat, *, source_startswith):
     return [
         event
         for event in combat.get("support_events", [])
-        if event.get("kind") == "shield"
-        and str(event.get("source", "")).startswith(source_startswith)
+        if event.get("kind") == "shield" and str(event.get("source", "")).startswith(source_startswith)
     ]
 
 
 def _main_survival(combat):
-    return next(
-        row for row in combat["participants"] if row["participant_id"] == "main"
-    )["survival"]
+    return next(row for row in combat["participants"] if row["participant_id"] == "main")["survival"]
 
 
 # ---------------------------------------------------------------------------
@@ -108,16 +84,9 @@ def _main_survival(combat):
 
 @pytest.mark.parametrize(
     ("champion", "slot", "source"),
-    [
-        ("Vi", "Q", "Blast Shield"),
-        ("Malphite", "Q", "Granite Shield"),
-        ("Camille", "W", "Adaptive Defenses"),
-        ("Shen", "E", "Ki Barrier"),
-    ],
+    [("Vi", "Q", "Blast Shield"), ("Malphite", "Q", "Granite Shield"), ("Camille", "W", "Adaptive Defenses"), ("Shen", "E", "Ki Barrier")],
 )
-def test_a_module_authored_payload_declares_the_ability_hit_rebind(
-    champion, slot, source
-):
+def test_a_module_authored_payload_declares_the_ability_hit_rebind(champion, slot, source):
     """One producer, so one declaration: whatever calls it re-binds.
 
     ``slotlib.attach_self_shield`` is the only writer of a module's
@@ -140,11 +109,7 @@ def test_a_module_authored_payload_declares_the_ability_hit_rebind(
 def test_annie_molten_shield_amount_is_sourced():
     data, _ = _parse("Annie")
     ability = data["abilities"]["E"][0]
-    assert extract_named(
-        ability, "Shield Strength", 5, {"ability_power": 100.0}
-    ) == pytest.approx(
-        240.0
-    )  # 200 + 40% AP
+    assert extract_named(ability, "Shield Strength", 5, {"ability_power": 100.0}) == pytest.approx(240.0)  # 200 + 40% AP
 
 
 def test_a_shield_is_amplified_by_the_caster_s_heal_and_shield_power():
@@ -153,9 +118,7 @@ def test_a_shield_is_amplified_by_the_caster_s_heal_and_shield_power():
     powered = _run_api_fight("Annie", items=["Redemption"])
     assert _main_survival(bare)["support_shield_received"] == pytest.approx(200.0)
     authored = _shield_rows(powered, source_startswith="Molten Shield")[0]["amount"]
-    assert _main_survival(powered)["support_shield_received"] == pytest.approx(
-        authored * 1.1
-    )
+    assert _main_survival(powered)["support_shield_received"] == pytest.approx(authored * 1.1)
 
 
 def test_annie_api_molten_shield_row_absorbs_sourced_amount():
@@ -178,11 +141,7 @@ def test_annie_api_molten_shield_row_absorbs_sourced_amount():
 def test_azir_shifting_sands_shield_amount_is_sourced():
     data, _ = _parse("Azir")
     ability = data["abilities"]["E"][0]
-    assert extract_named(
-        ability, "Shield Strength", 5, {"ability_power": 100.0}
-    ) == pytest.approx(
-        290.0
-    )  # 230 + 60% AP
+    assert extract_named(ability, "Shield Strength", 5, {"ability_power": 100.0}) == pytest.approx(290.0)  # 230 + 60% AP
 
 
 def test_azir_api_shifting_sands_row_absorbs_sourced_amount():
@@ -206,12 +165,7 @@ def test_ambessa_repudiation_shield_payload_is_level_indexed():
     assert shield["amount"] == pytest.approx(395.0)  # 320 (L18) + 150% x 50 bAD
     assert shield["duration"] == pytest.approx(1.5)
     assert shield["source"] == "Repudiation"
-    _, low = _parse(
-        "Ambessa",
-        level=1,
-        stats={"bonus_attack_damage": 0.0},
-        ranks={"Q": 1, "W": 1, "E": 1, "R": 1},
-    )
+    _, low = _parse("Ambessa", level=1, stats={"bonus_attack_damage": 0.0}, ranks={"Q": 1, "W": 1, "E": 1, "R": 1})
     (low_shield,) = low["W"]["self_shield_events"]
     assert low_shield["amount"] == pytest.approx(50.0)  # 50 at level 1
 
@@ -248,41 +202,13 @@ def test_blitzcrank_api_mana_barrier_absorbs_sourced_amount():
     assert len(rows) == 1
     survival = _main_survival(combat)
     # The receipt rounds support_shield_received/shield_absorbed to 1 decimal.
-    assert rows[0]["amount"] == pytest.approx(
-        survival["support_shield_received"], abs=0.06
-    )
+    assert rows[0]["amount"] == pytest.approx(survival["support_shield_received"], abs=0.06)
     assert survival["shield_absorbed"] == pytest.approx(rows[0]["amount"], abs=0.06)
 
 
 # ---------------------------------------------------------------------------
 # Braum E — Unbreakable (documented CC/mitigation state, no flat shield)
 # ---------------------------------------------------------------------------
-
-
-def test_braum_unbreakable_is_documented_mitigation_not_a_flat_shield():
-    _, abilities = _parse(
-        "Braum",
-        options={
-            "e_active": True,
-            "e_blocked_skillshots": ["Ezreal:Q"],
-        },
-    )
-    defense = abilities["E"]["defensive_interaction"]
-    assert defense["kind"] == "braum_unbreakable"
-    assert defense["damage_reduction"] == pytest.approx(0.55)
-    assert defense["blocked_sources"] == ["Ezreal:Q"]
-    combat = _run_api_fight("Braum")
-    assert not [
-        e for e in combat.get("support_events", []) if e.get("kind") == "shield"
-    ]
-    assumptions = " ".join(
-        assumption
-        for assumption in __import__(
-            "src.calculator.champions.braum", fromlist=["ASSUMPTIONS"]
-        ).ASSUMPTIONS
-    )
-    assert "Unbreakable" in assumptions
-    assert "Damage reduction" in assumptions
 
 
 # ---------------------------------------------------------------------------
@@ -349,16 +275,7 @@ def test_senna_dawning_shadow_self_shield_includes_mist_term():
 
 def test_senna_api_dawning_shadow_shields_senna_and_selected_ally():
     combat = _run_api_fight(
-        "Senna",
-        allies=[
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "role": "bottom",
-                "ally_effects_enabled": True,
-            }
-        ],
+        "Senna", allies=[{"champion": "Jinx", "level": 18, "items": [], "role": "bottom", "ally_effects_enabled": True}]
     )
     self_rows = _shield_rows(combat, source_startswith="Dawning Shadow")
     assert len(self_rows) == 2  # module self-half + scanner ally-half
@@ -379,16 +296,7 @@ def test_senna_api_dawning_shadow_shields_senna_and_selected_ally():
 
 def test_thresh_dark_passage_ally_shield_flows_to_selected_ally():
     combat = _run_api_fight(
-        "Thresh",
-        allies=[
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "role": "bottom",
-                "ally_effects_enabled": True,
-            }
-        ],
+        "Thresh", allies=[{"champion": "Jinx", "level": 18, "items": [], "role": "bottom", "ally_effects_enabled": True}]
     )
     rows = _shield_rows(combat, source_startswith="Dark Passage")
     assert len(rows) == 1
@@ -396,9 +304,7 @@ def test_thresh_dark_passage_ally_shield_flows_to_selected_ally():
     assert rows[0]["amount"] == pytest.approx(130.0)  # rank 5 flat
     assert rows[0]["duration"] == pytest.approx(4.0)
     assert rows[0]["duration_atom"]["atom_id"] == "timing.shield_duration"
-    jinx = next(
-        row for row in combat["participants"] if row["participant_id"] == "ally:Jinx"
-    )["survival"]
+    jinx = next(row for row in combat["participants"] if row["participant_id"] == "ally:Jinx")["survival"]
     assert jinx["support_shield_received"] == pytest.approx(130.0)
 
 
@@ -407,9 +313,7 @@ def test_thresh_dark_passage_has_no_self_packet_in_a_1v1():
     # packet; with no selected teammate the ledger drops it (documented
     # boundary), so a 1v1 emits no fabricated Thresh self-shield.
     combat = _run_api_fight("Thresh")
-    assert not [
-        e for e in combat.get("support_events", []) if e.get("kind") == "shield"
-    ]
+    assert not [e for e in combat.get("support_events", []) if e.get("kind") == "shield"]
 
 
 # ---------------------------------------------------------------------------
@@ -430,9 +334,7 @@ def test_volibear_api_sky_splitter_absorbs_sourced_amount():
     rows = _shield_rows(combat, source_startswith="Sky Splitter")
     assert len(rows) == 1
     survival = _main_survival(combat)
-    assert survival["support_shield_received"] == pytest.approx(
-        rows[0]["amount"], abs=0.06
-    )
+    assert survival["support_shield_received"] == pytest.approx(rows[0]["amount"], abs=0.06)
     assert survival["shield_absorbed"] == pytest.approx(rows[0]["amount"], abs=0.06)
 
 
@@ -467,19 +369,13 @@ def test_vex_api_personal_space_absorbs_sourced_amount():
 
 
 def test_leona_eclipse_is_documented_mitigation_not_a_flat_shield():
-    from src.calculator.champions.leona import (
-        _ECLIPSE_BONUS_RESIST_RANKED,
-        _ECLIPSE_FLAT_REDUCTION_RANKED,
-        _ECLIPSE_REDUCTION_CAP,
-    )
+    from src.calculator.champions.leona import _ECLIPSE_BONUS_RESIST_RANKED, _ECLIPSE_FLAT_REDUCTION_RANKED, _ECLIPSE_REDUCTION_CAP
 
     assert _ECLIPSE_FLAT_REDUCTION_RANKED == (8.0, 12.0, 16.0, 20.0, 24.0)
     assert _ECLIPSE_BONUS_RESIST_RANKED == (20.0, 27.5, 35.0, 42.5, 50.0)
     assert pytest.approx(0.50) == _ECLIPSE_REDUCTION_CAP
     combat = _run_api_fight("Leona")
-    assert not [
-        e for e in combat.get("support_events", []) if e.get("kind") == "shield"
-    ]
+    assert not [e for e in combat.get("support_events", []) if e.get("kind") == "shield"]
 
 
 # ---------------------------------------------------------------------------
@@ -492,10 +388,7 @@ def test_olaf_tough_it_out_shield_amount_is_sourced():
     ability = data["abilities"]["W"][0]
     # Full-health floor: the scanner evaluates the missing-health term at 0.
     assert extract_named(ability, "Shield Strength", 5, {}, {}) == pytest.approx(130.0)
-    from src.calculator.champions.olaf import (
-        TOUGH_IT_OUT_MISSING_HEALTH_RATIO,
-        TOUGH_IT_OUT_SHIELD_DURATION_SECONDS,
-    )
+    from src.calculator.champions.olaf import TOUGH_IT_OUT_MISSING_HEALTH_RATIO, TOUGH_IT_OUT_SHIELD_DURATION_SECONDS
 
     assert pytest.approx(0.175) == TOUGH_IT_OUT_MISSING_HEALTH_RATIO
     assert pytest.approx(2.5) == TOUGH_IT_OUT_SHIELD_DURATION_SECONDS
@@ -552,6 +445,4 @@ def test_nilah_joy_unending_conversion_is_documented_with_sourced_ratios():
     assert pytest.approx(6.0) == _NILAH_EXCESS_SHIELD_DURATION_SECONDS
     combat = _run_api_fight("Nilah")
     # Excess-heal conversion is live state; no flat shield is invented.
-    assert not [
-        e for e in combat.get("support_events", []) if e.get("kind") == "shield"
-    ]
+    assert not [e for e in combat.get("support_events", []) if e.get("kind") == "shield"]

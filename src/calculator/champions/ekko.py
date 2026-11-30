@@ -22,6 +22,7 @@ _resonance_packet = proc_damage(
     phase_order_events=True,
 )
 
+
 def _resonance_proc(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _resonance_packet(ctx)
     passive = ctx.ability("P")
@@ -40,11 +41,13 @@ def _resonance_proc(ctx: SlotCtx) -> dict[str, Any] | None:
     }
     return entry
 
+
 _timewinder = multi_pass_damage(
     "magic",
     passes=(("Initial Magic Damage", 0.25), ("Return Magic Damage", 2.0)),
     detail="Initial grenade and authored return pass; each pass hits a target once.",
 )
+
 
 @ranked_slot
 def _parallel_convergence(ctx: SlotCtx, ability: dict[str, Any], _rank: int) -> dict[str, Any] | None:
@@ -60,10 +63,11 @@ def _parallel_convergence(ctx: SlotCtx, ability: dict[str, Any], _rank: int) -> 
         target_max = float(ctx.target_stat("target_max_health") or 0.0)
         missing_ratio = float(ctx.option("w_target_missing_health"))
         missing_ratio = min(max(missing_ratio, 0.0), 1.0)
-        base = max(15.0, target_max * (0.03 + 0.03 * ctx.stat("ability_power") / 100.0) * missing_ratio,)
+        base = max(15.0, target_max * (0.03 + 0.03 * ctx.stat("ability_power") / 100.0) * missing_ratio)
         entry["on_hit"] = {"name": "Parallel Convergence passive", "damage_per_hit": base, "damage_type": "magic"}
         entry["detail"] = "Passive on-hit enabled: target is below 30% max health."
     return entry
+
 
 _parallel_convergence.phase = ONHIT
 
@@ -88,13 +92,15 @@ MODULE_CC = {"Q": "slow", "E": "none", "R": "none", "P": "none", "W": CC_PER_PAR
 
 parse_abilities = build_parser(SLOTS, "Ekko", cc_kinds=MODULE_CC)
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     r_rank = _healing.parsed_rank(ctx.ability_damages, "R")
-    r_heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Minimum Heal", r_rank, ctx.champion_stats,)
+    r_heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Minimum Heal", r_rank, ctx.champion_stats)
     for payment in ctx.payments(_healing.HealAnchor.CAST, "R"):
         event = payment.event
         _healing.heal_from_damage(healing, event, r_heal, "Chronobreak", link_to_damage=False)
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Ekko")(derive_self_healing)

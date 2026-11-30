@@ -42,16 +42,7 @@ def _breaks(atom: dict) -> str:
 
 def test_every_tracked_champion_atom_keeps_the_schema():
     """The tracked corpus is the sample a fresh checkout gets; it must conform."""
-    corpus = [
-        path
-        for path in tracked(ROOT, "data/atoms")
-        if path.name.endswith(".atoms.json")
-    ]
+    corpus = [path for path in tracked(ROOT, "data/atoms") if path.name.endswith(".atoms.json")]
     assert corpus, "no tracked champion atom file: the corpus this gate reads is gone"
-    broken = [
-        f"{path.name}[{index}]: {reason}"
-        for path in corpus
-        for index, atom in enumerate(_rows(path))
-        if (reason := _breaks(atom))
-    ]
+    broken = [f"{path.name}[{index}]: {reason}" for path in corpus for index, atom in enumerate(_rows(path)) if (reason := _breaks(atom))]
     assert broken == []

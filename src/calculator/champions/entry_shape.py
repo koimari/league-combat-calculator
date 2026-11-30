@@ -107,6 +107,7 @@ _ALLOWED_SWING_REFUND_KEYS = frozenset({"seconds_per_attack", "slots", "window_s
 
 _VALIDATED_ENTRY_SHAPES: set[tuple[Any, ...]] = set()
 
+
 class EmittedSlot(NamedTuple):
     champion_name: str
     result_key: str
@@ -114,7 +115,8 @@ class EmittedSlot(NamedTuple):
     def refuse(self, message: str) -> ValueError:
         return ValueError(f"{self.champion_name} entry {self.result_key!r}: {message}")
 
-def validate_entry_keys(emitted: EmittedSlot, entry: dict[str, Any],) -> None:
+
+def validate_entry_keys(emitted: EmittedSlot, entry: dict[str, Any]) -> None:
     post_hit_proc = entry.get("post_hit_proc") or {}
     empower = entry.get("empowers_next_auto")
     empower_keys = tuple(empower) if isinstance(empower, Mapping) else ()
@@ -133,16 +135,16 @@ def validate_entry_keys(emitted: EmittedSlot, entry: dict[str, Any],) -> None:
         return
     for keys, allowed, label, constant in (
         (set(entry), _ALLOWED_ENTRY_KEYS, "entry", "_ALLOWED_ENTRY_KEYS"),
-        (set(entry.get("target_debuff", ())), _ALLOWED_DEBUFF_KEYS, "target_debuff", "_ALLOWED_DEBUFF_KEYS",),
-        (set(entry.get("post_hit_proc", ())), _ALLOWED_POST_HIT_PROC_KEYS, "post_hit_proc", "_ALLOWED_POST_HIT_PROC_KEYS",),
+        (set(entry.get("target_debuff", ())), _ALLOWED_DEBUFF_KEYS, "target_debuff", "_ALLOWED_DEBUFF_KEYS"),
+        (set(entry.get("post_hit_proc", ())), _ALLOWED_POST_HIT_PROC_KEYS, "post_hit_proc", "_ALLOWED_POST_HIT_PROC_KEYS"),
         (
             set((entry.get("post_hit_proc") or {}).get("target_debuff", ())),
             _ALLOWED_DEBUFF_KEYS,
             "post_hit_proc.target_debuff",
             "_ALLOWED_DEBUFF_KEYS",
         ),
-        (set(empower_keys), _ALLOWED_EMPOWER_KEYS, "empowers_next_auto", "_ALLOWED_EMPOWER_KEYS",),
-        (set(refund_keys), _ALLOWED_SWING_REFUND_KEYS, "swing_cooldown_refund", "_ALLOWED_SWING_REFUND_KEYS",),
+        (set(empower_keys), _ALLOWED_EMPOWER_KEYS, "empowers_next_auto", "_ALLOWED_EMPOWER_KEYS"),
+        (set(refund_keys), _ALLOWED_SWING_REFUND_KEYS, "swing_cooldown_refund", "_ALLOWED_SWING_REFUND_KEYS"),
     ):
         unknown = keys - allowed
         if unknown:
@@ -156,6 +158,7 @@ def validate_entry_keys(emitted: EmittedSlot, entry: dict[str, Any],) -> None:
             )
     _VALIDATED_ENTRY_SHAPES.add(shape)
 
+
 def part_reaches_event_ledger(entry: Mapping[str, Any], part: DamagePart) -> bool:
     parts = entry["parts"]
     return bool(
@@ -168,9 +171,11 @@ def part_reaches_event_ledger(entry: Mapping[str, Any], part: DamagePart) -> boo
         or part.skillshot
     )
 
+
 _SHARED_INSTANT = 0.0
 
-def certify_shared_instant(emitted: EmittedSlot, entry: dict[str, Any],) -> None:
+
+def certify_shared_instant(emitted: EmittedSlot, entry: dict[str, Any]) -> None:
     if entry.get("event_order_certified") != "single_hit":
         return
     parts = entry.get("parts") or ()

@@ -4,6 +4,7 @@ from typing import Any, NamedTuple
 from ..results import RotationResult
 from ..state import FightState
 
+
 class StackEvent(NamedTuple):
     operation: str
     amount: float
@@ -13,14 +14,9 @@ class StackEvent(NamedTuple):
     reason: str
     fields: Mapping[str, Any] | None = None
 
+
 def _stack_receipt_row(
-    kind: str,
-    sequence: int,
-    event: StackEvent,
-    *,
-    current_before: Any,
-    current_after: Any,
-    maximum: Any,
+    kind: str, sequence: int, event: StackEvent, *, current_before: Any, current_after: Any, maximum: Any
 ) -> dict[str, Any]:
     return {
         "owner": "main",
@@ -41,6 +37,7 @@ def _stack_receipt_row(
         **(dict(event.fields) if event.fields else {}),
     }
 
+
 class _StackAccount:
     def __init__(self, kind: str, seeded: Any, maximum: int, *, counting: bool = True) -> None:
         self.kind = kind
@@ -53,16 +50,11 @@ class _StackAccount:
     def add(self, event: StackEvent) -> None:
         before = self.current
         if event.accepted and self.counting:
-            self.current = min(self.maximum, max(0, self.current + event.amount))
+            self.current = max(0, self.current + event.amount)
             self.gains += 1
         self.receipts.append(
             _stack_receipt_row(
-                self.kind,
-                len(self.receipts) + 1,
-                event,
-                current_before=before,
-                current_after=self.current,
-                maximum=self.maximum,
+                self.kind, len(self.receipts) + 1, event, current_before=before, current_after=self.current, maximum=self.maximum
             )
         )
 
@@ -82,12 +74,14 @@ class _StackAccount:
             "declaration": declaration,
         }
 
+
 def _resource_ledger(rotation: RotationResult) -> dict[str, Any]:
     ledger = rotation.resource_ledger
     if not isinstance(ledger, dict):
         ledger = {}
         rotation.resource_ledger = ledger
     return ledger
+
 
 def walks_for(state: FightState, owner: str) -> bool:
     return state.champion_name in (None, owner)

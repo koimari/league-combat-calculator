@@ -16,14 +16,16 @@ _W_ENHANCED_SECONDS = data_value(spell_object("Nocturne", "NocturneShroudofDarkn
 
 _E_TETHER_SECONDS = 2.0
 
+
 def _tether_fear(compiled):
-    armed = with_control_event(compiled, duration_attr="Disable Duration", time_offset=_E_TETHER_SECONDS, scope=ControlScope.ONE_TARGET,)
+    armed = with_control_event(compiled, duration_attr="Disable Duration", time_offset=_E_TETHER_SECONDS, scope=ControlScope.ONE_TARGET)
 
     def parse(ctx):
         return armed(ctx) if ctx.option("e_tether_holds") else compiled(ctx)
 
     parse.phase = getattr(compiled, "phase", None) or armed.phase
     return parse
+
 
 @ranked_slot
 def _shroud_of_darkness(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -45,6 +47,7 @@ def _shroud_of_darkness(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         ),
         innate_grant=True,
     )
+
 
 _shroud_of_darkness.phase = BUFF
 

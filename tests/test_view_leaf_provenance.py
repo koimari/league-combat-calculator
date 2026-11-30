@@ -49,17 +49,11 @@ if str(ROOT) not in sys.path:
 
 from scripts.bench_coupled_optimizer import PROBE_BUILDS, SCENARIOS
 from src.calculator.defensive_effects import resolve_starting_defenses
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.program import precision
 from src.calculator.program.views import receipt as receipt_view
 from src.calculator.program.views import score as score_view
-from src.calculator.scenario import (
-    parse_scenario_request,
-    resolve_scenario,
-)
+from src.calculator.scenario import parse_scenario_request, resolve_scenario
 from src.calculator.stats import calculate_total_stats
 
 #: Every digit count the precision registry declares, read rather than typed.
@@ -158,17 +152,10 @@ def _projections(name: str) -> list[tuple[str, dict, object, object]]:
         external_stat_bonuses=params.ally_stat_bonuses,
     )
     defenses = resolve_starting_defenses(
-        resolved.champion_data["name"],
-        parsed.level,
-        stats,
-        list(resolved.items),
-        item_options=params.item_options,
+        resolved.champion_data["name"], parsed.level, stats, list(resolved.items), item_options=params.item_options
     )
     originals = {}
-    for label, module, attribute in (
-        ("receipt", receipt_view, "receipt"),
-        ("score", score_view, "score_leaves"),
-    ):
+    for label, module, attribute in (("receipt", receipt_view, "receipt"), ("score", score_view, "score_leaves")):
         originals[(module, attribute)], wrapped = spy(label, module, attribute)
         setattr(module, attribute, wrapped)
     try:
@@ -202,17 +189,11 @@ def test_every_number_a_view_emits_is_a_leaf_of_the_walk(scenario: str) -> None:
         _floats(program, available, set())
         _floats(result, available, set())
         assert available, "a walk with no numbers in it cannot prove anything"
-        rounded = {
-            round(value, digits) for value in available for digits in DECLARED_DIGITS
-        }
+        rounded = {round(value, digits) for value in available for digits in DECLARED_DIGITS}
         published: dict[str, float] = {}
         _published(payload, "", published)
         assert published, f"{scenario}/{label} published no numbers"
-        invented = {
-            path: value
-            for path, value in published.items()
-            if value not in available and value not in rounded
-        }
+        invented = {path: value for path, value in published.items() if value not in available and value not in rounded}
         assert not invented, f"{scenario}/{label} invented: {sorted(invented.items())}"
 
 
@@ -224,16 +205,10 @@ def _invented(scenario: str, label: str) -> dict[str, float]:
         available: set[float] = set()
         _floats(program, available, set())
         _floats(result, available, set())
-        rounded = {
-            round(value, digits) for value in available for digits in DECLARED_DIGITS
-        }
+        rounded = {round(value, digits) for value in available for digits in DECLARED_DIGITS}
         published: dict[str, float] = {}
         _published(payload, "", published)
-        return {
-            path: value
-            for path, value in published.items()
-            if value not in available and value not in rounded
-        }
+        return {path: value for path, value in published.items() if value not in available and value not in rounded}
     raise AssertionError(f"no {label} projection was captured")
 
 

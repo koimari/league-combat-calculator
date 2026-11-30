@@ -28,22 +28,12 @@ from tests import cc_review
 
 ALL_MAXED = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
-STATS_100_AD = {
-    "attack_damage": 100.0,
-    "bonus_attack_damage": 0.0,
-}
+STATS_100_AD = {"attack_damage": 100.0, "bonus_attack_damage": 0.0}
 
 
 def _parse(data, ranks, ap=0.0, stats=None, options=None):
     """Parse at level 18 with explicit ranks (skill-order independent)."""
-    return parse_abilities(
-        data,
-        18,
-        ap,
-        ability_ranks=ranks,
-        champion_options=options,
-        champion_stats=dict(stats or STATS_100_AD),
-    )
+    return parse_abilities(data, 18, ap, ability_ranks=ranks, champion_options=options, champion_stats=dict(stats or STATS_100_AD))
 
 
 # ---------------------------------------------------------------------------
@@ -106,21 +96,13 @@ class TestWOverdrive:
 
     def test_w_buff_scaled_by_fight_window(self, blitzcrank_data) -> None:
         """10s fight: the 5s buff covers half the fight -> 70% * 5/10 = 35%."""
-        abilities = _parse(
-            blitzcrank_data,
-            ALL_MAXED,
-            options={"fight_duration_seconds": 10.0},
-        )
+        abilities = _parse(blitzcrank_data, ALL_MAXED, options={"fight_duration_seconds": 10.0})
         assert abilities["W"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(35.0)
 
     def test_w_buff_full_for_short_fights(self, blitzcrank_data) -> None:
         """Fights <= 5s have the buff up throughout — no scaling."""
         for duration in (3.0, 5.0):
-            abilities = _parse(
-                blitzcrank_data,
-                ALL_MAXED,
-                options={"fight_duration_seconds": duration},
-            )
+            abilities = _parse(blitzcrank_data, ALL_MAXED, options={"fight_duration_seconds": duration})
             buff = abilities["W"]["stat_buff"]["bonus_attack_speed"]
             assert buff == pytest.approx(70.0)
 
@@ -131,13 +113,7 @@ class TestWOverdrive:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert result["breakdown"]["W"]["total_damage"] == 0.0
 
@@ -232,13 +208,9 @@ class TestEPowerFist:
         # Each cast is a full empowered hit: swing + bonus, so per-cast
         # damage must exceed the bonus-only raw total per cast.
         per_cast_raw = abilities["E"]["total_raw"]
-        assert row["total_damage"] / row["casts"] > apply_resistance(
-            per_cast_raw, 100.0
-        )
+        assert row["total_damage"] / row["casts"] > apply_resistance(per_cast_raw, 100.0)
 
-    def test_e_one_rotation_carries_the_consumed_auto(
-        self, blitzcrank_data, parse_at
-    ) -> None:
+    def test_e_one_rotation_carries_the_consumed_auto(self, blitzcrank_data, parse_at) -> None:
         """One-rotation fights have no auto row, but casting E still
         punches: the row is the full empowered hit — base swing + bonus
         (in-game tooltip: 122 AD, 100 AP -> ~269, not the 147 bonus)."""
@@ -260,9 +232,7 @@ class TestEPowerFist:
         expected = 2.0 * stats["attack_damage"] + 0.25 * stats["ability_power"]
         assert result["breakdown"]["E"]["total_damage"] == pytest.approx(expected)
 
-    def test_e_one_rotation_forced_swing_consumes_spellblade(
-        self, blitzcrank_data, parse_at
-    ) -> None:
+    def test_e_one_rotation_forced_swing_consumes_spellblade(self, blitzcrank_data, parse_at) -> None:
         """E's forced punch is a basic attack, so it consumes the Trinity
         Force spellblade charge even with no auto stream (was: spellblade
         silently absent in one-rotation mode)."""
@@ -340,11 +310,7 @@ class TestRStaticField:
             blitzcrank_data,
             {"Q": 0, "W": 0, "E": 0, "R": rank},
             ap=100.0,
-            stats={
-                "attack_damage": 100.0,
-                "bonus_attack_damage": 0.0,
-                "max_mana": 1000.0,
-            },
+            stats={"attack_damage": 100.0, "bonus_attack_damage": 0.0, "max_mana": 1000.0},
         )
         assert abilities["R"]["total_raw"] == pytest.approx(expected)
 
@@ -384,13 +350,7 @@ class TestModuleCoverage:
     def test_all_five_slots_covered(self) -> None:
         from src.calculator.champions.blitzcrank import MODULE_COVERAGE
 
-        assert MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}
 
 
 # ---------------------------------------------------------------------------
@@ -402,9 +362,7 @@ class TestSpellbladeIntegration:
     """Q/W/E/R casts all ready spellblade; autos (including the E-empowered
     one) consume the procs — the engine's cast-vs-auto proc model."""
 
-    def test_spellblade_procs_with_full_rotation(
-        self, blitzcrank_data, parse_at
-    ) -> None:
+    def test_spellblade_procs_with_full_rotation(self, blitzcrank_data, parse_at) -> None:
         # Sheen itself is a component; spellblade compiles on completed
         # items only. Trinity Force is the core Blitzcrank spellblade.
         triforce = get_item_by_name("Trinity Force")
@@ -438,18 +396,9 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Blitzcrank")
-        assert blitzcrank.MODULE_CC == {
-            "Q": "immobilize",
-            "E": "knockup",
-            "R": "silence",
-            "W": "none",
-        }
-        assert "stunning them for 0.65 seconds, and pulling them" in " ".join(
-            cc_review.slot_text(data, "Q").split()
-        )
-        assert "knock up the target for 1 second" in " ".join(
-            cc_review.slot_text(data, "E").split()
-        )
+        assert blitzcrank.MODULE_CC == {"Q": "immobilize", "E": "knockup", "R": "silence", "W": "none"}
+        assert "stunning them for 0.65 seconds, and pulling them" in " ".join(cc_review.slot_text(data, "Q").split())
+        assert "knock up the target for 1 second" in " ".join(cc_review.slot_text(data, "E").split())
         # A silence is real control, and neither an immobilizing effect
         # nor a slow — so it is its own reviewed kind, not an absence.
         assert "silences them" in cc_review.slot_text(data, "R")

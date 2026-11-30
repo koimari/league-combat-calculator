@@ -17,6 +17,7 @@ _MANA_BARRIER_SPELL = spell_object("Blitzcrank", "ManaBarrierIcon")
 MANA_BARRIER_SHIELD_RATIO = data_value(_MANA_BARRIER_SPELL, "ManaPercent")
 MANA_BARRIER_DURATION_SECONDS = data_value(_MANA_BARRIER_SPELL, "ShieldDuration")
 
+
 @ranked_slot
 def _overdrive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -25,11 +26,13 @@ def _overdrive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, An
     if duration and duration > OVERDRIVE_DURATION_SECONDS:
         bonus_as *= OVERDRIVE_DURATION_SECONDS / duration
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic")
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     return entry
 
+
 _overdrive.phase = BUFF
+
 
 @ranked_slot
 def _power_fist(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -47,6 +50,7 @@ def _power_fist(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         "empowers_next_auto": True,
     }
 
+
 @ranked_slot
 def _static_field(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -63,8 +67,9 @@ def _static_field(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
         if active is not None:
             break
 
-    total = (sum_modifiers(active, rank, ctx.stats, ctx.target) if active is not None else 0.0)
-    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit",)
+    total = sum_modifiers(active, rank, ctx.stats, ctx.target) if active is not None else 0.0
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit")
+
 
 ULTIMATE_RECASTS = True
 

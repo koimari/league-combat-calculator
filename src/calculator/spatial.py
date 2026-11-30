@@ -11,6 +11,7 @@ SPATIAL_UNAVAILABLE = "nearby_enemy_spatial_input_unavailable"
 
 MISSING_HOLDER_POSITION = "missing_holder_position"
 
+
 def _position_of(actor: CombatantFacts) -> tuple[float, float] | None:
     stats = getattr(actor, "stats", None)
     if not isinstance(stats, Mapping):
@@ -28,10 +29,12 @@ def _position_of(actor: CombatantFacts) -> tuple[float, float] | None:
         return None
     return (x, y)
 
+
 def euclidean(a: tuple[float, float], b: tuple[float, float]) -> float:
     return math.sqrt((a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2)
 
-def enemies_within_range(holder: CombatantFacts, all_actors: Iterable[CombatantFacts], range_units: float,) -> tuple[int, str | None]:
+
+def enemies_within_range(holder: CombatantFacts, all_actors: Iterable[CombatantFacts], range_units: float) -> tuple[int, str | None]:
     holder_position = _position_of(holder)
     if holder_position is None:
         return 0, MISSING_HOLDER_POSITION

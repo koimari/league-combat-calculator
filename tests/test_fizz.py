@@ -36,15 +36,7 @@ def _timed_params(**overrides):
 
 def test_timed_payload_probe_certifies_full_timeline():
     """The probe: bare-kit timed Fizz has no coarse sources."""
-    result = calculate_payload(
-        {
-            "champion": "Fizz",
-            "level": 18,
-            "items": [],
-            "fight_mode": "timed",
-            "include_auto_attacks": True,
-        }
-    )
+    result = calculate_payload({"champion": "Fizz", "level": 18, "items": [], "fight_mode": "timed", "include_auto_attacks": True})
     coverage = result["timeline_coverage"]
     assert coverage["complete"] is True
     assert coverage["coarse_sources"] == []
@@ -62,23 +54,17 @@ def test_timed_w_ledger_sums_and_ticks_at_the_sourced_cadence():
     casts = row["casts"]
     # One active hit per cast; the rend is the stacking-DoT row's.
     assert len(events) == casts
-    assert sum(event["damage"] for event in events) == pytest.approx(
-        row["total_damage"]
-    )
+    assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
     assert not any(event.get("event_precision") == "cast_boundary" for event in events)
 
     rend = result["breakdown"]["stacking_dot_W"]
     swings = result["breakdown"]["auto_attacks"]["count"]
     # Every basic attack and every Urchin Strike refreshes the rend.
     assert rend["count"] == swings + result["breakdown"]["Q"]["casts"]
-    assert sum(event["damage"] for event in rend["damage_events"]) == pytest.approx(
-        rend["total_damage"]
-    )
+    assert sum(event["damage"] for event in rend["damage_events"]) == pytest.approx(rend["total_damage"])
     # The first application lands at t=0 and ticks every 0.5s from there.
     tick_times = sorted(event["time"] for event in rend["damage_events"])[:_W_TICKS]
-    assert tick_times == pytest.approx(
-        [_W_TICK_INTERVAL * step for step in range(1, _W_TICKS + 1)]
-    )
+    assert tick_times == pytest.approx([_W_TICK_INTERVAL * step for step in range(1, _W_TICKS + 1)])
 
     on_hit = result["breakdown"]["on_hit_ability_W"]
     assert 0 < on_hit["count"] < swings
@@ -93,9 +79,7 @@ def test_timed_auto_stream_keeps_its_swings_when_w_rides_it():
     result = run_fight(load_public_champion("Fizz"), 18, [], _timed_params())
     auto = result["breakdown"]["auto_attacks"]
     assert "incl. basic attack" not in str(result["breakdown"]["W"].get("detail", ""))
-    assert sum(event["damage"] for event in auto["damage_events"]) == pytest.approx(
-        auto["total_damage"]
-    )
+    assert sum(event["damage"] for event in auto["damage_events"]) == pytest.approx(auto["total_damage"])
 
 
 def test_one_rotation_w_still_forces_the_empowered_swing():
@@ -105,21 +89,13 @@ def test_one_rotation_w_still_forces_the_empowered_swing():
         18,
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "one_rotation",
-                "target_health": 1000,
-                "target_armor": 0,
-                "target_mr": 0,
-            },
-            deterministic=True,
+            {"fight_mode": "one_rotation", "target_health": 1000, "target_armor": 0, "target_mr": 0}, deterministic=True
         ),
     )
     row = result["breakdown"]["W"]
     # Active + ticks + the forced 100% AD swing, all authored and summing.
     assert row["damage_by_type"]["physical"] > 0
-    assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(
-        row["total_damage"]
-    )
+    assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(row["total_damage"])
     assert result["timeline_coverage"]["complete"] is True
 
 
@@ -127,21 +103,13 @@ def test_w_tick_count_and_cadence_are_sourced_from_the_cache():
     """The 6x0.5s ledger is the cached wiki data's, not an invention."""
     ability = get_champion("Fizz")["abilities"]["W"][0]
     effects = ability["effects"]
-    leveling = {
-        row["attribute"]: row["modifiers"]
-        for effect in effects
-        for row in effect.get("leveling", [])
-    }
+    leveling = {row["attribute"]: row["modifiers"] for effect in effects for row in effect.get("leveling", [])}
     totals = leveling["Total Passive Magic Damage"]
     per_tick = leveling["Passive Magic Damage per Tick"]
     for rank in range(5):
-        assert totals[0]["values"][rank] == pytest.approx(
-            per_tick[0]["values"][rank] * _W_TICKS
-        )
+        assert totals[0]["values"][rank] == pytest.approx(per_tick[0]["values"][rank] * _W_TICKS)
         # The per-tick AP ratio is wiki-rounded (4.17% x 6 = 25.02% vs 25%).
-        assert totals[1]["values"][rank] == pytest.approx(
-            per_tick[1]["values"][rank] * _W_TICKS, rel=2e-3
-        )
+        assert totals[1]["values"][rank] == pytest.approx(per_tick[1]["values"][rank] * _W_TICKS, rel=2e-3)
     passive_text = effects[0]["description"]
     assert "every 0.5 seconds over 3 seconds" in passive_text
 
@@ -168,13 +136,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import fizz
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert fizz.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": CC_PER_PART,
-            "R": "knockback",
-            "P": "none",
-        }
+        assert fizz.MODULE_CC == {"Q": "none", "W": "none", "E": CC_PER_PART, "R": "knockback", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["E", "slow"], ["R", "knock"]]:
@@ -185,21 +147,11 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["slow"],
-            "R": ["knockback"],
-        }
+        assert _CC.kinds() == {"Q": ["none"], "W": ["none"], "E": ["slow"], "R": ["knockback"]}
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """Trickster deals the same damage 'but not applying the slow'."""
-        assert _CC.kinds(e_variant=1) == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["none"],
-            "R": ["knockback"],
-        }
+        assert _CC.kinds(e_variant=1) == {"Q": ["none"], "W": ["none"], "E": ["none"], "R": ["knockback"]}
 
 
 def test_the_packet_states_fizzs_typed_q_and_sized_ult():

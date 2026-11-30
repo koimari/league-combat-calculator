@@ -62,9 +62,7 @@ def event_slot_constructions(root: Path = CALCULATOR) -> list[str]:
         relative
         for relative, source in _sources(root)
         for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "EventSlots"
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "EventSlots"
     ]
 
 
@@ -94,17 +92,10 @@ def heal_timestamp_readers(root: Path = CALCULATOR) -> list[str]:
 def check() -> list[str]:
     """Every finding across the three rules."""
     constructions = event_slot_constructions()
-    findings = [
-        f"{path} constructs a second EventSlots registry"
-        for path in constructions
-        if path != EVENT_SLOT_OWNER
-    ]
+    findings = [f"{path} constructs a second EventSlots registry" for path in constructions if path != EVENT_SLOT_OWNER]
     if EVENT_SLOT_OWNER not in constructions:
         findings.append(f"{EVENT_SLOT_OWNER} no longer builds the one registry")
-    findings.extend(
-        f"{site} moves a shield pool outside shield_ledger"
-        for site in shield_pool_arithmetic()
-    )
+    findings.extend(f"{site} moves a shield pool outside shield_ledger" for site in shield_pool_arithmetic())
     findings.extend(heal_timestamp_readers())
     return findings
 

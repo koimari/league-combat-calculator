@@ -7,9 +7,10 @@ from typing import Any
 from .ally_packet_shape import _option, _packet
 from .interpreters.ally_packet import AllyPacketSlot
 from .item_behavior import AllyProducer, PacketKind
-from .item_effects import (ITEM_INPUT_OPTIONS, manaflow_declaration, required_effect_value,)
+from .item_effects import ITEM_INPUT_OPTIONS, manaflow_declaration, required_effect_value
 from .support_context import SupportCtx
 from .survival.phases import TransitionRank
+
 
 def _support_quest_packets(attacker: Any, shared_riches: AllyPacketSlot, ward: AllyPacketSlot) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
@@ -38,7 +39,7 @@ def _support_quest_packets(attacker: Any, shared_riches: AllyPacketSlot, ward: A
                 source_revision_id=source_meta["source_revision_id"],
             )
         )
-    ward_uses = max(0.0, min(_option(attacker, quest_item, "ward_uses"), ward.value("ward_charges")),)
+    ward_uses = max(0.0, min(_option(attacker, quest_item, "ward_uses"), ward.value("ward_charges")))
     if ward_uses > 0.0:
         packets.append(
             _packet(
@@ -57,6 +58,7 @@ def _support_quest_packets(attacker: Any, shared_riches: AllyPacketSlot, ward: A
             )
         )
     return packets
+
 
 def _reap_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     reap = ctx.producer(AllyProducer.REAP)
@@ -92,6 +94,7 @@ def _reap_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         )
     return packets
 
+
 def _rage_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     rage = ctx.producer(AllyProducer.RAGE)
     if rage is None:
@@ -101,7 +104,7 @@ def _rage_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
     rage.declared(PacketKind.MOVEMENT)
     is_melee = bool(attacker.stats.get("is_melee", False))
-    speed_key = ("rage_bonus_move_speed_melee" if is_melee else "rage_bonus_move_speed_ranged")
+    speed_key = "rage_bonus_move_speed_melee" if is_melee else "rage_bonus_move_speed_ranged"
     bonus_speed = rage.value(speed_key)
     duration = rage.value("rage_duration")
     source_meta = ITEM_INPUT_OPTIONS[rage.owner]
@@ -126,6 +129,7 @@ def _rage_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         )
     return packets
 
+
 def _quest_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     shared_riches = ctx.producer(AllyProducer.SHARED_RICHES)
     ward = ctx.producer(AllyProducer.WARD)
@@ -135,12 +139,13 @@ def _quest_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     ward.declared(PacketKind.VISION)
     return _support_quest_packets(ctx.attacker, shared_riches, ward)
 
+
 def _manaflow_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     attacker = ctx.attacker
     result = ctx.result
     packets: list[dict[str, Any]] = []
     ledger_section = result.get("resource_ledger")
-    manaflow = (ledger_section.get("manaflow") if isinstance(ledger_section, Mapping) else None)
+    manaflow = ledger_section.get("manaflow") if isinstance(ledger_section, Mapping) else None
     if isinstance(manaflow, Mapping):
         declaration = manaflow.get("declaration")
         if not isinstance(declaration, Mapping):
@@ -204,10 +209,11 @@ def _manaflow_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             )
     return packets
 
+
 def _nightstalker_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     nightstalker = ctx.producer(AllyProducer.NIGHTSTALKER)
     attacker = ctx.attacker
-    if (nightstalker is None or _option(attacker, nightstalker.owner, "nightstalker_ready") <= 0.0):
+    if nightstalker is None or _option(attacker, nightstalker.owner, "nightstalker_ready") <= 0.0:
         return []
     packets: list[dict[str, Any]] = []
     nightstalker.declared(PacketKind.VISION)
@@ -231,9 +237,7 @@ def _nightstalker_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             ward_only=True,
             ward_hits_modeled=0,
             true_damage_on_ward_hit=(
-                required_effect_value(nightstalker.owner, "base")
-                + required_effect_value(nightstalker.owner, "lethality_ratio")
-                * lethality
+                required_effect_value(nightstalker.owner, "base") + required_effect_value(nightstalker.owner, "lethality_ratio") * lethality
             ),
             source_url=source_meta["source_url"],
             source_revision_id=source_meta["source_revision_id"],

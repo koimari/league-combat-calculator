@@ -16,15 +16,11 @@ def test_vi_q_max_dash_range_matches_module_constant():
     from src.calculator.champions import vi
 
     q = spell_object("Vi", "ViQ")
-    assert data_value(q, "MinDashRange") + data_value(
-        q, "ExtraDashRangeAtMaxCharge"
-    ) == pytest.approx(vi._Q_MAX_RANGE)
+    assert data_value(q, "MinDashRange") + data_value(q, "ExtraDashRangeAtMaxCharge") == pytest.approx(vi._Q_MAX_RANGE)
 
 
 def test_vi_q_max_damage_bonus_matches_module_constant():
     from src.calculator.champions import vi
 
     q = spell_object("Vi", "ViQ")
-    assert data_value(q, "MaxDamageMult") - 1.0 == pytest.approx(
-        vi._Q_MAX_BONUS_MULTIPLIER
-    )
+    assert data_value(q, "MaxDamageMult") - 1.0 == pytest.approx(vi._Q_MAX_BONUS_MULTIPLIER)

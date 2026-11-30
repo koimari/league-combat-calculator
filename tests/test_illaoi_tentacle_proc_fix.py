@@ -53,11 +53,7 @@ _ILLAOI = _BY_NAME["Illaoi"]
 _WIKI = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))["Illaoi"]
 
 _LEVEL = 18
-_TARGET = {
-    "target_max_health": 2000.0,
-    "target_current_health": 2000.0,
-    "target_missing_health": 0.0,
-}
+_TARGET = {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0}
 # 448.50 / 1345.50 / 2242.50 at p_tentacles 1 / 3 / 5, L18, zero resists.
 _PER_STRIKE = 448.5
 _EXPECTED_BY_COUNT = {1: _PER_STRIKE, 3: 3 * _PER_STRIKE, 5: 5 * _PER_STRIKE}
@@ -118,12 +114,7 @@ class TestSourcedPerStrikeValue:
     def test_q_damage_increase_max_rank(self):
         """Q's own leveling row: rank 5 (index 4) is 30%."""
         q_effects = _WIKI["abilities"]["Q"][0]["effects"]
-        row = next(
-            r
-            for effect in q_effects
-            for r in effect.get("leveling", [])
-            if r["attribute"] == "Damage Increase"
-        )
+        row = next(r for effect in q_effects for r in effect.get("leveling", []) if r["attribute"] == "Damage Increase")
         assert row["modifiers"][0]["values"][4] == pytest.approx(30.0)
 
     def test_per_strike_composition_at_level_18_no_items(self):
@@ -151,9 +142,7 @@ class TestLinearScaling:
     def test_ability_parse_total_raw_scales_linearly(self, count):
         """total_raw was already correct pre-fix (computed in-module)."""
         _, abilities = _parse(p_tentacles=count)
-        assert abilities["passive"]["total_raw"] == pytest.approx(
-            _EXPECTED_BY_COUNT[count]
-        )
+        assert abilities["passive"]["total_raw"] == pytest.approx(_EXPECTED_BY_COUNT[count])
 
     @pytest.mark.parametrize("count", [1, 3, 5])
     def test_fight_breakdown_total_scales_linearly_not_quadratically(self, count):
@@ -171,15 +160,11 @@ class TestLinearScaling:
         """At zero resistances the fight row must equal total_raw exactly."""
         _, abilities = _parse(p_tentacles=count)
         result = _fight(p_tentacles=count)
-        assert result["breakdown"]["passive"]["total_damage"] == pytest.approx(
-            abilities["passive"]["total_raw"]
-        )
+        assert result["breakdown"]["passive"]["total_damage"] == pytest.approx(abilities["passive"]["total_raw"])
 
     def test_the_three_measured_bug_values_exactly(self):
         """The audit's exact bug numbers, 4036.50 and 11212.50, do not appear."""
-        assert _fight(p_tentacles=1)["breakdown"]["passive"]["total_damage"] == (
-            pytest.approx(448.5)
-        )
+        assert _fight(p_tentacles=1)["breakdown"]["passive"]["total_damage"] == (pytest.approx(448.5))
         three = _fight(p_tentacles=3)["breakdown"]["passive"]["total_damage"]
         five = _fight(p_tentacles=5)["breakdown"]["passive"]["total_damage"]
         assert three == pytest.approx(1345.5)
@@ -207,9 +192,7 @@ class TestProcCountSemantics:
         _, abilities = _parse(p_tentacles=5)
         events = abilities["passive"]["damage_events"]
         assert len(events) == 5
-        assert [event["time"] for event in events] == pytest.approx(
-            [0.0, 0.5, 1.0, 1.5, 2.0]
-        )
+        assert [event["time"] for event in events] == pytest.approx([0.0, 0.5, 1.0, 1.5, 2.0])
         assert all(event["damage_type"] == "physical" for event in events)
 
 

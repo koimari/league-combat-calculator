@@ -35,14 +35,7 @@ _ENEMY_RANKS = {"Q": 5, "W": 5, "E": 0, "R": 3}
 _RABADONS = "Rabadon's Deathcap"
 
 
-def _fight(
-    champion: str,
-    *,
-    level: int = 18,
-    ranks: dict | None = None,
-    items: list[str] | None = None,
-    enemies: int = 1,
-) -> dict:
+def _fight(champion: str, *, level: int = 18, ranks: dict | None = None, items: list[str] | None = None, enemies: int = 1) -> dict:
     payload = {
         "champion": champion,
         "level": level,
@@ -52,13 +45,7 @@ def _fight(
         "fight_duration": 10,
         "include_auto_attacks": True,
         "enemies": [
-            {
-                "champion": _ENEMY_NAMES[index % len(_ENEMY_NAMES)],
-                "level": 18,
-                "items": [],
-                "role": "mid",
-                "ability_ranks": _ENEMY_RANKS,
-            }
+            {"champion": _ENEMY_NAMES[index % len(_ENEMY_NAMES)], "level": 18, "items": [], "role": "mid", "ability_ranks": _ENEMY_RANKS}
             for index in range(enemies)
         ],
     }
@@ -78,35 +65,25 @@ def _sourced_flat(ability: dict, attribute: str, rank: int, stats: dict) -> floa
     return float(extract_named(ability, attribute, rank, stats))
 
 
-def _sourced_min_max(
-    champion: str, slot: str, rank: int, items: list[str]
-) -> tuple[float, float]:
+def _sourced_min_max(champion: str, slot: str, rank: int, items: list[str]) -> tuple[float, float]:
     data = get_champion(champion)
     ability = data["abilities"][slot][0]
-    stats = calculate_total_stats(
-        data, 18, [get_item_by_name(i) for i in items], role="mid"
-    )
+    stats = calculate_total_stats(data, 18, [get_item_by_name(i) for i in items], role="mid")
     minimum = _sourced_flat(ability, "Minimum Heal", rank, stats)
     maximum = _sourced_flat(ability, "Maximum Heal", rank, stats)
     return minimum, maximum
 
 
-def _sourced_min_max_per_tick(
-    champion: str, slot: str, rank: int, items: list[str]
-) -> tuple[float, float]:
+def _sourced_min_max_per_tick(champion: str, slot: str, rank: int, items: list[str]) -> tuple[float, float]:
     data = get_champion(champion)
     ability = data["abilities"][slot][0]
-    stats = calculate_total_stats(
-        data, 18, [get_item_by_name(i) for i in items], role="mid"
-    )
+    stats = calculate_total_stats(data, 18, [get_item_by_name(i) for i in items], role="mid")
     minimum = _sourced_flat(ability, "Minimum Heal per Tick", rank, stats)
     maximum = _sourced_flat(ability, "Maximum Heal per Tick", rank, stats)
     return minimum, maximum
 
 
-def _expected_missing_health_heals(
-    combat: dict, source: str, minimum: float, maximum: float
-) -> list[tuple[float, float]]:
+def _expected_missing_health_heals(combat: dict, source: str, minimum: float, maximum: float) -> list[tuple[float, float]]:
     """Replay the public ledger and predict every ``source`` heal amount.
 
     Damage rows apply post-mitigation damage to the main actor; heal rows
@@ -120,18 +97,10 @@ def _expected_missing_health_heals(
         for event in combat.get("events", [])
         if event.get("target") == "main" and float(event.get("damage", 0.0) or 0.0) > 0
     )
-    rows.extend(
-        (float(heal["time"]), 1, heal)
-        for heal in combat.get("healing_events", [])
-        if heal.get("attacker") == "main"
-    )
+    rows.extend((float(heal["time"]), 1, heal) for heal in combat.get("healing_events", []) if heal.get("attacker") == "main")
     rows.sort(key=lambda row: (row[0], row[1]))
 
-    main = next(
-        participant
-        for participant in combat["participants"]
-        if participant["participant_id"] == "main"
-    )
+    main = next(participant for participant in combat["participants"] if participant["participant_id"] == "main")
     max_health = float(main["survival"]["max_health"])
     health = max_health
     expected: list[tuple[float, float]] = []
@@ -142,9 +111,7 @@ def _expected_missing_health_heals(
         heal = payload
         applied = float(heal.get("applied_amount", heal.get("amount", 0.0)))
         if heal.get("source") == source:
-            missing_ratio = (
-                max(0.0, max_health - health) / max_health if max_health > 0 else 0.0
-            )
+            missing_ratio = max(0.0, max_health - health) / max_health if max_health > 0 else 0.0
             expected.append((time, minimum + (maximum - minimum) * missing_ratio))
         health = min(max_health, health + applied)
     return expected
@@ -295,8 +262,6 @@ def test_lissandra_and_sylas_heals_stay_within_ap_scaled_bounds():
     assert heals
     for heal in heals:
         assert sylas_min <= heal["raw_amount"] <= sylas_max
-    expected = _expected_missing_health_heals(
-        combat, "Kingslayer", sylas_min, sylas_max
-    )
+    expected = _expected_missing_health_heals(combat, "Kingslayer", sylas_min, sylas_max)
     for (_time, amount), heal in zip(expected, heals, strict=False):
         assert heal["raw_amount"] == pytest.approx(amount, abs=0.1)

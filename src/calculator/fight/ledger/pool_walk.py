@@ -7,6 +7,7 @@ from ...item_behavior import Probe
 from ..cast_slots import DEFAULT_CAST_ORDER
 from .event_ledger import _ordered_damage_events
 
+
 @dataclass
 class _ThresholdHealDrip:
     duration: float = 0.0
@@ -18,13 +19,13 @@ class _ThresholdHealDrip:
     trigger_time: float = -1.0
     healing_received: float = 0.0
 
-    def start(self, pools: shield_pools.ShieldPools, event_time: float, armed: shield_pools.Absorption,) -> None:
+    def start(self, pools: shield_pools.ShieldPools, event_time: float, armed: shield_pools.Absorption) -> None:
         self.triggered = True
         self.trigger_time = event_time
         self.duration = pools.threshold_health.duration
         self.tick_interval = threshold_defense.threshold_health_tick_interval()
         remainder = max(0.0, armed.threshold_health_heal - armed.threshold_health_healed)
-        self.ticks = (round(self.duration / self.tick_interval) if self.tick_interval > 0.0 and self.duration > 0.0 else 0)
+        self.ticks = round(self.duration / self.tick_interval) if self.tick_interval > 0.0 and self.duration > 0.0 else 0
         self.tick_amount = remainder / self.ticks if self.ticks else 0.0
         self.healing_received += armed.threshold_health_healed
 
@@ -46,16 +47,12 @@ class _ThresholdHealDrip:
     def cadence_certified(self) -> bool:
         return not self.triggered or self.ticks > 0
 
+
 _LIANDRY_BURN_KEY = "burn_Liandry's Torment"
 
+
 def _liandry_max_health_reprice(
-    source_key: str,
-    damage: float,
-    event_time: float,
-    *,
-    pools: Any,
-    opening_max_health: float,
-    heal_drip: "_ThresholdHealDrip",
+    source_key: str, damage: float, event_time: float, *, pools: Any, opening_max_health: float, heal_drip: "_ThresholdHealDrip"
 ) -> tuple[float, float]:
     if source_key != _LIANDRY_BURN_KEY:
         return damage, 0.0
@@ -64,17 +61,20 @@ def _liandry_max_health_reprice(
     adjusted = damage * pools.max_health / opening_max_health
     return adjusted, adjusted - damage
 
+
 class PoolAdjustments(NamedTuple):
     liandry_delta: float
     liandry_events: list[dict[str, Any]]
     threshold_health_triggered: bool
     threshold_health_trigger_time: float
 
+
 class PoolWalk(NamedTuple):
     bonus_total: float
     bonus_by_type: dict[str, float]
     bonus_events: list[dict[str, Any]]
     adjustments: PoolAdjustments
+
 
 def _simulate_ordered_damage(
     cinderbloom: "delta_amp.AmpSlot | None",
@@ -122,11 +122,7 @@ def _simulate_ordered_damage(
     liandry_events: list[dict[str, Any]] = []
 
     events = _ordered_damage_events(
-        breakdown,
-        ability_damages,
-        cast_order,
-        cast_events=cast_events,
-        roster_target_index=roster_target_index,
+        breakdown, ability_damages, cast_order, cast_events=cast_events, roster_target_index=roster_target_index
     )
 
     for event in events:
@@ -136,12 +132,7 @@ def _simulate_ordered_damage(
         heal_drip.advance_to(pools, event_time)
         source_key = str(event["source_key"])
         damage, reprice_delta = _liandry_max_health_reprice(
-            source_key,
-            damage,
-            event_time,
-            pools=pools,
-            opening_max_health=target_health,
-            heal_drip=heal_drip,
+            source_key, damage, event_time, pools=pools, opening_max_health=target_health, heal_drip=heal_drip
         )
         liandry_delta += reprice_delta
         if source_key == _LIANDRY_BURN_KEY:
@@ -181,5 +172,5 @@ def _simulate_ordered_damage(
         total_bonus,
         bonus_by_type,
         bonus_events,
-        PoolAdjustments(liandry_delta, liandry_events, heal_drip.triggered, heal_drip.trigger_time,),
+        PoolAdjustments(liandry_delta, liandry_events, heal_drip.triggered, heal_drip.trigger_time),
     )

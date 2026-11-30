@@ -5,8 +5,9 @@ from ..results import AutoAttackResult, OnHitResult
 from ..state import FightState, _crit_profile
 from .swing_schedule import _auto_attack_timestamps
 
-def _add_on_hit_healing(state: FightState, autos: AutoAttackResult, on_hits: OnHitResult,) -> None:
-    slot = declared_sustain(sorted({item_effects.resolved_item_name(item) for item in state.items}), OnHitHealRule,)
+
+def _add_on_hit_healing(state: FightState, autos: AutoAttackResult, on_hits: OnHitResult) -> None:
+    slot = declared_sustain(sorted({item_effects.resolved_item_name(item) for item in state.items}), OnHitHealRule)
     if slot is None or state.num_auto_attacks <= 0:
         return
     swing_times = _auto_attack_timestamps(state)
@@ -35,6 +36,7 @@ def _add_on_hit_healing(state: FightState, autos: AutoAttackResult, on_hits: OnH
         "event_phase": "heal",
     }
 
+
 def _add_first_auto_healing(state: FightState) -> None:
     effect = _crit_profile(state).forced_crit
     if effect is None or (effect.heal_base_ad_ratio <= 0.0 and effect.heal_missing_health_ratio <= 0.0):
@@ -48,7 +50,7 @@ def _add_first_auto_healing(state: FightState) -> None:
     except (KeyError, TypeError, ValueError):
         return
     base_ad = float(state.champion_stats["base_attack_damage"])
-    heal_ratio = (effect.heal_base_ad_ratio_ranged if state.is_melee is False else effect.heal_base_ad_ratio)
+    heal_ratio = effect.heal_base_ad_ratio_ranged if state.is_melee is False else effect.heal_base_ad_ratio
     base_amount = heal_ratio * base_ad
     if base_amount <= 0.0:
         return

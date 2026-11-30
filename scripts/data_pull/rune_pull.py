@@ -42,9 +42,7 @@ _RUNE_PAGE_TITLE = "Rune"
 _ADAPTIVE_TEMPLATE_TITLE = "Template:Adaptive"
 
 
-_RUNES_REFORGED_URL = (
-    "http://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/runesReforged.json"
-)
+_RUNES_REFORGED_URL = "http://ddragon.leagueoflegends.com/cdn/{version}/data/en_US/runesReforged.json"
 
 
 def _wiki_api(**params: Any) -> dict[str, Any]:
@@ -64,13 +62,7 @@ def _wiki_page(title: str) -> tuple[int, str]:
     ``Rune data`` template to re-derive them from, so the cache records
     which revision it read.
     """
-    page = _wiki_api(
-        action="query",
-        prop="revisions",
-        rvprop="ids|content",
-        rvslots="main",
-        titles=title,
-    )["query"]["pages"][0]
+    page = _wiki_api(action="query", prop="revisions", rvprop="ids|content", rvslots="main", titles=title)["query"]["pages"][0]
     revision = page["revisions"][0]
     return int(revision["revid"]), revision["slots"]["main"]["content"]
 
@@ -84,12 +76,7 @@ def rune_roster(latest_version: str) -> list[dict[str, Any]]:
     """
     styles = download_json(_RUNES_REFORGED_URL.format(version=latest_version))
     return [
-        {
-            "name": perk["name"],
-            "path": style["name"],
-            "row": row,
-            "icon": f"https://ddragon.leagueoflegends.com/cdn/img/{perk['icon']}",
-        }
+        {"name": perk["name"], "path": style["name"], "row": row, "icon": f"https://ddragon.leagueoflegends.com/cdn/img/{perk['icon']}"}
         for style in styles
         for row, slot in enumerate(style.get("slots", []))
         for perk in slot.get("runes", [])
@@ -104,13 +91,7 @@ def _rune_template_titles() -> dict[str, str]:
     404s on exactly those runes.  One index read resolves every name against
     the wiki's own titles instead.
     """
-    pages = _wiki_api(
-        action="query",
-        list="allpages",
-        apprefix="Rune data ",
-        apnamespace=10,
-        aplimit="500",
-    )["query"]["allpages"]
+    pages = _wiki_api(action="query", list="allpages", apprefix="Rune data ", apnamespace=10, aplimit="500")["query"]["allpages"]
     return {
         page["title"][len(_RUNE_TEMPLATE_PREFIX) :].casefold(): page["title"]
         for page in pages
@@ -118,9 +99,7 @@ def _rune_template_titles() -> dict[str, str]:
     }
 
 
-def _process_runes(
-    latest_version: str,
-) -> Generator[dict[str, Any], None, dict[str, Any]]:
+def _process_runes(latest_version: str) -> Generator[dict[str, Any], None, dict[str, Any]]:
     """Fetch and parse every rune's wiki data template, plus the shard table.
 
     Yields progress events and returns the ``data/runes.json`` payload. A
@@ -140,26 +119,13 @@ def _process_runes(
             title = titles.get(name.casefold())
             if title is None:
                 raise LookupError(f"no {_RUNE_TEMPLATE_PREFIX}{name} page on the wiki")
-            wikitext = download_page(
-                _WIKI_RAW_URL.format(title=title.replace(" ", "_"))
-            )
-            runes[name] = rune_payload(
-                name,
-                wikitext,
-                icon=entry["icon"],
-                path=entry["path"],
-                row=entry["row"],
-            )
+            wikitext = download_page(_WIKI_RAW_URL.format(title=title.replace(" ", "_")))
+            runes[name] = rune_payload(name, wikitext, icon=entry["icon"], path=entry["path"], row=entry["row"])
             status = f"Parsed {name}"
         except Exception as exc:
             runes[name] = {**entry, "error": str(exc)}
             status = f"Failed {name}: {exc}"
-        yield {
-            "phase": "runes",
-            "status": status,
-            "current": index,
-            "total": len(roster),
-        }
+        yield {"phase": "runes", "status": status, "current": index, "total": len(roster)}
     _adaptive_force_facts(runes)
     return runes
 
@@ -173,11 +139,7 @@ def _rune_page_facts(runes: dict[str, Any]) -> str | None:
     """
     try:
         revision, wikitext = _wiki_page(_RUNE_PAGE_TITLE)
-        runes[SHARDS_KEY] = shard_payload(
-            wikitext,
-            source=_WIKI_PAGE_URL.format(title=_RUNE_PAGE_TITLE),
-            revision=revision,
-        )
+        runes[SHARDS_KEY] = shard_payload(wikitext, source=_WIKI_PAGE_URL.format(title=_RUNE_PAGE_TITLE), revision=revision)
     except Exception as exc:
         runes[SHARDS_KEY] = {"error": str(exc)}
         return None
@@ -190,17 +152,13 @@ def _adaptive_force_facts(runes: dict[str, Any]) -> None:
     try:
         revision, wikitext = _wiki_page(title)
         runes[ADAPTIVE_FORCE_KEY] = adaptive_force_payload(
-            wikitext,
-            source=_WIKI_PAGE_URL.format(title=title.replace(" ", "_")),
-            revision=revision,
+            wikitext, source=_WIKI_PAGE_URL.format(title=title.replace(" ", "_")), revision=revision
         )
     except Exception as exc:
         runes[ADAPTIVE_FORCE_KEY] = {"error": str(exc)}
 
 
-def _ordered_roster(
-    roster: list[dict[str, Any]], wikitext: str
-) -> list[dict[str, Any]]:
+def _ordered_roster(roster: list[dict[str, Any]], wikitext: str) -> list[dict[str, Any]]:
     """Sort the roster into the Rune page's own path order, then by row.
 
     Data Dragon returns paths in its own order; the cache is written in the
@@ -208,14 +166,10 @@ def _ordered_roster(
     position stays Data Dragon's fact."""
     rank = {name: index for index, name in enumerate(path_order(wikitext))}
     unknown = len(rank)
-    return sorted(
-        roster, key=lambda entry: (rank.get(entry["path"], unknown), entry["row"])
-    )
+    return sorted(roster, key=lambda entry: (rank.get(entry["path"], unknown), entry["row"]))
 
 
-def update_runes(
-    latest_version: str,
-) -> Generator[dict[str, Any], None, dict[str, Any]]:
+def update_runes(latest_version: str) -> Generator[dict[str, Any], None, dict[str, Any]]:
     """Pull the whole rune page and write ``data/runes.json``.
 
     Its own door because the rune roster, unlike champions and items, can be
@@ -225,12 +179,7 @@ def update_runes(
     """
     yield {"phase": "runes", "status": "Updating runes..."}
     runes = yield from _process_runes(latest_version)
-    write_runtime_cache(
-        DEFAULT_DATA_DIR,
-        "runes.json",
-        runes,
-        source_url=_WIKI_PAGE_URL.format(title=_RUNE_PAGE_TITLE),
-    )
+    write_runtime_cache(DEFAULT_DATA_DIR, "runes.json", runes, source_url=_WIKI_PAGE_URL.format(title=_RUNE_PAGE_TITLE))
     failed = [name for name, entry in runes.items() if "error" in entry]
     status = f"Saved {len(runes) - len(failed)} rune entries"
     if failed:
@@ -269,14 +218,8 @@ def reparse_cached_rune_effects(data_dir: Path = DEFAULT_DATA_DIR) -> dict[str, 
         elif name not in RESERVED_CACHE_KEYS:
             _reparse_entry(entry, name)
     meta_path = data_dir / ".runes.json.meta"
-    previous = (
-        json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
-    )
+    previous = json.loads(meta_path.read_text(encoding="utf-8")) if meta_path.exists() else {}
     write_runtime_cache(
-        data_dir,
-        "runes.json",
-        runes,
-        source_url="https://wiki.leagueoflegends.com/en-us/Rune",
-        fetched_at=previous.get("fetched_at"),
+        data_dir, "runes.json", runes, source_url="https://wiki.leagueoflegends.com/en-us/Rune", fetched_at=previous.get("fetched_at")
     )
     return runes

@@ -14,7 +14,7 @@ from .inputs import champion_stat
 from .module_helpers import ability_slot, at_level, no_damage, ranked_slot
 from .packet_module import build_packet_module
 from .slot_entries import attach_self_shield, damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers
 
 _W_SHIELD_DURATION_SECONDS = data_value(spell_object("Sett", "SettW"), "ShieldMaxDuration")
 _W_GRIT_OPTION = "w_grit"
@@ -39,13 +39,14 @@ _PIT_GRIT_PER_TICK = CachedSentence(
     ),
 )
 _PIT_GRIT_CEILING = CachedSentence(
-    re.compile(r"up-to an additional\s+(?P<values>[\d.\s/]+?)\s*\(based on level\)" r"\s*health per 0\.5 seconds", re.IGNORECASE,),
+    re.compile(r"up-to an additional\s+(?P<values>[\d.\s/]+?)\s*\(based on level\)" r"\s*health per 0\.5 seconds", re.IGNORECASE),
     missing=(
         "Sett P (Heart of the Half-Beast): the cached innate no longer states "
         "the regeneration ceiling ('up-to an additional N (based on level) "
         "health per 0.5 seconds')"
     ),
 )
+
 
 @ability_slot()
 def _pit_grit(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -77,6 +78,7 @@ def _pit_grit(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         ),
     }
 
+
 @ranked_slot
 def _knuckle_down(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     leveling = find_named_leveling(ability, _Q_TOTAL_ATTR)
@@ -94,7 +96,7 @@ def _knuckle_down(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
         return (value / 100.0 + per_100_ad / 100.0 * ctx.stat("attack_damage") / 100.0) * float(ctx.target_stat("target_max_health"))
 
     total = sum_modifiers(leveling, rank, ctx.stats, ctx.target, target_max_health_term)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     entry["parts"] = (DamagePart("physical", total),)
     entry["detail"] = (
         "both empowered attacks priced from the Total Bonus Physical "
@@ -102,6 +104,7 @@ def _knuckle_down(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
         "max health)"
     )
     return entry
+
 
 @ranked_slot
 def _haymaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -116,12 +119,12 @@ def _haymaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any
             return None
         if "of expended Grit" not in str(unit):
             return 0.0
-        grit_ratio = (value / 100.0 + 0.25 * float(ctx.stat("bonus_attack_damage")) / 100.0)
+        grit_ratio = value / 100.0 + 0.25 * float(ctx.stat("bonus_attack_damage")) / 100.0
         return 0.0
 
     flat = sum_modifiers(leveling, rank, ctx.stats, ctx.target, expended_grit_term)
     grit = max(0.0, float(ctx.option(_W_GRIT_OPTION) or 0))
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), flat + grit_ratio * grit, "true",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), flat + grit_ratio * grit, "true")
     entry["parts"] = (DamagePart("true", flat + grit_ratio * grit),)
     entry["event_order_certified"] = "single_hit"
     if grit > 0.0:
@@ -145,6 +148,7 @@ def _haymaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any
     )
     return entry
 
+
 MODULE_CC = {"W": "none", "E": "pull", "R": "suppression", "P": "none", "Q": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -152,30 +156,20 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     PACKET_SHA256,
     assumption_overrides=(
         "Pit Grit's combo alternates Left and Right punches on-attack.",
-        "The Right Punch deals the sourced 5 to 100 by level + 55% bonus AD, priced "
-        "per p_right_punches.",
-        "The model does not derive the Right Punch count from the auto stream, since "
-        "each attack alternates.",
+        "The Right Punch deals the sourced 5 to 100 by level + 55% bonus AD, priced " "per p_right_punches.",
+        "The model does not derive the Right Punch count from the auto stream, since " "each attack alternates.",
         "p_right_punches is the explicit pre-stack state.",
         "The Right Punch's 8x attack speed and 50 bonus range are state",
-        "Q (Knuckle Down) prices both empowered attacks from the cached Total Bonus "
-        "Physical Damage row.",
+        "Q (Knuckle Down) prices both empowered attacks from the cached Total Bonus " "Physical Damage row.",
         "That is 20 to 100 by rank.",
-        "The %max-health term uses the cached base percentage plus the rank-scaled "
-        "per-100-AD percentage.",
-        "W (Haymaker) prices the center-line true damage: the cached Damage row flat, "
-        "80 to 160 by rank.",
-        "It adds 25% + 25% per 100 bonus AD of the expended Grit (w_grit, 0 = flat "
-        "only).",
-        "The expended Grit also shields Sett for an equal amount for 3s; the outer "
-        "physical ring is state.",
+        "The %max-health term uses the cached base percentage plus the rank-scaled " "per-100-AD percentage.",
+        "W (Haymaker) prices the center-line true damage: the cached Damage row flat, " "80 to 160 by rank.",
+        "It adds 25% + 25% per 100 bonus AD of the expended Grit (w_grit, 0 = flat " "only).",
+        "The expended Grit also shields Sett for an equal amount for 3s; the outer " "physical ring is state.",
         "E/R damage keep the reviewed packet pricing",
-        "P (Pit Grit)'s always-on missing-health regeneration is authored by "
-        "derive_self_healing.",
-        "The cached row is 0.075/0.25/0.5/1/1.025/1.05 by level health per 0.5s per "
-        "5% missing health.",
-        "It caps at the sourced 19x maximum at 95% missing health: "
-        "1.425/4.75/9.5/19/19.475/19.95.",
+        "P (Pit Grit)'s always-on missing-health regeneration is authored by " "derive_self_healing.",
+        "The cached row is 0.075/0.25/0.5/1/1.025/1.05 by level health per 0.5s per " "5% missing health.",
+        "It caps at the sourced 19x maximum at 95% missing health: " "1.425/4.75/9.5/19/19.475/19.95.",
         "The 6-value rows use the standard 1/6/11/16/17/18 breakpoints.",
         "The survival walk re-prices each tick from the fighter's live health.",
     ),
@@ -185,6 +179,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     cc_kinds=MODULE_CC,
 )
 
+
 def _level_breakpoint_value(values: tuple[float, ...], level: int) -> float:
     if not values:
         return 0.0
@@ -192,6 +187,7 @@ def _level_breakpoint_value(values: tuple[float, ...], level: int) -> float:
         brackets = tuple(zip((18, 17, 16, 11, 6, 1), reversed(values), strict=True))
         return float(at_level(brackets, level))
     return float(values[min(max(level, 1) - 1, len(values) - 1)])
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     passive = _healing.ability_json(ctx.champion_data, "P")
@@ -229,5 +225,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         sequence += 1
         tick += 0.5
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Sett")(derive_self_healing)

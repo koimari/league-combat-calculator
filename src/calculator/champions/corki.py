@@ -9,7 +9,7 @@ from .engine import ONHIT, SlotCtx, build_parser
 from .module_helpers import ability_slot, ranked_slot
 from .slot_control import extract_recharge
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cast_time, extract_cooldown, extract_named, extract_value,)
+from .slot_extract import ability_name, extract_cast_time, extract_cooldown, extract_named, extract_value
 from .slotlib import simple_damage
 
 _PASSIVE_TRUE_AD_RATIO = 0.20
@@ -29,11 +29,14 @@ _R_BIG_ONE_CYCLE = 3
 _R_AUTO_RECHARGE_MIN = 2.0
 _R_AUTO_RECHARGE_MAX = 6.0
 
+
 def _fraction_option(ctx: SlotCtx, key: str) -> float:
     return min(max(float(ctx.option(key)), 0.0), 1.0)
 
+
 def _ticks_at_uptime(ticks: int, uptime: float) -> int:
     return math.floor(ticks * uptime + 0.5)
+
 
 @ability_slot()
 def _hextech_munitions(_ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -46,28 +49,31 @@ def _hextech_munitions(_ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]
         "spellblade_bonus_true_ratio": _PASSIVE_TRUE_AD_RATIO,
     }
 
+
 _hextech_munitions.phase = ONHIT
+
 
 @ranked_slot
 def _valkyrie(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     uptime = _fraction_option(ctx, "w_patch_uptime")
     ticks = _ticks_at_uptime(_W_TICKS, uptime)
-    per_tick = (extract_named(ability, "Total Magic Damage", rank, ctx.stats, ctx.target) / _W_TICKS)
+    per_tick = extract_named(ability, "Total Magic Damage", rank, ctx.stats, ctx.target) / _W_TICKS
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_tick * ticks, "magic",)
-    entry["parts"] = (DamagePart("magic", per_tick, count=ticks, time_offset=_W_TICK_INTERVAL, hit_interval=_W_TICK_INTERVAL,),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_tick * ticks, "magic")
+    entry["parts"] = (DamagePart("magic", per_tick, count=ticks, time_offset=_W_TICK_INTERVAL, hit_interval=_W_TICK_INTERVAL),)
     entry["dot_duration"] = _W_DURATION * uptime
     entry["dot_tick_interval"] = _W_TICK_INTERVAL
     entry["detail"] = f"{ticks} tick(s) of one blazing patch over {_W_DURATION:g}s"
     return entry
+
 
 @ranked_slot
 def _gatling_gun(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     uptime = _fraction_option(ctx, "e_cone_uptime")
     ticks = _ticks_at_uptime(_E_TICKS, uptime)
-    per_tick = (extract_named(ability, "Total Physical Damage", rank, ctx.stats, ctx.target) / _E_TICKS)
+    per_tick = extract_named(ability, "Total Physical Damage", rank, ctx.stats, ctx.target) / _E_TICKS
     stacks = min(_E_MAX_SHRED_STACKS, ticks)
 
     entry: dict[str, Any] = {
@@ -77,9 +83,7 @@ def _gatling_gun(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         "damage_type": "physical",
         "total_raw": per_tick * ticks,
         "parts": (
-            (DamagePart("physical", per_tick, count=ticks, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL,),)
-            if ticks
-            else ()
+            (DamagePart("physical", per_tick, count=ticks, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL),) if ticks else ()
         ),
         "dot_duration": _E_DURATION * uptime,
         "dot_tick_interval": _E_TICK_INTERVAL,
@@ -93,10 +97,10 @@ def _gatling_gun(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
             "duration": _E_DURATION + _E_SHRED_LINGER,
         }
         entry["detail"] = (
-            f"{ticks} tick(s) over {_E_DURATION:g}s; shreds {shred:g} armor and "
-            f"magic resist over {stacks} stack(s), one per tick"
+            f"{ticks} tick(s) over {_E_DURATION:g}s; shreds {shred:g} armor and " f"magic resist over {stacks} stack(s), one per tick"
         )
     return entry
+
 
 def _missile_count(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> tuple[int, str]:
     charges = int(ctx.options.get("r_starting_charges", _R_MAX_CHARGES))
@@ -115,13 +119,14 @@ def _missile_count(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> tuple[in
     recharged = int((duration + autos * per_auto) // recharge) if recharge > 0 else 0
 
     between_casts = effective_cooldown(extract_cooldown(ability, rank), haste) + extract_cast_time(ability)
-    trigger_cap = (1 + int(duration / between_casts) if between_casts > 0 else charges + recharged)
+    trigger_cap = 1 + int(duration / between_casts) if between_casts > 0 else charges + recharged
     missiles = max(0, min(charges + recharged, trigger_cap))
     return missiles, (
         f"{charges} stored + {recharged} recharged in {duration:g}s "
         f"({autos} auto(s) x {per_auto:.1f}s off the timer); the "
         f"{between_casts:.1f}s trigger cycle fits {trigger_cap}"
     )
+
 
 @ranked_slot
 def _missile_barrage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -134,7 +139,7 @@ def _missile_barrage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
     big_ones = (cycle + missiles) // _R_BIG_ONE_CYCLE
 
     parts = tuple(
-        DamagePart("physical", big_one if (cycle + index + 1) % _R_BIG_ONE_CYCLE == 0 else regular, time_offset=0.0,)
+        DamagePart("physical", big_one if (cycle + index + 1) % _R_BIG_ONE_CYCLE == 0 else regular, time_offset=0.0)
         for index in range(missiles)
     )
     return {
@@ -147,6 +152,7 @@ def _missile_barrage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
         "cast_instances": missiles,
         "detail": (f"{missiles} missile(s) incl. {big_ones} Big One(s): {ammo_detail}"),
     }
+
 
 SLOTS = {
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),

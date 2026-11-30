@@ -37,13 +37,7 @@ class TestHealAndShieldPower:
 
     @pytest.mark.parametrize(
         ("kind", "category", "expected"),
-        [
-            ("heal", "", True),
-            ("heal", "champion", True),
-            ("shield", "", True),
-            ("regen", "", False),
-            ("heal", "vamp", False),
-        ],
+        [("heal", "", True), ("heal", "champion", True), ("shield", "", True), ("regen", "", False), ("heal", "vamp", False)],
     )
     def test_regeneration_and_vamp_are_not_amplified(self, kind, category, expected):
         assert amplifies_recovery(kind, category) is expected
@@ -51,20 +45,10 @@ class TestHealAndShieldPower:
     @pytest.mark.parametrize("champion", ["Aatrox", "Warwick", "Vladimir"])
     def test_a_self_heal_is_amplified_by_the_published_stat(self, champion):
         """The published total is the authored packets times the factor."""
-        request = {
-            "champion": champion,
-            "level": 18,
-            "fight_mode": "timed",
-            "fight_duration": 12,
-            "include_auto_attacks": True,
-        }
-        healed = calculate_payload(
-            {**request, "items": ["Redemption"]}, deterministic=True
-        )
+        request = {"champion": champion, "level": 18, "fight_mode": "timed", "fight_duration": 12, "include_auto_attacks": True}
+        healed = calculate_payload({**request, "items": ["Redemption"]}, deterministic=True)
         assert healed["champion_stats"]["heal_and_shield_power_percent"] == 10.0
-        authored = sum(
-            float(event["amount"]) for event in healed["self_healing_events"]
-        )
+        authored = sum(float(event["amount"]) for event in healed["self_healing_events"])
         assert authored > 0.0
         # The published packet amounts are rounded for display, so the
         # sum of them lands within a rounding step of the total.
@@ -72,14 +56,7 @@ class TestHealAndShieldPower:
 
     def test_a_champion_without_the_stat_is_unamplified(self):
         bare = calculate_payload(
-            {
-                "champion": "Aatrox",
-                "level": 18,
-                "items": [],
-                "fight_mode": "timed",
-                "fight_duration": 12,
-                "include_auto_attacks": True,
-            },
+            {"champion": "Aatrox", "level": 18, "items": [], "fight_mode": "timed", "fight_duration": 12, "include_auto_attacks": True},
             deterministic=True,
         )
         assert bare["champion_stats"]["heal_and_shield_power_percent"] == 0.0
@@ -93,13 +70,7 @@ def _item(name: str, effects: str) -> dict:
 
 def test_outgoing_anti_heal_text_produces_a_profile() -> None:
     profiles = healing_reduction_profiles(
-        [
-            _item(
-                "Chempunk Chainsword",
-                "Dealing physical damage inflicts enemies with Grievous Wounds "
-                "for 3 seconds.",
-            )
-        ]
+        [_item("Chempunk Chainsword", "Dealing physical damage inflicts enemies with Grievous Wounds " "for 3 seconds.")]
     )
     assert len(profiles) == 1
     assert profiles[0]["damage_types"] == frozenset({"physical"})

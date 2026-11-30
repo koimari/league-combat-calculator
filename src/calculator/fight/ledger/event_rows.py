@@ -9,10 +9,13 @@ from ...trigger_stream import TriggerKind
 from ..state import FightState
 from .breakdown import source_casts, source_damage_type, source_total_damage
 
+
 def _row_time(row: Mapping[str, Any]) -> float:
     return float(row["time"])
 
+
 _isfinite = math.isfinite
+
 
 def _finite_numeric_receipt(value: Any) -> float | None:
     t = type(value)
@@ -25,13 +28,16 @@ def _finite_numeric_receipt(value: Any) -> float | None:
     parsed = float(value)
     return parsed if _isfinite(parsed) else None
 
+
 def _damage_type_fields(by_type: dict[str, float]) -> dict[str, Any]:
     if len(by_type) == 1:
         return {"damage_type": next(iter(by_type))}
     return {"damage_type": "mixed", "damage_by_type": dict(by_type)}
 
+
 def _ledger_total(events: Sequence[Mapping[str, Any]]) -> float:
     return sum(float(event["damage"]) for event in events)
+
 
 def _row_damage_parts(entry: Mapping[str, Any]) -> list[tuple[str, float]]:
     by_type = entry.get("damage_by_type")
@@ -39,12 +45,14 @@ def _row_damage_parts(entry: Mapping[str, Any]) -> list[tuple[str, float]]:
         return [(dtype, float(amount)) for dtype, amount in by_type.items() if dtype in {"physical", "magic", "true"} and amount > 0]
     dtype = source_damage_type(entry)
     damage = source_total_damage(entry)
-    return ([(dtype, damage)] if dtype in {"physical", "magic", "true"} and damage is not None and damage > 0 else [])
+    return [(dtype, damage)] if dtype in {"physical", "magic", "true"} and damage is not None and damage > 0 else []
+
 
 def _row_declaration_share(declaration: tuple[Any, ...] | None, amount: float, total: float) -> tuple[Any, ...] | None:
     if declaration is None or total <= 0.0:
         return None
     return tuple(AuthoredDeclaration(*declaration).rescaled_by(amount / total))
+
 
 _EVENT_PHASE_ORDER = {"ability": 0, "auto": 1, "effect": 2, "amplifier": 3}
 
@@ -55,6 +63,7 @@ _CONTROL_TRIGGER_ONLY = frozenset({TriggerKind.CC})
 _NO_EVENT_FIELDS: Mapping[str, Any] = MappingProxyType({})
 
 _AUTO_EVENT_FIELDS: Mapping[str, Any] = MappingProxyType({"basic_attack": True})
+
 
 def _damage_event_row(
     light: bool,
@@ -156,9 +165,11 @@ def _damage_event_row(
         row["omnivamp_effectiveness"] = 1.0
     return row
 
+
 _CAST_TIME_RESOLUTION = 5e-4
 
 _CERTIFIED_CAST_PRECISIONS = frozenset({"single_hit", "auto_stack_proc"})
+
 
 def _item_proc_precision(state: FightState, slot: str) -> str:
     info = state.ability_damages.get(slot)

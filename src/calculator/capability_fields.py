@@ -6,10 +6,12 @@ from functools import cache
 from pathlib import Path
 from typing import Any
 
+
 @cache
 def _data() -> dict[str, Any]:
     path = Path(__file__).resolve().parents[2] / "data" / "capability_fields.json"
     return json.loads(path.read_text(encoding="utf-8"))
+
 
 def _field(
     *,
@@ -31,8 +33,10 @@ def _field(
         "availability": availability,
     }
 
+
 def _participant_fields(kind: str) -> dict[str, dict[str, Any]]:
     return copy.deepcopy(_data()["participants"][kind])
+
 
 def _feature_fields() -> dict[str, dict[str, Any]]:
     return copy.deepcopy(_data()["features"])

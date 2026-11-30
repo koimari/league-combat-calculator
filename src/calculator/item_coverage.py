@@ -6,11 +6,26 @@ from .data_fetcher import get_item_by_name
 from .interpreters import INTERPRETERS, lanes_for
 from .interpreters.stat_derivation import granted_stat
 from .item_behavior import (
-    DURABILITY_STATS, AllyPacketRule, BehaviorRule, CombatStateRule, DefenseExclusivity, DefenseMechanic, EngineLane,
-    OpeningDefenseRule, PacketKind, RuleFamily, Subject, SustainStatRule, UtilityDimension,
+    DURABILITY_STATS,
+    AllyPacketRule,
+    BehaviorRule,
+    CombatStateRule,
+    DefenseExclusivity,
+    DefenseMechanic,
+    EngineLane,
+    OpeningDefenseRule,
+    PacketKind,
+    RuleFamily,
+    Subject,
+    SustainStatRule,
+    UtilityDimension,
 )
 from .item_behavior_catalog import (
-    EVENT_CERTIFIED_MECHANICS, STAT_CHANNEL_TAGS, behavior_rules, declared_pricing_home, declares_runtime_behaviour,
+    EVENT_CERTIFIED_MECHANICS,
+    STAT_CHANNEL_TAGS,
+    behavior_rules,
+    declared_pricing_home,
+    declares_runtime_behaviour,
     registry_entries,
 )
 from .item_effects import ALLY_ITEM_EFFECTS, ITEM_INPUT_OPTIONS
@@ -33,6 +48,7 @@ _STATE_FAMILIES: frozenset[RuleFamily] = frozenset({RuleFamily.ALLY_PACKET, Rule
 ATTACKER_LANES: frozenset[EngineLane] = frozenset({EngineLane.PAIR_ENGINE})
 SCORING_LANES: frozenset[EngineLane] = ATTACKER_LANES | frozenset({EngineLane.DEFENSE_RESOLVER})
 TARGET_LANES: frozenset[EngineLane] = frozenset({EngineLane.DEFENSE_RESOLVER})
+
 
 @dataclass(frozen=True, slots=True)
 class ItemCoverage:
@@ -62,6 +78,7 @@ class ItemCoverage:
             "reason": self.reason,
         }
 
+
 NO_RUNTIME_BEHAVIOR: Mapping[str, str] = {
     "Doran's Helm": "Helping Hand's 5 bonus physical damage is restricted to minions "
     "(a minion-class fight arms it from the item's own restricted-channel "
@@ -75,10 +92,8 @@ NO_RUNTIME_BEHAVIOR: Mapping[str, str] = {
     "Chempunk Chainsword": "Hackshorn applies sourced three-second Grievous Wounds in the coupled "
     "timeline; it does not add direct damage.",
     "Cosmic Drive": "Spelldance grants movement speed, not direct damage.",
-    "Morellonomicon": "Grievous Wounds reduces recipient healing in the coupled timeline; it "
-    "does not add direct damage.",
-    "Mortal Reminder": "Grievous Wounds reduces recipient healing in the coupled timeline; it "
-    "does not add direct damage.",
+    "Morellonomicon": "Grievous Wounds reduces recipient healing in the coupled timeline; it " "does not add direct damage.",
+    "Mortal Reminder": "Grievous Wounds reduces recipient healing in the coupled timeline; it " "does not add direct damage.",
     "Phantom Dancer": "Spectral Waltz grants ghosting.",
     "Rylai's Crystal Scepter": "Rimefrost slows without adding direct damage.",
     "Crimson Lucidity": "Its passives grant summoner haste and movement speed.",
@@ -113,11 +128,14 @@ _REVIEW_ISSUE_REFS: dict[str, tuple[int, ...]] = {
     "Locket of the Iron Solari": (46, 48),
 }
 
+
 def review_issue_refs(item_name: str) -> list[int]:
     return list(_REVIEW_ISSUE_REFS.get(str(item_name), (40,)))
 
+
 def _has_described_effect(item: Mapping[str, Any]) -> bool:
     return bool(item.get("passives") or item.get("active") or item.get("actives"))
+
 
 def _cached_record(name: str) -> Mapping[str, Any]:
     try:
@@ -125,10 +143,12 @@ def _cached_record(name: str) -> Mapping[str, Any]:
     except KeyError:
         return {}
 
+
 def _declared_families(name: str) -> frozenset[RuleFamily]:
     families = {family for _, family, entry in registry_entries(name) if str(entry.get("type", "")) not in STAT_CHANNEL_TAGS}
     families.update(rule.family for rule in behavior_rules(name) if declares_runtime_behaviour(rule))
     return frozenset(families)
+
 
 def unserved_lanes(name: str, needed: frozenset[EngineLane]) -> tuple[str, ...]:
     return tuple(
@@ -140,9 +160,11 @@ def unserved_lanes(name: str, needed: frozenset[EngineLane]) -> tuple[str, ...]:
         )
     )
 
+
 def declares_only_defence(name: str) -> bool:
     families = _declared_families(name)
     return bool(families) and families <= _DEFENCE_FAMILIES
+
 
 def reviewed_as_inert(name: str) -> str | None:
     if name not in NO_RUNTIME_BEHAVIOR:
@@ -151,13 +173,16 @@ def reviewed_as_inert(name: str) -> str | None:
         return None
     return NO_RUNTIME_BEHAVIOR[name]
 
+
 def declares_state(name: str) -> bool:
     families = _declared_families(name)
     if not families:
         return False
     return bool(name in ITEM_INPUT_OPTIONS or families & _STATE_FAMILIES)
 
+
 _STATE_GATED_PAYLOADS: tuple[type, ...] = (CombatStateRule, OpeningDefenseRule)
+
 
 def gated_state_reason(name: str) -> str | None:
     for rule in behavior_rules(name):
@@ -171,13 +196,14 @@ def gated_state_reason(name: str) -> str | None:
         control = option.value.removeprefix(f"{state}_").replace("_", "-")
         mechanic = payload.mechanic.value.replace("_", " ").title()
         return (
-            f"{mechanic} is priced only from the explicit bounded {control} "
-            f"scenario input; item presence alone never assumes {state}."
+            f"{mechanic} is priced only from the explicit bounded {control} " f"scenario input; item presence alone never assumes {state}."
         )
     return None
 
+
 _AUTHORITY_GATE_SUFFIX = "_gate_status"
 _AUTHORITY_UNAVAILABLE = "source_unavailable"
+
 
 def authority_gap_reason(name: str) -> str | None:
     for _, _, entry in registry_entries(name):
@@ -194,7 +220,9 @@ def authority_gap_reason(name: str) -> str | None:
             )
     return None
 
+
 _BOUNDARY_KEY_SUFFIX = "_unsourced"
+
 
 def declared_boundaries(name: str) -> tuple[str, ...]:
     found: list[str] = []
@@ -206,23 +234,23 @@ def declared_boundaries(name: str) -> tuple[str, ...]:
             found.append(stem.replace("_", " ").title())
     return tuple(dict.fromkeys(found))
 
+
 def _state_reason(name: str, families: frozenset[RuleFamily]) -> str:
     mechanics = _mechanic_list(behavior_rules(name))
     if name in ITEM_INPUT_OPTIONS:
         subject = mechanics or f"{name}'s damage-relevant state"
-        sentence = (f"{subject} is supplied through an explicit bounded scenario " "control, and its declared behaviour reads it.")
+        sentence = f"{subject} is supplied through an explicit bounded scenario " "control, and its declared behaviour reads it."
     else:
         subject = mechanics or "The declared behaviour"
         sentence = (
             f"{subject} carries progression or cross-participant state that "
-            "the shared participant ledger schedules: "
-            + ", ".join(sorted(family.value for family in families & _STATE_FAMILIES))
-            + "."
+            "the shared participant ledger schedules: " + ", ".join(sorted(family.value for family in families & _STATE_FAMILIES)) + "."
         )
     boundaries = declared_boundaries(name)
     if boundaries:
-        sentence += (f"  {', '.join(boundaries)} stays out of scope: the entry declares " "its magnitude unsourced, so nothing prices it.")
+        sentence += f"  {', '.join(boundaries)} stays out of scope: the entry declares " "its magnitude unsourced, so nothing prices it."
     return sentence
+
 
 def _declared_status(name: str, families: frozenset[RuleFamily]) -> tuple[ItemCoverageStatus, str]:
     inert = reviewed_as_inert(name)
@@ -234,14 +262,14 @@ def _declared_status(name: str, families: frozenset[RuleFamily]) -> tuple[ItemCo
             return "stats_only", gated
         mechanics = _mechanic_list(behavior_rules(name))
         subject = mechanics or "Every declared family on this item"
-        return ("stats_only", f"{subject} is a defence: the represented mechanic changes " "durability, not outgoing TDD.",)
+        return ("stats_only", f"{subject} is a defence: the represented mechanic changes " "durability, not outgoing TDD.")
     if declares_state(name):
         return "modeled_state", _state_reason(name, families)
     return (
         "modeled_effect",
-        "Damage-relevant effects are declared and every declared family has an "
-        "interpreter on the lanes this request needs.",
+        "Damage-relevant effects are declared and every declared family has an " "interpreter on the lanes this request needs.",
     )
+
 
 def item_model_coverage(name: str, needed: frozenset[EngineLane]) -> ItemCoverage:
     record = _cached_record(name)
@@ -272,13 +300,13 @@ def item_model_coverage(name: str, needed: frozenset[EngineLane]) -> ItemCoverag
             reason = NO_RUNTIME_BEHAVIOR[name]
         elif not _has_described_effect(record):
             status = "stats_only"
-            reason = ("The item has no separate passive or active in the cached Wiki data.")
+            reason = "The item has no separate passive or active in the cached Wiki data."
         elif record.get("id") is not None or record.get("icon"):
             status = "withheld"
-            reason = ("This cached passive or active is declared by no BehaviorRule " "and no registry entry; calculation is withheld.")
+            reason = "This cached passive or active is declared by no BehaviorRule " "and no registry entry; calculation is withheld."
         else:
             status = "review_pending"
-            reason = ("This passive or active has not yet been reviewed for outgoing TDD.")
+            reason = "This passive or active has not yet been reviewed for outgoing TDD."
 
     return ItemCoverage(
         name=name,
@@ -289,17 +317,20 @@ def item_model_coverage(name: str, needed: frozenset[EngineLane]) -> ItemCoverag
         needed=needed,
     )
 
+
 _DURABILITY_PACKET_KINDS: frozenset[PacketKind] = frozenset({PacketKind.HEAL, PacketKind.SHIELD, PacketKind.TEMPORARY_HEALTH})
 
 _HOLDER_SURVIVAL_FIELDS: frozenset[str] = frozenset(
     {"heal", "self_heal_share", "self_heal_ap_ratio", "self_heal_bonus_health_ratio", "self_shield"}
 )
 
+
 def declared_defence(rule: BehaviorRule) -> DefenseMechanic | None:
     try:
         return DefenseMechanic(rule.mechanic_id.rsplit(".", 1)[-1])
     except ValueError:
         return None
+
 
 def _prices_holder_durability(rule: BehaviorRule) -> bool:
     if declared_defence(rule) is not None:
@@ -315,21 +346,24 @@ def _prices_holder_durability(rule: BehaviorRule) -> bool:
         return False
     return payload.redirects_incoming_damage or any(spec.kind in _DURABILITY_PACKET_KINDS for spec in payload.packets)
 
+
 def target_lane_rules(name: str) -> tuple[BehaviorRule, ...]:
     return tuple(rule for rule in behavior_rules(name) if _prices_holder_durability(rule))
+
 
 def certified_target_mechanics(name: str) -> tuple[DefenseMechanic, ...]:
     return tuple(
         mechanic
         for rule in behavior_rules(name)
-        if (mechanic := declared_defence(rule)) in EVENT_CERTIFIED_MECHANICS
-        and mechanic is not None
+        if (mechanic := declared_defence(rule)) in EVENT_CERTIFIED_MECHANICS and mechanic is not None
     )
+
 
 def _mechanic_list(rules: tuple[BehaviorRule, ...]) -> str:
     return ", ".join(
         sorted({rule.mechanic_id.rsplit(".", 1)[-1].replace("_", " ").title() for rule in rules if declares_runtime_behaviour(rule)})
     )
+
 
 def _derived_target_status(name: str) -> tuple[str, str]:
     certified = certified_target_mechanics(name)
@@ -350,15 +384,17 @@ def _derived_target_status(name: str) -> tuple[str, str]:
         )
     return (
         "not_target_relevant",
-        "Nothing this item declares changes incoming damage, durability or "
-        "combat healing in the passive-target model.",
+        "Nothing this item declares changes incoming damage, durability or " "combat healing in the passive-target model.",
     )
+
 
 def is_unreviewed_fixture(item: Mapping[str, Any]) -> bool:
     return not _cached_record(str(item.get("name", ""))) and _has_described_effect(item)
 
+
 def target_calculation_eligible(status: str) -> bool:
     return status in _TARGET_ELIGIBLE_STATUSES
+
 
 def target_item_model_coverage(item: dict[str, Any]) -> dict[str, Any]:
     name = str(item.get("name", ""))
@@ -379,6 +415,7 @@ def target_item_model_coverage(item: dict[str, Any]) -> dict[str, Any]:
         "reason": reason,
     }
 
+
 def target_build_coverage(items: Iterable[dict[str, Any]]) -> dict[str, Any]:
     entries = [target_item_model_coverage(item) for item in items]
     withheld = [entry for entry in entries if not entry["calculation_eligible"]]
@@ -394,25 +431,27 @@ def target_build_coverage(items: Iterable[dict[str, Any]]) -> dict[str, Any]:
         ),
     }
 
+
 def require_target_item_coverage(items: list[dict[str, Any]]) -> None:
     coverage = target_build_coverage(items)
     if coverage["withheld"]:
         withheld = coverage["withheld"][0]
         raise ValueError(f"Enemy item {withheld['name']} is not supported yet: " f"{withheld['reason']}")
 
+
 def require_certified_target_timeline(items: Iterable[dict[str, Any]], timeline_coverage: Mapping[str, Any]) -> None:
     if bool(timeline_coverage["complete"]):
         return
-    conditional = next((str(item.get("name", "")) for item in items if certified_target_mechanics(str(item.get("name", "")))), None,)
+    conditional = next((str(item.get("name", "")) for item in items if certified_target_mechanics(str(item.get("name", "")))), None)
     if conditional is None:
         return
     coarse = [str(source) for source in timeline_coverage["coarse_sources"]]
     named = ", ".join(coarse) if coarse else "at least one damage source"
     verb = "is" if len(coarse) <= 1 else "are"
     raise ValueError(
-        f"Result withheld: enemy item {conditional} needs a "
-        f"certified event timeline, but {named} {verb} not event-certified."
+        f"Result withheld: enemy item {conditional} needs a " f"certified event timeline, but {named} {verb} not event-certified."
     )
+
 
 def optimizer_candidate_coverage(items: Iterable[dict[str, Any]]) -> dict[str, Any]:
     classified = [item_model_coverage(str(item.get("name", "")), SCORING_LANES) for item in items]
@@ -435,24 +474,31 @@ def optimizer_candidate_coverage(items: Iterable[dict[str, Any]]) -> dict[str, A
         ),
     }
 
+
 def optimizer_supported_items(items: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     return [item for item in items if item_model_coverage(str(item.get("name", "")), SCORING_LANES).optimizer_eligible]
+
 
 def require_optimizer_item_coverage(item: Mapping[str, Any]) -> None:
     coverage = item_model_coverage(str(item.get("name", "")), SCORING_LANES)
     if not coverage.optimizer_eligible:
         raise ValueError(f"{coverage.name} cannot be locked into BIS search yet: " f"{coverage.reason}")
 
-def require_calculation_item_coverage(items: Iterable[dict[str, Any]], *, participant: str, allow_ally_effects: bool = False,) -> None:
+
+def require_calculation_item_coverage(items: Iterable[dict[str, Any]], *, participant: str, allow_ally_effects: bool = False) -> None:
     for item in items:
         coverage = item_model_coverage(str(item.get("name", "")), SCORING_LANES)
-        if (allow_ally_effects and coverage.status == "withheld" and coverage.name in ALLY_ITEM_EFFECTS):
+        if allow_ally_effects and coverage.status == "withheld" and coverage.name in ALLY_ITEM_EFFECTS:
             continue
         if coverage.calculation_eligible:
             continue
         raise ValueError(f"{participant} item {coverage.name} cannot be used in a " f"calculation yet: {coverage.reason}")
 
+
 __all__ = [
-    'ItemCoverage', 'item_model_coverage', 'target_item_model_coverage', 'require_certified_target_timeline',
-    'require_supported_calculation_items', 'optimizer_candidate_coverage',
+    "ItemCoverage",
+    "item_model_coverage",
+    "target_item_model_coverage",
+    "require_certified_target_timeline",
+    "optimizer_candidate_coverage",
 ]

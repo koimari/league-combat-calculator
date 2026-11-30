@@ -43,26 +43,18 @@ from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
-from src.calculator.interpreters import (
-    compilability_for,
-    uncompilable_item_receipt,
-)
+from src.calculator.interpreters import compilability_for, uncompilable_item_receipt
 from src.calculator.item_behavior import ReceiptOnly, ReceiptScope
 from src.calculator.item_effects import numeric_effect_value
 from src.calculator.item_sustain_events import _item_self_healing_events
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 
 # MERGE: the producer seam moved to ``roster_composition`` and dropped the
 # item's name from its own -- it now asks the build for its declared
 # mana-spent heal rule instead (CLAUDE.md rule 6).  Same signature, same
 # ``(restores, complete)`` return.
-from src.calculator.roster_composition import (
-    resource_restores as _catalyst_resource_restores,
-)
+from src.calculator.roster_composition import resource_restores as _catalyst_resource_restores
 from src.calculator.stats import calculate_total_stats
 
 CATALYST = "Catalyst of Aeons"
@@ -114,53 +106,29 @@ def _modified_q_abilities(q_cost, cooldown):
     """
     champ = get_champion("Ahri")
     stats = calculate_total_stats(champ, 18, [get_item_by_name(CATALYST)])
-    abilities = parse_champion_abilities(
-        champ, 18, stats["ability_power"], champion_stats=stats
-    )
+    abilities = parse_champion_abilities(champ, 18, stats["ability_power"], champion_stats=stats)
     q = dict(abilities["Q"])
-    q.update(
-        {
-            "resource_type": "MANA",
-            "resource_cost": float(q_cost),
-            "cooldown": float(cooldown),
-        }
-    )
+    q.update({"resource_type": "MANA", "resource_cost": float(q_cost), "cooldown": float(cooldown)})
     stats = dict(stats)
     stats.update({"max_mana": 500.0, "resource_regen_per_second": 0.0})
     return stats, {"Q": q}
 
 
-def _catalyst_fight(
-    q_cost,
-    cooldown,
-    duration,
-    *,
-    restore_events=(),
-    max_mana=500.0,
-    regen=0.0,
-):
+def _catalyst_fight(q_cost, cooldown, duration, *, restore_events=(), max_mana=500.0, regen=0.0):
     """Run a one-ability Catalyst fight through the engine kernel.
 
     Returns (result, accepted_spend_receipts, denied_spend_receipts) where
     the spend receipts come from the ledger's own public receipt log.
     """
     stats, abilities = _modified_q_abilities(q_cost, cooldown)
-    stats.update(
-        {"max_mana": float(max_mana), "resource_regen_per_second": float(regen)}
-    )
+    stats.update({"max_mana": float(max_mana), "resource_regen_per_second": float(regen)})
     result = calculate_fight_damage(
         stats,
         abilities,
         [get_item_by_name(CATALYST)],
-        _catalyst_params(
-            fight_duration_seconds=duration,
-            cast_order=["Q"],
-            resource_restore_events=tuple(restore_events),
-        ),
+        _catalyst_params(fight_duration_seconds=duration, cast_order=["Q"], resource_restore_events=tuple(restore_events)),
     )
-    spends = [
-        r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend"
-    ]
+    spends = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend"]
     accepted = [r for r in spends if r["accepted"]]
     denied = [r for r in spends if not r["accepted"]]
     return result, accepted, denied
@@ -168,22 +136,10 @@ def _catalyst_fight(
 
 def _catalyst_heal_packets(result, duration):
     """The Eternity heal packets a fight result produces (pipeline walk)."""
-    return [
-        e
-        for e in _item_self_healing_events(
-            result, [get_item_by_name(CATALYST)], duration
-        )
-        if e["source"] == ETERNITY
-    ]
+    return [e for e in _item_self_healing_events(result, [get_item_by_name(CATALYST)], duration) if e["source"] == ETERNITY]
 
 
-def _expected_heals(
-    accepted_spends,
-    *,
-    ratio=RATIO_HEAL,
-    per_cast=CAP_PER_CAST,
-    per_second=CAP_PER_SECOND,
-):
+def _expected_heals(accepted_spends, *, ratio=RATIO_HEAL, per_cast=CAP_PER_CAST, per_second=CAP_PER_SECOND):
     """The contract heal stream as a deterministic function of the ledger's
     accepted-spend receipts: per cast min(per_cast, ratio * spent), clamped
     by the remaining one-second bucket budget (floor(time) buckets)."""
@@ -229,9 +185,7 @@ def _karthus_fixture(duration=20.0):
     # MERGE: there is no ``synthetic`` parser any more -- every attacker
     # resolves to a validated named champion module or fails closed.
     result = run_fight(champ, 18, [get_item_by_name(CATALYST)], params)
-    spends = [
-        r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend"
-    ]
+    spends = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend"]
     accepted = [r for r in spends if r["accepted"]]
     denied = [r for r in spends if not r["accepted"]]
     heals = [e for e in result["self_healing_events"] if e["source"] == ETERNITY]
@@ -245,18 +199,14 @@ def _karthus_fixture(duration=20.0):
 
 def test_typed_values_match_the_sourced_catalog():
     """Eternity's four typed values are 0.10 / 0.25 / 20 / 20 (wiki branch)."""
-    assert _typed_values() == pytest.approx(
-        (RATIO_RESTORE, RATIO_HEAL, CAP_PER_CAST, CAP_PER_SECOND)
-    )
+    assert _typed_values() == pytest.approx((RATIO_RESTORE, RATIO_HEAL, CAP_PER_CAST, CAP_PER_SECOND))
 
 
 def test_item_name_exists_in_cached_catalog():
     """The exact cached item name resolves (AGENTS.md: verify before use)."""
     item = get_item_by_name(CATALYST)
     assert item.get("name") == CATALYST
-    assert any(
-        passive.get("name") == "Eternity" for passive in item.get("passives", [])
-    )
+    assert any(passive.get("name") == "Eternity" for passive in item.get("passives", []))
 
 
 # ---------------------------------------------------------------------------
@@ -275,20 +225,13 @@ def test_accepted_spends_create_heals_at_25_percent_capped_at_20():
     result, accepted, _denied = _catalyst_fight(60.0, 2.0, 6.0)
     assert [r["time"] for r in accepted] == [0.0, 2.25, 4.5]
     heals = _catalyst_heal_packets(result, 6.0)
-    assert sorted((e["time"], e["amount"]) for e in heals) == [
-        (0.0, 15.0),
-        (2.25, 15.0),
-        (4.5, 15.0),
-    ]
+    assert sorted((e["time"], e["amount"]) for e in heals) == [(0.0, 15.0), (2.25, 15.0), (4.5, 15.0)]
 
     result2, accepted2, _ = _catalyst_fight(200.0, 2.0, 4.0)
     assert [r["time"] for r in accepted2] == [0.0, 2.25]
     assert [r["amount"] for r in accepted2] == [200.0, 200.0]
     heals2 = _catalyst_heal_packets(result2, 4.0)
-    assert sorted((e["time"], e["amount"]) for e in heals2) == [
-        (0.0, CAP_PER_CAST),
-        (2.25, CAP_PER_CAST),
-    ]
+    assert sorted((e["time"], e["amount"]) for e in heals2) == [(0.0, CAP_PER_CAST), (2.25, CAP_PER_CAST)]
 
 
 def test_heal_stream_is_exactly_the_receipt_derived_function():
@@ -313,9 +256,7 @@ def test_denied_casts_produce_no_heal():
     zero)."""
     _result, accepted, denied, heals = _karthus_fixture()
     assert denied, "fixture must actually deny casts"
-    assert all(
-        not r["accepted"] and r["reason"] == "insufficient_resource" for r in denied
-    )
+    assert all(not r["accepted"] and r["reason"] == "insufficient_resource" for r in denied)
 
     denied_times = {r["time"] for r in denied}
     heal_keys = [(e["time"], e["amount"]) for e in heals]
@@ -347,9 +288,7 @@ def test_per_second_cap_clamps_bucket_totals_to_20():
     ]
     buckets: dict[int, float] = {}
     for e in heals:
-        buckets[math.floor(float(e["time"]) + 1e-9)] = (
-            buckets.get(math.floor(float(e["time"]) + 1e-9), 0.0) + e["amount"]
-        )
+        buckets[math.floor(float(e["time"]) + 1e-9)] = buckets.get(math.floor(float(e["time"]) + 1e-9), 0.0) + e["amount"]
     assert buckets == {0: CAP_PER_SECOND, 1: CAP_PER_SECOND, 2: 15.0}
 
 
@@ -377,12 +316,7 @@ def test_restores_follow_pre_mitigation_damage_at_hit_timestamps():
     actor = _catalyst_actor()
     incoming = {
         "main": [
-            {
-                "time": 1.0,
-                "raw_damage": 200.0,
-                "attacker": "enemy:Zed",
-                "damage": 150.0,
-            },
+            {"time": 1.0, "raw_damage": 200.0, "attacker": "enemy:Zed", "damage": 150.0},
             {"time": 2.5, "raw_damage": 100.0, "attacker": "enemy:Zed", "damage": 60.0},
         ]
     }
@@ -395,29 +329,16 @@ def test_restores_land_on_the_ledger_at_the_hit_timestamp():
     """The derived restore rows enter the SAME mana account as cast
     admission: one gain receipt per restore at the hit time, source
     Eternity, on the restore tier."""
-    result, _accepted, _ = _catalyst_fight(
-        60.0, 2.0, 6.0, restore_events=((1.0, 20.0), (2.5, 10.0))
-    )
-    gains = [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "gain" and r["source"] == ETERNITY
-    ]
-    assert [(r["time"], r["amount"], r["tier"], r["accepted"]) for r in gains] == [
-        (1.0, 20.0, 0.0, True),
-        (2.5, 10.0, 0.0, True),
-    ]
+    result, _accepted, _ = _catalyst_fight(60.0, 2.0, 6.0, restore_events=((1.0, 20.0), (2.5, 10.0)))
+    gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain" and r["source"] == ETERNITY]
+    assert [(r["time"], r["amount"], r["tier"], r["accepted"]) for r in gains] == [(1.0, 20.0, 0.0, True), (2.5, 10.0, 0.0, True)]
 
 
 def test_restore_is_capped_at_max_mana():
     """A restore larger than the room left clamps at maximum mana (CAPPED
     receipt), never exceeding the account maximum."""
     result, _, _ = _catalyst_fight(60.0, 2.0, 4.0, restore_events=((1.0, 99999.0),))
-    gains = [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "gain" and r["source"] == ETERNITY
-    ]
+    gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain" and r["source"] == ETERNITY]
     assert len(gains) == 1
     gain = gains[0]
     assert gain["accepted"] is True
@@ -435,16 +356,11 @@ def test_same_timestamp_restore_applies_before_cast():
     """A 300-mana cast at t=2.25 is accepted ONLY when a 200-mana restore
     lands at the same timestamp: the restore receipt sorts on tier 0.0
     before the spend's tier 1.0, so the cast sees the restored mana."""
-    result, accepted, denied = _catalyst_fight(
-        300.0, 2.0, 4.0, restore_events=((2.25, 200.0),)
-    )
+    result, accepted, denied = _catalyst_fight(300.0, 2.0, 4.0, restore_events=((2.25, 200.0),))
     assert [r["time"] for r in accepted] == [0.0, 2.25]
     assert not denied
     at_225 = [r for r in result["resource_ledger"]["receipts"] if r["time"] == 2.25]
-    assert [(r["tier"], r["operation"], r["accepted"]) for r in at_225] == [
-        (0.0, "gain", True),
-        (1.0, "spend", True),
-    ]
+    assert [(r["tier"], r["operation"], r["accepted"]) for r in at_225] == [(0.0, "gain", True), (1.0, "spend", True)]
     # The gain applied first: the spend's current_before includes it.
     spend = at_225[1]
     assert spend["current_before"] == pytest.approx(400.0)
@@ -456,9 +372,7 @@ def test_without_same_timestamp_restore_the_cast_is_denied():
     it — and a denied cast produces no heal."""
     result, accepted, denied = _catalyst_fight(300.0, 2.0, 4.0)
     assert [r["time"] for r in accepted] == [0.0]
-    assert [(r["time"], r["reason"]) for r in denied] == [
-        (2.25, "insufficient_resource")
-    ]
+    assert [(r["time"], r["reason"]) for r in denied] == [(2.25, "insufficient_resource")]
     heals = _catalyst_heal_packets(result, 4.0)
     assert [(e["time"], e["amount"]) for e in heals] == [(0.0, CAP_PER_CAST)]
 
@@ -476,11 +390,7 @@ def test_per_cast_cap_and_per_second_cap_interplay():
     result, accepted, _ = _catalyst_fight(100.0, 0.25, 2.0)
     assert len(accepted) == 5  # 500 mana / 100 per cast
     heals = _catalyst_heal_packets(result, 2.0)
-    assert sorted((e["time"], e["amount"]) for e in heals) == [
-        (0.0, CAP_PER_CAST),
-        (1.0, CAP_PER_CAST),
-        (2.0, CAP_PER_CAST),
-    ]
+    assert sorted((e["time"], e["amount"]) for e in heals) == [(0.0, CAP_PER_CAST), (1.0, CAP_PER_CAST), (2.0, CAP_PER_CAST)]
     total = sum(e["amount"] for e in heals)
     assert total == pytest.approx(3 * CAP_PER_CAST)
 
@@ -514,10 +424,7 @@ def test_zero_damage_packets_mint_no_mana():
     restore row while the ledger stays complete."""
     actor = _catalyst_actor()
     incoming = {
-        "main": [
-            {"time": 1.0, "raw_damage": 0.0, "attacker": "enemy:Zed"},
-            {"time": 2.0, "raw_damage": 100.0, "attacker": "enemy:Zed"},
-        ]
+        "main": [{"time": 1.0, "raw_damage": 0.0, "attacker": "enemy:Zed"}, {"time": 2.0, "raw_damage": 100.0, "attacker": "enemy:Zed"}]
     }
     restores, complete = _catalyst_resource_restores(actor, incoming, 10.0)
     assert complete is True
@@ -535,14 +442,8 @@ def test_no_catalyst_holder_never_derives_restores():
 def test_engine_ignores_out_of_window_and_zero_restore_rows():
     """At the engine seam, restore rows outside the fight window or with
     non-positive amounts never mint a gain receipt (no mana, no crash)."""
-    result, _, _ = _catalyst_fight(
-        60.0, 2.0, 4.0, restore_events=((11.0, 200.0), (1.0, 0.0))
-    )
-    gains = [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "gain" and r["source"] == ETERNITY
-    ]
+    result, _, _ = _catalyst_fight(60.0, 2.0, 4.0, restore_events=((11.0, 200.0), (1.0, 0.0)))
+    gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain" and r["source"] == ETERNITY]
     assert gains == []
 
 
@@ -570,21 +471,14 @@ def test_one_restore_per_incoming_hit_even_at_the_same_timestamp():
     the ledger applies two distinct gain receipts (never coalesced)."""
     actor = _catalyst_actor()
     incoming = {
-        "main": [
-            {"time": 2.0, "raw_damage": 200.0, "attacker": "enemy:Zed"},
-            {"time": 2.0, "raw_damage": 50.0, "attacker": "enemy:Zed"},
-        ]
+        "main": [{"time": 2.0, "raw_damage": 200.0, "attacker": "enemy:Zed"}, {"time": 2.0, "raw_damage": 50.0, "attacker": "enemy:Zed"}]
     }
     restores, complete = _catalyst_resource_restores(actor, incoming, 10.0)
     assert complete is True
     assert restores == ((2.0, 20.0), (2.0, 5.0))
 
     result, _, _ = _catalyst_fight(60.0, 2.0, 4.0, restore_events=restores)
-    gains = [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "gain" and r["source"] == ETERNITY
-    ]
+    gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain" and r["source"] == ETERNITY]
     assert [(r["time"], r["amount"]) for r in gains] == [(2.0, 20.0), (2.0, 5.0)]
 
 
@@ -618,11 +512,7 @@ def test_public_output_exposes_restore_heal_amount_time_and_source():
     # Ledger receipts: the Eternity gain is present with amount/time/source.
     ledger = result["resource_ledger"]
     assert ledger["contract"] == "resource_ledger_v1"
-    gains = [
-        r
-        for r in ledger["receipts"]
-        if r["operation"] == "gain" and r["source"] == ETERNITY
-    ]
+    gains = [r for r in ledger["receipts"] if r["operation"] == "gain" and r["source"] == ETERNITY]
     assert [(r["time"], r["amount"], r["tier"]) for r in gains] == [(3.0, 500.0, 0.0)]
     assert all(r["accepted"] for r in gains)
 
@@ -635,11 +525,7 @@ def test_public_output_exposes_restore_heal_amount_time_and_source():
         assert heal["amount"] > 0.0
         assert heal["amount"] <= CAP_PER_CAST
     # Every heal is tied to an accepted spend receipt (same timestamp).
-    accepted_times = {
-        r["time"]
-        for r in ledger["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    }
+    accepted_times = {r["time"] for r in ledger["receipts"] if r["operation"] == "spend" and r["accepted"]}
     assert all(float(e["time"]) in accepted_times for e in heals)
 
 
@@ -653,13 +539,8 @@ def test_catalyst_is_reported_unrepresentable_by_the_compiled_score_walk():
     second pass is legacy-only), and the compiled score walk returns the
     named ``item_mechanic=Catalyst of Aeons`` receipt for any build that
     carries it."""
-    assert isinstance(
-        compilability_for(CATALYST, ReceiptScope.SURVIVAL_LEDGER_TRANSITION),
-        ReceiptOnly,
-    )
-    assert (
-        uncompilable_item_receipt([{"name": CATALYST}]) == f"item_mechanic={CATALYST}"
-    )
+    assert isinstance(compilability_for(CATALYST, ReceiptScope.SURVIVAL_LEDGER_TRANSITION), ReceiptOnly)
+    assert uncompilable_item_receipt([{"name": CATALYST}]) == f"item_mechanic={CATALYST}"
     # A representable item is untouched (control).
     assert uncompilable_item_receipt([{"name": "Infinity Edge"}]) is None
 
@@ -669,9 +550,7 @@ def test_catalyst_main_candidate_falls_back_with_named_receipt():
     the compiled panel is never populated and the result deep-equals the
     authoritative receipt walk (per-candidate fallback, no silent drop)."""
     champion = get_champion("Ahri")
-    params = FightParams.from_request(
-        {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-    )
+    params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
     enemies = [ChampionLoadout(champion="Aatrox", level=18, items=()).resolve()]
     items = [get_item_by_name(CATALYST)]
     stats = calculate_total_stats(champion, 18, items, role="mid")
@@ -679,24 +558,12 @@ def test_catalyst_main_candidate_falls_back_with_named_receipt():
 
     def timeline(**kwargs):
         return build_participant_timeline(
-            champion,
-            18,
-            items,
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=enemies,
-            allies=[],
-            **kwargs,
+            champion, 18, items, params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=[], **kwargs
         )
 
     legacy = timeline(include_receipt=False)
     context = CoupledSearchContext()
-    fast = timeline(
-        pair_result_cache={},
-        include_receipt=False,
-        search_context=context,
-    )
+    fast = timeline(pair_result_cache={}, include_receipt=False, search_context=context)
     assert fast == legacy
     # Candidate-local fallback: not poisoned, but the compiled path never
     # produced a panel (the named receipt stopped it before any staging).
@@ -710,52 +577,27 @@ def test_catalyst_roster_poisons_the_compiled_context():
     score result still equals the receipt walk, and later evaluations skip
     the compiled path entirely."""
     champion = get_champion("Ahri")
-    params = FightParams.from_request(
-        {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-    )
-    enemies = [
-        ChampionLoadout(
-            champion="Dr. Mundo",
-            level=18,
-            role="top",
-            items=(CATALYST,),
-        ).resolve()
-    ]
+    params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
+    enemies = [ChampionLoadout(champion="Dr. Mundo", level=18, role="top", items=(CATALYST,)).resolve()]
     items = [get_item_by_name("Rabadon's Deathcap")]
     stats = calculate_total_stats(champion, 18, items, role="mid")
     defenses = resolve_starting_defenses("Ahri", 18, stats, items)
 
     def timeline(**kwargs):
         return build_participant_timeline(
-            champion,
-            18,
-            items,
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=enemies,
-            allies=[],
-            **kwargs,
+            champion, 18, items, params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=[], **kwargs
         )
 
     legacy = timeline(include_receipt=False)
     context = CoupledSearchContext()
-    fast = timeline(
-        pair_result_cache={},
-        include_receipt=False,
-        search_context=context,
-    )
+    fast = timeline(pair_result_cache={}, include_receipt=False, search_context=context)
     assert fast == legacy
     assert context.uncompilable is True
     assert context.panels == {}
     # Later evaluations are still correct: the poisoned context raises
     # inside the compiler, the caller catches the (candidate-local)
     # receipt, and the receipt walk serves the identical score.
-    later = timeline(
-        pair_result_cache={},
-        include_receipt=False,
-        search_context=context,
-    )
+    later = timeline(pair_result_cache={}, include_receipt=False, search_context=context)
     assert later == legacy
     assert context.panels == {}
 

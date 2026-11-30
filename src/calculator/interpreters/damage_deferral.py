@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from ..item_behavior import (BehaviorRule, DefenseField, DefenseMechanic, DefenseOutcome, DefenseSubject,)
+from ..item_behavior import BehaviorRule, DefenseField, DefenseMechanic, DefenseOutcome, DefenseSubject
 from .defense_state import DefenseSlot
 from .interpretation_error import InterpretationError
 
@@ -29,6 +29,7 @@ _DEFERRAL_SCHEDULE: tuple[tuple[str, DefenseField], ...] = (
 
 _INTEGER_FIELDS = frozenset({DefenseField.DAMAGE_DEFERRAL_TICKS, DefenseField.DEFY_HEAL_TICKS})
 
+
 def resolve_deferral(rule: BehaviorRule, subject: DefenseSubject) -> DefenseOutcome:
     slot = DefenseSlot(rule)
     if slot.mechanic is not DefenseMechanic.IGNORE_PAIN:
@@ -37,13 +38,13 @@ def resolve_deferral(rule: BehaviorRule, subject: DefenseSubject) -> DefenseOutc
             "this family has no branch for it; a schedule with no arithmetic "
             "is a mechanic that would silently do nothing"
         )
-    deferred_key = ("damage_deferral_melee" if subject.is_melee else "damage_deferral_ranged")
+    deferred_key = "damage_deferral_melee" if subject.is_melee else "damage_deferral_ranged"
     fields = [slot.grant(DefenseField.DAMAGE_DEFERRAL_FRACTION, slot.value(deferred_key))]
     fields.extend(
-        slot.grant(field, int(slot.value(key)) if field in _INTEGER_FIELDS else slot.value(key),)
-        for key, field in _DEFERRAL_SCHEDULE
+        slot.grant(field, int(slot.value(key)) if field in _INTEGER_FIELDS else slot.value(key)) for key, field in _DEFERRAL_SCHEDULE
     )
-    return DefenseOutcome(fields=tuple(fields), notes=(IGNORE_PAIN_NOTE.format(owner=slot.owner),),)
+    return DefenseOutcome(fields=tuple(fields), notes=(IGNORE_PAIN_NOTE.format(owner=slot.owner),))
+
 
 @dataclass(frozen=True, slots=True)
 class Deferral:

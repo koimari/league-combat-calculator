@@ -17,16 +17,9 @@ semantics the receipt must make visible:
 
 import pytest
 
-from src.calculator import (
-    ability_dps_matrix,
-    cast_edge_inference,
-    champion_rotation_rule,
-)
+from src.calculator import ability_dps_matrix, cast_edge_inference, champion_rotation_rule
 from src.calculator.cast_edge_inference import detect_setup_consume_edges
-from src.calculator.champions import (
-    get_champion_cast_order,
-    get_champion_options_meta,
-)
+from src.calculator.champions import get_champion_cast_order, get_champion_options_meta
 from src.calculator.data_fetcher import fetch_champion_data, fetch_item_data
 from src.calculator.rotation_resolver import resolve_cast_order
 
@@ -54,11 +47,7 @@ def _parse(champion_data, level, items, items_by_name, champion_options=None):
         stats["ability_power"],
         ability_ranks=None,
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         champion_options=champion_options,
     )
 
@@ -90,9 +79,7 @@ def _detect_edges(champion_name, champion_data, parsed):
             slot_options.setdefault(slot, []).append(key)
         else:
             slot_options.setdefault("__all__", []).append(key)
-    return detect_setup_consume_edges(
-        champion_name, parsed, champion_data, slot_options
-    )
+    return detect_setup_consume_edges(champion_name, parsed, champion_data, slot_options)
 
 
 def _receipt_text(rule) -> str:
@@ -100,9 +87,7 @@ def _receipt_text(rule) -> str:
 
 
 class TestSyndraExecuteOrder:
-    def test_100_splinters_places_r_after_every_other_damage_cast(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_100_splinters_places_r_after_every_other_damage_cast(self, champion_by_name, items_by_name) -> None:
         data = champion_by_name["Syndra"]
         options = {"splinters": 100, "r_spheres": 3}
         parsed = _parse(data, 11, (), items_by_name, champion_options=options)
@@ -110,15 +95,11 @@ class TestSyndraExecuteOrder:
         order, rule = _resolve(data, parsed, champion_options=options)
 
         assert order[-1] == "R"
-        assert all(
-            order.index(slot) < order.index("R") for slot in ("Q", "Q2", "W", "E")
-        )
+        assert all(order.index(slot) < order.index("R") for slot in ("Q", "Q2", "W", "E"))
         assert "execute" in _receipt_text(rule).lower()
 
 
-def test_list_option_can_participate_in_the_rotation_cache(
-    champion_by_name, items_by_name
-) -> None:
+def test_list_option_can_participate_in_the_rotation_cache(champion_by_name, items_by_name) -> None:
     data = champion_by_name["Yasuo"]
     options = {"w_active": True, "w_blocked_skillshots": ["Q", "E"]}
     parsed = _parse(data, 11, (), items_by_name, champion_options=options)
@@ -130,15 +111,11 @@ def test_list_option_can_participate_in_the_rotation_cache(
 
 
 class TestDianaMoonlightReset:
-    def test_moonlight_reset_declares_the_q_to_e_consume_edge(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_moonlight_reset_declares_the_q_to_e_consume_edge(self, champion_by_name, items_by_name) -> None:
         data = champion_by_name["Diana"]
         parsed = _parse(data, 11, (), items_by_name)
         edges = _detect_edges("Diana", data, parsed)
-        assert ("Q", "E", "mark_consume") in {
-            (e.setup, e.consume, e.kind) for e in edges
-        }
+        assert ("Q", "E", "mark_consume") in {(e.setup, e.consume, e.kind) for e in edges}
         order, rule = _resolve(data, parsed)
         assert order == ["Q", "W", "E", "R"]
         assert rule.setup == ("Q",)
@@ -146,25 +123,19 @@ class TestDianaMoonlightReset:
         assert "moonlight_reset" in _receipt_text(rule)
         assert "no detectable setup/consume signal" not in rule.rationale
 
-    def test_option_on_and_off_keep_the_same_order_and_edge(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_option_on_and_off_keep_the_same_order_and_edge(self, champion_by_name, items_by_name) -> None:
         """The option gates E's dash count, NOT the Q->E edge."""
         for options in ({"moonlight_reset": True}, {"moonlight_reset": False}):
             data = champion_by_name["Diana"]
             parsed = _parse(data, 11, (), items_by_name, champion_options=options)
             edges = _detect_edges("Diana", data, parsed)
-            assert ("Q", "E", "mark_consume") in {
-                (e.setup, e.consume, e.kind) for e in edges
-            }
+            assert ("Q", "E", "mark_consume") in {(e.setup, e.consume, e.kind) for e in edges}
             order, _ = _resolve(data, parsed, champion_options=options)
             assert order == ["Q", "W", "E", "R"]
 
 
 class TestFiddlesticksIrrelevantOption:
-    def test_q_target_already_feared_is_acknowledged_not_unclassified(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_q_target_already_feared_is_acknowledged_not_unclassified(self, champion_by_name, items_by_name) -> None:
         data = champion_by_name["Fiddlesticks"]
         parsed = _parse(data, 11, (), items_by_name)
         order, rule = _resolve(data, parsed)
@@ -192,40 +163,26 @@ class TestKalistaSoulMarkProc:
     # a zero-damage R in their derived level-11 order in the committed baseline.
     # R stays correctly rank-gated -- absent at levels 1 and 5, present at 11.
     # These tests pin W's OPTION-GATING semantics, which are unchanged.
-    def test_w_absent_when_unarmed_and_present_when_armed(
-        self, champion_by_name, items_by_name
-    ) -> None:
+    def test_w_absent_when_unarmed_and_present_when_armed(self, champion_by_name, items_by_name) -> None:
         data = champion_by_name["Kalista"]
         parsed_off = _parse(data, 11, (), items_by_name)
         order_off, _ = _resolve(data, parsed_off)
         assert "W" not in order_off
         assert order_off == ["Q", "E", "R"]
 
-        parsed_on = _parse(
-            data, 11, (), items_by_name, champion_options={"soul_mark_proc": True}
-        )
-        order_on, rule_on = _resolve(
-            data, parsed_on, champion_options={"soul_mark_proc": True}
-        )
+        parsed_on = _parse(data, 11, (), items_by_name, champion_options={"soul_mark_proc": True})
+        order_on, rule_on = _resolve(data, parsed_on, champion_options={"soul_mark_proc": True})
         assert "W" in order_on
         assert order_on == ["Q", "W", "E", "R"]
         assert "soul_mark_proc" in _receipt_text(rule_on)
 
-    def test_option_gated_w_is_deterministic_across_cache_warmth(
-        self, champion_by_name, items_by_name, cold_memo
-    ) -> None:
+    def test_option_gated_w_is_deterministic_across_cache_warmth(self, champion_by_name, items_by_name, cold_memo) -> None:
         """Cold cache must not drop the option-gated W slot."""
         data = champion_by_name["Kalista"]
-        parsed_on = _parse(
-            data, 11, (), items_by_name, champion_options={"soul_mark_proc": True}
-        )
+        parsed_on = _parse(data, 11, (), items_by_name, champion_options={"soul_mark_proc": True})
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
-        order_cold, rule_cold = _resolve(
-            data, parsed_on, champion_options={"soul_mark_proc": True}
-        )
-        order_warm, rule_warm = _resolve(
-            data, parsed_on, champion_options={"soul_mark_proc": True}
-        )
+        order_cold, rule_cold = _resolve(data, parsed_on, champion_options={"soul_mark_proc": True})
+        order_warm, rule_warm = _resolve(data, parsed_on, champion_options={"soul_mark_proc": True})
         # "R" is the session-3 zero-damage Fate's Call row (see the class
         # comment); W's option-gated presence is what this test pins.
         assert order_cold == order_warm == ["Q", "W", "E", "R"]
@@ -233,16 +190,12 @@ class TestKalistaSoulMarkProc:
         assert "soul_mark_proc" in _receipt_text(rule_cold)
         assert "soul_mark_proc" in _receipt_text(rule_warm)
 
-    def test_pipeline_path_without_resolver_options_is_deterministic(
-        self, champion_by_name, items_by_name, cold_memo
-    ) -> None:
+    def test_pipeline_path_without_resolver_options_is_deterministic(self, champion_by_name, items_by_name, cold_memo) -> None:
         """The pipeline calls the resolver without champion_options; the
         option-gated W must still survive a cold cache via the base-order
         fallback."""
         data = champion_by_name["Kalista"]
-        parsed_on = _parse(
-            data, 11, (), items_by_name, champion_options={"soul_mark_proc": True}
-        )
+        parsed_on = _parse(data, 11, (), items_by_name, champion_options={"soul_mark_proc": True})
         cold_memo(champion_rotation_rule, "_DERIVED_RULE_CACHE")
         order_cold, _ = _resolve(data, parsed_on)
         order_warm, _ = _resolve(data, parsed_on)
@@ -251,13 +204,8 @@ class TestKalistaSoulMarkProc:
 
 
 class TestSelfStateOptions:
-    @pytest.mark.parametrize(
-        ("champion", "option_key"),
-        [("Viego", "q_second_strike"), ("Renata Glasc", "p_leverage_procs")],
-    )
-    def test_self_state_option_is_acknowledged_and_order_unchanged(
-        self, champion_by_name, items_by_name, champion, option_key
-    ) -> None:
+    @pytest.mark.parametrize(("champion", "option_key"), [("Viego", "q_second_strike"), ("Renata Glasc", "p_leverage_procs")])
+    def test_self_state_option_is_acknowledged_and_order_unchanged(self, champion_by_name, items_by_name, champion, option_key) -> None:
         data = champion_by_name[champion]
         parsed = _parse(data, 11, (), items_by_name)
         _order, rule = _resolve(data, parsed)
@@ -269,9 +217,7 @@ class TestSelfStateOptions:
 
 
 class TestNoSignalGuard:
-    def test_unclassified_option_never_claims_no_signal(
-        self, champion_by_name, items_by_name, monkeypatch, cold_memo
-    ) -> None:
+    def test_unclassified_option_never_claims_no_signal(self, champion_by_name, items_by_name, monkeypatch, cold_memo) -> None:
         """A receipt cannot claim "no detectable setup/consume signal" while
         an enabled option is unclassified."""
         data = champion_by_name["Fiddlesticks"]
@@ -293,9 +239,7 @@ class TestNoSignalGuard:
 
 
 class TestCacheBoundary:
-    def test_partial_fight_does_not_poison_full_kit_rule(
-        self, champion_by_name, items_by_name, cold_memo
-    ) -> None:
+    def test_partial_fight_does_not_poison_full_kit_rule(self, champion_by_name, items_by_name, cold_memo) -> None:
         """A partial request must not become the cached full-kit order."""
         data = champion_by_name["Ezreal"]
         full = _parse(data, 11, (), items_by_name)

@@ -64,10 +64,7 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.aurelion_sol import _Q_CHANNEL_SECONDS
 from src.calculator.champions.aurelion_sol_stardust import (
     _E_EXECUTE_BASE_PCT,
@@ -91,9 +88,7 @@ _LEVEL = 18
 # Contract constants under test (module hardcodes these beside the wiki
 # prose; they are the values the ledger declaration will publish).
 _TARGET_MAX_HP = 2000.0
-_PER_STACK_BURST_DELTA = (  # 3 bursts x 0.031% of 2000 HP per stack
-    3.0 * (_Q_BURST_MAXHP_PCT_PER_STARDUST / 100.0) * _TARGET_MAX_HP
-)
+_PER_STACK_BURST_DELTA = 3.0 * (_Q_BURST_MAXHP_PCT_PER_STARDUST / 100.0) * _TARGET_MAX_HP  # 3 bursts x 0.031% of 2000 HP per stack
 
 
 def _parse(option: dict | None):
@@ -208,13 +203,9 @@ def _q_expected(stats: dict, *, stacks: float = 0.0, w_active: bool = False) -> 
     burst = _resolve(q, "Bonus Magic Damage", _RANKS["Q"] - 1, stats)
     if w_active:
         w = _ASOL_DATA["abilities"]["W"][0]
-        modifier = _resolve(
-            w, "Breath of Light Flat Damage Modifier", _RANKS["W"] - 1, stats
-        )
+        modifier = _resolve(w, "Breath of Light Flat Damage Modifier", _RANKS["W"] - 1, stats)
         beam *= modifier / 100.0
-    return beam * _Q_CHANNEL_SECONDS + _Q_BURSTS_PER_CHANNEL * (
-        burst + (_Q_BURST_MAXHP_PCT_PER_STARDUST * stacks / 100.0) * _TARGET_MAX_HP
-    )
+    return beam * _Q_CHANNEL_SECONDS + _Q_BURSTS_PER_CHANNEL * (burst + (_Q_BURST_MAXHP_PCT_PER_STARDUST * stacks / 100.0) * _TARGET_MAX_HP)
 
 
 def _stardust_account(result: dict) -> dict | None:
@@ -269,9 +260,7 @@ class TestSourceAndTypedValues:
         base = zero["Q"]["total_raw"]
         for seed in (0, 100, 500):
             _, abilities = _parse({"stardust_stacks": seed})
-            assert abilities["Q"]["total_raw"] == pytest.approx(
-                base + _PER_STACK_BURST_DELTA * seed
-            )
+            assert abilities["Q"]["total_raw"] == pytest.approx(base + _PER_STACK_BURST_DELTA * seed)
         _, hundred = _parse({"stardust_stacks": 100})
         assert hundred["E"]["detail"] == "Executes below 7.6% max HP (152 HP)"
         _, five_hundred = _parse({"stardust_stacks": 500})
@@ -282,11 +271,7 @@ class TestSourceAndTypedValues:
         # the 26 sourced ticks and the 3 bursts; the E detail names the
         # execute threshold with and without Stardust.
         _, abilities = _parse({"stardust_stacks": 0})
-        assert (
-            abilities["Q"]["detail"]
-            == "26 sourced beam tick(s) at 0.125s intervals; 3 burst(s) "
-            "at each full second."
-        )
+        assert abilities["Q"]["detail"] == "26 sourced beam tick(s) at 0.125s intervals; 3 burst(s) " "at each full second."
         assert abilities["E"]["detail"] == "Executes below 5.0% max HP (100 HP)"
         _, abilities = _parse({"stardust_stacks": 500})
         assert abilities["E"]["detail"] == "Executes below 18.0% max HP (360 HP)"
@@ -295,9 +280,7 @@ class TestSourceAndTypedValues:
         # The Q/E detail receipts are visible in the fight result and the
         # API payload, seeded by the option.
         result = _fight({"stardust_stacks": 100}, one_rotation=True)
-        assert (
-            result["breakdown"]["E"]["detail"] == "Executes below 7.6% max HP (152 HP)"
-        )
+        assert result["breakdown"]["E"]["detail"] == "Executes below 7.6% max HP (152 HP)"
         assert "3 burst(s)" in result["breakdown"]["Q"]["detail"]
         response = _api({"stardust_stacks": 100})
         assert response.status_code == 200
@@ -314,26 +297,14 @@ class TestSourceAndTypedValues:
         burst = _leveling(q, "Bonus Magic Damage")
         stardust_modifier = burst["modifiers"][2]
         assert stardust_modifier["values"] == [0.0] * 5
-        assert (
-            stardust_modifier["units"][0]
-            == "(3.1% Stardust)% of target's maximum health"
-        )
-        e_prose = " ".join(
-            effect.get("description", "") for effect in _e_ability().get("effects", [])
-        )
+        assert stardust_modifier["units"][0] == "(3.1% Stardust)% of target's maximum health"
+        e_prose = " ".join(effect.get("description", "") for effect in _e_ability().get("effects", []))
         assert "5% (+ 2.6% per 100 Stardust)" in e_prose
-        assert "generates 2 Stardust if they are a champion" in " ".join(
-            effect.get("description", "") for effect in q.get("effects", [])
-        )
+        assert "generates 2 Stardust if they are a champion" in " ".join(effect.get("description", "") for effect in q.get("effects", []))
         meta = get_champion_options_meta("Aurelion Sol")
         assert any(
             "permanent stacks of Stardust" in text
-            for text in [
-                " ".join(
-                    effect.get("description", "")
-                    for effect in _ASOL_DATA["abilities"]["P"][0].get("effects", [])
-                )
-            ]
+            for text in [" ".join(effect.get("description", "") for effect in _ASOL_DATA["abilities"]["P"][0].get("effects", []))]
         )
         sources = {row["label"]: row for row in meta["sources"]}
         assert sources["Local League Wiki cache"]["url"].endswith("/en-us/Aurelion_Sol")
@@ -351,12 +322,8 @@ class TestSeededOptionCompatibility:
         # 0 AP, 2000 max HP): each stack adds 1.86 across the 3 bursts.
         for seed, want_delta in ((0, 0.0), (100, 186.0), (500, 930.0)):
             _, abilities = _parse({"stardust_stacks": seed})
-            assert abilities["Q"]["total_raw"] == pytest.approx(
-                _q_expected(parse_stats(_LEVEL), stacks=seed)
-            )
-            assert abilities["Q"]["total_raw"] == pytest.approx(
-                _q_expected(parse_stats(_LEVEL)) + want_delta
-            )
+            assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(parse_stats(_LEVEL), stacks=seed))
+            assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(parse_stats(_LEVEL)) + want_delta)
 
     def test_q_burst_term_is_linear_per_stack(self):
         # The Q burst term is LINEAR in stacks: each stack adds exactly
@@ -364,12 +331,8 @@ class TestSeededOptionCompatibility:
         _, zero = _parse({"stardust_stacks": 0})
         _, one = _parse({"stardust_stacks": 1})
         _, two = _parse({"stardust_stacks": 2})
-        assert one["Q"]["total_raw"] - zero["Q"]["total_raw"] == pytest.approx(
-            _PER_STACK_BURST_DELTA
-        )
-        assert two["Q"]["total_raw"] - one["Q"]["total_raw"] == pytest.approx(
-            _PER_STACK_BURST_DELTA
-        )
+        assert one["Q"]["total_raw"] - zero["Q"]["total_raw"] == pytest.approx(_PER_STACK_BURST_DELTA)
+        assert two["Q"]["total_raw"] - one["Q"]["total_raw"] == pytest.approx(_PER_STACK_BURST_DELTA)
 
     def test_declared_clamp_999_and_api_rejects_out_of_range(self):
         # The option declares min 0 / max 999; the API boundary fails
@@ -381,10 +344,7 @@ class TestSeededOptionCompatibility:
         for bad in (1000, -1):
             response = _api({"stardust_stacks": bad})
             assert response.status_code == 400
-            assert (
-                response.get_json()["error"]
-                == "champion_options.stardust_stacks must be between 0 and 999"
-            )
+            assert response.get_json()["error"] == "champion_options.stardust_stacks must be between 0 and 999"
         response = _api({"stardust_stacks": 999})
         assert response.status_code == 200
         response = _api({"stardust_stacks": 0})
@@ -398,13 +358,9 @@ class TestSeededOptionCompatibility:
         # boundary lives at the API only.  Flagged for the coordinator:
         # the parse-time price must stay the seeded price.
         _, abilities = _parse({"stardust_stacks": 1000})
-        assert abilities["Q"]["total_raw"] == pytest.approx(
-            _q_expected(parse_stats(_LEVEL), stacks=1000.0)
-        )
+        assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(parse_stats(_LEVEL), stacks=1000.0))
         _, abilities = _parse({"stardust_stacks": 999})
-        assert abilities["Q"]["total_raw"] == pytest.approx(
-            _q_expected(parse_stats(_LEVEL), stacks=999.0)
-        )
+        assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(parse_stats(_LEVEL), stacks=999.0))
         _, abilities = _parse({"stardust_stacks": -5})
         assert abilities["Q"]["total_raw"] < _q_expected(parse_stats(_LEVEL))
 
@@ -413,16 +369,10 @@ class TestSeededOptionCompatibility:
         # receipts at the API; the parse path raises (no invented stacks).
         response = _api({"stardust_stacks": "abc"})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.stardust_stacks must be a number"
-        )
+        assert response.get_json()["error"] == "champion_options.stardust_stacks must be a number"
         response = _api({"stardust_stacks": 2.5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.stardust_stacks must be an integer"
-        )
+        assert response.get_json()["error"] == "champion_options.stardust_stacks must be an integer"
         with pytest.raises(ValueError):
             parse_champion_abilities(
                 get_champion("Aurelion Sol"),
@@ -463,42 +413,25 @@ class TestAcceptedStardustGains:
         assert result["target_ending_health"] == 0.0  # the takedown happened
         account = _stardust_account(result)
         assert account is not None
-        gains = [
-            r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]
-        ]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         assert gains
         assert all(g["owner"] == "main" for g in gains)
         assert all(g["kind"] == "stardust" for g in gains)
         assert all(g["amount"] >= 1.0 for g in gains)
         # Event identity: each gain names its source event.
-        assert all(
-            g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains
-        )
-        assert account["closing_current"] == pytest.approx(
-            account["opening_current"] + sum(g["amount"] for g in gains)
-        )
+        assert all(g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains)
+        assert account["closing_current"] == pytest.approx(account["opening_current"] + sum(g["amount"] for g in gains))
 
     def test_non_gain_events_gain_nothing(self):
         # A fight whose event stream carries only ability casts (no
         # takedown, no accepted Stardust source) yields no gains and an
         # unchanged counter — with the named no-takedown denial.
-        result = _fight(
-            {"stardust_stacks": 0},
-            one_rotation=True,
-            cast_order=["E", "R"],
-            target_health=_TARGET_MAX_HP,
-        )
+        result = _fight({"stardust_stacks": 0}, one_rotation=True, cast_order=["E", "R"], target_health=_TARGET_MAX_HP)
         account = _stardust_account(result)
         assert account is not None
-        accepted_gains = [
-            r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]
-        ]
+        accepted_gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         assert accepted_gains == []
-        assert any(
-            r["reason"] == "no_q_burst_event"
-            for r in account["receipts"]
-            if not r["accepted"]
-        )
+        assert any(r["reason"] == "no_q_burst_event" for r in account["receipts"] if not r["accepted"])
         assert account["closing_current"] == account["opening_current"]
 
     def test_wiki_gain_rules_pinned_for_the_accepted_stream(self):
@@ -509,21 +442,14 @@ class TestAcceptedStardustGains:
         # "(champion takedowns?)" is narrower than this stream — the
         # coordinator defines which events the documentary walk accepts.
         q = _q_ability()
-        q_prose = " ".join(
-            effect.get("description", "") for effect in q.get("effects", [])
-        )
+        q_prose = " ".join(effect.get("description", "") for effect in q.get("effects", []))
         assert "generates 2 Stardust if they are a champion" in q_prose
-        e_prose = " ".join(
-            effect.get("description", "") for effect in _e_ability().get("effects", [])
-        )
+        e_prose = " ".join(effect.get("description", "") for effect in _e_ability().get("effects", []))
         assert "generates 1 Stardust for each full second" in e_prose
         assert "Champions and epic monsters grant 2 Stardust" in e_prose
         assert "Large minions and monsters grant 2 Stardust" in e_prose
         assert "Small minions and monsters grant 1 Stardust" in e_prose
-        r_prose = " ".join(
-            effect.get("description", "")
-            for effect in _ASOL_DATA["abilities"]["R"][0].get("effects", [])
-        )
+        r_prose = " ".join(effect.get("description", "") for effect in _ASOL_DATA["abilities"]["R"][0].get("effects", []))
         assert "generates 5 Stardust for each enemy champion hit" in r_prose
 
 
@@ -558,12 +484,8 @@ class TestPermanentCounter:
         for seed in (0, 100, 500):
             _, abilities = _parse({"stardust_stacks": seed})
             result = _fight({"stardust_stacks": seed}, one_rotation=True)
-            assert result["breakdown"]["Q"]["total_raw"] == pytest.approx(
-                abilities["Q"]["total_raw"]
-            )
-            assert result["breakdown"]["E"]["total_raw"] == pytest.approx(
-                abilities["E"]["total_raw"]
-            )
+            assert result["breakdown"]["Q"]["total_raw"] == pytest.approx(abilities["Q"]["total_raw"])
+            assert result["breakdown"]["E"]["total_raw"] == pytest.approx(abilities["E"]["total_raw"])
 
     def test_ledger_opens_from_the_seed_and_documents_on_top(self):
         # With a live ledger present, the seeded option is still the
@@ -606,14 +528,7 @@ class TestThresholdTransitions:
         # between them (150 -> 8.9%, 199 -> 10.2%).  The per-100 ledger
         # crossings therefore document deltas that match the module's
         # price AT the multiples without re-pricing.
-        for seed, want in (
-            (0, "5.0%"),
-            (100, "7.6%"),
-            (150, "8.9%"),
-            (199, "10.2%"),
-            (200, "10.2%"),
-            (500, "18.0%"),
-        ):
+        for seed, want in ((0, "5.0%"), (100, "7.6%"), (150, "8.9%"), (199, "10.2%"), (200, "10.2%"), (500, "18.0%")):
             _, abilities = _parse({"stardust_stacks": seed})
             assert abilities["E"]["detail"].startswith(f"Executes below {want}")
         _, abilities = _parse({"stardust_stacks": 150})
@@ -631,9 +546,7 @@ class TestThresholdTransitions:
         account = _stardust_account(result)
         assert account is not None
         _, abilities = _parse({"stardust_stacks": 100})
-        assert result["breakdown"]["Q"]["total_raw"] == pytest.approx(
-            abilities["Q"]["total_raw"]
-        )
+        assert result["breakdown"]["Q"]["total_raw"] == pytest.approx(abilities["Q"]["total_raw"])
         payload = json.dumps(account, default=list)
         assert "0.031" in payload or "per_stack" in payload
 
@@ -724,9 +637,7 @@ class TestMalformedStardustEventsFailClosed:
         denials = [r for r in account["receipts"] if not r["accepted"]]
         assert any("identity" in r["reason"].lower() for r in denials)
         gains = [r for r in account["receipts"] if r["operation"] == "gain"]
-        assert all(
-            g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains
-        )
+        assert all(g["source"] or (g.get("detail", {}) or {}).get("event_id") for g in gains)
 
     def test_unsupported_stardust_sources_fail_closed(self):
         # The model cannot simulate actual Stardust farming (per-tick /
@@ -739,19 +650,10 @@ class TestMalformedStardustEventsFailClosed:
         denials = [r for r in account["receipts"] if not r["accepted"]]
         assert denials
         assert any(
-            "unsupported" in r["reason"].lower()
-            or "minion" in r["reason"].lower()
-            or "farming" in r["reason"].lower()
-            for r in denials
+            "unsupported" in r["reason"].lower() or "minion" in r["reason"].lower() or "farming" in r["reason"].lower() for r in denials
         )
         assert not [
-            r
-            for r in account["receipts"]
-            if r["accepted"]
-            and (
-                "minion" in str(r["source"]).lower()
-                or "farm" in str(r["source"]).lower()
-            )
+            r for r in account["receipts"] if r["accepted"] and ("minion" in str(r["source"]).lower() or "farm" in str(r["source"]).lower())
         ]
 
     def test_every_gain_row_carries_owner_and_identity(self):
@@ -760,9 +662,7 @@ class TestMalformedStardustEventsFailClosed:
         assert account is not None
         gains = [r for r in account["receipts"] if r["operation"] == "gain"]
         assert all(r["owner"] == "main" for r in gains)
-        assert all(
-            r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in gains
-        )
+        assert all(r["source"] or (r.get("detail", {}) or {}).get("event_id") for r in gains)
 
 
 # ---------------------------------------------------------------------------
@@ -780,9 +680,7 @@ class TestScoreReceiptParity:
         # and the ledger itself are identical.
         for seed in (0, 100, 500):
             full = _fight({"stardust_stacks": seed}, one_rotation=True)
-            scored = _fight(
-                {"stardust_stacks": seed}, one_rotation=True, score_only=True
-            )
+            scored = _fight({"stardust_stacks": seed}, one_rotation=True, score_only=True)
             assert full["breakdown"] == scored["breakdown"]
             assert full["total_damage"] == scored["total_damage"]
             assert full["resource_spent"] == scored["resource_spent"]
@@ -790,12 +688,8 @@ class TestScoreReceiptParity:
             assert full["resource_ledger"] == scored["resource_ledger"]
             assert len(full["cast_timeline"]) == len(scored["cast_timeline"])
             shared = ("time", "slot", "name", "ordinal", "resource_cost")
-            for full_row, scored_row in zip(
-                full["cast_timeline"], scored["cast_timeline"], strict=False
-            ):
-                assert {k: full_row[k] for k in shared} == {
-                    k: scored_row[k] for k in shared
-                }
+            for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_stardust_ledger_score_parity(self):
         full = _fight({"stardust_stacks": 0}, one_rotation=True)
@@ -819,9 +713,7 @@ class TestUnchangedBoundaries:
         _, abilities = _parse({"stardust_stacks": 0})
         stats = parse_stats(_LEVEL)
         q = _q_ability()
-        assert abilities["Q"]["total_raw"] == pytest.approx(
-            _q_expected(stats, stacks=0.0)
-        )
+        assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(stats, stacks=0.0))
         assert abilities["Q"]["cooldown"] == pytest.approx(3.0)
         parts = abilities["Q"]["parts"]
         assert len(parts) == 2
@@ -849,13 +741,8 @@ class TestUnchangedBoundaries:
         _, active = _parse({"stardust_stacks": 0, "w_active": True})
         beam = _resolve(_q_ability(), "Magic Damage per Second", 4, stats)
         burst = _resolve(_q_ability(), "Bonus Magic Damage", 4, stats)
-        assert active["Q"]["total_raw"] == pytest.approx(
-            beam * (modifier / 100.0) * _Q_CHANNEL_SECONDS
-            + _Q_BURSTS_PER_CHANNEL * burst
-        )
-        assert base["Q"]["total_raw"] == pytest.approx(
-            beam * _Q_CHANNEL_SECONDS + _Q_BURSTS_PER_CHANNEL * burst
-        )
+        assert active["Q"]["total_raw"] == pytest.approx(beam * (modifier / 100.0) * _Q_CHANNEL_SECONDS + _Q_BURSTS_PER_CHANNEL * burst)
+        assert base["Q"]["total_raw"] == pytest.approx(beam * _Q_CHANNEL_SECONDS + _Q_BURSTS_PER_CHANNEL * burst)
         # w_active with W unlearned applies no modifier.
         stats0 = parse_stats(_LEVEL)
         unlearned_abilities = parse_champion_abilities(
@@ -867,9 +754,7 @@ class TestUnchangedBoundaries:
             target_stats={"target_max_health": _TARGET_MAX_HP},
             champion_options={"stardust_stacks": 0, "w_active": True},
         )
-        assert unlearned_abilities["Q"]["total_raw"] == pytest.approx(
-            base["Q"]["total_raw"]
-        )
+        assert unlearned_abilities["Q"]["total_raw"] == pytest.approx(base["Q"]["total_raw"])
 
     def test_secondary_target_behavior_unchanged(self):
         # Secondary targets take the sourced 50%-strength beam (exactly
@@ -878,15 +763,11 @@ class TestUnchangedBoundaries:
         # declared in OPTIONS.
         _, abilities = _parse({"stardust_stacks": 0})
         stats = parse_stats(_LEVEL)
-        secondary = _resolve(
-            _q_ability(), "Secondary Magic Damage per Second", 4, stats
-        )
+        secondary = _resolve(_q_ability(), "Secondary Magic Damage per Second", 4, stats)
         primary = _resolve(_q_ability(), "Magic Damage per Second", 4, stats)
         assert secondary == pytest.approx(primary / 2.0)
         _, two = _parse({"stardust_stacks": 0, "q_secondary_targets": 2})
-        assert two["Q"]["total_raw"] == pytest.approx(
-            abilities["Q"]["total_raw"] + secondary * 2.0 * _Q_CHANNEL_SECONDS
-        )
+        assert two["Q"]["total_raw"] == pytest.approx(abilities["Q"]["total_raw"] + secondary * 2.0 * _Q_CHANNEL_SECONDS)
         assert len(two["Q"]["parts"]) == 3
         assert "secondary target(s)" in two["Q"]["detail"]
         # The control is a declared OPTIONS row, the same shape every
@@ -900,18 +781,11 @@ class TestUnchangedBoundaries:
         # execute display line carries the seeded threshold, percent-only
         # without target max HP in context.
         _, abilities = _parse({"stardust_stacks": 0})
-        assert abilities["E"]["total_raw"] == pytest.approx(
-            _resolve(_e_ability(), "Total Magic Damage", 4, parse_stats(_LEVEL))
-        )
+        assert abilities["E"]["total_raw"] == pytest.approx(_resolve(_e_ability(), "Total Magic Damage", 4, parse_stats(_LEVEL)))
         assert abilities["E"]["detail"] == "Executes below 5.0% max HP (100 HP)"
         stats = parse_stats(_LEVEL)
         no_target = parse_champion_abilities(
-            get_champion("Aurelion Sol"),
-            _LEVEL,
-            0.0,
-            ability_ranks=_RANKS,
-            champion_stats=stats,
-            champion_options={"stardust_stacks": 0},
+            get_champion("Aurelion Sol"), _LEVEL, 0.0, ability_ranks=_RANKS, champion_stats=stats, champion_options={"stardust_stacks": 0}
         )
         assert no_target["E"]["detail"] == "Executes below 5.0% max HP"
 
@@ -923,15 +797,9 @@ class TestUnchangedBoundaries:
         _, base = _parse({"stardust_stacks": 0})
         _, empowered = _parse({"stardust_stacks": 0, "r_empowered": True})
         stats = parse_stats(_LEVEL)
-        assert base["R"]["total_raw"] == pytest.approx(
-            _resolve(_ASOL_DATA["abilities"]["R"][0], "Magic Damage", 2, stats)
-        )
+        assert base["R"]["total_raw"] == pytest.approx(_resolve(_ASOL_DATA["abilities"]["R"][0], "Magic Damage", 2, stats))
         assert base["R"]["name"] == "Falling Star"
-        assert empowered["R"]["total_raw"] == pytest.approx(
-            _resolve(
-                _ASOL_DATA["abilities"]["R"][1], "Empowered Magic Damage", 2, stats
-            )
-        )
+        assert empowered["R"]["total_raw"] == pytest.approx(_resolve(_ASOL_DATA["abilities"]["R"][1], "Empowered Magic Damage", 2, stats))
         assert empowered["R"]["name"] == "The Skies Descend"
         assert empowered["R"]["cooldown"] == pytest.approx(base["R"]["cooldown"])
 
@@ -941,9 +809,7 @@ class TestUnchangedBoundaries:
         # target kind, so the cap is a named out-of-scope boundary, not
         # a modeled number (the same family as the unsupported
         # Stardust-farming sources).
-        q_prose = " ".join(
-            effect.get("description", "") for effect in _q_ability().get("effects", [])
-        )
+        q_prose = " ".join(effect.get("description", "") for effect in _q_ability().get("effects", []))
         assert "capped at 300 against monsters" in q_prose
 
 

@@ -11,13 +11,7 @@ class TestReviewedCrowdControl:
     """Counter Strike stuns; Leap Strike and the lantern swing do not."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert jax.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "R": "none",
-            "E": "stun",
-            "P": "none",
-        }
+        assert jax.MODULE_CC == {"Q": "none", "W": "none", "R": "none", "E": "stun", "P": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Jax")

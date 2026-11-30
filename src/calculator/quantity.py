@@ -2,6 +2,7 @@ from dataclasses import dataclass
 
 from .ability_spec import Disposition
 
+
 class StarvedSignal(RuntimeError):
     disposition = Disposition.STARVED
 
@@ -11,17 +12,16 @@ class StarvedSignal(RuntimeError):
         self.producer = producer
         self.reason = reason
 
+
 class ProjectionStarvation(StarvedSignal):
     pass
 
+
 def projection_starvation(field_name: str, producer: str, reason: str) -> ProjectionStarvation:
     return ProjectionStarvation(
-        f"STARVED: {producer or '<unnamed holder>'} asked for the "
-        f"{field_name} stream — {reason}",
-        field_name,
-        producer,
-        reason,
+        f"STARVED: {producer or '<unnamed holder>'} asked for the " f"{field_name} stream — {reason}", field_name, producer, reason
     )
+
 
 class _QuantityAlgebra:
     __slots__ = ()
@@ -44,6 +44,7 @@ class _QuantityAlgebra:
     def read(self) -> float:
         raise NotImplementedError
 
+
 @dataclass(frozen=True, slots=True)
 class Measured(_QuantityAlgebra):
     amount: float
@@ -54,6 +55,7 @@ class Measured(_QuantityAlgebra):
 
     def read(self) -> float:
         return float(self.amount)
+
 
 @dataclass(frozen=True, slots=True)
 class StructuralZero(_QuantityAlgebra):
@@ -70,6 +72,7 @@ class StructuralZero(_QuantityAlgebra):
     def read(self) -> float:
         return 0.0
 
+
 @dataclass(frozen=True, slots=True)
 class Withheld(_QuantityAlgebra):
     receipts: tuple[str, ...]
@@ -85,6 +88,7 @@ class Withheld(_QuantityAlgebra):
     def read(self) -> float:
         raise ValueError(f"withheld quantity has no value; its receipts are {list(self.receipts)}")
 
+
 @dataclass(frozen=True, slots=True)
 class Starved(_QuantityAlgebra):
     field: str
@@ -97,5 +101,6 @@ class Starved(_QuantityAlgebra):
 
     def read(self) -> float:
         raise projection_starvation(self.field, self.producer, self.reason)
+
 
 Quantity = Measured | StructuralZero | Withheld | Starved

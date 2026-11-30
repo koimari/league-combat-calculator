@@ -27,17 +27,10 @@ def quantity_sum(quantities: Iterable[Quantity]) -> Quantity:
     return total
 
 
-def parts_raw_total(
-    parts: tuple[DamagePart, ...],
-    damage_type: str | None = None,
-) -> float:
+def parts_raw_total(parts: tuple[DamagePart, ...], damage_type: str | None = None) -> float:
     """Sum the raw per-cast damage of *parts*, optionally for one type.
 
     HP-scaled parts contribute their static ``amount`` (0.0 unless set) —
     their live value exists only at evaluation time.
     """
-    return sum(
-        part.amount * part.count
-        for part in parts
-        if damage_type is None or part.damage_type == damage_type
-    )
+    return sum(part.amount * part.count for part in parts if damage_type is None or part.damage_type == damage_type)

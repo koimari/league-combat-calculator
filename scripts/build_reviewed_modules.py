@@ -32,11 +32,7 @@ from urllib.parse import quote
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.calculator.champions.attribute_classifier import (
-    infer_damage_type_from_attribute,
-    is_damage_attribute,
-    is_primary_damage_attribute,
-)
+from src.calculator.champions.attribute_classifier import infer_damage_type_from_attribute, is_damage_attribute, is_primary_damage_attribute
 
 try:
     from source_receipt import source_receipt
@@ -54,19 +50,10 @@ REPO_ROOT = Path(__file__).resolve().parents[1]
 # environment variable.  No developer-home paths are hardcoded anywhere, so
 # the generator behaves identically on any machine that supplies the files.
 DEFAULT_WIKI_DB = REPO_ROOT / "data" / "wiki" / "league-wiki.sqlite3"
-DEFAULT_AXWORD_SOURCE = (
-    REPO_ROOT.parent
-    / "lol-strength-analysis"
-    / "src"
-    / "data"
-    / "generated"
-    / "merakiAbilityKits.ts"
-)
+DEFAULT_AXWORD_SOURCE = REPO_ROOT.parent / "lol-strength-analysis" / "src" / "data" / "generated" / "merakiAbilityKits.ts"
 
 
-def _resolve_source(
-    cli_value: str | Path | None = None, *, env: str, default: Path
-) -> Path:
+def _resolve_source(cli_value: str | Path | None = None, *, env: str, default: Path) -> Path:
     """Resolve a source path: the flag, else the ``env`` variable, else ``default``."""
     raw = cli_value or os.environ.get(env)
     return Path(raw).expanduser() if raw else default
@@ -77,9 +64,7 @@ resolve_wiki_db = partial(_resolve_source, env="LCC_WIKI_DB", default=DEFAULT_WI
 
 
 #: The Axword Meraki kit source: flag > LCC_AXWORD_SOURCE > sibling repo.
-resolve_axword_source = partial(
-    _resolve_source, env="LCC_AXWORD_SOURCE", default=DEFAULT_AXWORD_SOURCE
-)
+resolve_axword_source = partial(_resolve_source, env="LCC_AXWORD_SOURCE", default=DEFAULT_AXWORD_SOURCE)
 
 
 def _derive_patch(champions_source: Path) -> str:
@@ -95,10 +80,7 @@ def _derive_patch(champions_source: Path) -> str:
     for entry in raw.values():
         if not isinstance(entry, dict):
             continue
-        match = re.search(
-            r"cdn/([0-9]+\.[0-9]+)\.[0-9]+/img/champion/",
-            str(entry.get("icon") or ""),
-        )
+        match = re.search(r"cdn/([0-9]+\.[0-9]+)\.[0-9]+/img/champion/", str(entry.get("icon") or ""))
         if match:
             return match.group(1)
     return "unknown"
@@ -118,12 +100,7 @@ def _load_axword(path: Path) -> dict[str, Any]:
 
 
 def _axword_by_name(payload: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    aliases = {
-        "wukong": "MonkeyKing",
-        "nunuandwillump": "Nunu",
-        "renataglasc": "Renata",
-        "reksai": "RekSai",
-    }
+    aliases = {"wukong": "MonkeyKing", "nunuandwillump": "Nunu", "renataglasc": "Renata", "reksai": "RekSai"}
     result = {_norm(name): kit for name, kit in payload.items()}
     for canonical, source in aliases.items():
         if source in payload:
@@ -147,20 +124,13 @@ def _wiki_revisions(wiki_db: str | Path | None = None) -> dict[str, dict[str, An
         )
     try:
         with sqlite3.connect(f"file:{db}?mode=ro", uri=True) as connection:
-            rows = connection.execute(
-                "SELECT title, revision_id, revision_timestamp "
-                "FROM pages WHERE namespace = 0"
-            ).fetchall()
+            rows = connection.execute("SELECT title, revision_id, revision_timestamp " "FROM pages WHERE namespace = 0").fetchall()
     except (OSError, sqlite3.Error) as exc:
         raise RuntimeError(
-            f"Local League Wiki cache is unreadable ({db}): {exc}\n"
-            "Supply a readable copy with --wiki-db or LCC_WIKI_DB."
+            f"Local League Wiki cache is unreadable ({db}): {exc}\n" "Supply a readable copy with --wiki-db or LCC_WIKI_DB."
         ) from exc
     return {
-        str(title): {
-            "revision_id": int(revision_id),
-            "revision_timestamp": str(timestamp),
-        }
+        str(title): {"revision_id": int(revision_id), "revision_timestamp": str(timestamp)}
         for title, revision_id, timestamp in rows
         if title and revision_id and timestamp
     }
@@ -169,11 +139,7 @@ def _wiki_revisions(wiki_db: str | Path | None = None) -> dict[str, dict[str, An
 def _damage_kind(ability: Mapping[str, Any], attribute: str) -> str:
     field = str(ability.get("damageType", ""))
     return (
-        {
-            "MAGIC_DAMAGE": "magic",
-            "PHYSICAL_DAMAGE": "physical",
-            "TRUE_DAMAGE": "true",
-        }.get(field)
+        {"MAGIC_DAMAGE": "magic", "PHYSICAL_DAMAGE": "physical", "TRUE_DAMAGE": "true"}.get(field)
         or infer_damage_type_from_attribute(attribute)
         or "magic"
     )
@@ -194,22 +160,10 @@ def _wiki_cooldown(ability: Mapping[str, Any]) -> float:
     return float(modifiers[0]["values"][0])
 
 
-def _wiki_packet(
-    ability: dict[str, Any],
-    slot: str,
-    ability_index: int,
-    levelings: Sequence[dict[str, Any]],
-) -> dict[str, Any] | None:
+def _wiki_packet(ability: dict[str, Any], slot: str, ability_index: int, levelings: Sequence[dict[str, Any]]) -> dict[str, Any] | None:
     """Translate one selected Wiki damage group into an explicit packet."""
     damage_type = _damage_kind(ability, str(levelings[0].get("attribute", "")))
-    max_len = max(
-        (
-            len(modifier.get("values", []))
-            for leveling in levelings
-            for modifier in leveling.get("modifiers", [])
-        ),
-        default=0,
-    )
+    max_len = max((len(modifier.get("values", [])) for leveling in levelings for modifier in leveling.get("modifiers", [])), default=0)
     if not max_len:
         return None
     base = [0.0] * max_len
@@ -252,10 +206,7 @@ def _wiki_packet(
             [
                 str(ability.get("name", "")),
                 str(ability.get("blurb", "")),
-                " ".join(
-                    str(effect.get("description", ""))
-                    for effect in ability.get("effects", [])
-                ),
+                " ".join(str(effect.get("description", "")) for effect in ability.get("effects", [])),
             ]
         ).lower()
         if "bonus attack damage" in source_text or "bonus ad" in source_text:
@@ -320,10 +271,7 @@ def _wiki_specs(entries: list[dict[str, Any]], slot: str) -> list[dict[str, Any]
             slot == "P"
             and ability.get("affects") == "Self"
             and not ability.get("damageType")
-            and any(
-                "shield" in effect.get("description", "").lower()
-                for effect in ability.get("effects", [])
-            )
+            and any("shield" in effect.get("description", "").lower() for effect in ability.get("effects", []))
         ):
             continue
         candidates: list[tuple[int, dict[str, Any]]] = []
@@ -332,43 +280,23 @@ def _wiki_specs(entries: list[dict[str, Any]], slot: str) -> list[dict[str, Any]
             for leveling in effect.get("leveling", []):
                 attribute = str(leveling.get("attribute", ""))
                 lower_attribute = attribute.lower()
-                if (
-                    not is_damage_attribute(attribute)
-                    or "attack damage" in lower_attribute
-                    or "damage reduction" in lower_attribute
-                ):
+                if not is_damage_attribute(attribute) or "attack damage" in lower_attribute or "damage reduction" in lower_attribute:
                     continue
-                if (
-                    slot == "P"
-                    and "damage" not in str(ability.get("blurb", "")).lower()
-                ):
+                if slot == "P" and "damage" not in str(ability.get("blurb", "")).lower():
                     continue
                 # Some Wiki effect groups attach a percentage state modifier
                 # to an effect that also mentions damage (notably Irelia W's
                 # incoming-damage reduction).  Do not mistake that modifier
                 # for the spell's outgoing damage packet.
-                if (
-                    "reduces incoming" in effect_description
-                    or "damage reduction" in effect_description
-                ):
+                if "reduces incoming" in effect_description or "damage reduction" in effect_description:
                     continue
-                if not any(
-                    isinstance(modifier.get("values"), list) and modifier["values"]
-                    for modifier in leveling.get("modifiers", [])
-                ):
+                if not any(isinstance(modifier.get("values"), list) and modifier["values"] for modifier in leveling.get("modifiers", [])):
                     continue
                 # Explicit health terms are target-state formulas, not a
                 # generic AD/AP fallback. Prefer them when a passive lists a
                 # cap/auxiliary row beside the actual target-health damage.
                 attr_lower = attribute.lower()
-                if any(
-                    term in attr_lower
-                    for term in (
-                        "max health damage",
-                        "current health damage",
-                        "missing health damage",
-                    )
-                ):
+                if any(term in attr_lower for term in ("max health damage", "current health damage", "missing health damage")):
                     priority = -1
                 else:
                     priority = 0 if is_primary_damage_attribute(attribute) else 1
@@ -401,13 +329,8 @@ def _wiki_specs(entries: list[dict[str, Any]], slot: str) -> list[dict[str, Any]
             continue
         for effect in ability.get("effects", []):
             for leveling in effect.get("leveling", []):
-                if any(
-                    isinstance(modifier.get("values"), list) and modifier["values"]
-                    for modifier in leveling.get("modifiers", [])
-                ):
-                    selected_attribute = str(
-                        leveling.get("attribute", "Per-Level Scaling")
-                    )
+                if any(isinstance(modifier.get("values"), list) and modifier["values"] for modifier in leveling.get("modifiers", [])):
+                    selected_attribute = str(leveling.get("attribute", "Per-Level Scaling"))
                     selected_levelings = [
                         item
                         for effect in ability.get("effects", [])
@@ -439,26 +362,16 @@ def _axword_spec(ability: Mapping[str, Any]) -> dict[str, Any] | None:
         "kind": "packet",
         "name": str(ability.get("name", "")),
         "cooldown": float(ability.get("cooldown", 0.0)),
-        "damage_type": {"magical": "magic"}.get(
-            str(damage.get("type")), str(damage.get("type", "magic"))
-        ),
+        "damage_type": {"magical": "magic"}.get(str(damage.get("type")), str(damage.get("type", "magic"))),
         "base": [float(value) for value in damage.get("base", [])],
         "ratios": [
-            {
-                "stat": str(ratio.get("stat", "")),
-                "values": [float(value) for value in ratio.get("values", [])],
-            }
+            {"stat": str(ratio.get("stat", "")), "values": [float(value) for value in ratio.get("values", [])]}
             for ratio in damage.get("ratios", [])
         ],
     }
 
 
-def build(
-    source: Path,
-    axword_source: Path,
-    output: Path,
-    wiki_db: str | Path | None = None,
-) -> dict[str, Any]:
+def build(source: Path, axword_source: Path, output: Path, wiki_db: str | Path | None = None) -> dict[str, Any]:
     """Generate the reviewed-packet evidence asset.
 
     Fail closed: every source is pre-flighted before any output
@@ -467,10 +380,7 @@ def build(
     without any receipts aborts entirely.
     """
     if not source.is_file():
-        raise RuntimeError(
-            f"Champion cache not found: {source}\n"
-            "Supply it with --source (repo convention: data/champions.json)."
-        )
+        raise RuntimeError(f"Champion cache not found: {source}\n" "Supply it with --source (repo convention: data/champions.json).")
     if not axword_source.is_file():
         raise RuntimeError(
             f"Axword Meraki kit source not found: {axword_source}\n"
@@ -500,9 +410,7 @@ def build(
                 spec = {"kind": "variants", "variants": wiki_specs, "default": 0}
             elif wiki_specs:
                 spec = wiki_specs[0]
-            elif slot in ax_slots and any(
-                "damage" in str(ability.get("blurb", "")).lower() for ability in entries
-            ):
+            elif slot in ax_slots and any("damage" in str(ability.get("blurb", "")).lower() for ability in entries):
                 spec = _axword_spec(ax_slots[slot])
             else:
                 spec = None
@@ -523,9 +431,7 @@ def build(
                     ),
                     "source": [slot, 0],
                 }
-        source_url = "https://wiki.leagueoflegends.com/en-us/" + quote(
-            name.replace(" ", "_")
-        )
+        source_url = "https://wiki.leagueoflegends.com/en-us/" + quote(name.replace(" ", "_"))
         receipt = revisions.get(name, {})
         # A champion whose page has no revision receipt in the current index
         # is generated, never reviewed: the packet may embed stale numbers
@@ -536,16 +442,9 @@ def build(
             "review_manifest": {
                 "module_kind": "dedicated_champion_module",
                 "formula_slots": sorted(
-                    slot
-                    for slot, value in slots.items()
-                    if value.get("kind")
-                    in {"packet", "variants", "wiki_attribute", "named_module"}
+                    slot for slot, value in slots.items() if value.get("kind") in {"packet", "variants", "wiki_attribute", "named_module"}
                 ),
-                "no_damage_slots": sorted(
-                    slot
-                    for slot, value in slots.items()
-                    if value.get("kind") == "no_damage"
-                ),
+                "no_damage_slots": sorted(slot for slot, value in slots.items() if value.get("kind") == "no_damage"),
                 "event_model": "typed_packet_order",
             },
             "slots": slots,
@@ -556,9 +455,7 @@ def build(
                 "target-health terms, and explicit variant selectors where the source "
                 "lists them.",
             ],
-            "sources": [
-                {"label": "Local League Wiki cache", "url": source_url, **receipt}
-            ],
+            "sources": [{"label": "Local League Wiki cache", "url": source_url, **receipt}],
         }
 
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -571,9 +468,7 @@ def build(
                 "champion_count": len(champions),
                 "source_receipts": {
                     "champions.json": source_receipt(source, kind="tracked wiki cache"),
-                    "axword_source": source_receipt(
-                        axword_source, kind="Axword Meraki ability kits"
-                    ),
+                    "axword_source": source_receipt(axword_source, kind="Axword Meraki ability kits"),
                 },
                 "champions": champions,
             },
@@ -584,10 +479,7 @@ def build(
         encoding="utf-8",
     )
 
-    return {
-        "champion_count": len(champions),
-        "output": str(output),
-    }
+    return {"champion_count": len(champions), "output": str(output)}
 
 
 def main() -> None:
@@ -604,21 +496,9 @@ def main() -> None:
         ),
     )
     parser.add_argument("--source", type=Path, default=root / "data" / "champions.json")
-    parser.add_argument(
-        "--axword-source",
-        type=Path,
-        default=None,
-        help="Axword Meraki ability kits source (env LCC_AXWORD_SOURCE)",
-    )
-    parser.add_argument(
-        "--wiki-db",
-        type=Path,
-        default=None,
-        help="Local League Wiki sqlite index (env LCC_WIKI_DB)",
-    )
-    parser.add_argument(
-        "--output", type=Path, default=root / "static" / "reviewed-packets.json"
-    )
+    parser.add_argument("--axword-source", type=Path, default=None, help="Axword Meraki ability kits source (env LCC_AXWORD_SOURCE)")
+    parser.add_argument("--wiki-db", type=Path, default=None, help="Local League Wiki sqlite index (env LCC_WIKI_DB)")
+    parser.add_argument("--output", type=Path, default=root / "static" / "reviewed-packets.json")
     args = parser.parse_args()
     try:
         result = build(

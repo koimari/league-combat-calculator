@@ -26,12 +26,7 @@ EZREAL_SOURCE = "Ezreal W (Essence Flux) mark refund"
 
 def _ezreal_abilities(stats):
     return parse_abilities(
-        get_champion("Ezreal"),
-        18,
-        0.0,
-        champion_options={},
-        champion_stats=dict(stats),
-        target_stats={"target_max_health": 2000.0},
+        get_champion("Ezreal"), 18, 0.0, champion_options={}, champion_stats=dict(stats), target_stats={"target_max_health": 2000.0}
     )
 
 
@@ -103,22 +98,10 @@ def test_refunded_mana_enables_a_later_cast():
     stats = dict(_EZ_LOW)
     abilities = _ezreal_abilities(stats)
     order = ["W", "Q", "E", "R"]
-    with_refund = _fight(
-        stats, abilities, duration=6.0, cast_order=order, one_rotation=True
-    )
-    refunds = [
-        r
-        for r in with_refund["resource_ledger"]["receipts"]
-        if r["source"] == EZREAL_SOURCE
-    ]
-    assert [(r["time"], r["amount"]) for r in refunds] == [
-        (pytest.approx(0.0, abs=1e-9), pytest.approx(100.0))
-    ]
-    spends = [
-        r
-        for r in with_refund["resource_ledger"]["receipts"]
-        if r["operation"] == "spend"
-    ]
+    with_refund = _fight(stats, abilities, duration=6.0, cast_order=order, one_rotation=True)
+    refunds = [r for r in with_refund["resource_ledger"]["receipts"] if r["source"] == EZREAL_SOURCE]
+    assert [(r["time"], r["amount"]) for r in refunds] == [(pytest.approx(0.0, abs=1e-9), pytest.approx(100.0))]
+    spends = [r for r in with_refund["resource_ledger"]["receipts"] if r["operation"] == "spend"]
     # W, Q, E admitted; R (100) still denied; the refund enabled E.
     assert [r["detail"]["slot"] for r in spends if r["accepted"]] == ["W", "Q", "E"]
     assert [r["detail"]["slot"] for r in spends if not r["accepted"]] == ["R"]
@@ -133,21 +116,13 @@ def test_refunded_mana_enables_a_later_cast():
         champion_stats=dict(stats),
         target_stats={"target_max_health": 2000.0},
     )
-    without = _fight(
-        stats, abilities_ba, duration=6.0, cast_order=order, one_rotation=True
-    )
-    spends_ba = [
-        r for r in without["resource_ledger"]["receipts"] if r["operation"] == "spend"
-    ]
+    without = _fight(stats, abilities_ba, duration=6.0, cast_order=order, one_rotation=True)
+    spends_ba = [r for r in without["resource_ledger"]["receipts"] if r["operation"] == "spend"]
     assert [r["detail"]["slot"] for r in spends_ba if r["accepted"]] == ["W", "Q"]
     # The option is receipted per W cast, with zero gains.
     marks = without["resource_ledger"]["mark_refunds"]["marks"]
     assert all(m["reason"] == "basic_attack_detonation" for m in marks)
-    assert not [
-        r
-        for r in without["resource_ledger"]["receipts"]
-        if r["source"] == EZREAL_SOURCE
-    ]
+    assert not [r for r in without["resource_ledger"]["receipts"] if r["source"] == EZREAL_SOURCE]
 
 
 def test_w_chain_detonation_refunds_with_w_cost():
@@ -157,9 +132,7 @@ def test_w_chain_detonation_refunds_with_w_cost():
     stats["max_mana"] = 500.0
     abilities = _ezreal_abilities(stats)
     result = _fight(stats, abilities, duration=12.0, cast_order=["W"])
-    refunds = [
-        r for r in result["resource_ledger"]["receipts"] if r["source"] == EZREAL_SOURCE
-    ]
+    refunds = [r for r in result["resource_ledger"]["receipts"] if r["source"] == EZREAL_SOURCE]
     # W casts at ~0, ~5.58, ~11.17.  P1-13 (R1): the mark's 4s window is
     # enforced, and every chain gap (5.583s) exceeds it — W#2 expires W#1's
     # mark, W#3 expires W#2's, W#3's own mark is receipted undetonated:
@@ -168,11 +141,7 @@ def test_w_chain_detonation_refunds_with_w_cost():
     # tests below.
     assert refunds == []
     marks = result["resource_ledger"]["mark_refunds"]["marks"]
-    assert [m["reason"] for m in marks] == [
-        "mark_expired",
-        "mark_expired",
-        "mark_undetonated",
-    ]
+    assert [m["reason"] for m in marks] == ["mark_expired", "mark_expired", "mark_undetonated"]
     assert [m["detonating_slot"] for m in marks] == [None, None, None]
 
 
@@ -213,35 +182,17 @@ def test_jayce_restores_enable_later_casts():
     no_autos = _fight(stats, abilities, duration=20.0, cast_order=order, uptime=0.0)
     with_autos = _fight(stats, abilities, duration=20.0, cast_order=order, uptime=1.0)
 
-    restores = [
-        r
-        for r in with_autos["resource_ledger"]["receipts"]
-        if r["source"] == JAYCE_SOURCE
-    ]
+    restores = [r for r in with_autos["resource_ledger"]["receipts"] if r["source"] == JAYCE_SOURCE]
     assert restores  # 20 autos at 1.0 AS restore 25 each
     assert all(r["amount"] == pytest.approx(25.0) for r in restores)
     assert all(r["tier"] == 0.0 for r in restores)
-    assert all(
-        r["atoms"] == [["ability.mana _restored", "bfeb0d88945a263e"]] for r in restores
-    )
+    assert all(r["atoms"] == [["ability.mana _restored", "bfeb0d88945a263e"]] for r in restores)
 
-    spent_without = sum(
-        r["amount"]
-        for r in no_autos["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    )
-    spent_with = sum(
-        r["amount"]
-        for r in with_autos["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    )
+    spent_without = sum(r["amount"] for r in no_autos["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["accepted"])
+    spent_with = sum(r["amount"] for r in with_autos["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["accepted"])
     assert spent_with > spent_without
     assert (
-        not [
-            r
-            for r in with_autos["resource_ledger"]["receipts"]
-            if not r["accepted"] and r["operation"] == "spend"
-        ]
+        not [r for r in with_autos["resource_ledger"]["receipts"] if not r["accepted"] and r["operation"] == "spend"]
         or spent_with > spent_without
     )
 
@@ -287,27 +238,17 @@ def test_hyper_charge_swing_restores_are_gated_on_acceptance():
     ledger = result["resource_ledger"]
     section = ledger["auto_restore"]
     assert section["declaration"]["amount"] == pytest.approx(25.0)
-    assert [r["accepted"] for r in ledger["receipts"] if r["operation"] == "spend"] == [
-        False
-    ]
+    assert [r["accepted"] for r in ledger["receipts"] if r["operation"] == "spend"] == [False]
     denials = section["denials"]
     assert len(denials) == 3
     assert all(d["reason"] == "arming_cast_denied" for d in denials)
     assert all(d["arming_slot"] == "W" for d in denials)
     assert all(d["accepted"] is False for d in denials)
     # No swing gain exists for the denied arming cast.
-    swing_gains = [
-        r
-        for r in ledger["receipts"]
-        if r["source"] == JAYCE_SOURCE and r["detail"]["kind"] == "swing"
-    ]
+    swing_gains = [r for r in ledger["receipts"] if r["source"] == JAYCE_SOURCE and r["detail"]["kind"] == "swing"]
     assert swing_gains == []
     # Ordinary autos still restore (the passive is not tied to W's cast).
-    ordinary_gains = [
-        r
-        for r in ledger["receipts"]
-        if r["source"] == JAYCE_SOURCE and r["detail"]["kind"] == "ordinary"
-    ]
+    ordinary_gains = [r for r in ledger["receipts"] if r["source"] == JAYCE_SOURCE and r["detail"]["kind"] == "ordinary"]
     assert ordinary_gains
     assert all(r["amount"] == pytest.approx(25.0) for r in ordinary_gains)
 
@@ -338,10 +279,7 @@ def test_score_parity_with_restore_and_refund():
     assert full["resource_spent"] == scored["resource_spent"]
     assert full["resource_remaining"] == pytest.approx(scored["resource_remaining"])
     assert full["resource_ledger"]["receipts"] == scored["resource_ledger"]["receipts"]
-    assert (
-        full["resource_ledger"]["mark_refunds"]
-        == scored["resource_ledger"]["mark_refunds"]
-    )
+    assert full["resource_ledger"]["mark_refunds"] == scored["resource_ledger"]["mark_refunds"]
 
     stats_j = {
         "ability_haste": 0.0,
@@ -388,13 +326,8 @@ def test_score_parity_with_restore_and_refund():
     scored_j = calculate_fight_damage(stats_j, abil_j, [], cfg, score_only=True)
     assert full_j["resource_spent"] == scored_j["resource_spent"]
     assert full_j["resource_remaining"] == pytest.approx(scored_j["resource_remaining"])
-    assert (
-        full_j["resource_ledger"]["receipts"] == scored_j["resource_ledger"]["receipts"]
-    )
-    assert (
-        full_j["resource_ledger"]["auto_restore"]
-        == scored_j["resource_ledger"]["auto_restore"]
-    )
+    assert full_j["resource_ledger"]["receipts"] == scored_j["resource_ledger"]["receipts"]
+    assert full_j["resource_ledger"]["auto_restore"] == scored_j["resource_ledger"]["auto_restore"]
 
 
 def test_cast_timeline_rows_stay_ledger_projections_with_refunds():
@@ -404,13 +337,7 @@ def test_cast_timeline_rows_stay_ledger_projections_with_refunds():
     # Ezreal, whose refund rides its own receipt).
     stats = dict(_EZ_LOW)
     abilities = _ezreal_abilities(stats)
-    result = _fight(
-        stats,
-        abilities,
-        duration=6.0,
-        cast_order=["W", "Q", "E", "R"],
-        one_rotation=True,
-    )
+    result = _fight(stats, abilities, duration=6.0, cast_order=["W", "Q", "E", "R"], one_rotation=True)
     ledger = result["resource_ledger"]
     spends = [r for r in ledger["receipts"] if r["operation"] == "spend"]
     by_slot_ordinal = {(r["detail"]["slot"], r["detail"]["ordinal"]): r for r in spends}

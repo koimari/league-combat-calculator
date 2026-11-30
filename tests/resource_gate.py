@@ -33,18 +33,12 @@ RESOURCES = {
         "the tracked character binaries under data/bin/characters",
         lambda: any((ROOT / "data/bin/characters").glob("*.bin.json")),
     ),
-    "needs_item_binary": (
-        "data/bin/items.bin.json, the gitignored item dump",
-        (ROOT / "data/bin/items.bin.json").exists,
-    ),
+    "needs_item_binary": ("data/bin/items.bin.json, the gitignored item dump", (ROOT / "data/bin/items.bin.json").exists),
     "needs_gamefile_cache": (
         "the gitignored cdtb export under data/gamefiles/characters",
         lambda: any((ROOT / "data/gamefiles/characters").glob("*.bin.json")),
     ),
-    "needs_node": (
-        "node, for the browser probes that shell out to it",
-        lambda: shutil.which("node") is not None,
-    ),
+    "needs_node": ("node, for the browser probes that shell out to it", lambda: shutil.which("node") is not None),
 }
 
 

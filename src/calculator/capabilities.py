@@ -49,6 +49,7 @@ SUPPORT_TARGET_SCOPES: frozenset[str] = SUPPORT_TARGET_RESOLUTION_SCOPES | froze
     }
 )
 
+
 def _target_policy_label(scope: str) -> str:
     return {
         "self": "self",
@@ -58,8 +59,10 @@ def _target_policy_label(scope: str) -> str:
         "one_teammate": "first_selected_teammate",
     }[scope]
 
+
 def _ledger_phases() -> list[str]:
     return list(dict.fromkeys(public_phase(rank) for rank in TransitionRank))
+
 
 PARTICIPANT_LEDGER_CONTRACT: dict[str, Any] = {
     "name": "ordered_participant_ledger",
@@ -70,27 +73,21 @@ PARTICIPANT_LEDGER_CONTRACT: dict[str, Any] = {
     "fail_closed": True,
 }
 
+
 def public_capability_contract(
-    *,
-    input_limits: Mapping[str, tuple[float, float]],
-    champion_option_count: int,
-    item_option_count: int,
+    *, input_limits: Mapping[str, tuple[float, float]], champion_option_count: int, item_option_count: int
 ) -> dict[str, Any]:
     participants = {kind: {"supported": True, "fields": _participant_fields(kind)} for kind in ("main", "enemy", "ally")}
     scenario_fields = {
-        "window": _field(payload_field="fight_duration", state_path="fight.duration", frontend_token='data-proto-range="duration"',),
+        "window": _field(payload_field="fight_duration", state_path="fight.duration", frontend_token='data-proto-range="duration"'),
         "auto_attack_uptime": _field(
-            payload_field="auto_attack_uptime",
-            state_path="fight.aaUptime",
-            frontend_token='data-proto-range="aaUptime"',
+            payload_field="auto_attack_uptime", state_path="fight.aaUptime", frontend_token='data-proto-range="aaUptime"'
         ),
         "auto_attack_uptime_mode": _field(
-            payload_field="auto_attack_uptime_mode",
-            state_path="fight.aaUptimeMode",
-            frontend_token="uptimeModeToggle",
+            payload_field="auto_attack_uptime_mode", state_path="fight.aaUptimeMode", frontend_token="uptimeModeToggle"
         ),
-        "actions": _field(payload_field="fight_mode", state_path="fight.autosOnly", frontend_token="data-fight-mode",),
-        "enemies_attack": _field(payload_field="enemies_attack", state_path="fight.enemiesAttack", frontend_token='id="enemyHitsToggle"',),
+        "actions": _field(payload_field="fight_mode", state_path="fight.autosOnly", frontend_token="data-fight-mode"),
+        "enemies_attack": _field(payload_field="enemies_attack", state_path="fight.enemiesAttack", frontend_token='id="enemyHitsToggle"'),
     }
     return {
         "schema_version": CAPABILITY_SCHEMA_VERSION,

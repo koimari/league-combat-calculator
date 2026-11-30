@@ -6,13 +6,14 @@ from ...interpreters.interpretation_error import InterpretationError
 from ...item_behavior import AmpChainSlot, Isolation
 from ...trigger_stream import is_immobilizing_event
 from ..cast_slots import _damaging_cast_times
-from ..ledger.breakdown import (source_damage_events, source_damage_type, source_total_damage,)
+from ..ledger.breakdown import source_damage_events, source_damage_type, source_total_damage
 from ..ledger.event_ledger import _ordered_damage_events
 from ..ledger.event_rows import _CAST_TIME_RESOLUTION
 from ..results import RotationResult, SpellbladeResult
-from ..runes.amplifiers import (_add_rune_conditional_amp_damage, _add_rune_flat_amp_damage,)
+from ..runes.amplifiers import _add_rune_conditional_amp_damage, _add_rune_flat_amp_damage
 from ..state import FightState
-from .amp_chain import (_amp_slot, _amp_slot_for, _amplifier_delta_events, _record_amp_row,)
+from .amp_chain import _amp_slot, _amp_slot_for, _amplifier_delta_events, _record_amp_row
+
 
 def _expose_weakness_pool(state: FightState, rotation: RotationResult) -> list[Any]:
     assert state.item_spellblade is not None
@@ -31,7 +32,8 @@ def _expose_weakness_pool(state: FightState, rotation: RotationResult) -> list[A
         return []
     return [row for row in ledger if row[0] > boundary]
 
-def _add_expose_weakness(state: FightState, rotation: RotationResult, spellblade: SpellbladeResult,) -> None:
+
+def _add_expose_weakness(state: FightState, rotation: RotationResult, spellblade: SpellbladeResult) -> None:
     if not (spellblade.item and spellblade.procs > 0):
         return
     slot = _amp_slot_for(state, AmpChainSlot.EXPOSE_WEAKNESS, [spellblade.item])
@@ -62,7 +64,8 @@ def _add_expose_weakness(state: FightState, rotation: RotationResult, spellblade
     }
     state.total_damage += expose_bonus
 
-def _hypershot_delta_events(state: FightState, rotation: RotationResult, bonus: float,) -> list[dict[str, Any]]:
+
+def _hypershot_delta_events(state: FightState, rotation: RotationResult, bonus: float) -> list[dict[str, Any]]:
     events = _ordered_damage_events(
         state.breakdown,
         state.ability_damages,
@@ -75,9 +78,7 @@ def _hypershot_delta_events(state: FightState, rotation: RotationResult, bonus: 
         (
             k
             for k in state.cast_order
-            if k in state.breakdown
-            and (priced := source_total_damage(state.breakdown[k])) is not None
-            and priced > 0.0
+            if k in state.breakdown and (priced := source_total_damage(state.breakdown[k])) is not None and priced > 0.0
         ),
         None,
     )
@@ -88,22 +89,20 @@ def _hypershot_delta_events(state: FightState, rotation: RotationResult, bonus: 
 
     trigger_rows = [(index, row) for index, row in enumerate(events) if row[3] == trigger_key and row[0][0] == trigger_time]
     trigger_event_index = next(
-        (index for index, row in trigger_rows if math.isclose(row[1], rotation.first_ability_damage, rel_tol=1e-6, abs_tol=1e-3)),
-        None,
+        (index for index, row in trigger_rows if math.isclose(row[1], rotation.first_ability_damage, rel_tol=1e-6, abs_tol=1e-3)), None
     )
     if trigger_event_index is not None:
         excluded = {trigger_event_index}
     elif source_damage_type(state.breakdown[trigger_key]) != "mixed":
         slot_cast_times = sorted(
-            float(event["time"])
-            for event in rotation.cast_events
-            if isinstance(event, Mapping) and event.get("slot") == trigger_key
+            float(event["time"]) for event in rotation.cast_events if isinstance(event, Mapping) and event.get("slot") == trigger_key
         )
-        next_cast_boundary = (slot_cast_times[1] - _CAST_TIME_RESOLUTION - 1e-9 if len(slot_cast_times) > 1 else float("inf"))
+        next_cast_boundary = slot_cast_times[1] - _CAST_TIME_RESOLUTION - 1e-9 if len(slot_cast_times) > 1 else float("inf")
         excluded = {index for index, row in enumerate(events) if row[3] == trigger_key and row[0][0] < next_cast_boundary}
     else:
         return []
-    return _amplifier_delta_events([row for index, row in enumerate(events) if index not in excluded], bonus,)
+    return _amplifier_delta_events([row for index, row in enumerate(events) if index not in excluded], bonus)
+
 
 def _apply_general_amplifiers(state: FightState, rotation: RotationResult) -> None:
     slot = _amp_slot(state, AmpChainSlot.WHOLE_TOTAL)
@@ -133,6 +132,7 @@ def _apply_general_amplifiers(state: FightState, rotation: RotationResult) -> No
             state.breakdown[f"damage_amp_{source_name}"] = row
     state.total_damage += amp_bonus
 
+
 def _apply_damage_amplifiers(state: FightState, rotation: RotationResult) -> None:
     breakdown = state.breakdown
     _add_rune_flat_amp_damage(state, rotation)
@@ -141,16 +141,12 @@ def _apply_damage_amplifiers(state: FightState, rotation: RotationResult) -> Non
     if state.ability_amp > 1.0:
         amped_keys = set(state.cast_order)
         amped_keys.update(
-            effect.source.breakdown_key
-            for effect in state.declared.cast_procs.cooldown_procs
-            if effect.source.is_ability_damage
+            effect.source.breakdown_key for effect in state.declared.cast_procs.cooldown_procs if effect.source.is_ability_damage
         )
         amped_base = sum(
             priced
             for k, v in breakdown.items()
-            if isinstance(v, dict)
-            and k in amped_keys
-            and (priced := source_total_damage(v)) is not None
+            if isinstance(v, dict) and k in amped_keys and (priced := source_total_damage(v)) is not None
         )
         actualizer_bonus = amped_base * (state.ability_amp - 1.0) / state.ability_amp
         amp_name = state.ability_amp_owner
@@ -165,7 +161,7 @@ def _apply_damage_amplifiers(state: FightState, rotation: RotationResult) -> Non
     _apply_command_amp(state, rotation)
 
     hypershot = _amp_slot(state, AmpChainSlot.HYPERSHOT)
-    if (hypershot is not None and hypershot.multiplier > 1.0 and _damaging_cast_times(state, rotation)):
+    if hypershot is not None and hypershot.multiplier > 1.0 and _damaging_cast_times(state, rotation):
         amped_damage = state.total_damage - rotation.first_ability_damage
         hypershot_bonus = amped_damage * (hypershot.multiplier - 1.0)
         row: dict[str, Any] = {
@@ -181,6 +177,7 @@ def _apply_damage_amplifiers(state: FightState, rotation: RotationResult) -> Non
         state.total_damage += hypershot_bonus
 
     _add_rune_conditional_amp_damage(state, rotation)
+
 
 def _apply_command_amp(state: FightState, rotation: RotationResult) -> None:
     slot = _amp_slot(state, AmpChainSlot.POST_IMMOBILIZE)
@@ -208,4 +205,4 @@ def _apply_command_amp(state: FightState, rotation: RotationResult) -> None:
     bonus = sum(row[1] for row in amped) * slot.bonus_fraction
     if bonus <= 0.0:
         return
-    _record_amp_row(state, f"damage_amp_{slot.owner}", f"{slot.owner} — Command", slot.multiplier, amped=amped, bonus=bonus,)
+    _record_amp_row(state, f"damage_amp_{slot.owner}", f"{slot.owner} — Command", slot.multiplier, amped=amped, bonus=bonus)

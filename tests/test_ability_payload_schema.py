@@ -83,22 +83,11 @@ class TestDeclaredOptionSpec:
 
     def test_a_champion_option_reads_its_declared_default(self):
         assert config.declared_option_default("champion", "Ashe", "q_focus_stacks") == 4
-        assert (
-            config.declared_option_default("champion", "Senna", "senna_mist_stacks")
-            == 40
-        )
+        assert config.declared_option_default("champion", "Senna", "senna_mist_stacks") == 40
 
     def test_an_item_and_a_keystone_option_read_theirs(self):
-        assert (
-            config.declared_option_default(
-                "item", "Tear of the Goddess", "manaflow_bonus_mana"
-            )
-            == 0
-        )
-        assert (
-            config.declared_option_default("keystone", "Conqueror", "starting_stacks")
-            == 0
-        )
+        assert config.declared_option_default("item", "Tear of the Goddess", "manaflow_bonus_mana") == 0
+        assert config.declared_option_default("keystone", "Conqueror", "starting_stacks") == 0
 
     def test_an_undeclared_option_raises_naming_family_owner_and_key(self):
         with pytest.raises(KeyError) as excinfo:

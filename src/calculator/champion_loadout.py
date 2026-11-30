@@ -10,12 +10,16 @@ from .capabilities import PRE_COMBAT_STATS
 from .champions import get_champion_options_meta
 from .data_fetcher import get_champion, get_item_by_name
 from .defensive_effects import resolve_starting_defenses
-from .fight_request_bounds import (MAX_ALLIES, _bounded_request_float, validate_cast_order_shape,)
+from .fight_request_bounds import MAX_ALLIES, _bounded_request_float, validate_cast_order_shape
 from .item_coverage import target_build_coverage
 from .item_effects import validate_item_input_options
 from .loadout_rules import validate_resolved_loadout
 from .practice_dummy import (
-    PRACTICE_DUMMY_KIND, PRACTICE_DUMMY_LEVEL, PRACTICE_DUMMY_NAME, apply_stat_overrides, parse_stat_overrides,
+    PRACTICE_DUMMY_KIND,
+    PRACTICE_DUMMY_LEVEL,
+    PRACTICE_DUMMY_NAME,
+    apply_stat_overrides,
+    parse_stat_overrides,
     practice_dummy_data,
 )
 from .request_parsing import request_bool, request_index_map, short_string
@@ -25,6 +29,7 @@ from .starting_defenses import StartingDefenses
 from .stats import MAX_LEVEL, resolve_pre_combat_stats
 
 MAX_LOADOUT_ITEMS = 6
+
 
 def _validate_champion_options(value: object, champion: str, *, field: str) -> dict[str, Any]:
     if value is None:
@@ -81,8 +86,9 @@ def _validate_champion_options(value: object, champion: str, *, field: str) -> d
         parsed[key] = option_value
     return parsed
 
+
 def _requested_rune_page(value: Mapping[str, Any], *, field: str, is_practice_dummy: bool) -> RunePage | None:
-    keys = ("keystone", "minor_runes", "stat_shards", "rune_options", "keystone_options",)
+    keys = ("keystone", "minor_runes", "stat_shards", "rune_options", "keystone_options")
     if is_practice_dummy:
         if any(value.get(key) for key in keys):
             raise ValueError(f"{field} practice dummies have no runes")
@@ -91,6 +97,7 @@ def _requested_rune_page(value: Mapping[str, Any], *, field: str, is_practice_du
     if not page.keystone and not page.minor_runes and not any(page.stat_shards):
         return None
     return page
+
 
 @dataclass(frozen=True, slots=True)
 class ChampionLoadout:
@@ -127,11 +134,7 @@ class ChampionLoadout:
         if kind not in {"champion", PRACTICE_DUMMY_KIND}:
             raise ValueError(f"{field}.kind must be 'champion' or '{PRACTICE_DUMMY_KIND}'")
         is_practice_dummy = kind == PRACTICE_DUMMY_KIND
-        champion = short_string(
-            value.get("champion", PRACTICE_DUMMY_NAME if is_practice_dummy else ""),
-            f"{field}.champion",
-            required=True,
-        )
+        champion = short_string(value.get("champion", PRACTICE_DUMMY_NAME if is_practice_dummy else ""), f"{field}.champion", required=True)
         if is_practice_dummy and champion.casefold() != PRACTICE_DUMMY_NAME.casefold():
             raise ValueError(f"{field}.champion must be '{PRACTICE_DUMMY_NAME}' for a practice dummy")
         if is_practice_dummy:
@@ -194,12 +197,10 @@ class ChampionLoadout:
         champion_options = (
             {}
             if is_practice_dummy
-            else _validate_champion_options(value.get("champion_options"), champion, field=f"{field}.champion_options",)
+            else _validate_champion_options(value.get("champion_options"), champion, field=f"{field}.champion_options")
         )
         support_target_selections = request_index_map(
-            value.get("support_target_selections"),
-            field=f"{field}.support_target_selections",
-            maximum_index=MAX_ALLIES - 1,
+            value.get("support_target_selections"), field=f"{field}.support_target_selections", maximum_index=MAX_ALLIES - 1
         )
         cast_order = value.get("cast_order")
         if is_practice_dummy and cast_order is not None:
@@ -218,14 +219,13 @@ class ChampionLoadout:
             if current_health <= 0.0:
                 raise ValueError(f"{field}.current_health must be greater than 0")
 
-        include_auto_attacks = (request_bool(value, "include_auto_attacks", False) if "include_auto_attacks" in value else None)
+        include_auto_attacks = request_bool(value, "include_auto_attacks", False) if "include_auto_attacks" in value else None
         auto_attack_uptime_mode = value.get("auto_attack_uptime_mode")
         if "auto_attack_uptime_mode" in value and (
-            not isinstance(auto_attack_uptime_mode, str)
-            or auto_attack_uptime_mode not in AUTO_ATTACK_UPTIME_MODES
+            not isinstance(auto_attack_uptime_mode, str) or auto_attack_uptime_mode not in AUTO_ATTACK_UPTIME_MODES
         ):
             raise ValueError(f"{field}.auto_attack_uptime_mode must be legacy, explicit, or calculated")
-        auto_attack_uptime = (_bounded_request_float(value, "auto_attack_uptime", 0.0) if "auto_attack_uptime" in value else None)
+        auto_attack_uptime = _bounded_request_float(value, "auto_attack_uptime", 0.0) if "auto_attack_uptime" in value else None
         equipped_names = (*items, *((boots,) if boots else ()))
         if len(set(equipped_names)) != len(equipped_names):
             raise ValueError(f"{field} must not contain duplicate items")
@@ -255,12 +255,12 @@ class ChampionLoadout:
         )
 
     def resolve(self) -> "ResolvedLoadout":
-        champion_data = (practice_dummy_data() if self.is_practice_dummy else get_champion(self.champion))
+        champion_data = practice_dummy_data() if self.is_practice_dummy else get_champion(self.champion)
         if not self.is_practice_dummy:
-            _validate_ability_ranks(champion_data, self.level, self.ability_ranks, field="loadout.ability_ranks",)
+            _validate_ability_ranks(champion_data, self.level, self.ability_ranks, field="loadout.ability_ranks")
         ordinary_items = tuple(get_item_by_name(name) for name in self.items)
         boots_data = get_item_by_name(self.boots) if self.boots else None
-        validate_resolved_loadout(ordinary_items, boots=boots_data, role=self.role, role_quest_complete=self.role_quest_complete,)
+        validate_resolved_loadout(ordinary_items, boots=boots_data, role=self.role, role_quest_complete=self.role_quest_complete)
         item_data = (*((boots_data,) if boots_data else ()), *ordinary_items)
         stats = resolve_pre_combat_stats(
             champion_data,
@@ -283,8 +283,9 @@ class ChampionLoadout:
             champion_data=champion_data,
             item_data=item_data,
             stats=stats,
-            defenses=resolve_starting_defenses(champion_data["name"], self.level, stats, item_data, item_options=self.item_options,),
+            defenses=resolve_starting_defenses(champion_data["name"], self.level, stats, item_data, item_options=self.item_options),
         )
+
 
 @dataclass(frozen=True, slots=True)
 class ResolvedLoadout:
@@ -322,11 +323,13 @@ class ResolvedLoadout:
             "target_model_coverage": target_build_coverage(list(self.item_data)),
         }
 
+
 def load_public_champion(name: str) -> dict[str, Any]:
     try:
         return get_champion(name)
     except KeyError as exc:
         raise LookupError(f"Champion '{name}' not found") from exc
+
 
 def resolve_named_item(name: str, *, kind: str = "Item") -> dict[str, Any]:
     try:

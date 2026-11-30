@@ -6,11 +6,12 @@ from ...cast_event_row import cast_slot
 from ...damage_event_row import event_damage, event_damage_type
 from ..cast_control_marker import _declared_cc_marker
 from ..empower_declaration import _empower_hits
-from ..ledger.breakdown import (source_casts, source_damage_per_hit, source_hit_count, source_total_damage,)
+from ..ledger.breakdown import source_casts, source_damage_per_hit, source_hit_count, source_total_damage
 from ..ledger.event_rows import _ledger_total, _row_damage_parts, _row_time
 from ..state import FightState
 
 _TIME_EPSILON = 1e-9
+
 
 class _EmpoweredSwings(NamedTuple):
     info: dict[str, Any]
@@ -18,6 +19,7 @@ class _EmpoweredSwings(NamedTuple):
     count: int
     times: tuple[float, ...]
     declared: bool
+
 
 def _empowered_swing_consumers(state: FightState, available: int, cast_events: Iterable[dict[str, Any]]) -> list[_EmpoweredSwings]:
     consumers: list[_EmpoweredSwings] = []
@@ -45,6 +47,7 @@ def _empowered_swing_consumers(state: FightState, available: int, cast_events: I
         available -= swings
     return consumers
 
+
 def _claim_swings(
     ledger: list[dict[str, Any]], consumers: Sequence[_EmpoweredSwings]
 ) -> tuple[list[list[dict[str, Any]]], list[dict[str, Any]]]:
@@ -55,9 +58,10 @@ def _claim_swings(
         consumer = consumers[index]
         for hit in range(consumer.count):
             at = consumer.times[hit] if hit < len(consumer.times) else math.inf
-            position = next((position for position, swing in enumerate(free) if swing_times[swing] >= at - _TIME_EPSILON), len(free) - 1,)
+            position = next((position for position, swing in enumerate(free) if swing_times[swing] >= at - _TIME_EPSILON), len(free) - 1)
             claims[index].append(ledger[free.pop(position)])
     return claims, [ledger[swing] for swing in sorted(free)]
+
 
 def _author_empowered_swing_events(consumer: "_EmpoweredSwings", swing_events: Sequence[Mapping[str, Any]]) -> None:
     row = consumer.row
@@ -73,7 +77,7 @@ def _author_empowered_swing_events(consumer: "_EmpoweredSwings", swing_events: S
         return
     own = _row_damage_parts(row)
     priced = source_total_damage(row)
-    if priced is None or not math.isclose(sum(amount for _, amount in own), priced, rel_tol=1e-9, abs_tol=1e-6,):
+    if priced is None or not math.isclose(sum(amount for _, amount in own), priced, rel_tol=1e-9, abs_tol=1e-6):
         return
     marker = _declared_cc_marker(consumer.info)
     events: list[dict[str, Any]] = []
@@ -82,6 +86,7 @@ def _author_empowered_swing_events(consumer: "_EmpoweredSwings", swing_events: S
             events.append({"time": time, "damage_type": damage_type, "damage": amount / len(swing_events), **marker})
         events.append({"time": time, "damage_type": event_damage_type(swing), "damage": event_damage(swing), **marker})
     row["damage_events"] = events
+
 
 def _reattribute_empowered_swings(state: FightState, cast_events: list[dict[str, Any]]) -> None:
     auto_row = state.breakdown.get("auto_attacks")
@@ -99,7 +104,7 @@ def _reattribute_empowered_swings(state: FightState, cast_events: list[dict[str,
     if not isinstance(ledger, list) or len(ledger) != original_count:
         ledger = None
 
-    claims, kept = (_claim_swings(ledger, consumers) if ledger is not None else (None, None))
+    claims, kept = _claim_swings(ledger, consumers) if ledger is not None else (None, None)
     for index, consumer in enumerate(consumers):
         if claims is None:
             swings: list[dict[str, Any]] = []
@@ -120,12 +125,13 @@ def _reattribute_empowered_swings(state: FightState, cast_events: list[dict[str,
     auto_row["count"] = remaining
     if kept is not None:
         auto_row["damage_events"] = kept
-        auto_row["damage_per_hit"] = (auto_row["total_damage"] / remaining if remaining else 0.0)
+        auto_row["damage_per_hit"] = auto_row["total_damage"] / remaining if remaining else 0.0
     elif isinstance(auto_row.get("damage_events"), list):
         auto_row["damage_events"] = auto_row["damage_events"][:remaining]
     _recount_kept_crit_split(auto_row, kept, remaining, original_count)
 
-def _recount_kept_crit_split(auto_row: dict[str, Any], kept: list[dict[str, Any]] | None, remaining: int, original_count: int,) -> None:
+
+def _recount_kept_crit_split(auto_row: dict[str, Any], kept: list[dict[str, Any]] | None, remaining: int, original_count: int) -> None:
     if auto_row.get("num_crits") is None:
         return
     crits = (

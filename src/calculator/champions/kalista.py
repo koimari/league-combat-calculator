@@ -14,6 +14,7 @@ from .slot_extract import ability_name, extract_cooldown, extract_named
 
 _pierce = named_damage("Physical Damage", "physical", time_offset=0.0)
 
+
 def _soul_marked(ctx: SlotCtx) -> dict[str, Any] | None:
     if not bool(ctx.option("soul_mark_proc")):
         return None
@@ -27,6 +28,7 @@ def _soul_marked(ctx: SlotCtx) -> dict[str, Any] | None:
     entry["detail"] = "Oathsworn and Kalista marks consumed"
     return entry
 
+
 _REND_WINDOW = CachedSentence(
     re.compile(r"apply a stack of Rend to enemies for (?P<seconds>\d+(?:\.\d+)?) seconds" r"[^.]*?stacking up to (?P<stacks>\d+) times"),
     missing=(
@@ -35,6 +37,7 @@ _REND_WINDOW = CachedSentence(
         "up to N times')"
     ),
 )
+
 
 def _rend_window(ability: Mapping[str, Any]) -> dict[str, Any]:
     seconds, stacks = _REND_WINDOW.stack_terms(ability)
@@ -49,22 +52,20 @@ def _rend_window(ability: Mapping[str, Any]) -> dict[str, Any]:
         "requested": False,
     }
 
+
 @ranked_slot
 def _rend(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     requested = ctx.options.get("rend_stacks")
     window = _rend_window(ability)
-    stacks = (min(max(int(requested), 1), window["max_stacks"]) if requested is not None else 1)
+    stacks = min(max(int(requested), 1), window["max_stacks"]) if requested is not None else 1
     first = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     additional = extract_named(ability, "Bonus Damage per Additional Stack", rank, ctx.stats, ctx.target)
     total = first + max(0, stacks - 1) * additional
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     if requested is None:
         entry["parts"] = (
             DamagePart(
-                "physical",
-                total,
-                time_offset=0.0,
-                stack_scaled_damage=(lambda level: first + max(0, max(level, 1) - 1) * additional),
+                "physical", total, time_offset=0.0, stack_scaled_damage=(lambda level: first + max(0, max(level, 1) - 1) * additional)
             ),
         )
         entry["stack_window"] = window
@@ -77,6 +78,7 @@ def _rend(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | 
         entry["parts"] = (DamagePart("physical", total, time_offset=0.0),)
         entry["detail"] = f"{stacks} Rend stack(s)"
     return entry
+
 
 _martial_poise = no_damage_slot(
     "Martial Poise is the windup-dash mechanic and the Oathsworn "
@@ -107,7 +109,7 @@ SLOTS = {
     "Q": _pierce,
     "W": _soul_marked,
     "E": _rend,
-    "R": with_control_event(_fates_call, duration_attr="Airborne Duration",),
+    "R": with_control_event(_fates_call, duration_attr="Airborne Duration"),
 }
 
 MODULE_CC = {"Q": "none", "W": "none", "E": "slow", "R": "airborne", "P": "none"}

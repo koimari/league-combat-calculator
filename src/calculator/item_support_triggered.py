@@ -11,6 +11,7 @@ from .support_context import SupportCtx, _ControlMoment, _TriggerMoment
 from .support_event_view import _cc_ability_label, _cc_mark_subjects
 from .trigger_stream import CcClass
 
+
 def _life_from_death_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     nova = ctx.producer(AllyProducer.LIFE_FROM_DEATH)
     if nova is None:
@@ -22,8 +23,7 @@ def _life_from_death_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     nova.declared(PacketKind.HEAL)
     for takedown in takedown_events:
         amount = nova.value("life_from_death_base_heal") + (
-            float(attacker.stats.get("ability_power", 0.0) or 0.0)
-            * nova.value("life_from_death_ap_ratio")
+            float(attacker.stats.get("ability_power", 0.0) or 0.0) * nova.value("life_from_death_ap_ratio")
         )
         packets.extend(
             _packet(
@@ -41,6 +41,7 @@ def _life_from_death_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             for recipient in (attacker, *allies)
         )
     return packets
+
 
 def _sanctify_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     sanctify = moment.ctx.producer(AllyProducer.SANCTIFY)
@@ -63,6 +64,7 @@ def _sanctify_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
         for recipient in (attacker, moment.target)
     ]
 
+
 def _rapids_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     rapids = moment.ctx.producer(AllyProducer.RAPIDS)
     if rapids is None:
@@ -83,6 +85,7 @@ def _rapids_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
         )
         for recipient in (attacker, moment.target)
     ]
+
 
 def _starlit_grace_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     starlit_grace = moment.ctx.producer(AllyProducer.STARLIT_GRACE)
@@ -114,6 +117,7 @@ def _starlit_grace_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     )
     return packets
 
+
 def _dream_bubble_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     blue_bubble = moment.ctx.producer(AllyProducer.BLUE_BUBBLE)
     purple_bubble = moment.ctx.producer(AllyProducer.PURPLE_BUBBLE)
@@ -131,7 +135,7 @@ def _dream_bubble_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
                 time=time,
                 kind=PacketKind.DAMAGE_MODIFIER.value,
                 source="Dream Maker — Blue Dream Bubble",
-                amount=_ramp_value(blue_bubble, "blue_reduction_min", holder=attacker, recipient=target,),
+                amount=_ramp_value(blue_bubble, "blue_reduction_min", holder=attacker, recipient=target),
                 duration=blue_bubble.value("dream_duration"),
                 damage_reduction=True,
                 next_event_only=True,
@@ -145,13 +149,14 @@ def _dream_bubble_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
                 time=time,
                 kind="on_hit_magic",
                 source="Dream Maker — Purple Dream Bubble",
-                amount=_ramp_value(purple_bubble, "purple_magic_min", holder=attacker, recipient=target,),
+                amount=_ramp_value(purple_bubble, "purple_magic_min", holder=attacker, recipient=target),
                 duration=purple_bubble.value("dream_duration"),
                 next_event_only=True,
             ),
         )
     )
     return packets
+
 
 def _soul_siphon_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     soul_siphon = moment.ctx.producer(AllyProducer.SOUL_SIPHON)
@@ -181,6 +186,7 @@ def _soul_siphon_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
         )
     return packets
 
+
 def _consonance_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     consonance = moment.ctx.producer(AllyProducer.CONSONANCE)
     if consonance is None:
@@ -194,12 +200,12 @@ def _consonance_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
             time=moment.time,
             kind="heal",
             source="Diadem of Songs — Consonance",
-            amount=float(attacker.stats.get("mana", 0.0))
-            * consonance.value("consonance_max_mana_ratio"),
+            amount=float(attacker.stats.get("mana", 0.0)) * consonance.value("consonance_max_mana_ratio"),
             target_scope="nearest_most_wounded_ally",
             cooldown=consonance.value("consonance_cooldown"),
         )
     ]
+
 
 def _fanfare_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     fanfare = moment.ctx.producer(AllyProducer.FANFARE)
@@ -211,7 +217,7 @@ def _fanfare_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
     is_melee = bool(attacker.stats.get("is_melee", False))
     duration_key = "fanfare_duration_melee" if is_melee else "fanfare_duration_ranged"
-    as_key = ("fanfare_ally_attack_speed_melee" if is_melee else "fanfare_ally_attack_speed_ranged")
+    as_key = "fanfare_ally_attack_speed_melee" if is_melee else "fanfare_ally_attack_speed_ranged"
     packets.append(
         _packet(
             attacker=attacker,
@@ -242,6 +248,7 @@ def _fanfare_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     )
     return packets
 
+
 def _going_sledding_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     going_sledding = moment.ctx.producer(AllyProducer.GOING_SLEDDING)
     allies = moment.ctx.allies
@@ -259,7 +266,7 @@ def _going_sledding_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
             time=time,
             kind="temporary_health",
             source="Solstice Sleigh — Going Sledding",
-            amount=_ramp_value(going_sledding, "temporary_health_min", holder=attacker, recipient=recipient,),
+            amount=_ramp_value(going_sledding, "temporary_health_min", holder=attacker, recipient=recipient),
             duration=going_sledding.value("duration"),
             bonus_move_speed_percent=going_sledding.value("bonus_move_speed_percent"),
             cooldown=going_sledding.value("cooldown"),
@@ -268,6 +275,7 @@ def _going_sledding_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
         for recipient in (attacker, target)
     )
     return packets
+
 
 def _command_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     command = moment.ctx.producer(AllyProducer.COMMAND)

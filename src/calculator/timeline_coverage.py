@@ -3,13 +3,15 @@ from typing import Any
 
 EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES = frozenset({"muramana_ability", "proc_Eclipse", "shaped_charge_Bastionbreaker"})
 
-def applicability_exclusion_sources(coverage: Mapping[str, Any],) -> list[str]:
+
+def applicability_exclusion_sources(coverage: Mapping[str, Any]) -> list[str]:
     coarse = {str(source) for source in coverage.get("coarse_sources", []) if str(source)}
     if coarse and coarse.issubset(EXPLICIT_APPLICABILITY_EXCLUSION_SOURCES):
         return sorted(coarse)
     return []
 
-def combine_timeline_coverages(coverages: Iterable[Mapping[str, Any]], *, target_count: int,) -> dict[str, Any]:
+
+def combine_timeline_coverages(coverages: Iterable[Mapping[str, Any]], *, target_count: int) -> dict[str, Any]:
     rows = list(coverages)
     coarse_sources = sorted({source for coverage in rows for source in coverage.get("coarse_sources", [])})
     exact_sources = sorted({source for coverage in rows for source in coverage.get("exact_sources", [])} - set(coarse_sources))
@@ -35,5 +37,6 @@ def combine_timeline_coverages(coverages: Iterable[Mapping[str, Any]], *, target
         "note": note,
     }
 
+
 def aggregate_timeline_coverage(results: Sequence[Mapping[str, Any]]) -> dict[str, Any]:
-    return combine_timeline_coverages((result.get("timeline_coverage", {}) for result in results), target_count=len(results),)
+    return combine_timeline_coverages((result.get("timeline_coverage", {}) for result in results), target_count=len(results))

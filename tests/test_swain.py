@@ -13,9 +13,7 @@ from tests import cc_review, row_review
 def _r_parts(variant: int):
     """Ravenous Flock's ultimate parts for one variant, through the module."""
     data = cc_review.kit("Swain")
-    results = swain.parse_abilities(
-        data, 18, 0.0, champion_options={"r_variant": variant}
-    )
+    results = swain.parse_abilities(data, 18, 0.0, champion_options={"r_variant": variant})
     return results["R"]["parts"]
 
 
@@ -24,13 +22,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Swain")
-        assert swain.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "root",
-            "R": CC_PER_PART,
-            "P": "none",
-        }
+        assert swain.MODULE_CC == {"Q": "none", "W": "slow", "E": "root", "R": CC_PER_PART, "P": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert "slowing them by 50% for 1.5 seconds" in cc_review.slot_text(data, "W")
         # E's pull and knock-back ride the recast; the detonation that this
@@ -75,11 +67,7 @@ class TestPricedRows:
             for effect in cc_review.kit("Swain")["abilities"]["R"][0]["effects"]
             for leveling in effect.get("leveling") or []
         }
-        assert rows == {
-            "Magic Damage per Tick",
-            "Heal per Tick",
-            "Reduced Heal per Tick",
-        }
+        assert rows == {"Magic Damage per Tick", "Heal per Tick", "Reduced Heal per Tick"}
         per_tick = row_review.cached_row("Swain", "R", "Magic Damage per Tick")
         assert row_review.priced("Swain", "R", r_variant=0) == pytest.approx(per_tick)
 
@@ -94,9 +82,7 @@ def test_the_published_options_are_the_one_the_module_reads():
 
 def test_soul_fragments_grant_permanent_bonus_health_the_drain_scales_on():
     """P's 15-per-fragment health reaches R's '% of his bonus health' ratio."""
-    assert row_review.entry("Swain", "passive", p_soul_fragments=0)["stat_buff"] == {
-        "bonus_health": 0.0
-    }
+    assert row_review.entry("Swain", "passive", p_soul_fragments=0)["stat_buff"] == {"bonus_health": 0.0}
     six = row_review.entry("Swain", "passive", p_soul_fragments=6)
     assert six["total_raw"] == 0.0
     assert six["stat_buff"] == {"bonus_health": pytest.approx(90.0)}

@@ -92,10 +92,7 @@ CDTB_PYTHON = os.environ.get("CDTB_PYTHON") or shutil.which("python3") or "pytho
 
 CDRAGON_RAW = "https://raw.communitydragon.org/{patch}/game/data/characters/{name}/{name}.bin.json"
 ITEMS_URL = "https://raw.communitydragon.org/{patch}/game/items.cdtb.bin.json"
-USER_AGENT = (
-    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 "
-    "(KHTML, like Gecko) Chrome/125.0 Safari/537.36"
-)
+USER_AGENT = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 " "(KHTML, like Gecko) Chrome/125.0 Safari/537.36"
 
 REL_TOLERANCE = 0.005  # 0.5% relative drift is rounding noise
 FLAT_TOLERANCE = 2.0  # +-2 flat drift is rounding noise (stats)
@@ -193,26 +190,14 @@ def resolve_patch(cdtb_bin: str | None = None) -> str:
     """Return the live game patch version via `cdtb versions game -a`."""
     binary = cdtb_bin or CDTB_BIN
     if not binary or (not Path(binary).is_file() and shutil.which(binary) is None):
-        raise RuntimeError(
-            "cdtb not found — install it and set CDTB_BIN, or pin with "
-            "--patch <version>"
-        )
+        raise RuntimeError("cdtb not found — install it and set CDTB_BIN, or pin with " "--patch <version>")
     # cdtb's default storage is a relative `cdn/` directory; run it inside
     # the (gitignored) game-file cache so the repo root never grows a copy.
     scratch = DEFAULT_GAME_DIR / ".cdtb"
     scratch.mkdir(parents=True, exist_ok=True)
-    result = subprocess.run(
-        [binary, "versions", "game", "-a"],
-        cwd=str(scratch),
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = subprocess.run([binary, "versions", "game", "-a"], cwd=str(scratch), capture_output=True, text=True, check=False)
     if result.returncode != 0:
-        raise RuntimeError(
-            f"cdtb could not resolve the live game patch ({binary}): "
-            f"{result.stderr.strip() or result.stdout.strip()}"
-        )
+        raise RuntimeError(f"cdtb could not resolve the live game patch ({binary}): " f"{result.stderr.strip() or result.stdout.strip()}")
     lines = [line.strip() for line in result.stdout.splitlines() if line.strip()]
     if not lines or not re.fullmatch(r"\d+\.\d+", lines[-1]):
         raise RuntimeError(f"unexpected cdtb output: {result.stdout!r}")
@@ -250,10 +235,7 @@ def extract_ddragon_version(champions_cache: Mapping[str, Any]) -> str | None:
         if match:
             return match.group(1)
     try:
-        request = urllib.request.Request(
-            "https://ddragon.leagueoflegends.com/api/versions.json",
-            headers={"User-Agent": USER_AGENT},
-        )
+        request = urllib.request.Request("https://ddragon.leagueoflegends.com/api/versions.json", headers={"User-Agent": USER_AGENT})
         with urllib.request.urlopen(request, timeout=30) as response:
             versions = json.load(response)
         if versions and re.fullmatch(r"\d+\.\d+\.\d+", versions[0]):
@@ -264,10 +246,7 @@ def extract_ddragon_version(champions_cache: Mapping[str, Any]) -> str | None:
 
 
 def fetch_ddragon_for_pending(
-    ddragon_version: str,
-    pending: Iterable[str],
-    game_dir: str | Path,
-    concurrency: int = 8,
+    ddragon_version: str, pending: Iterable[str], game_dir: str | Path, concurrency: int = 8
 ) -> dict[str, DdragonRows]:
     """Fetch Riot's official per-spell tooltip data for champions that need
     cooldown/cost arbitration (targeted; never the whole roster)."""
@@ -276,10 +255,7 @@ def fetch_ddragon_for_pending(
     targets = []
     for name in pending:
         dest = ddragon_dir / f"{name}.json"
-        url = (
-            "https://ddragon.leagueoflegends.com/cdn/"
-            f"{ddragon_version}/data/en_US/champion/{name}.json"
-        )
+        url = "https://ddragon.leagueoflegends.com/cdn/" f"{ddragon_version}/data/en_US/champion/{name}.json"
         targets.append((url, dest, name))
 
     def fetch(target):
@@ -316,10 +292,7 @@ def ddragon_rows_by_slot(ddragon_champion: Mapping[str, Any]) -> DdragonRows:
     for slot, spell in zip(_SLOT_ORDER, spells, strict=False):
         cooldown = _parse_burn(spell.get("cooldownBurn"))
         cost = _parse_burn(spell.get("costBurn"))
-        by_slot[slot] = {
-            "cooldown": cooldown,
-            "cost": cost,
-        }
+        by_slot[slot] = {"cooldown": cooldown, "cost": cost}
     return by_slot
 
 
@@ -332,20 +305,12 @@ def _expanded_match(wiki_values, dd_values, flat_tolerance: float):
     return _slices_match(wiki_values, dd_values, flat_tolerance)
 
 
-def download_game_files(
-    patch: str,
-    game_dir: str | Path,
-    champion_names: Iterable[str],
-    concurrency: int = 8,
-) -> Path:
+def download_game_files(patch: str, game_dir: str | Path, champion_names: Iterable[str], concurrency: int = 8) -> Path:
     """Fetch the cdtb raw exports for the given champions + the items bin."""
     game_dir = Path(game_dir)
     champions_dir = game_dir / "characters"
     targets = [
-        (
-            CDRAGON_RAW.format(patch=patch, name=champion_dir(name)),
-            champions_dir / f"{champion_dir(name)}.bin.json",
-        )
+        (CDRAGON_RAW.format(patch=patch, name=champion_dir(name)), champions_dir / f"{champion_dir(name)}.bin.json")
         for name in champion_names
     ]
     targets.append((ITEMS_URL.format(patch=patch), game_dir / "items.bin.json"))
@@ -359,9 +324,7 @@ def download_game_files(
 # ---------------------------------------------------------------------------
 
 
-def _character_record_key(
-    bin_data: Mapping[str, Any], champion_name: str
-) -> str | None:
+def _character_record_key(bin_data: Mapping[str, Any], champion_name: str) -> str | None:
     """Pick the champion's own CharacterRecord key.
 
     A bin can carry several records (Gnar ships Mini + Mega/GnarBig, and
@@ -380,9 +343,7 @@ def _character_record_key(
     return keys[0]
 
 
-def champion_game_stats(
-    bin_data: Mapping[str, Any], champion_name: str = ""
-) -> tuple[dict[tuple[str, str], float], int | None]:
+def champion_game_stats(bin_data: Mapping[str, Any], champion_name: str = "") -> tuple[dict[tuple[str, str], float], int | None]:
     """Extract the CharacterRecord stat snapshot from a champion bin."""
     record_key = _character_record_key(bin_data, champion_name)
     if record_key is None:
@@ -436,12 +397,7 @@ def compare_champion_stats(
     # The resource-family stats are not in CHAMPION_STAT_MAP: the pool/regen
     # fields only exist for MANA/ENERGY resources, so they are compared when
     # present and counted unchecked (never stale) when the source lacks them.
-    stat_keys += [
-        ("mana", "flat"),
-        ("mana", "perLevel"),
-        ("manaRegen", "flat"),
-        ("manaRegen", "perLevel"),
-    ]
+    stat_keys += [("mana", "flat"), ("mana", "perLevel"), ("manaRegen", "flat"), ("manaRegen", "perLevel")]
     for cache_stat, component in stat_keys:
         cached = (cache_stats.get(cache_stat) or {}).get(component)
         if not isinstance(cached, (int, float)):
@@ -454,10 +410,7 @@ def compare_champion_stats(
             continue
         checked += 1
         if not within_tolerance(cached, game):
-            drift[f"{cache_stat}.{component}"] = {
-                "cached": cached,
-                "game": round(game, 4),
-            }
+            drift[f"{cache_stat}.{component}"] = {"cached": cached, "game": round(game, 4)}
     return drift, checked, unchecked
 
 
@@ -495,8 +448,7 @@ def _slices_match(wiki_values, game_values, flat_tolerance: float):
     for start in range(len(game_values) - n + 1):
         window = game_values[start : start + n]
         if all(
-            isinstance(g, (int, float)) and within_tolerance(w, g, flat=flat_tolerance)
-            for w, g in zip(wiki_values, window, strict=False)
+            isinstance(g, (int, float)) and within_tolerance(w, g, flat=flat_tolerance) for w, g in zip(wiki_values, window, strict=False)
         ):
             return True
     return False
@@ -535,15 +487,10 @@ def _attr_matches_game_row(attribute, spell: Mapping[str, Any]):
     normalized = _normalize_attr(attribute)
     if not normalized:
         return False
-    return any(
-        _normalize_attr(row.get("name")) == normalized
-        for row in spell.get("DataValues") or []
-    )
+    return any(_normalize_attr(row.get("name")) == normalized for row in spell.get("DataValues") or [])
 
 
-def game_spells_by_slot(
-    bin_data: Mapping[str, Any], champion_name: str
-) -> dict[str, list[dict[str, Any]]]:
+def game_spells_by_slot(bin_data: Mapping[str, Any], champion_name: str) -> dict[str, list[dict[str, Any]]]:
     """Locate the game SpellDataResource per wiki ability slot (best-effort).
 
     Q/W/E/R come from CharacterRecord.spellNames in slot order; form-heavy
@@ -565,9 +512,7 @@ def game_spells_by_slot(
             candidates = [
                 k
                 for k in bin_data
-                if isinstance(bin_data[k], dict)
-                and bin_data[k].get("__type") == "SpellObject"
-                and k.endswith("/" + spell_name)
+                if isinstance(bin_data[k], dict) and bin_data[k].get("__type") == "SpellObject" and k.endswith("/" + spell_name)
             ]
             obj = bin_data.get(candidates[0]) if candidates else None
         if obj and obj.get("__type") == "SpellObject":
@@ -615,10 +560,7 @@ class _RowTally(NamedTuple):
 
 
 def compare_ability_rows(
-    cache_abilities: Mapping[str, Any],
-    bin_data: Mapping[str, Any],
-    champion_name: str,
-    ddragon: Mapping[str, Any] | None = None,
+    cache_abilities: Mapping[str, Any], bin_data: Mapping[str, Any], champion_name: str, ddragon: Mapping[str, Any] | None = None
 ) -> _RowTally:
     """Compare wiki ability rows against the game bin (best-effort).
 
@@ -639,11 +581,7 @@ def compare_ability_rows(
                 absent = (f"{slot}[{index}] no game spell",) if rows else ()
                 tally = tally.merged(_RowTally(unchecked=rows, notes=absent))
                 continue
-            tally = tally.merged(
-                _compare_entry_rows(
-                    entry, spell, slot, index, ddragon=(ddragon or {}).get(slot)
-                )
-            )
+            tally = tally.merged(_compare_entry_rows(entry, spell, slot, index, ddragon=(ddragon or {}).get(slot)))
     return tally
 
 
@@ -663,9 +601,7 @@ def _wiki_row_count(entry):
     return count
 
 
-def _compare_entry_rows(
-    entry, spell: dict[str, Any], slot: str, index: int, *, ddragon=None
-) -> _RowTally:
+def _compare_entry_rows(entry, spell: dict[str, Any], slot: str, index: int, *, ddragon=None) -> _RowTally:
     """Compare one wiki ability entry against one game spell.
 
     ``ddragon`` is Riot's official per-spell tooltip row dict (cooldown/cost),
@@ -703,38 +639,27 @@ def _compare_entry_rows(
             if "cooldown" in _normalize_attr(data_value.get("name"))
         ]
         matched = _slices_match(values, bin_values, COOLDOWN_FLAT_TOLERANCE) or any(
-            _slices_match(values, row, COOLDOWN_FLAT_TOLERANCE)
-            for row in data_cooldowns
+            _slices_match(values, row, COOLDOWN_FLAT_TOLERANCE) for row in data_cooldowns
         )
         if matched:
             checked += 1
         else:
             dd_values = (ddragon or {}).get("cooldown")
-            game_has_no_cooldown = (
-                bool(bin_values)
-                and all(value == bin_values[0] for value in bin_values)
-                and bin_values[0] <= 1.0
-            )
-            if game_has_no_cooldown or (
-                dd_values and all(value == 0 for value in dd_values)
-            ):
+            game_has_no_cooldown = bool(bin_values) and all(value == bin_values[0] for value in bin_values) and bin_values[0] <= 1.0
+            if game_has_no_cooldown or (dd_values and all(value == 0 for value in dd_values)):
                 # The game encodes no real cooldown (auto-attack-based
                 # spells, e.g. Rengar Q/W/E; Karthus Q); the wiki's number
                 # comes from elsewhere and is not comparable.
                 unchecked += 1
                 notes.append(f"{prefix} cooldown unchecked (game files: no cooldown)")
             elif dd_values and (
-                _expanded_match(values, dd_values, COOLDOWN_FLAT_TOLERANCE)
-                or _downsample_match(values, dd_values, COOLDOWN_FLAT_TOLERANCE)
+                _expanded_match(values, dd_values, COOLDOWN_FLAT_TOLERANCE) or _downsample_match(values, dd_values, COOLDOWN_FLAT_TOLERANCE)
             ):
                 checked += 1
                 notes.append(f"{prefix} cooldown matched ddragon tooltip")
             elif dd_values:
                 stale += 1
-                notes.append(
-                    f"{prefix} cooldown drifted (bin and ddragon: "
-                    f"{dd_values[:3]}...)"
-                )
+                notes.append(f"{prefix} cooldown drifted (bin and ddragon: " f"{dd_values[:3]}...)")
             else:
                 unchecked += 1
                 needs_ddragon.add("cooldown")
@@ -767,16 +692,13 @@ def _compare_entry_rows(
                 unchecked += 1
                 notes.append(f"{prefix} cost unchecked (game files: no mana cost)")
             elif dd_values and (
-                _expanded_match(values, dd_values, COST_FLAT_TOLERANCE)
-                or _downsample_match(values, dd_values, COST_FLAT_TOLERANCE)
+                _expanded_match(values, dd_values, COST_FLAT_TOLERANCE) or _downsample_match(values, dd_values, COST_FLAT_TOLERANCE)
             ):
                 checked += 1
                 notes.append(f"{prefix} cost matched ddragon tooltip")
             elif dd_values:
                 stale += 1
-                notes.append(
-                    f"{prefix} cost drifted (bin and ddragon: " f"{dd_values[:3]}...)"
-                )
+                notes.append(f"{prefix} cost drifted (bin and ddragon: " f"{dd_values[:3]}...)")
             else:
                 unchecked += 1
                 needs_ddragon.add("cost")
@@ -828,9 +750,7 @@ def items_by_id(game_items: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
     return by_id
 
 
-def compare_item_stats(
-    cache_item: Mapping[str, Any], game_item: Mapping[str, Any]
-) -> tuple[dict[str, dict[str, float]], int, int]:
+def compare_item_stats(cache_item: Mapping[str, Any], game_item: Mapping[str, Any]) -> tuple[dict[str, dict[str, float]], int, int]:
     """Return (stat_drift, checked_count, unchecked_count) for one item."""
     drift = {}
     checked = 0
@@ -847,10 +767,7 @@ def compare_item_stats(
         checked += 1
         game = game_value * multiplier
         if not within_tolerance(cached, game):
-            drift[f"{cache_stat}.{component}"] = {
-                "cached": cached,
-                "game": round(game, 4),
-            }
+            drift[f"{cache_stat}.{component}"] = {"cached": cached, "game": round(game, 4)}
     return drift, checked, unchecked
 
 
@@ -894,15 +811,8 @@ def build_staleness(
             }
             continue
         game_stats, _ar_type = champion_game_stats(bin_data, name)
-        stat_drift, checked, unchecked = compare_champion_stats(
-            cache_entry.get("stats") or {}, game_stats
-        )
-        rows = compare_ability_rows(
-            cache_entry.get("abilities") or {},
-            bin_data,
-            name,
-            ddragon=(ddragon or {}).get(name),
-        )
+        stat_drift, checked, unchecked = compare_champion_stats(cache_entry.get("stats") or {}, game_stats)
+        rows = compare_ability_rows(cache_entry.get("abilities") or {}, bin_data, name, ddragon=(ddragon or {}).get(name))
         if rows.needs_ddragon:
             pending[name] = sorted(rows.needs_ddragon)
         notes = []
@@ -925,29 +835,13 @@ def build_staleness(
         game_item = game_items_by_id.get(item_id)
         name = cache_entry.get("name") or item_id
         if game_item is None:
-            items[item_id] = {
-                "name": name,
-                "stale": False,
-                "stat_drift": {},
-                "note": "not present in game item bin",
-            }
+            items[item_id] = {"name": name, "stale": False, "stat_drift": {}, "note": "not present in game item bin"}
             continue
         stat_drift, checked, unchecked = compare_item_stats(cache_entry, game_item)
         note = f"{unchecked} stat(s) unchecked" if unchecked else ""
-        items[item_id] = {
-            "name": name,
-            "stale": bool(stat_drift),
-            "stat_drift": stat_drift,
-            "stats_checked": checked,
-            "note": note,
-        }
+        items[item_id] = {"name": name, "stale": bool(stat_drift), "stat_drift": stat_drift, "stats_checked": checked, "note": note}
 
-    document = {
-        "patch": patch,
-        "checked_at": datetime.now(UTC).isoformat(),
-        "champions": champions,
-        "items": items,
-    }
+    document = {"patch": patch, "checked_at": datetime.now(UTC).isoformat(), "champions": champions, "items": items}
     return document, pending
 
 
@@ -956,12 +850,7 @@ def build_staleness(
 # ---------------------------------------------------------------------------
 
 
-def verify_wads(
-    patch: str,
-    champion_names: Iterable[str],
-    game_dir: str | Path,
-    storage: str | None = None,
-) -> dict[str, dict[str, Any]]:
+def verify_wads(patch: str, champion_names: Iterable[str], game_dir: str | Path, storage: str | None = None) -> dict[str, dict[str, Any]]:
     """Download real champion WADs via cdtb and diff CharacterRecords.
 
     Uses the wad-env interpreter that has cdtb installed; the helper script
@@ -978,39 +867,24 @@ def verify_wads(
         if wad_path is None:
             report[name] = {"error": "cdtb extraction failed"}
             continue
-        dump = subprocess.run(
-            [CDTB_BIN, "bin-dump", "--json", str(wad_path)],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
+        dump = subprocess.run([CDTB_BIN, "bin-dump", "--json", str(wad_path)], capture_output=True, text=True, check=False)
         if dump.returncode != 0:
             report[name] = {"error": dump.stderr.strip() or dump.stdout.strip()}
             continue
         wad_bin = json.loads(dump.stdout)
         game_stats, _ = champion_game_stats(wad_bin, name)
-        raw_bin = json.loads(
-            (Path(game_dir) / "characters" / f"{champ_dir}.bin.json").read_text(
-                encoding="utf-8"
-            )
-        )
+        raw_bin = json.loads((Path(game_dir) / "characters" / f"{champ_dir}.bin.json").read_text(encoding="utf-8"))
         raw_stats, _ = champion_game_stats(raw_bin, name)
         deltas = {
             ".".join(key): {"wad": value, "raw": raw_stats.get(key)}
             for key, value in game_stats.items()
             if raw_stats.get(key) is not None and abs(value - raw_stats[key]) > 1e-9
         }
-        report[name] = {
-            "wad": str(wad_path),
-            "stat_deltas": deltas,
-            "identical": not deltas,
-        }
+        report[name] = {"wad": str(wad_path), "stat_deltas": deltas, "identical": not deltas}
     return report
 
 
-def extract_champion_bin_via_cdtb(
-    patch: str, name: str, storage: str, python_bin: str
-) -> str | None:
+def extract_champion_bin_via_cdtb(patch: str, name: str, storage: str, python_bin: str) -> str | None:
     """Download/extract one champion WAD through the cdtb Python API.
 
     Returns the path of the extracted champion bin, or None on failure.
@@ -1040,12 +914,7 @@ for f in files:
     game.elem.extract_file(f)
 print(os.path.abspath(game.elem.extract_path(files[0])))
 """
-    result = subprocess.run(
-        [python_bin, "-c", helper, patch, name, storage],
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    result = subprocess.run([python_bin, "-c", helper, patch, name, storage], capture_output=True, text=True, check=False)
     if result.returncode != 0:
         return None
     wad_path = result.stdout.strip().splitlines()[-1]
@@ -1053,10 +922,7 @@ print(os.path.abspath(game.elem.extract_path(files[0])))
         return None
     extract_dir = wad_path + ".x"
     extract = subprocess.run(
-        [CDTB_BIN, "wad-extract", wad_path, "-o", extract_dir, "-u", "no"],
-        capture_output=True,
-        text=True,
-        check=False,
+        [CDTB_BIN, "wad-extract", wad_path, "-o", extract_dir, "-u", "no"], capture_output=True, text=True, check=False
     )
     if extract.returncode != 0:
         return None
@@ -1079,24 +945,16 @@ def main(argv: None | list[str] = None) -> int:
     sub = parser.add_subparsers(dest="command")
     check = sub.add_parser("check", help="write data/staleness.json")
     check.add_argument("--patch", help="game patch to compare (default: live via cdtb)")
-    check.add_argument(
-        "--cache-dir", default=str(DEFAULT_GAME_DIR), help="game JSON cache dir"
-    )
+    check.add_argument("--cache-dir", default=str(DEFAULT_GAME_DIR), help="game JSON cache dir")
     check.add_argument("--out", default=str(DEFAULT_OUT), help="staleness output")
-    check.add_argument(
-        "--data-dir", default=str(DEFAULT_DATA_DIR), help="wiki cache dir"
-    )
-    check.add_argument(
-        "--verify-wads",
-        help="comma-separated champions to spot-check via real cdtb WAD download",
-    )
+    check.add_argument("--data-dir", default=str(DEFAULT_DATA_DIR), help="wiki cache dir")
+    check.add_argument("--verify-wads", help="comma-separated champions to spot-check via real cdtb WAD download")
     check.add_argument("--limit", type=int, help="compare only the first N champions")
     check.add_argument("--cdtb-bin", default=CDTB_BIN, help="path to the cdtb CLI")
     check.add_argument(
         "--no-ddragon",
         action="store_true",
-        help="skip Riot ddragon tooltip arbitration (cooldown/cost rows "
-        "then stay unchecked when the raw bin fields do not match)",
+        help="skip Riot ddragon tooltip arbitration (cooldown/cost rows " "then stay unchecked when the raw bin fields do not match)",
     )
     args = parser.parse_args(argv)
     if args.command != "check":
@@ -1119,41 +977,18 @@ def main(argv: None | list[str] = None) -> int:
     if args.limit:
         names = names[: args.limit]
 
-    print(
-        f"patch {patch}: comparing {len(names)} champions and "
-        f"{len(items_cache)} items against game files"
-    )
+    print(f"patch {patch}: comparing {len(names)} champions and " f"{len(items_cache)} items against game files")
     download_game_files(patch, args.cache_dir, names)
 
-    document, pending = build_staleness(
-        patch,
-        {n: champions_cache[n] for n in names},
-        items_cache,
-        args.cache_dir,
-        ddragon=None,
-    )
+    document, pending = build_staleness(patch, {n: champions_cache[n] for n in names}, items_cache, args.cache_dir, ddragon=None)
     if not args.no_ddragon and pending:
         ddragon_version = extract_ddragon_version(champions_cache)
         if ddragon_version:
-            ddragon = fetch_ddragon_for_pending(
-                ddragon_version, pending, args.cache_dir
-            )
-            print(
-                f"ddragon tooltip arbitration ({ddragon_version}): "
-                f"{len(ddragon)} champions"
-            )
-            document, _ = build_staleness(
-                patch,
-                {n: champions_cache[n] for n in names},
-                items_cache,
-                args.cache_dir,
-                ddragon=ddragon,
-            )
+            ddragon = fetch_ddragon_for_pending(ddragon_version, pending, args.cache_dir)
+            print(f"ddragon tooltip arbitration ({ddragon_version}): " f"{len(ddragon)} champions")
+            document, _ = build_staleness(patch, {n: champions_cache[n] for n in names}, items_cache, args.cache_dir, ddragon=ddragon)
         else:
-            print(
-                "ddragon version not found; cooldown/cost rows stay "
-                "conservatively unchecked"
-            )
+            print("ddragon version not found; cooldown/cost rows stay " "conservatively unchecked")
 
     if args.verify_wads:
         report = verify_wads(patch, args.verify_wads.split(","), args.cache_dir)

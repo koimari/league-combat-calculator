@@ -8,7 +8,7 @@ from .engine import BUFF, SlotCtx, build_parser
 from .module_helpers import ability_cast_times, ranked_slot
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry, fixed_count_pet_row
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling
 from .slotlib import simple_damage
 
 _TIBBERS_AURA_BASE_PER_TICK = [2.0, 3.0, 4.0]
@@ -23,12 +23,14 @@ _TIBBERS_ENRAGE_BASE_AS = 1.736
 _TIBBERS_DEFAULT_WINDOW = 5.0
 _TIBBERS_MAX_ATTACKS = 30
 
+
 def _tibbers_enrage_attack_speeds() -> tuple[float, ...]:
     speeds = []
     for consumed in range(1, _TIBBERS_ENRAGE_ATTACK_COUNT + 1):
-        decay = (11.505 * (consumed - 1) + 0.3 * ((consumed - 2) ** 3 - (consumed - 2)) / 6 + 1.7 * (consumed - 2) * (consumed - 1) / 2)
+        decay = 11.505 * (consumed - 1) + 0.3 * ((consumed - 2) ** 3 - (consumed - 2)) / 6 + 1.7 * (consumed - 2) * (consumed - 1) / 2
         speeds.append(_TIBBERS_ENRAGE_BASE_AS * (1.0 - decay / 100.0))
     return tuple(speeds)
+
 
 def _tibbers_attack_times(count: int) -> list[float]:
     times: list[float] = []
@@ -43,6 +45,7 @@ def _tibbers_attack_times(count: int) -> list[float]:
         times.append(elapsed)
     return times
 
+
 def _tibbers_attacks_row(ctx: SlotCtx, rank: int) -> dict[str, Any] | None:
     if ctx.option("auto_attacks_only"):
         return None
@@ -54,7 +57,7 @@ def _tibbers_attacks_row(ctx: SlotCtx, rank: int) -> dict[str, Any] | None:
         attack_count = min(max(int(requested), 0), _TIBBERS_MAX_ATTACKS)
     if attack_count <= 0:
         return None
-    per_attack = (_TIBBERS_AUTO_BASE[min(rank - 1, len(_TIBBERS_AUTO_BASE) - 1)] + _TIBBERS_AUTO_AP_RATIO * ctx.stats["ability_power"])
+    per_attack = _TIBBERS_AUTO_BASE[min(rank - 1, len(_TIBBERS_AUTO_BASE) - 1)] + _TIBBERS_AUTO_AP_RATIO * ctx.stats["ability_power"]
     return fixed_count_pet_row(
         "Tibbers Attacks",
         "magic",
@@ -67,18 +70,19 @@ def _tibbers_attacks_row(ctx: SlotCtx, rank: int) -> dict[str, Any] | None:
         ),
     )
 
+
 @ranked_slot
 def _summon_tibbers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     magic_pen = extract_value(ability, "Magic Penetration", rank)
-    ctx.stats["magic_penetration_percent"] = (ctx.stat("magic_penetration_percent") + magic_pen)
+    ctx.stats["magic_penetration_percent"] = ctx.stat("magic_penetration_percent") + magic_pen
 
     burst = extract_named(ability, "Initial Magic Damage", rank, ctx.stats)
     cooldown = extract_cooldown(ability, rank)
 
     aura_seconds = float(ctx.option("tibbers_aura_seconds"))
     aura_base = _TIBBERS_AURA_BASE_PER_TICK[min(rank - 1, len(_TIBBERS_AURA_BASE_PER_TICK) - 1)]
-    aura_per_tick = (aura_base + _TIBBERS_AURA_AP_RATIO_PER_TICK * ctx.stats["ability_power"])
+    aura_per_tick = aura_base + _TIBBERS_AURA_AP_RATIO_PER_TICK * ctx.stats["ability_power"]
     total_ticks = aura_seconds / _TIBBERS_AURA_TICK_INTERVAL
     aura_total = aura_per_tick * total_ticks
 
@@ -100,6 +104,7 @@ def _summon_tibbers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         "stat_buff": {"magic_penetration_percent": magic_pen},
     }
 
+
 _summon_tibbers.phase = BUFF
 
 _CHARGE_CAP = CachedSentence(
@@ -114,8 +119,10 @@ _STUN_BREAKPOINT_LEVELS = (11, 6, 1)
 _ENERGIZED_EFFECT = 1
 _MAX_RETALIATIONS = 5
 
+
 def _charge_cap(ability: dict[str, Any]) -> int:
     return int(_CHARGE_CAP.value(ability))
+
 
 def _stun_seconds(ability: dict[str, Any], level: int) -> float:
     steps = _ENERGIZED_STUN.level_values(ability)
@@ -124,19 +131,18 @@ def _stun_seconds(ability: dict[str, Any], level: int) -> float:
             return seconds
     return steps[0]
 
+
 def _energized_spenders(ctx: SlotCtx, ability: dict[str, Any]) -> frozenset[str]:
     sentence = effect_description(ability, _ENERGIZED_EFFECT)
     spenders = frozenset(
-        slot
-        for slot in ("Q", "W", "E", "R")
-        if (named := ctx.ability(slot)) is not None and ability_name(named) in sentence
+        slot for slot in ("Q", "W", "E", "R") if (named := ctx.ability(slot)) is not None and ability_name(named) in sentence
     )
     if not spenders:
         raise ValueError(
-            "Annie P: the cached Energized effect names no ability this kit "
-            "has, so no slot can be said to spend the charge"
+            "Annie P: the cached Energized effect names no ability this kit " "has, so no slot can be said to spend the charge"
         )
     return spenders
+
 
 def _pyromania(ctx: SlotCtx) -> None:
     ability = ctx.ability()
@@ -168,6 +174,7 @@ def _pyromania(ctx: SlotCtx) -> None:
     )
     ctx.results["P"] = entry
 
+
 @ranked_slot
 def _molten_shield(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     if find_named_leveling(ability, "Magic Damage") is None:
@@ -184,8 +191,9 @@ def _molten_shield(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
     )
     if hits > 1:
         entry["parts"] = (DamagePart("magic", per_enemy, count=hits),)
-    entry["detail"] = (f"{hits} retaliation landing(s) at {per_enemy:.2f} magic each " "(once per enemy per cast, while the shield holds)")
+    entry["detail"] = f"{hits} retaliation landing(s) at {per_enemy:.2f} magic each " "(once per enemy per cast, while the shield holds)"
     return entry
+
 
 SLOTS = {
     "R": _summon_tibbers,

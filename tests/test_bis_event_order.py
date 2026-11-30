@@ -53,12 +53,7 @@ PREVIOUSLY_COARSE = {
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 
-def _calculate(
-    champion: str,
-    *,
-    one_rotation: bool = False,
-    include_auto_attacks: bool = False,
-) -> dict:
+def _calculate(champion: str, *, one_rotation: bool = False, include_auto_attacks: bool = False) -> dict:
     """One /api/calculate fight; level 18, no items, 0 target resists."""
     payload: dict = {
         "champion": champion,
@@ -98,15 +93,7 @@ def _bis(champion: str, *, role: str) -> dict:
         "subject_index": 0,
         "slot_index": 0,
         "slot_kind": "item",
-        "enemies": [
-            {
-                "champion": "Ambessa",
-                "level": 18,
-                "items": [],
-                "role": "top",
-                "ability_ranks": _RANKS,
-            }
-        ],
+        "enemies": [{"champion": "Ambessa", "level": 18, "items": [], "role": "top", "ability_ranks": _RANKS}],
     }
     response = app_module.app.test_client().post("/api/bis", json=payload)
     assert response.status_code == 200, response.get_json()
@@ -124,9 +111,7 @@ def test_calculate_timeline_coverage_is_complete(champion, one_rotation):
     assert coverage["coarse_sources"] == [], coverage
     # The exact source that keeps every build partial while coarse must
     # carry authored event order.
-    assert PREVIOUSLY_COARSE[champion].issubset(
-        set(coverage["exact_sources"])
-    ), coverage
+    assert PREVIOUSLY_COARSE[champion].issubset(set(coverage["exact_sources"])), coverage
 
 
 @pytest.mark.parametrize("champion", CHAMPIONS)

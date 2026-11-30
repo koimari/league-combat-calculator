@@ -23,13 +23,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Vladimir")
-        assert vladimir.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "slow",
-            "R": "none",
-            "P": "none",
-        }
+        assert vladimir.MODULE_CC == {"Q": "none", "W": "slow", "E": "slow", "R": "none", "P": "none"}
         # Q's only control words describe Vladimir's own Crimson Rush:
         # it "depletes 75% slower during Sanguine Pool, Tides of Blood, or
         # stasis" — a condition on him, never applied to the target.
@@ -41,13 +35,7 @@ class TestReviewedCrowdControl:
         # cached text puts the slow on.
         e_text = cc_review.slot_text(data, "E")
         assert "charged for at least 1 second, enemies hit are also slowed" in e_text
-        assert vladimir.SLOTS.packet_spec["slots"]["E"]["base"] == [
-            60.0,
-            90.0,
-            120.0,
-            150.0,
-            180.0,
-        ]
+        assert vladimir.SLOTS.packet_spec["slots"]["E"]["base"] == [60.0, 90.0, 120.0, 150.0, 180.0]
 
     def test_hemoplague_bursts_at_the_end_of_its_sourced_infection(self):
         """R controls nothing, and its burst lands 4 seconds after the cast."""
@@ -60,13 +48,7 @@ class TestReviewedCrowdControl:
         # module reads ``ctx.stats["health"]`` with no default — a parse
         # with no champion stats raises rather than pricing it at zero.
         stats = calculate_total_stats(data, 18, [])
-        parsed = parse_champion_abilities(
-            data,
-            18,
-            100.0,
-            {"Q": 5, "W": 5, "E": 5, "R": 3},
-            champion_stats=stats,
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}, champion_stats=stats)
         (part,) = parsed["R"]["parts"]
         assert part.time_offset == 4.0
         assert part.cc_kind == "none"

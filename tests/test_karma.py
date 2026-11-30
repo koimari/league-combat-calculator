@@ -27,13 +27,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import karma
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert karma.MODULE_CC == {
-            "Q": "slow",
-            "W": CC_PER_PART,
-            "P": "none",
-            "E": "none",
-            "R": "none",
-        }
+        assert karma.MODULE_CC == {"Q": "slow", "W": CC_PER_PART, "P": "none", "E": "none", "R": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["Q", "slow"], ["W", "root"]]:

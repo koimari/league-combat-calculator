@@ -19,6 +19,7 @@ _POWER_CHORDS_PER_ROTATION = 1
 
 _POWER_CHORD_AP_RATIO = 0.20
 
+
 def _power_chord_detail(per_chord: float, chords: int) -> str:
     return (
         f"{chords} Power Chord(s) of {per_chord:.2f} bonus magic damage "
@@ -26,8 +27,10 @@ def _power_chord_detail(per_chord: float, chords: int) -> str:
         "the Staccato / Diminuendo / Tempo tag riders are not applied"
     )
 
+
 def _power_chord(ctx: SlotCtx) -> dict[str, Any] | None:
-    return per_level_on_hit(ctx, ap_ratio=_POWER_CHORD_AP_RATIO, count_option="p_power_chords", detail=_power_chord_detail,)
+    return per_level_on_hit(ctx, ap_ratio=_POWER_CHORD_AP_RATIO, count_option="p_power_chords", detail=_power_chord_detail)
+
 
 _power_chord.phase = ONHIT
 
@@ -45,7 +48,7 @@ _E_GRANT = CachedSentence(
     ),
 )
 _E_DAMAGED_WINDOW = CachedSentence(
-    re.compile(r"If she takes damage during this time.*?" r"(?P<value>\d+(?:\.\d+)?)\s*seconds have elapsed", re.IGNORECASE | re.DOTALL,),
+    re.compile(r"If she takes damage during this time.*?" r"(?P<value>\d+(?:\.\d+)?)\s*seconds have elapsed", re.IGNORECASE | re.DOTALL),
     missing=(
         "Sona E (Song of Celerity): the cached active no longer states the "
         "damaged window ('<n> seconds have elapsed') — the self grant cannot "
@@ -53,9 +56,11 @@ _E_DAMAGED_WINDOW = CachedSentence(
     ),
 )
 
+
 def _celerity_grant(ability: dict[str, Any] | None) -> tuple[float, float, float]:
     grant = _E_GRANT.match(ability or {})
-    return (float(grant.group("base")), float(grant.group("per_100_ap")), _E_DAMAGED_WINDOW.value(ability or {}),)
+    return (float(grant.group("base")), float(grant.group("per_100_ap")), _E_DAMAGED_WINDOW.value(ability or {}))
+
 
 def _song_of_celerity(packet_e):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -79,6 +84,7 @@ def _song_of_celerity(packet_e):
 
     return parse
 
+
 MODULE_CC = {"Q": "none", "R": "stun", "P": CC_PER_PART, "W": "none", "E": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -92,8 +98,9 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 
 MODULE_COVERAGE = coverage(no_damage="E")
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    heal = extract_named(ability_json(ctx.champion_data, "W"), "Heal", parsed_rank(ctx.ability_damages, "W"), ctx.champion_stats,)
+    heal = extract_named(ability_json(ctx.champion_data, "W"), "Heal", parsed_rank(ctx.ability_damages, "W"), ctx.champion_stats)
     if heal <= 0.0:
         return []
     return [
@@ -109,5 +116,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         for cast_index, cast in enumerate(ctx.cast_timeline or [])
         if cast.get("slot") == "W"
     ]
+
 
 SELF_HEALING_RULE = self_healing_rule("Sona")(derive_self_healing)

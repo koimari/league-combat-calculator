@@ -12,9 +12,11 @@ from .ledger_inputs import LedgerInputs, ResultProjection, ShieldOutcomeInputs
 from .rune_effects import KeystoneConquerorEffect, KeystoneFleetEffect, resolve_rune
 from .trigger_stream import pair_outcome_items, tuple_incapable_items
 
+
 def _positive_stat(stats: Mapping[str, object], field: str) -> bool:
     v = stats.get(field, 0.0)
     return not isinstance(v, bool) and isinstance(v, (int, float)) and math.isfinite(float(v)) and float(v) > 0.0
+
 
 def _needs_dict_ledger(inputs: LedgerInputs) -> bool:
     if inputs.target_threshold_health_heal > 0 or inputs.self_heal_rule is not None:
@@ -72,12 +74,15 @@ def _needs_dict_ledger(inputs: LedgerInputs) -> bool:
                 return True
     return False
 
+
 def ledger_projection(inputs: LedgerInputs) -> ResultProjection:
     return ResultProjection.DICT_ROW_LEDGER if _needs_dict_ledger(inputs) else ResultProjection.LIGHT_TUPLE_LEDGER
+
 
 def shield_outcome_projection(inputs: ShieldOutcomeInputs) -> ResultProjection:
     if inputs.target_threshold_health_heal > 0 or any(n in pair_outcome_items() for n in inputs.item_names):
         return ResultProjection.RESOLVED_SHIELD_OUTCOME
     return ResultProjection.SKIPPED_SHIELD_OUTCOME
+
 
 __all__ = ["ledger_projection", "shield_outcome_projection"]

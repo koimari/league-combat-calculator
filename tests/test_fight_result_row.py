@@ -58,33 +58,17 @@ RESULT = {
 
 def _fight(champion: str, *, score_only: bool) -> dict:
     request = parse_scenario_request(
-        {
-            "champion": champion,
-            "level": 13,
-            "role": "mid",
-            "items": [],
-            "enemies": [{"champion": "Aatrox", "level": 13, "role": "top"}],
-        },
+        {"champion": champion, "level": 13, "role": "mid", "items": [], "enemies": [{"champion": "Aatrox", "level": 13, "role": "top"}]},
         deterministic=True,
     )
     resolved = resolve_scenario(request)
     params = replace(resolved.fight_params, fight_duration_seconds=10.0)
-    return run_fight(
-        resolved.champion_data,
-        request.level,
-        list(resolved.items),
-        params,
-        score_only=score_only,
-    )
+    return run_fight(resolved.champion_data, request.level, list(resolved.items), params, score_only=score_only)
 
 
 @pytest.fixture(name="results", scope="module")
 def _results() -> list[dict]:
-    return [
-        _fight(champion, score_only=score_only)
-        for champion in CHAMPIONS
-        for score_only in (False, True)
-    ]
+    return [_fight(champion, score_only=score_only) for champion in CHAMPIONS for score_only in (False, True)]
 
 
 class TestTheRequiredSetIsMeasured:
@@ -104,8 +88,6 @@ class TestTheRequiredSetIsMeasured:
         in a reader that states why it is left out."""
         universal = set(results[0]).intersection(*results[1:])
         assert universal - set(FIGHT_RESULT_REQUIRED_FIELDS) == {
-            "auto_attack_policy",
-            "auto_attack_schedule",
             "champion_shred_windows",
             "champion_stats",
             "effective_armor",
@@ -118,7 +100,6 @@ class TestTheRequiredSetIsMeasured:
             "resource_remaining",
             "resource_restore_events",
             "resource_spent",
-            "rotation",
         }
 
 

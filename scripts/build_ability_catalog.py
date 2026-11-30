@@ -126,19 +126,14 @@ def build_catalog(source: Path, patch: str) -> dict[str, Any]:
     champions = []
     for champion in catalog_champions(raw):
         abilities = champion.get("abilities", {})
-        entries = [
-            _ability_entry(slot, abilities.get(slot, [])) for slot in BASE_CAST_SLOTS
-        ]
+        entries = [_ability_entry(slot, abilities.get(slot, [])) for slot in BASE_CAST_SLOTS]
         champions.append(
             {
                 "name": champion.get("name", ""),
                 "key": champion.get("key", ""),
                 "id": champion.get("id"),
                 "abilities": entries,
-                "complete": all(
-                    entry["ingestion_status"] == "metadata_ingested"
-                    for entry in entries
-                ),
+                "complete": all(entry["ingestion_status"] == "metadata_ingested" for entry in entries),
             }
         )
 
@@ -153,25 +148,15 @@ def build_catalog(source: Path, patch: str) -> dict[str, Any]:
 
 
 def main() -> None:
-    args = catalog_arguments(
-        __doc__, source="champions.json", output="ability-catalog.json"
-    )
+    args = catalog_arguments(__doc__, source="champions.json", output="ability-catalog.json")
 
     catalog = build_catalog(args.source.resolve(), args.patch or cache_patch())
     if not catalog["champions"]:
-        raise SystemExit(
-            "No champions in the cached source — refusing to write an empty "
-            "ability catalog"
-        )
+        raise SystemExit("No champions in the cached source — refusing to write an empty " "ability catalog")
     args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_text(
-        json.dumps(catalog, ensure_ascii=False, sort_keys=False, separators=(",", ":"))
-        + "\n",
-        encoding="utf-8",
-    )
+    args.output.write_text(json.dumps(catalog, ensure_ascii=False, sort_keys=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(
-        f"wrote {args.output} ({catalog['champion_count']} champions, "
-        f"{len(catalog['champions']) * len(BASE_CAST_SLOTS)} ability slots)"
+        f"wrote {args.output} ({catalog['champion_count']} champions, " f"{len(catalog['champions']) * len(BASE_CAST_SLOTS)} ability slots)"
     )
 
 

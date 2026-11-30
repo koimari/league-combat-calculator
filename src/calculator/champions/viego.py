@@ -19,6 +19,7 @@ _R_BASE_AD_RATIO = data_value(_VIEGO_R_SPELL, "ADRatio")
 
 PACKET_SHA256 = "d0f43663666c21a592a44a6a4ee267b0e18e355d9908363bf4f8aa866160756b"
 
+
 @ranked_at("Q")
 def _blade_of_the_ruined_king(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     active = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
@@ -29,7 +30,7 @@ def _blade_of_the_ruined_king(ctx: SlotCtx, ability: dict[str, Any], rank: int) 
         if second_strikes > 0
         else 0.0
     )
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), active + second_damage, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), active + second_damage, "physical")
     entry["parts"] = (DamagePart("physical", active + second_damage),)
     entry["event_order_certified"] = "single_hit"
     pct = extract_value(ability, "Bonus Physical Damage", rank, 0)
@@ -41,16 +42,14 @@ def _blade_of_the_ruined_king(ctx: SlotCtx, ability: dict[str, Any], rank: int) 
         "min_damage": floor,
         "proc_cooldown": 0.0,
     }
-    detail = (f"active thrust {active:.2f} + {second_strikes} mark-consuming second strike(s)")
+    detail = f"active thrust {active:.2f} + {second_strikes} mark-consuming second strike(s)"
     if second_strikes > 0:
-        detail += (f" ({second_damage:.2f} = 20% AD + 15% AP each); the passive " "%current-health on-hit rides every auto")
+        detail += f" ({second_damage:.2f} = 20% AD + 15% AP each); the passive " "%current-health on-hit rides every auto"
     else:
-        detail += (
-            "; the passive %current-health on-hit rides every auto; set "
-            "q_second_strike to price the mark-consuming second strike"
-        )
+        detail += "; the passive %current-health on-hit rides every auto; set " "q_second_strike to price the mark-consuming second strike"
     entry["detail"] = detail
     return entry
+
 
 @ranked_at("R")
 def _heartbreaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -62,9 +61,9 @@ def _heartbreaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     target_max = float(ctx.target_stat("target_max_health"))
 
     def missing_health_bonus(missing_ratio: float) -> float:
-        return ((missing_pct / 100.0 + per_100_bad / 100.0 * bonus_ad / 100.0) * target_max * missing_ratio)
+        return (missing_pct / 100.0 + per_100_bad / 100.0 * bonus_ad / 100.0) * target_max * missing_ratio
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), base, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), base, "physical")
     entry["parts"] = (
         DamagePart("physical", base, time_offset=0.0),
         DamagePart("physical", hp_scaled_damage=missing_health_bonus, time_offset=0.0),
@@ -76,14 +75,16 @@ def _heartbreaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     )
     return entry
 
+
 MODULE_CC = {"Q": "none", "W": "stun", "R": "slow", "P": "none", "E": "none"}
+
 
 @ranked_slot
 def _harrowed_path(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     granted = extract_value(ability, "Bonus Attack Speed", rank)
     uptime = min(max(float(ctx.option("e_mist_uptime")), 0.0), 100.0) / 100.0
     bonus_as = granted * uptime
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     entry["detail"] = (
         f"+{granted:g}% bonus attack speed inside the mist at "
@@ -91,6 +92,7 @@ def _harrowed_path(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
         "movement speed and camouflage have no channel"
     )
     return entry
+
 
 _harrowed_path.phase = BUFF
 

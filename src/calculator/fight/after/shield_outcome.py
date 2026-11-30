@@ -10,9 +10,11 @@ from ..ledger.breakdown import source_total_damage
 from ..ledger.pool_walk import _ThresholdHealDrip
 from ..state import FightState
 
+
 def _walk_end_time(config: FightConfig, damage_events: Iterable[dict[str, Any]]) -> float:
-    latest = max((float(event["time"]) for event in damage_events), default=0.0,)
+    latest = max((float(event["time"]) for event in damage_events), default=0.0)
     return max(float(config.fight_duration_seconds), latest)
+
 
 def _resolve_starting_shield_outcome(state: FightState, config: FightConfig, damage_events: list[dict[str, Any]]) -> dict[str, float]:
     repriced = False
@@ -37,7 +39,7 @@ def _resolve_starting_shield_outcome(state: FightState, config: FightConfig, dam
         for event in damage_events:
             current_health = max(0.0, current_health - event["damage"])
             ratio = event_execute_threshold_ratio(event)
-            if (ratio is not None and ratio > 0.0 and current_health > 0.0 and current_health <= pools.max_health * ratio):
+            if ratio is not None and ratio > 0.0 and current_health > 0.0 and current_health <= pools.max_health * ratio:
                 current_health = 0.0
         pools.health = current_health
     else:
@@ -48,7 +50,7 @@ def _resolve_starting_shield_outcome(state: FightState, config: FightConfig, dam
             raw_formula = event.get("raw_formula")
             raw_damage = event_raw_damage(event)
             if callable(raw_formula) and raw_damage is not None and raw_damage > 0.0:
-                missing_ratio = max(0.0, min(1.0, 1.0 - pools.health / max(pools.max_health, 1e-12),),)
+                missing_ratio = max(0.0, min(1.0, 1.0 - pools.health / max(pools.max_health, 1e-12)))
                 live_raw = evaluate_live_raw_formula(raw_formula, missing_ratio, pools.max_health)
                 live_damage = remaining * live_raw / raw_damage
                 if abs(live_damage - remaining) > 1e-9:
@@ -80,9 +82,7 @@ def _resolve_starting_shield_outcome(state: FightState, config: FightConfig, dam
         state.total_damage = sum(
             total
             for entry in state.breakdown.values()
-            if isinstance(entry, dict)
-            and not entry.get("informational")
-            and (total := source_total_damage(entry)) is not None
+            if isinstance(entry, dict) and not entry.get("informational") and (total := source_total_damage(entry)) is not None
         )
 
     absorbed = pools.shield_absorbed

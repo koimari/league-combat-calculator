@@ -3,13 +3,21 @@ from typing import Any
 
 from ...ability_atoms import ability_field, ability_payload, ability_sub_payload
 from ...champions.bard import (
-    _CHIMES_PER_TIER, _DEFAULT_CHIMES, _MEEP_AP_RATIO, _MEEP_BASE, _MEEP_PER_TIER, _MEEP_RECHARGE_TIERS, _MEEP_STOCK_TIERS,
-    BARD_TRAVELERS_CALL_RULE, _tier_value,
+    _CHIMES_PER_TIER,
+    _DEFAULT_CHIMES,
+    _MEEP_AP_RATIO,
+    _MEEP_BASE,
+    _MEEP_PER_TIER,
+    _MEEP_RECHARGE_TIERS,
+    _MEEP_STOCK_TIERS,
+    BARD_TRAVELERS_CALL_RULE,
+    _tier_value,
 )
 from ...champions.shared_option_keys import BARD_CHIMES
 from ..results import RotationResult
 from ..state import FightState
 from .account import StackEvent, _resource_ledger, _stack_receipt_row, walks_for
+
 
 def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> None:
     if not walks_for(state, "Bard"):
@@ -36,7 +44,7 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
     recharge = _tier_value(_MEEP_RECHARGE_TIERS, seeded)
     recharges = max(0, opening - stock)
     ap = float(state.champion_stats["ability_power"])
-    per_meep = (_MEEP_BASE + _MEEP_PER_TIER * (seeded // _CHIMES_PER_TIER) + _MEEP_AP_RATIO * ap)
+    per_meep = _MEEP_BASE + _MEEP_PER_TIER * (seeded // _CHIMES_PER_TIER) + _MEEP_AP_RATIO * ap
 
     receipts: list[dict[str, Any]] = []
     current = seeded
@@ -47,7 +55,7 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
         before = current
         if event.accepted:
             consumed += 1
-        receipts.append(_stack_receipt_row("chimes", len(receipts) + 1, event, current_before=before, current_after=current, maximum=200,))
+        receipts.append(_stack_receipt_row("chimes", len(receipts) + 1, event, current_before=before, current_after=current, maximum=200))
 
     meep_row = state.breakdown.get("on_hit_ability_passive")
     events: list[Mapping[str, Any]] = []
@@ -70,9 +78,9 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
                 )
             )
     elif meep_row is None or opening <= 0:
-        _add_receipt(StackEvent("deny", 0.0, 0.0, "no_meep_auto_event", accepted=False, reason="no_meep_auto_event",))
+        _add_receipt(StackEvent("deny", 0.0, 0.0, "no_meep_auto_event", accepted=False, reason="no_meep_auto_event"))
     else:
-        _add_receipt(StackEvent("deny", 0.0, 0.0, "meep_auto_without_identity", accepted=False, reason="missing_identity",))
+        _add_receipt(StackEvent("deny", 0.0, 0.0, "meep_auto_without_identity", accepted=False, reason="missing_identity"))
 
     for source in ("chime_spawn", "chime_collect"):
         _add_receipt(
@@ -82,9 +90,7 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
                 0.0,
                 f"unsupported_chime_source:{source}",
                 accepted=False,
-                reason="unsupported_chime_source:"
-                + source
-                + " — the model cannot simulate map chime spawning/collection",
+                reason="unsupported_chime_source:" + source + " — the model cannot simulate map chime spawning/collection",
                 fields={"event": source, "event_time": 0.0},
             )
         )
@@ -95,8 +101,7 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
             0.0,
             "unsupported_meep_effect:slow",
             accepted=False,
-            reason="unsupported_meep_effect:slow — the meep slow (25%..75% at 5+ "
-            "chimes) is CC with no damage component",
+            reason="unsupported_meep_effect:slow — the meep slow (25%..75% at 5+ " "chimes) is CC with no damage component",
             fields={"event": "meep_slow", "event_time": 0.0},
         )
     )
@@ -107,12 +112,11 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
             0.0,
             "unsupported_meep_effect:splash",
             accepted=False,
-            reason="unsupported_meep_effect:splash — the 15+ chime splash/cone "
-            "never hits the primary target (single-target model)",
+            reason="unsupported_meep_effect:splash — the 15+ chime splash/cone " "never hits the primary target (single-target model)",
             fields={"event": "meep_splash", "event_time": 0.0},
         )
     )
-    _add_receipt(StackEvent("deny", 0.0, 0.0, "meep_event_without_identity", accepted=False, reason="missing_identity",))
+    _add_receipt(StackEvent("deny", 0.0, 0.0, "meep_event_without_identity", accepted=False, reason="missing_identity"))
 
     availability = {
         "stock": stock,
@@ -165,6 +169,5 @@ def _add_bard_travelers_call(state: FightState, rotation: RotationResult) -> Non
         )
     else:
         state.notes.append(
-            "Bard Meeps: no meep-empowered auto (stocked meeps "
-            "unconsumed; chime collection is a named unsupported source)."
+            "Bard Meeps: no meep-empowered auto (stocked meeps " "unconsumed; chime collection is a named unsupported source)."
         )

@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ..item_behavior import (BehaviorRule, DefenseField, DefenseMechanic, DefenseOption, DefenseOutcome, DefenseSubject,)
+from ..item_behavior import BehaviorRule, DefenseField, DefenseMechanic, DefenseOption, DefenseOutcome, DefenseSubject
 from .defense_state import DefenseSlot
 from .interpretation_error import InterpretationError
 
@@ -40,17 +40,18 @@ _STACK_SCHEDULE: Mapping[DefenseMechanic, tuple[tuple[str, DefenseField], ...]] 
         ("steadfast_max_stacks", DefenseField.FORCE_MAX_STACKS),
         ("steadfast_stack_interval", DefenseField.FORCE_STACK_INTERVAL),
         ("steadfast_immobilize_stacks", DefenseField.FORCE_IMMOBILIZE_STACKS),
-        ("steadfast_bonus_magic_resistance", DefenseField.FORCE_BONUS_MAGIC_RESISTANCE,),
-        ("steadfast_bonus_move_speed_percent", DefenseField.FORCE_BONUS_MOVE_SPEED_PERCENT,),
+        ("steadfast_bonus_magic_resistance", DefenseField.FORCE_BONUS_MAGIC_RESISTANCE),
+        ("steadfast_bonus_move_speed_percent", DefenseField.FORCE_BONUS_MOVE_SPEED_PERCENT),
     ),
     DefenseMechanic.VOIDBORN_RESILIENCE: (
         ("voidborn_stack_interval", DefenseField.JAKSHO_STACK_INTERVAL),
         ("voidborn_max_stacks", DefenseField.JAKSHO_MAX_STACKS),
-        ("voidborn_bonus_resistance_multiplier", DefenseField.JAKSHO_BONUS_RESISTANCE_MULTIPLIER,),
+        ("voidborn_bonus_resistance_multiplier", DefenseField.JAKSHO_BONUS_RESISTANCE_MULTIPLIER),
     ),
 }
 
 _INTEGER_FIELDS = frozenset({DefenseField.FORCE_MAX_STACKS, DefenseField.FORCE_IMMOBILIZE_STACKS, DefenseField.JAKSHO_MAX_STACKS})
+
 
 def resolve_combat_state(rule: BehaviorRule, subject: DefenseSubject) -> DefenseOutcome:
     slot = DefenseSlot(rule)
@@ -67,6 +68,7 @@ def resolve_combat_state(rule: BehaviorRule, subject: DefenseSubject) -> Defense
         "silently do nothing"
     )
 
+
 def _annul(slot: DefenseSlot) -> DefenseOutcome:
     return DefenseOutcome(
         fields=(
@@ -76,6 +78,7 @@ def _annul(slot: DefenseSlot) -> DefenseOutcome:
         notes=(NOTES[slot.mechanic].format(owner=slot.owner),),
     )
 
+
 def _time_stop(slot: DefenseSlot, subject: DefenseSubject) -> DefenseOutcome:
     supplied = subject.option(slot.owner, DefenseOption.STASIS_ACTIVE_SECONDS)
     if supplied <= 0.0:
@@ -84,17 +87,19 @@ def _time_stop(slot: DefenseSlot, subject: DefenseSubject) -> DefenseOutcome:
     return DefenseOutcome(
         fields=(
             slot.grant(DefenseField.STARTING_STASIS_DURATION, seconds),
-            slot.grant(DefenseField.STARTING_STASIS_SOURCE, TIME_STOP_SOURCE.format(owner=slot.owner),),
+            slot.grant(DefenseField.STARTING_STASIS_SOURCE, TIME_STOP_SOURCE.format(owner=slot.owner)),
         ),
         notes=(NOTES[slot.mechanic].format(owner=slot.owner, seconds=seconds),),
     )
 
+
 def _stack_schedule(slot: DefenseSlot) -> DefenseOutcome:
     fields = tuple(
-        slot.grant(field, int(slot.value(key)) if field in _INTEGER_FIELDS else slot.value(key),)
+        slot.grant(field, int(slot.value(key)) if field in _INTEGER_FIELDS else slot.value(key))
         for key, field in _STACK_SCHEDULE[slot.mechanic]
     )
     note = NOTES.get(slot.mechanic)
-    return DefenseOutcome(fields=fields, notes=(note.format(owner=slot.owner) if note else VOIDBORN_NOTE,),)
+    return DefenseOutcome(fields=fields, notes=(note.format(owner=slot.owner) if note else VOIDBORN_NOTE,))
+
 
 __all__ = ["ANNUL_SOURCE", "NOTES", "TIME_STOP_SOURCE", "VOIDBORN_NOTE", "resolve_combat_state"]

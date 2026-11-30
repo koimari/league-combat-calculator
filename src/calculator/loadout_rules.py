@@ -2,7 +2,11 @@ from collections.abc import Iterable, Mapping
 from typing import Any
 
 from .role_quests import (
-    SUPPORT_QUEST_STARTER_STAGES, SUPPORT_QUEST_UPGRADED_STAGE, inventory_capacity, required_boots_tier, support_quest_item_stage,
+    SUPPORT_QUEST_STARTER_STAGES,
+    SUPPORT_QUEST_UPGRADED_STAGE,
+    inventory_capacity,
+    required_boots_tier,
+    support_quest_item_stage,
     validate_role,
 )
 
@@ -21,8 +25,10 @@ for _group_name, _members in ITEM_EXCLUSIVITY_GROUPS.items():
     for _item_name in _members:
         ITEM_TO_EXCLUSIVITY_GROUPS[_item_name] = frozenset({*ITEM_TO_EXCLUSIVITY_GROUPS.get(_item_name, ()), _group_name})
 
+
 def exclusivity_groups() -> dict[str, list[str]]:
     return {group: sorted(members) for group, members in ITEM_EXCLUSIVITY_GROUPS.items()}
+
 
 def occupied_groups(item_names: Iterable[str]) -> set[str]:
     occupied: set[str] = set()
@@ -30,10 +36,13 @@ def occupied_groups(item_names: Iterable[str]) -> set[str]:
         occupied.update(ITEM_TO_EXCLUSIVITY_GROUPS.get(name, ()))
     return occupied
 
+
 def conflicts_with_groups(item_name: str, groups: set[str]) -> bool:
     return bool(ITEM_TO_EXCLUSIVITY_GROUPS.get(item_name, frozenset()) & groups)
 
+
 _LANE_CLASS_TAGS = frozenset({"MAGE", "TANK", "FIGHTER", "ASSASSIN", "MARKSMAN"})
+
 
 def role_scoped_shop_items(items: Iterable[dict[str, Any]], role: str) -> list[dict[str, Any]]:
     parsed_role = validate_role(role)
@@ -48,26 +57,21 @@ def role_scoped_shop_items(items: Iterable[dict[str, Any]], role: str) -> list[d
         return [item for item in candidates if not ("SUPPORT" in tags_of(item) and not (tags_of(item) & _LANE_CLASS_TAGS))]
     return candidates
 
+
 def role_quest_legal_items(items: Iterable[dict[str, Any]], role: str, role_quest_complete: bool) -> list[dict[str, Any]]:
     parsed_role = validate_role(role)
     allowed_stages = (
-        {SUPPORT_QUEST_UPGRADED_STAGE}
-        if parsed_role == "support" and role_quest_complete
-        else set(SUPPORT_QUEST_STARTER_STAGES)
+        {SUPPORT_QUEST_UPGRADED_STAGE} if parsed_role == "support" and role_quest_complete else set(SUPPORT_QUEST_STARTER_STAGES)
     )
     return [
         item
         for item in items
-        if (stage := support_quest_item_stage(item.get("name"))) is None
-        or (parsed_role == "support" and stage in allowed_stages)
+        if (stage := support_quest_item_stage(item.get("name"))) is None or (parsed_role == "support" and stage in allowed_stages)
     ]
 
+
 def validate_resolved_loadout(
-    ordinary_items: Iterable[dict[str, Any]],
-    *,
-    boots: dict[str, Any] | None = None,
-    role: str = "",
-    role_quest_complete: bool = False,
+    ordinary_items: Iterable[dict[str, Any]], *, boots: dict[str, Any] | None = None, role: str = "", role_quest_complete: bool = False
 ) -> None:
     parsed_role = validate_role(role)
     ordinary = list(ordinary_items)
@@ -101,12 +105,10 @@ def validate_resolved_loadout(
         if len(support_items) > 1:
             raise ValueError("A build may contain at most one support quest item")
         support_stage = support_quest_item_stage(support_items[0])
-        allowed_stages = ({SUPPORT_QUEST_UPGRADED_STAGE} if role_quest_complete else set(SUPPORT_QUEST_STARTER_STAGES))
+        allowed_stages = {SUPPORT_QUEST_UPGRADED_STAGE} if role_quest_complete else set(SUPPORT_QUEST_STARTER_STAGES)
         if support_stage not in allowed_stages:
             required = (
-                "an upgraded support item"
-                if role_quest_complete
-                else "complete the support quest, then equip an upgraded support item"
+                "an upgraded support item" if role_quest_complete else "complete the support quest, then equip an upgraded support item"
             )
             raise ValueError(f"{support_items[0]} is not legal for this support quest state; " f"equip {required}")
 

@@ -11,7 +11,8 @@ from .slotlib import by_option, simple_damage, stat_buff
 
 _SILVER_BOLTS_STACKS = 3
 
-_tumble_damage = simple_damage(attr="Bonus Physical Damage", dmg_type="physical", event_order_certified="single_hit",)
+_tumble_damage = simple_damage(attr="Bonus Physical Damage", dmg_type="physical", event_order_certified="single_hit")
+
 
 def _tumble(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _tumble_damage(ctx)
@@ -24,48 +25,44 @@ def _tumble(ctx: SlotCtx) -> dict[str, Any] | None:
             entry["empowers_next_auto"] = True
     return entry
 
+
 @ranked_slot
 def _silver_bolts(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     per_hit = pct_health_per_hit(
-        ability,
-        "Bonus True Damage",
-        rank,
-        ctx.target,
-        floor_attr="Minimum Bonus Damage",
-        stacks_required=_SILVER_BOLTS_STACKS,
+        ability, "Bonus True Damage", rank, ctx.target, floor_attr="Minimum Bonus Damage", stacks_required=_SILVER_BOLTS_STACKS
     )
     if per_hit is None:
         return None
 
     name = ability_name(ability)
     return ability_on_hit_entry(
-        name,
-        rank,
-        "true",
-        {"name": name, "damage_per_hit": per_hit, "damage_type": "true", "stacks_required": _SILVER_BOLTS_STACKS},
+        name, rank, "true", {"name": name, "damage_per_hit": per_hit, "damage_type": "true", "stacks_required": _SILVER_BOLTS_STACKS}
     )
+
 
 _condemn_damage = by_option(
     "condemn_wall",
     {
         True: with_control_event(
-            simple_damage(attr="Total Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
+            simple_damage(attr="Total Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
             kind="stun",
             duration_attr="Stun Duration",
             effect_index=1,
             scope=ControlScope.ONE_TARGET,
         ),
-        False: simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
+        False: simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
     },
     default=True,
 )
+
 
 def _condemn(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _condemn_damage(ctx)
     if entry is not None:
         entry["control_scope"] = ControlScope.ONE_TARGET
     return entry
+
 
 SLOTS = {
     "R": stat_buff(

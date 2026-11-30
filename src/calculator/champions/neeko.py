@@ -1,7 +1,7 @@
 from typing import Any
 
 from ..ability_spec import DamagePart
-from ..binary_roots import (calculation_coefficient, data_value, data_value_at_rank, spell_object,)
+from ..binary_roots import calculation_coefficient, data_value, data_value_at_rank, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx
 from .module_helpers import named_damage, ranked_slot
@@ -23,15 +23,16 @@ _R_SHIELD_AP_RATIO = calculation_coefficient(_NEEKO_R_SPELL, "BaseShield")
 _R_SHIELD_PER_CHAMPION_AP_RATIO = calculation_coefficient(_NEEKO_R_SPELL, "ShieldMultiplier")
 _R_SHIELD_DURATION = data_value_at_rank(_NEEKO_R_SPELL, "ShieldDuration", 1)
 
+
 @ranked_slot
 def _blooming_burst(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     initial = extract_named(ability, "Initial Magic Damage", rank, ctx.stats, ctx.target)
     subsequent = extract_named(ability, "Subsequent Magic Damage", rank, ctx.stats, ctx.target)
     total = initial + 2 * subsequent
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (
         DamagePart("magic", amount=initial, time_offset=0.0),
-        DamagePart("magic", amount=subsequent, count=2, time_offset=_Q_BLOOM_DELAY, hit_interval=_Q_BLOOM_DELAY,),
+        DamagePart("magic", amount=subsequent, count=2, time_offset=_Q_BLOOM_DELAY, hit_interval=_Q_BLOOM_DELAY),
     )
     entry["dot_duration"] = 2 * _Q_BLOOM_DELAY
     entry["detail"] = (
@@ -40,9 +41,11 @@ def _blooming_burst(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     )
     return entry
 
+
 def _r_shield_rows(ctx: SlotCtx) -> tuple[float, float]:
     index = min(max(ctx.rank_for("R"), 1), 3) - 1
     return _R_SHIELD_AMOUNT[index], _R_SHIELD_PER_CHAMPION[index]
+
 
 def _r_shield(ctx: SlotCtx) -> float:
     flat, per_champion = _r_shield_rows(ctx)
@@ -50,16 +53,14 @@ def _r_shield(ctx: SlotCtx) -> float:
     ratio = _R_SHIELD_AP_RATIO + _R_SHIELD_PER_CHAMPION_AP_RATIO
     return flat + per_champion + ap * ratio
 
+
 def _r_shield_detail(ctx: SlotCtx, _shield: float) -> str:
     flat, per_champion = _r_shield_rows(ctx)
-    return (f"game-file R shield: {flat:g} + " f"{per_champion:g} (1 nearby enemy " "champion) + 115% AP for 2s")
+    return f"game-file R shield: {flat:g} + " f"{per_champion:g} (1 nearby enemy " "champion) + 115% AP for 2s"
+
 
 _pop_blossom = with_self_shield(
-    named_damage("Magic Damage", "magic"),
-    shield=_r_shield,
-    window=_R_SHIELD_DURATION,
-    source="Pop Blossom",
-    detail=_r_shield_detail,
+    named_damage("Magic Damage", "magic"), shield=_r_shield, window=_R_SHIELD_DURATION, source="Pop Blossom", detail=_r_shield_detail
 )
 
 MODULE_CC = {"Q": "none", "W": "none", "E": "root", "R": "stun", "P": "none"}

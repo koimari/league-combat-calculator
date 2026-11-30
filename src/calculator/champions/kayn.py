@@ -4,10 +4,11 @@ from typing import Any
 from ..ability_spec import DamagePart
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, no_damage, ranked_slot, typed_damage,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, no_damage, ranked_slot, typed_damage
 from .slot_cc import CC_PER_PART
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import simple_damage
+
 
 @ranked_slot
 def _reaping_slash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -43,19 +44,22 @@ def _reaping_slash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
         "detail": f"Two ordered Reaping Slash hits; form={form}.",
     }
 
+
 def _blades_reach(ctx: SlotCtx) -> dict[str, Any] | None:
-    entry = simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",)(ctx)
+    entry = simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit")(ctx)
     if entry is None:
         return None
     kind = "knockup" if str(ctx.option("form")) == "darkin" else "slow"
     entry["parts"] = tuple(replace(part, cc_kind=kind) for part in entry["parts"])
     return entry
 
+
 def _umbral_trespass(ctx: SlotCtx) -> dict[str, Any] | None:
     result = typed_damage(ctx, "Physical Damage", "physical", time_offset=0.75)
     if result:
-        result["detail"] = ("Umbral Trespass recast after the sourced attach/channel delay; " f"form={ctx.option('form')}.")
+        result["detail"] = "Umbral Trespass recast after the sourced attach/channel delay; " f"form={ctx.option('form')}."
     return result
+
 
 SLOTS = {
     "P": lambda ctx: no_damage(
@@ -68,7 +72,7 @@ SLOTS = {
     ),
     "Q": _reaping_slash,
     "W": _blades_reach,
-    "E": lambda ctx: no_damage(ctx, name="Shadow Step", reason="Terrain phasing, movement speed and first-entry heal are utility state.",),
+    "E": lambda ctx: no_damage(ctx, name="Shadow Step", reason="Terrain phasing, movement speed and first-entry heal are utility state."),
     "R": _umbral_trespass,
 }
 MODULE_CC = {"Q": "none", "W": CC_PER_PART, "R": "none", "P": "none", "E": "none"}

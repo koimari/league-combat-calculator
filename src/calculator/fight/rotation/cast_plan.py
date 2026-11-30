@@ -8,7 +8,8 @@ from ..results import CastPlan
 from ..state import FightState
 from .cast_schedule import _CAST_SCHEDULE_EPS, _ridden_parent_slot
 
-def _resolve_cast_plan(state: FightState, schedule: Mapping[str, list[float]],) -> CastPlan:
+
+def _resolve_cast_plan(state: FightState, schedule: Mapping[str, list[float]]) -> CastPlan:
     counts: dict[str, int] = {}
     times: dict[str, tuple[float, ...]] = {}
     last_cast_time = 0.0
@@ -36,7 +37,7 @@ def _resolve_cast_plan(state: FightState, schedule: Mapping[str, list[float]],) 
             else:
                 scheduled = schedule[ability_key]
                 empower = ability_info.get("empowers_next_auto")
-                if (empower and state.num_auto_attacks > 0 and not _empower_burst_attack_speed(empower)):
+                if empower and state.num_auto_attacks > 0 and not _empower_burst_attack_speed(empower):
                     scheduled = scheduled[: state.num_auto_attacks // _empower_hits(empower)]
                 scheduled = _landable_cast_times(state, ability_info, scheduled)
                 num_casts = len(scheduled)
@@ -48,7 +49,8 @@ def _resolve_cast_plan(state: FightState, schedule: Mapping[str, list[float]],) 
 
     return CastPlan(counts=counts, times=times, last_cast_time=last_cast_time)
 
-def _landable_cast_times(state: FightState, ability_info: Mapping[str, Any], scheduled: list[float],) -> list[float]:
+
+def _landable_cast_times(state: FightState, ability_info: Mapping[str, Any], scheduled: list[float]) -> list[float]:
     parts = ability_info.get("parts")
     if not state.clip_to_window or not parts or ability_info.get("empowers_next_auto"):
         return scheduled
@@ -58,6 +60,7 @@ def _landable_cast_times(state: FightState, ability_info: Mapping[str, Any], sch
     limit = state.fight_duration_seconds + _CAST_SCHEDULE_EPS
     return [cast_time for cast_time in scheduled if cast_time + earliest <= limit]
 
+
 def _cast_admission_events(state: FightState, plan: CastPlan) -> list[tuple[float, int, int, str]]:
     events: list[tuple[float, int, int, str]] = []
     order = {key: index for index, key in enumerate(state.cast_order)}
@@ -66,15 +69,12 @@ def _cast_admission_events(state: FightState, plan: CastPlan) -> list[tuple[floa
     events.sort()
     return events
 
+
 def _resource_timeline(
-    state: FightState,
-    events: Iterable[tuple[float, int, int, str]],
-    *,
-    restore_producer: str,
+    state: FightState, events: Iterable[tuple[float, int, int, str]], *, restore_producer: str
 ) -> list[tuple[float, int, int, int, str, str, float]]:
     timeline: list[tuple[float, int, int, int, str, str, float]] = [
-        (cast_time, 1, order_index, ordinal, "cast", key, 0.0)
-        for cast_time, order_index, ordinal, key in events
+        (cast_time, 1, order_index, ordinal, "cast", key, 0.0) for cast_time, order_index, ordinal, key in events
     ]
     for restore_index, (raw_time, raw_amount) in enumerate(state.resource_restore_events):
         try:
@@ -90,8 +90,9 @@ def _resource_timeline(
             or restore_time > state.fight_duration_seconds + _CAST_SCHEDULE_EPS
         ):
             continue
-        timeline.append((restore_time, 0, -1, restore_index, "restore", restore_producer, restore_amount,),)
+        timeline.append((restore_time, 0, -1, restore_index, "restore", restore_producer, restore_amount))
     return timeline
+
 
 class _CastAdmission:
     def __init__(self, state: FightState, plan: CastPlan) -> None:
@@ -105,14 +106,12 @@ class _CastAdmission:
             (
                 info
                 for info in state.ability_damages.values()
-                if float(ability_field(info, "resource_restore_per_proc")) > 0
-                and int(ability_field(info, "proc_count")) > 0
+                if float(ability_field(info, "resource_restore_per_proc")) > 0 and int(ability_field(info, "proc_count")) > 0
             ),
             None,
         )
         self._proc_restores: list[float] = (
-            [float(proc_restore["resource_restore_per_proc"])]
-            * int(ability_field(proc_restore, "proc_count", form="proc_restore"))
+            [float(proc_restore["resource_restore_per_proc"])] * int(ability_field(proc_restore, "proc_count", form="proc_restore"))
             if proc_restore
             else []
         )
@@ -131,14 +130,7 @@ class _CastAdmission:
         return restored
 
     def accept(
-        self,
-        key: str,
-        ordinal: int,
-        cast_time: float,
-        *,
-        resource_before: float,
-        resource_restored: float,
-        resource_after: float,
+        self, key: str, ordinal: int, cast_time: float, *, resource_before: float, resource_restored: float, resource_after: float
     ) -> int:
         accepted_ordinal = len(self.accepted[key])
         self.accepted[key].append(cast_time)

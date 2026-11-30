@@ -19,10 +19,12 @@ from ..results import RotationResult
 from ..state import FightState
 from .streams import _page_effects, _record_rune_proc_row
 
+
 class CertifiedPool(NamedTuple):
     events: list[dict[str, Any]]
     certified: set[str]
     coarse_sources: list[str]
+
 
 def _certified_only_pool(state: FightState, rotation: RotationResult) -> CertifiedPool:
     events = _ordered_damage_events(
@@ -32,14 +34,16 @@ def _certified_only_pool(state: FightState, rotation: RotationResult) -> Certifi
         cast_events=rotation.cast_events,
         roster_target_index=state.ledger_target_index,
     )
-    coverage = _event_timeline_coverage(state.breakdown, state.ability_damages, state.cast_order, num_auto_attacks=state.num_auto_attacks,)
+    coverage = _event_timeline_coverage(state.breakdown, state.ability_damages, state.cast_order, num_auto_attacks=state.num_auto_attacks)
     return CertifiedPool(events, set(coverage["exact_sources"]), coverage["coarse_sources"])
+
 
 def _add_rune_window_amp_damage(state: FightState, rotation: RotationResult) -> None:
     for effect in _page_effects(state, rune_effects.RuneWindowAmpEffect):
         _price_rune_window_amp(state, rotation, effect)
 
-def _price_rune_window_amp(state: FightState, rotation: RotationResult, effect: "rune_effects.RuneWindowAmpEffect",) -> None:
+
+def _price_rune_window_amp(state: FightState, rotation: RotationResult, effect: "rune_effects.RuneWindowAmpEffect") -> None:
     window = _required_amp_slot(state, AmpChainSlot.OPENING_WINDOW, effect)
     pool = _certified_only_pool(state, rotation)
     _, window_end = window.window()
@@ -82,6 +86,7 @@ def _price_rune_window_amp(state: FightState, rotation: RotationResult, effect: 
             "its bonus is a floor, not an estimate."
         )
 
+
 def _refreshing_stack_proc_times(state: FightState, effect: "rune_effects.RuneProcAmpEffect") -> tuple[list[float], bool]:
     proc_times: list[float] = []
     stacks = 0
@@ -101,6 +106,7 @@ def _refreshing_stack_proc_times(state: FightState, effect: "rune_effects.RunePr
             gate.arm(swing_time)
             stacks = 0
     return proc_times, cooldown_gated
+
 
 def _conqueror_trigger_events(state: FightState, rotation: RotationResult) -> list[dict[str, Any]]:
     ordered = _ordered_damage_events(
@@ -154,7 +160,8 @@ def _conqueror_trigger_events(state: FightState, rotation: RotationResult) -> li
                 "packet": "basic_attack",
             }
         )
-    return sorted(triggers, key=lambda event: (float(event["time"]), int(event["sequence"])),)
+    return sorted(triggers, key=lambda event: (float(event["time"]), int(event["sequence"])))
+
 
 def _add_keystone_conqueror(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
@@ -171,14 +178,11 @@ def _add_keystone_conqueror(state: FightState, rotation: RotationResult) -> None
     for trigger in triggers:
         trigger_time = float(trigger["time"])
         transitions = stack_state.apply_gain(
-            EventStamp(trigger_time, int(trigger["sequence"])),
-            kind=trigger["packet"],
-            packet=trigger["packet"],
-            meta=trigger,
+            EventStamp(trigger_time, int(trigger["sequence"])), kind=trigger["packet"], packet=trigger["packet"], meta=trigger
         )
         gain_transition = None
         for transition in reversed(transitions):
-            if transition.kind in ("gain", "refresh", "extend", "replace", "gain_denied",):
+            if transition.kind in ("gain", "refresh", "extend", "replace", "gain_denied"):
                 gain_transition = transition
                 break
         detail = gain_transition.detail if gain_transition is not None else {}
@@ -253,13 +257,11 @@ def _add_keystone_conqueror(state: FightState, rotation: RotationResult) -> None
         state.notes.append(f"{effect.rune_name} recorded no certified ability-cast or " "basic-attack damage packets.")
     elif not heal_events:
         state.notes.append(
-            f"{effect.rune_name} reached {stack_state.stacks} stack(s), "
-            f"below its {effect.max_stacks}-stack healing threshold."
+            f"{effect.rune_name} reached {stack_state.stacks} stack(s), " f"below its {effect.max_stacks}-stack healing threshold."
         )
     else:
         state.notes.append(
-            f"{effect.rune_name} recorded {len(stack_events)} certified "
-            f"stack packet(s) and {len(heal_events)} max-stack heal(s)."
+            f"{effect.rune_name} recorded {len(stack_events)} certified " f"stack packet(s) and {len(heal_events)} max-stack heal(s)."
         )
     state.notes.append(
         f"{effect.rune_name} adaptive force is withheld from damage pricing: "
@@ -267,11 +269,13 @@ def _add_keystone_conqueror(state: FightState, rotation: RotationResult) -> None
         "change damage."
     )
 
+
 def _add_rune_proc_amp_damage(state: FightState, rotation: RotationResult) -> None:
     for effect in _page_effects(state, rune_effects.RuneProcAmpEffect):
         _price_rune_proc_amp(state, rotation, effect)
 
-def _price_rune_proc_amp(state: FightState, rotation: RotationResult, effect: "rune_effects.RuneProcAmpEffect",) -> None:
+
+def _price_rune_proc_amp(state: FightState, rotation: RotationResult, effect: "rune_effects.RuneProcAmpEffect") -> None:
     lasting = _required_amp_slot(state, AmpChainSlot.LASTING_PROC_AMP, effect)
     proc_times, cooldown_gated = _refreshing_stack_proc_times(state, effect)
     if not proc_times:
@@ -303,7 +307,7 @@ def _price_rune_proc_amp(state: FightState, rotation: RotationResult, effect: "r
         amp_by_type: dict[str, float] = {}
         for event in amplified:
             bonus = amp_ratio * event["damage"]
-            amp_by_type[event["damage_type"]] = (amp_by_type.get(event["damage_type"], 0.0) + bonus)
+            amp_by_type[event["damage_type"]] = amp_by_type.get(event["damage_type"], 0.0) + bonus
         amp_total = sum(amp_by_type.values())
         state.breakdown[effect.amp_breakdown_key] = {
             "name": effect.amp_display_name,

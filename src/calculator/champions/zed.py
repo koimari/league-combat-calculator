@@ -13,6 +13,7 @@ from .slotlib import simple_damage
 _ZED_R_SPELL = spell_object("Zed", "ZedR")
 _DEATH_MARK_DETONATION_DELAY = data_value(_ZED_R_SPELL, "RDeathMarkDuration")
 
+
 @ranked_slot
 def _death_mark(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -34,7 +35,7 @@ def _death_mark(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         extract_cooldown(ability, rank),
         total,
         "physical",
-        parts=(DamagePart("physical", total, time_offset=_DEATH_MARK_DETONATION_DELAY,),),
+        parts=(DamagePart("physical", total, time_offset=_DEATH_MARK_DETONATION_DELAY),),
         detail=(
             f"100% AD ({ad_damage:.2f}) + {stored_percent:g}% of stored "
             f"pre-mitigation spell damage ({stored_damage:.2f}); detonates "
@@ -42,15 +43,16 @@ def _death_mark(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         ),
     )
 
+
 SLOTS = {
     "P": no_damage_parser(
         "P",
         "Contempt for the Weak is a % max-HP on-hit rider on basic attacks; "
         "no separate enemy-damage formula is priced for the passive slot.",
     ),
-    "Q": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
-    "W": no_damage_parser("W", "Living Shadow is a shadow/utility placement; no enemy damage.",),
-    "E": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
+    "Q": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
+    "W": no_damage_parser("W", "Living Shadow is a shadow/utility placement; no enemy damage."),
+    "E": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
     "R": _death_mark,
 }
 
@@ -68,8 +70,8 @@ _SHADOW_MIMICS_Q_AND_E = (
 )
 
 CAST_DEPENDENCIES = (
-    CastDependency(slot="Q", requires="W", kind="damage_enabler", reason=_SHADOW_MIMICS_Q_AND_E, source=_WIKI_SOURCE,),
-    CastDependency(slot="E", requires="W", kind="damage_enabler", reason=_SHADOW_MIMICS_Q_AND_E, source=_WIKI_SOURCE,),
+    CastDependency(slot="Q", requires="W", kind="damage_enabler", reason=_SHADOW_MIMICS_Q_AND_E, source=_WIKI_SOURCE),
+    CastDependency(slot="E", requires="W", kind="damage_enabler", reason=_SHADOW_MIMICS_Q_AND_E, source=_WIKI_SOURCE),
 )
 
 MODULE_CC = {"Q": "none", "E": "none", "R": "none", "P": "none", "W": "none"}

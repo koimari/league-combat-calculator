@@ -9,6 +9,7 @@ from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import simple_damage
 
+
 @ranked_slot
 def _decimating_smash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     fraction = max(0.0, min(1.0, float(ctx.option("q_charge_fraction"))))
@@ -26,6 +27,7 @@ def _decimating_smash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
         parts=(DamagePart("physical", value, cc_kind="immobilize" if charged else "slow"),),
         detail=(f"Minimum/Maximum Physical Damage rows interpolated by charge " f"fraction {fraction:.2f}"),
     )
+
 
 @ranked_slot
 def _roar_of_the_slayer(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -46,12 +48,13 @@ def _roar_of_the_slayer(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         ),
     }
 
+
 SLOTS = {
-    "P": no_damage_parser("P", "Glory in Death is a post-death reanimation state; no enemy damage.",),
+    "P": no_damage_parser("P", "Glory in Death is a post-death reanimation state; no enemy damage."),
     "Q": _decimating_smash,
     "W": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "E": _roar_of_the_slayer,
-    "R": simple_damage(attr="Maximum Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
+    "R": simple_damage(attr="Maximum Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
 }
 
 MODULE_CC = {"Q": CC_PER_PART, "W": "none", "E": "slow", "R": "slow", "P": "none"}

@@ -23,16 +23,8 @@ def test_sparse_synthetic_item_stats_remain_zero_filled():
         {"id": 999001, "name": "broken", "stats": None},
         {"id": 999002, "name": "broken", "stats": {"health": 42}},
         {"id": 999005, "name": "broken", "stats": {"health": {"flat": 42}}},
-        {
-            "id": 999003,
-            "name": "broken",
-            "stats": {"omnivamp": {"percent": "10"}},
-        },
-        {
-            "id": 999004,
-            "name": "broken",
-            "stats": {"health": {"flat": math.nan}},
-        },
+        {"id": 999003, "name": "broken", "stats": {"omnivamp": {"percent": "10"}}},
+        {"id": 999004, "name": "broken", "stats": {"health": {"flat": math.nan}}},
     ],
 )
 def test_malformed_cached_item_stats_raise_instead_of_defaulting_to_zero(item):
@@ -42,14 +34,7 @@ def test_malformed_cached_item_stats_raise_instead_of_defaulting_to_zero(item):
 
 
 def test_validation_cache_rechecks_a_replaced_source_stats_map():
-    components = {
-        "flat": 0,
-        "percent": 0,
-        "perLevel": 0,
-        "percentPerLevel": 0,
-        "percentBase": 0,
-        "percentBonus": 0,
-    }
+    components = {"flat": 0, "percent": 0, "perLevel": 0, "percentPerLevel": 0, "percentBase": 0, "percentBonus": 0}
     item = {"id": 999006, "name": "refreshable", "stats": {"health": components}}
 
     get_item_stats(item)

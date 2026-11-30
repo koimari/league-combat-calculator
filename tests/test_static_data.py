@@ -45,10 +45,7 @@ def test_snapshot_holds_only_the_keys_app_js_reads(committed):
 
 
 def test_snapshot_publishes_the_whole_cached_roster(committed):
-    cached = {
-        record["name"]
-        for record in json.loads(SOURCE.read_text(encoding="utf-8")).values()
-    }
+    cached = {record["name"] for record in json.loads(SOURCE.read_text(encoding="utf-8")).values()}
     assert {champion["name"] for champion in committed["champions"]} == cached
 
 
@@ -71,9 +68,7 @@ def test_the_page_takes_every_item_from_the_served_catalog():
     """No snapshot item can outrank /api/items or /api/boots: there are none."""
     source = APP_JS.read_text(encoding="utf-8")
     assert "DATA = { champions: data.champions || [], items: [] };" in source
-    assert (
-        "buildItemCatalog([...(itemCoverage || []), ...(bootCatalog || [])]);" in source
-    )
+    assert "buildItemCatalog([...(itemCoverage || []), ...(bootCatalog || [])]);" in source
 
 
 def test_published_catalogs_stamp_the_patch_the_cache_pins():
@@ -81,11 +76,7 @@ def test_published_catalogs_stamp_the_patch_the_cache_pins():
     for name in ("ability-catalog.json", "effect-catalog.json", "bis-profiles.json"):
         catalog = json.loads((ROOT / "static" / name).read_text(encoding="utf-8"))
         assert catalog["patch"] == cache_patch(), name
-    for builder in (
-        "build_ability_catalog.py",
-        "build_effect_catalog.py",
-        "build_bis_profiles.py",
-    ):
+    for builder in ("build_ability_catalog.py", "build_effect_catalog.py", "build_bis_profiles.py"):
         body = (ROOT / "scripts" / builder).read_text(encoding="utf-8")
         assert "cache_patch()" in body, builder
 
@@ -101,17 +92,7 @@ def test_a_reviewed_ability_without_a_variant_fails_closed(tmp_path):
         json.dumps(
             {
                 "champions": [
-                    {
-                        "name": "Aatrox",
-                        "abilities": [
-                            {
-                                "slot": "Q",
-                                "name": "The Darkin Blade",
-                                "icon": "AatroxQ.png",
-                                "variants": [],
-                            }
-                        ],
-                    }
+                    {"name": "Aatrox", "abilities": [{"slot": "Q", "name": "The Darkin Blade", "icon": "AatroxQ.png", "variants": []}]}
                 ]
             }
         ),
@@ -127,16 +108,7 @@ def test_a_reviewed_ability_without_an_icon_fails_closed(tmp_path):
         json.dumps(
             {
                 "champions": [
-                    {
-                        "name": "Aatrox",
-                        "abilities": [
-                            {
-                                "slot": "W",
-                                "name": "Infernal Chains",
-                                "variants": [{"name": "Listed hit"}],
-                            }
-                        ],
-                    }
+                    {"name": "Aatrox", "abilities": [{"slot": "W", "name": "Infernal Chains", "variants": [{"name": "Listed hit"}]}]}
                 ]
             }
         ),
@@ -154,14 +126,7 @@ def test_reviewed_abilities_for_an_uncached_champion_fail_closed(tmp_path):
                 "champions": [
                     {
                         "name": "Nonesuch",
-                        "abilities": [
-                            {
-                                "slot": "Q",
-                                "name": "Nothing",
-                                "icon": "NonesuchQ.png",
-                                "variants": [{"name": "Listed hit"}],
-                            }
-                        ],
+                        "abilities": [{"slot": "Q", "name": "Nothing", "icon": "NonesuchQ.png", "variants": [{"name": "Listed hit"}]}],
                     }
                 ]
             }

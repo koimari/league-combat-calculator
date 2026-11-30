@@ -65,10 +65,7 @@ class TestVoidRule:
 
     def test_an_untruncated_response_reports_its_counters(self, bench):
         report = bench.report_from_response(
-            "cassiopeia_3champ",
-            self._body(),
-            _counters(bench, public_evaluations=10, pair_run_fight_calls=21),
-            wall_ms=12.0,
+            "cassiopeia_3champ", self._body(), _counters(bench, public_evaluations=10, pair_run_fight_calls=21), wall_ms=12.0
         )
         assert report["void"] is False
         assert report["residual"] == 1
@@ -76,10 +73,7 @@ class TestVoidRule:
 
     def test_a_truncated_response_voids_the_run(self, bench):
         report = bench.report_from_response(
-            "cassiopeia_3champ",
-            self._body(truncated=True),
-            _counters(bench, public_evaluations=10, pair_run_fight_calls=21),
-            wall_ms=12.0,
+            "cassiopeia_3champ", self._body(truncated=True), _counters(bench, public_evaluations=10, pair_run_fight_calls=21), wall_ms=12.0
         )
         assert report["void"] is True
 
@@ -143,9 +137,7 @@ class TestRoutingComparison:
         return report
 
     def test_the_same_answer_from_both_routings_is_the_pass_condition(self, bench):
-        assert (
-            bench.routing_divergences(self._report(), self._report()) == ()
-        ), "identical winner and score must report no divergence"
+        assert bench.routing_divergences(self._report(), self._report()) == (), "identical winner and score must report no divergence"
 
     def test_a_differing_rung_histogram_is_not_a_divergence(self, bench):
         """The receipt walk is *expected* to change the rungs; row 11 is
@@ -155,9 +147,7 @@ class TestRoutingComparison:
         assert bench.routing_divergences(compiled, receipt) == ()
 
     def test_a_differing_score_is_reported(self, bench):
-        (failure,) = bench.routing_divergences(
-            self._report(), self._report(score=3305.1)
-        )
+        (failure,) = bench.routing_divergences(self._report(), self._report(score=3305.1))
         assert "mundo_3champ" in failure
         assert "3305.0" in failure
         assert "3305.1" in failure
@@ -184,18 +174,8 @@ class TestRoutingComparison:
             asked.append((scenario, compiled))
             return self._report(scenario)
 
-        comparison = bench.routing_comparison(
-            ["mundo_3champ", "cassiopeia_3champ"],
-            isolate=True,
-            repeats=1,
-            report=measure,
-        )
-        assert asked == [
-            ("mundo_3champ", True),
-            ("mundo_3champ", False),
-            ("cassiopeia_3champ", True),
-            ("cassiopeia_3champ", False),
-        ]
+        comparison = bench.routing_comparison(["mundo_3champ", "cassiopeia_3champ"], isolate=True, repeats=1, report=measure)
+        assert asked == [("mundo_3champ", True), ("mundo_3champ", False), ("cassiopeia_3champ", True), ("cassiopeia_3champ", False)]
         assert set(comparison) == {"mundo_3champ", "cassiopeia_3champ"}
         assert comparison["mundo_3champ"]["routing_divergences"] == []
         assert comparison["mundo_3champ"]["compiled_run"]["scenario"] == "mundo_3champ"
@@ -208,9 +188,7 @@ class TestRoutingComparison:
         def measure(scenario, *, isolate, repeats, compiled):
             return self._report(scenario, score=3305.0 if compiled else 3200.0)
 
-        comparison = bench.routing_comparison(
-            ["mundo_3champ"], isolate=True, repeats=1, report=measure
-        )
+        comparison = bench.routing_comparison(["mundo_3champ"], isolate=True, repeats=1, report=measure)
         (failure,) = comparison["mundo_3champ"]["routing_divergences"]
         assert "score 3305.0 -> 3200.0" in failure
 
@@ -218,9 +196,7 @@ class TestRoutingComparison:
         """Row 11 pairs the routings at the top level, so the child must not
         pair them again — a child that ran both would make every isolated
         repeat measure a comparison inside the comparison."""
-        source = (REPO_ROOT / "scripts/bench_coupled_optimizer.py").read_text(
-            encoding="utf-8"
-        )
+        source = (REPO_ROOT / "scripts/bench_coupled_optimizer.py").read_text(encoding="utf-8")
         assert '"--single-routing",' in source
         assert bench._build_parser().parse_args(["--single-routing"]).single_routing
 
@@ -254,16 +230,8 @@ class TestScenarioSet:
         because the fourth scenario exists to price the Command amp and a
         Syndra who stops stunning stops pricing it.
         """
-        authoring = {
-            name
-            for name, scenario in bench.SCENARIOS.items()
-            if _authors_an_immobilize(scenario["champion"])
-        }
-        assert authoring == {
-            "syndra_mandate_3champ",
-            "cassiopeia_3champ",
-            "cassiopeia_5champ",
-        }
+        authoring = {name for name, scenario in bench.SCENARIOS.items() if _authors_an_immobilize(scenario["champion"])}
+        assert authoring == {"syndra_mandate_3champ", "cassiopeia_3champ", "cassiopeia_5champ"}
         assert not _authors_an_immobilize(bench.SCENARIOS["mundo_3champ"]["champion"])
 
     def test_the_time_budget_is_the_app_clamp_ceiling(self, bench):
@@ -299,9 +267,7 @@ class TestAllocationReading:
         bench.attach_allocation_peaks(reports)
         assert [r["allocation_peak_bytes"] for r in reports.values()] == [4096, 4096]
 
-    def test_the_peak_comes_from_the_one_probe_the_receipt_was_read_with(
-        self, bench, monkeypatch
-    ):
+    def test_the_peak_comes_from_the_one_probe_the_receipt_was_read_with(self, bench, monkeypatch):
         """Same function, same process, same order — or it is a new number."""
         probed: list[str] = []
         monkeypatch.setattr(bench, "allocation_probe", probed.append)
@@ -311,16 +277,8 @@ class TestAllocationReading:
     def _run_main(self, bench, monkeypatch, argv):
         probed: list[bool] = []
         monkeypatch.setattr(sys, "argv", ["bench", *argv])
-        monkeypatch.setattr(
-            bench,
-            "fixed_work_report",
-            lambda name, **kwargs: {"scenario": name, "void": False},
-        )
-        monkeypatch.setattr(
-            bench,
-            "attach_allocation_peaks",
-            lambda reports, **kwargs: probed.append(True),
-        )
+        monkeypatch.setattr(bench, "fixed_work_report", lambda name, **kwargs: {"scenario": name, "void": False})
+        monkeypatch.setattr(bench, "attach_allocation_peaks", lambda reports, **kwargs: probed.append(True))
         # main() puts the app in benchmark mode, which a script owns for its
         # own process and a test has to give back.
         with app_config():
@@ -334,13 +292,7 @@ class TestAllocationReading:
 
     def test_an_isolated_child_does_not_probe(self, bench, monkeypatch, capsys):
         """The child measures one routing for its parent, not the criterion."""
-        argv = [
-            "--fixed-work",
-            "--single-routing",
-            "--json",
-            "--scenario",
-            "mundo_3champ",
-        ]
+        argv = ["--fixed-work", "--single-routing", "--json", "--scenario", "mundo_3champ"]
         assert self._run_main(bench, monkeypatch, argv) == []
         capsys.readouterr()
 
@@ -374,20 +326,11 @@ class TestWorkCounters:
         ``rungs`` — and would hide the one number this field exists to give:
         how many fallbacks each named declaration caused.
         """
-        from src.calculator.program.rung import (
-            CompiledFast,
-            ReceiptWalk,
-            counter_entry,
-        )
+        from src.calculator.program.rung import CompiledFast, ReceiptWalk, counter_entry
         from src.calculator.work_counters import record_rung
 
         counters = bench.WorkCounters()
         record_rung(counters, *counter_entry(CompiledFast()))
-        record_rung(
-            counters, *counter_entry(ReceiptWalk("Bloodsong - Expose Weakness"))
-        )
+        record_rung(counters, *counter_entry(ReceiptWalk("Bloodsong - Expose Weakness")))
         assert counters.rung_receipts == Counter({"Bloodsong - Expose Weakness": 1})
-        assert (
-            sum(counters.rung_receipts.values())
-            == counters.rungs["receipt_walk_candidate"]
-        )
+        assert sum(counters.rung_receipts.values()) == counters.rungs["receipt_walk_candidate"]

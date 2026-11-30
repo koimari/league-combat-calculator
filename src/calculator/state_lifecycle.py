@@ -5,7 +5,8 @@ from collections.abc import Hashable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .state_timeline import (_EPS, TIER_COOLDOWN_START, EventStamp, SourceReceipt, StateTimeline, Transition,)
+from .state_timeline import _EPS, TIER_COOLDOWN_START, EventStamp, SourceReceipt, StateTimeline, Transition
+
 
 @dataclass(frozen=True, slots=True)
 class CooldownRule:
@@ -27,6 +28,7 @@ class CooldownRule:
             "source": self.source.public() if self.source is not None else None,
         }
 
+
 class CooldownState:
     def __init__(self, rule: CooldownRule) -> None:
         rule.validate()
@@ -45,7 +47,7 @@ class CooldownState:
     def is_ready(self, time: float, *, target: str = "default") -> bool:
         return time + _EPS >= self.ready_at(target)
 
-    def start(self, stamp: EventStamp, *, target: str = "default", meta: Mapping[str, Any] | None = None,) -> Transition:
+    def start(self, stamp: EventStamp, *, target: str = "default", meta: Mapping[str, Any] | None = None) -> Transition:
         key = target if self.rule.per_target else "default"
         cooldown_until = stamp.time + self.rule.cooldown_seconds
         self._ready_at[key] = cooldown_until
@@ -69,6 +71,7 @@ class CooldownState:
             "ready_at": dict(self._ready_at),
             "transitions": self._timeline.public_receipt(),
         }
+
 
 class TriggerGate:
     __slots__ = ("_ready_at", "_seen", "cooldown_seconds", "inclusive")
@@ -94,6 +97,7 @@ class TriggerGate:
 
     def arm(self, time: float, *, cooldown: float | None = None) -> None:
         self._ready_at = time + (self.cooldown_seconds if cooldown is None else cooldown)
+
 
 class InstanceCadence:
     def public_receipt(self) -> dict[str, Any]:

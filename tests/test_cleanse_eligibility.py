@@ -87,18 +87,12 @@ from src.app import app
 from src.calculator import cleanse_declarations, control_intervals, delivery_facts
 from src.calculator.crowd_control_eligibility import classify_control
 from src.calculator.interpreters import uncompilable_item_receipt
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    mercurial_quicksilver_movement,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, mercurial_quicksilver_movement
 from src.calculator.participant_timeline import Combatant, _WalkCompiler
 from src.calculator.starting_defenses import StartingDefenses
 from src.calculator.state_timeline import SourceReceipt
 from src.calculator.survival.classify import support_transition_rank
-from src.calculator.survival.compile import (
-    UncompilableActionError,
-    unrepresentable_template_receipt,
-)
+from src.calculator.survival.compile import UncompilableActionError, unrepresentable_template_receipt
 from src.calculator.survival.phases import TransitionRank
 from tests.survival_probe import simulate_survival, survival_of
 
@@ -142,9 +136,7 @@ MIKAELS_WORDING = (
     "champion and heal the target for 100 to 250 (target's level)."
 )
 #: data/items.json id 3140 active Quicksilver branch (templates stripped).
-QUICKSILVER_WORDING = (
-    "Removes all crowd control debuffs (except Airborne) from your champion."
-)
+QUICKSILVER_WORDING = "Removes all crowd control debuffs (except Airborne) from your champion."
 #: data/items.json id 3139 active Quicksilver branch (templates stripped).
 MERCURIAL_WORDING = (
     "Removes all crowd control debuffs (except Airborne) from your champion "
@@ -195,29 +187,16 @@ def _calculate_status(payload: dict) -> tuple[int, dict]:
 
 
 def _events(combat: dict, *, target: str, source: str | None = None) -> list[dict]:
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target
-        and (source is None or event.get("source") == source)
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and (source is None or event.get("source") == source)]
 
 
 def _support_events(combat: dict, *, source: str | None = None) -> list[dict]:
-    return [
-        event
-        for event in combat.get("support_events", [])
-        if source is None or event.get("source") == source
-    ]
+    return [event for event in combat.get("support_events", []) if source is None or event.get("source") == source]
 
 
 def _cc_applied(combat: dict, target: str) -> list[dict]:
     """Events whose control landed (action downtime added)."""
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target and event.get("crowd_control")
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and event.get("crowd_control")]
 
 
 def _main(champion: str = "Lux", *, items: list[str] | None = None) -> dict:
@@ -242,15 +221,8 @@ def _ally(champion: str, *, items: list[str] | None = None) -> dict:
     }
 
 
-def _enemy(
-    champion: str, *, ranks: dict | None = None, options: dict | None = None
-) -> dict:
-    card = {
-        "champion": champion,
-        "level": 18,
-        "items": [],
-        "ability_ranks": ranks or {"Q": 5, "W": 5, "E": 5, "R": 0},
-    }
+def _enemy(champion: str, *, ranks: dict | None = None, options: dict | None = None) -> dict:
+    card = {"champion": champion, "level": 18, "items": [], "ability_ranks": ranks or {"Q": 5, "W": 5, "E": 5, "R": 0}}
     if options is not None:
         card["champion_options"] = options
     return card
@@ -270,11 +242,7 @@ def _lulu_qw() -> dict:
     friendly holds it: the roster's first defender, which is the main
     champion.  The allies are damaged and never polymorphed.
     """
-    return _enemy(
-        "Lulu",
-        ranks={"Q": 5, "W": 5, "E": 0, "R": 0},
-        options={"lulu_whimsy_target": "enemy"},
-    )
+    return _enemy("Lulu", ranks={"Q": 5, "W": 5, "E": 0, "R": 0}, options={"lulu_whimsy_target": "enemy"})
 
 
 def _ahri_e() -> dict:
@@ -287,18 +255,9 @@ def _ahri_e() -> dict:
 # ---------------------------------------------------------------------------
 
 
-def _dummy_combatant(
-    participant_id: str,
-    team: str,
-    health: float = 3000.0,
-) -> Combatant:
+def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0) -> Combatant:
     """Minimal combatant for timeline rows (mirrors the pinned suite)."""
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -340,13 +299,7 @@ def _control_packet(
 
 
 def _damage_packet(
-    time: float,
-    amount: float,
-    *,
-    source: str = "Q",
-    target: str = "target",
-    attacker: str = "enemy",
-    sequence: int = 0,
+    time: float, amount: float, *, source: str = "Q", target: str = "target", attacker: str = "enemy", sequence: int = 0
 ) -> dict:
     """One authored damage packet (wounds a target so heals can apply)."""
     return {
@@ -392,23 +345,10 @@ def _cleanse_packet(
 def _time_stop(time: float, *, duration: float = 2.5, holder: str = "target") -> dict:
     """One mid-fight combat-state stasis packet (a Time Stop the holder
     self-casts), which the walk books as action downtime."""
-    return {
-        "time": time,
-        "kind": "stasis",
-        "duration": duration,
-        "attacker": holder,
-        "source": ZHONYA_SOURCE,
-    }
+    return {"time": time, "kind": "stasis", "duration": duration, "attacker": holder, "source": ZHONYA_SOURCE}
 
 
-def _purify_packet(
-    time: float,
-    *,
-    target: str = "target",
-    attacker: str = "caster",
-    amount: float = 100.0,
-    sequence: int = 0,
-) -> dict:
+def _purify_packet(time: float, *, target: str = "target", attacker: str = "caster", amount: float = 100.0, sequence: int = 0) -> dict:
     """Mikael's Purify as authored today: a heal packet + cleanse marker."""
     return {
         "time": time,
@@ -425,13 +365,7 @@ def _purify_packet(
 
 
 def _movement_packet(
-    time: float,
-    *,
-    target: str = "target",
-    attacker: str = "caster",
-    amount: float = 50.0,
-    duration: float = 2.0,
-    sequence: int = 0,
+    time: float, *, target: str = "target", attacker: str = "caster", amount: float = 50.0, duration: float = 2.0, sequence: int = 0
 ) -> dict:
     """Mercurial's movement as a SEPARATE utility effect (own atoms)."""
     return {
@@ -450,9 +384,7 @@ def _movement_packet(
     }
 
 
-def _black_shield_template(
-    time: float = 0.0, amount: float = 320.0, duration: float = 5.0
-) -> dict:
+def _black_shield_template(time: float = 0.0, amount: float = 320.0, duration: float = 5.0) -> dict:
     """The authored Black Shield support template."""
     return {
         "time": time,
@@ -469,36 +401,16 @@ def _black_shield_template(
 
 def _spell_shield_template(time: float = 0.0, duration: float = 3.0) -> dict:
     """One timed spell-shield template (e.g. Sivir E)."""
-    return {
-        "time": time,
-        "kind": "spell_shield",
-        "duration": duration,
-        "attacker": "caster",
-        "source": "Spell Shield",
-    }
+    return {"time": time, "kind": "spell_shield", "duration": duration, "attacker": "caster", "source": "Spell Shield"}
 
 
 def _simulate(
-    packets: list[dict],
-    supports: list[dict] | None = None,
-    *,
-    combatants: list[Combatant] | None = None,
-    duration: float = 10.0,
+    packets: list[dict], supports: list[dict] | None = None, *, combatants: list[Combatant] | None = None, duration: float = 10.0
 ) -> tuple[dict[str, dict[str, Any]], list[dict]]:
     """One timeline run; returns (survival rows, annotated packets)."""
     if combatants is None:
-        combatants = [
-            _dummy_combatant("enemy", "enemy"),
-            _dummy_combatant("target", "main"),
-            _dummy_combatant("caster", "main"),
-        ]
-    result = simulate_survival(
-        combatants,
-        {"target": packets},
-        {},
-        {"target": supports or []},
-        duration,
-    )
+        combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
+    result = simulate_survival(combatants, {"target": packets}, {}, {"target": supports or []}, duration)
     return result, packets
 
 
@@ -532,22 +444,9 @@ class _CleanseAction:
         self.active_controls = active_controls or []
 
 
-def _interval(
-    kind: str,
-    start: float,
-    end: float,
-    *,
-    source: str = "E",
-    recipient: str = "target",
-) -> dict:
+def _interval(kind: str, start: float, end: float, *, source: str = "E", recipient: str = "target") -> dict:
     """One active-control interval (the walk's interval shape)."""
-    return {
-        "recipient": recipient,
-        "kind": kind,
-        "start": start,
-        "end": end,
-        "source": source,
-    }
+    return {"recipient": recipient, "kind": kind, "start": start, "end": end, "source": source}
 
 
 def _declaration(item: str):
@@ -561,10 +460,7 @@ def _eligibility(item: str = "Quicksilver Sash"):
     ce = _require_contract()
     return ce.CleanseEligibility(
         declaration=_declaration(item),
-        source=SourceReceipt(
-            label="Local League Wiki cache — " + item,
-            url="https://wiki.leagueoflegends.com",
-        ),
+        source=SourceReceipt(label="Local League Wiki cache — " + item, url="https://wiki.leagueoflegends.com"),
     )
 
 
@@ -609,9 +505,7 @@ def test_r1_mikaels_heals_the_selected_ally_only_and_truncates_nothing_today():
     assert ashe["healing_received"] == pytest.approx(0.0)
     assert main["healing_received"] == pytest.approx(0.0)
     assert main["action_downtime"] == pytest.approx(2.0)
-    assert [
-        (i["kind"], i["start"], i["end"]) for i in main["crowd_control_intervals"]
-    ] == [("polymorph", 0.25, 2.25)]
+    assert [(i["kind"], i["start"], i["end"]) for i in main["crowd_control_intervals"]] == [("polymorph", 0.25, 2.25)]
     for row in (jinx, ashe):
         assert row["action_downtime"] == pytest.approx(0.0)
         assert row["crowd_control_intervals"] == []
@@ -654,13 +548,8 @@ def test_r1_mikaels_heals_the_selected_ally_only_and_truncates_nothing_today():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("selected", "selected_ally", "other_ally"),
-    [(0, "ally:Jinx", "ally:Ashe"), (1, "ally:Ashe", "ally:Jinx")],
-)
-def test_r2_mikaels_target_choice_receipt_follows_the_selection(
-    selected, selected_ally, other_ally
-):
+@pytest.mark.parametrize(("selected", "selected_ally", "other_ally"), [(0, "ally:Jinx", "ally:Ashe"), (1, "ally:Ashe", "ally:Jinx")])
+def test_r2_mikaels_target_choice_receipt_follows_the_selection(selected, selected_ally, other_ally):
     """App level, CURRENT + NEW-CONTRACT: with Mikael's Purify GATED while
     the caster is crowd-controlled (R22 — binary evidence: 3222Active has
     no canCastWhileDisabled), the app-level activation fires only AFTER the
@@ -740,11 +629,7 @@ def test_r3_mikaels_truncates_only_the_selected_allys_interval():
         ],
         "ally:two": [_control_packet(1.0, duration=2.0, source="E", target="ally:two")],
     }
-    support_effects = {
-        "ally:one": [
-            _purify_packet(1.5, target="ally:one", attacker="caster", amount=100.0)
-        ]
-    }
+    support_effects = {"ally:one": [_purify_packet(1.5, target="ally:one", attacker="caster", amount=100.0)]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
 
     # CURRENT behavior: the heal applies to the CC'd recipient; the cleanse
@@ -762,27 +647,15 @@ def test_r3_mikaels_truncates_only_the_selected_allys_interval():
     assert receipt["target"] == "ally:one"
     assert receipt["decision"]["reason"] == ""
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(1.5),
-            "end": pytest.approx(3.0),
-            "reason": "",
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(1.5), "end": pytest.approx(3.0), "reason": ""}
     ]
-    assert [(i["kind"], i["start"], i["end"]) for i in receipt["intervals_after"]] == [
-        ("stun", 1.0, 1.5)
-    ]
+    assert [(i["kind"], i["start"], i["end"]) for i in receipt["intervals_after"]] == [("stun", 1.0, 1.5)]
     assert receipt["heal"]["amount"] == pytest.approx(100.0)
     assert one["action_downtime"] == pytest.approx(0.5)
-    assert [
-        (i["kind"], i["start"], i["end"]) for i in one["crowd_control_intervals"]
-    ] == [("stun", 1.0, 1.5)]
+    assert [(i["kind"], i["start"], i["end"]) for i in one["crowd_control_intervals"]] == [("stun", 1.0, 1.5)]
     two = result["ally:two"]
     assert "cleanse" not in two
-    assert [
-        (i["kind"], i["start"], i["end"]) for i in two["crowd_control_intervals"]
-    ] == [("stun", 1.0, 3.0)]
+    assert [(i["kind"], i["start"], i["end"]) for i in two["crowd_control_intervals"]] == [("stun", 1.0, 3.0)]
 
 
 # ---------------------------------------------------------------------------
@@ -803,13 +676,7 @@ def test_r4_cleanse_declarations_three_sourced_items():
     assert mikaels["item"] == "Mikael's Blessing"
     assert mikaels["active_name"] == "Purify"
     assert mikaels["target_scope"] == "explicit_selected_ally"
-    assert mikaels["excluded_control_kinds"] == (
-        "airborne",
-        "blind",
-        "disarm",
-        "nearsight",
-        "suppression",
-    )
+    assert mikaels["excluded_control_kinds"] == ("airborne", "blind", "disarm", "nearsight", "suppression")
     assert mikaels["cooldown_seconds"] is None  # items.json active cooldown null
     assert mikaels["cooldown_source_gap"] is True
     heal = mikaels["heal"]
@@ -855,15 +722,10 @@ def test_quicksilver_movement_atom_and_declaration_share_one_accessor():
     """
     _require_contract()
     sourced = mercurial_quicksilver_movement()
-    movement = cleanse_declarations.ITEM_CLEANSE_DECLARATIONS["Mercurial Scimitar"][
-        "movement"
-    ]
+    movement = cleanse_declarations.ITEM_CLEANSE_DECLARATIONS["Mercurial Scimitar"]["movement"]
     assert movement["amount"] == sourced["move_speed_percent"]
     assert movement["duration"] == sourced["duration_seconds"]
-    assert cleanse_declarations.MERCURIAL_MOVEMENT_ATOM["values"] == [
-        sourced["move_speed_percent"],
-        sourced["duration_seconds"],
-    ]
+    assert cleanse_declarations.MERCURIAL_MOVEMENT_ATOM["values"] == [sourced["move_speed_percent"], sourced["duration_seconds"]]
     assert cleanse_declarations.MERCURIAL_MOVEMENT_ATOM == MERCURIAL_MOVEMENT_ATOM
 
 
@@ -889,33 +751,19 @@ def test_r5_mikaels_excluded_kinds_per_sourced_wording():
     Mikael's and only for Mikael's; the wording receipt cites the branch."""
     _require_contract()
     mikaels = cleanse_declarations.ITEM_CLEANSE_DECLARATIONS["Mikael's Blessing"]
-    assert mikaels["excluded_control_kinds"] == (
-        "airborne",
-        "blind",
-        "disarm",
-        "nearsight",
-        "suppression",
-    )
+    assert mikaels["excluded_control_kinds"] == ("airborne", "blind", "disarm", "nearsight", "suppression")
     # Row-specific: QSS/Mercurial exclude ONLY airborne.
     for item in ("Quicksilver Sash", "Mercurial Scimitar"):
-        assert cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[item][
-            "excluded_control_kinds"
-        ] == ("airborne",)
+        assert cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[item]["excluded_control_kinds"] == ("airborne",)
     # The declaration's source receipt reproduces the cached branch wording.
-    assert any(
-        MIKAELS_WORDING in str(receipt) for receipt in mikaels["source_receipts"]
-    )
+    assert any(MIKAELS_WORDING in str(receipt) for receipt in mikaels["source_receipts"])
     assert any(
         QUICKSILVER_WORDING in str(receipt)
-        for receipt in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[
-            "Quicksilver Sash"
-        ]["source_receipts"]
+        for receipt in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS["Quicksilver Sash"]["source_receipts"]
     )
     assert any(
         MERCURIAL_WORDING in str(receipt)
-        for receipt in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[
-            "Mercurial Scimitar"
-        ]["source_receipts"]
+        for receipt in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS["Mercurial Scimitar"]["source_receipts"]
     )
     # Blind/disarm are known SOFT kinds (never add downtime) and nearsight
     # is not even in the known set — the exclusion stays sourced per item.
@@ -935,20 +783,14 @@ def test_r6_mikaels_does_not_cleanse_suppression():
     excluded_control_kind reason.  A-dependent: the cached item wording
     (id 3222, 'except ... Suppression') is the pin; if RLM-2 A's audit of
     the removable-CC list contradicts it, the owner flips this row."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-        _dummy_combatant("caster", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
     incoming = {
         "target": [
             _control_packet(1.0, duration=2.0, source="E", kind="stun"),
             _control_packet(1.5, duration=2.0, source="R", kind="suppression"),
         ]
     }
-    support_effects = {
-        "target": [_purify_packet(2.0, target="target", attacker="caster")]
-    }
+    support_effects = {"target": [_purify_packet(2.0, target="target", attacker="caster")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     # CURRENT: no truncation anywhere.
     assert result["target"]["action_downtime"] == pytest.approx(2.5)
@@ -958,13 +800,7 @@ def test_r6_mikaels_does_not_cleanse_suppression():
     receipt = result["target"]["cleanse"]
     assert receipt["decision"]["reason"] == ""
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(2.0),
-            "end": pytest.approx(3.0),
-            "reason": "",
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(2.0), "end": pytest.approx(3.0), "reason": ""}
     ]
     assert receipt["rejected_controls"] == [
         {
@@ -976,10 +812,7 @@ def test_r6_mikaels_does_not_cleanse_suppression():
         }
     ]
     kept = result["target"]["crowd_control_intervals"]
-    assert [(i["kind"], i["start"], i["end"]) for i in kept] == [
-        ("stun", 1.0, 2.0),
-        ("suppression", 1.5, 3.5),
-    ]
+    assert [(i["kind"], i["start"], i["end"]) for i in kept] == [("stun", 1.0, 2.0), ("suppression", 1.5, 3.5)]
     # The suppression's own downtime contribution is untouched.
     assert result["target"]["action_downtime"] == pytest.approx(2.5)
 
@@ -989,13 +822,7 @@ def test_r6_mikaels_does_not_cleanse_suppression():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("item", "source"),
-    [
-        ("Quicksilver Sash", QUICKSILVER_SOURCE),
-        ("Mercurial Scimitar", MERCURIAL_SOURCE),
-    ],
-)
+@pytest.mark.parametrize(("item", "source"), [("Quicksilver Sash", QUICKSILVER_SOURCE), ("Mercurial Scimitar", MERCURIAL_SOURCE)])
 def test_r7_qss_and_mercurial_self_cast_denied_while_suppressed(item, source):
     """Timeline level, NEW-CONTRACT (PRIMARY, castability): the binary
     evidence (QuicksilverSash.mSpell / ItemMercurial.mSpell carry
@@ -1007,18 +834,9 @@ def test_r7_qss_and_mercurial_self_cast_denied_while_suppressed(item, source):
     untouched, and the use is NOT consumed.  The wording-based removal
     variant is the xfailed alternate; the removal SET stays pinned in
     R4/R5 (excluded_control_kinds == ("airborne",))."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
-    incoming = {
-        "target": [_control_packet(1.0, duration=2.0, source="R", kind="suppression")]
-    }
-    support_effects = {
-        "target": [
-            _cleanse_packet(1.5, source=source, target="target", attacker="target")
-        ]
-    }
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
+    incoming = {"target": [_control_packet(1.0, duration=2.0, source="R", kind="suppression")]}
+    support_effects = {"target": [_cleanse_packet(1.5, source=source, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     # CURRENT: the packet rides the gate today (applied as utility) and the
     # interval stands.
@@ -1048,9 +866,7 @@ def test_r7_qss_and_mercurial_self_cast_denied_while_suppressed(item, source):
     assert use["uses_before"] == 1
     assert use["uses_after"] == 1
     # The removal SET (per the item wording) stays pinned in the declaration.
-    assert cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[item][
-        "excluded_control_kinds"
-    ] == ("airborne",)
+    assert cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[item]["excluded_control_kinds"] == ("airborne",)
 
 
 # NOTE: the alternate suppression-removal variant (self-cast removes
@@ -1082,13 +898,8 @@ def test_resolve_excluded_kinds_is_the_one_umbrella_reader():
 
     assert ce.resolve_excluded_kinds(()) == ce.NEVER_CLEANSABLE_CONTROL_KINDS
     for named in sorted(DISPLACEMENT_CC_KINDS):
-        assert (
-            ce.resolve_excluded_kinds((named,))
-            == DISPLACEMENT_CC_KINDS | ce.NEVER_CLEANSABLE_CONTROL_KINDS
-        )
-    assert ce.resolve_excluded_kinds(("stun",)) == (
-        frozenset({"stun"}) | ce.NEVER_CLEANSABLE_CONTROL_KINDS
-    )
+        assert ce.resolve_excluded_kinds((named,)) == DISPLACEMENT_CC_KINDS | ce.NEVER_CLEANSABLE_CONTROL_KINDS
+    assert ce.resolve_excluded_kinds(("stun",)) == (frozenset({"stun"}) | ce.NEVER_CLEANSABLE_CONTROL_KINDS)
     # The resolver is exported, so a consumer cannot grow a second reader
     # without reaching past the module's declared surface.
     assert "resolve_excluded_kinds" in ce.__all__
@@ -1098,22 +909,14 @@ def test_a_stasis_is_refused_even_though_no_declaration_carves_it_out():
     """Stasis is a property of the KIND, not of an item's tooltip: Mikael's
     wording never mentions it, and Purify still cannot touch it."""
     _require_contract()
-    assert (
-        "stasis"
-        not in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS["Mikael's Blessing"][
-            "excluded_control_kinds"
-        ]
-    )
+    assert "stasis" not in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS["Mikael's Blessing"]["excluded_control_kinds"]
     decision = _eligibility("Mikael's Blessing").decide(
         _CleanseAction(
             item="Mikael's Blessing",
             source_key=MIKAELS_SOURCE,
             target="target",
             holder="caster",
-            active_controls=[
-                _interval("stasis", 1.0, 3.0, source="Zhonya's Hourglass"),
-                _interval("stun", 1.0, 3.0),
-            ],
+            active_controls=[_interval("stasis", 1.0, 3.0, source="Zhonya's Hourglass"), _interval("stun", 1.0, 3.0)],
         )
     )
     assert decision.eligible is True
@@ -1139,51 +942,25 @@ def test_a_self_cast_is_denied_under_stasis_as_it_is_under_suppression():
     ce = _require_contract()
     assert frozenset({"stasis", "suppression"}) == ce.CAST_BLOCKING_CONTROL_KINDS
     decision = _eligibility("Quicksilver Sash").decide(
-        _CleanseAction(
-            active_controls=[
-                _interval("stasis", 1.0, 3.0, source="Zhonya's Hourglass"),
-                _interval("stun", 1.0, 3.0),
-            ]
-        )
+        _CleanseAction(active_controls=[_interval("stasis", 1.0, 3.0, source="Zhonya's Hourglass"), _interval("stun", 1.0, 3.0)])
     )
     assert decision.eligible is False
     assert decision.reason == "caster_control_blocks_cleanse"
     assert decision.use_consumed is False
     assert decision.removed_controls == []
-    assert {row["control_kind"] for row in decision.rejected_controls} == {
-        "stasis",
-        "stun",
-    }
+    assert {row["control_kind"] for row in decision.rejected_controls} == {"stasis", "stun"}
 
 
-@pytest.mark.parametrize(
-    ("item", "source"),
-    [
-        ("Quicksilver Sash", QUICKSILVER_SOURCE),
-        ("Mercurial Scimitar", MERCURIAL_SOURCE),
-    ],
-)
+@pytest.mark.parametrize(("item", "source"), [("Quicksilver Sash", QUICKSILVER_SOURCE), ("Mercurial Scimitar", MERCURIAL_SOURCE)])
 def test_a_mid_fight_time_stop_denies_the_self_cast_and_keeps_the_use(item, source):
     """Timeline level: a combat-state Time Stop is action downtime, not a
     control packet, so the walk has to hand the kernel the downtime ledger's
     stasis for the castability rule to reach it.  The same fight without the
     Time Stop is the control: there the self-cast fires and spends the use."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(1.0, duration=3.0, source="E")]}
-    stopped = {
-        "target": [
-            _time_stop(1.5),
-            _cleanse_packet(2.0, source=source, target="target", attacker="target"),
-        ]
-    }
-    free = {
-        "target": [
-            _cleanse_packet(2.0, source=source, target="target", attacker="target")
-        ]
-    }
+    stopped = {"target": [_time_stop(1.5), _cleanse_packet(2.0, source=source, target="target", attacker="target")]}
+    free = {"target": [_cleanse_packet(2.0, source=source, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, stopped, 10.0)["target"]
     _require_contract()
     assert result["stasis_until"] == pytest.approx(4.0)
@@ -1223,16 +1000,9 @@ def test_a_cc_kind_stasis_reaches_the_kernel_once():
     """Timeline level: a stasis authored as crowd control (Bard R) is written
     to both the crowd-control and the action-downtime ledger, so the kernel
     must see one row and reject it once."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
-    incoming = {
-        "target": [_control_packet(1.0, duration=2.5, source="R", kind="stasis")]
-    }
-    support_effects = {
-        "target": [_cleanse_packet(1.5, target="target", attacker="target")]
-    }
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
+    incoming = {"target": [_control_packet(1.0, duration=2.5, source="R", kind="stasis")]}
+    support_effects = {"target": [_cleanse_packet(1.5, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     _require_contract()
     receipt = result["target"]["cleanse"]
@@ -1248,12 +1018,7 @@ def test_a_cc_kind_stasis_reaches_the_kernel_once():
         }
     ]
     assert receipt["active_controls_before"] == [
-        {
-            "control_kind": "stasis",
-            "source": "R",
-            "start": pytest.approx(1.0),
-            "end": pytest.approx(3.5),
-        }
+        {"control_kind": "stasis", "source": "R", "start": pytest.approx(1.0), "end": pytest.approx(3.5)}
     ]
 
 
@@ -1264,34 +1029,19 @@ def test_a_cc_kind_stasis_reaches_the_kernel_once():
 
 @pytest.mark.parametrize(
     ("item", "packet_builder"),
-    [
-        ("Mikael's Blessing", _purify_packet),
-        ("Quicksilver Sash", _cleanse_packet),
-        ("Mercurial Scimitar", _cleanse_packet),
-    ],
+    [("Mikael's Blessing", _purify_packet), ("Quicksilver Sash", _cleanse_packet), ("Mercurial Scimitar", _cleanse_packet)],
 )
 def test_r8_airborne_is_never_cleansed(item, packet_builder):
     """Timeline level, NEW-CONTRACT: every item's sourced wording excludes
     airborne, so an active airborne interval always survives the cleanse —
     rejected with the named excluded_control_kind reason, never truncated."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-        _dummy_combatant("caster", "main"),
-    ]
-    incoming = {
-        "target": [_control_packet(1.0, duration=2.0, source="Q", kind="airborne")]
-    }
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
+    incoming = {"target": [_control_packet(1.0, duration=2.0, source="Q", kind="airborne")]}
     if item == "Mikael's Blessing":
         activation = packet_builder(1.5, target="target", attacker="caster")
     else:
         activation = packet_builder(
-            1.5,
-            target="target",
-            attacker="target",
-            source=(
-                MERCURIAL_SOURCE if item == "Mercurial Scimitar" else QUICKSILVER_SOURCE
-            ),
+            1.5, target="target", attacker="target", source=(MERCURIAL_SOURCE if item == "Mercurial Scimitar" else QUICKSILVER_SOURCE)
         )
     support_effects = {"target": [activation]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
@@ -1324,15 +1074,9 @@ def test_r9_soft_slow_never_creates_downtime_and_blocking_kinds_are_removed():
     adds no interval and no downtime today (CURRENT), and since no interval
     exists the cleanse receipt names control_not_active (NEW-CONTRACT);
     root/stun/charm/fear are blocking kinds the declarations remove."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-        _dummy_combatant("caster", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
     incoming = {"target": [_control_packet(1.0, duration=2.0, source="W", kind="slow")]}
-    support_effects = {
-        "target": [_cleanse_packet(1.5, target="target", attacker="target")]
-    }
+    support_effects = {"target": [_cleanse_packet(1.5, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     # CURRENT: the slow-only control adds no interval and no downtime.
     assert result["target"]["crowd_control_intervals"] == []
@@ -1352,19 +1096,12 @@ def test_r9_soft_slow_never_creates_downtime_and_blocking_kinds_are_removed():
         decision = _eligibility("Quicksilver Sash").decide(action)
         assert decision.eligible is True, kind
         assert decision.reason == "", kind
-        kept, removed = control_intervals.truncate_intervals(
-            [_interval(kind, 1.0, 3.0)], 1.5, {kind}
-        )
+        kept, removed = control_intervals.truncate_intervals([_interval(kind, 1.0, 3.0)], 1.5, {kind})
         assert kept == [_interval(kind, 1.0, 1.5)]
         assert removed == [_interval(kind, 1.5, 3.0)]
     for item in ("Mikael's Blessing", "Quicksilver Sash", "Mercurial Scimitar"):
         for kind in ("root", "stun", "charm", "fear", "slow"):
-            assert (
-                kind
-                not in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[item][
-                    "excluded_control_kinds"
-                ]
-            )
+            assert kind not in cleanse_declarations.ITEM_CLEANSE_DECLARATIONS[item]["excluded_control_kinds"]
 
 
 # ---------------------------------------------------------------------------
@@ -1379,13 +1116,8 @@ def test_r10_no_active_control_qss_use_consumed_receipt_names_the_rule():
     names control_not_active.  The receipt must name the rule; the pinned
     rule is that an activation always consumes the use (in-game activating
     QSS with nothing to remove still starts the cooldown)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
-    support_effects = {
-        "target": [_cleanse_packet(1.5, target="target", attacker="target")]
-    }
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
+    support_effects = {"target": [_cleanse_packet(1.5, target="target", attacker="target")]}
     result = simulate_survival(combatants, {}, {}, support_effects, 10.0)
     assert result["target"]["action_downtime"] == pytest.approx(0.0)
 
@@ -1410,17 +1142,9 @@ def test_r10_no_active_control_mikaels_heal_still_fires():
     """Timeline: with no active control, Purify's heal still fires
     (CURRENT — the heal is unconditional in the item wording) and the
     contract receipt attaches the heal while naming control_not_active."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-        _dummy_combatant("caster", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
     incoming = {"target": [_damage_packet(0.5, 500.0, target="target")]}
-    support_effects = {
-        "target": [
-            _purify_packet(1.5, target="target", attacker="caster", amount=100.0)
-        ]
-    }
+    support_effects = {"target": [_purify_packet(1.5, target="target", attacker="caster", amount=100.0)]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     # CURRENT: the heal applies with no control present.
     assert result["target"]["healing_received"] == pytest.approx(100.0)
@@ -1439,15 +1163,10 @@ def test_r10_no_active_control_mercurial_movement_still_grants():
     grants (CURRENT — recorded as a movement utility packet) and the
     contract receipt attaches the movement entry while naming
     control_not_active."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     support_effects = {
         "target": [
-            _cleanse_packet(
-                1.5, source=MERCURIAL_SOURCE, target="target", attacker="target"
-            ),
+            _cleanse_packet(1.5, source=MERCURIAL_SOURCE, target="target", attacker="target"),
             _movement_packet(1.5, target="target", attacker="target"),
         ]
     }
@@ -1461,9 +1180,7 @@ def test_r10_no_active_control_mercurial_movement_still_grants():
     assert movement["amount"] == pytest.approx(50.0)
     assert movement["duration"] == pytest.approx(2.0)
     assert movement["source"] == MERCURIAL_SOURCE
-    assert {atom["hash"] for atom in movement["source_atoms"]} == {
-        "5e5f100f08a793f9"  # control.movement_speed 50%/2s (items.json 3139)
-    }
+    assert {atom["hash"] for atom in movement["source_atoms"]} == {"5e5f100f08a793f9"}  # control.movement_speed 50%/2s (items.json 3139)
 
 
 # ---------------------------------------------------------------------------
@@ -1477,10 +1194,7 @@ def test_r11_control_before_at_and_after_activation():
     removed entirely (its packet resolves before the cleanse in the walk's
     total order), and a control landing AFTER activation applies in full.
     CURRENT: the walk truncates nothing (all four intervals stand)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {
         "target": [
             # A: ends before activation -> historical, remains.
@@ -1493,9 +1207,7 @@ def test_r11_control_before_at_and_after_activation():
             _control_packet(3.0, duration=1.0, source="D", kind="stun", sequence=3),
         ]
     }
-    support_effects = {
-        "target": [_cleanse_packet(2.0, target="target", attacker="target")]
-    }
+    support_effects = {"target": [_cleanse_packet(2.0, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     # NEW-CONTRACT: A remains [0.5,1.5]; B clamped [1.0,2.0]; C removed;
     # D applies [3.0,4.0].
@@ -1505,24 +1217,16 @@ def test_r11_control_before_at_and_after_activation():
     assert receipt["decision"]["reason"] == ""
     assert receipt["downtime_before"] == pytest.approx(3.5)
     kept = receipt["intervals_after"]
-    assert [(i["source"], i["start"], i["end"]) for i in kept] == [
+    assert [(i["source"], i["start"], i["end"]) for i in kept] == [("A", 0.5, 1.5), ("B", 1.0, 2.0), ("D", 3.0, 4.0)]
+    assert receipt["downtime_after"] == pytest.approx(2.5)
+    removed_by_source = {i["source"]: (i["start"], i["end"]) for i in receipt["removed_controls"]}
+    assert removed_by_source == {"B": (pytest.approx(2.0), pytest.approx(3.5)), "C": (pytest.approx(2.0), pytest.approx(4.0))}
+    assert result["target"]["action_downtime"] == pytest.approx(2.5)
+    assert [(i["source"], i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]] == [
         ("A", 0.5, 1.5),
         ("B", 1.0, 2.0),
         ("D", 3.0, 4.0),
     ]
-    assert receipt["downtime_after"] == pytest.approx(2.5)
-    removed_by_source = {
-        i["source"]: (i["start"], i["end"]) for i in receipt["removed_controls"]
-    }
-    assert removed_by_source == {
-        "B": (pytest.approx(2.0), pytest.approx(3.5)),
-        "C": (pytest.approx(2.0), pytest.approx(4.0)),
-    }
-    assert result["target"]["action_downtime"] == pytest.approx(2.5)
-    assert [
-        (i["source"], i["start"], i["end"])
-        for i in result["target"]["crowd_control_intervals"]
-    ] == [("A", 0.5, 1.5), ("B", 1.0, 2.0), ("D", 3.0, 4.0)]
 
 
 # ---------------------------------------------------------------------------
@@ -1536,32 +1240,20 @@ def test_r12_overlapping_stun_and_suppression_only_stun_truncated():
     while the suppression (excluded) is untouched — the receipt lists the
     removed tail and the rejected suppression with its reason, and the
     survival downtime equals the merged kept intervals."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-        _dummy_combatant("caster", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
     incoming = {
         "target": [
             _control_packet(1.0, duration=2.0, source="E", kind="stun"),
             _control_packet(1.5, duration=1.25, source="R", kind="suppression"),
         ]
     }
-    support_effects = {
-        "target": [_purify_packet(2.5, target="target", attacker="caster")]
-    }
+    support_effects = {"target": [_purify_packet(2.5, target="target", attacker="caster")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     _require_contract()
     receipt = result["target"]["cleanse"]
     assert receipt["decision"]["reason"] == ""
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(2.5),
-            "end": pytest.approx(3.0),
-            "reason": "",
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(2.5), "end": pytest.approx(3.0), "reason": ""}
     ]
     assert receipt["rejected_controls"] == [
         {
@@ -1573,10 +1265,7 @@ def test_r12_overlapping_stun_and_suppression_only_stun_truncated():
         }
     ]
     kept = result["target"]["crowd_control_intervals"]
-    assert [(i["kind"], i["start"], i["end"]) for i in kept] == [
-        ("stun", 1.0, 2.5),
-        ("suppression", 1.5, 2.75),
-    ]
+    assert [(i["kind"], i["start"], i["end"]) for i in kept] == [("stun", 1.0, 2.5), ("suppression", 1.5, 2.75)]
     # Downtime = merged kept intervals (the overlap hides part of the tail).
     assert result["target"]["action_downtime"] == pytest.approx(1.75)
     assert receipt["downtime_before"] == pytest.approx(2.0)
@@ -1594,47 +1283,23 @@ def test_r13_two_controls_ending_at_different_times_each_tail_removed():
     interval is removed (the root's longer tail is fully removed — not
     clamped to the stun's end), the receipts list both tails, and the
     survival downtime is the merged kept set."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-        _dummy_combatant("caster", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
     incoming = {
-        "target": [
-            _control_packet(1.0, duration=2.0, source="E", kind="stun"),
-            _control_packet(2.0, duration=2.0, source="Q", kind="root"),
-        ]
+        "target": [_control_packet(1.0, duration=2.0, source="E", kind="stun"), _control_packet(2.0, duration=2.0, source="Q", kind="root")]
     }
-    support_effects = {
-        "target": [_purify_packet(2.5, target="target", attacker="caster")]
-    }
+    support_effects = {"target": [_purify_packet(2.5, target="target", attacker="caster")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
 
     _require_contract()
     receipt = result["target"]["cleanse"]
     assert receipt["decision"]["reason"] == ""
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(2.5),
-            "end": pytest.approx(3.0),
-            "reason": "",
-        },
-        {
-            "control_kind": "root",
-            "source": "Q",
-            "start": pytest.approx(2.5),
-            "end": pytest.approx(4.0),
-            "reason": "",
-        },
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(2.5), "end": pytest.approx(3.0), "reason": ""},
+        {"control_kind": "root", "source": "Q", "start": pytest.approx(2.5), "end": pytest.approx(4.0), "reason": ""},
     ]
     assert receipt["rejected_controls"] == []
     kept = result["target"]["crowd_control_intervals"]
-    assert [(i["kind"], i["start"], i["end"]) for i in kept] == [
-        ("stun", 1.0, 2.5),
-        ("root", 2.0, 2.5),
-    ]
+    assert [(i["kind"], i["start"], i["end"]) for i in kept] == [("stun", 1.0, 2.5), ("root", 2.0, 2.5)]
     assert result["target"]["action_downtime"] == pytest.approx(1.5)
     assert receipt["downtime_after"] == pytest.approx(1.5)
 
@@ -1649,10 +1314,7 @@ def test_r14_repeated_use_second_activation_fails_closed():
     second activation is denied with the named use_spent reason and the
     cooldown receipt names the source gap (items.json carries no cooldown
     for any of the three actives — the kernel must not invent one)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(1.0, duration=2.0, source="E", kind="stun")]}
     support_effects = {
         "target": [
@@ -1667,10 +1329,7 @@ def test_r14_repeated_use_second_activation_fails_closed():
     first = result["target"]["cleanse"]
     assert first["decision"]["reason"] == ""
     assert first["use_consumed"] is True
-    assert [
-        (i["kind"], i["start"], i["end"])
-        for i in result["target"]["crowd_control_intervals"]
-    ] == [("stun", 1.0, 1.5)]
+    assert [(i["kind"], i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]] == [("stun", 1.0, 1.5)]
     use = result["target"]["cleanse_use"]
     assert use["uses_before"] == 1
     assert use["uses_after"] == 0
@@ -1679,22 +1338,17 @@ def test_r14_repeated_use_second_activation_fails_closed():
     assert use["cooldown_source_gap"] is True
     # The second activation's denial is receipted (walk-level) and the
     # kernel decision names the spent use.
-    assert result["target"]["cleanse_denied"] == [
-        {"time": pytest.approx(2.0), "reason": "use_spent"}
-    ]
+    assert result["target"]["cleanse_denied"] == [{"time": pytest.approx(2.0), "reason": "use_spent"}]
     # Kernel: use_spent is decided ONLY from the holder's live use state —
     # a fully-historical interval with a fresh one-use holder is
     # control_not_active (the use is still consumed); with
     # holder uses_remaining == 0 the decision is use_spent and does NOT
     # consume.
-    decision = _eligibility("Quicksilver Sash").decide(
-        _CleanseAction(time=2.0, active_controls=[_interval("stun", 1.0, 1.5)])
-    )
+    decision = _eligibility("Quicksilver Sash").decide(_CleanseAction(time=2.0, active_controls=[_interval("stun", 1.0, 1.5)]))
     assert decision.eligible is False
     assert decision.reason == "control_not_active"
     spent = _eligibility("Quicksilver Sash").decide(
-        _CleanseAction(time=2.0, active_controls=[_interval("stun", 1.0, 1.5)]),
-        holder={"uses_remaining": 0},
+        _CleanseAction(time=2.0, active_controls=[_interval("stun", 1.0, 1.5)]), holder={"uses_remaining": 0}
     )
     assert spent.eligible is False
     assert spent.reason == "use_spent"
@@ -1708,13 +1362,8 @@ def test_r14_repeated_use_second_activation_fails_closed():
 
 def _r15_world():
     """An enemy, a main target, and one cleanse packet on that target."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
-    support_effects = {
-        "target": [_cleanse_packet(1.5, target="target", attacker="target")]
-    }
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
+    support_effects = {"target": [_cleanse_packet(1.5, target="target", attacker="target")]}
     return combatants, support_effects
 
 
@@ -1723,13 +1372,7 @@ def test_r15_unknown_control_kind_is_refused_by_the_closed_vocabulary():
     before the walk: a misspelled kind never authors a no-op control."""
     combatants, support_effects = _r15_world()
     with pytest.raises(ValueError, match="CC_KIND_VOCABULARY"):
-        simulate_survival(
-            combatants,
-            {"target": [_control_packet(1.0, duration=2.0, source="?", kind="dance")]},
-            {},
-            support_effects,
-            10.0,
-        )
+        simulate_survival(combatants, {"target": [_control_packet(1.0, duration=2.0, source="?", kind="dance")]}, {}, support_effects, 10.0)
 
 
 def test_r15_the_kernel_seam_classifies_an_unknown_kind_as_unknown():
@@ -1739,14 +1382,10 @@ def test_r15_the_kernel_seam_classifies_an_unknown_kind_as_unknown():
     _require_contract()
     profile = classify_control(SimpleNamespace(cc_kind="dance"))
     assert profile.unknown is True
-    decision = _eligibility("Quicksilver Sash").decide(
-        _CleanseAction(active_controls=[_interval("dance", 1.0, 3.0)])
-    )
+    decision = _eligibility("Quicksilver Sash").decide(_CleanseAction(active_controls=[_interval("dance", 1.0, 3.0)]))
     assert decision.eligible is False
     assert decision.reason == "unknown_control"
-    kept, removed = control_intervals.truncate_intervals(
-        [_interval("dance", 1.0, 3.0)], 1.5, {"dance"}
-    )
+    kept, removed = control_intervals.truncate_intervals([_interval("dance", 1.0, 3.0)], 1.5, {"dance"})
     assert kept == [_interval("dance", 1.0, 3.0)]
     assert removed == []
 
@@ -1758,11 +1397,7 @@ def test_r15_a_known_non_blocking_kind_authors_no_downtime():
     combatants, support_effects = _r15_world()
     assert classify_control(SimpleNamespace(cc_kind="slow")).blocking is False
     result = simulate_survival(
-        combatants,
-        {"target": [_control_packet(1.0, duration=2.0, source="?", kind="slow")]},
-        {},
-        support_effects,
-        10.0,
+        combatants, {"target": [_control_packet(1.0, duration=2.0, source="?", kind="slow")]}, {}, support_effects, 10.0
     )
     assert result["target"]["action_downtime"] == pytest.approx(0.0)
     assert result["target"]["crowd_control_intervals"] == []
@@ -1783,17 +1418,9 @@ def test_r16_spell_shield_blocked_control_not_present_at_cleanse():
     the spell-shield block receipt stands — the pinned walk order
     (stasis -> projectile -> spell shield -> CC immunity -> damage) is
     unchanged."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(1.0, duration=2.0, source="E", kind="stun")]}
-    support_effects = {
-        "target": [
-            _spell_shield_template(),
-            _cleanse_packet(2.0, target="target", attacker="target"),
-        ]
-    }
+    support_effects = {"target": [_spell_shield_template(), _cleanse_packet(2.0, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     (control,) = incoming["target"]
     assert control["skipped_reason"] == "spell_shield"
@@ -1811,17 +1438,9 @@ def test_r16_immunity_blocked_control_not_present_at_cleanse():
     """Timeline: a control blocked by Black Shield immunity is
     NOT present at cleanse time — the blocked receipt stands, zero downtime,
     and the later cleanse names control_not_active."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(1.0, duration=2.0, source="E", kind="stun")]}
-    support_effects = {
-        "target": [
-            _black_shield_template(),
-            _cleanse_packet(2.0, target="target", attacker="target"),
-        ]
-    }
+    support_effects = {"target": [_black_shield_template(), _cleanse_packet(2.0, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     (control,) = incoming["target"]
     assert control["crowd_control_blocked"]["source"] == "Black Shield"
@@ -1845,21 +1464,13 @@ def test_r16_app_spell_shield_blocks_control_mikaels_heal_still_fires():
             "item_options": {"Mikael's Blessing": {"active_seconds": 2.5}},
             "support_target_selections": {"heal:Mikael's Blessing \u2014 Purify": 0},
             "enemies": [_ahri_e()],
-            "allies": [
-                _ally("Sivir", items=["Banshee's Veil"]),
-                _ally("Jinx"),
-            ],
+            "allies": [_ally("Sivir", items=["Banshee's Veil"]), _ally("Jinx")],
         }
     )
     sivir_events = _events(combat, target="ally:Sivir", source="E")
-    blocked = [
-        event for event in sivir_events if event.get("skipped_reason") == "spell_shield"
-    ]
+    blocked = [event for event in sivir_events if event.get("skipped_reason") == "spell_shield"]
     assert blocked
-    assert blocked[0]["spell_shield_source"] in {
-        "Spell Shield",
-        "Banshee's Veil \u2014 Annul",
-    }
+    assert blocked[0]["spell_shield_source"] in {"Spell Shield", "Banshee's Veil \u2014 Annul"}
     assert "crowd_control" not in blocked[0]
     sivir = survival_of(combat, "ally:Sivir")
     assert sivir["action_downtime"] == pytest.approx(0.0)
@@ -1887,22 +1498,13 @@ def test_r17_same_timestamp_control_and_cleanse_total_order():
     (rank 0.0) before the cleanse (rank 1.0), so the same-timestamp
     control is removed ENTIRELY (start >= activation); the outcome is
     deterministic across repeated runs and identified by stable_event_key."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(2.0, duration=2.0, source="E", kind="stun")]}
-    support_effects = {
-        "target": [_cleanse_packet(2.0, target="target", attacker="target")]
-    }
+    support_effects = {"target": [_cleanse_packet(2.0, target="target", attacker="target")]}
 
     def run():
         return simulate_survival(
-            combatants,
-            {"target": [dict(incoming["target"][0])]},
-            {},
-            {"target": [dict(support_effects["target"][0])]},
-            10.0,
+            combatants, {"target": [dict(incoming["target"][0])]}, {}, {"target": [dict(support_effects["target"][0])]}, 10.0
         )
 
     first = run()
@@ -1913,13 +1515,7 @@ def test_r17_same_timestamp_control_and_cleanse_total_order():
     receipt = first["target"]["cleanse"]
     assert receipt["activation_time"] == pytest.approx(2.0)
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(2.0),
-            "end": pytest.approx(4.0),
-            "reason": "",
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(2.0), "end": pytest.approx(4.0), "reason": ""}
     ]
     # The same-timestamp control never survives: no interval remains.
     assert first["target"]["crowd_control_intervals"] == []
@@ -1927,20 +1523,12 @@ def test_r17_same_timestamp_control_and_cleanse_total_order():
 
     # Kernel: the decision identity is the stable event key and the control
     # phase precedes the cleanse phase (arming-priority baseline, R26).
-    control_key = delivery_facts.stable_event_key(
-        SimpleNamespace(time=2.0, source_key="E", sequence=0)
-    )
-    cleanse_key = delivery_facts.stable_event_key(
-        SimpleNamespace(time=2.0, source_key=QUICKSILVER_SOURCE, sequence=0)
-    )
+    control_key = delivery_facts.stable_event_key(SimpleNamespace(time=2.0, source_key="E", sequence=0))
+    cleanse_key = delivery_facts.stable_event_key(SimpleNamespace(time=2.0, source_key=QUICKSILVER_SOURCE, sequence=0))
     assert control_key == "E:2.0:0"
     assert cleanse_key == f"{QUICKSILVER_SOURCE}:2.0:0"
     decision = _eligibility("Quicksilver Sash").decide(
-        _CleanseAction(
-            time=2.0,
-            source_key=support_effects["target"][0]["source_key"],
-            active_controls=[_interval("stun", 2.0, 4.0)],
-        )
+        _CleanseAction(time=2.0, source_key=support_effects["target"][0]["source_key"], active_controls=[_interval("stun", 2.0, 4.0)])
     )
     assert decision.eligible is True
     # After the control phase: a cleanse arms at the end of its
@@ -1958,14 +1546,9 @@ def test_r18_parity_downtime_equals_removed_intervals():
     row's action_downtime after equals the sum of the truncated tails, the
     removed controls equal the receipt list, and the kept intervals equal
     the intervals after — receipts and results cannot drift."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(1.0, duration=1.0, source="E", kind="stun")]}
-    support_effects = {
-        "target": [_cleanse_packet(1.5, target="target", attacker="target")]
-    }
+    support_effects = {"target": [_cleanse_packet(1.5, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     _require_contract()
     receipt = result["target"]["cleanse"]
@@ -1977,12 +1560,8 @@ def test_r18_parity_downtime_equals_removed_intervals():
     # Parity: survival downtime == merged kept intervals; the delta equals
     # the sum of the truncated tails (non-overlapping case).
     assert result["target"]["action_downtime"] == pytest.approx(0.5)
-    assert (receipt["downtime_before"] - receipt["downtime_after"]) == pytest.approx(
-        removed["end"] - removed["start"]
-    )
-    assert [
-        (i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]
-    ] == [(1.0, 1.5)]
+    assert (receipt["downtime_before"] - receipt["downtime_after"]) == pytest.approx(removed["end"] - removed["start"])
+    assert [(i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]] == [(1.0, 1.5)]
     assert [(i["start"], i["end"]) for i in receipt["intervals_after"]] == [(1.0, 1.5)]
 
 
@@ -2007,13 +1586,9 @@ def test_r18_app_parity_today():
         intervals = row["crowd_control_intervals"]
         applied = _cc_applied(combat, pid)
         assert len(intervals) == len(applied) <= 1
-        assert row["action_downtime"] == pytest.approx(
-            sum(interval["end"] - interval["start"] for interval in intervals)
-        )
+        assert row["action_downtime"] == pytest.approx(sum(interval["end"] - interval["start"] for interval in intervals))
         for event, interval in zip(applied, intervals, strict=False):
-            assert event["crowd_control"]["duration"] == pytest.approx(
-                interval["end"] - interval["start"]
-            )
+            assert event["crowd_control"]["duration"] == pytest.approx(interval["end"] - interval["start"])
     assert len(survival_of(combat, "main")["crowd_control_intervals"]) == 1
     # The Purify heal restored exactly the recipient's missing health
     # (Lulu Q lands twice; the heal at 2.5 covers the unhealed remainder).
@@ -2023,9 +1598,7 @@ def test_r18_app_parity_today():
 
     _require_contract()
     receipt = jinx["cleanse"]
-    assert [(i["start"], i["end"]) for i in receipt["intervals_after"]] == [
-        (i["start"], i["end"]) for i in jinx["crowd_control_intervals"]
-    ]
+    assert [(i["start"], i["end"]) for i in receipt["intervals_after"]] == [(i["start"], i["end"]) for i in jinx["crowd_control_intervals"]]
 
 
 # ---------------------------------------------------------------------------
@@ -2040,12 +1613,7 @@ def test_r19_compiled_walk_stages_every_cleanse_shape():
     Movement is still refused with its named receipt, and the three cleanse
     items stay representable as builds."""
     assert unrepresentable_template_receipt({"kind": "cleanse", "amount": 1.0}) is None
-    assert (
-        unrepresentable_template_receipt(
-            {"kind": "movement", "amount": 50.0, "duration": 2.0}
-        )
-        == "support_kind=movement"
-    )
+    assert unrepresentable_template_receipt({"kind": "movement", "amount": 50.0, "duration": 2.0}) == "support_kind=movement"
     assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0}) is None
     for item in ("Mikael's Blessing", "Quicksilver Sash", "Mercurial Scimitar"):
         assert uncompilable_item_receipt([{"name": item}]) is None
@@ -2072,17 +1640,7 @@ def test_r19_compiled_walk_stages_every_cleanse_shape():
 
     with pytest.raises(UncompilableActionError, match="support_kind=movement"):
         _WalkCompiler().add_support_templates(
-            [
-                {
-                    "kind": "movement",
-                    "amount": 1.0,
-                    "attacker": "caster",
-                    "target": "main",
-                    "time": 1.0,
-                }
-            ],
-            0,
-            {"main": 0, "caster": 1},
+            [{"kind": "movement", "amount": 1.0, "attacker": "caster", "target": "main", "time": 1.0}], 0, {"main": 0, "caster": 1}
         )
 
     _require_contract()
@@ -2123,11 +1681,7 @@ def test_r19_the_compiled_marker_survives_onto_the_action():
     }
     assert unrepresentable_template_receipt(template) is None
     compiler = _WalkCompiler()
-    compiler.add_support_templates(
-        [template, {**template, "cleanse": False, "_event_id": "plain"}],
-        0,
-        {"main": 0, "caster": 1},
-    )
+    compiler.add_support_templates([template, {**template, "cleanse": False, "_event_id": "plain"}], 0, {"main": 0, "caster": 1})
     assert [action.cleanse for action in compiler.actions] == [True, False]
 
 
@@ -2158,10 +1712,7 @@ def test_r20_public_receipt_field_sets():
         "source_atoms",
     }
 
-    action = _CleanseAction(
-        item="Quicksilver Sash",
-        active_controls=[_interval("stun", 1.0, 3.0, source="E")],
-    )
+    action = _CleanseAction(item="Quicksilver Sash", active_controls=[_interval("stun", 1.0, 3.0, source="E")])
     decision = _eligibility("Quicksilver Sash").decide(action)
     receipt = decision.public_receipt()
     assert set(receipt) == {
@@ -2184,51 +1735,22 @@ def test_r20_public_receipt_field_sets():
     assert receipt["activation_time"] == pytest.approx(1.5)
     assert receipt["target"] == "target"
     assert receipt["active_controls_before"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(1.0),
-            "end": pytest.approx(3.0),
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(1.0), "end": pytest.approx(3.0)}
     ]
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(1.5),
-            "end": pytest.approx(3.0),
-            "reason": "",
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(1.5), "end": pytest.approx(3.0), "reason": ""}
     ]
     assert receipt["rejected_controls"] == []
-    assert receipt["intervals_after"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(1.0),
-            "end": pytest.approx(1.5),
-        }
-    ]
+    assert receipt["intervals_after"] == [{"control_kind": "stun", "source": "E", "start": pytest.approx(1.0), "end": pytest.approx(1.5)}]
     assert receipt["downtime_before"] == pytest.approx(2.0)
     assert receipt["downtime_after"] == pytest.approx(0.5)
     assert receipt["use_consumed"] is True
 
     # Heal and movement entry shapes (Mikael's heal / Mercurial movement).
     heal_entry = _declaration("Mikael's Blessing")["heal"]
-    assert set(heal_entry) == {
-        "amount_min",
-        "amount_max",
-        "scaling",
-        "source",
-        "source_atoms",
-    }
+    assert set(heal_entry) == {"amount_min", "amount_max", "scaling", "source", "source_atoms"}
     movement_entry = _declaration("Mercurial Scimitar")["movement"]
-    assert set(movement_entry) == {
-        "amount",
-        "duration",
-        "source",
-        "source_atoms",
-    }
+    assert set(movement_entry) == {"amount", "duration", "source", "source_atoms"}
 
 
 # ---------------------------------------------------------------------------
@@ -2266,14 +1788,9 @@ def test_r21_timeline_self_cast_cleanse_rides_the_gate_today():
     never skipped with attacker_state_blocked).  NEW-CONTRACT: the cast
     fires (QSS/Mercurial castability, R27) and truncates the caster's OWN
     stun; the use receipt names fired_while_crowd_controlled=True."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(1.0, duration=2.0, source="E", kind="stun")]}
-    support_effects = {
-        "target": [_cleanse_packet(1.5, target="target", attacker="target")]
-    }
+    support_effects = {"target": [_cleanse_packet(1.5, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     (cleanse,) = support_effects["target"]
     # CURRENT: rides the gate (stays true after integration — the cast
@@ -2286,18 +1803,9 @@ def test_r21_timeline_self_cast_cleanse_rides_the_gate_today():
     receipt = result["target"]["cleanse"]
     assert receipt["decision"]["reason"] == ""
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": "stun",
-            "source": "E",
-            "start": pytest.approx(1.5),
-            "end": pytest.approx(3.0),
-            "reason": "",
-        }
+        {"control_kind": "stun", "source": "E", "start": pytest.approx(1.5), "end": pytest.approx(3.0), "reason": ""}
     ]
-    assert [
-        (i["kind"], i["start"], i["end"])
-        for i in result["target"]["crowd_control_intervals"]
-    ] == [("stun", 1.0, 1.5)]
+    assert [(i["kind"], i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]] == [("stun", 1.0, 1.5)]
     assert result["target"]["action_downtime"] == pytest.approx(0.5)
     use = result["target"]["cleanse_use"]
     assert use["uses_before"] == 1
@@ -2319,27 +1827,15 @@ def test_r22_mikaels_heal_stays_gated_while_caster_is_ccd():
     rule (fired_while_crowd_controlled=False) and the use is NOT consumed
     (the activation was skipped).  TODAY the heal is blocked (CURRENT); the
     receipt is pending."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-        _dummy_combatant("caster", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main"), _dummy_combatant("caster", "main")]
     incoming = {
         "target": [
             _damage_packet(0.5, 500.0, target="target"),
-            _control_packet(
-                1.0, duration=2.0, source="E", kind="stun", target="target"
-            ),
+            _control_packet(1.0, duration=2.0, source="E", kind="stun", target="target"),
         ],
-        "caster": [
-            _control_packet(0.5, duration=2.0, source="W", kind="stun", target="caster")
-        ],
+        "caster": [_control_packet(0.5, duration=2.0, source="W", kind="stun", target="caster")],
     }
-    support_effects = {
-        "target": [
-            _purify_packet(1.5, target="target", attacker="caster", amount=100.0)
-        ]
-    }
+    support_effects = {"target": [_purify_packet(1.5, target="target", attacker="caster", amount=100.0)]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     # CURRENT: the heal is blocked while the caster is crowd-controlled.
     assert result["target"]["healing_received"] == pytest.approx(0.0)
@@ -2350,10 +1846,7 @@ def test_r22_mikaels_heal_stays_gated_while_caster_is_ccd():
     _require_contract()
     assert result["target"]["healing_received"] == pytest.approx(0.0)
     assert result["target"]["action_downtime"] == pytest.approx(2.0)
-    assert [
-        (i["kind"], i["start"], i["end"])
-        for i in result["target"]["crowd_control_intervals"]
-    ] == [("stun", 1.0, 3.0)]
+    assert [(i["kind"], i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]] == [("stun", 1.0, 3.0)]
     caster_use = result["caster"]["cleanse_use"]
     assert caster_use["fired_while_crowd_controlled"] is False
     assert caster_use["uses_before"] == 1
@@ -2401,24 +1894,14 @@ def test_r22_mikaels_heal_stays_gated_while_caster_is_ccd():
 # branch of the same decision the primary settles.
 
 
-@pytest.mark.parametrize(
-    ("item", "source"),
-    [
-        ("Quicksilver Sash", QUICKSILVER_SOURCE),
-        ("Mercurial Scimitar", MERCURIAL_SOURCE),
-    ],
-)
+@pytest.mark.parametrize(("item", "source"), [("Quicksilver Sash", QUICKSILVER_SOURCE), ("Mercurial Scimitar", MERCURIAL_SOURCE)])
 def test_r23_new_self_cleanse_option_accepted_and_applied(item, source):
     """App level, NEW-CONTRACT: an active option for both
     self items; arming it authors a self-cast cleanse that truncates the
     holder's active charm and (Mercurial only) grants the separate movement
     utility receipted in utility_outcomes.  Today the option is rejected
     with the named 400, so the row fails with the pending-kernel marker."""
-    payload = {
-        **_main(items=[item]),
-        "item_options": {item: {"active_seconds": 1.0}},
-        "enemies": [_ahri_e()],
-    }
+    payload = {**_main(items=[item]), "item_options": {item: {"active_seconds": 1.0}}, "enemies": [_ahri_e()]}
     status, body = _calculate_status(payload)
     if status == 400 and "Unknown item option target" in str(body.get("error", "")):
         pytest.fail(
@@ -2438,9 +1921,7 @@ def test_r23_new_self_cleanse_option_accepted_and_applied(item, source):
     # Ahri's charm [0, 1.8] truncated at the self-cast (the caster-CC
     # exemption of R22 lets QSS fire while charmed — its purpose).
     assert receipt["removed_controls"][0]["control_kind"] == "immobilize"
-    assert [
-        (i["kind"], i["start"], i["end"]) for i in main["crowd_control_intervals"]
-    ] == [("immobilize", 0.0, 1.0)]
+    assert [(i["kind"], i["start"], i["end"]) for i in main["crowd_control_intervals"]] == [("immobilize", 0.0, 1.0)]
     assert main["action_downtime"] == pytest.approx(1.0)
     use = main["cleanse_use"]
     assert use["uses_before"] == 1
@@ -2454,9 +1935,7 @@ def test_r23_new_self_cleanse_option_accepted_and_applied(item, source):
         assert movement["speed_percent_seconds"] == pytest.approx(100.0)
         assert receipt["movement"]["amount"] == pytest.approx(50.0)
         assert receipt["movement"]["duration"] == pytest.approx(2.0)
-        assert {atom["hash"] for atom in receipt["movement"]["source_atoms"]} == {
-            "5e5f100f08a793f9"
-        }
+        assert {atom["hash"] for atom in receipt["movement"]["source_atoms"]} == {"5e5f100f08a793f9"}
     else:
         assert receipt["movement"] is None
 
@@ -2471,16 +1950,11 @@ def test_r24_mercurial_movement_is_a_separate_utility_effect():
     with its own atoms — the movement packet is recorded in native units
     today (CURRENT: applied_amount 50, no truncation) and the contract
     receipt carries the movement entry beside the cleanse (NEW-CONTRACT)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(1.0, duration=2.0, source="E", kind="stun")]}
     support_effects = {
         "target": [
-            _cleanse_packet(
-                1.5, source=MERCURIAL_SOURCE, target="target", attacker="target"
-            ),
+            _cleanse_packet(1.5, source=MERCURIAL_SOURCE, target="target", attacker="target"),
             _movement_packet(1.5, target="target", attacker="target"),
         ]
     }
@@ -2506,10 +1980,7 @@ def test_r24_mercurial_movement_is_a_separate_utility_effect():
         "5e5f100f08a793f9"  # control.movement_speed (data/atoms/items.json 3139)
     }
     assert result["target"]["action_downtime"] == pytest.approx(0.5)
-    assert [
-        (i["kind"], i["start"], i["end"])
-        for i in result["target"]["crowd_control_intervals"]
-    ] == [("stun", 1.0, 1.5)]
+    assert [(i["kind"], i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]] == [("stun", 1.0, 1.5)]
 
 
 # ---------------------------------------------------------------------------
@@ -2522,15 +1993,10 @@ def test_r25_cleanse_packet_records_utility_and_truncates_nothing():
     a cleanse-kind packet is recorded as a utility effect (applied_amount)
     and truncates NOTHING — the stun interval and its downtime stand."""
     cleanse = _cleanse_packet(1.5, target="target", attacker="caster")
-    result, _ = _simulate(
-        [_control_packet(1.0, duration=2.0, source="E", kind="stun")],
-        [cleanse],
-    )
+    result, _ = _simulate([_control_packet(1.0, duration=2.0, source="E", kind="stun")], [cleanse])
     target = result["target"]
     assert target["action_downtime"] == pytest.approx(2.0)
-    assert [
-        (i["kind"], i["start"], i["end"]) for i in target["crowd_control_intervals"]
-    ] == [("stun", 1.0, 3.0)]
+    assert [(i["kind"], i["start"], i["end"]) for i in target["crowd_control_intervals"]] == [("stun", 1.0, 3.0)]
     assert target["crowd_control_until"] == pytest.approx(3.0)
     assert cleanse["applied_amount"] == pytest.approx(1.0)
     assert "crowd_control" not in cleanse
@@ -2586,16 +2052,9 @@ def test_r27_self_cast_fires_while_caster_is_stunned_or_charmed(item, source, ki
     denial is R7 (caster_control_blocks_cleanse); airborne stays
     excluded_control_kind (R8).  TODAY the packet rides the gate (applied
     as utility, R21) — the truncation and receipt are pending."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("target", "main"),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("target", "main")]
     incoming = {"target": [_control_packet(0.5, duration=2.0, source="E", kind=kind)]}
-    support_effects = {
-        "target": [
-            _cleanse_packet(1.5, source=source, target="target", attacker="target")
-        ]
-    }
+    support_effects = {"target": [_cleanse_packet(1.5, source=source, target="target", attacker="target")]}
     result = simulate_survival(combatants, incoming, {}, support_effects, 10.0)
     (cleanse,) = support_effects["target"]
     # CURRENT: the self-cast is never skipped by the attacker gate.
@@ -2608,18 +2067,9 @@ def test_r27_self_cast_fires_while_caster_is_stunned_or_charmed(item, source, ki
     assert receipt["item"] == item
     assert receipt["decision"]["reason"] == ""
     assert receipt["removed_controls"] == [
-        {
-            "control_kind": kind,
-            "source": "E",
-            "start": pytest.approx(1.5),
-            "end": pytest.approx(2.5),
-            "reason": "",
-        }
+        {"control_kind": kind, "source": "E", "start": pytest.approx(1.5), "end": pytest.approx(2.5), "reason": ""}
     ]
-    assert [
-        (i["kind"], i["start"], i["end"])
-        for i in result["target"]["crowd_control_intervals"]
-    ] == [(kind, 0.5, 1.5)]
+    assert [(i["kind"], i["start"], i["end"]) for i in result["target"]["crowd_control_intervals"]] == [(kind, 0.5, 1.5)]
     assert result["target"]["action_downtime"] == pytest.approx(1.0)
     use = result["target"]["cleanse_use"]
     assert use["uses_before"] == 1

@@ -6,12 +6,14 @@ from ...ability_atoms import ability_field
 from ...ability_spec import AttackClass
 from ...damage_event_row import event_precision
 from ...survival.pricing import AuthoredDeclaration
-from ..ledger.event_rows import (_CAST_TIME_RESOLUTION, _finite_numeric_receipt, _item_proc_precision,)
+from ..ledger.event_rows import _CAST_TIME_RESOLUTION, _finite_numeric_receipt, _item_proc_precision
 from ..results import RotationResult
 from ..state import FightState, _damage_inputs
 
-def _strike_declaration(mechanic_id: str, raw_amount: float, attack_class: AttackClass = AttackClass.OTHER,) -> tuple[Any, ...]:
+
+def _strike_declaration(mechanic_id: str, raw_amount: float, attack_class: AttackClass = AttackClass.OTHER) -> tuple[Any, ...]:
     return tuple(AuthoredDeclaration(mechanic_id, raw_amount, attack_class.value))
+
 
 def _next_authored_event(authored_events: Sequence[Any], cursor: int, event_time: float) -> tuple[int, float | None, str | None] | None:
     while cursor < len(authored_events):
@@ -29,7 +31,8 @@ def _next_authored_event(authored_events: Sequence[Any], cursor: int, event_time
             return cursor, candidate_time, event_precision(candidate) or "exact"
     return cursor, None, None
 
-def _shaped_charge_proc_receipts(state: FightState, rotation: RotationResult, cooldown: float,) -> list[dict[str, Any]] | None:
+
+def _shaped_charge_proc_receipts(state: FightState, rotation: RotationResult, cooldown: float) -> list[dict[str, Any]] | None:
     if not math.isfinite(cooldown) or cooldown <= 0.0:
         return None
     receipts: list[dict[str, Any]] = []
@@ -70,6 +73,7 @@ def _shaped_charge_proc_receipts(state: FightState, rotation: RotationResult, co
         receipts.append({"time": trigger_time, "event_precision": precision})
         ready_at = trigger_time + cooldown
     return receipts
+
 
 def _add_shaped_charge_damage(state: FightState, rotation: RotationResult) -> None:
     for effect in state.declared.charged_strikes.shaped_charges:

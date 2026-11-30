@@ -3,13 +3,35 @@ from typing import Any
 
 from ..ability_spec import Disposition
 from ..rune_effects import (
-    ULTIMATE_SLOT, RuneAmpContext, RuneEffect, RuneFlatAmpEffect, RuneOption, RuneOptionKind, RuneProcEffect, RuneStat,
-    RuneStatContext, RuneStatGrantEffect, RuneTrigger, RuneValues, adaptive_force_attack_damage_ratio, at_level, breakdown_key,
-    cached_effects, display_name, keyed_columns, no_damage_compiler, option_gated_level_grant, required_level_table,
-    required_leveling, required_pair, stated_type, threshold_gates,
+    ULTIMATE_SLOT,
+    RuneAmpContext,
+    RuneEffect,
+    RuneFlatAmpEffect,
+    RuneOption,
+    RuneOptionKind,
+    RuneProcEffect,
+    RuneStat,
+    RuneStatContext,
+    RuneStatGrantEffect,
+    RuneTrigger,
+    RuneValues,
+    adaptive_force_attack_damage_ratio,
+    at_level,
+    breakdown_key,
+    cached_effects,
+    display_name,
+    keyed_columns,
+    no_damage_compiler,
+    option_gated_level_grant,
+    required_level_table,
+    required_leveling,
+    required_pair,
+    stated_type,
+    threshold_gates,
 )
 
 _ABOVE_THRESHOLD = "above_health_threshold"
+
 
 def _compile_absolute_focus(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Absolute Focus"
@@ -19,8 +41,7 @@ def _compile_absolute_focus(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     threshold = effects.number("self_health_gate_ratio")
     if gate != "self_above":
         raise KeyError(
-            f"RUNE_EFFECTS[{name!r}] states a {gate!r} health gate and this "
-            "compiler prices the 'above' one — wiki description reordered"
+            f"RUNE_EFFECTS[{name!r}] states a {gate!r} health gate and this " "compiler prices the 'above' one — wiki description reordered"
         )
 
     amount = option_gated_level_grant(name, force_by_level, _ABOVE_THRESHOLD, 1.0)
@@ -36,6 +57,7 @@ def _compile_absolute_focus(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
             f"the gate is the {_ABOVE_THRESHOLD!r} option, not an inference.",
         ),
     )
+
 
 def _compile_scorch(entry: Mapping[str, Any]) -> RuneProcEffect:
     name = "Scorch"
@@ -65,10 +87,12 @@ def _compile_scorch(entry: Mapping[str, Any]) -> RuneProcEffect:
         ),
     )
 
+
 _IN_RIVER = "in_river"
 _GAME_MINUTE = "game_minute"
 
 _MANAFLOW_STACKS = "manaflow_band_stacks"
+
 
 def _compile_manaflow_band(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Manaflow Band"
@@ -108,6 +132,7 @@ def _compile_manaflow_band(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 def _compile_transcendence(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Transcendence"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -122,14 +147,14 @@ def _compile_transcendence(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         stat=RuneStat.ABILITY_HASTE,
         amount=amount,
         disclosures=(
-            f"{name} grants ability haste {granted}, and nothing below the "
-            "first of those levels.",
+            f"{name} grants ability haste {granted}, and nothing below the " "first of those levels.",
             f"{name}'s last gate — a takedown refunding a share of the basic "
             "abilities' current cooldowns — is withheld: the fight model has "
             "no takedowns to spend, and the cache carries the level but not "
             "the share.",
         ),
     )
+
 
 def _compile_celerity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Celerity"
@@ -155,6 +180,7 @@ def _compile_celerity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 def _compile_waterwalking(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Waterwalking"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -176,7 +202,9 @@ def _compile_waterwalking(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 _AREA_OF_EFFECT_ULTIMATE = "area_of_effect_ultimate"
+
 
 def _compile_axiom_arcanist(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
     name = "Axiom Arcanist"
@@ -217,12 +245,12 @@ def _compile_axiom_arcanist(entry: Mapping[str, Any]) -> RuneFlatAmpEffect:
         ),
     )
 
+
 def _certify_adaptive_rendering(name: str, effects: RuneValues, force_by_mark: tuple[float, ...]) -> None:
     rendered = keyed_columns(name, effects, "leveling", 0)
     ratio = adaptive_force_attack_damage_ratio()
     if len(rendered) != len(force_by_mark) or any(
-        abs(attack_damage - ratio * force) > 1e-6
-        for attack_damage, force in zip(rendered, force_by_mark, strict=False)
+        abs(attack_damage - ratio * force) > 1e-6 for attack_damage, force in zip(rendered, force_by_mark, strict=False)
     ):
         raise KeyError(
             f"RUNE_EFFECTS[{name!r}] leveling is not the attack-damage "
@@ -230,13 +258,16 @@ def _certify_adaptive_rendering(name: str, effects: RuneValues, force_by_mark: t
             "wiki parse degraded or description reordered"
         )
 
+
 def _minute_span(name: str, effects: RuneValues) -> tuple[float, float]:
     first, last = required_pair(name, effects, "minutes_range")
     if last <= first:
         raise KeyError(f"RUNE_EFFECTS[{name!r}] minutes_range runs {first:g} to {last:g} " "and states no span — wiki parse degraded")
     return first, last
 
+
 _STORM_MINUTES = _minute_span("Gathering Storm", cached_effects("Gathering Storm"))
+
 
 def _compile_gathering_storm(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Gathering Storm"
@@ -267,13 +298,13 @@ def _compile_gathering_storm(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     "Nimbus Cloak": (
         Disposition.WITHHELD,
-        "its movement speed follows a summoner spell, and the fight model "
-        "casts none",
+        "its movement speed follows a summoner spell, and the fight model " "casts none",
         ("Nimbus Cloak deals no damage of its own, so nothing in the " "damage total is understated by withholding it.",),
-    ),
+    )
 }
 
 COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
@@ -288,6 +319,7 @@ COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     **{name: no_damage_compiler(name, *declaration) for name, declaration in _NO_DAMAGE.items()},
 }
 
+
 def _manaflow_stack_ceiling() -> float:
     name = "Manaflow Band"
     per_stack, cap = cached_effects(name).numbers("max_mana_per_stack", "max_mana_cap")
@@ -299,6 +331,7 @@ def _manaflow_stack_ceiling() -> float:
             "parse degraded"
         )
     return float(int(stacks))
+
 
 OPTIONS: dict[str, tuple[RuneOption, ...]] = {
     "Manaflow Band": (

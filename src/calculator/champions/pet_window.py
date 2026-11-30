@@ -3,14 +3,9 @@ from __future__ import annotations
 import math
 from .slot_context import SlotCtx
 
+
 def derived_attack_count(
-    ctx: SlotCtx,
-    option_key: str,
-    *,
-    attack_speed: float,
-    fallback_window: float,
-    lifetime: float | None = None,
-    maximum: int,
+    ctx: SlotCtx, option_key: str, *, attack_speed: float, fallback_window: float, lifetime: float | None = None, maximum: int
 ) -> int:
     requested = ctx.options.get(option_key)
     if requested is not None:

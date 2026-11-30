@@ -18,18 +18,22 @@ _ONE_ITEM_STAT_TYPE: dict[str, str] = {
     "armor_penetration_bonus_percent": "armor_penetration",
 }
 
+
 def item_stat_type_count(total_item_stats: Mapping[str, float]) -> int:
     return len({_ONE_ITEM_STAT_TYPE.get(key, key) for key, value in total_item_stats.items() if value})
+
 
 _ITEM_STATS_MEMO: dict[tuple[int, int], tuple[dict[str, Any], dict[str, float]]] = {}
 
 _ITEM_STATS_VALIDATION_MEMO: dict[tuple[int, int], tuple[dict[str, Any], Mapping[str, Any]]] = {}
+
 
 def _record_key(item_data: Mapping[str, Any]) -> tuple[int, int] | None:
     item_id = item_data.get("id")
     if not isinstance(item_id, int) or isinstance(item_id, bool):
         return None
     return (data_version(), item_id)
+
 
 def _validate_cached_item_stats(item_data: dict[str, Any]) -> None:
     if item_data.get("id") is None and not item_data.get("icon"):
@@ -57,6 +61,7 @@ def _validate_cached_item_stats(item_data: dict[str, Any]) -> None:
                 raise ValueError(f"Cached item {item_name} stat {stat_name}.{component} " "must be finite")
     if memo_key is not None:
         store_for_generation(_ITEM_STATS_VALIDATION_MEMO, memo_key, (item_data, raw_stats))
+
 
 def get_item_stats(item_data: dict[str, Any]) -> dict[str, float]:
     _validate_cached_item_stats(item_data)
@@ -105,16 +110,16 @@ def get_item_stats(item_data: dict[str, Any]) -> dict[str, float]:
         "move_speed_percent": get_percent("movespeed"),
     }
     extracted["omnivamp_percent"] = override_item_stat(
-        str(item_data.get("name") or "unknown item"),
-        "omnivamp_percent",
-        extracted["omnivamp_percent"],
+        str(item_data.get("name") or "unknown item"), "omnivamp_percent", extracted["omnivamp_percent"]
     )
     if memo_key is not None:
         store_for_generation(_ITEM_STATS_MEMO, memo_key, (item_data, extracted))
     return extracted
 
-def champion_stat_conversion(champion_data: Mapping[str, Any],) -> BonusHealthConversion | None:
+
+def champion_stat_conversion(champion_data: Mapping[str, Any]) -> BonusHealthConversion | None:
     return get_champion_stat_conversion(str(champion_data.get("name", "")))
+
 
 def item_mana_reaches_pool(champion_data: Mapping[str, Any]) -> bool:
     resource = champion_data.get("resource")

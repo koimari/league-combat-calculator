@@ -2,9 +2,10 @@ from typing import Any
 
 from ..ability_spec import DamagePart
 from .engine import SlotCtx, build_parser
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, ability_slot, named_damage, no_damage, typed_damage, with_item_on_hit_specs,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_slot, named_damage, no_damage, typed_damage, with_item_on_hit_specs
 from .slot_entries import damage_entry, on_hit_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
+
 
 @ability_slot()
 def _silver_stake(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -13,8 +14,9 @@ def _silver_stake(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
     value = base * (1.0 + max(0.0, min(1.0, missing_ratio)))
     result = on_hit_entry("Silver Stake", value, "magic")
     result["target_max_health_sensitive"] = True
-    result["detail"] = ("On-hit damage doubles linearly with target missing-health ratio, " "capped by the sourced bonus row.")
+    result["detail"] = "On-hit damage doubles linearly with target missing-health ratio, " "capped by the sourced bonus row."
     return result
+
 
 @ability_slot()
 def _ritual_nails(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -23,7 +25,7 @@ def _ritual_nails(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
     per = extract_named(ability, "Magic Damage per Nail", rank, ctx.stats, ctx.target)
     stacks = max(0, min(3, int(ctx.option("soul_nails"))))
     bonus_attr = {1: "One Stack Bonus Damage", 2: "Two Stacks Bonus Damage", 3: "Three Stacks Bonus Damage"}.get(stacks)
-    bonus = (extract_named(ability, bonus_attr, rank, ctx.stats, ctx.target) if bonus_attr else 0.0)
+    bonus = extract_named(ability, bonus_attr, rank, ctx.stats, ctx.target) if bonus_attr else 0.0
     parts = [DamagePart("magic", per, count=casts, time_offset=0.15, hit_interval=0.15)]
     if bonus:
         parts.append(DamagePart("magic", bonus, time_offset=0.5))
@@ -37,6 +39,7 @@ def _ritual_nails(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
         detail=(f"{casts} Ritual Nails casts; {stacks} Soul Nails stacks are " "consumed by the next damaging attack."),
     )
 
+
 _ashen_pursuit = named_damage(
     lambda ctx: ("Total Magic Damage" if bool(ctx.option("e_dash")) else "Blink Magic Damage"),
     "magic",
@@ -44,20 +47,20 @@ _ashen_pursuit = named_damage(
     detail="Ashen Pursuit blink plus optional empowered dash attack.",
 )
 
+
 def _purgatory(ctx: SlotCtx) -> dict[str, Any] | None:
     result = typed_damage(ctx, "Magic Damage", "magic", time_offset=0.75)
     if result:
         result["target_max_health_sensitive"] = True
-        result["detail"] = ("Purgatory totem damage; mark refresh and execute threshold remain " "explicit target state.")
+        result["detail"] = "Purgatory totem damage; mark refresh and execute threshold remain " "explicit target state."
     return result
+
 
 SLOTS = {
     "P": _silver_stake,
     "Q": _ritual_nails,
     "W": lambda ctx: no_damage(
-        ctx,
-        name="Soul Ignition",
-        reason=("Grey health storage, attack speed, movement speed and recast healing " "are self-state."),
+        ctx, name="Soul Ignition", reason=("Grey health storage, attack speed, movement speed and recast healing " "are self-state.")
     ),
     "E": _ashen_pursuit,
     "R": _purgatory,

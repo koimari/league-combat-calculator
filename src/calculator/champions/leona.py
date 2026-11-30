@@ -6,9 +6,10 @@ from .shared_mechanics import empowered_auto_entry
 from .slot_extract import extract_cooldown, extract_named
 from .slotlib import proc_damage, simple_damage
 
+
 def _sunlight(ctx: SlotCtx) -> dict[str, Any] | None:
     result = proc_damage(
-        lambda current, ability: extract_named(ability, "Per-Level Scaling", current.level, current.stats, current.target,),
+        lambda current, ability: extract_named(ability, "Per-Level Scaling", current.level, current.stats, current.target),
         "magic",
         count_option="p_marks",
         default_count=1,
@@ -16,8 +17,9 @@ def _sunlight(ctx: SlotCtx) -> dict[str, Any] | None:
         phase_order_events=True,
     )(ctx)
     if result:
-        result["detail"] = ("One sourced ally-triggered Sunlight detonation per marked target; " "marking is ordered state.")
+        result["detail"] = "One sourced ally-triggered Sunlight detonation per marked target; " "marking is ordered state."
     return result
+
 
 @ability_slot()
 def _shield_of_daybreak(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -31,6 +33,7 @@ def _shield_of_daybreak(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]
         cooldown=extract_cooldown(ability, rank),
         detail="One empowered basic attack; the stun is control state.",
     )
+
 
 _sunlight.phase = ONHIT
 

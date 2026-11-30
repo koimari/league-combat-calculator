@@ -7,17 +7,13 @@ from pathlib import Path
 import pytest
 
 # Add the vendored lolstaticdata to path
-_LOLSTATICDATA_ROOT = (
-    Path(__file__).resolve().parent.parent / "vendor" / "lolstaticdata"
-)
+_LOLSTATICDATA_ROOT = Path(__file__).resolve().parent.parent / "vendor" / "lolstaticdata"
 sys.path.insert(0, str(_LOLSTATICDATA_ROOT))
 
 # Apply the Windows download_soup patch before importing the parser
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
-importlib.import_module("calculator.data_updater")
-LolWikiDataHandler = importlib.import_module(
-    "lolstaticdata.champions.pull_champions_wiki"
-).LolWikiDataHandler
+importlib.import_module("scripts.data_pull.data_updater")
+LolWikiDataHandler = importlib.import_module("lolstaticdata.champions.pull_champions_wiki").LolWikiDataHandler
 
 # Champions that have nvalues=None in the parser
 NVALUES_NONE_CHAMPIONS = ["Heimerdinger", "Sona", "Karma", "Nidalee"]
@@ -41,11 +37,7 @@ def test_champion_with_none_nvalues_parses_successfully(champion_name: str) -> N
     if not _WIKI_CACHE.is_dir():
         pytest.skip("vendor wiki page cache absent (gitignored; CI has no copy)")
     handler = LolWikiDataHandler(
-        use_cache=True,
-        target_champion=champion_name,
-        process_stats=True,
-        process_abilities=True,
-        process_skins=False,
+        use_cache=True, target_champion=champion_name, process_stats=True, process_abilities=True, process_skins=False
     )
     champions = list(handler.get_champions())
     assert len(champions) >= 1, f"{champion_name} should be parsed successfully"

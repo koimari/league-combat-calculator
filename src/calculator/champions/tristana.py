@@ -1,7 +1,7 @@
 import re
 from typing import Any
 
-from ..ability_atoms import (AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom, required_ranked_attribute_atom,)
+from ..ability_atoms import AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom, required_ranked_attribute_atom
 from ..ability_prose import CachedSentence
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
@@ -22,17 +22,18 @@ _CHARGE_SECONDS = CachedSentence(
     missing=("Tristana E: the cached entry no longer states how long the charge " "holds ('attaches to them for N seconds')"),
 )
 
+
 @ranked_slot
 def _explosive_charge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     requested = ctx.options.get("e_stacks")
-    stacks = (min(_E_MAX_STACKS, max(0, int(requested))) if requested is not None else _E_MAX_STACKS)
+    stacks = min(_E_MAX_STACKS, max(0, int(requested))) if requested is not None else _E_MAX_STACKS
     base = extract_named(ability, "Minimum Physical Damage", rank, ctx.stats, ctx.target)
     per_stack = extract_named(ability, "Bonus Damage Per Stack", rank, ctx.stats, ctx.target)
     total = base + per_stack * stacks
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     if requested is None:
-        entry["parts"] = (DamagePart("physical", total, stack_scaled_damage=lambda level: base + per_stack * level,),)
+        entry["parts"] = (DamagePart("physical", total, stack_scaled_damage=lambda level: base + per_stack * level),)
         entry["stack_window"] = {
             "arming_slots": (),
             "max_stacks": _E_MAX_STACKS,
@@ -58,6 +59,7 @@ def _explosive_charge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
     )
     return entry
 
+
 @ranked_slot
 def _rapid_fire(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -67,13 +69,13 @@ def _rapid_fire(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         "Tristana",
         champion_data,
         "Q",
-        query=AbilityAtomQuery(source=_Q_DURATION_SOURCE, behavior="timing", evidence_prefix="active duration@",),
+        query=AbilityAtomQuery(source=_Q_DURATION_SOURCE, behavior="timing", evidence_prefix="active duration@"),
     )
     if duration_atom.get("units") != ["s"]:
         raise ValueError("Tristana Q active-duration atom must use seconds")
     window = ranked_ability_atom_value(duration_atom, 1, source=_Q_DURATION_SOURCE)
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as_pct}
     entry["auto_attack_override"] = {"active_duration": window}
     entry["detail"] = (
@@ -84,7 +86,9 @@ def _rapid_fire(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
     )
     return entry
 
+
 _rapid_fire.phase = BUFF
+
 
 @ability_slot()
 def _draw_a_bead(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -105,13 +109,13 @@ def _draw_a_bead(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None
         ),
     )
 
+
 SLOTS = {
     "Q": _rapid_fire,
     "W": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "E": _explosive_charge,
     "R": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Stun Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Stun Duration"
     ),
     "P": _draw_a_bead,
 }

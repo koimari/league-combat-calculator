@@ -26,27 +26,11 @@ from src.calculator import ability_spec
 from src.calculator.program import capability, precision, tagged
 from src.calculator.program.build import roster_program
 from src.calculator.program.rung import CompiledFast
-from src.calculator.program.views import (
-    breakdown,
-    score,
-    survival,
-    tdd,
-)
+from src.calculator.program.views import breakdown, score, survival, tdd
 from src.calculator.program.views.leaf import DISCARD, LeafWriter, serialize_leaf
 from src.calculator.program.views.view_tag import ViewTag
-from src.calculator.program.walk import (
-    AttackerOutcome,
-    ObjectiveFold,
-    WalkResult,
-    survival_folds,
-)
-from src.calculator.quantity import (
-    Measured,
-    ProjectionStarvation,
-    Starved,
-    StructuralZero,
-    Withheld,
-)
+from src.calculator.program.walk import AttackerOutcome, ObjectiveFold, WalkResult, survival_folds
+from src.calculator.quantity import Measured, ProjectionStarvation, Starved, StructuralZero, Withheld
 from src.calculator.starting_defenses import StartingDefenses
 
 VIEWS_ROOT = Path(survival.__file__).resolve().parent
@@ -140,10 +124,7 @@ def _state(**overrides: object) -> dict[str, object]:
 
 def _combatant(**defenses: object) -> SimpleNamespace:
     """One participant, carrying only what the projection reads off it."""
-    return SimpleNamespace(
-        participant_id="target",
-        defenses=StartingDefenses(damage_deferral_fraction=0.0, **defenses),
-    )
+    return SimpleNamespace(participant_id="target", defenses=StartingDefenses(damage_deferral_fraction=0.0, **defenses))
 
 
 def _result(states: list[dict[str, object]], **fields: object) -> WalkResult:
@@ -154,14 +135,7 @@ def _result(states: list[dict[str, object]], **fields: object) -> WalkResult:
     be the second producer criterion 3 exists to forbid, wearing a test's
     clothes.
     """
-    return WalkResult(
-        actions=(),
-        states=tuple(states),
-        coverage=(),
-        rung=CompiledFast(),
-        survival=survival_folds(states),
-        **fields,
-    )
+    return WalkResult(actions=(), states=tuple(states), coverage=(), rung=CompiledFast(), survival=survival_folds(states), **fields)
 
 
 def _row(**overrides: object) -> dict[str, object]:
@@ -193,10 +167,7 @@ def test_the_tdd_view_publishes_the_walks_fold_and_no_survival_entry() -> None:
 
 def test_the_projection_publishes_one_row_per_participant() -> None:
     """Keyed by participant id, in roster order."""
-    combatants = [
-        _combatant(),
-        SimpleNamespace(participant_id="ally", defenses=_combatant().defenses),
-    ]
+    combatants = [_combatant(), SimpleNamespace(participant_id="ally", defenses=_combatant().defenses)]
     rows = survival.survival(roster_program(combatants), _result([_state(), _state()]))
     assert list(rows) == ["target", "ally"]
 
@@ -219,19 +190,10 @@ def test_every_published_number_carries_its_declared_precision() -> None:
     unchanged — which is only true if the projection used that precision in
     the first place.
     """
-    states = [
-        _state(healing_received=123.456789, venom_until=1.23456789, death_time=4.567891)
-    ]
+    states = [_state(healing_received=123.456789, venom_until=1.23456789, death_time=4.567891)]
     row = survival.survival(
         roster_program([_combatant()]),
-        _result(
-            states,
-            grey_health={
-                "source": "Mordekaiser",
-                "grey_health_stored": 12.3456789,
-                "grey_health_consumed": 3.21987654,
-            },
-        ),
+        _result(states, grey_health={"source": "Mordekaiser", "grey_health_stored": 12.3456789, "grey_health_consumed": 3.21987654}),
     )["target"]
     checked = 0
     for field, value in _published_leaves(row):
@@ -277,15 +239,8 @@ def test_the_two_stack_blocks_publish_their_own_resistances() -> None:
 def test_the_row_key_order_is_the_published_order() -> None:
     """Serialization order is part of the published shape, so it is pinned."""
     keys = list(_row())
-    assert keys[:4] == [
-        "max_health",
-        "ending_health",
-        "ending_health_ratio",
-        "damage_taken",
-    ]
-    assert keys[
-        keys.index("spell_shield_until") + 1 : keys.index("spell_shield_until") + 5
-    ] == [
+    assert keys[:4] == ["max_health", "ending_health", "ending_health_ratio", "damage_taken"]
+    assert keys[keys.index("spell_shield_until") + 1 : keys.index("spell_shield_until") + 5] == [
         "guardian",
         "aftershock",
         "force_of_nature",
@@ -302,9 +257,7 @@ def test_no_view_module_rounds_outside_the_registry() -> None:
         offenders.extend(
             f"{path.name}:{node.lineno}"
             for node in ast.walk(tree)
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == "round"
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "round"
         )
     assert offenders == []
 
@@ -343,17 +296,11 @@ def test_the_tag_vocabulary_module_reaches_only_the_vocabulary_leaf() -> None:
     second clause is that the one thing they reach imports nothing back.
     """
     source = (VIEWS_ROOT / "view_tag.py").read_text(encoding="utf-8")
-    relative = {
-        node.module
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.ImportFrom) and node.level
-    }
+    relative = {node.module for node in ast.walk(ast.parse(source)) if isinstance(node, ast.ImportFrom) and node.level}
     assert relative == set()
     vocabulary = Path(ability_spec.__file__).read_text(encoding="utf-8")
     assert {
-        node.module
-        for node in ast.walk(ast.parse(vocabulary))
-        if isinstance(node, ast.ImportFrom) and node.level and node.col_offset == 0
+        node.module for node in ast.walk(ast.parse(vocabulary)) if isinstance(node, ast.ImportFrom) and node.level and node.col_offset == 0
     } == set()
 
 
@@ -369,9 +316,7 @@ def test_a_measured_leaf_is_a_bare_number_beside_an_entry_that_names_it() -> Non
     sibling map -- which is what keeps every measured leaf byte-identical to
     what clients already parse.
     """
-    out = serialize_leaf(
-        "breakdown.main.total_damage", Measured(1234.5), ViewTag.APPLIED
-    )
+    out = serialize_leaf("breakdown.main.total_damage", Measured(1234.5), ViewTag.APPLIED)
     assert out.present is True
     assert out.value == 1234.5
     assert out.entry == {"disposition": "MEASURED", "view_tag": "applied"}
@@ -379,11 +324,7 @@ def test_a_measured_leaf_is_a_bare_number_beside_an_entry_that_names_it() -> Non
 
 def test_a_structural_zero_publishes_the_zero_and_the_declaration() -> None:
     """Zero is the answer, and the declaration is the receipt -- so both ship."""
-    out = serialize_leaf(
-        "breakdown.ally.support_value",
-        StructuralZero(reason="no support declaration on this roster"),
-        ViewTag.APPLIED,
-    )
+    out = serialize_leaf("breakdown.ally.support_value", StructuralZero(reason="no support declaration on this roster"), ViewTag.APPLIED)
     assert out.present is True
     assert out.value == 0.0
     assert out.entry["disposition"] == "STRUCTURAL_ZERO"
@@ -397,9 +338,7 @@ def test_a_withheld_leaf_has_no_number_and_its_entry_carries_the_receipts() -> N
     the one the disposition exists for.
     """
     out = serialize_leaf(
-        "breakdown.main.total_damage",
-        Withheld(receipts=("coverage: Nashor's Tooth on-hit is unmodelled",)),
-        ViewTag.APPLIED,
+        "breakdown.main.total_damage", Withheld(receipts=("coverage: Nashor's Tooth on-hit is unmodelled",)), ViewTag.APPLIED
     )
     assert out.present is False
     assert out.value is None
@@ -411,9 +350,7 @@ def test_a_starved_leaf_raises_rather_than_serializing_anything() -> None:
     """The failure surfaces where the projection was asked the question."""
     with pytest.raises(ProjectionStarvation):
         serialize_leaf(
-            "survival.main.ending_health",
-            Starved(field="pools", producer="score ledger", reason="score projection"),
-            ViewTag.APPLIED,
+            "survival.main.ending_health", Starved(field="pools", producer="score ledger", reason="score projection"), ViewTag.APPLIED
         )
 
 
@@ -431,10 +368,7 @@ def test_the_writer_puts_the_leaf_and_records_its_entry_in_one_call() -> None:
     block.measured("total_damage", 12.0)
     block.put("support_value", Withheld(receipts=("coverage: unmodelled",)))
     assert row == {"total_damage": 12.0}
-    assert set(writer.entries()) == {
-        "breakdown.main.total_damage",
-        "breakdown.main.support_value",
-    }
+    assert set(writer.entries()) == {"breakdown.main.total_damage", "breakdown.main.support_value"}
 
 
 def test_a_number_inside_a_list_is_a_leaf_like_any_other() -> None:
@@ -453,16 +387,8 @@ def test_a_number_inside_a_list_is_a_leaf_like_any_other() -> None:
     root = writer.block(payload, "")
     root.publish("top", [4.0])
     root.publish("row", {"values": [1.0, 2.0], "nested": {"x": 3.0}})
-    assert payload == {
-        "top": [4.0],
-        "row": {"values": [1.0, 2.0], "nested": {"x": 3.0}},
-    }
-    assert set(writer.entries()) == {
-        "top[0]",
-        "row.values[0]",
-        "row.values[1]",
-        "row.nested.x",
-    }
+    assert payload == {"top": [4.0], "row": {"values": [1.0, 2.0], "nested": {"x": 3.0}}}
+    assert set(writer.entries()) == {"top[0]", "row.values[0]", "row.values[1]", "row.nested.x"}
 
 
 def test_a_discarded_list_member_is_the_same_number_unrecorded() -> None:
@@ -533,9 +459,7 @@ def _outcome(**overrides: object) -> AttackerOutcome:
 
 def test_the_breakdown_row_key_order_is_the_published_order() -> None:
     """The order two composition tails produced by hand, now produced once."""
-    rows = breakdown.breakdown(
-        roster_program([_actor()]), _result([_state()], outcomes=(_outcome(),))
-    )
+    rows = breakdown.breakdown(roster_program([_actor()]), _result([_state()], outcomes=(_outcome(),)))
     assert list(rows[0]) == [
         "participant_id",
         "team",
@@ -559,9 +483,7 @@ def test_the_breakdown_row_key_order_is_the_published_order() -> None:
 
 def test_the_breakdown_rounds_only_at_declared_precisions() -> None:
     """Every published number is its leaf re-rounded, never re-derived."""
-    rows = breakdown.breakdown(
-        roster_program([_actor()]), _result([_state()], outcomes=(_outcome(),))
-    )
+    rows = breakdown.breakdown(roster_program([_actor()]), _result([_state()], outcomes=(_outcome(),)))
     assert rows[0]["total_damage"] == 1234.6
     assert rows[0]["outgoing_damage_before_death"] == 1234.6
     assert rows[0]["incoming_damage"] == 750.0
@@ -577,10 +499,7 @@ def test_a_utility_receipt_is_absent_rather_than_empty_when_there_is_none() -> N
     """
     program = roster_program([_actor()])
     without = breakdown.breakdown(program, _result([_state()], outcomes=(_outcome(),)))
-    with_receipt = breakdown.breakdown(
-        program,
-        _result([_state()], outcomes=(_outcome(utility_outcomes={"movement": 1.0}),)),
-    )
+    with_receipt = breakdown.breakdown(program, _result([_state()], outcomes=(_outcome(utility_outcomes={"movement": 1.0}),)))
     assert "utility_outcomes" not in without[0]
     assert with_receipt[0]["utility_outcomes"] == {"movement": 1.0}
 
@@ -592,10 +511,7 @@ def test_the_breakdown_publishes_the_identity_the_composition_folded() -> None:
     participant who dealt no damage is published with an empty champion.  A
     pure stage relocates that decision; it does not correct it.
     """
-    rows = breakdown.breakdown(
-        roster_program([_actor()]),
-        _result([_state()], outcomes=(_outcome(champion="", team=""),)),
-    )
+    rows = breakdown.breakdown(roster_program([_actor()]), _result([_state()], outcomes=(_outcome(champion="", team=""),)))
     assert rows[0]["champion"] == ""
     assert rows[0]["team"] == ""
 
@@ -604,38 +520,19 @@ def test_a_fold_that_lost_a_participant_raises_rather_than_publishing_short() ->
     """A breakdown row with no participant behind it is a number about nobody."""
     with pytest.raises(ValueError):
         breakdown.breakdown(
-            roster_program([_actor(), _actor("ally", "ally", "Lulu")]),
-            _result([_state(), _state()], outcomes=(_outcome(),)),
+            roster_program([_actor(), _actor("ally", "ally", "Lulu")]), _result([_state(), _state()], outcomes=(_outcome(),))
         )
 
 
 def test_the_score_payload_is_the_keys_a_candidate_is_scored_from() -> None:
     """One projection, so score mode and receipt mode cannot disagree."""
     payload = score.score(
-        roster_program([_actor()]),
-        _result(
-            [_state()],
-            duration=12.0,
-            outcomes=(_outcome(),),
-            timeline_coverage={"complete": True},
-        ),
+        roster_program([_actor()]), _result([_state()], duration=12.0, outcomes=(_outcome(),), timeline_coverage={"complete": True})
     )
-    assert list(payload) == [
-        "duration",
-        "participants",
-        "breakdown",
-        "timeline_coverage",
-        "dispositions",
-    ]
+    assert list(payload) == ["duration", "participants", "breakdown", "timeline_coverage", "dispositions"]
     assert payload["duration"] == 12.0
     assert payload["timeline_coverage"] == {"complete": True}
-    assert list(payload["participants"][0]) == [
-        "participant_id",
-        "team",
-        "champion",
-        "level",
-        "survival",
-    ]
+    assert list(payload["participants"][0]) == ["participant_id", "team", "champion", "level", "survival"]
 
 
 def test_the_score_view_publishes_the_roster_identity_not_the_folded_one() -> None:
@@ -645,10 +542,7 @@ def test_the_score_view_publishes_the_roster_identity_not_the_folded_one() -> No
     this phase exists to make visible, so it is pinned rather than tidied:
     tidying it moves published output.
     """
-    payload = score.score(
-        roster_program([_actor()]),
-        _result([_state()], outcomes=(_outcome(champion=""),)),
-    )
+    payload = score.score(roster_program([_actor()]), _result([_state()], outcomes=(_outcome(champion=""),)))
     assert payload["participants"][0]["champion"] == "Syndra"
     assert payload["breakdown"][0]["champion"] == ""
 
@@ -660,13 +554,7 @@ def test_the_score_payload_names_every_number_in_it() -> None:
     and three score-mode coupled scenarios snapshot 133 of its numbers each.
     """
     payload = score.score(
-        roster_program([_actor()]),
-        _result(
-            [_state()],
-            duration=12.0,
-            outcomes=(_outcome(),),
-            timeline_coverage={"complete": True},
-        ),
+        roster_program([_actor()]), _result([_state()], duration=12.0, outcomes=(_outcome(),), timeline_coverage={"complete": True})
     )
     entries = payload["dispositions"]
     assert entries["duration"]["disposition"] == "MEASURED"
@@ -729,10 +617,7 @@ def test_a_theoretical_block_tags_every_leaf_it_writes() -> None:
 def test_two_quantities_meaning_the_same_thing_fold() -> None:
     from src.calculator.program.tagged import Tagged, fold_tagged
 
-    parts = [
-        Tagged(Measured(amount=1.5), ViewTag.APPLIED),
-        Tagged(Measured(amount=2.5), ViewTag.APPLIED),
-    ]
+    parts = [Tagged(Measured(amount=1.5), ViewTag.APPLIED), Tagged(Measured(amount=2.5), ViewTag.APPLIED)]
     assert fold_tagged(parts) == Tagged(Measured(amount=4.0), ViewTag.APPLIED)
 
 
@@ -745,8 +630,7 @@ def test_folding_two_views_is_a_construction_error() -> None:
     with pytest.raises(TypeError) as raised:
         _ = applied + preview
     assert str(raised.value) == (
-        f"a {ViewTag.APPLIED.value} quantity may not be folded with a "
-        f"{ViewTag.THEORETICAL.value} one; a sum may never mix views (D-62)"
+        f"a {ViewTag.APPLIED.value} quantity may not be folded with a " f"{ViewTag.THEORETICAL.value} one; a sum may never mix views (D-62)"
     )
 
 
@@ -818,11 +702,7 @@ def test_a_tag_can_only_enter_a_payload_through_block() -> None:
     for path in sorted((Path(survival.__file__).resolve().parents[2]).rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "LeafBlock"
-            ):
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "LeafBlock":
                 tag = node.args[-1]
                 sites.append((path.name, ast.unparse(tag)))
     assert {name for name, _ in sites} == {"leaf.py"}
@@ -837,15 +717,7 @@ def test_a_previewed_entry_makes_a_ranking_surface_refuse_the_payload() -> None:
     applied = {"objective.focus_damage_before_death": {"view_tag": "applied"}}
     refuse_previewed(applied, surface="the BIS objective")
     with pytest.raises(UnrankableNumber) as raised:
-        refuse_previewed(
-            {
-                **applied,
-                "participants[0].survival.effective_health": {
-                    "view_tag": "theoretical"
-                },
-            },
-            surface="the BIS objective",
-        )
+        refuse_previewed({**applied, "participants[0].survival.effective_health": {"view_tag": "theoretical"}}, surface="the BIS objective")
     assert raised.value.paths == ("participants[0].survival.effective_health",)
 
 
@@ -867,19 +739,12 @@ def test_a_total_folded_from_previews_is_not_a_score() -> None:
 
     assert (
         ranked_total(
-            [
-                Tagged(Measured(amount=1.5), ViewTag.APPLIED),
-                Tagged(Measured(amount=2.5), ViewTag.APPLIED),
-            ],
-            surface="the BIS objective",
+            [Tagged(Measured(amount=1.5), ViewTag.APPLIED), Tagged(Measured(amount=2.5), ViewTag.APPLIED)], surface="the BIS objective"
         )
         == 4.0
     )
     with pytest.raises(UnrankableNumber, match="a theoretical total"):
-        ranked_total(
-            [Tagged(Measured(amount=1.5), ViewTag.THEORETICAL)],
-            surface="the BIS objective",
-        )
+        ranked_total([Tagged(Measured(amount=1.5), ViewTag.THEORETICAL)], surface="the BIS objective")
 
 
 def test_the_fold_algebra_has_production_callers() -> None:
@@ -920,8 +785,7 @@ def test_the_registry_answers_what_a_mechanics_number_means() -> None:
     previews = {
         mechanic
         for mechanic, tags in declared.items()
-        if EngineLane.PAIR_ENGINE in tags
-        and tagged.tag_for(tags, EngineLane.PAIR_ENGINE) is ViewTag.THEORETICAL
+        if EngineLane.PAIR_ENGINE in tags and tagged.tag_for(tags, EngineLane.PAIR_ENGINE) is ViewTag.THEORETICAL
     }
     assert previews <= capability.pair_preview_mechanics()
     assert previews
@@ -935,23 +799,15 @@ def test_a_lane_nobody_declared_a_tag_for_raises() -> None:
         tagged.tag_for({}, EngineLane.PAIR_ENGINE)
 
 
-def test_one_mechanic_may_not_declare_two_meanings_for_one_lane(
-    monkeypatch, cold_memo
-) -> None:
+def test_one_mechanic_may_not_declare_two_meanings_for_one_lane(monkeypatch, cold_memo) -> None:
     """The merge raises rather than taking whichever row was iterated last."""
     from types import MappingProxyType
 
     from src.calculator.trigger_stream import Engine
 
     halves = {
-        "pair": SimpleNamespace(
-            mechanic="clashing",
-            view_tags=MappingProxyType({Engine.PAIR: ViewTag.THEORETICAL}),
-        ),
-        "walk": SimpleNamespace(
-            mechanic="clashing",
-            view_tags=MappingProxyType({Engine.PAIR: ViewTag.APPLIED}),
-        ),
+        "pair": SimpleNamespace(mechanic="clashing", view_tags=MappingProxyType({Engine.PAIR: ViewTag.THEORETICAL})),
+        "walk": SimpleNamespace(mechanic="clashing", view_tags=MappingProxyType({Engine.PAIR: ViewTag.APPLIED})),
     }
     monkeypatch.setattr(capability, "CAPABILITIES", halves)
     cold = cold_memo(capability, "declared_view_tags")

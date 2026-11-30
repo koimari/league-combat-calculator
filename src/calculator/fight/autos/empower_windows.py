@@ -10,15 +10,16 @@ from ..resists import _mitigate
 from ..results import RotationResult
 from ..state import FightState
 
+
 def _on_hit_declaration(mechanic_id: str, raw_amount: float) -> tuple[Any, ...]:
-    return tuple(AuthoredDeclaration(mechanic_id, raw_amount, AttackClass.OTHER.value,))
+    return tuple(AuthoredDeclaration(mechanic_id, raw_amount, AttackClass.OTHER.value))
+
 
 _EMPOWER_WINDOW_EPS = 1e-9
 
+
 def _empower_window_procs(
-    window: Mapping[str, Any],
-    arm_times: Sequence[float],
-    consumer_times: Sequence[tuple[float, str]],
+    window: Mapping[str, Any], arm_times: Sequence[float], consumer_times: Sequence[tuple[float, str]]
 ) -> list[float]:
     duration = float(window["duration"])
     if duration <= 0.0:
@@ -50,6 +51,7 @@ def _empower_window_procs(
                 expires_at = time + duration
     return procs
 
+
 def _uniform_swing_schedule(state: "FightState", num_auto_attacks: int) -> list[float]:
     if num_auto_attacks <= 0:
         return []
@@ -57,6 +59,7 @@ def _uniform_swing_schedule(state: "FightState", num_auto_attacks: int) -> list[
     if autos_per_second <= 0:
         return []
     return attack_cadence.counted_impacts(num_auto_attacks, autos_per_second, state.impact_phase(state.attack_speed))
+
 
 def _add_empower_window_on_hit(
     state: "FightState",
@@ -99,7 +102,8 @@ def _add_empower_window_on_hit(
     state.breakdown[f"on_hit_ability_{ability_key}"] = row
     return total
 
-def _declared_slot_stacks(on_hit_data: Mapping[str, Any], ability_hit_ledger: Iterable[tuple[str, float]],) -> tuple[int, list[float]]:
+
+def _declared_slot_stacks(on_hit_data: Mapping[str, Any], ability_hit_ledger: Iterable[tuple[str, float]]) -> tuple[int, list[float]]:
     declared = ability_field(on_hit_data, "ability_stack_slots", form="on_hit")
     if not declared:
         return 0, []

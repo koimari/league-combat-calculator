@@ -59,9 +59,7 @@ def reviewed_abilities(snapshot: Path) -> dict[str, list[dict[str, Any]]]:
             slot = ability.get("slot")
             if slot not in BASE_CAST_SLOTS:
                 raise ValueError(f"{name}: reviewed ability has no known slot ({slot})")
-            variants = [
-                {"name": variant["name"]} for variant in ability.get("variants", [])
-            ]
+            variants = [{"name": variant["name"]} for variant in ability.get("variants", [])]
             if not variants:
                 raise ValueError(f"{name} {slot}: reviewed ability has no variant")
             entry = {
@@ -85,9 +83,7 @@ def build_snapshot(source: Path, snapshot: Path) -> dict[str, Any]:
 
     absent = sorted(set(abilities) - set(by_name))
     if absent:
-        raise ValueError(
-            "reviewed abilities for champions with no cached row: " + ", ".join(absent)
-        )
+        raise ValueError("reviewed abilities for champions with no cached row: " + ", ".join(absent))
 
     return {
         "champions": [
@@ -109,33 +105,20 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=root / "data" / "champions.json")
     parser.add_argument("--output", type=Path, default=root / "static" / "data.json")
-    parser.add_argument(
-        "--check",
-        action="store_true",
-        help="fail instead of writing when the committed snapshot has drifted",
-    )
+    parser.add_argument("--check", action="store_true", help="fail instead of writing when the committed snapshot has drifted")
     args = parser.parse_args()
 
     snapshot = build_snapshot(args.source.resolve(), args.output.resolve())
     if args.check:
         committed = json.loads(args.output.read_text(encoding="utf-8"))
         if committed != snapshot:
-            raise SystemExit(
-                f"{args.output} has drifted from the cache — rebuild with: "
-                "python scripts/build_static_data.py"
-            )
+            raise SystemExit(f"{args.output} has drifted from the cache — rebuild with: " "python scripts/build_static_data.py")
         print(f"{args.output} is current ({len(snapshot['champions'])} champions)")
         return
 
-    args.output.write_text(
-        json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
+    args.output.write_text(json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     reviewed = sum(len(champion["abilities"]) for champion in snapshot["champions"])
-    print(
-        f"wrote {args.output} ({len(snapshot['champions'])} champions, "
-        f"{reviewed} reviewed abilities)"
-    )
+    print(f"wrote {args.output} ({len(snapshot['champions'])} champions, " f"{reviewed} reviewed abilities)")
 
 
 if __name__ == "__main__":

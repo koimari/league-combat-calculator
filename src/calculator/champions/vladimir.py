@@ -3,7 +3,7 @@ from types import MappingProxyType
 from typing import Any
 
 from .. import healing_helpers as _healing
-from ..ability_atoms import (AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom,)
+from ..ability_atoms import AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .contract_vocabulary import coverage
@@ -68,14 +68,14 @@ TIDES_OF_BLOOD_BOUNDARY_RECEIPT: Mapping[str, Any] = MappingProxyType(
             "source": {
                 "wiki": {
                     "revision_id": 2864482,
-                    "row": "the cached Slow row [40..60]% + effects[2] "
-                    "prose 'charged for at least 1 second'",
+                    "row": "the cached Slow row [40..60]% + effects[2] " "prose 'charged for at least 1 second'",
                 },
                 "boundary": "utility, not modeled",
             },
         },
     }
 )
+
 
 @ranked_slot
 def _tides_of_blood(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -93,8 +93,7 @@ def _tides_of_blood(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
             champion_data,
             "E",
             query=AbilityAtomQuery(
-                source=f"Vladimir.E[0].effects[1].leveling[{0 if 'Minimum' in attribute else 1}]"
-                f".modifiers[{modifier_index}]",
+                source=f"Vladimir.E[0].effects[1].leveling[{0 if 'Minimum' in attribute else 1}]" f".modifiers[{modifier_index}]",
                 behavior="ability",
                 evidence_prefix=f"{attribute}@effects[1]",
             ),
@@ -103,7 +102,7 @@ def _tides_of_blood(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
 
     def _interp(attribute: str, modifier_index: int) -> float:
         minimum = _row(attribute, modifier_index)
-        maximum = _row("Maximum Magic Damage" if "Minimum" in attribute else attribute, modifier_index,)
+        maximum = _row("Maximum Magic Damage" if "Minimum" in attribute else attribute, modifier_index)
         return minimum + (maximum - minimum) * fraction
 
     flat = _interp("Minimum Magic Damage", 0)
@@ -116,10 +115,10 @@ def _tides_of_blood(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         ctx.champion_name,
         champion_data,
         "E",
-        query=AbilityAtomQuery(source="Vladimir.E[0].cooldown", behavior="timing", evidence_prefix="cooldown.modifiers[0]",),
+        query=AbilityAtomQuery(source="Vladimir.E[0].cooldown", behavior="timing", evidence_prefix="cooldown.modifiers[0]"),
     )
     cooldown = ranked_ability_atom_value(cooldown_atom, rank, source="E cooldown")
-    entry = damage_entry(ability_name(ability), rank, cooldown, total, "magic", event_order_certified="single_hit",)
+    entry = damage_entry(ability_name(ability), rank, cooldown, total, "magic", event_order_certified="single_hit")
     hp_percent = _interp("Minimum Magic Damage", 1)
     ap_percent = _interp("Minimum Magic Damage", 2)
     entry["detail"] = (
@@ -130,7 +129,9 @@ def _tides_of_blood(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     )
     return entry
 
+
 _R_HEMOPLAGUE_INCREASE = data_value(_VLAD_R_SPELL, "DamageAmp") / 100.0
+
 
 def _apply_hemoplague(result: dict[str, Any]) -> None:
     parts = result.get("parts", ())
@@ -162,6 +163,7 @@ def _apply_hemoplague(result: dict[str, Any]) -> None:
     if "damage_by_type" in result:
         result["damage_by_type"] = {dtype: amount * (1.0 + _R_HEMOPLAGUE_INCREASE) for dtype, amount in result["damage_by_type"].items()}
 
+
 _hemoplague_amp = amp_slot("r_hemoplague_debuff", _apply_hemoplague)
 
 MODULE_CC = {"Q": "none", "W": "slow", "E": "slow", "R": "none", "P": "none"}
@@ -177,12 +179,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     packet_part_timings={"R": {"time_offset": _R_INFECTION_SECONDS}},
     slot_parsers={
         "W": repeat_damage_parser(
-            attr="Magic Damage Per Tick",
-            dmg_type="magic",
-            count=4,
-            time_offset=0.5,
-            hit_interval=0.5,
-            dot_duration=2.0,
+            attr="Magic Damage Per Tick", dmg_type="magic", count=4, time_offset=0.5, hit_interval=0.5, dot_duration=2.0
         ),
         "E": _tides_of_blood,
         "hemoplague": _hemoplague_amp,
@@ -192,10 +189,11 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 
 MODULE_COVERAGE = coverage(no_damage="P")
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     q_rank = _healing.parsed_rank(ctx.ability_damages, "Q")
-    q_heal = extract_named(_healing.ability_json(ctx.champion_data, "Q"), "Heal", q_rank, ctx.champion_stats,)
+    q_heal = extract_named(_healing.ability_json(ctx.champion_data, "Q"), "Heal", q_rank, ctx.champion_stats)
     for payment in ctx.payments(_healing.HealAnchor.CAST, "Q"):
         event = payment.event
         _healing.heal_from_damage(healing, event, q_heal, "Transfusion", link_to_damage=False)
@@ -203,11 +201,12 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         dealt = _healing.ledger_pre_mitigation_damage(event)
         _healing.heal_from_damage(healing, event, 0.30 * dealt, "Sanguine Pool")
     r_rank = _healing.parsed_rank(ctx.ability_damages, "R")
-    r_heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Heal", r_rank, ctx.champion_stats,)
-    r_reduced = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Reduced Heal", r_rank, ctx.champion_stats,)
+    r_heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Heal", r_rank, ctx.champion_stats)
+    r_reduced = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Reduced Heal", r_rank, ctx.champion_stats)
     for payment in ctx.payments(_healing.HealAnchor.CAST, "R"):
         event = payment.event
-        _healing.heal_from_damage(healing, event, r_heal, "Hemoplague", later_target_amount=r_reduced, link_to_damage=False,)
+        _healing.heal_from_damage(healing, event, r_heal, "Hemoplague", later_target_amount=r_reduced, link_to_damage=False)
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Vladimir")(derive_self_healing)

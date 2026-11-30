@@ -27,10 +27,10 @@ _MAX_UNSHACKLED_STACKS = 3
 _UNSHACKLED_STACK = CachedSentence(
     re.compile(r"generates a stack of Unshackled for (?P<value>\d+(?:\.\d+)?) seconds"),
     missing=(
-        "Sylas P: the cached innate no longer states the Unshackled stack "
-        "duration ('generates a stack of Unshackled for N seconds')"
+        "Sylas P: the cached innate no longer states the Unshackled stack " "duration ('generates a stack of Unshackled for N seconds')"
     ),
 )
+
 
 def _chain_lash(packet_q):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -42,6 +42,7 @@ def _chain_lash(packet_q):
 
     return parse
 
+
 def _petricite_burst(packet_passive):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = packet_passive(ctx)
@@ -51,10 +52,10 @@ def _petricite_burst(packet_passive):
         if ability is None:
             return None
         name = ability_name(ability)
-        attacks = min(max(int(ctx.option(PASSIVE_PROCS_OPTION)), 0), _MAX_UNSHACKLED_STACKS,)
+        attacks = min(max(int(ctx.option(PASSIVE_PROCS_OPTION)), 0), _MAX_UNSHACKLED_STACKS)
         total_ad = ctx.stat("attack_damage")
         ability_power = ctx.stat("ability_power")
-        modified_total = (_PRIMARY_TOTAL_AD_RATIO * total_ad + _PRIMARY_AP_RATIO * ability_power)
+        modified_total = _PRIMARY_TOTAL_AD_RATIO * total_ad + _PRIMARY_AP_RATIO * ability_power
         entry = dict(entry)
         entry["name"] = name
         entry["armed_procs"] = {
@@ -83,6 +84,7 @@ def _petricite_burst(packet_passive):
 
     return parse
 
+
 MODULE_CC = {"W": "none", "E": "immobilize", "Q": "slow", "P": "none", "R": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -94,6 +96,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 )
 
 MODULE_COVERAGE = coverage(out_of_scope="R")
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -113,5 +116,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             }
         )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Sylas")(derive_self_healing)

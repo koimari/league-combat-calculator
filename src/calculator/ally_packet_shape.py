@@ -21,17 +21,21 @@ _DAMAGE_MODIFIER_KIND = "damage_modifier"
 
 _MISSING = object()
 
+
 def _same_side(attacker: Any, actor: Any) -> bool:
     left = "main" if attacker.team in {"main", "ally"} else attacker.team
     right = "main" if actor.team in {"main", "ally"} else actor.team
     return left == right
 
+
 def _allies(attacker: Combatant, all_actors: Iterable[Combatant]) -> list[Combatant]:
     attacker_id = getattr(attacker, "participant_id", None)
     return [actor for actor in all_actors if getattr(actor, "participant_id", None) != attacker_id and _same_side(attacker, actor)]
 
+
 def _item_names(attacker: Combatant) -> set[str]:
     return {str(item.get("name", "")) for item in attacker.items}
+
 
 def _option(attacker: Any, item_name: str, key: str, default: float = 0.0) -> float:
     request = getattr(attacker, "request", None)
@@ -48,15 +52,15 @@ def _option(attacker: Any, item_name: str, key: str, default: float = 0.0) -> fl
         raise ValueError(f"{item_name}.{key} must be finite")
     return parsed
 
+
 def _producer(slots: Mapping[AllyProducer, tuple[AllyPacketSlot, ...]], producer: AllyProducer) -> AllyPacketSlot | None:
     found = slots.get(producer, ())
     if len(found) > 1:
         raise ValueError(
-            f"{[slot.owner for slot in found]} all declare the "
-            f"{producer.value} producer and no rule says how two of them "
-            "combine"
+            f"{[slot.owner for slot in found]} all declare the " f"{producer.value} producer and no rule says how two of them " "combine"
         )
     return found[0] if found else None
+
 
 def _shred_ramp(attacker: Any, names: Collection[str], resistance: Resistance, producer: str) -> ShredSlot:
     slot = walk_slot(
@@ -77,15 +81,18 @@ def _shred_ramp(attacker: Any, names: Collection[str], resistance: Resistance, p
         )
     return slot
 
+
 def _active_seconds(attacker: Any, slot: AllyPacketSlot | None) -> float:
     if slot is None:
         return 0.0
     return _active_seconds_for(attacker, slot.owner)
 
+
 def _active_seconds_for(attacker: Any, item_name: str) -> float:
     request = getattr(attacker, "request", None)
     item_options = getattr(request, "item_options", None) or {}
     return input_option_float_value(list(attacker.items), item_options, item_name, "active_seconds")
+
 
 def _packet(
     *,
@@ -115,10 +122,7 @@ def _packet(
     attacker_id = getattr(attacker, "participant_id", None)
     target_id = getattr(target, "participant_id", None)
     if kind != "item_denial" and (
-        not isinstance(attacker_id, str)
-        or not attacker_id.strip()
-        or not isinstance(target_id, str)
-        or not target_id.strip()
+        not isinstance(attacker_id, str) or not attacker_id.strip() or not isinstance(target_id, str) or not target_id.strip()
     ):
         raise ValueError(f"{source} applied packet requires participant identity")
     if kind == _DAMAGE_MODIFIER_KIND:
@@ -143,6 +147,7 @@ def _packet(
         **fields,
     }
 
+
 @lru_cache(maxsize=1)
 def _declared_authorities() -> Mapping[str, Authority]:
     return MappingProxyType(
@@ -153,19 +158,18 @@ def _declared_authorities() -> Mapping[str, Authority]:
         }
     )
 
+
 def _check_cross_participant_authority(source: str, authority: Authority | None, owner: Any) -> None:
     declared = _declared_authorities().get(source)
     if declared is None:
         raise ValueError(
-            f"{source} modifies another participant's damage but names no "
-            "Authority; every damage_modifier packet declares one (D-07)"
+            f"{source} modifies another participant's damage but names no " "Authority; every damage_modifier packet declares one (D-07)"
         )
     if authority is not declared:
         raise ValueError(f"{source} was built with authority={authority} but its packet " f"declares {declared.value}")
     if owner is not None and declared is not Authority.SPLIT:
         raise ValueError(
-            f"{source} declares {declared.value} and carries owner={owner!r}; "
-            "only SPLIT has a pair-side half for the walk to skip"
+            f"{source} declares {declared.value} and carries owner={owner!r}; " "only SPLIT has a pair-side half for the walk to skip"
         )
     if owner is None and declared is Authority.SPLIT:
         raise ValueError(
@@ -174,12 +178,11 @@ def _check_cross_participant_authority(source: str, authority: Authority | None,
             "twice"
         )
 
+
 def _check_declared_classes(
-    source: str,
-    damage_classes: frozenset[DamageClass] | None,
-    attack_classes: frozenset[AttackClass] | None,
+    source: str, damage_classes: frozenset[DamageClass] | None, attack_classes: frozenset[AttackClass] | None
 ) -> None:
-    for name, declared, vocabulary in (("damage_classes", damage_classes, DamageClass), ("attack_classes", attack_classes, AttackClass),):
+    for name, declared, vocabulary in (("damage_classes", damage_classes, DamageClass), ("attack_classes", attack_classes, AttackClass)):
         if not declared:
             raise ValueError(
                 f"{source} modifies another participant's damage and declares "
@@ -189,6 +192,7 @@ def _check_declared_classes(
             )
         if not all(isinstance(member, vocabulary) for member in declared):
             raise ValueError(f"{source} declares {name} holding something other than " f"{vocabulary.__name__} members")
+
 
 def _check_aura_arming(source: str, persistent: Any, rank: TransitionRank | None) -> None:
     if not persistent:
@@ -200,6 +204,7 @@ def _check_aura_arming(source: str, persistent: Any, rank: TransitionRank | None
             "force and must declare TransitionRank.AURA_ARM, or it prices "
             "nothing at its own timestamp (C4)"
         )
+
 
 def producer_item(source: str) -> str:
     return source.split(" — ", 1)[0].strip()

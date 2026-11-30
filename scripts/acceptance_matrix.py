@@ -31,41 +31,19 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "champion": "Ahri",
         "level": 13,
         "role": "mid",
-        "enemies": [
-            {
-                "champion": "Dr. Mundo",
-                "level": 13,
-                "role": "top",
-                "items": ["Warmog's Armor", "Spirit Visage"],
-            }
-        ],
+        "enemies": [{"champion": "Dr. Mundo", "level": 13, "role": "top", "items": ["Warmog's Armor", "Spirit Visage"]}],
     },
     "tank_vs_damage_carry": {
         "champion": "Dr. Mundo",
         "level": 13,
         "role": "top",
-        "enemies": [
-            {
-                "champion": "Ahri",
-                "level": 13,
-                "role": "mid",
-                "items": ["Rabadon's Deathcap", "Void Staff"],
-            }
-        ],
+        "enemies": [{"champion": "Ahri", "level": 13, "role": "mid", "items": ["Rabadon's Deathcap", "Void Staff"]}],
     },
     "enchanter_ally": {
         "champion": "Jinx",
         "level": 13,
         "role": "bottom",
-        "allies": [
-            {
-                "champion": "Lulu",
-                "level": 13,
-                "role": "support",
-                "items": ["Staff of Flowing Water"],
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": [{"champion": "Lulu", "level": 13, "role": "support", "items": ["Staff of Flowing Water"], "ally_effects_enabled": True}],
         "enemies": [{"champion": "Aatrox", "level": 13, "role": "top"}],
     },
     "warden_ally": {
@@ -79,32 +57,19 @@ SCENARIOS: dict[str, dict[str, Any]] = {
         "champion": "Ahri",
         "level": 13,
         "role": "mid",
-        "enemies": [
-            {
-                "champion": "Kai'Sa",
-                "level": 13,
-                "role": "bottom",
-                "items": ["Kaenic Rookern"],
-            }
-        ],
+        "enemies": [{"champion": "Kai'Sa", "level": 13, "role": "bottom", "items": ["Kaenic Rookern"]}],
     },
     "multiple_enemies": {
         "champion": "Aatrox",
         "level": 13,
         "role": "top",
-        "enemies": [
-            {"champion": "Ahri", "level": 13, "role": "mid"},
-            {"champion": "Jinx", "level": 13, "role": "bottom"},
-        ],
+        "enemies": [{"champion": "Ahri", "level": 13, "role": "mid"}, {"champion": "Jinx", "level": 13, "role": "bottom"}],
     },
     "multiple_allies": {
         "champion": "Jinx",
         "level": 13,
         "role": "bottom",
-        "allies": [
-            {"champion": "Lulu", "level": 13, "role": "support"},
-            {"champion": "Shen", "level": 13, "role": "top"},
-        ],
+        "allies": [{"champion": "Lulu", "level": 13, "role": "support"}, {"champion": "Shen", "level": 13, "role": "top"}],
         "enemies": [{"champion": "Aatrox", "level": 13, "role": "top"}],
     },
     "ranks_and_casts": {
@@ -156,10 +121,7 @@ def _post_remote(base_url: str, path: str, payload: dict[str, Any]) -> tuple[int
                     if "private calculator" in preview.lower()
                     else "remote response was not valid JSON"
                 )
-                body = {
-                    "error": error,
-                    "body_preview": preview,
-                }
+                body = {"error": error, "body_preview": preview}
             return response.status, body
     except HTTPError as exc:
         try:
@@ -181,12 +143,7 @@ def _participants(body: Mapping[str, Any]) -> list[str]:
 
 
 def _summarize(
-    name: str,
-    payload: dict[str, Any],
-    calculate: tuple[int, dict],
-    optimize: tuple[int, dict],
-    *,
-    origin: str = "local:test_client",
+    name: str, payload: dict[str, Any], calculate: tuple[int, dict], optimize: tuple[int, dict], *, origin: str = "local:test_client"
 ) -> dict[str, Any]:
     # A successful HTTP status with a non-object JSON body is still a broken
     # API contract. Normalize it into an evidence-bearing error instead of
@@ -194,15 +151,9 @@ def _summarize(
     malformed_calculate = not isinstance(calculate[1], dict)
     malformed_optimize = not isinstance(optimize[1], dict)
     if malformed_calculate:
-        calculate = (
-            calculate[0],
-            {"error": "calculate response was not a JSON object"},
-        )
+        calculate = (calculate[0], {"error": "calculate response was not a JSON object"})
     if malformed_optimize:
-        optimize = (
-            optimize[0],
-            {"error": "optimizer response was not a JSON object"},
-        )
+        optimize = (optimize[0], {"error": "optimizer response was not a JSON object"})
     calculate_status, calculate_body = calculate
     optimize_status, optimize_body = optimize
     raw_optimize_coverage = optimize_body.get("search_timeline_coverage", {})
@@ -221,13 +172,7 @@ def _summarize(
     outcome = "certified" if optimized else "withheld"
     if calculate_status != 200:
         outcome = "invalid_request"
-    elif (
-        malformed_calculate
-        or malformed_optimize
-        or malformed_coverage
-        or malformed_flags
-        or optimize_status != 200
-    ):
+    elif malformed_calculate or malformed_optimize or malformed_coverage or malformed_flags or optimize_status != 200:
         # A failed optimizer endpoint is an acceptance failure, not an
         # intentional withholding.  Keep the distinction explicit so a
         # broken deployment cannot pass the matrix merely because its
@@ -236,14 +181,8 @@ def _summarize(
     return {
         "name": name,
         "origin": origin,
-        "request_paths": {
-            "calculate": "/api/calculate",
-            "optimize": "/api/optimize",
-        },
-        "click_state": {
-            "calculate_submitted": True,
-            "optimize_submitted": True,
-        },
+        "request_paths": {"calculate": "/api/calculate", "optimize": "/api/optimize"},
+        "click_state": {"calculate_submitted": True, "optimize_submitted": True},
         "payload": payload,
         "calculate_status": calculate_status,
         "calculate_participants": _participants(calculate_body),
@@ -251,43 +190,23 @@ def _summarize(
         "calculate_error": calculate_body.get("error"),
         "optimize_status": optimize_status,
         "optimize_coverage": optimize_coverage,
-        "build": (
-            {"items": optimize_body.get("items"), "boots": optimize_body.get("boots")}
-            if optimize_status == 200
-            else None
-        ),
+        "build": ({"items": optimize_body.get("items"), "boots": optimize_body.get("boots")} if optimize_status == 200 else None),
         "outcome": outcome,
         "withheld": outcome == "withheld",
         "withheld_reason": (
-            optimize_body.get("error")
-            or optimize_coverage.get("note")
-            or "optimizer did not return a certified complete build"
+            optimize_body.get("error") or optimize_coverage.get("note") or "optimizer did not return a certified complete build"
             if not optimized
             else None
         ),
-        "success": calculate_status == 200
-        and optimize_status == 200
-        and outcome in {"certified", "withheld"},
+        "success": calculate_status == 200 and optimize_status == 200 and outcome in {"certified", "withheld"},
     }
 
 
-def run_matrix(
-    post: Callable[[str, dict[str, Any]], tuple[int, dict]],
-    *,
-    origin: str = "local:test_client",
-) -> list[dict[str, Any]]:
+def run_matrix(post: Callable[[str, dict[str, Any]], tuple[int, dict]], *, origin: str = "local:test_client") -> list[dict[str, Any]]:
     """Run every matrix case through calculate and optimize."""
     results = []
     for name, payload in SCENARIOS.items():
-        results.append(
-            _summarize(
-                name,
-                payload,
-                post("/api/calculate", payload),
-                post("/api/optimize", payload),
-                origin=origin,
-            )
-        )
+        results.append(_summarize(name, payload, post("/api/calculate", payload), post("/api/optimize", payload), origin=origin))
     return results
 
 
@@ -299,19 +218,13 @@ def main() -> int:
     args = parser.parse_args()
 
     if args.base_url:
-        results = run_matrix(
-            lambda path, payload: _post_remote(args.base_url, path, payload),
-            origin=args.base_url.rstrip("/"),
-        )
+        results = run_matrix(lambda path, payload: _post_remote(args.base_url, path, payload), origin=args.base_url.rstrip("/"))
     else:
         from src.app import app
 
         app.config["RATE_LIMIT_ENABLED"] = False
         with app.test_client() as client:
-            results = run_matrix(
-                lambda path, payload: _post_local(client, path, payload),
-                origin="local:test_client",
-            )
+            results = run_matrix(lambda path, payload: _post_local(client, path, payload), origin="local:test_client")
 
     from gate_receipt import build_receipt
 
@@ -323,16 +236,10 @@ def main() -> int:
         failed_count=len(results) - len(successes),
         total_count=len(results),
         withheld_count=sum(result["withheld"] for result in results),
-        failures=[
-            {"name": result["name"], "reason": result["withheld_reason"]}
-            for result in results
-            if not result["success"]
-        ],
+        failures=[{"name": result["name"], "reason": result["withheld_reason"]} for result in results if not result["success"]],
         extra={
             "scenario_count": len(results),
-            "origin": (
-                args.base_url.rstrip("/") if args.base_url else "local:test_client"
-            ),
+            "origin": (args.base_url.rstrip("/") if args.base_url else "local:test_client"),
             "evidence_contract": [
                 "origin",
                 "request_paths",

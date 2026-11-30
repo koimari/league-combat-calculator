@@ -34,13 +34,7 @@ def _parse(braum_data, level, *, stats=None, options=None, ap=0.0):
         "bonus_magic_resistance": 0.0,
     }
     champion_stats.update(stats or {})
-    return parse_champion_abilities(
-        braum_data,
-        level,
-        ap,
-        champion_stats=champion_stats,
-        champion_options=options,
-    )
+    return parse_champion_abilities(braum_data, level, ap, champion_stats=champion_stats, champion_options=options)
 
 
 def _fight_params(**overrides):
@@ -86,11 +80,7 @@ class TestWintersBite:
 
     def test_uses_own_built_hp_not_target(self, braum_data, parse_at):
         """Real built stats: Q = base + 2.5% of Braum's own max HP."""
-        stats, abilities = parse_at(
-            braum_data,
-            9,
-            target_stats={"target_max_health": 10_000.0},
-        )
+        stats, abilities = parse_at(braum_data, 9, target_stats={"target_max_health": 10_000.0})
         expected = 255.0 + 0.025 * stats["health"]
         assert abilities["Q"]["total_raw"] == pytest.approx(expected)
 
@@ -107,15 +97,8 @@ class TestStandBehindMe:
 
     def test_scales_with_36_percent_bonus_resists(self, braum_data):
         """25 + 36% of 100 bonus armor = 61; 25 + 36% of 50 bonus MR = 43."""
-        abilities = _parse(
-            braum_data,
-            8,
-            stats={"bonus_armor": 100.0, "bonus_magic_resistance": 50.0},
-        )
-        assert abilities["W"]["stat_buff"] == {
-            "armor": pytest.approx(61.0),
-            "magic_resistance": pytest.approx(43.0),
-        }
+        abilities = _parse(braum_data, 8, stats={"bonus_armor": 100.0, "bonus_magic_resistance": 50.0})
+        assert abilities["W"]["stat_buff"] == {"armor": pytest.approx(61.0), "magic_resistance": pytest.approx(43.0)}
 
     def test_toggle_off_keeps_row_drops_buff(self, braum_data):
         """w_active=False keeps the zero-damage row without a stat_buff."""
@@ -135,15 +118,7 @@ class TestUnbreakable:
 
     def test_emits_typed_defense_atom(self, braum_data):
         """E emits a zero-damage defense row with sourced rank values."""
-        abilities = _parse(
-            braum_data,
-            18,
-            options={
-                "e_active": True,
-                "e_active_seconds": 2.5,
-                "e_blocked_skillshots": ["Ezreal:Q"],
-            },
-        )
+        abilities = _parse(braum_data, 18, options={"e_active": True, "e_active_seconds": 2.5, "e_blocked_skillshots": ["Ezreal:Q"]})
         e = abilities["E"]
         assert e["total_raw"] == 0.0
         assert e["parts"] == ()
@@ -218,11 +193,7 @@ class TestConcussiveBlows:
     def test_stacking_restarts_when_window_expires(self, braum_data):
         """Level 12, 1 AS, 8s: proc at t=2.23, 4s window (3 empowered
         autos), then the autos from t=6.23 stack again."""
-        abilities = _parse(
-            braum_data,
-            12,
-            options={"fight_duration_seconds": 8.0, "auto_attack_uptime": 1.0},
-        )
+        abilities = _parse(braum_data, 12, options={"fight_duration_seconds": 8.0, "auto_attack_uptime": 1.0})
         passive = abilities["passive"]
         assert passive["total_raw"] == pytest.approx(136.0 + 3 * 54.4)
 
@@ -230,21 +201,13 @@ class TestConcussiveBlows:
         """Level 12, 12s: the t=6 Q lands inside the first window (to 6.23),
         so the second buildup is four autos from 6.23, proccing at 9.23 and
         empowering the 10.23 and 11.23 autos."""
-        abilities = _parse(
-            braum_data,
-            12,
-            options={"fight_duration_seconds": 12.0, "auto_attack_uptime": 1.0},
-        )
+        abilities = _parse(braum_data, 12, options={"fight_duration_seconds": 12.0, "auto_attack_uptime": 1.0})
         passive = abilities["passive"]
         assert passive["total_raw"] == pytest.approx(2 * 136.0 + 5 * 54.4)
 
     def test_q_only_stacks_expire_so_no_procs(self, braum_data):
         """No autos: Q every 8s can never hold 4 stacks (4s duration)."""
-        abilities = _parse(
-            braum_data,
-            1,
-            options={"fight_duration_seconds": 20.0, "auto_attack_uptime": 0.0},
-        )
+        abilities = _parse(braum_data, 1, options={"fight_duration_seconds": 20.0, "auto_attack_uptime": 0.0})
         assert "passive" not in abilities
 
     def test_autos_only_window_drops_the_q_applications(self, braum_data):
@@ -257,11 +220,7 @@ class TestConcussiveBlows:
         merged stream's 2 + 5 (``test_two_full_cycles``) when Q also applies
         stacks.
         """
-        options = {
-            "fight_duration_seconds": 12.0,
-            "auto_attack_uptime": 1.0,
-            "auto_attacks_only": True,
-        }
+        options = {"fight_duration_seconds": 12.0, "auto_attack_uptime": 1.0, "auto_attacks_only": True}
         passive = _parse(braum_data, 12, options=options)["passive"]
         trigger_part, bonus_part = passive["parts"]
         assert trigger_part.count == 2
@@ -271,22 +230,14 @@ class TestConcussiveBlows:
     def test_autos_only_without_autos_never_procs(self, braum_data):
         """No autos and no casts: nothing applies a stack at all."""
         assert "passive" not in _parse(
-            braum_data,
-            18,
-            options={
-                "fight_duration_seconds": 20.0,
-                "auto_attack_uptime": 0.0,
-                "auto_attacks_only": True,
-            },
+            braum_data, 18, options={"fight_duration_seconds": 20.0, "auto_attack_uptime": 0.0, "auto_attacks_only": True}
         )
 
     def test_json_bonus_array_matches_hardcoded_formula(self, braum_data):
         """JSON's 40%-bonus leveling array == 0.4 x (16 + 10 x level)."""
         passive_json = braum_data["abilities"]["P"][0]
         for level in range(1, 19):
-            assert extract_value(
-                passive_json, "Bonus Magic Damage", level
-            ) == pytest.approx(0.4 * (16.0 + 10.0 * level))
+            assert extract_value(passive_json, "Bonus Magic Damage", level) == pytest.approx(0.4 * (16.0 + 10.0 * level))
 
 
 class TestFightIntegration:
@@ -294,33 +245,15 @@ class TestFightIntegration:
 
     def test_w_buffs_the_champion_stats_panel(self, braum_data):
         """run_fight's champion_stats reflect W's +25/+25 when toggled on."""
-        on = run_fight(
-            braum_data,
-            8,
-            [],
-            _fight_params(champion_options={"w_active": True}),
-        )
-        off = run_fight(
-            braum_data,
-            8,
-            [],
-            _fight_params(champion_options={"w_active": False}),
-        )
-        assert on["champion_stats"]["armor"] == pytest.approx(
-            off["champion_stats"]["armor"] + 25.0
-        )
-        assert on["champion_stats"]["magic_resistance"] == pytest.approx(
-            off["champion_stats"]["magic_resistance"] + 25.0
-        )
+        on = run_fight(braum_data, 8, [], _fight_params(champion_options={"w_active": True}))
+        off = run_fight(braum_data, 8, [], _fight_params(champion_options={"w_active": False}))
+        assert on["champion_stats"]["armor"] == pytest.approx(off["champion_stats"]["armor"] + 25.0)
+        assert on["champion_stats"]["magic_resistance"] == pytest.approx(off["champion_stats"]["magic_resistance"] + 25.0)
 
     def test_passive_row_in_timed_fight_matches_parse(self, braum_data):
         """Timed fight, MR 0: the passive breakdown row equals the
         parse-time cycle total (no mitigation, no items)."""
-        params = _fight_params(
-            target_magic_resistance=0.0,
-            auto_attack_uptime=1.0,
-            one_rotation=False,
-        )
+        params = _fight_params(target_magic_resistance=0.0, auto_attack_uptime=1.0, one_rotation=False)
         result = run_fight(braum_data, 11, [], params)
 
         stats = calculate_total_stats(braum_data, 11, [])
@@ -329,10 +262,7 @@ class TestFightIntegration:
             11,
             stats["ability_power"],
             champion_stats=stats,
-            champion_options={
-                "fight_duration_seconds": params.fight_duration_seconds,
-                "auto_attack_uptime": params.auto_attack_uptime,
-            },
+            champion_options={"fight_duration_seconds": params.fight_duration_seconds, "auto_attack_uptime": params.auto_attack_uptime},
         )
         row = result["breakdown"]["passive"]
         assert row["total_damage"] == pytest.approx(abilities["passive"]["total_raw"])
@@ -347,16 +277,9 @@ class TestFightIntegration:
         autos), auto_only 1019.2 (2 procs + 8) — Q's applications are
         exactly the third proc.
         """
-        shared = {
-            "target_magic_resistance": 0.0,
-            "fight_duration_seconds": 18.0,
-            "auto_attack_uptime": 1.0,
-            "one_rotation": False,
-        }
+        shared = {"target_magic_resistance": 0.0, "fight_duration_seconds": 18.0, "auto_attack_uptime": 1.0, "one_rotation": False}
         timed = run_fight(braum_data, 18, [], _fight_params(**shared))
-        autos = run_fight(
-            braum_data, 18, [], _fight_params(**shared, auto_attacks_only=True)
-        )
+        autos = run_fight(braum_data, 18, [], _fight_params(**shared, auto_attacks_only=True))
         assert autos["breakdown"]["Q"]["casts"] == 0
         timed_row = timed["breakdown"]["passive"]
         autos_row = autos["breakdown"]["passive"]
@@ -367,12 +290,7 @@ class TestFightIntegration:
     def test_passive_absent_in_one_rotation_fight(self, braum_data):
         """One-rotation strips the reserved keys even if the caller
         smuggles them in — the passive stays per-cast (absent)."""
-        params = _fight_params(
-            champion_options={
-                "fight_duration_seconds": 10.0,
-                "auto_attack_uptime": 1.0,
-            }
-        )
+        params = _fight_params(champion_options={"fight_duration_seconds": 10.0, "auto_attack_uptime": 1.0})
         result = run_fight(braum_data, 11, [], params)
         assert "passive" not in result["breakdown"]
 
@@ -384,19 +302,9 @@ class TestReviewedCrowdControl:
     """
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert braum.MODULE_CC == {
-            "Q": "slow",
-            "R": "knockup",
-            "P": "per_part",
-            "W": "none",
-            "E": "none",
-        }
+        assert braum.MODULE_CC == {"Q": "slow", "R": "knockup", "P": "per_part", "W": "none", "E": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Braum")
-        assert "slowing them by 70% decaying over 2 seconds" in (
-            cc_review.slot_text(data, "Q")
-        )
-        assert "all other enemies hit are knocked up for 0.6 seconds" in (
-            cc_review.slot_text(data, "R")
-        )
+        assert "slowing them by 70% decaying over 2 seconds" in (cc_review.slot_text(data, "Q"))
+        assert "all other enemies hit are knocked up for 0.6 seconds" in (cc_review.slot_text(data, "R"))

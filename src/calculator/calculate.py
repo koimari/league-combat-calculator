@@ -5,10 +5,12 @@ from dataclasses import replace
 from typing import Any
 
 _DEPS_LOADED = False
+run_fight: Any = None
+_DEFAULT_RUN_FIGHT: Any = None
 
 
 def _load_deps() -> None:
-    global _DEPS_LOADED
+    global _DEPS_LOADED, _DEFAULT_RUN_FIGHT
     if _DEPS_LOADED:
         return
     global engine_registration_kind, resolve_starting_defenses, authorship, fight_trace
@@ -27,14 +29,16 @@ def _load_deps() -> None:
     from .fight_request_bounds import ONE_ROTATION_DURATION
     from .item_coverage import require_certified_target_timeline
     from .participant_timeline import build_participant_timeline
-    from .pipeline import run_fight
+    from .pipeline import run_fight as _pipeline_run_fight
     from .program.views.leaf import LeafWriter, name_every_number
-    from .public_response import (
-        aggregate_public_results, public_engine_mode, public_loadout_summary, serialize_fight_result,
-    )
+    from .public_response import aggregate_public_results, public_engine_mode, public_loadout_summary, serialize_fight_result
     from .role_quests import role_quest_meta
     from .scenario import ResolvedScenario, ScenarioRequest, parse_scenario_request, resolve_scenario
     from .validation_receipts import displayed_prediction
+
+    _DEFAULT_RUN_FIGHT = _pipeline_run_fight
+    if run_fight is None:
+        run_fight = _pipeline_run_fight
     _DEPS_LOADED = True
 
 
@@ -54,14 +58,16 @@ def _comparison_curve(request: Any, resolved: Any) -> list[dict]:
                 target_results.append(serialize_fight_result(target_result))
             result = aggregate_public_results(target_results)
         total = float(result["total_damage"])
-        points.append({
-            "rotation": rotation,
-            "seconds": duration,
-            "total_damage": round(total, 1),
-            "dps": round(total / duration, 1),
-            "ability_damage": round(float(result["ability_damage"]), 1),
-            "auto_attack_damage": round(float(result["auto_attack_damage"]), 1),
-        })
+        points.append(
+            {
+                "rotation": rotation,
+                "seconds": duration,
+                "total_damage": round(total, 1),
+                "dps": round(total / duration, 1),
+                "ability_damage": round(float(result["ability_damage"]), 1),
+                "auto_attack_damage": round(float(result["auto_attack_damage"]), 1),
+            }
+        )
     return points
 
 
@@ -155,7 +161,10 @@ def _traced_fight(
     precomputed_stats: dict[str, float] | None = None,
 ) -> tuple[dict, dict]:
     with authorship.recording() if trace else nullcontext():
-        result = run_fight(champion_data, level, items, params, precomputed_stats=precomputed_stats)
+        if run_fight is _DEFAULT_RUN_FIGHT:
+            result = run_fight(champion_data, level, items, params, precomputed_stats=precomputed_stats)
+        else:
+            result = run_fight(champion_data, level, items, params)
     return result, {"trace": fight_trace(result).published()} if trace else {}
 
 
@@ -165,11 +174,7 @@ def _calculate_resolved(request: Any, resolved: Any, *, trace: bool = False) -> 
     enemies = list(resolved.enemies)
     allies = list(resolved.allies)
     params = resolved.fight_params
-    main_stats = (
-        params.pre_combat_stats(champion_data, request.level, items)
-        if isinstance(champion_data.get("stats"), Mapping)
-        else None
-    )
+    main_stats = params.pre_combat_stats(champion_data, request.level, items) if isinstance(champion_data.get("stats"), Mapping) else None
 
     if not enemies:
         result, traced = _traced_fight(champion_data, request.level, items, params, trace=trace, precomputed_stats=main_stats)
@@ -179,18 +184,18 @@ def _calculate_resolved(request: Any, resolved: Any, *, trace: bool = False) -> 
         response["role_quest"] = _role_quest_receipt(resolved)
         response["engine"] = _engine_receipt(champion_data["name"])
         if allies:
-            response.update({
-                "allies": [public_loadout_summary(ally) for ally in allies],
-                "scenario": {
-                    "target_count": 1,
-                    "aggregation": "Manual target",
-                    "primary_target": "Manual target",
-                    "ally_effects": _ally_effects_receipt(resolved),
-                },
-            })
-        combat = _combat_receipt(
-            resolved, request, main_stats=main_stats, precomputed_main_fights={"__fallback__": (params, result)}
-        )
+            response.update(
+                {
+                    "allies": [public_loadout_summary(ally) for ally in allies],
+                    "scenario": {
+                        "target_count": 1,
+                        "aggregation": "Manual target",
+                        "primary_target": "Manual target",
+                        "ally_effects": _ally_effects_receipt(resolved),
+                    },
+                }
+            )
+        combat = _combat_receipt(resolved, request, main_stats=main_stats, precomputed_main_fights={"__fallback__": (params, result)})
         if combat is not None:
             response["combat"] = combat
         return response
@@ -205,18 +210,20 @@ def _calculate_resolved(request: Any, resolved: Any, *, trace: bool = False) -> 
             require_certified_target_timeline(list(enemy.item_data), result_timeline_coverage(result))
         target_rows.append({"target": public_loadout_summary(enemy), "result": serialize_fight_result(result), **traced})
     response = aggregate_public_results([row["result"] for row in target_rows])
-    response.update({
-        "targets": target_rows,
-        "allies": [public_loadout_summary(ally) for ally in allies],
-        "scenario": {
-            "target_count": len(target_rows),
-            "aggregation": "Same selected damage package landed on every target",
-            "primary_target": target_rows[0]["target"]["champion"],
-            "ally_effects": _ally_effects_receipt(resolved),
-        },
-        "role_quest": _role_quest_receipt(resolved),
-        "engine": _engine_receipt(champion_data["name"]),
-    })
+    response.update(
+        {
+            "targets": target_rows,
+            "allies": [public_loadout_summary(ally) for ally in allies],
+            "scenario": {
+                "target_count": len(target_rows),
+                "aggregation": "Same selected damage package landed on every target",
+                "primary_target": target_rows[0]["target"]["champion"],
+                "ally_effects": _ally_effects_receipt(resolved),
+            },
+            "role_quest": _role_quest_receipt(resolved),
+            "engine": _engine_receipt(champion_data["name"]),
+        }
+    )
     combat = _combat_receipt(resolved, request, main_stats=main_stats, precomputed_main_fights=precomputed_main)
     if combat is not None:
         response["combat"] = combat

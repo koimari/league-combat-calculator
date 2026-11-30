@@ -79,13 +79,7 @@ def _eclipse_fight(abilities: dict, *, duration: float, **kwargs) -> dict:
         _stats(),
         abilities,
         [{"name": "Eclipse"}],
-        FightConfig(
-            target_health=2000,
-            target_armor=0,
-            target_magic_resistance=0,
-            fight_duration_seconds=duration,
-            **kwargs,
-        ),
+        FightConfig(target_health=2000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=duration, **kwargs),
     )
 
 
@@ -97,13 +91,7 @@ class TestEclipseConsumer:
         proc = next(
             p
             for p in cast_proc.resolve_slots(
-                ("Eclipse",),
-                facts=FightFacts(
-                    level=11,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=True,
-                ),
+                ("Eclipse",), facts=FightFacts(level=11, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
             ).cooldown_procs
             if p.source.item_name == "Eclipse"
         )
@@ -116,9 +104,7 @@ class TestEclipseConsumer:
         assert rule["source"]["url"].endswith("/Eclipse")
 
     def test_proc_row_and_kernel_transition_receipt(self):
-        fight = _eclipse_fight(
-            {"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True
-        )
+        fight = _eclipse_fight({"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True)
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["count"] == 1
         # The event carries the ``AuthoredDeclaration`` the walk prices it
@@ -142,27 +128,17 @@ class TestEclipseConsumer:
         kinds = [t["kind"] for t in receipt["transitions"]]
         assert kinds == ["gain", "proc", "cooldown_start"]
         assert receipt["transitions"][1]["detail"]["reset"] is True
-        assert receipt["transitions"][2]["detail"]["cooldown_until"] == pytest.approx(
-            6.0
-        )
+        assert receipt["transitions"][2]["detail"]["cooldown_until"] == pytest.approx(6.0)
 
     def test_kernel_proc_times_equal_damage_event_times(self):
-        fight = _eclipse_fight(
-            {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)},
-            duration=7.0,
-            one_rotation=False,
-        )
+        fight = _eclipse_fight({"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)}, duration=7.0, one_rotation=False)
         row = fight["breakdown"]["proc_Eclipse"]
         event_times = [event["time"] for event in row["damage_events"]]
         proc_times = [p["time"] for p in row["state_transitions"]["procs"]]
         assert event_times == proc_times == [0.0, 7.0]
 
     def test_window_lapse_does_not_pair(self):
-        fight = _eclipse_fight(
-            {"Q": _ability("Q", cooldown=3.0)},
-            duration=3.0,
-            one_rotation=False,
-        )
+        fight = _eclipse_fight({"Q": _ability("Q", cooldown=3.0)}, duration=3.0, one_rotation=False)
         # Casts land at 0 and 3: 3 > 0 + 2, so the first stack expires and
         # no pair ever completes.  The engine preserves its contract: a
         # passive that never fired authors no proc row (and no aggregate
@@ -171,21 +147,13 @@ class TestEclipseConsumer:
         assert "proc_Eclipse" not in fight["breakdown"]
 
     def test_receipts_are_deterministic_across_runs(self):
-        abilities = {
-            "Q": _ability("Q", cooldown=1.0),
-            "W": _ability("W", cooldown=5.0),
-        }
+        abilities = {"Q": _ability("Q", cooldown=1.0), "W": _ability("W", cooldown=5.0)}
         first = _eclipse_fight(abilities, duration=7.0, one_rotation=False)
         second = _eclipse_fight(abilities, duration=7.0, one_rotation=False)
-        assert (
-            first["breakdown"]["proc_Eclipse"]["state_transitions"]
-            == second["breakdown"]["proc_Eclipse"]["state_transitions"]
-        )
+        assert first["breakdown"]["proc_Eclipse"]["state_transitions"] == second["breakdown"]["proc_Eclipse"]["state_transitions"]
 
     def test_self_shield_shape_is_preserved(self):
-        fight = _eclipse_fight(
-            {"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True
-        )
+        fight = _eclipse_fight({"Q": _ability("Q"), "W": _ability("W")}, duration=1.0, one_rotation=True)
         row = fight["breakdown"]["proc_Eclipse"]
         assert row["self_shield_events"] == [
             {
@@ -205,13 +173,7 @@ class TestEclipseConsumer:
 # ---------------------------------------------------------------------------
 
 
-def _conqueror_fight(
-    abilities: dict,
-    *,
-    duration: float,
-    starting_stacks: int = 0,
-    one_rotation: bool = False,
-) -> dict:
+def _conqueror_fight(abilities: dict, *, duration: float, starting_stacks: int = 0, one_rotation: bool = False) -> dict:
     return calculate_fight_damage(
         _stats(),
         abilities,
@@ -233,9 +195,7 @@ class TestConquerorConsumer:
     def test_stack_rule_declaration_uses_sourced_values(self):
         from src.calculator import rune_effects
 
-        rule = rune_effects.conqueror_stack_state(
-            rune_effects.resolve_keystone("Conqueror")
-        ).rule
+        rule = rune_effects.conqueror_stack_state(rune_effects.resolve_keystone("Conqueror")).rule
         receipt = rule.public_receipt()
         assert receipt["max_stacks"] == 12
         assert receipt["gain_per_application"] == 2
@@ -260,9 +220,7 @@ class TestConquerorConsumer:
         assert len(denied) == 8
         assert all(event["denied"] == "interval_gate" for event in denied)
         # The kernel receipt exposes the same denials.
-        denied_transitions = [
-            t for t in row["state_transitions"] if t["kind"] == "gain_denied"
-        ]
+        denied_transitions = [t for t in row["state_transitions"] if t["kind"] == "gain_denied"]
         assert len(denied_transitions) == 8
 
     def test_5s_expiry_resets_before_the_next_gain(self):
@@ -278,11 +236,7 @@ class TestConquerorConsumer:
         assert "expire" in kinds
 
     def test_max_stack_heal_still_fires(self):
-        fight = _conqueror_fight(
-            {"Q": _ability("Q", cooldown=1.0)},
-            duration=10.0,
-            starting_stacks=10,
-        )
+        fight = _conqueror_fight({"Q": _ability("Q", cooldown=1.0)}, duration=10.0, starting_stacks=10)
         heal = fight["breakdown"].get("heal_Conqueror")
         assert heal is not None
         assert heal["total_amount"] > 0
@@ -322,23 +276,14 @@ class TestConquerorConsumer:
 
 
 def _actor(
-    participant_id: str,
-    team: str,
-    item_names: tuple[str, ...],
-    *,
-    is_melee: bool = False,
-    max_mana: float = 1000.0,
+    participant_id: str, team: str, item_names: tuple[str, ...], *, is_melee: bool = False, max_mana: float = 1000.0
 ) -> SimpleNamespace:
     return SimpleNamespace(
         participant_id=participant_id,
         team=team,
         level=18,
         items=tuple({"name": name} for name in item_names),
-        stats={
-            "mana": max_mana,
-            "max_mana": max_mana,
-            "is_melee": is_melee,
-        },
+        stats={"mana": max_mana, "max_mana": max_mana, "is_melee": is_melee},
         request=SimpleNamespace(item_options={}, ally_effects_enabled=True),
     )
 
@@ -349,23 +294,10 @@ class TestFimbulwinterConsumer:
         enemy = _actor("enemy:Aatrox", "enemy", ())
         packets = derive_item_support_effects(
             holder,
-            {
-                "damage_events": [
-                    {
-                        "time": 1.0,
-                        "target": enemy.participant_id,
-                        "ability_instance": "E:1",
-                        "cc_kind": "stun",
-                    }
-                ]
-            },
+            {"damage_events": [{"time": 1.0, "target": enemy.participant_id, "ability_instance": "E:1", "cc_kind": "stun"}]},
             [holder, enemy],
         )
-        shield = next(
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"
-        )
+        shield = next(p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield")
         assert shield["trigger_kind"] == "immobilize"
         assert shield["trigger_rule"]["name"].startswith("Fimbulwinter")
         assert "stun" in shield["trigger_rule"]["immobilize_kinds"]
@@ -380,55 +312,22 @@ class TestFimbulwinterConsumer:
             {
                 "cast_timeline": [{"time": 1.0, "resource_after": 900.0}],
                 "damage_events": [
-                    {
-                        "time": 1.0,
-                        "target": enemy_one.participant_id,
-                        "source_key": "E",
-                        "ability_instance": "E:1",
-                        "cc_kind": "slow",
-                    },
+                    {"time": 1.0, "target": enemy_one.participant_id, "source_key": "E", "ability_instance": "E:1", "cc_kind": "slow"},
                     # Same cast instance: must not fire a second shield.
-                    {
-                        "time": 1.2,
-                        "target": enemy_one.participant_id,
-                        "source_key": "E",
-                        "ability_instance": "E:1",
-                        "cc_kind": "slow",
-                    },
-                    {
-                        "time": 5.0,
-                        "target": enemy_one.participant_id,
-                        "source_key": "E",
-                        "ability_instance": "E:2",
-                        "cc_kind": "slow",
-                    },
-                    {
-                        "time": 9.0,
-                        "target": enemy_one.participant_id,
-                        "source_key": "E",
-                        "ability_instance": "E:3",
-                        "cc_kind": "slow",
-                    },
+                    {"time": 1.2, "target": enemy_one.participant_id, "source_key": "E", "ability_instance": "E:1", "cc_kind": "slow"},
+                    {"time": 5.0, "target": enemy_one.participant_id, "source_key": "E", "ability_instance": "E:2", "cc_kind": "slow"},
+                    {"time": 9.0, "target": enemy_one.participant_id, "source_key": "E", "ability_instance": "E:3", "cc_kind": "slow"},
                 ],
             },
             [holder, enemy_one, enemy_two],
         )
-        shields = [
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"
-        ]
+        shields = [p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"]
         assert [p["time"] for p in shields] == [pytest.approx(1.0), pytest.approx(9.0)]
         assert shields[0]["cooldown_until"] == pytest.approx(9.0)
         assert shields[0]["trigger_kind"] == "slow"
         # The two denials are now NAMED receipts (P3-3B): the same-instance
         # 1.2s event and the in-flight 5.0s cast.
-        denials = [
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting"
-            and p["kind"] == "item_denial"
-        ]
+        denials = [p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "item_denial"]
         assert sorted((round(p["time"], 3), p["reason"]) for p in denials) == [
             (1.0, "nearby_enemy_spatial_input_unavailable"),
             (1.2, "duplicate_instance"),
@@ -441,90 +340,37 @@ class TestFimbulwinterConsumer:
         ranged = _actor("main:Ahri", "main", ("Fimbulwinter",), is_melee=False)
         packets = derive_item_support_effects(
             ranged,
-            {
-                "damage_events": [
-                    {
-                        "time": 1.0,
-                        "target": enemy.participant_id,
-                        "ability_instance": "E:1",
-                        "cc_kind": "slow",
-                    }
-                ]
-            },
+            {"damage_events": [{"time": 1.0, "target": enemy.participant_id, "ability_instance": "E:1", "cc_kind": "slow"}]},
             [ranged, enemy],
         )
-        assert not [
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"
-        ]
+        assert not [p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"]
         # The ranged-slow rejection is a NAMED receipt (P3-3B).
-        denials = [
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting"
-            and p["kind"] == "item_denial"
-        ]
-        assert [(p["reason"], p["time"]) for p in denials] == [
-            ("ranged_slow", pytest.approx(1.0))
-        ]
+        denials = [p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "item_denial"]
+        assert [(p["reason"], p["time"]) for p in denials] == [("ranged_slow", pytest.approx(1.0))]
         melee = _actor("main:Ahri", "main", ("Fimbulwinter",), is_melee=True)
         packets = derive_item_support_effects(
             melee,
-            {
-                "damage_events": [
-                    {
-                        "time": 1.0,
-                        "target": enemy.participant_id,
-                        "ability_instance": "E:1",
-                        "cc_kind": "slow",
-                    }
-                ]
-            },
+            {"damage_events": [{"time": 1.0, "target": enemy.participant_id, "ability_instance": "E:1", "cc_kind": "slow"}]},
             [melee, enemy],
         )
-        shield = next(
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"
-        )
+        shield = next(p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield")
         assert shield["trigger_kind"] == "slow"
 
     def test_mana_gate_is_unchanged(self):
-        holder = _actor(
-            "main:Ahri", "main", ("Fimbulwinter",), is_melee=True, max_mana=1000.0
-        )
+        holder = _actor("main:Ahri", "main", ("Fimbulwinter",), is_melee=True, max_mana=1000.0)
         enemy = _actor("enemy:Aatrox", "enemy", ())
         packets = derive_item_support_effects(
             holder,
             {
                 "cast_timeline": [{"time": 1.0, "resource_after": 100.0}],
-                "damage_events": [
-                    {
-                        "time": 1.0,
-                        "target": enemy.participant_id,
-                        "ability_instance": "Q:1",
-                        "cc_kind": "immobilize",
-                    }
-                ],
+                "damage_events": [{"time": 1.0, "target": enemy.participant_id, "ability_instance": "Q:1", "cc_kind": "immobilize"}],
             },
             [holder, enemy],
         )
-        assert not [
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"
-        ]
+        assert not [p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "shield"]
         # The mana-gate rejection is a NAMED receipt (P3-3B).
-        denials = [
-            p
-            for p in packets
-            if p["source"] == "Fimbulwinter — Everlasting"
-            and p["kind"] == "item_denial"
-        ]
-        assert [(p["reason"], p["time"]) for p in denials] == [
-            ("mana_gate", pytest.approx(1.0))
-        ]
+        denials = [p for p in packets if p["source"] == "Fimbulwinter — Everlasting" and p["kind"] == "item_denial"]
+        assert [(p["reason"], p["time"]) for p in denials] == [("mana_gate", pytest.approx(1.0))]
 
 
 # ---------------------------------------------------------------------------
@@ -549,9 +395,7 @@ class TestForceOfNatureConsumer:
             "bonus_magic_resistance": 0.0,
             "is_melee": False,
         }
-        defenses = resolve_starting_defenses(
-            "Ahri", 18, stats, [{"name": "Force of Nature"}]
-        )
+        defenses = resolve_starting_defenses("Ahri", 18, stats, [{"name": "Force of Nature"}])
         assert defenses.force_max_stacks == 8
         assert defenses.force_stack_duration == pytest.approx(7.0)
         assert defenses.force_stack_interval == pytest.approx(1.0)
@@ -582,21 +426,11 @@ class TestAsheFocusConsumer:
         data = get_champion("Ashe")
         stats = _stats()
         full = parse_champion_abilities(
-            data,
-            9,
-            0.0,
-            ability_ranks={"Q": 5, "W": 1, "E": 0, "R": 0},
-            champion_stats=stats,
-            champion_options={"q_focus_stacks": 4},
+            data, 9, 0.0, ability_ranks={"Q": 5, "W": 1, "E": 0, "R": 0}, champion_stats=stats, champion_options={"q_focus_stacks": 4}
         )
         assert "Q" in full
         partial = parse_champion_abilities(
-            data,
-            9,
-            0.0,
-            ability_ranks={"Q": 5, "W": 1, "E": 0, "R": 0},
-            champion_stats=stats,
-            champion_options={"q_focus_stacks": 3},
+            data, 9, 0.0, ability_ranks={"Q": 5, "W": 1, "E": 0, "R": 0}, champion_stats=stats, champion_options={"q_focus_stacks": 3}
         )
         assert "Q" not in partial
         assert "auto_attack_override" in partial["passive"]
@@ -638,19 +472,9 @@ class TestRengarFerocityConsumer:
     def test_empowered_gate_uses_the_typed_state(self):
         data = get_champion("Rengar")
         empowered = parse_champion_abilities(
-            data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-            champion_options={"p_ferocity": 4},
+            data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"p_ferocity": 4}
         )
-        base = parse_champion_abilities(
-            data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-            champion_options={"p_ferocity": 0},
-        )
+        base = parse_champion_abilities(data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_options={"p_ferocity": 0})
         assert "Ferocity-empowered" in empowered["Q"]["detail"]
         assert "Ferocity-empowered" not in base["Q"]["detail"]
         assert empowered["Q"]["total_raw"] > base["Q"]["total_raw"]
@@ -666,9 +490,7 @@ class TestRengarFerocityConsumer:
         assert any("typed kernel stack state" in text for text in meta["assumptions"])
 
     def test_kernel_state_consume_empowers(self):
-        state = timed_stacks.TimedStackState(
-            RENGAR_FEROCITY_STACK_RULE, starting_stacks=4
-        )
+        state = timed_stacks.TimedStackState(RENGAR_FEROCITY_STACK_RULE, starting_stacks=4)
         consumed = state.consume(state_timeline.EventStamp(0.0, 0))
         assert consumed is not None
         assert consumed.detail["empowered"] is True

@@ -13,12 +13,7 @@ from src.calculator.champions.slot_context import SlotCtx
 
 def _ctx(slot: str = "Q", **overrides) -> SlotCtx:
     """A slot context holding whatever abilities the case declares."""
-    fields = {
-        "slot": slot,
-        "champion_name": "TestChamp",
-        "level": 9,
-        "ability_ranks": {"P": 1, "Q": 3, "W": 2, "E": 1, "R": 0},
-    }
+    fields = {"slot": slot, "champion_name": "TestChamp", "level": 9, "ability_ranks": {"P": 1, "Q": 3, "W": 2, "E": 1, "R": 0}}
     fields.update(overrides)
     return SlotCtx(**fields)
 
@@ -81,14 +76,8 @@ class TestRankedSlot:
         ctx = _ctx("W", abilities={"W": [{"name": "Move Quick"}]})
         assert self._learned()(ctx) == {"name": "Move Quick", "rank": 2}
 
-    @pytest.mark.parametrize(
-        ("slot", "abilities"),
-        [("R", {"R": [{"name": "Unlearned"}]}), ("W", {})],
-        ids=["unlearned", "uncached"],
-    )
-    def test_neither_reason_to_price_nothing_reaches_the_body(
-        self, slot, abilities
-    ) -> None:
+    @pytest.mark.parametrize(("slot", "abilities"), [("R", {"R": [{"name": "Unlearned"}]}), ("W", {})], ids=["unlearned", "uncached"])
+    def test_neither_reason_to_price_nothing_reaches_the_body(self, slot, abilities) -> None:
         assert self._learned()(_ctx(slot, abilities=abilities)) is None
 
     def test_the_wrapper_keeps_the_bodys_identity(self) -> None:

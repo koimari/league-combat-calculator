@@ -21,12 +21,7 @@ from src.calculator import item_effects
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.interpreters import INTERPRETERS, RESOLVERS
 from src.calculator.interpreters.damage_deferral import resolve_deferral
-from src.calculator.interpreters.damage_routing import (
-    EXECUTE_THRESHOLD_FIELD,
-    declared_execution,
-    pair_fields,
-    resolve_shield_bypass,
-)
+from src.calculator.interpreters.damage_routing import EXECUTE_THRESHOLD_FIELD, declared_execution, pair_fields, resolve_shield_bypass
 from src.calculator.interpreters.defense_state import compiled_shape
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.item_behavior import (
@@ -57,9 +52,7 @@ SUBJECT_STATS = {
 def _defenses(*names: str, is_melee: bool = True):
     """The opening defensive state of a build, at a mid-fight level."""
     stats = dict(SUBJECT_STATS, is_melee=is_melee)
-    return resolve_starting_defenses(
-        "Garen", 13, stats, [{"name": name} for name in names]
-    )
+    return resolve_starting_defenses("Garen", 13, stats, [{"name": name} for name in names])
 
 
 def _rule(owner: str, payload_type: type):
@@ -72,13 +65,8 @@ def _rule(owner: str, payload_type: type):
 
 def test_both_lanes_are_registered() -> None:
     """The family is built in two places and says so in the lane table."""
-    assert (
-        INTERPRETERS[(RuleFamily.DAMAGE_ROUTING, EngineLane.PAIR_ENGINE)] is pair_fields
-    )
-    assert (
-        INTERPRETERS[(RuleFamily.DAMAGE_ROUTING, EngineLane.DEFENSE_RESOLVER)]
-        is compiled_shape
-    )
+    assert INTERPRETERS[(RuleFamily.DAMAGE_ROUTING, EngineLane.PAIR_ENGINE)] is pair_fields
+    assert INTERPRETERS[(RuleFamily.DAMAGE_ROUTING, EngineLane.DEFENSE_RESOLVER)] is compiled_shape
     assert RESOLVERS[RuleFamily.DAMAGE_ROUTING] is resolve_deferral
 
 
@@ -95,9 +83,7 @@ def test_the_execution_is_the_registry_threshold() -> None:
     execution = declared_execution([EXECUTE_HOLDER])
     assert execution is not None
     assert execution.owner == EXECUTE_HOLDER
-    assert execution.threshold == pytest.approx(
-        item_effects.required_effect_value(EXECUTE_HOLDER, "threshold")
-    )
+    assert execution.threshold == pytest.approx(item_effects.required_effect_value(EXECUTE_HOLDER, "threshold"))
 
 
 def test_nobody_executing_is_an_answer_not_a_zero() -> None:
@@ -105,28 +91,15 @@ def test_nobody_executing_is_an_answer_not_a_zero() -> None:
     assert declared_execution(["Boots"]) is None
 
 
-@pytest.mark.parametrize(
-    ("is_melee", "key"),
-    [(True, "shield_reduction_melee"), (False, "shield_reduction_ranged")],
-)
+@pytest.mark.parametrize(("is_melee", "key"), [(True, "shield_reduction_melee"), (False, "shield_reduction_ranged")])
 def test_the_bypass_share_follows_the_holders_range(is_melee, key) -> None:
     """Melee and ranged holders are paid the shares the registry states."""
     bypass = resolve_shield_bypass(
-        [BYPASS_HOLDER],
-        facts=FightFacts(
-            level=13,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=is_melee,
-        ),
+        [BYPASS_HOLDER], facts=FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee)
     )
     assert bypass is not None
-    assert bypass.fraction == pytest.approx(
-        item_effects.required_effect_value(BYPASS_HOLDER, key)
-    )
-    assert bypass.duration == pytest.approx(
-        item_effects.required_effect_value(BYPASS_HOLDER, "venom_duration")
-    )
+    assert bypass.fraction == pytest.approx(item_effects.required_effect_value(BYPASS_HOLDER, key))
+    assert bypass.duration == pytest.approx(item_effects.required_effect_value(BYPASS_HOLDER, "venom_duration"))
 
 
 def test_the_deferral_resolves_the_state_the_name_branch_produced() -> None:
@@ -141,27 +114,19 @@ def test_the_deferral_resolves_the_state_the_name_branch_produced() -> None:
         ("defy_heal_duration", "defy_heal_duration"),
         ("defy_heal_ticks", "defy_heal_ticks"),
     ):
-        assert getattr(defenses, attribute) == pytest.approx(
-            item_effects.required_effect_value(DEFERRAL_HOLDER, key)
-        )
+        assert getattr(defenses, attribute) == pytest.approx(item_effects.required_effect_value(DEFERRAL_HOLDER, key))
 
 
 def test_the_deferral_reads_the_ranged_share_for_a_ranged_subject() -> None:
     """Which of the two shares is read is a property of the subject."""
     ranged = _defenses(DEFERRAL_HOLDER, is_melee=False)
-    assert ranged.damage_deferral_fraction == pytest.approx(
-        item_effects.required_effect_value(DEFERRAL_HOLDER, "damage_deferral_ranged")
-    )
+    assert ranged.damage_deferral_fraction == pytest.approx(item_effects.required_effect_value(DEFERRAL_HOLDER, "damage_deferral_ranged"))
 
 
 def test_the_deferral_cites_its_own_declaration() -> None:
     """The published citation is the rule's receipt, not a typed record."""
     defenses = _defenses(DEFERRAL_HOLDER)
-    citations = [
-        citation
-        for citation in defenses.sources
-        if citation.mechanic is DefenseMechanic.IGNORE_PAIN
-    ]
+    citations = [citation for citation in defenses.sources if citation.mechanic is DefenseMechanic.IGNORE_PAIN]
     assert len(citations) == 1
     assert citations[0].owner == DEFERRAL_HOLDER
     assert citations[0].receipt == _rule(DEFERRAL_HOLDER, DamageDeferralRule).receipt
@@ -186,13 +151,7 @@ def test_the_pair_interpreter_refuses_the_deferral() -> None:
         pair_fields(
             rule,
             catalog.build_context(
-                rule.owner,
-                FightFacts(
-                    level=13,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=True,
-                ),
+                rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
             ),
             EngineLane.PAIR_ENGINE,
         )
@@ -203,15 +162,7 @@ def test_the_compiled_execute_field_is_the_one_engines_ask_for() -> None:
     rule = _rule(EXECUTE_HOLDER, ExecuteRule)
     fields = pair_fields(
         rule,
-        catalog.build_context(
-            rule.owner,
-            FightFacts(
-                level=13,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
-        ),
+        catalog.build_context(rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)),
         EngineLane.PAIR_ENGINE,
     )
     assert [field.name for field in fields] == [EXECUTE_THRESHOLD_FIELD]

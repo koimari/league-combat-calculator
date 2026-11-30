@@ -14,11 +14,7 @@ from pathlib import Path
 import pytest
 
 from scripts import full_entry_audit as audit
-from src.calculator.item_source import (
-    audit_scope,
-    is_ordinary_sr_item,
-    sr_availability,
-)
+from src.calculator.item_source import audit_scope, is_ordinary_sr_item, sr_availability
 
 # ---------------------------------------------------------------------------
 # Fixtures: one item per acquisition classification
@@ -37,10 +33,7 @@ def _item(**overrides):
 
 
 SHOP = _item()
-QUEST_TRANSFORM = _item(
-    shop={"purchasable": False, "prices": {"total": 3000}},
-    acquisitionNote="Requires [[Serrated Dirk]] to transform",
-)
+QUEST_TRANSFORM = _item(shop={"purchasable": False, "prices": {"total": 3000}}, acquisitionNote="Requires [[Serrated Dirk]] to transform")
 CHAMPION_GRANTED = _item(championRestriction=["Kled"])
 MAP_OR_SYSTEM = _item(rank=["TURRET"])
 REMOVED = _item(removed=True, shop={"purchasable": False})
@@ -60,9 +53,7 @@ MISSING_SOURCE = _item(modes={})
         (MISSING_SOURCE, "unknown_source", False, False),
     ],
 )
-def test_audit_scope_matches_runtime_availability(
-    item, classification, in_scope, selectable
-):
+def test_audit_scope_matches_runtime_availability(item, classification, in_scope, selectable):
     """Runtime availability and audit classification cannot disagree."""
     availability = sr_availability(item)
     scope = audit_scope(item)
@@ -110,13 +101,7 @@ def test_audit_item_names_matches_typed_scope_on_real_cache():
 def test_expected_effects_uses_effect_entries_branches_and_text():
     """Enumeration and complete prose come from the item_source APIs."""
     record = {
-        "passives": [
-            {
-                "name": "Reap",
-                "branches": ["Grants gold per minion.", "Disables at 100 minions."],
-                "stats": {},
-            }
-        ],
+        "passives": [{"name": "Reap", "branches": ["Grants gold per minion.", "Disables at 100 minions."], "stats": {}}],
         "active": [{"name": "Bolt", "branches": ["Fires a bolt."], "stats": {}}],
     }
     expected = audit._expected_effects("item", record)
@@ -132,11 +117,7 @@ def test_expected_effects_uses_effect_entries_branches_and_text():
 
 def test_every_stored_description_reaches_receipt_exactly_once():
     """Multi-branch passives/actives: no branch is dropped or duplicated."""
-    passive_branches = [
-        "First passive branch.",
-        "Second passive branch.",
-        "Third passive branch.",
-    ]
+    passive_branches = ["First passive branch.", "Second passive branch.", "Third passive branch."]
     active_branches = ["First active branch.", "Second active branch."]
     record = {
         "passives": [{"name": "P", "branches": passive_branches, "stats": {}}],

@@ -5,7 +5,7 @@ from typing import Any
 
 from .defense_composition import FullBlockRule, UseBudget
 from .delivery_classes import DeliveryProfile, action_flag, classify_delivery
-from .delivery_facts import (CombatantFacts, DefenseWindow, PacketFacts, _attacker_name, stable_event_key,)
+from .delivery_facts import CombatantFacts, DefenseWindow, PacketFacts, _attacker_name, stable_event_key
 from .spell_shield_rearm import SPELL_SHIELD_REARM_RULE, SpellShieldRearmClock
 from .state_timeline import SourceReceipt
 
@@ -36,9 +36,9 @@ SPELL_SHIELD_PRIOR_DISPOSAL_RULE = (
 )
 
 _SPELL_SHIELD_WIKI = SourceReceipt(
-    label="Local League Wiki cache — Sivir E and Annul item descriptions",
-    url="https://wiki.leagueoflegends.com",
+    label="Local League Wiki cache — Sivir E and Annul item descriptions", url="https://wiki.leagueoflegends.com"
 )
+
 
 @dataclass(frozen=True, slots=True)
 class SpellShieldRuleDeclaration:
@@ -47,6 +47,7 @@ class SpellShieldRuleDeclaration:
 
     def public_receipt(self) -> dict[str, Any]:
         return {"rule": self.rule, "source": self.source.public()}
+
 
 def spell_shield_rules_receipt() -> list[dict[str, Any]]:
     return [
@@ -57,12 +58,14 @@ def spell_shield_rules_receipt() -> list[dict[str, Any]]:
         SpellShieldRuleDeclaration(SPELL_SHIELD_REARM_RULE).public_receipt(),
     ]
 
+
 def _control_only_packet(action: Any) -> bool:
     try:
         amount = float(getattr(action, "amount", 0.0) or 0.0)
     except (TypeError, ValueError):
         amount = 0.0
     return amount <= 0.0
+
 
 @dataclass(frozen=True, slots=True)
 class SpellShieldAcceptance:
@@ -90,6 +93,7 @@ class SpellShieldAcceptance:
             "accepts_unknown": self.accepts_unknown,
         }
 
+
 def resolve_cast_identity(action: PacketFacts) -> tuple[str, str]:
     instance = action.ability_instance
     if instance is not None and str(instance):
@@ -104,6 +108,7 @@ def resolve_cast_identity(action: PacketFacts) -> tuple[str, str]:
         return "", "unknown"
     return f"{source_key}:{round(event_time, 9)}", "derived"
 
+
 @dataclass(frozen=True, slots=True)
 class SpellShieldEligibility:
     name: str
@@ -117,10 +122,10 @@ class SpellShieldEligibility:
         event_key = stable_event_key(action)
         event_time = float(getattr(action, "time", 0.0) or 0.0)
         if not self.window.active_at(event_time):
-            return SpellShieldDecision(eligible=False, reason="outside_window", delivery=profile, event_key=event_key,)
+            return SpellShieldDecision(eligible=False, reason="outside_window", delivery=profile, event_key=event_key)
         accepted, acceptance_reason = self.acceptance.accepts(action, profile)
         if not accepted:
-            return SpellShieldDecision(eligible=False, reason=acceptance_reason, delivery=profile, event_key=event_key,)
+            return SpellShieldDecision(eligible=False, reason=acceptance_reason, delivery=profile, event_key=event_key)
         cast_identity, cast_kind = resolve_cast_identity(action)
         if cast_kind == "unknown":
             return SpellShieldDecision(
@@ -132,12 +137,7 @@ class SpellShieldEligibility:
                 cast_identity_kind="unknown",
             )
         return SpellShieldDecision(
-            eligible=True,
-            reason="",
-            delivery=profile,
-            event_key=event_key,
-            cast_identity=cast_identity,
-            cast_identity_kind=cast_kind,
+            eligible=True, reason="", delivery=profile, event_key=event_key, cast_identity=cast_identity, cast_identity_kind=cast_kind
         )
 
     def public_receipt(self) -> dict[str, Any]:
@@ -148,6 +148,7 @@ class SpellShieldEligibility:
             "block_rule": self.block_rule,
             "source": self.source.public() if self.source is not None else None,
         }
+
 
 @dataclass(frozen=True, slots=True)
 class SpellShieldDecision:
@@ -168,6 +169,7 @@ class SpellShieldDecision:
             "event_key": self.event_key,
         }
 
+
 @dataclass(frozen=True, slots=True)
 class TriggeredHealRule:
     amount: float
@@ -183,6 +185,7 @@ class TriggeredHealRule:
             "source_atoms": [dict(atom) for atom in self.source_atoms],
         }
 
+
 @dataclass(frozen=True, slots=True)
 class SpellShieldComposition:
     full_block: FullBlockRule = field(default_factory=lambda: FullBlockRule(mode="all", blocks_true_damage=True))
@@ -196,11 +199,13 @@ class SpellShieldComposition:
             "triggered_heal": (self.triggered_heal.public_receipt() if self.triggered_heal is not None else None),
         }
 
+
 def spell_shield_group_key(attacker: CombatantFacts | None, cast_identity: str) -> tuple[str, ...]:
     attacker_name = _attacker_name(attacker) if attacker is not None else ""
     if attacker_name:
         return (attacker_name, cast_identity)
     return (cast_identity,)
+
 
 def spell_shield_block_decision(
     used: bool,

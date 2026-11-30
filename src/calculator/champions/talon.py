@@ -19,6 +19,7 @@ _P_BLEED_BONUS_AD_RATIO = data_value(_TALON_PASSIVE_SPELL, "BonusADRatio")
 _P_BLEED_DURATION = data_value(_TALON_PASSIVE_SPELL, "BleedDuration")
 _P_BLEED_TICK_INTERVAL = 0.125
 
+
 @ability_slot()
 def _blades_end(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     if ctx.option("auto_attacks_only"):
@@ -35,7 +36,7 @@ def _blades_end(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
     per_tick = sum_modifiers(tick_leveling, ctx.level, ctx.stats, ctx.target)
-    per_tick += (_P_BLEED_BONUS_AD_RATIO / _P_BLEED_TICKS * ctx.stat("bonus_attack_damage"))
+    per_tick += _P_BLEED_BONUS_AD_RATIO / _P_BLEED_TICKS * ctx.stat("bonus_attack_damage")
     total = per_tick * _P_BLEED_TICKS
     return {
         "name": ability_name(ability),
@@ -75,19 +76,17 @@ def _blades_end(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         ),
     }
 
+
 PACKET_SHA256 = "7a3d30a61866ada61c6491cf4aecec11630184dd05c83eba0b177309e54647fb"
 
 MODULE_CC = {"Q": "none", "W": "slow", "R": "none", "P": "none", "E": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
-    "Talon",
-    PACKET_SHA256,
-    single_hit_slots=frozenset({"Q", "W", "R"}),
-    slot_parsers={"P": _blades_end},
-    cc_kinds=MODULE_CC,
+    "Talon", PACKET_SHA256, single_hit_slots=frozenset({"Q", "W", "R"}), slot_parsers={"P": _blades_end}, cc_kinds=MODULE_CC
 )
 
 MODULE_COVERAGE = coverage(no_damage="E")
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -97,5 +96,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         event = payment.event
         _healing.heal_from_damage(healing, event, heal, "Noxian Diplomacy")
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Talon")(derive_self_healing)

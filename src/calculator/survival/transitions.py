@@ -12,16 +12,24 @@ from ..state_machines import CelestialOppositionFSM, RegenWindowFSM, VenomWindow
 from .. import shield_ledger, shield_pools
 from ..ability_spec import DamageClass
 from ..cleanse_declarations import item_declaration, resolve_cleanse_item
-from ..cleanse_eligibility import (CAST_BLOCKING_CONTROL_KINDS, CleanseEligibility, resolve_excluded_kinds,)
-from ..control_intervals import (held_span, interval_active, movement_entry, truncate_intervals,)
+from ..cleanse_eligibility import CAST_BLOCKING_CONTROL_KINDS, CleanseEligibility, resolve_excluded_kinds
+from ..control_intervals import held_span, interval_active, movement_entry, truncate_intervals
 from ..crowd_control_eligibility import (
-    KNOWN_CONTROL_KINDS, CrowdControlDecision, CrowdControlEligibility, classify_control, immunity_holder,
+    KNOWN_CONTROL_KINDS,
+    CrowdControlDecision,
+    CrowdControlEligibility,
+    classify_control,
+    immunity_holder,
 )
 from ..delivery_facts import CombatantFacts, DefenseWindow, stable_event_key
-from ..healing_reduction import (GRIEVOUS_WOUNDS_FACTOR, heal_and_shield_power_factor, matching_healing_reduction,)
+from ..healing_reduction import GRIEVOUS_WOUNDS_FACTOR, heal_and_shield_power_factor, matching_healing_reduction
 from ..resistance import apply_resistance, reduce_resistance, rescale_mitigated
 from ..spell_shield_eligibility import (
-    SPELL_SHIELD_ONE_USE_RULE, SpellShieldComposition, SpellShieldEligibility, TriggeredHealRule, spell_shield_block_decision,
+    SPELL_SHIELD_ONE_USE_RULE,
+    SpellShieldComposition,
+    SpellShieldEligibility,
+    TriggeredHealRule,
+    spell_shield_block_decision,
     spell_shield_group_key,
 )
 from ..state_timeline import SourceReceipt
@@ -35,7 +43,8 @@ from .typed_action import ActionKind, LiveProbe, SurvivalAction
 
 _DEFAULT_REVIVE_SOURCE = "Guardian Angel (Rebirth)"
 
-_armed_field = partial(required_field, kind="armed kernel state entry", stamper="the transition in this module that armed it",)
+_armed_field = partial(required_field, kind="armed kernel state entry", stamper="the transition in this module that armed it")
+
 
 class SurvivalLedger(Protocol):
     records_annotations: bool
@@ -47,7 +56,7 @@ class SurvivalLedger(Protocol):
 
     def restore(self, action: SurvivalAction, **fields: Any) -> None: ...
 
-    def skip(self, action: SurvivalAction, reason: str, *, damage_phase: bool = False, preserve_reason: bool = False,) -> None: ...
+    def skip(self, action: SurvivalAction, reason: str, *, damage_phase: bool = False, preserve_reason: bool = False) -> None: ...
 
     def trigger_applied(self, action: SurvivalAction) -> bool: ...
 
@@ -57,7 +66,9 @@ class SurvivalLedger(Protocol):
 
     def schedule_heal(self, heal_event: dict[str, Any], recipient_id: str) -> None: ...
 
-_wound_profile_field = partial(required_field, kind="healing-reduction profile", stamper="healing_reduction.healing_reduction_profiles",)
+
+_wound_profile_field = partial(required_field, kind="healing-reduction profile", stamper="healing_reduction.healing_reduction_profiles")
+
 
 def resolve_grievous(profiles: tuple[dict[str, Any], ...], damage_type: str) -> tuple[float, float, tuple[str, ...]] | None:
     matching = matching_healing_reduction(profiles, damage_type) if profiles else ()
@@ -65,13 +76,15 @@ def resolve_grievous(profiles: tuple[dict[str, Any], ...], damage_type: str) -> 
         return None
     strongest = min(matching, key=lambda profile: float(_wound_profile_field(profile, "factor")))
     labels = tuple(f"{_wound_profile_field(profile, 'item')} · " f"{_wound_profile_field(profile, 'source')}" for profile in matching)
-    return (float(_wound_profile_field(strongest, "factor")), float(_wound_profile_field(strongest, "duration")), labels,)
+    return (float(_wound_profile_field(strongest, "factor")), float(_wound_profile_field(strongest, "duration")), labels)
 
-def evaluate_live_raw_formula(raw_formula: Callable[..., float], missing_ratio: float, target_max_health: float,) -> float:
+
+def evaluate_live_raw_formula(raw_formula: Callable[..., float], missing_ratio: float, target_max_health: float) -> float:
     try:
         return max(0.0, float(raw_formula(missing_ratio, target_max_health)))
     except TypeError:
         return max(0.0, float(raw_formula(missing_ratio)))
+
 
 def participant_pools(combatant: CombatantFacts) -> shield_pools.ShieldPools:
     defenses = combatant.defenses
@@ -92,6 +105,7 @@ def participant_pools(combatant: CombatantFacts) -> shield_pools.ShieldPools:
         threshold_health_duration=max(0.0, float(defenses.threshold_health_duration)),
     )
 
+
 class RegenerationWindow(NamedTuple):
     owner: str
     total_melee: float
@@ -103,12 +117,14 @@ class RegenerationWindow(NamedTuple):
     rune_missing_health_ratio: float = 0.0
     rune_duration: float = 0.0
 
+
 class PlatingWindow(NamedTuple):
     owner: str
     flat: float
     hits: int
     window: float
     cooldown: float
+
 
 class SubjectDefenseProfile(NamedTuple):
     jak_interval: float
@@ -123,10 +139,9 @@ class SubjectDefenseProfile(NamedTuple):
     regeneration: RegenerationWindow | None
     plating: PlatingWindow | None
 
+
 def _subject_defense_profile(
-    combatant: Any,
-    regeneration: RegenerationWindow | None,
-    plating: PlatingWindow | None = None,
+    combatant: Any, regeneration: RegenerationWindow | None, plating: PlatingWindow | None = None
 ) -> SubjectDefenseProfile:
     defenses = combatant.defenses
     jak_interval = max(0.0, float(defenses.jaksho_stack_interval))
@@ -147,6 +162,7 @@ def _subject_defense_profile(
         regeneration=regeneration,
         plating=plating,
     )
+
 
 @dataclass
 class TransitionContext:
@@ -219,7 +235,8 @@ class TransitionContext:
         profiles = self.reduction_profiles[attacker]
         return () if profiles is None else profiles
 
-def grant_temporary_health(state: dict[str, Any], *, amount: float, until: float, source: str, refresh_source: bool = False,) -> None:
+
+def grant_temporary_health(state: dict[str, Any], *, amount: float, until: float, source: str, refresh_source: bool = False) -> None:
     windows = state.setdefault("temporary_health_windows", [])
     if not windows and state["temporary_health_amount"] > 0.0:
         windows.append(
@@ -230,7 +247,7 @@ def grant_temporary_health(state: dict[str, Any], *, amount: float, until: float
                 "refresh": True,
             }
         )
-    existing = next((window for window in windows if refresh_source and window.get("refresh") and window["source"] == source), None,)
+    existing = next((window for window in windows if refresh_source and window.get("refresh") and window["source"] == source), None)
     if existing is None:
         windows.append({"amount": amount, "until": until, "source": source, "refresh": refresh_source})
     else:
@@ -243,10 +260,12 @@ def grant_temporary_health(state: dict[str, Any], *, amount: float, until: float
     state["temporary_health_until"] = max(window["until"] for window in windows)
     state["temporary_health_source"] = source
 
+
 def expire_support_buffs(state: Mapping[str, Any], event_time: float) -> None:
     buffs = state.get("support_buffs")
     if buffs:
         buffs[:] = [buff for buff in buffs if event_time < buff["until"]]
+
 
 def expire_temporary_health(state: dict[str, Any], event_time: float) -> bool:
     windows = state.get("temporary_health_windows")
@@ -260,13 +279,14 @@ def expire_temporary_health(state: dict[str, Any], event_time: float) -> bool:
         state["temporary_health_until"] = max((window["until"] for window in windows), default=0.0)
         state["temporary_health_expired_at"] = round(max(window["until"] for window in expired), 3)
         return True
-    if (state["temporary_health_amount"] <= 0.0 or state["temporary_health_until"] <= 0.0 or event_time < state["temporary_health_until"]):
+    if state["temporary_health_amount"] <= 0.0 or state["temporary_health_until"] <= 0.0 or event_time < state["temporary_health_until"]:
         return False
     shield_pools.expire_temporary_max_health(state["pools"], state["temporary_health_amount"])
     state["temporary_health_amount"] = 0.0
     state["temporary_health_expired_at"] = round(state["temporary_health_until"], 3)
     state["temporary_health_until"] = 0.0
     return True
+
 
 def update_combat_state(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     profile = ctx.defense_profile(action.subject)
@@ -276,7 +296,7 @@ def update_combat_state(ctx: TransitionContext, action: SurvivalAction, state: d
         state["dynamic_bonus_magic_resistance"] = 0.0
         return
     participant_id = ctx.combatants[action.subject].participant_id
-    source_id = (ctx.combatants[action.attacker].participant_id if 0 <= action.attacker < len(ctx.combatants) else "")
+    source_id = ctx.combatants[action.attacker].participant_id if 0 <= action.attacker < len(ctx.combatants) else ""
     if not source_id or source_id == participant_id:
         return
     if action.reactive or action.deferred:
@@ -299,15 +319,15 @@ def update_combat_state(ctx: TransitionContext, action: SurvivalAction, state: d
     force_max = profile.force_max
     if action.damage_type == "magic" and force_interval > 0.0 and force_max > 0:
         last_time = target_state["force_last_stack_time"]
-        if (last_time is not None and force_duration > 0.0 and action.time - float(last_time) >= force_duration):
+        if last_time is not None and force_duration > 0.0 and action.time - float(last_time) >= force_duration:
             target_state["force_stacks"] = 0
             target_state["force_last_stack_time"] = None
             target_state["force_cast_last_times"].clear()
         cast_key = str(action.ability_instance or f"{action.source_key}:{action.sequence or ''}")
         last_for_cast = target_state["force_cast_last_times"].get(cast_key)
-        elapsed = (float("inf") if last_for_cast is None else action.time - float(last_for_cast))
+        elapsed = float("inf") if last_for_cast is None else action.time - float(last_for_cast)
         if elapsed + 1e-9 >= force_interval:
-            increment = (max(1, profile.force_immobilize_stacks) if action.immobilized else 1)
+            increment = max(1, profile.force_immobilize_stacks) if action.immobilized else 1
             target_state["force_stacks"] = min(force_max, target_state["force_stacks"] + increment)
             target_state["force_cast_last_times"][cast_key] = action.time
             target_state["force_last_stack_time"] = action.time
@@ -319,15 +339,16 @@ def update_combat_state(ctx: TransitionContext, action: SurvivalAction, state: d
 
     target_state["dynamic_bonus_armor"] = 0.0
     target_state["dynamic_bonus_magic_resistance"] = 0.0
-    if (jak_max > 0 and target_state["jaksho_stacks"] >= jak_max and profile.jak_bonus_multiplier > 0.0):
+    if jak_max > 0 and target_state["jaksho_stacks"] >= jak_max and profile.jak_bonus_multiplier > 0.0:
         multiplier = profile.jak_bonus_multiplier
         target_state["dynamic_bonus_armor"] += target_state["bonus_armor"] * multiplier
-        target_state["dynamic_bonus_magic_resistance"] += (target_state["bonus_magic_resistance"] * multiplier)
-    if (force_max > 0 and target_state["force_stacks"] >= force_max and profile.force_bonus_magic_resistance > 0.0):
+        target_state["dynamic_bonus_magic_resistance"] += target_state["bonus_magic_resistance"] * multiplier
+    if force_max > 0 and target_state["force_stacks"] >= force_max and profile.force_bonus_magic_resistance > 0.0:
         target_state["dynamic_bonus_magic_resistance"] += profile.force_bonus_magic_resistance
     if aftershock_active:
         target_state["dynamic_bonus_armor"] += target_state["aftershock_bonus_armor"]
         target_state["dynamic_bonus_magic_resistance"] += target_state["aftershock_bonus_magic_resistance"]
+
 
 def apply_declared_price(ctx: TransitionContext, action: SurvivalAction, state: Mapping[str, Any]) -> float | None:
     packet = action.declared
@@ -340,8 +361,7 @@ def apply_declared_price(ctx: TransitionContext, action: SurvivalAction, state: 
     )
     if price.amount is None:
         ctx.ledger.write(
-            action,
-            declared_price_unavailable={"rule": packet.rule_id, "reason": price.refusal, "damage_type": packet.damage_type},
+            action, declared_price_unavailable={"rule": packet.rule_id, "reason": price.refusal, "damage_type": packet.damage_type}
         )
         return None
     ctx.ledger.write(
@@ -360,6 +380,7 @@ def apply_declared_price(ctx: TransitionContext, action: SurvivalAction, state: 
         },
     )
     return price.amount
+
 
 def reprice_dynamic_resistance(ctx: TransitionContext, action: SurvivalAction, state: Mapping[str, Any]) -> float | None:
     damage_class = DamageClass.named(action.damage_type)
@@ -389,6 +410,7 @@ def reprice_dynamic_resistance(ctx: TransitionContext, action: SurvivalAction, s
     )
     return repriced
 
+
 def apply_ichorshield(ctx: TransitionContext, state: dict[str, Any], action: SurvivalAction, excess: float) -> float:
     if str(action.healing_category) != "vamp":
         return 0.0
@@ -400,16 +422,12 @@ def apply_ichorshield(ctx: TransitionContext, state: dict[str, Any], action: Sur
     state["ichorshield_current"] += converted
     shield_pools.grant(state["pools"], converted)
     state["support_shield_received"] += converted
-    ctx.ledger.write(action, ichorshield_generated=round(converted, 6), ichorshield_total=round(state["ichorshield_current"], 6),)
+    ctx.ledger.write(action, ichorshield_generated=round(converted, 6), ichorshield_total=round(state["ichorshield_current"], 6))
     return converted
 
+
 def apply_overheal_shield(
-    ctx: TransitionContext,
-    state: dict[str, Any],
-    action: SurvivalAction,
-    excess: float,
-    *,
-    event_time: float,
+    ctx: TransitionContext, state: dict[str, Any], action: SurvivalAction, excess: float, *, event_time: float
 ) -> float:
     if not action.overheal_to_shield:
         return 0.0
@@ -420,10 +438,11 @@ def apply_overheal_shield(
     converted = min(max(0.0, float(excess)), room)
     if converted <= 0.0:
         return 0.0
-    shield_pools.grant(state["pools"], converted, expires_at=event_time + action.overheal_shield_duration,)
+    shield_pools.grant(state["pools"], converted, expires_at=event_time + action.overheal_shield_duration)
     state["support_shield_received"] += converted
-    ctx.ledger.write(action, overheal_shield_generated=round(converted, 6), overheal_shield_total=round(state["pools"].general_shield, 6),)
+    ctx.ledger.write(action, overheal_shield_generated=round(converted, 6), overheal_shield_total=round(state["pools"].general_shield, 6))
     return converted
+
 
 def recovery_is_gated(state: Mapping[str, Any], action: SurvivalAction, event_time: float) -> bool:
     if action.requires_damage_free_seconds <= 0.0:
@@ -433,29 +452,28 @@ def recovery_is_gated(state: Mapping[str, Any], action: SurvivalAction, event_ti
         return False
     return event_time - float(last_damage) < action.requires_damage_free_seconds - 1e-9
 
+
 def live_healing_factor(state: Mapping[str, Any], event_time: float) -> float:
     if event_time >= state["healing_reduction_until"]:
         return 1.0
     return float(state["healing_reduction_factor"])
+
 
 def recovery_multiplier(state: Mapping[str, Any], action: SurvivalAction) -> float:
     if str(action.healing_category) == "vamp":
         return 1.0
     multiplier = float(state["healing_received_multiplier"])
     below_half_bonus = float(state.get("below_half_healing_bonus", 0.0) or 0.0)
-    if (below_half_bonus > 0.0 and state["pools"].max_health > 0.0 and state["pools"].health <= state["pools"].max_health * 0.5 + 1e-9):
+    if below_half_bonus > 0.0 and state["pools"].max_health > 0.0 and state["pools"].health <= state["pools"].max_health * 0.5 + 1e-9:
         multiplier *= 1.0 + below_half_bonus
     return multiplier
 
+
 _RUNE_REGEN_ARMED_UNTIL = "rune_regeneration_armed_until"
 
+
 def _schedule_rune_regeneration(
-    ctx: TransitionContext,
-    action: SurvivalAction,
-    *,
-    state: dict[str, Any],
-    window: RegenerationWindow,
-    combatant: Any,
+    ctx: TransitionContext, action: SurvivalAction, *, state: dict[str, Any], window: RegenerationWindow, combatant: Any
 ) -> None:
     duration_value = window.rune_duration
     ratio = window.rune_missing_health_ratio
@@ -489,12 +507,13 @@ def _schedule_rune_regeneration(
             combatant.participant_id,
         )
 
+
 def schedule_regeneration_recovery(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     window = ctx.defense_profile(action.subject).regeneration
     if window is None:
         return
     event = action.event
-    applied_to_health = (float(event.get("_applied_to_health", 0.0) or 0.0) if event is not None else 0.0)
+    applied_to_health = float(event.get("_applied_to_health", 0.0) or 0.0) if event is not None else 0.0
     if applied_to_health <= 0.0:
         return
     combatant = ctx.combatants[action.subject]
@@ -516,7 +535,7 @@ def schedule_regeneration_recovery(ctx: TransitionContext, action: SurvivalActio
     if missing_ratio <= 0.0:
         return
     source_key = action.source_key
-    is_basic_or_on_hit = (action.basic_attack or source_key == "auto_attacks" or source_key.startswith(("on_hit_", "on_hit_once_")))
+    is_basic_or_on_hit = action.basic_attack or source_key == "auto_attacks" or source_key.startswith(("on_hit_", "on_hit_once_"))
     ranged = str(combatant.champion_data.get("attackType", "MELEE")).upper() != "MELEE"
     total_cap = total_reduced if ranged or not is_basic_or_on_hit else total_melee
     total = total_cap * min(1.0, missing_ratio / missing_cap)
@@ -536,7 +555,7 @@ def schedule_regeneration_recovery(ctx: TransitionContext, action: SurvivalActio
             "amount_formula": (
                 lambda current_health, maximum_health, total_cap=total_cap, missing_cap=missing_cap, ticks=ticks: (
                     total_cap
-                    * min(1.0, max(0.0, (1.0 - current_health / maximum_health if maximum_health > 0.0 else 0.0),) / missing_cap,)
+                    * min(1.0, max(0.0, (1.0 - current_health / maximum_health if maximum_health > 0.0 else 0.0)) / missing_cap)
                     / ticks
                 )
             ),
@@ -550,8 +569,9 @@ def schedule_regeneration_recovery(ctx: TransitionContext, action: SurvivalActio
         }
         ctx.ledger.schedule_heal(heal_event, combatant.participant_id)
 
+
 def trigger_defy(ctx: TransitionContext, target_id: str, event_time: float) -> None:
-    target = next((combatant for combatant in ctx.combatants if combatant.participant_id == target_id), None,)
+    target = next((combatant for combatant in ctx.combatants if combatant.participant_id == target_id), None)
     if target is None:
         return
     for holder_index, holder in enumerate(ctx.combatants):
@@ -565,9 +585,7 @@ def trigger_defy(ctx: TransitionContext, target_id: str, event_time: float) -> N
         matching = [
             record
             for record in holder_state["damage_records"]
-            if record["target"] == target_id
-            and event_time - record["time"] <= window + 1e-9
-            and event_time >= record["time"] - 1e-9
+            if record["target"] == target_id and event_time - record["time"] <= window + 1e-9 and event_time >= record["time"] - 1e-9
         ]
         if not matching or holder_state["defy_triggered"]:
             continue
@@ -604,7 +622,8 @@ def trigger_defy(ctx: TransitionContext, target_id: str, event_time: float) -> N
             }
             ctx.ledger.schedule_heal(heal_event, holder.participant_id)
 
-def schedule_maw_omnivamp_heal(ctx: TransitionContext, action: SurvivalAction, event_time: float, event_damage: float,) -> None:
+
+def schedule_maw_omnivamp_heal(ctx: TransitionContext, action: SurvivalAction, event_time: float, event_damage: float) -> None:
     if action.attacker < 0 or action.attacker == action.subject:
         return
     holder_state = ctx.states[action.attacker]
@@ -634,13 +653,9 @@ def schedule_maw_omnivamp_heal(ctx: TransitionContext, action: SurvivalAction, e
     }
     ctx.ledger.schedule_heal(heal_event, attacker_id)
 
+
 def grant_reactive_shield(
-    ctx: TransitionContext,
-    action: SurvivalAction,
-    state: dict[str, Any],
-    event_time: float,
-    *,
-    event_damage: float,
+    ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], event_time: float, *, event_damage: float
 ) -> None:
     if event_damage <= 0.0 or action.attacker < 0 or action.attacker == action.subject:
         return
@@ -659,9 +674,9 @@ def grant_reactive_shield(
     if state["pools"].venom_factor < 1.0 and reactive_type != "magic":
         shield_amount *= state["pools"].venom_factor
     expires_at = event_time + state["reactive_shield_duration"]
-    shield_pools.grant(state["pools"], shield_amount, pool=reactive_type, expires_at=expires_at, source=state["reactive_shield_source"],)
+    shield_pools.grant(state["pools"], shield_amount, pool=reactive_type, expires_at=expires_at, source=state["reactive_shield_source"])
     state["support_shield_received"] += shield_amount
-    state["reactive_shield_cooldown_until"] = (event_time + state["reactive_shield_cooldown"])
+    state["reactive_shield_cooldown_until"] = event_time + state["reactive_shield_cooldown"]
     if ctx.records_annotations:
         ctx.ledger.annotate(
             action,
@@ -674,12 +689,14 @@ def grant_reactive_shield(
             },
         )
 
+
 def _actor_stasis_blocks(state: Mapping[str, Any], event_time: float) -> bool:
     stasis_until = float(state["stasis_until"])
     if stasis_until <= event_time:
         return False
     revive_stasis_until = float(state["revive_stasis_until"])
     return not (state["death_time"] is not None and revive_stasis_until > event_time and revive_stasis_until >= stasis_until - 1e-09)
+
 
 def arm_revive_stasis(state: dict[str, Any], event_time: float) -> bool:
     amount = float(state["revive_armed_amount"])
@@ -711,6 +728,7 @@ def arm_revive_stasis(state: dict[str, Any], event_time: float) -> bool:
     )
     return True
 
+
 def _apply_revive(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     if state["death_time"] is None:
         ctx.ledger.skip(action, "revive_not_available")
@@ -722,8 +740,7 @@ def _apply_revive(ctx: TransitionContext, action: SurvivalAction, state: dict[st
     if float(state["revive_armed_amount"]) > 0.0 and float(state["revive_delay"]) > 0.0:
         if float(state["revive_stasis_death"]) < float(state["death_time"]) - 1e-9:
             ctx.ledger.skip(
-                action,
-                ("revive_on_cooldown" if state["revive_used"] and float(state["revive_cooldown"]) > 0.0 else "revive_not_available"),
+                action, ("revive_on_cooldown" if state["revive_used"] and float(state["revive_cooldown"]) > 0.0 else "revive_not_available")
             )
             return
     elif state["revive_used"]:
@@ -740,20 +757,17 @@ def _apply_revive(ctx: TransitionContext, action: SurvivalAction, state: dict[st
     state["revived"] = True
     state["revive_used"] = True
     cooldown = float(state["revive_cooldown"])
-    state["revive_ready_at"] = (float(action.time) + cooldown if cooldown > 0.0 else float("inf"))
+    state["revive_ready_at"] = float(action.time) + cooldown if cooldown > 0.0 else float("inf")
     state["terminal_phase"] = "revived"
     if state["revive_stasis_windows"]:
         state["revive_stasis_windows"][-1]["resolved"] = True
-        state["revive_stasis_windows"][-1]["ready_at"] = (
-            round(state["revive_ready_at"], 3)
-            if cooldown > 0.0
-            else state["revive_ready_at"]
-        )
+        state["revive_stasis_windows"][-1]["ready_at"] = round(state["revive_ready_at"], 3) if cooldown > 0.0 else state["revive_ready_at"]
     for interval in reversed(state["action_downtime_intervals"]):
-        if (_armed_field(interval, "kind") == "death" and float(_armed_field(interval, "end")) >= ctx.duration - 1e-9):
+        if _armed_field(interval, "kind") == "death" and float(_armed_field(interval, "end")) >= ctx.duration - 1e-9:
             interval["end"] = float(action.time)
             break
     ctx.ledger.write(action, applied_amount=round(state["pools"].health, 6))
+
 
 def _apply_combat_state_transition(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     duration_value = max(0.0, action.duration)
@@ -776,6 +790,7 @@ def _apply_combat_state_transition(ctx: TransitionContext, action: SurvivalActio
             }
         )
     ctx.ledger.write(action, applied_amount=round(duration_value, 6))
+
 
 def _apply_spell_shield(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     duration_value = max(0.0, action.duration)
@@ -801,13 +816,14 @@ def _apply_spell_shield(ctx: TransitionContext, action: SurvivalAction, state: d
     )
     state["spell_shield_eligibility"] = SpellShieldEligibility(
         name="spell_shield",
-        window=DefenseWindow(start=float(action.time), until=float(action.time + duration_value), source_atoms=source_atoms,),
+        window=DefenseWindow(start=float(action.time), until=float(action.time + duration_value), source_atoms=source_atoms),
         block_rule=SPELL_SHIELD_ONE_USE_RULE,
-        source=SourceReceipt(label=str(action.source or action.source_key or "Spell Shield"), url="https://wiki.leagueoflegends.com",),
+        source=SourceReceipt(label=str(action.source or action.source_key or "Spell Shield"), url="https://wiki.leagueoflegends.com"),
     )
     state["spell_shield_composition"] = SpellShieldComposition(triggered_heal=triggered_heal)
     state["spell_shield_uses_remaining"] = 1
     ctx.ledger.write(action, applied_amount=round(duration_value, 6))
+
 
 def _rearm_spell_shield(state: dict[str, Any], event_time: float) -> None:
     clock = state["spell_shield_rearm"]
@@ -828,13 +844,11 @@ def _rearm_spell_shield(state: dict[str, Any], event_time: float) -> None:
     state["spell_shield_used"] = False
     state["spell_shield_blocked_cast"] = None
     state["spell_shield_consumed_at"] = None
-    state["spell_shield_uses_remaining"] = (composition.uses.initial_remaining() if composition is not None else None)
+    state["spell_shield_uses_remaining"] = composition.uses.initial_remaining() if composition is not None else None
+
 
 def _write_spell_shield_reduction_receipt(
-    ctx: TransitionContext,
-    action: SurvivalAction,
-    state: Mapping[str, Any],
-    attacker: CombatantFacts | None,
+    ctx: TransitionContext, action: SurvivalAction, state: Mapping[str, Any], attacker: CombatantFacts | None
 ) -> None:
     defense = state.get("projectile_defense")
     pdef_eligibility = state.get("projectile_defense_eligibility")
@@ -844,8 +858,7 @@ def _write_spell_shield_reduction_receipt(
         or pdef_eligibility is None
         or pdef_composition is None
         or pdef_composition.destroy.enabled
-        or stable_event_key(action)
-        in state.get("projectile_defense_full_block_events", set())
+        or stable_event_key(action) in state.get("projectile_defense_full_block_events", set())
         or (action.damage_type == "true" and not pdef_composition.reduction.applies_to_true_damage)
     ):
         return
@@ -868,6 +881,7 @@ def _write_spell_shield_reduction_receipt(
         },
     )
 
+
 def _schedule_spell_shield_heal(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     amount = max(0.0, state["spell_shield_heal_amount"])
     if amount <= 0.0 or state["spell_shield_heal_triggered"]:
@@ -884,17 +898,19 @@ def _schedule_spell_shield_heal(ctx: TransitionContext, action: SurvivalAction, 
         "source": state["spell_shield_heal_source"],
         "source_key": action.source_key,
         "healing_category": "champion",
-        "_event_id": f"{EVENT_SLOTS.text(action.event_slot) or action.source_key}"
-        f":spell_shield_heal",
+        "_event_id": f"{EVENT_SLOTS.text(action.event_slot) or action.source_key}" f":spell_shield_heal",
         "spell_shield_triggered": True,
     }
     ctx.ledger.schedule_heal(heal_event, ctx.combatants[action.subject].participant_id)
     ctx.ledger.write(action, spell_shield_heal_scheduled=round(event_time, 3))
 
+
 def _guardian_skip(ctx: TransitionContext, action: SurvivalAction, reason: str) -> None:
     ctx.ledger.skip(action, reason)
 
-_guardian_field = partial(required_field, kind="Guardian candidate packet", stamper="participant_timeline._schedule_guardian_events",)
+
+_guardian_field = partial(required_field, kind="Guardian candidate packet", stamper="participant_timeline._schedule_guardian_events")
+
 
 def _apply_guardian_shield(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> bool:
     event = action.event or {}
@@ -930,12 +946,10 @@ def _apply_guardian_shield(ctx: TransitionContext, action: SurvivalAction, state
         prior_damage = sum(
             float(_armed_field(record, "amount"))
             for record in owner_state["guardian_damage_history"]
-            if cutoff - 1e-9
-            <= float(_armed_field(record, "time"))
-            <= action.time + 1e-9
+            if cutoff - 1e-9 <= float(_armed_field(record, "time")) <= action.time + 1e-9
         )
         target_pools = state["pools"]
-        current_shields = sum((target_pools.magic_shield, target_pools.physical_shield, target_pools.general_shield,))
+        current_shields = sum((target_pools.magic_shield, target_pools.physical_shield, target_pools.general_shield))
         lethal = current_damage >= target_pools.health + current_shields - 1e-9
         if prior_damage + current_damage < threshold - 1e-9 and not lethal:
             _guardian_skip(ctx, action, "guardian_threshold_not_met")
@@ -959,10 +973,10 @@ def _apply_guardian_shield(ctx: TransitionContext, action: SurvivalAction, state
                 "cooldown_until": round(owner_state["guardian_cooldown_until"], 3),
             }
         )
-    amount = (max(0.0, action.amount) * ctx.heal_power(action.attacker) * state["healing_received_multiplier"])
+    amount = max(0.0, action.amount) * ctx.heal_power(action.attacker) * state["healing_received_multiplier"]
     if state["pools"].venom_factor < 1.0:
         amount *= state["pools"].venom_factor
-        ctx.ledger.annotate(action, venom={"factor": round(state["pools"].venom_factor, 6), "until": round(state["venom_until"], 6)},)
+        ctx.ledger.annotate(action, venom={"factor": round(state["pools"].venom_factor, 6), "until": round(state["venom_until"], 6)})
     if amount <= 0.0:
         _guardian_skip(ctx, action, "guardian_shield_not_available")
         return False
@@ -984,7 +998,8 @@ def _apply_guardian_shield(ctx: TransitionContext, action: SurvivalAction, state
     ctx.ledger.mark_applied(action)
     return True
 
-def _record_guardian_damage(ctx: TransitionContext, action: SurvivalAction, event_time: float, event_damage: float,) -> None:
+
+def _record_guardian_damage(ctx: TransitionContext, action: SurvivalAction, event_time: float, event_damage: float) -> None:
     if event_damage <= 0.0 or action.event is None:
         return
     owners = action.event.get("_guardian_owner_ids")
@@ -1003,17 +1018,18 @@ def _record_guardian_damage(ctx: TransitionContext, action: SurvivalAction, even
             }
         )
 
+
 def _apply_shield(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     if action.event is not None and action.event.get("_guardian_reactive"):
         _apply_guardian_shield(ctx, action, state)
         return
     amount = max(0.0, action.amount)
     if callable(action.amount_formula):
-        amount = max(0.0, float(action.amount_formula(state["pools"].health, state["pools"].max_health)),)
+        amount = max(0.0, float(action.amount_formula(state["pools"].health, state["pools"].max_health)))
     amount *= ctx.heal_power(action.attacker) * state["healing_received_multiplier"]
     if state["pools"].venom_factor < 1.0:
         amount *= state["pools"].venom_factor
-        ctx.ledger.annotate(action, venom={"factor": round(state["pools"].venom_factor, 6), "until": round(state["venom_until"], 6)},)
+        ctx.ledger.annotate(action, venom={"factor": round(state["pools"].venom_factor, 6), "until": round(state["venom_until"], 6)})
     if amount <= 0.0:
         ctx.ledger.skip(action, "shield_not_available")
         return
@@ -1025,11 +1041,10 @@ def _apply_shield(ctx: TransitionContext, action: SurvivalAction, state: dict[st
     source = str(action.source or action.source_key or "Shield")
     shield_source = str(
         action.crowd_control_immunity_source
-        if action.crowd_control_immunity_while_shield
-        and action.crowd_control_immunity_source
+        if action.crowd_control_immunity_while_shield and action.crowd_control_immunity_source
         else source
     )
-    shield_pools.grant(state["pools"], amount, pool=pool, expires_at=expires_at, source=shield_source,)
+    shield_pools.grant(state["pools"], amount, pool=pool, expires_at=expires_at, source=shield_source)
     state["support_shield_received"] += amount
     if expires_at is not None:
         ctx.ledger.write(action, expires_at=round(expires_at, 3))
@@ -1038,9 +1053,7 @@ def _apply_shield(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         state["crowd_control_immunity_until"] = max(state["crowd_control_immunity_until"], expires_at)
         state["crowd_control_immunity_source"] = shield_source
         source_atoms = tuple(
-            dict(atom)
-            for atom in ((action.event or {}).get("source_atom"), (action.event or {}).get("duration_atom"),)
-            if atom is not None
+            dict(atom) for atom in ((action.event or {}).get("source_atom"), (action.event or {}).get("duration_atom")) if atom is not None
         )
         state["crowd_control_immunity_grants"].append(
             {
@@ -1054,13 +1067,14 @@ def _apply_shield(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         )
         state["crowd_control_immunity_eligibility"] = CrowdControlEligibility(
             name="crowd_control_immunity",
-            window=DefenseWindow(start=float(action.time), until=float(expires_at), source_atoms=source_atoms,),
+            window=DefenseWindow(start=float(action.time), until=float(expires_at), source_atoms=source_atoms),
             holder_source=shield_source,
-            source=SourceReceipt(label=str(action.source or action.source_key or "Black Shield"), url="https://wiki.leagueoflegends.com",),
+            source=SourceReceipt(label=str(action.source or action.source_key or "Black Shield"), url="https://wiki.leagueoflegends.com"),
         )
-        ctx.ledger.write(action, crowd_control_immunity={"source": shield_source, "until": round(expires_at, 3)},)
+        ctx.ledger.write(action, crowd_control_immunity={"source": shield_source, "until": round(expires_at, 3)})
     ctx.ledger.write(action, applied_amount=round(amount, 6))
     ctx.ledger.mark_applied(action)
+
 
 def _apply_stat_buff(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     permanent_health = max(0.0, action.bonus_health)
@@ -1116,6 +1130,7 @@ def _apply_stat_buff(ctx: TransitionContext, action: SurvivalAction, state: dict
     ctx.ledger.write(action, **fields)
     ctx.ledger.mark_applied(action)
 
+
 def _apply_damage_modifier(ctx: TransitionContext, action: SurvivalAction, state: Mapping[str, Any]) -> None:
     damage_classes, attack_classes = declared_modifier_classes(action)
     persistent = action.persistent
@@ -1150,9 +1165,10 @@ def _apply_damage_modifier(ctx: TransitionContext, action: SurvivalAction, state
         ctx.ledger.write(action, expires_at=round(action.time + action.duration, 3))
     ctx.ledger.write(action, applied_amount=round(action.amount, 6))
 
+
 def _refresh_live_modifier(armed: list[dict[str, Any]], modifier: Mapping[str, Any]) -> dict[str, Any] | None:
     for index, live in enumerate(armed):
-        if (live["source"] != modifier["source"] or live["armed_by"] != modifier["armed_by"]):
+        if live["source"] != modifier["source"] or live["armed_by"] != modifier["armed_by"]:
             continue
         previous = float(live["until"])
         armed[index] = {**modifier, "until": max(previous, float(modifier["until"]))}
@@ -1162,6 +1178,7 @@ def _refresh_live_modifier(armed: list[dict[str, Any]], modifier: Mapping[str, A
             "previous_expires_at": previous if math.isfinite(previous) else None,
         }
     return None
+
 
 def _apply_utility(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     if action.kind is ActionKind.ON_HIT_MAGIC:
@@ -1179,20 +1196,19 @@ def _apply_utility(ctx: TransitionContext, action: SurvivalAction, state: dict[s
     if action.utility_kind == "cleanse":
         _apply_cleanse(ctx, action, state)
 
+
 def _apply_cleanse(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     item = resolve_cleanse_item(action.cleanse_item or action.source_key)
     declaration = item_declaration(item)
-    holder_index = (action.attacker if 0 <= action.attacker < len(ctx.states) else action.subject)
+    holder_index = action.attacker if 0 <= action.attacker < len(ctx.states) else action.subject
     holder_state = ctx.states[holder_index]
     holder_id = ctx.combatants[holder_index].participant_id
     target_id = ctx.combatants[action.subject].participant_id
     use = holder_state.setdefault("cleanse_uses", {}).setdefault(
-        item,
-        {"uses_remaining": 1, "activations": 0, "last_activation": None, "last_cleanse_group": None},
+        item, {"uses_remaining": 1, "activations": 0, "last_activation": None, "last_cleanse_group": None}
     )
     eligibility = CleanseEligibility(
-        declaration=declaration,
-        source=SourceReceipt(label="Local League Wiki cache — " + item, url="https://wiki.leagueoflegends.com",),
+        declaration=declaration, source=SourceReceipt(label="Local League Wiki cache — " + item, url="https://wiki.leagueoflegends.com")
     )
     group = str(action.cleanse_group or "")
     same_group = bool(group) and group == use.get("last_cleanse_group")
@@ -1206,7 +1222,7 @@ def _apply_cleanse(ctx: TransitionContext, action: SurvivalAction, state: dict[s
             use["uses_remaining"] = max(0, int(use["uses_remaining"]) - 1)
             use["last_activation"] = float(action.time)
             use["last_cleanse_group"] = group
-    fired_while_cc = (float(holder_state.get("crowd_control_until", 0.0) or 0.0) > float(action.time) + 1e-9)
+    fired_while_cc = float(holder_state.get("crowd_control_until", 0.0) or 0.0) > float(action.time) + 1e-9
     holder_state["cleanse_use"] = _cleanse_use_receipt(item, declaration, use, fired_while_crowd_controlled=fired_while_cc)
     if decision.reason == "use_spent":
         state.setdefault("cleanse_denied", []).append({"time": round(float(action.time), 6), "reason": "use_spent"})
@@ -1224,7 +1240,7 @@ def _apply_cleanse(ctx: TransitionContext, action: SurvivalAction, state: dict[s
     state["action_downtime_intervals"] = kept_downtime
     kept_cc, _removed_cc = truncate_intervals(state["crowd_control_intervals"], float(action.time), eligible_kinds)
     state["crowd_control_intervals"] = kept_cc
-    state["crowd_control_until"] = max((float(_armed_field(interval, "end")) for interval in kept_cc), default=0.0,)
+    state["crowd_control_until"] = max((float(_armed_field(interval, "end")) for interval in kept_cc), default=0.0)
     heal_entry = _cleanse_heal_entry(action, declaration)
     movement_receipt = movement_entry(declaration)
     state["cleanse"] = {
@@ -1234,6 +1250,7 @@ def _apply_cleanse(ctx: TransitionContext, action: SurvivalAction, state: dict[s
         "movement": movement_receipt,
     }
 
+
 def _write_gated_cleanse_use(_ctx: TransitionContext, action: SurvivalAction, holder_state: dict[str, Any]) -> None:
     try:
         item = resolve_cleanse_item(action.cleanse_item or action.source_key)
@@ -1241,8 +1258,7 @@ def _write_gated_cleanse_use(_ctx: TransitionContext, action: SurvivalAction, ho
     except KeyError:
         return
     use = holder_state.setdefault("cleanse_uses", {}).setdefault(
-        item,
-        {"uses_remaining": 1, "activations": 0, "last_activation": None, "last_cleanse_group": None},
+        item, {"uses_remaining": 1, "activations": 0, "last_activation": None, "last_cleanse_group": None}
     )
     group = str(action.cleanse_group or "")
     if bool(group) and group == use.get("last_cleanse_group"):
@@ -1250,6 +1266,7 @@ def _write_gated_cleanse_use(_ctx: TransitionContext, action: SurvivalAction, ho
     use["activations"] += 1
     use["last_cleanse_group"] = group
     holder_state["cleanse_use"] = _cleanse_use_receipt(item, declaration, use, fired_while_crowd_controlled=False)
+
 
 def _cast_blocking_downtime(state: Mapping[str, Any], activation: float) -> list[dict[str, Any]]:
     return [
@@ -1260,7 +1277,8 @@ def _cast_blocking_downtime(state: Mapping[str, Any], activation: float) -> list
         and row not in state["crowd_control_intervals"]
     ]
 
-def _cleanse_action_view(action: SurvivalAction, item: str, target_id: str, holder_id: str, *, state: Mapping[str, Any],) -> Any:
+
+def _cleanse_action_view(action: SurvivalAction, item: str, target_id: str, holder_id: str, *, state: Mapping[str, Any]) -> Any:
     from types import SimpleNamespace
 
     return SimpleNamespace(
@@ -1272,16 +1290,12 @@ def _cleanse_action_view(action: SurvivalAction, item: str, target_id: str, hold
         target=target_id,
         holder=holder_id,
         cleanse_group=action.cleanse_group,
-        active_controls=list(state["crowd_control_intervals"])
-        + _cast_blocking_downtime(state, float(action.time)),
+        active_controls=list(state["crowd_control_intervals"]) + _cast_blocking_downtime(state, float(action.time)),
     )
 
+
 def _cleanse_use_receipt(
-    item: str,
-    declaration: Mapping[str, Any],
-    use: Mapping[str, Any],
-    *,
-    fired_while_crowd_controlled: bool,
+    item: str, declaration: Mapping[str, Any], use: Mapping[str, Any], *, fired_while_crowd_controlled: bool
 ) -> dict[str, Any]:
     return {
         "item": item,
@@ -1293,6 +1307,7 @@ def _cleanse_use_receipt(
         "fired_while_crowd_controlled": fired_while_crowd_controlled,
     }
 
+
 def _cleanse_heal_entry(action: SurvivalAction, declaration: Mapping[str, Any]) -> dict[str, Any] | None:
     heal = declaration.get("heal")
     if heal is None:
@@ -1303,30 +1318,28 @@ def _cleanse_heal_entry(action: SurvivalAction, declaration: Mapping[str, Any]) 
         "source_atoms": [dict(atom) for atom in heal.get("source_atoms", ())],
     }
 
+
 def _apply_temp_health(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     amount = max(0.0, action.amount)
     if amount <= 0.0 or action.duration <= 0.0:
         ctx.ledger.skip(action, "temporary_health_not_available")
         return
     grant_temporary_health(
-        state,
-        amount=amount,
-        until=action.time + action.duration,
-        source=str(action.source or action.source_key or "Temporary Health"),
+        state, amount=amount, until=action.time + action.duration, source=str(action.source or action.source_key or "Temporary Health")
     )
-    ctx.ledger.write(action, expires_at=round(action.time + action.duration, 3), applied_amount=round(amount, 6),)
+    ctx.ledger.write(action, expires_at=round(action.time + action.duration, 3), applied_amount=round(amount, 6))
+
 
 def _apply_heal(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     event_time = action.time
     pools = state["pools"]
-    if (action.requires_maw_lifeline_omnivamp and not state["maw_lifeline_omnivamp_active"]):
+    if action.requires_maw_lifeline_omnivamp and not state["maw_lifeline_omnivamp_active"]:
         ctx.ledger.skip(action, "maw_lifeline_not_active")
         return
     if (
         action.requires_holder_health_ratio > 0.0
         and pools.max_health > 0.0
-        and pools.health
-        <= pools.max_health * action.requires_holder_health_ratio + 1e-9
+        and pools.health <= pools.max_health * action.requires_holder_health_ratio + 1e-9
     ):
         ctx.ledger.skip(action, "holder_health_gate")
         return
@@ -1335,7 +1348,7 @@ def _apply_heal(ctx: TransitionContext, action: SurvivalAction, state: dict[str,
         return
     if action.requires_existing_shield:
         gate_subject = action.shield_gate_subject
-        gate_time = (action.shield_gate_time if action.shield_gate_time is not None else event_time)
+        gate_time = action.shield_gate_time if action.shield_gate_time is not None else event_time
         shield_present = gate_subject >= 0 and ctx.shield_presence_at_time.get((gate_subject, round(float(gate_time), 9)), False)
         if not shield_present:
             ctx.ledger.skip(action, "existing_shield_required")
@@ -1351,18 +1364,18 @@ def _apply_heal(ctx: TransitionContext, action: SurvivalAction, state: dict[str,
     reduction_factor = live_healing_factor(state, event_time)
     reduced_amount = amount * reduction_factor
     state["healing_reduced"] += max(0.0, amount - reduced_amount)
-    received = min(reduced_amount, max(0.0, pools.max_health - pools.health),)
+    received = min(reduced_amount, max(0.0, pools.max_health - pools.health))
     excess = max(0.0, reduced_amount - received)
     temporary_duration = max(0.0, action.temporary_health_duration)
-    temporary_health = (excess if action.overheal_to_temporary_health and temporary_duration > 0.0 and excess > 0.0 else 0.0)
+    temporary_health = excess if action.overheal_to_temporary_health and temporary_duration > 0.0 and excess > 0.0 else 0.0
     leftover_excess = excess - temporary_health
     if leftover_excess > 0.0:
         ichor_converted = apply_ichorshield(ctx, state, action, leftover_excess)
-        shield_converted = apply_overheal_shield(ctx, state, action, leftover_excess - ichor_converted, event_time=event_time,)
+        shield_converted = apply_overheal_shield(ctx, state, action, leftover_excess - ichor_converted, event_time=event_time)
     else:
         ichor_converted = 0.0
         shield_converted = 0.0
-    state["overhealing"] += (excess - temporary_health - ichor_converted - shield_converted)
+    state["overhealing"] += excess - temporary_health - ichor_converted - shield_converted
     pools.health += received
     state["healing_received"] += received
     if temporary_health > 0.0:
@@ -1374,9 +1387,7 @@ def _apply_heal(ctx: TransitionContext, action: SurvivalAction, state: dict[str,
             refresh_source=True,
         )
         ctx.ledger.write(
-            action,
-            temporary_health=round(temporary_health, 6),
-            temporary_health_expires_at=round(event_time + temporary_duration, 3),
+            action, temporary_health=round(temporary_health, 6), temporary_health_expires_at=round(event_time + temporary_duration, 3)
         )
     if ctx.records_annotations:
         ctx.ledger.annotate(
@@ -1392,6 +1403,7 @@ def _apply_heal(ctx: TransitionContext, action: SurvivalAction, state: dict[str,
     if action.defy_trigger_slot != NO_SLOT:
         state["defy_heal_received"] += received
 
+
 def _apply_live_packet_chain(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> float:
     event = action.event
     raw_amount = action.amount if event is None else event.get("damage", action.amount)
@@ -1403,9 +1415,7 @@ def _apply_live_packet_chain(ctx: TransitionContext, action: SurvivalAction, sta
         if priced is not None:
             amount = priced
     elif (
-        state.get("dynamic_bonus_armor")
-        or state.get("dynamic_bonus_magic_resistance")
-        or state.get("aftershock_until", 0.0) > action.time
+        state.get("dynamic_bonus_armor") or state.get("dynamic_bonus_magic_resistance") or state.get("aftershock_until", 0.0) > action.time
     ):
         repriced = reprice_dynamic_resistance(ctx, action, state)
         if repriced is not None:
@@ -1451,6 +1461,7 @@ def _apply_live_packet_chain(ctx: TransitionContext, action: SurvivalAction, sta
         amount = _apply_live_amp(ctx, action, state, amount)
     return amount
 
+
 def _record_event_id_match(state: dict[str, Any], action: SurvivalAction) -> None:
     eligibility = state.get("projectile_defense_eligibility")
     if eligibility is None or not eligibility.selection.blocked_event_ids:
@@ -1459,11 +1470,12 @@ def _record_event_id_match(state: dict[str, Any], action: SurvivalAction) -> Non
     if event_id in eligibility.selection.blocked_event_ids:
         state.setdefault("projectile_defense_event_id_matches", set()).add(event_id)
 
+
 def _prepare_full_block(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     defense = state.get("projectile_defense")
     eligibility = state.get("projectile_defense_eligibility")
     composition = state.get("projectile_defense_composition")
-    attacker = (ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None)
+    attacker = ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None
     if (
         defense is None
         or eligibility is None
@@ -1499,11 +1511,12 @@ def _prepare_full_block(ctx: TransitionContext, action: SurvivalAction, state: d
         },
     )
 
-def _apply_projectile_damage_defense(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], amount: float,) -> float:
+
+def _apply_projectile_damage_defense(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], amount: float) -> float:
     defense = state.get("projectile_defense")
     eligibility = state.get("projectile_defense_eligibility")
     composition = state.get("projectile_defense_composition")
-    attacker = (ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None)
+    attacker = ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None
     if (
         defense is None
         or eligibility is None
@@ -1533,6 +1546,7 @@ def _apply_projectile_damage_defense(ctx: TransitionContext, action: SurvivalAct
     )
     return after
 
+
 def _sync_crowd_control_immunity(state: dict[str, Any], event_time: float) -> None:
     grants = state.get("crowd_control_immunity_grants", ())
     if grants:
@@ -1540,7 +1554,7 @@ def _sync_crowd_control_immunity(state: dict[str, Any], event_time: float) -> No
         if latest.get("ended_reason") is None:
             holder = immunity_holder(state["pools"], latest["source"], event_time)
             if holder is None:
-                latest["ended_reason"] = ("expired" if float(latest["expires_at"]) <= event_time + 1e-9 else "drained")
+                latest["ended_reason"] = "expired" if float(latest["expires_at"]) <= event_time + 1e-9 else "drained"
         holder = immunity_holder(state["pools"], latest["source"], event_time)
         if holder is None:
             state["crowd_control_immunity_until"] = 0.0
@@ -1552,6 +1566,7 @@ def _sync_crowd_control_immunity(state: dict[str, Any], event_time: float) -> No
     state["crowd_control_immunity_until"] = 0.0
     state["crowd_control_immunity_source"] = ""
 
+
 _MUNDO_P_ITEM = "Dr. Mundo P"
 _MUNDO_P_HEALTH_COST_RATIO = 0.04
 _MUNDO_P_PICKUP_HEAL_RATIO = 0.04
@@ -1559,6 +1574,7 @@ _MUNDO_P_COOLDOWN_REFUND_SECONDS = 15.0
 _MUNDO_P_CANISTER_RANGE = 525.0
 _MUNDO_P_CANISTER_LIFETIME = 7.0
 _MUNDO_P_COOLDOWN_ROW = (60.0, 15.0)
+
 
 def _record_death(ctx: Any, action: SurvivalAction, state: dict, event_time: float) -> None:
     if state["first_death_time"] is None:
@@ -1575,6 +1591,7 @@ def _record_death(ctx: Any, action: SurvivalAction, state: dict, event_time: flo
         }
     )
 
+
 def _hostile(ctx: Any, action: SurvivalAction) -> bool:
     attacker_team = ""
     subject_team = ""
@@ -1584,7 +1601,8 @@ def _hostile(ctx: Any, action: SurvivalAction) -> bool:
         subject_team = str(getattr(ctx.combatants[action.subject], "team", ""))
     return bool(attacker_team) and attacker_team != subject_team
 
-def _apply_mundo_p_resist(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], profile: Any,) -> None:
+
+def _apply_mundo_p_resist(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], profile: Any) -> None:
     pools = state["pools"]
     current_health = max(0.0, float(pools.health))
     cost = min(current_health, _MUNDO_P_HEALTH_COST_RATIO * current_health)
@@ -1597,8 +1615,8 @@ def _apply_mundo_p_resist(ctx: TransitionContext, action: SurvivalAction, state:
     resist["armed"] = False
     resist["last_ability_instance"] = action.ability_instance
     resist["activated"] = True
-    subject_name = (ctx.combatants[action.subject].participant_id if 0 <= action.subject < len(ctx.combatants) else "")
-    attacker_name = (ctx.combatants[action.attacker].participant_id if 0 <= action.attacker < len(ctx.combatants) else "")
+    subject_name = ctx.combatants[action.subject].participant_id if 0 <= action.subject < len(ctx.combatants) else ""
+    attacker_name = ctx.combatants[action.attacker].participant_id if 0 <= action.attacker < len(ctx.combatants) else ""
     max_health = max(0.0, float(pools.max_health))
     decision = {
         "eligible": True,
@@ -1661,6 +1679,7 @@ def _apply_mundo_p_resist(ctx: TransitionContext, action: SurvivalAction, state:
         pickup=dict(state["pickup"]),
     )
 
+
 def _apply_crowd_control_resist(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     duration = max(0.0, float(action.duration or 0.0))
     if duration > 0.0:
@@ -1673,11 +1692,11 @@ def _apply_crowd_control_resist(ctx: TransitionContext, action: SurvivalAction, 
             "decisions": [],
             "ended_reason": None,
         }
-        ctx.ledger.write(action, ragnarok_immunity_armed=True, until=round(event_time + duration, 6),)
+        ctx.ledger.write(action, ragnarok_immunity_armed=True, until=round(event_time + duration, 6))
         return
     resist = state.get("mundo_p_resist")
     if resist is not None:
-        ctx.ledger.write(action, crowd_control_resist_armed=False, reason="already_armed_or_spent",)
+        ctx.ledger.write(action, crowd_control_resist_armed=False, reason="already_armed_or_spent")
         return
     level = 1
     if 0 <= action.subject < len(ctx.combatants):
@@ -1701,9 +1720,10 @@ def _apply_crowd_control_resist(ctx: TransitionContext, action: SurvivalAction, 
         "step function (60/51/42/33/24/15 by level 1/4/7/10/13/16) "
         "agrees at levels 1 and 18 — receipted, never enforced",
     }
-    ctx.ledger.write(action, crowd_control_resist_armed=True, passive_cooldown=dict(state["passive_cooldown"]),)
+    ctx.ledger.write(action, crowd_control_resist_armed=True, passive_cooldown=dict(state["passive_cooldown"]))
 
-def _apply_crowd_control(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], applied_amount: float,) -> None:
+
+def _apply_crowd_control(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], applied_amount: float) -> None:
     profile = classify_control(action)
     if not profile.kind:
         return
@@ -1723,11 +1743,7 @@ def _apply_crowd_control(ctx: TransitionContext, action: SurvivalAction, state: 
             eligibility.decide(action, holder=holder)
             if eligibility is not None
             else CrowdControlDecision(
-                eligible=False,
-                reason="shield_not_held",
-                control=profile,
-                shield_source=grant["source"],
-                event_key=stable_event_key(action),
+                eligible=False, reason="shield_not_held", control=profile, shield_source=grant["source"], event_key=stable_event_key(action)
             )
         )
         state.setdefault("crowd_control_immunity_decisions", []).append(decision.public_receipt())
@@ -1781,8 +1797,7 @@ def _apply_crowd_control(ctx: TransitionContext, action: SurvivalAction, state: 
             resist.get("armed")
             or (
                 resist.get("last_ability_instance") is not None
-                and resist.get("last_ability_instance")
-                == (action.attacker, action.source_key, round(float(action.time), 6))
+                and resist.get("last_ability_instance") == (action.attacker, action.source_key, round(float(action.time), 6))
             )
         )
     ):
@@ -1809,12 +1824,12 @@ def _apply_crowd_control(ctx: TransitionContext, action: SurvivalAction, state: 
             }
         )
     ctx.ledger.write(
-        action,
-        crowd_control={"kind": action.cc_kind or "crowd_control", "duration": round(duration, 6), "until": round(until, 6)},
+        action, crowd_control={"kind": action.cc_kind or "crowd_control", "duration": round(duration, 6), "until": round(until, 6)}
     )
     ctx.ledger.mark_applied(action)
 
-def _apply_live_amp(ctx: TransitionContext, action: SurvivalAction, state: Mapping[str, Any], amount: float,) -> float:
+
+def _apply_live_amp(ctx: TransitionContext, action: SurvivalAction, state: Mapping[str, Any], amount: float) -> float:
     live = action.live_amp
     if live.probe is not LiveProbe.HEALTH_BELOW_RATIO:
         raise ValueError(
@@ -1840,6 +1855,7 @@ def _apply_live_amp(ctx: TransitionContext, action: SurvivalAction, state: Mappi
         )
     return amount + bonus
 
+
 def _modifier_applies(modifier: Mapping[str, Any], action: SurvivalAction, source_id: str) -> bool:
     holder = modifier["holder"]
     if holder >= 0 and holder == action.attacker:
@@ -1853,24 +1869,23 @@ def _modifier_applies(modifier: Mapping[str, Any], action: SurvivalAction, sourc
         return False
     return attack_class_of(action) in modifier["attack_classes"]
 
+
 _UNIQUE_SHRED_SOURCES = frozenset({"Black Cleaver — Carve", "Bloodletter's Curse — Vile Decay"})
 _UNIQUE_MULTIPLIER_SOURCES = frozenset({"Bloodsong — Expose Weakness"})
 
-def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], amount: float,) -> float:
+
+def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], amount: float) -> float:
     active_modifiers = [modifier for modifier in state["active_damage_modifiers"] if float(_armed_field(modifier, "until")) > action.time]
     state["active_damage_modifiers"] = active_modifiers
     source_id = (
         ctx.combatants[action.attacker].participant_id
-        if any(modifier.get("source_participant") for modifier in active_modifiers)
-        and 0 <= action.attacker < len(ctx.combatants)
+        if any(modifier.get("source_participant") for modifier in active_modifiers) and 0 <= action.attacker < len(ctx.combatants)
         else ""
     )
     attacker_unique_shreds = {
         modifier["source"]
         for modifier in active_modifiers
-        if modifier["source"] in _UNIQUE_SHRED_SOURCES
-        and modifier["holder"] >= 0
-        and modifier["holder"] == action.attacker
+        if modifier["source"] in _UNIQUE_SHRED_SOURCES and modifier["holder"] >= 0 and modifier["holder"] == action.attacker
     }
 
     applicable: list[dict[str, Any]] = []
@@ -1885,13 +1900,12 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
                 continue
             prev = unique_shred_best.get(mod_source)
             cur_mag = max(
-                float(modifier.get("armor_reduction_percent", 0.0) or 0.0),
-                float(modifier.get("mr_reduction_percent", 0.0) or 0.0),
+                float(modifier.get("armor_reduction_percent", 0.0) or 0.0), float(modifier.get("mr_reduction_percent", 0.0) or 0.0)
             )
             prev_mag = (
                 -1.0
                 if prev is None
-                else max(float(prev.get("armor_reduction_percent", 0.0) or 0.0), float(prev.get("mr_reduction_percent", 0.0) or 0.0),)
+                else max(float(prev.get("armor_reduction_percent", 0.0) or 0.0), float(prev.get("mr_reduction_percent", 0.0) or 0.0))
             )
             if cur_mag > prev_mag:
                 unique_shred_best[mod_source] = modifier
@@ -1899,7 +1913,7 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
         if mod_source in _UNIQUE_MULTIPLIER_SOURCES:
             prev = unique_mult_best.get(mod_source)
             cur_mult = float(_armed_field(modifier, "multiplier") or 1.0)
-            prev_mult = (-1.0 if prev is None else float(_armed_field(prev, "multiplier") or 1.0))
+            prev_mult = -1.0 if prev is None else float(_armed_field(prev, "multiplier") or 1.0)
             if cur_mult > prev_mult:
                 unique_mult_best[mod_source] = modifier
             continue
@@ -1916,7 +1930,7 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             if action.damage_type != "physical":
                 continue
             flat_val = max(0.0, float(modifier.get("armor_reduction_flat", 0.0) or 0.0))
-            pct_val = max(0.0, min(1.0, float(modifier.get("armor_reduction_percent", 0.0) or 0.0)),)
+            pct_val = max(0.0, min(1.0, float(modifier.get("armor_reduction_percent", 0.0) or 0.0)))
             if flat_val > 0.0:
                 flat_shreds.append((modifier, "armor_reduction_flat", flat_val))
             if pct_val > 0.0 or flat_val == 0.0:
@@ -1925,7 +1939,7 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             if action.damage_type != "magic":
                 continue
             flat_val = max(0.0, float(modifier.get("mr_reduction_flat", 0.0) or 0.0))
-            pct_val = max(0.0, min(1.0, float(modifier.get("mr_reduction_percent", 0.0) or 0.0)),)
+            pct_val = max(0.0, min(1.0, float(modifier.get("mr_reduction_percent", 0.0) or 0.0)))
             if flat_val > 0.0:
                 flat_shreds.append((modifier, "mr_reduction_flat", flat_val))
             if pct_val > 0.0 or flat_val == 0.0:
@@ -1934,7 +1948,7 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             other_modifiers.append(modifier)
 
     if flat_shreds or pct_shreds:
-        baseline = (action.baseline_effective_armor if action.damage_type == "physical" else action.baseline_effective_mr)
+        baseline = action.baseline_effective_armor if action.damage_type == "physical" else action.baseline_effective_mr
         if baseline is None or not math.isfinite(baseline):
             first_key = (flat_shreds or pct_shreds)[0][1]
             ctx.ledger.write(action, support_resistance_reduction_unavailable=first_key)
@@ -1942,10 +1956,14 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             current_res = baseline
             for modifier, reduction_key, flat_val in flat_shreds:
                 raw_target_res = (
-                    float(ctx.combatants[action.subject].stats.get("armor", baseline))
-                    if action.damage_type == "physical"
-                    else float(ctx.combatants[action.subject].stats.get("magic_resistance", baseline))
-                ) if 0 <= action.subject < len(ctx.combatants) else baseline
+                    (
+                        float(ctx.combatants[action.subject].stats.get("armor", baseline))
+                        if action.damage_type == "physical"
+                        else float(ctx.combatants[action.subject].stats.get("magic_resistance", baseline))
+                    )
+                    if 0 <= action.subject < len(ctx.combatants)
+                    else baseline
+                )
                 min_allowed = min(0.0, raw_target_res - flat_val)
                 reduced = max(min_allowed, reduce_resistance(current_res, 0.0, flat_val))
                 step_factor = rescale_mitigated(1.0, current_res, reduced)
@@ -1975,7 +1993,7 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             before = max(0.0, amount)
             reduction = min(before, max(0.0, float(_armed_field(modifier, "reduction"))))
             amount = before - reduction
-            ctx.ledger.write(action, support_damage_reduction={"source": modifier["source"], "amount": round(reduction, 6)},)
+            ctx.ledger.write(action, support_damage_reduction={"source": modifier["source"], "amount": round(reduction, 6)})
             if modifier.get("next_event_only"):
                 active_modifiers.remove(modifier)
         else:
@@ -1983,10 +2001,11 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             factor = max(0.0, float(1.0 if declared is None else declared))
             before = max(0.0, amount)
             amount = before * factor
-            ctx.ledger.write(action, support_damage_multiplier={"source": modifier["source"], "multiplier": round(factor, 6)},)
+            ctx.ledger.write(action, support_damage_multiplier={"source": modifier["source"], "multiplier": round(factor, 6)})
             if modifier.get("next_event_only"):
                 active_modifiers.remove(modifier)
     return amount
+
 
 def _apply_source_on_hit_magic(action: SurvivalAction, source_state: dict[str, Any], amount: float) -> float:
     active_on_hit = [bonus for bonus in source_state["active_on_hit_magic"] if float(_armed_field(bonus, "until")) > action.time]
@@ -2007,11 +2026,13 @@ def _apply_source_on_hit_magic(action: SurvivalAction, source_state: dict[str, A
                 active_on_hit.remove(bonus)
     return amount
 
+
 _PLATING_ACTIVE_UNTIL = "plating_active_until"
 _PLATING_HITS_LEFT = "plating_hits_left"
 _PLATING_READY_AT = "plating_ready_at"
 
-def _apply_plating(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], amount: float,) -> float:
+
+def _apply_plating(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], amount: float) -> float:
     if amount <= 0.0 or not ctx.plating_flags[action.subject]:
         return amount
     plating = ctx.defense_profile(action.subject).plating
@@ -2020,7 +2041,7 @@ def _apply_plating(ctx: TransitionContext, action: SurvivalAction, state: dict[s
     event_time = float(action.time)
     active_until = state.get(_PLATING_ACTIVE_UNTIL)
     hits_left = int(state.get(_PLATING_HITS_LEFT, 0))
-    if (active_until is not None and event_time <= float(active_until) + 1e-9 and hits_left > 0):
+    if active_until is not None and event_time <= float(active_until) + 1e-9 and hits_left > 0:
         state[_PLATING_HITS_LEFT] = hits_left - 1
         return max(0.0, amount - plating.flat)
     ready_at = float(state.get(_PLATING_READY_AT, 0.0) or 0.0)
@@ -2030,6 +2051,7 @@ def _apply_plating(ctx: TransitionContext, action: SurvivalAction, state: dict[s
     state[_PLATING_HITS_LEFT] = plating.hits
     state[_PLATING_READY_AT] = event_time + plating.cooldown
     return amount
+
 
 def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:
     event_time = action.time
@@ -2051,16 +2073,16 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         raw_formula = action.raw_formula
         raw_damage = action.raw_damage
         if callable(raw_formula) and raw_damage > 0 and pools.max_health > 0:
-            missing_ratio = max(0.0, min(1.0, 1.0 - pools.health / pools.max_health),)
+            missing_ratio = max(0.0, min(1.0, 1.0 - pools.health / pools.max_health))
             try:
                 live_raw = evaluate_live_raw_formula(raw_formula, missing_ratio, pools.max_health)
             except (TypeError, ValueError):
                 live_raw = raw_damage
             amount *= live_raw / raw_damage
     if ctx.records_annotations:
-        ctx.ledger.annotate(action, pair_damage=round(original_amount, 6), live_damage=round(amount, 6),)
+        ctx.ledger.annotate(action, pair_damage=round(original_amount, 6), live_damage=round(amount, 6))
     venom_profiles = ctx.venom_profiles
-    venom_profile = (venom_profiles[action.attacker] if venom_profiles is not None and 0 <= action.attacker < len(venom_profiles) else None)
+    venom_profile = venom_profiles[action.attacker] if venom_profiles is not None and 0 <= action.attacker < len(venom_profiles) else None
     venom_fsm = state.get("_venom_fsm")
     if venom_fsm is not None:
         pools.venom_factor = venom_fsm.factor_at(float(event_time))
@@ -2084,11 +2106,11 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
             {"time": round(float(event_time), 3), "until": round(state["venom_until"], 3), "factor": round(pools.venom_factor, 6)}
         )
         if ctx.records_annotations:
-            ctx.ledger.annotate(action, venom={"factor": round(pools.venom_factor, 6), "until": round(state["venom_until"], 6)},)
+            ctx.ledger.annotate(action, venom={"factor": round(pools.venom_factor, 6), "until": round(state["venom_until"], 6)})
     if ctx.plating_flags[action.subject]:
         amount = _apply_plating(ctx, action, state, amount)
     damage_type = action.damage_type
-    outcome = shield_ledger.absorb(pools, amount, damage_type, event_time, healing_factor=live_healing_factor(state, event_time),)
+    outcome = shield_ledger.absorb(pools, amount, damage_type, event_time, healing_factor=live_healing_factor(state, event_time))
     if state.get("crowd_control_immunity_grants"):
         _sync_crowd_control_immunity(state, event_time)
         _fill_blocked_shield_after(state, action, outcome.absorbed)
@@ -2101,7 +2123,7 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
             ctx.ledger.write(action, threshold_shield_expires_at=round(expires_at, 3))
         if state["maw_lifeline_omnivamp_percent"] > 0.0:
             state["maw_lifeline_omnivamp_active"] = True
-            ctx.ledger.write(action, maw_lifeline_omnivamp_activated=round(state["maw_lifeline_omnivamp_percent"], 6),)
+            ctx.ledger.write(action, maw_lifeline_omnivamp_activated=round(state["maw_lifeline_omnivamp_percent"], 6))
     if outcome.threshold_health_triggered:
         state["healing_received"] += outcome.threshold_health_healed
         state["healing_reduced"] += outcome.threshold_health_reduced
@@ -2110,7 +2132,7 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         ctx.ledger.annotate(action, overkill=round(outcome.overkill, 6))
     event_damage = round(event_absorbed + applied_to_health, 6)
     if ctx.records_event_fields:
-        ledger.write(action, damage=event_damage, _applied_to_health=round(applied_to_health, 6),)
+        ledger.write(action, damage=event_damage, _applied_to_health=round(applied_to_health, 6))
     else:
         ledger.write(action, damage=event_damage)
     if event_damage > 0.0:
@@ -2118,7 +2140,7 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         _record_guardian_damage(ctx, action, event_time, event_damage)
         if ctx.regeneration_flags[action.subject]:
             schedule_regeneration_recovery(ctx, action, state)
-        if (action.attacker >= 0 and ctx.states[action.attacker]["maw_lifeline_omnivamp_active"]):
+        if action.attacker >= 0 and ctx.states[action.attacker]["maw_lifeline_omnivamp_active"]:
             schedule_maw_omnivamp_heal(ctx, action, event_time, event_damage)
         if state["reactive_shield_amount"] > 0.0:
             grant_reactive_shield(ctx, action, state, event_time, event_damage=event_damage)
@@ -2154,19 +2176,19 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
                 "source": str(action.source or action.source_key or "Death"),
             }
         )
-        ctx.ledger.write(action, execute_triggered=True, execute_threshold=round(pools.max_health * action.execute_threshold_ratio, 6),)
+        ctx.ledger.write(action, execute_triggered=True, execute_threshold=round(pools.max_health * action.execute_threshold_ratio, 6))
         if state["first_death_time"] is None:
             state["first_death_time"] = float(event_time)
         trigger_defy(ctx, ctx.combatants[action.subject].participant_id, float(event_time))
         arm_revive_stasis(state, float(event_time))
     if ctx.reduction_profiles is not None:
         attacker_profiles = ctx.reductions_for(action.attacker)
-        pack = (resolve_grievous(attacker_profiles, damage_type) if attacker_profiles else None)
+        pack = resolve_grievous(attacker_profiles, damage_type) if attacker_profiles else None
     else:
         pack = action.grievous
     if pack is not None and event_damage > 0:
         strongest_factor, strongest_duration, labels = pack
-        state["healing_reduction_until"] = max(state["healing_reduction_until"], event_time + strongest_duration,)
+        state["healing_reduction_until"] = max(state["healing_reduction_until"], event_time + strongest_duration)
         state["healing_reduction_factor"] = min(state["healing_reduction_factor"], strongest_factor)
         for label in labels:
             state["healing_reduction_window_sources"].add(label)
@@ -2189,8 +2211,8 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         )
     if action.wound is not None:
         wound_duration, wound_label = action.wound
-        state["healing_reduction_until"] = max(state["healing_reduction_until"], event_time + wound_duration,)
-        state["healing_reduction_factor"] = min(state["healing_reduction_factor"], GRIEVOUS_WOUNDS_FACTOR,)
+        state["healing_reduction_until"] = max(state["healing_reduction_until"], event_time + wound_duration)
+        state["healing_reduction_factor"] = min(state["healing_reduction_factor"], GRIEVOUS_WOUNDS_FACTOR)
         state["healing_reduction_window_sources"].add(wound_label)
         if ctx.records_annotations:
             ctx.ledger.annotate(
@@ -2213,7 +2235,8 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         _record_death(ctx, action, state, event_time)
         arm_revive_stasis(state, float(event_time))
 
-def _rebind_self_shields(ctx: TransitionContext, actions: list[SurvivalAction], carrier: SurvivalAction, after: int,) -> None:
+
+def _rebind_self_shields(ctx: TransitionContext, actions: list[SurvivalAction], carrier: SurvivalAction, after: int) -> None:
     riders = ctx.pending_self_shields.pop(carrier.attacker, None)
     if not riders:
         return
@@ -2226,12 +2249,13 @@ def _rebind_self_shields(ctx: TransitionContext, actions: list[SurvivalAction], 
         moved = rider._replace(
             time=carrier.time,
             trigger_slot=carrier.event_slot,
-            sort_key=action_key(carrier.time, rider.phase, ctx.combatants[rider.subject].participant_id, event or {},),
+            sort_key=action_key(carrier.time, rider.phase, ctx.combatants[rider.subject].participant_id, event or {}),
         )
         insertion = after
-        while (insertion < len(actions) and actions[insertion].sort_key <= moved.sort_key):
+        while insertion < len(actions) and actions[insertion].sort_key <= moved.sort_key:
             insertion += 1
         actions.insert(insertion, moved)
+
 
 def _hold(state: Mapping[str, Any], at: float, *, began_before: bool = False) -> tuple[float, float] | None:
     downtime = state["action_downtime_intervals"]
@@ -2240,9 +2264,11 @@ def _hold(state: Mapping[str, Any], at: float, *, began_before: bool = False) ->
     controls = state["crowd_control_intervals"]
     return held_span([row for row in downtime if row in controls], at, began_before=began_before)
 
+
 def _held_until(state: Mapping[str, Any], at: float) -> float | None:
     span = _hold(state, at)
     return None if span is None else span[1]
+
 
 @dataclass(frozen=True, slots=True)
 class PendingDelay:
@@ -2250,9 +2276,11 @@ class PendingDelay:
     first_blocked: float
     hold_end: float
 
+
 def _first_blocked(ctx: TransitionContext, attacker: int, span: tuple[float, float]) -> float:
     start, end = span
     return min(cast_time for cast_time in ctx.planned_cast_times.get(attacker, ()) if start < cast_time < end)
+
 
 def _cast_delay(ctx: TransitionContext, action: SurvivalAction, caster: Mapping[str, Any]) -> tuple[float, float, float]:
     cast_time = float(action.cast_time)
@@ -2265,7 +2293,8 @@ def _cast_delay(ctx: TransitionContext, action: SurvivalAction, caster: Mapping[
     shift = ctx.cast_delays[key]
     return shift, span[1] - shift, span[1]
 
-def _delay_packet(actions: list[SurvivalAction], action: SurvivalAction, after: int, delay: float,) -> SurvivalAction:
+
+def _delay_packet(actions: list[SurvivalAction], action: SurvivalAction, after: int, delay: float) -> SurvivalAction:
     time = float(action.time) + delay
     sort_key = (time, *action.sort_key[1:])
     event = action.event
@@ -2274,12 +2303,13 @@ def _delay_packet(actions: list[SurvivalAction], action: SurvivalAction, after: 
         event["_delayed_by_control"] = round(delay, 6)
         if "_sk" in event:
             event["_sk"] = sort_key
-    moved = action._replace(time=time, cast_time=float(action.cast_time) + delay, sort_key=sort_key,)
+    moved = action._replace(time=time, cast_time=float(action.cast_time) + delay, sort_key=sort_key)
     insertion = after
     while insertion < len(actions) and actions[insertion].sort_key <= moved.sort_key:
         insertion += 1
     actions.insert(insertion, moved)
     return moved
+
 
 def _rebase_cut_holds(ctx: TransitionContext, actions: list[SurvivalAction], after: int, now: float) -> None:
     for key, pending in list(ctx.pending_delays.items()):
@@ -2296,6 +2326,7 @@ def _rebase_cut_holds(ctx: TransitionContext, actions: list[SurvivalAction], aft
         del ctx.pending_delays[key]
         moved = _delay_packet(actions, original, after, max(free - pending.first_blocked, 0.0))
         ctx.pending_delays[id(moved)] = PendingDelay(original, pending.first_blocked, free)
+
 
 def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> None:
     states = ctx.states
@@ -2315,7 +2346,7 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
             _rebase_cut_holds(ctx, actions, action_index, cleansed_at)
         action = actions[action_index]
         action_index += 1
-        cleansed_at = (float(action.time) if action.cleanse or action.cleanse_item or action.kind is ActionKind.UTILITY else None)
+        cleansed_at = float(action.time) if action.cleanse or action.cleanse_item or action.kind is ActionKind.UTILITY else None
         if tracks_index:
             ledger.current_index = action_index - 1
         event_time = action.time
@@ -2337,17 +2368,14 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
                 if snapshot_pools.timed:
                     shield_pools.expire_timed(snapshot_pools, event_time)
                 ctx.shield_presence_at_time[(snapshot_index, snapshot_time)] = (
-                    snapshot_pools.magic_shield
-                    + snapshot_pools.physical_shield
-                    + snapshot_pools.general_shield
-                    > 1e-9
+                    snapshot_pools.magic_shield + snapshot_pools.physical_shield + snapshot_pools.general_shield > 1e-9
                 )
             last_snapshot_time = snapshot_time
 
         pools = state["pools"]
         if pools.timed:
             shield_pools.expire_timed(pools, event_time)
-        if (state["healing_reduction_until"] > 0.0 and event_time >= state["healing_reduction_until"]):
+        if state["healing_reduction_until"] > 0.0 and event_time >= state["healing_reduction_until"]:
             state["healing_reduction_factor"] = 1.0
             state["healing_reduction_window_sources"].clear()
         if state["venom_until"] > 0.0 and event_time >= state["venom_until"]:
@@ -2382,13 +2410,13 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
         if kind is ActionKind.REVIVE:
             _apply_revive(ctx, action, state)
             continue
-        if kind in (ActionKind.STASIS, ActionKind.INVULNERABLE, ActionKind.UNTARGETABLE,):
+        if kind in (ActionKind.STASIS, ActionKind.INVULNERABLE, ActionKind.UNTARGETABLE):
             _apply_combat_state_transition(ctx, action, state)
             continue
         if kind is ActionKind.SPELL_SHIELD:
             _apply_spell_shield(ctx, action, state)
             continue
-        if (action.defy_trigger_slot != NO_SLOT and action.defy_trigger_slot not in state["defy_triggered_damage_ids"]):
+        if action.defy_trigger_slot != NO_SLOT and action.defy_trigger_slot not in state["defy_triggered_damage_ids"]:
             ledger.skip(action, "defy_not_triggered")
             continue
         guardian_reactive = bool(action.event is not None and action.event.get("_guardian_reactive"))
@@ -2396,10 +2424,10 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
             if action.rebinds_on_ability_hit:
                 ctx.pending_self_shields.setdefault(action.attacker, []).append(action)
                 continue
-            ledger.skip(action, "trigger_event_skipped", damage_phase=phase < TransitionRank.DEBUFF_ARM, preserve_reason=True,)
+            ledger.skip(action, "trigger_event_skipped", damage_phase=phase < TransitionRank.DEBUFF_ARM, preserve_reason=True)
             continue
         if action.event_slot != NO_SLOT and action.event_slot in ctx.redirect_cancelled:
-            ledger.skip(action, "redirect_gate", damage_phase=phase < TransitionRank.DEBUFF_ARM, preserve_reason=True,)
+            ledger.skip(action, "redirect_gate", damage_phase=phase < TransitionRank.DEBUFF_ARM, preserve_reason=True)
             continue
         if ctx.redirect_children and not action.redirected:
             child = ctx.redirect_children.get(action.event_slot)
@@ -2410,10 +2438,7 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
                     and (
                         action.redirect_holder_health_ratio <= 0.0
                         or holder_state["pools"].max_health <= 0.0
-                        or holder_state["pools"].health
-                        > holder_state["pools"].max_health
-                        * action.redirect_holder_health_ratio
-                        + 1e-9
+                        or holder_state["pools"].health > holder_state["pools"].max_health * action.redirect_holder_health_ratio + 1e-9
                     )
                 )
                 if action.event_slot != NO_SLOT:
@@ -2432,14 +2457,13 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
                         _redirect_fraction=0.0,
                         redirect_skipped_reason="holder_health_gate",
                     )
-                    action = action._replace(amount=restored, declared=pricing.unroute_declared_packet(action.declared),)
+                    action = action._replace(amount=restored, declared=pricing.unroute_declared_packet(action.declared))
         if state["death_time"] is not None:
             ledger.skip(action, "target_dead", damage_phase=True)
             continue
         if (
             action.cast_blocked_by_attacker_control
-            and kind
-            in {ActionKind.SHIELD, ActionKind.STAT_BUFF, ActionKind.TEMP_HEALTH}
+            and kind in {ActionKind.SHIELD, ActionKind.STAT_BUFF, ActionKind.TEMP_HEALTH}
             and 0 <= action.attacker < len(states)
         ):
             caster = states[action.attacker]
@@ -2473,23 +2497,21 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
         if kind in (ActionKind.ON_HIT_MAGIC, ActionKind.UTILITY):
             _apply_utility(ctx, action, state)
             continue
-        if (action.deferred and action.deferred_batch_slot != NO_SLOT and action.deferred_batch_slot in state["cleared_deferred_batches"]):
+        if action.deferred and action.deferred_batch_slot != NO_SLOT and action.deferred_batch_slot in state["cleared_deferred_batches"]:
             ledger.skip(action, "defy_cleared_deferred_damage", damage_phase=True)
             continue
         if phase >= TransitionRank.DAMAGE and (
-            state["stasis_until"] > event_time
-            or state["invulnerable_until"] > event_time
-            or state["untargetable_until"] > event_time
+            state["stasis_until"] > event_time or state["invulnerable_until"] > event_time or state["untargetable_until"] > event_time
         ):
             ledger.skip(action, "target_state_blocked", damage_phase=True)
             continue
-        if (phase >= TransitionRank.DAMAGE and state.get("projectile_defense_eligibility") is not None):
+        if phase >= TransitionRank.DAMAGE and state.get("projectile_defense_eligibility") is not None:
             defense = state.get("projectile_defense")
             eligibility = state.get("projectile_defense_eligibility")
             composition = state.get("projectile_defense_composition")
-            attacker = (ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None)
+            attacker = ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None
             decision = eligibility.decide(action, attacker)
-            if (defense is not None and composition is not None and composition.destroy.enabled and decision.eligible):
+            if defense is not None and composition is not None and composition.destroy.enabled and decision.eligible:
                 state["projectile_defense_blocked"].append(
                     {"time": round(float(event_time), 3), "source": action.source_key, "mode": "destroyed"}
                 )
@@ -2507,10 +2529,12 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
                 )
                 ledger.skip(action, defense.kind, damage_phase=True)
                 continue
-        if (phase >= TransitionRank.DAMAGE and state.get("spell_shield_eligibility") is not None):
+            elif composition is not None and composition.full_block.mode != "none":
+                _prepare_full_block(ctx, action, state)
+        if phase >= TransitionRank.DAMAGE and state.get("spell_shield_eligibility") is not None:
             eligibility = state.get("spell_shield_eligibility")
             composition = state.get("spell_shield_composition")
-            attacker = (ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None)
+            attacker = ctx.combatants[action.attacker] if 0 <= action.attacker < len(ctx.combatants) else None
             event_key = stable_event_key(action)
             if event_key in state.get("projectile_defense_full_block_events", set()):
                 ctx.ledger.write(
@@ -2574,19 +2598,14 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
                         _schedule_spell_shield_heal(ctx, action, state)
                         ledger.skip(action, "spell_shield", damage_phase=True)
                         continue
-                    ctx.ledger.write(action, spell_shield={**decision.public_receipt(), "blocked": False, "reason": block_reason},)
+                    ctx.ledger.write(action, spell_shield={**decision.public_receipt(), "blocked": False, "reason": block_reason})
                 else:
                     ctx.ledger.write(action, spell_shield=decision.public_receipt())
-        heal_carry_exempt = kind in (
-            ActionKind.HEAL,
-            ActionKind.OVERHEAL_SHIELD,
-            ActionKind.ICHOR_CONVERT,
-        ) and (
-            ((action.trigger >= 0 or action.trigger_slot != NO_SLOT) and ledger.trigger_applied(action))
-            or bool(action.cast_while_disabled)
+        heal_carry_exempt = kind in (ActionKind.HEAL, ActionKind.OVERHEAL_SHIELD, ActionKind.ICHOR_CONVERT) and (
+            ((action.trigger >= 0 or action.trigger_slot != NO_SLOT) and ledger.trigger_applied(action)) or bool(action.cast_while_disabled)
         )
-        is_ongoing_item_dot = (action.cast_time is None and action.source_key.startswith(("burn_", "periodic_", "aura_")))
-        control_exempt = (heal_carry_exempt or bool(action.cast_while_disabled) or made_while_free or is_ongoing_item_dot)
+        is_ongoing_item_dot = action.cast_time is None and action.source_key.startswith(("burn_", "periodic_", "aura_"))
+        control_exempt = heal_carry_exempt or bool(action.cast_while_disabled) or made_while_free or is_ongoing_item_dot
         if (
             phase >= TransitionRank.DAMAGE
             and 0 <= action.attacker < len(states)
@@ -2611,14 +2630,10 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
         ):
             ledger.skip(action, "attacker_dead", damage_phase=True)
             continue
-        if (phase >= TransitionRank.DAMAGE and state.get("projectile_defense_eligibility") is not None):
-            _proj_comp = state.get("projectile_defense_composition")
-            if _proj_comp is not None and _proj_comp.full_block.mode != "none":
-                _prepare_full_block(ctx, action, state)
         if kind is ActionKind.CROWD_CONTROL:
-            if (stable_event_key(action) in state["projectile_defense_full_block_events"]):
+            if stable_event_key(action) in state["projectile_defense_full_block_events"]:
                 defense = state.get("projectile_defense")
-                ledger.skip(action, defense.kind if defense is not None else "projectile_defense", damage_phase=True,)
+                ledger.skip(action, defense.kind if defense is not None else "projectile_defense", damage_phase=True)
             else:
                 _apply_crowd_control(ctx, action, state, 1.0)
             continue
@@ -2629,7 +2644,7 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
             _apply_live_packet_chain(ctx, action, state)
             _apply_temp_health(ctx, action, state)
             continue
-        if kind in (ActionKind.HEAL, ActionKind.OVERHEAL_SHIELD, ActionKind.ICHOR_CONVERT,):
+        if kind in (ActionKind.HEAL, ActionKind.OVERHEAL_SHIELD, ActionKind.ICHOR_CONVERT):
             _apply_live_packet_chain(ctx, action, state)
             _apply_heal(ctx, action, state)
             if action.cleanse or action.cleanse_item:
@@ -2639,15 +2654,16 @@ def run_survival_walk(actions: list[SurvivalAction], ctx: TransitionContext) -> 
             continue
         if stable_event_key(action) in state.get("projectile_defense_full_block_events", set()):
             defense = state.get("projectile_defense")
-            ledger.skip(action, defense.kind if defense is not None else "projectile_defense", damage_phase=True,)
+            ledger.skip(action, defense.kind if defense is not None else "projectile_defense", damage_phase=True)
             continue
         _apply_damage(ctx, action, state)
-        if (ctx.pending_self_shields and action.is_ability and action.event_slot != NO_SLOT):
+        if ctx.pending_self_shields and action.is_ability and action.event_slot != NO_SLOT:
             _rebind_self_shields(ctx, actions, action, action_index)
     for riders in ctx.pending_self_shields.values():
         for rider in riders:
-            ledger.skip(rider, "trigger_event_skipped", damage_phase=rider.phase < TransitionRank.DEBUFF_ARM, preserve_reason=True,)
+            ledger.skip(rider, "trigger_event_skipped", damage_phase=rider.phase < TransitionRank.DEBUFF_ARM, preserve_reason=True)
     ctx.pending_self_shields.clear()
+
 
 def _fill_blocked_shield_after(state: Mapping[str, Any], action: SurvivalAction, absorbed: float) -> None:
     grants = state.get("crowd_control_immunity_grants", ())
@@ -2670,12 +2686,13 @@ def _fill_blocked_shield_after(state: Mapping[str, Any], action: SurvivalAction,
         entry["shield_amount_after"] = after
         break
 
+
 def _finalize_crowd_control_immunity(state: dict[str, Any], duration: float) -> None:
     grants = state.get("crowd_control_immunity_grants", ())
     if grants:
         latest = grants[-1]
         if latest.get("ended_reason") is None:
-            latest["ended_reason"] = ("expired" if float(latest["expires_at"]) <= duration + 1e-9 else "fight_end")
+            latest["ended_reason"] = "expired" if float(latest["expires_at"]) <= duration + 1e-9 else "fight_end"
         holder = immunity_holder(state["pools"], latest["source"], duration)
         if holder is None:
             state["crowd_control_immunity_until"] = 0.0
@@ -2687,6 +2704,7 @@ def _finalize_crowd_control_immunity(state: dict[str, Any], duration: float) -> 
         state["crowd_control_immunity_until"] = 0.0
         state["crowd_control_immunity_source"] = ""
 
+
 def finalize_states(states: Sequence[dict[str, Any]], duration: float) -> None:
     for state in states:
         shield_pools.expire_timed(state["pools"], float(duration))
@@ -2695,7 +2713,14 @@ def finalize_states(states: Sequence[dict[str, Any]], duration: float) -> None:
         expire_support_buffs(state, float(duration))
         shield_pools.expire_threshold_health(state["pools"], float(duration))
 
+
 __all__ = [
-    'TransitionContext', 'apply_declared_price', 'evaluate_live_raw_formula', 'expire_temporary_health', 'finalize_states',
-    'participant_pools', 'resolve_grievous', 'run_survival_walk',
+    "TransitionContext",
+    "apply_declared_price",
+    "evaluate_live_raw_formula",
+    "expire_temporary_health",
+    "finalize_states",
+    "participant_pools",
+    "resolve_grievous",
+    "run_survival_walk",
 ]

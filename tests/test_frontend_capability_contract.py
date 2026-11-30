@@ -64,10 +64,7 @@ DATA_PATH_VALUES = {
 }
 
 # data-proto-range values (the fight-window range controls).
-DATA_PROTO_RANGE_VALUES = {
-    "duration": ("scenario", "window"),
-    "aaUptime": ("scenario", "auto_attack_uptime"),
-}
+DATA_PROTO_RANGE_VALUES = {"duration": ("scenario", "window"), "aaUptime": ("scenario", "auto_attack_uptime")}
 
 # Bare control attributes app.js emits, mapped to the capability descriptor
 # that owns them.  Several attributes mount the same family on more than one
@@ -86,29 +83,16 @@ CONTROL_ATTRIBUTES = {
     "data-rune-option": [("main", "rune_options")],
     # The rune page dialog: one pick control for keystone, minor and shard
     # rows; the duel rune rows (data-picker) open it at their section.
-    "data-rune-pick": [
-        ("main", "keystone"),
-        ("main", "minor_runes"),
-        ("main", "stat_shards"),
-    ],
+    "data-rune-pick": [("main", "keystone"), ("main", "minor_runes"), ("main", "stat_shards")],
     "data-keystone-option": [("main", "keystone")],
     "data-keystone-option-key": [("main", "keystone")],
     "data-copy": [("main", "items")],
     # roster loadouts
     "data-roster-rank": [("enemy", "ability_ranks"), ("ally", "ability_ranks")],
     "data-roster-role": [("enemy", "role"), ("ally", "role")],
-    "data-roster-quest": [
-        ("enemy", "role_quest_complete"),
-        ("ally", "role_quest_complete"),
-    ],
-    "data-roster-champion-option": [
-        ("enemy", "champion_options"),
-        ("ally", "champion_options"),
-    ],
-    "data-include-roster-boots": [
-        ("enemy", "include_boots"),
-        ("ally", "include_boots"),
-    ],
+    "data-roster-quest": [("enemy", "role_quest_complete"), ("ally", "role_quest_complete")],
+    "data-roster-champion-option": [("enemy", "champion_options"), ("ally", "champion_options")],
+    "data-include-roster-boots": [("enemy", "include_boots"), ("ally", "include_boots")],
     "data-ally-effects": [("ally", "ally_effects_enabled")],
     # shared participant controls
     "data-level-path": [("main", "level"), ("enemy", "level"), ("ally", "level")],
@@ -116,16 +100,8 @@ CONTROL_ATTRIBUTES = {
     "data-level-range": [("main", "level"), ("enemy", "level"), ("ally", "level")],
     "data-level-set": [("main", "level"), ("enemy", "level"), ("ally", "level")],
     "data-roster-level-all": [("enemy", "level"), ("ally", "level")],
-    "data-stack-path": [
-        ("main", "item_options"),
-        ("enemy", "item_options"),
-        ("ally", "item_options"),
-    ],
-    "data-item-option-path": [
-        ("main", "item_options"),
-        ("enemy", "item_options"),
-        ("ally", "item_options"),
-    ],
+    "data-stack-path": [("main", "item_options"), ("enemy", "item_options"), ("ally", "item_options")],
+    "data-item-option-path": [("main", "item_options"), ("enemy", "item_options"), ("ally", "item_options")],
     "data-dummy-stat": [("enemy", "target_stats")],
     "data-reset-dummy-stats": [("enemy", "target_stats")],
     # scenario controls
@@ -150,12 +126,7 @@ CONTROL_ATTRIBUTES = {
 
 # Attributes that carry a value identifying the control family.  Their values
 # are validated by the dedicated value tables above.
-VALUE_ATTRIBUTES = {
-    "data-picker",
-    "data-path",
-    "data-proto-range",
-    "data-capability-field",
-}
+VALUE_ATTRIBUTES = {"data-picker", "data-path", "data-proto-range", "data-capability-field"}
 
 # Attributes that ride on a mapped control as payload modifiers, or belong to
 # non-calculator surfaces (CSS theming, the design-review dev overlay).
@@ -306,10 +277,7 @@ def test_every_frontend_control_attribute_maps_to_a_declared_capability():
         assert value in DATA_PICKER_VALUES, f"undeclared data-picker value: {value}"
         for kind, field in DATA_PICKER_VALUES[value]:
             descriptor = _descriptor(contract, kind, field)
-            assert descriptor["frontend_token"] == f'data-picker="{value}"', (
-                kind,
-                field,
-            )
+            assert descriptor["frontend_token"] == f'data-picker="{value}"', (kind, field)
 
     for value in sorted(set(re.findall(r'data-path="([^"]+)"', FRONTEND))):
         assert value in DATA_PATH_VALUES, f"undeclared data-path value: {value}"
@@ -317,9 +285,7 @@ def test_every_frontend_control_attribute_maps_to_a_declared_capability():
             _assert_declared(contract, kind, field)
 
     for value in sorted(set(re.findall(r'data-proto-range="([^"]+)"', FRONTEND))):
-        assert (
-            value in DATA_PROTO_RANGE_VALUES
-        ), f"undeclared data-proto-range value: {value}"
+        assert value in DATA_PROTO_RANGE_VALUES, f"undeclared data-proto-range value: {value}"
         kind, field = DATA_PROTO_RANGE_VALUES[value]
         descriptor = _descriptor(contract, kind, field)
         assert descriptor["frontend_token"] == f'data-proto-range="{value}"'
@@ -333,20 +299,14 @@ def test_every_frontend_control_attribute_maps_to_a_declared_capability():
             _assert_declared(contract, kind, field)
 
     emitted = set(re.findall(r"\bdata-[a-z0-9-]+", FRONTEND))
-    unknown = emitted - (
-        set(CONTROL_ATTRIBUTES) | VALUE_ATTRIBUTES | EXCLUDED_ATTRIBUTES
-    )
+    unknown = emitted - (set(CONTROL_ATTRIBUTES) | VALUE_ATTRIBUTES | EXCLUDED_ATTRIBUTES)
     assert not unknown, f"unmapped frontend data-* attribute(s): {sorted(unknown)}"
 
 
 def test_every_interactive_control_id_maps_to_a_declared_capability():
     contract = _contract()
     soup = BeautifulSoup(TEMPLATE, "html.parser")
-    found = {
-        tag.get("id")
-        for tag in soup.find_all(["button", "select", "input", "dialog", "textarea"])
-        if tag.get("id")
-    }
+    found = {tag.get("id") for tag in soup.find_all(["button", "select", "input", "dialog", "textarea"]) if tag.get("id")}
     # Theme selection changes presentation and has no calculation capability.
     theme = soup.select_one("#calculator-theme")
     assert theme is not None and theme.get("aria-label") == "Theme"
@@ -360,57 +320,28 @@ def test_every_interactive_control_id_maps_to_a_declared_capability():
 def test_data_capability_field_bindings_name_only_declared_fields():
     contract = _contract()
 
-    for field in sorted(
-        set(re.findall(r'dataset\.capabilityField\s*=\s*"([a-z_]+)"', APP_JS))
-    ):
+    for field in sorted(set(re.findall(r'dataset\.capabilityField\s*=\s*"([a-z_]+)"', APP_JS))):
         assert field in (
             set(contract["scenario"]["fields"])
-            | {
-                f
-                for kind in ("main", "enemy", "ally")
-                for f in contract["participants"][kind]["fields"]
-            }
+            | {f for kind in ("main", "enemy", "ally") for f in contract["participants"][kind]["fields"]}
         ), field
 
-    for kind, field in sorted(
-        set(
-            re.findall(
-                r'capabilityFor\(\s*"(main|enemy|ally)"\s*,\s*"([a-z_]+)"', APP_JS
-            )
-        )
-    ):
+    for kind, field in sorted(set(re.findall(r'capabilityFor\(\s*"(main|enemy|ally)"\s*,\s*"([a-z_]+)"', APP_JS))):
         assert field in contract["participants"][kind]["fields"], (kind, field)
 
-    for kind, field in sorted(
-        set(
-            re.findall(
-                r'capabilityAttributes\(\s*"(main|enemy|ally)"\s*,\s*"([a-z_]+)"',
-                APP_JS,
-            )
-        )
-    ):
+    for kind, field in sorted(set(re.findall(r'capabilityAttributes\(\s*"(main|enemy|ally)"\s*,\s*"([a-z_]+)"', APP_JS))):
         assert field in contract["participants"][kind]["fields"], (kind, field)
 
-    for field in sorted(
-        set(re.findall(r'scenarioCapabilityFor\(\s*"([a-z_]+)"', APP_JS))
-    ):
+    for field in sorted(set(re.findall(r'scenarioCapabilityFor\(\s*"([a-z_]+)"', APP_JS))):
         assert field in contract["scenario"]["fields"], field
 
-    for field in sorted(
-        set(
-            re.findall(r'abilityCapabilityAttributes?\(\s*[^,]+,\s*"([a-z_]+)"', APP_JS)
-        )
-    ):
+    for field in sorted(set(re.findall(r'abilityCapabilityAttributes?\(\s*[^,]+,\s*"([a-z_]+)"', APP_JS))):
         assert field in contract["participants"]["main"]["fields"], field
 
-    for field in sorted(
-        set(re.findall(r'capabilityAttributes?\(\s*[^,]+,\s*"([a-z_]+)"', APP_JS))
-    ):
-        assert field in {
-            f
-            for kind in ("main", "enemy", "ally")
-            for f in contract["participants"][kind]["fields"]
-        } | set(contract["scenario"]["fields"]), field
+    for field in sorted(set(re.findall(r'capabilityAttributes?\(\s*[^,]+,\s*"([a-z_]+)"', APP_JS))):
+        assert field in {f for kind in ("main", "enemy", "ally") for f in contract["participants"][kind]["fields"]} | set(
+            contract["scenario"]["fields"]
+        ), field
 
 
 # ---------------------------------------------------------------------------
@@ -476,13 +407,7 @@ def test_api_responses_expose_exactly_the_capability_declared_fields():
 
     # fight defaults feed the scenario window/uptime controls.
     defaults = config["fight_defaults"]
-    assert {
-        "mode",
-        "duration_seconds",
-        "auto_attack_uptime",
-        "auto_attack_uptime_mode",
-        "one_rotation_duration_seconds",
-    } <= set(defaults)
+    assert {"mode", "duration_seconds", "auto_attack_uptime", "auto_attack_uptime_mode", "one_rotation_duration_seconds"} <= set(defaults)
     assert defaults["auto_attack_uptime_mode"] in {"calculated", "explicit"}
 
 
@@ -532,12 +457,7 @@ def _control_gates(contract: dict, tmp_path) -> dict:
         pytest.skip("node is not installed")
     fixture = tmp_path / "fixture.json"
     fixture.write_text(json.dumps({"capabilities": contract}), encoding="utf-8")
-    result = subprocess.run(
-        [node, str(GATES_HARNESS), str(APP_JS_PATH), str(fixture)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = subprocess.run([node, str(GATES_HARNESS), str(APP_JS_PATH), str(fixture)], capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
 
 
@@ -546,10 +466,7 @@ def test_every_gated_control_family_is_declared_and_mounted(tmp_path):
     """Each family the browser can disable must be a published control family
     whose controls are in the served document when the pass runs."""
     contract = _contract()
-    soup = BeautifulSoup(
-        app_module.app.test_client().get("/advanced").get_data(as_text=True),
-        "html.parser",
-    )
+    soup = BeautifulSoup(app_module.app.test_client().get("/advanced").get_data(as_text=True), "html.parser")
     for name, gate in _control_gates(contract, tmp_path)["gates"].items():
         assert name in contract["controls"]["fields"], name
         assert soup.select(gate["selector"]), (name, gate["selector"])
@@ -611,16 +528,8 @@ def test_every_optimizer_entry_point_is_mounted_and_reaches_its_handler():
     # delegate reads it: the per-card control is render-created in app.js and
     # the other two are in the served document.
     for attribute, emitted, handler in (
-        (
-            "data-optimize-roster",
-            'data-optimize-roster="${path}"',
-            "startRosterOptimization",
-        ),
-        (
-            "data-optimize-roster-all",
-            'data-optimize-roster-all="targets"',
-            "startRosterOptimization",
-        ),
+        ("data-optimize-roster", 'data-optimize-roster="${path}"', "startRosterOptimization"),
+        ("data-optimize-roster-all", 'data-optimize-roster-all="targets"', "startRosterOptimization"),
         ("data-optimize-build", "data-optimize-build>", "startOptimizeBuild"),
     ):
         assert f'closest("[{attribute}]")' in APP_JS, attribute

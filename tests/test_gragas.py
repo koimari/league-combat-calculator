@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import gragas
 
-        assert gragas.MODULE_CC == {
-            "Q": "slow",
-            "W": "none",
-            "E": "knockback",
-            "R": "knockback",
-            "P": "none",
-        }
+        assert gragas.MODULE_CC == {"Q": "slow", "W": "none", "E": "knockback", "R": "knockback", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["Q", "slow"], ["E", "knock"], ["R", "knock"]]:
@@ -43,12 +37,7 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "Q": ["slow"],
-            "W": ["none"],
-            "E": ["knockback"],
-            "R": ["knockback"],
-        }
+        assert _CC.kinds() == {"Q": ["slow"], "W": ["none"], "E": ["knockback"], "R": ["knockback"]}
 
 
 def test_the_packet_states_gragass_empowered_auto_and_fermented_q():

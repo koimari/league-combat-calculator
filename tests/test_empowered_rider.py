@@ -32,11 +32,7 @@ def _fight(champion, **request):
 
 
 def _lines(payload, source, damage_class):
-    return [
-        line
-        for line in payload["trace"]["lines"]
-        if line["source"] == source and line["damage_class"] == damage_class
-    ]
+    return [line for line in payload["trace"]["lines"] if line["source"] == source and line["damage_class"] == damage_class]
 
 
 def _times(payload, source, damage_class):
@@ -69,7 +65,5 @@ def test_one_rotation_pays_the_rider_beside_the_swing_it_forces(champion, slot):
     rider = parse_champion_abilities(cc_review.kit(champion), 18, 0.0)[slot]
     (magic,) = _lines(payload, slot, "magic")
     magic_resistance = payload["trace"]["effective_mr"]
-    assert magic["mitigated"] == pytest.approx(
-        rider["total_raw"] * 100.0 / (100.0 + magic_resistance)
-    )
+    assert magic["mitigated"] == pytest.approx(rider["total_raw"] * 100.0 / (100.0 + magic_resistance))
     assert len(_lines(payload, slot, "physical")) == 1

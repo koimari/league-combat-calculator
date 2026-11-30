@@ -20,6 +20,7 @@ from .slotlib import simple_damage
 _W_SHIELD_DURATION_SECONDS = data_value(spell_object("Shyvana", "ShyvanaW"), "Duration")
 _W_RECAST_WINDOW_SECONDS = 1.0
 
+
 def _inferno_aegis_shield(ctx: SlotCtx) -> float:
     ability = ctx.ability("W")
     if ability is None:
@@ -29,6 +30,7 @@ def _inferno_aegis_shield(ctx: SlotCtx) -> float:
     base = extract_named(ability, "Shield Strength", rank, ctx.stats, ctx.target)
     per_champion = extract_named(ability, "Increased shield per champion", rank, ctx.stats, ctx.target)
     return base + nearby * per_champion
+
 
 _SCALEMAIL = CachedSentence(
     re.compile(
@@ -45,9 +47,11 @@ _SCALEMAIL = CachedSentence(
 )
 _SCALEMAIL_MAX_STACKS = 100
 
+
 def _scalemail_per_stack(passive: dict[str, Any] | None) -> tuple[float, float]:
     match = _SCALEMAIL.match(passive or {})
     return float(match.group("armor")), float(match.group("mr"))
+
 
 @ability_slot("P")
 def _scalemail(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -55,7 +59,7 @@ def _scalemail(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     stacks = min(max(int(ctx.option("scalemail_stacks")), 0), _SCALEMAIL_MAX_STACKS)
     bonus_armor = stacks * armor_per_stack
     bonus_mr = stacks * mr_per_stack
-    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"armor": bonus_armor, "magic_resistance": bonus_mr}
     entry["detail"] = (
         f"{stacks} Scalemail stack(s) x {armor_per_stack:g} armor / "
@@ -64,7 +68,9 @@ def _scalemail(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
+
 _scalemail.phase = BUFF
+
 
 @ranked_slot
 def _emberstrike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -86,9 +92,10 @@ def _emberstrike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         ("mixed" if len({part.damage_type for part in parts}) > 1 else parts[0].damage_type),
     )
     entry["parts"] = tuple(parts)
-    entry["detail"] = (f"{casts} Emberstrike cast(s), {'dragon' if dragon else 'human'} form")
+    entry["detail"] = f"{casts} Emberstrike cast(s), {'dragon' if dragon else 'human'} form"
     entry["empowers_next_auto"] = True
     return entry
+
 
 @ability_slot("W")
 def _inferno_aegis(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -106,7 +113,7 @@ def _inferno_aegis(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         )
         detail += "; dragon form" if dragon else ""
         return attach_self_shield(
-            damage_entry(name, rank, extract_cooldown(ability, rank), total, "magic",)
+            damage_entry(name, rank, extract_cooldown(ability, rank), total, "magic")
             | {"parts": (DamagePart("magic", total, time_offset=_W_RECAST_WINDOW_SECONDS),)},
             amount=shield,
             duration=_W_RECAST_WINDOW_SECONDS,
@@ -121,13 +128,14 @@ def _inferno_aegis(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
     )
     detail += "; dragon form" if dragon else ""
     return attach_self_shield(
-        damage_entry(name, rank, extract_cooldown(ability, rank), total, "magic",)
+        damage_entry(name, rank, extract_cooldown(ability, rank), total, "magic")
         | {"parts": (DamagePart("magic", total, time_offset=_W_SHIELD_DURATION_SECONDS),)},
         amount=shield,
         duration=_W_SHIELD_DURATION_SECONDS,
         source="Inferno Aegis",
         detail=detail,
     )
+
 
 @ability_slot("E")
 def _molten_burst(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -140,10 +148,11 @@ def _molten_burst(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
         second = extract_named(ability, "Subsequent Explosion Damage", rank, ctx.stats, ctx.target)
         parts.append(DamagePart("magic", second, time_offset=0.0))
         total += second
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = tuple(parts)
     entry["detail"] = "dragon-form explosion" if dragon else "human-form fireball"
     return entry
+
 
 SLOTS = {
     "P": _scalemail,
@@ -158,6 +167,7 @@ MODULE_CC = {"Q": "none", "W": "none", "E": "slow", "R": "fear", "P": "none"}
 parse_abilities = build_parser(SLOTS, "Shyvana", cc_kinds=MODULE_CC)
 
 MODULE_COVERAGE = coverage(no_damage="P")
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -184,5 +194,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 }
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Shyvana")(derive_self_healing)

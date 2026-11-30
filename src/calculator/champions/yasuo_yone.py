@@ -14,17 +14,19 @@ from .slot_extract import ability_name, extract_cooldown, extract_named, extract
 CRIT_CHANCE_MULTIPLIER = 2.0
 EXCESS_CRIT_BONUS_AD_PER_PERCENT = 0.5
 
+
 def _shared_crit_damage_mod() -> float:
     yasuo = data_value(spell_object("Yasuo", "YasuoPassive"), "CritDamageMod")
     yone = data_value(spell_object("Yone", "YonePassive"), "CritDamageMod")
     if yasuo != yone:
         raise RuntimeError(
-            f"Yasuo and Yone CritDamageMod differ ({yasuo} vs {yone}); the "
-            "shared crit conversion no longer holds for both"
+            f"Yasuo and Yone CritDamageMod differ ({yasuo} vs {yone}); the " "shared crit conversion no longer holds for both"
         )
     return yasuo
 
+
 CRIT_DAMAGE_MULTIPLIER_FACTOR = _shared_crit_damage_mod()
+
 
 def crit_conversion_payload() -> dict[str, Any]:
     return {
@@ -33,12 +35,15 @@ def crit_conversion_payload() -> dict[str, Any]:
         "excess_crit_bonus_ad_per_percent": EXCESS_CRIT_BONUS_AD_PER_PERCENT,
     }
 
-def crit_conversion_certification(atom_hash: str,) -> tuple[dict[str, Any], dict[str, Any]]:
+
+def crit_conversion_certification(atom_hash: str) -> tuple[dict[str, Any], dict[str, Any]]:
     cert = dict(crit_conversion_payload())
     atoms = {"crit_damage_multiplier_factor": {"atom_id": "stats.critical_strike_damage_modifier.flat", "hash": atom_hash}}
     return cert, atoms
 
+
 Q3_KNOCKUP_BRANCH = "Gathering Storm Bonus"
+
 
 def q3_knockup_duration(champion: str, ability: dict[str, Any]) -> float:
     for index, effect in enumerate(ability.get("effects") or []):
@@ -54,18 +59,19 @@ def q3_knockup_duration(champion: str, ability: dict[str, Any]) -> float:
         "shipping an invented interval"
     )
 
+
 def gathering_storm_thrust(champion: str) -> SlotParser:
     @ranked_slot
     def parse(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
         stacks = min(max(int(ctx.option(GATHERING_STORM_OPTION)), 0), 2)
         damage = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-        entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical",)
+        entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical")
         flat = extract_value(ability, "Physical Damage", rank, 0)
         ad_ratio = extract_value(ability, "Physical Damage", rank, 1) / 100.0
         ad_part = ctx.stat("attack_damage") * ad_ratio
         knockup = q3_knockup_duration(champion, ability) if stacks >= 2 else 0.0
         entry["parts"] = (
-            DamagePart("physical", flat, time_offset=0.0, cc_kind="knockup" if stacks >= 2 else "none", cc_duration=knockup,),
+            DamagePart("physical", flat, time_offset=0.0, cc_kind="knockup" if stacks >= 2 else "none", cc_duration=knockup),
             DamagePart("physical", ad_part, crit_effectiveness=1.0),
         )
         if stacks >= 2:

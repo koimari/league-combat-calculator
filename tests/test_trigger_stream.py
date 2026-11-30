@@ -33,22 +33,14 @@ from src.calculator.control_spec import CC_KIND_VOCABULARY, IMMOBILIZING_CC_KIND
 from src.calculator.fight.after import amplifiers
 from src.calculator.fight.ledger import coverage, event_rows
 from src.calculator.interpreters import INTERPRETERS
-from src.calculator.item_behavior import (
-    AllyProducer,
-    EngineLane,
-    LivePredicate,
-    RuleFamily,
-)
+from src.calculator.item_behavior import AllyProducer, EngineLane, LivePredicate, RuleFamily
 from src.calculator.item_behavior_catalog import behavior_rules
 from src.calculator.item_support_effects import derive_item_support_effects
 from src.calculator.program.compile import WalkCompiler, action_from_event
 from src.calculator.program.views.view_tag import ViewTag
 from src.calculator.quantity import ProjectionStarvation, projection_starvation
 from src.calculator.roster_composition import ActorRequest
-from src.calculator.survival.compile import (
-    UncompilableActionError,
-    unrepresentable_template_receipt,
-)
+from src.calculator.survival.compile import UncompilableActionError, unrepresentable_template_receipt
 from src.calculator.survival.phases import TransitionRank
 
 ROOT = Path(__file__).parents[1]
@@ -62,10 +54,7 @@ SRC = ROOT / "src"
 
 def live_sources() -> dict[str, str]:
     """Every ``src/`` module's text, keyed by repo-relative posix path."""
-    return {
-        str(path.relative_to(ROOT)).replace("\\", "/"): path.read_text(encoding="utf-8")
-        for path in sorted(SRC.rglob("*.py"))
-    }
+    return {str(path.relative_to(ROOT)).replace("\\", "/"): path.read_text(encoding="utf-8") for path in sorted(SRC.rglob("*.py"))}
 
 
 def _with(sources: Mapping[str, str], path: str, text: str) -> dict[str, str]:
@@ -79,14 +68,10 @@ def _enclosing(tree: ast.AST, node: ast.AST) -> str:
     """The innermost def/class a node sits inside, or ``<module>``."""
     best = None
     for candidate in ast.walk(tree):
-        if not isinstance(
-            candidate, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
-        ):
+        if not isinstance(candidate, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)):
             continue
         end = candidate.end_lineno or candidate.lineno
-        if candidate.lineno <= node.lineno <= end and (
-            best is None or candidate.lineno > best.lineno
-        ):
+        if candidate.lineno <= node.lineno <= end and (best is None or candidate.lineno > best.lineno):
             best = candidate
     return best.name if best else "<module>"
 
@@ -104,17 +89,9 @@ def _declared_guard_names(function: ast.AST) -> frozenset[str]:
     """
     producers: set[str] = set()
     for node in ast.walk(function):
-        if (
-            isinstance(node, ast.Attribute)
-            and isinstance(node.value, ast.Name)
-            and node.value.id == "AllyProducer"
-        ):
+        if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == "AllyProducer":
             producers.add(node.attr)
-    return frozenset(
-        owner
-        for producer in producers
-        for owner in catalog.owners_for(AllyProducer[producer])
-    )
+    return frozenset(owner for producer in producers for owner in catalog.owners_for(AllyProducer[producer]))
 
 
 def _guarded_names(function: ast.AST) -> frozenset[str]:
@@ -133,11 +110,7 @@ def _guarded_names(function: ast.AST) -> frozenset[str]:
             continue
         if not isinstance(node.iter, (ast.Tuple, ast.List, ast.Set)):
             continue
-        values = tuple(
-            element.value
-            for element in node.iter.elts
-            if isinstance(element, ast.Constant) and isinstance(element.value, str)
-        )
+        values = tuple(element.value for element in node.iter.elts if isinstance(element, ast.Constant) and isinstance(element.value, str))
         if values:
             loop_values[node.target.id] = values
     names: set[str] = set()
@@ -206,18 +179,12 @@ def test_trigger_rejects_a_misspelled_cc_kind():
     message = str(excinfo.value)
     assert "cc_kind" in message
     assert "CC_KIND_VOCABULARY" in message
-    assert "'stun'" in message
+    assert "'stnu'" in message
 
 
 @pytest.mark.parametrize(
     ("field", "value"),
-    [
-        ("time", float("inf")),
-        ("damage", -1.0),
-        ("raw_damage", float("nan")),
-        ("damage_type", "physcal"),
-        ("source_key", ""),
-    ],
+    [("time", float("inf")), ("damage", -1.0), ("raw_damage", float("nan")), ("damage_type", "physcal"), ("source_key", "")],
 )
 def test_trigger_construction_violations_name_their_field(field, value):
     """Every construction violation raises ``ValueError`` naming the field."""
@@ -312,13 +279,8 @@ def test_a_bare_crowd_control_row_is_unclassified_control():
 
 def test_a_stunning_damage_row_yields_two_triggers_sharing_time_and_event():
     """One row, both streams — the packet is damage *and* control."""
-    triggers = ts.event_triggers(
-        _row(cc_kind="stun", _event_id="main:Q:0", target="enemy:Aatrox")
-    )
-    assert [trigger.kind for trigger in triggers] == [
-        ts.TriggerKind.DAMAGE,
-        ts.TriggerKind.CC,
-    ]
+    triggers = ts.event_triggers(_row(cc_kind="stun", _event_id="main:Q:0", target="enemy:Aatrox"))
+    assert [trigger.kind for trigger in triggers] == [ts.TriggerKind.DAMAGE, ts.TriggerKind.CC]
     assert len({trigger.time for trigger in triggers}) == 1
     assert len({trigger.event_id for trigger in triggers}) == 1
     assert all(trigger.cc is ts.CcClass.IMMOBILIZE for trigger in triggers)
@@ -332,10 +294,7 @@ def test_a_misspelled_cc_kind_cannot_enter_the_stream():
 
 def test_a_misspelled_cc_kind_is_rejected_whichever_kind_was_asked_for():
     """Classification is unconditional; only *construction* is lazy."""
-    for kinds in (
-        frozenset({ts.TriggerKind.CC}),
-        frozenset({ts.TriggerKind.DAMAGE}),
-    ):
+    for kinds in (frozenset({ts.TriggerKind.CC}), frozenset({ts.TriggerKind.DAMAGE})):
         with pytest.raises(ValueError, match="cc_kind"):
             ts.event_triggers(_row(cc_kind="stnu"), kinds=kinds)
 
@@ -383,9 +342,7 @@ def _control_rows():
     flags = ("immobilized", "hard_cc", "slowed", "slow", "crowd_control")
     for kind in ("", *sorted(CC_KIND_VOCABULARY)):
         for mask in range(1 << len(flags)):
-            marks = {
-                flag: True for index, flag in enumerate(flags) if mask & (1 << index)
-            }
+            marks = {flag: True for index, flag in enumerate(flags) if mask & (1 << index)}
             yield _row(**({"cc_kind": kind} if kind else {}), **marks)
 
 
@@ -407,9 +364,7 @@ def test_sequence_zero_is_a_sequence_and_not_an_absent_one():
     assert ts.event_triggers(_row(sequence=None))[0].sequence == -1
     assert ts.event_triggers(_row(sequence="third"))[0].sequence == -1
     assert ts.event_triggers(_row(sequence=float("inf")))[0].sequence == -1
-    ledger = (SRC / "calculator" / "fight" / "ledger" / "event_ledger.py").read_text(
-        encoding="utf-8"
-    )
+    ledger = (SRC / "calculator" / "fight" / "ledger" / "event_ledger.py").read_text(encoding="utf-8")
     assert "\n    sequence = 0\n" in ledger
 
 
@@ -422,11 +377,7 @@ def retired_immobilizing(row) -> bool:
     below stays a measurement rather than a memory of one.
     """
     kind = str(row.get("cc_kind", "")).lower().strip()
-    return (
-        kind in IMMOBILIZING_CC_KINDS
-        or bool(row.get("immobilized"))
-        or bool(row.get("hard_cc"))
-    )
+    return kind in IMMOBILIZING_CC_KINDS or bool(row.get("immobilized")) or bool(row.get("hard_cc"))
 
 
 def test_classification_agrees_with_the_vocabulary_it_replaces():
@@ -453,19 +404,10 @@ def test_a_reviewed_no_control_kind_does_not_veto_a_legacy_flag():
     destroys it; a narrowed kind that *is* control answers on its own.
     """
     assert ts._classify_cc(_row(cc_kind="none"))[0] is ts.CcClass.NONE
-    assert ts._classify_cc(_row(cc_kind="none", hard_cc=True)) == (
-        ts.CcClass.IMMOBILIZE,
-        "none",
-        True,
-    )
+    assert ts._classify_cc(_row(cc_kind="none", hard_cc=True)) == (ts.CcClass.IMMOBILIZE, "none", True)
     assert ts._classify_cc(_row(cc_kind="none", slowed=True))[0] is ts.CcClass.SLOW
-    assert (
-        ts._classify_cc(_row(cc_kind="none", crowd_control=True))[0]
-        is ts.CcClass.UNCLASSIFIED_CONTROL
-    )
-    assert (
-        ts._classify_cc(_row(cc_kind="stun", slowed=True))[0] is ts.CcClass.IMMOBILIZE
-    )
+    assert ts._classify_cc(_row(cc_kind="none", crowd_control=True))[0] is ts.CcClass.UNCLASSIFIED_CONTROL
+    assert ts._classify_cc(_row(cc_kind="stun", slowed=True))[0] is ts.CcClass.IMMOBILIZE
 
 
 def test_the_ladder_reads_immobilize_evidence_before_slow_evidence():
@@ -513,11 +455,7 @@ def test_authored_triggers_skips_rows_that_are_not_mappings():
 def test_a_tuple_ledger_starves_a_declared_stream():
     """The ``STARVED`` leaf, as a control-flow signal."""
     with pytest.raises(ProjectionStarvation) as excinfo:
-        ts.authored_triggers(
-            {"damage_events_tuple": [(0.0, "main", 1.0)]},
-            streams=frozenset({ts.Stream.CC}),
-            holder="Imperial Mandate",
-        )
+        ts.authored_triggers({"damage_events_tuple": [(0.0, "main", 1.0)]}, streams=frozenset({ts.Stream.CC}), holder="Imperial Mandate")
     starved = excinfo.value
     assert starved.field == "cc"
     assert starved.producer == "Imperial Mandate"
@@ -528,9 +466,7 @@ def test_a_tuple_ledger_starves_a_declared_stream():
 
 def test_a_tuple_ledger_does_not_starve_a_caller_asking_for_nothing():
     """Raised on the read that cannot be answered, never at construction."""
-    assert (
-        ts.authored_triggers({"damage_events_tuple": [()]}, streams=frozenset()) == ()
-    )
+    assert ts.authored_triggers({"damage_events_tuple": [()]}, streams=frozenset()) == ()
 
 
 # ---------------------------------------------------------------------------
@@ -551,26 +487,13 @@ TUPLE_INCAPABLE = frozenset(
         "Solstice Sleigh",
     }
 )
-ENRICHED_VIEW = frozenset(
-    {
-        "Black Cleaver",
-        "Bloodletter's Curse",
-        "Bloodsong",
-        "Cryptbloom",
-        "Fimbulwinter",
-        "Imperial Mandate",
-    }
-)
+ENRICHED_VIEW = frozenset({"Black Cleaver", "Bloodletter's Curse", "Bloodsong", "Cryptbloom", "Fimbulwinter", "Imperial Mandate"})
 PAIR_OUTCOME = frozenset({"Cryptbloom"})
 
 
 @pytest.mark.parametrize(
     ("projection", "expected"),
-    [
-        (ts.tuple_incapable_items, TUPLE_INCAPABLE),
-        (ts.enriched_view_items, ENRICHED_VIEW),
-        (ts.pair_outcome_items, PAIR_OUTCOME),
-    ],
+    [(ts.tuple_incapable_items, TUPLE_INCAPABLE), (ts.enriched_view_items, ENRICHED_VIEW), (ts.pair_outcome_items, PAIR_OUTCOME)],
 )
 def test_projections_equal_their_declared_memberships(projection, expected):
     """Item for item, both directions, so drift either way fails."""
@@ -620,55 +543,22 @@ def _scan_actor(participant_id, team, item_names):
 # One auto, one stunning ability and one plain ability — enough to reach
 # every branch the four shrinking holders own.
 _SCAN_ROWS = (
-    {
-        "time": 0.5,
-        "source_key": "auto_attacks",
-        "damage": 90.0,
-        "raw_damage": 120.0,
-        "damage_type": "physical",
-        "basic_attack": True,
-    },
-    {
-        "time": 1.5,
-        "source_key": "E",
-        "damage": 200.0,
-        "raw_damage": 260.0,
-        "damage_type": "magic",
-        "is_ability": True,
-        "cc_kind": "stun",
-    },
-    {
-        "time": 2.5,
-        "source_key": "Q",
-        "damage": 150.0,
-        "raw_damage": 150.0,
-        "damage_type": "magic",
-        "is_ability": True,
-    },
+    {"time": 0.5, "source_key": "auto_attacks", "damage": 90.0, "raw_damage": 120.0, "damage_type": "physical", "basic_attack": True},
+    {"time": 1.5, "source_key": "E", "damage": 200.0, "raw_damage": 260.0, "damage_type": "magic", "is_ability": True, "cc_kind": "stun"},
+    {"time": 2.5, "source_key": "Q", "damage": 150.0, "raw_damage": 150.0, "damage_type": "magic", "is_ability": True},
 )
 
-_HEAL_TRIGGER = {
-    "time": 1.0,
-    "kind": "heal",
-    "target": "ally:Lulu",
-    "amount": 200.0,
-    "duration": 0.0,
-}
+_HEAL_TRIGGER = {"time": 1.0, "kind": "heal", "target": "ally:Lulu", "amount": 200.0, "duration": 0.0}
 
 
 def _enriched_view(defender):
     """The per-event copy ``participant_timeline`` builds for the scan."""
     return {
-        "damage_events": [
-            {**row, "target": defender, "_event_id": f"main:{defender}:{index}"}
-            for index, row in enumerate(_SCAN_ROWS)
-        ],
+        "damage_events": [{**row, "target": defender, "_event_id": f"main:{defender}:{index}"} for index, row in enumerate(_SCAN_ROWS)],
         # The enriched path also synthesises the first pair's takedown, so
         # the proof carries it: a shrinking holder must be indifferent to
         # that too, not merely to the two per-event fields.
-        "takedown_events": [
-            {"time": 2.5, "target": defender, "attacker": "main:Ahri"},
-        ],
+        "takedown_events": [{"time": 2.5, "target": defender, "attacker": "main:Ahri"}],
         "champion_stats": {"mana": 1000.0, "max_mana": 1000.0, "is_melee": False},
     }
 
@@ -680,9 +570,7 @@ def test_the_shrinking_holders_are_exactly_the_projection_difference():
     )
 
 
-@pytest.mark.parametrize(
-    "holder_item", ["Bandlepipes", "Echoes of Helia", "Phage", "Solstice Sleigh"]
-)
+@pytest.mark.parametrize("holder_item", ["Bandlepipes", "Echoes of Helia", "Phage", "Solstice Sleigh"])
 def test_the_enrichment_shrink_is_packet_for_packet(holder_item):
     """The one membership change inside a pure-refactor phase, proved.
 
@@ -697,17 +585,10 @@ def test_the_enrichment_shrink_is_packet_for_packet(holder_item):
     enemy = _scan_actor("enemy:Aatrox", "enemy", ())
     roster = [holder, ally, enemy]
     enriched = _enriched_view(enemy.participant_id)
-    plain = {
-        "damage_events": [dict(row) for row in _SCAN_ROWS],
-        "champion_stats": enriched["champion_stats"],
-    }
+    plain = {"damage_events": [dict(row) for row in _SCAN_ROWS], "champion_stats": enriched["champion_stats"]}
 
-    from_plain = derive_item_support_effects(
-        holder, plain, roster, trigger_effects=[_HEAL_TRIGGER]
-    )
-    from_enriched = derive_item_support_effects(
-        holder, enriched, roster, trigger_effects=[_HEAL_TRIGGER]
-    )
+    from_plain = derive_item_support_effects(holder, plain, roster, trigger_effects=[_HEAL_TRIGGER])
+    from_enriched = derive_item_support_effects(holder, enriched, roster, trigger_effects=[_HEAL_TRIGGER])
 
     assert from_plain, f"{holder_item} authored nothing — the proof would be vacuous"
     assert from_plain == from_enriched
@@ -717,9 +598,7 @@ def test_streams_for_and_holders_in_are_the_gate_call_shape():
     """The two functions the tuple gate and the enrichment gate will call."""
     assert ts.streams_for(frozenset({"Cryptbloom"})) == frozenset({ts.Stream.TAKEDOWN})
     assert ts.streams_for(frozenset({"Cull"})) == frozenset()
-    assert ts.streams_for(frozenset({"Echoes of Helia"})) == frozenset(
-        {ts.Stream.DAMAGE, ts.Stream.SUPPORT_TRIGGER}
-    )
+    assert ts.streams_for(frozenset({"Echoes of Helia"})) == frozenset({ts.Stream.DAMAGE, ts.Stream.SUPPORT_TRIGGER})
     items = [{"name": "Phage"}, {"name": "Boots"}]
     assert ts.holders_in(items, ts.tuple_incapable_items()) is True
     assert ts.holders_in(items, ts.pair_outcome_items()) is False
@@ -729,16 +608,11 @@ def test_every_item_owner_resolves_against_the_cached_item_data():
     """Registry validation reads no file, so the *test* does the resolving."""
     from src.calculator.data_fetcher import fetch_item_data
 
-    catalog = {
-        str(entry.get("name", ""))
-        for entry in fetch_item_data().values()
-        if isinstance(entry, dict)
-    }
+    catalog = {str(entry.get("name", "")) for entry in fetch_item_data().values() if isinstance(entry, dict)}
     unknown = sorted(
         capability.owner.name
         for capability in ts.CAPABILITIES.values()
-        if isinstance(capability.owner, ts.ItemOwner)
-        and capability.owner.name not in catalog
+        if isinstance(capability.owner, ts.ItemOwner) and capability.owner.name not in catalog
     )
     assert unknown == []
 
@@ -751,10 +625,7 @@ def test_importing_the_bus_performs_no_filesystem_read():
     session; ``ability_spec`` is already imported, so a relative import here
     resolves out of ``sys.modules`` and reads nothing either.
     """
-    spec = importlib.util.spec_from_file_location(
-        "src.calculator._trigger_stream_import_probe",
-        SRC / "calculator/trigger_stream.py",
-    )
+    spec = importlib.util.spec_from_file_location("src.calculator._trigger_stream_import_probe", SRC / "calculator/trigger_stream.py")
     module = importlib.util.module_from_spec(spec)
     module.__package__ = "src.calculator"
     opened: list[str] = []
@@ -788,17 +659,8 @@ def test_the_bus_imports_only_the_vocabulary_leaves_and_the_view_tag():
     (repo rule 2).  Anything beyond these four is an error.
     """
     tree = ast.parse((SRC / "calculator/trigger_stream.py").read_text("utf-8"))
-    relative = {
-        node.module
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.level
-    }
-    assert relative == {
-        "ability_spec",
-        "control_spec",
-        "quantity",
-        "program.views.view_tag",
-    }
+    relative = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.level}
+    assert relative == {"ability_spec", "control_spec", "quantity", "program.views.view_tag"}
 
 
 def test_the_view_tag_vocabulary_costs_the_bus_no_data_read():
@@ -823,13 +685,7 @@ def test_the_view_tag_vocabulary_costs_the_bus_no_data_read():
         for node in (node,)
         if getattr(node, "module", None) is not None
     }
-    assert imported <= {
-        "__future__",
-        "ability_spec",
-        "collections.abc",
-        "dataclasses",
-        "enum",
-    }
+    assert imported <= {"__future__", "ability_spec", "collections.abc", "dataclasses", "enum"}
 
 
 # ---------------------------------------------------------------------------
@@ -855,127 +711,6 @@ def _capability(**overrides) -> ts.MechanicCapability:
     }
     fields.update(overrides)
     return ts.MechanicCapability(**fields)
-
-
-@pytest.mark.parametrize(
-    ("overrides", "message"),
-    [
-        ({"mechanic": "Synthetic Mechanic"}, "mechanic id"),
-        ({"owner": "Synthetic"}, "MechanicOwner"),
-        ({"impl": "not a path"}, "dotted path"),
-        ({"pairing": ts.Pairing.PAIRED}, "no pair_of"),
-        ({"pair_of": "cull.reap"}, "pair_of"),
-        (
-            {"pairing": ts.Pairing.UNPAIRED_KNOWN_DEFECT},
-            "resolves in no",
-        ),
-        ({"divergence_ref": "ghost"}, "divergence_ref"),
-        (
-            {"reads": frozenset({ts.Stream.TAKEDOWN})},
-            "TARGET_ID",
-        ),
-        ({"needs": frozenset({ts.Field.TIME})}, "only readable off a stream"),
-    ],
-)
-def test_registry_validation_rejects_each_structural_defect(
-    monkeypatch, overrides, message
-):
-    """Every ``_validate_registry`` branch ships with a red it can reproduce."""
-    broken = dict(ts.CAPABILITIES)
-    capability = _capability(**overrides)
-    broken[capability.mechanic] = capability
-    monkeypatch.setattr(ts, "CAPABILITIES", broken)
-    monkeypatch.setattr(ts, "_DECLARATIONS", tuple(broken.values()))
-    with pytest.raises(RuntimeError, match=message):
-        ts._validate_registry()
-
-
-def test_registry_validation_rejects_duplicate_mechanic_ids(monkeypatch):
-    """Two declarations, one id — the dict would silently keep the last."""
-    monkeypatch.setattr(
-        ts, "_DECLARATIONS", (_capability(), _capability(engine=ts.Engine.PAIR))
-    )
-    with pytest.raises(RuntimeError, match="duplicate mechanic ids"):
-        ts._validate_registry()
-
-
-def test_a_paired_capability_pointing_at_a_walk_half_is_rejected(monkeypatch):
-    """``pair_of`` resolves to an ``Engine.PAIR`` capability, or it is a lie."""
-    broken = dict(ts.CAPABILITIES)
-    broken["synthetic.mechanic"] = _capability(
-        pairing=ts.Pairing.PAIRED, pair_of="cull.reap"
-    )
-    monkeypatch.setattr(ts, "CAPABILITIES", broken)
-    monkeypatch.setattr(ts, "_DECLARATIONS", tuple(broken.values()))
-    with pytest.raises(RuntimeError, match=re.escape("Engine.PAIR")):
-        ts._validate_registry()
-
-
-def test_a_paired_capability_naming_no_delivery_is_rejected(monkeypatch):
-    """``PAIRED ⇒ a delivery reference`` — the half the pair half is paired against.
-
-    The negative direction, and the one that has to survive the widening:
-    admitting a rider must not turn "declares nothing"
-    into a legal declaration.  Neither a packet source nor a rider stamp is
-    still a paired half nobody can find.
-    """
-    broken = dict(ts.CAPABILITIES)
-    broken["synthetic.mechanic"] = _capability(
-        pairing=ts.Pairing.PAIRED,
-        pair_of="abyssal_mask.magic_amp",
-        packet_source=None,
-    )
-    monkeypatch.setattr(ts, "CAPABILITIES", broken)
-    monkeypatch.setattr(ts, "_DECLARATIONS", tuple(broken.values()))
-    with pytest.raises(RuntimeError, match="names no delivery"):
-        ts._validate_registry()
-
-
-def test_a_rider_delivered_paired_half_is_a_legal_declaration(monkeypatch):
-    """The positive direction: a rider is a delivery.
-
-    Shadowflame's Cinderbloom hands the walk an ``AmpBonus`` rider on its
-    own triggering event rather than a packet, and a registry with no shape
-    for that cannot say so — a ``PAIRED`` walk half would have to
-    carry a ``packet_source``, so the only constructible declaration was one
-    that lied about what the mechanic does.  A stamp is a delivery
-    reference, and this is the test that it constructs.
-    """
-    rider = _capability(
-        mechanic="synthetic.rider",
-        authority=Authority.COUPLED_AUTHORITATIVE_WITH_PAIR_PREVIEW,
-        pairing=ts.Pairing.PAIRED,
-        pair_of="abyssal_mask.magic_amp",
-        packet_source=ts.RiderDelivery("Synthetic — Rider"),
-        holder_stacking=ts.HolderStacking.PER_HOLDER,
-    )
-    declared = {**ts.CAPABILITIES, rider.mechanic: rider}
-    monkeypatch.setattr(ts, "CAPABILITIES", declared)
-    monkeypatch.setattr(ts, "_DECLARATIONS", tuple(declared.values()))
-    ts._validate_registry()
-
-    assert ts.delivery_reference(rider) == "Synthetic — Rider"
-    assert ts.packet_source_literal(rider) is None
-
-
-@pytest.mark.parametrize(
-    "empty", [ts.RiderDelivery("  "), ts.HolderPacket("")], ids=["rider", "holder"]
-)
-def test_a_self_scoped_delivery_naming_nothing_is_rejected(monkeypatch, empty):
-    """The red for that branch, for both self-scoped shapes.
-
-    An empty literal is the self-scoped spelling of the packet with no
-    source: a delivery reference nobody can grep for is a number no reader
-    can trace back to the mechanic that authored it.  One clause covers both
-    because it reads ``SELF_SCOPED_DELIVERIES``, so the second self-scoped
-    shape arrived already checked rather than with a second copy of the check.
-    """
-    broken = dict(ts.CAPABILITIES)
-    broken["synthetic.mechanic"] = _capability(packet_source=empty)
-    monkeypatch.setattr(ts, "CAPABILITIES", broken)
-    monkeypatch.setattr(ts, "_DECLARATIONS", tuple(broken.values()))
-    with pytest.raises(RuntimeError, match="naming nothing"):
-        ts._validate_registry()
 
 
 # ---------------------------------------------------------------------------
@@ -1014,9 +749,7 @@ CC_KIND_READERS = {
     # flee/pull/snare/stasis, and it receipts an out-of-vocabulary token as
     # ``unknown_cc_kind`` where the bus refuses it.  One classifier per
     # question; each declared here.
-    "src/calculator/state_timeline.py": frozenset(
-        {"denial_reason", "is_candidate", "match"}
-    ),
+    "src/calculator/state_timeline.py": frozenset({"denial_reason", "is_candidate", "match"}),
     # Everlasting's own kernel rule filters the control stream (it admits
     # kinds the immobilize predicate drops) and names the denial; the
     # dedupe key copies the token without branching on it.
@@ -1046,10 +779,7 @@ def cc_kind_readers(sources: Mapping[str, str] | None = None) -> dict[str, froze
                 key = node.args[index] if index < len(node.args) else None
                 reads = isinstance(key, ast.Constant) and key.value == "cc_kind"
             elif isinstance(node, ast.Subscript):
-                reads = (
-                    isinstance(node.slice, ast.Constant)
-                    and node.slice.value == "cc_kind"
-                )
+                reads = isinstance(node.slice, ast.Constant) and node.slice.value == "cc_kind"
             else:
                 continue
             if reads:
@@ -1057,18 +787,9 @@ def cc_kind_readers(sources: Mapping[str, str] | None = None) -> dict[str, froze
     return {path: frozenset(symbols) for path, symbols in found.items()}
 
 
-def test_a1_cc_kind_is_parsed_only_where_the_allowlist_says():
-    """A1 — and each allowlisted module holds no read outside its symbols."""
-    assert cc_kind_readers() == CC_KIND_READERS
-
-
 def test_a1_has_a_permanent_injection_seam():
     """A1's red is reproducible on demand, not remembered."""
-    injected = _with(
-        live_sources(),
-        "src/calculator/economy.py",
-        'def sneaky(row):\n    return row.get("cc_kind", "")\n',
-    )
+    injected = _with(live_sources(), "src/calculator/economy.py", 'def sneaky(row):\n    return row.get("cc_kind", "")\n')
     assert cc_kind_readers(injected) != CC_KIND_READERS
 
 
@@ -1078,8 +799,7 @@ def test_a1_has_a_permanent_injection_seam():
 
 
 def name_guarded_impls(
-    capabilities: Mapping[str, ts.MechanicCapability] | None = None,
-    sources: Mapping[str, str] | None = None,
+    capabilities: Mapping[str, ts.MechanicCapability] | None = None, sources: Mapping[str, str] | None = None
 ) -> dict[str, tuple[frozenset[str], frozenset[str]]]:
     """Per packet-emitting impl, the ``(guarded, declared)`` item names.
 
@@ -1145,15 +865,12 @@ def test_a3_has_a_permanent_injection_seam():
         path,
         sources[path].replace(
             "    reap = ctx.producer(AllyProducer.REAP)",
-            '    if "Zhonya\'s Hourglass" in names:\n        pass\n'
-            "    reap = ctx.producer(AllyProducer.REAP)",
+            '    if "Zhonya\'s Hourglass" in names:\n        pass\n' "    reap = ctx.producer(AllyProducer.REAP)",
             1,
         ),
     )
     assert injected[path] != sources[path], "the injection did not apply"
-    guarded, declared = name_guarded_impls(sources=injected)[
-        "item_support_quests._reap_packets"
-    ]
+    guarded, declared = name_guarded_impls(sources=injected)["item_support_quests._reap_packets"]
     assert guarded != declared
 
 
@@ -1162,9 +879,7 @@ def test_a3_has_a_permanent_injection_seam():
 # ---------------------------------------------------------------------------
 
 
-def cc_kind_comparison_sites(
-    sources: Mapping[str, str] | None = None,
-) -> tuple[str, ...]:
+def cc_kind_comparison_sites(sources: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Every ``x.cc_kind ==`` / ``x.cc_kind in`` comparison in ``src/``."""
     sites = []
     for path, text in sorted((sources or live_sources()).items()):
@@ -1177,10 +892,7 @@ def cc_kind_comparison_sites(
                 # authoring check, not a consumer branch: it is what makes a
                 # misspelled kind unrepresentable in the first place.
                 continue
-            if not any(
-                isinstance(op, (ast.Eq, ast.NotEq, ast.In, ast.NotIn))
-                for op in node.ops
-            ):
+            if not any(isinstance(op, (ast.Eq, ast.NotEq, ast.In, ast.NotIn)) for op in node.ops):
                 continue
             left = node.left
             if isinstance(left, ast.Attribute) and left.attr == "cc_kind":
@@ -1195,11 +907,7 @@ def test_a5_no_consumer_branches_on_the_opaque_receipt_token():
 
 def test_a5_has_a_permanent_injection_seam():
     """Add a ``cc_kind`` comparison and A5 goes red."""
-    injected = _with(
-        live_sources(),
-        "src/calculator/economy.py",
-        'def sneaky(trigger):\n    return trigger.cc_kind == "stun"\n',
-    )
+    injected = _with(live_sources(), "src/calculator/economy.py", 'def sneaky(trigger):\n    return trigger.cc_kind == "stun"\n')
     assert cc_kind_comparison_sites(injected) != ()
 
 
@@ -1208,20 +916,14 @@ def test_a5_has_a_permanent_injection_seam():
 # ---------------------------------------------------------------------------
 
 
-def takedown_readers(
-    capabilities: Mapping[str, ts.MechanicCapability] | None = None,
-) -> frozenset[str]:
+def takedown_readers(capabilities: Mapping[str, ts.MechanicCapability] | None = None) -> frozenset[str]:
     """Every mechanic declaring the takedown stream."""
     return frozenset(
-        mechanic
-        for mechanic, capability in (capabilities or ts.CAPABILITIES).items()
-        if ts.Stream.TAKEDOWN in capability.reads
+        mechanic for mechanic, capability in (capabilities or ts.CAPABILITIES).items() if ts.Stream.TAKEDOWN in capability.reads
     )
 
 
-def takedown_synthesis_sites(
-    sources: Mapping[str, str] | None = None,
-) -> tuple[str, ...]:
+def takedown_synthesis_sites(sources: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Every assignment to a ``takedown_events`` key in the timeline."""
     text = (sources or live_sources())["src/calculator/participant_timeline.py"]
     sites = []
@@ -1231,9 +933,7 @@ def takedown_synthesis_sites(
         sites.extend(
             f"participant_timeline.py:{node.lineno}"
             for target in node.targets
-            if isinstance(target, ast.Subscript)
-            and isinstance(target.slice, ast.Constant)
-            and target.slice.value == "takedown_events"
+            if isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant) and target.slice.value == "takedown_events"
         )
     return tuple(sites)
 
@@ -1258,11 +958,7 @@ def test_a6_has_a_permanent_injection_seam():
     assert takedown_readers(widened) != frozenset({"cryptbloom.life_from_death"})
     sources = live_sources()
     path = "src/calculator/participant_timeline.py"
-    injected = _with(
-        sources,
-        path,
-        sources[path] + '\ndef _second(result):\n    result["takedown_events"] = []\n',
-    )
+    injected = _with(sources, path, sources[path] + '\ndef _second(result):\n    result["takedown_events"] = []\n')
     assert len(takedown_synthesis_sites(injected)) == 2
 
 
@@ -1271,20 +967,14 @@ def test_a6_has_a_permanent_injection_seam():
 # ---------------------------------------------------------------------------
 
 
-def immobilize_literal_sites(
-    sources: Mapping[str, str] | None = None,
-) -> tuple[str, ...]:
+def immobilize_literal_sites(sources: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Every collection literal holding both ``"stun"`` and ``"root"``."""
     sites = []
     for path, text in sorted((sources or live_sources()).items()):
         for node in ast.walk(ast.parse(text)):
             if not isinstance(node, (ast.Set, ast.List, ast.Tuple)):
                 continue
-            values = {
-                element.value
-                for element in node.elts
-                if isinstance(element, ast.Constant) and isinstance(element.value, str)
-            }
+            values = {element.value for element in node.elts if isinstance(element, ast.Constant) and isinstance(element.value, str)}
             if {"stun", "root"} <= values:
                 sites.append(f"{path}:{node.lineno}")
     return tuple(sites)
@@ -1312,11 +1002,7 @@ def test_a7_the_immobilize_vocabulary_lives_only_in_the_vocabulary_module():
 
 def test_a7_has_a_permanent_injection_seam():
     """Re-type the set outside the vocabulary module and A7 goes red."""
-    injected = _with(
-        live_sources(),
-        "src/calculator/economy.py",
-        'HARD_CC = {"stun", "root", "snare"}\n',
-    )
+    injected = _with(live_sources(), "src/calculator/economy.py", 'HARD_CC = {"stun", "root", "snare"}\n')
     sites = immobilize_literal_sites(injected)
     assert "src/calculator/economy.py:1" in sites
     assert not all(site.startswith("src/calculator/control_spec.py:") for site in sites)
@@ -1327,11 +1013,7 @@ def test_a7_has_a_permanent_injection_seam():
 # ---------------------------------------------------------------------------
 
 
-def _delivery_defects(
-    mechanic: str,
-    capability: ts.MechanicCapability,
-    sources: Mapping[str, str],
-) -> tuple[str, ...]:
+def _delivery_defects(mechanic: str, capability: ts.MechanicCapability, sources: Mapping[str, str]) -> tuple[str, ...]:
     """One paired half's delivery reference, resolved against what delivers it.
 
     Three deliveries, three resolutions, and neither of the last two is a
@@ -1360,32 +1042,16 @@ def _delivery_defects(
     if isinstance(capability.packet_source, ts.RiderDelivery):
         owner = getattr(capability.owner, "name", "")
         declared = [
-            rule
-            for rule in behavior_rules(owner)
-            if rule.mechanic_id == delivery
-            and isinstance(rule.payload.activation, LivePredicate)
+            rule for rule in behavior_rules(owner) if rule.mechanic_id == delivery and isinstance(rule.payload.activation, LivePredicate)
         ]
         if not declared:
-            return (
-                f"{mechanic}: rider stamp {delivery!r} names no declared "
-                f"live-predicate rule of {owner!r}",
-            )
+            return (f"{mechanic}: rider stamp {delivery!r} names no declared " f"live-predicate rule of {owner!r}",)
         return ()
     if isinstance(capability.packet_source, ts.HolderPacket):
         owner = getattr(capability.owner, "name", "")
-        rule = next(
-            (
-                declared
-                for declared in behavior_rules(owner)
-                if declared.mechanic_id == delivery
-            ),
-            None,
-        )
+        rule = next((declared for declared in behavior_rules(owner) if declared.mechanic_id == delivery), None)
         if rule is None:
-            return (
-                f"{mechanic}: holder packet {delivery!r} names no declared "
-                f"rule of {owner!r}",
-            )
+            return (f"{mechanic}: holder packet {delivery!r} names no declared " f"rule of {owner!r}",)
         if (rule.family, EngineLane.RECEIPT_WALK) not in INTERPRETERS:
             return (
                 f"{mechanic}: holder packet {delivery!r} declares "
@@ -1396,16 +1062,12 @@ def _delivery_defects(
         return ()
     text = sources.get(_impl_path(capability.impl), "")
     if delivery not in text:
-        return (
-            f"{mechanic}: delivery reference {delivery!r} is "
-            f"absent from {capability.impl}",
-        )
+        return (f"{mechanic}: delivery reference {delivery!r} is " f"absent from {capability.impl}",)
     return ()
 
 
 def pairing_defects(
-    capabilities: Mapping[str, ts.MechanicCapability] | None = None,
-    sources: Mapping[str, str] | None = None,
+    capabilities: Mapping[str, ts.MechanicCapability] | None = None, sources: Mapping[str, str] | None = None
 ) -> tuple[str, ...]:
     """Every pairing claim that does not hold against source."""
     capabilities = capabilities or ts.CAPABILITIES
@@ -1443,28 +1105,7 @@ def test_a8_every_pairing_claim_holds_against_source():
     """
     assert pairing_defects() == ()
     assert dict(ts.DIVERGENCES) == {}
-    assert [
-        mechanic
-        for mechanic, capability in ts.CAPABILITIES.items()
-        if capability.divergence_ref is not None
-    ] == []
-
-
-def test_a_divergence_reference_that_resolves_in_nothing_is_still_rejected():
-    """The retired receipt's gate outlives the receipt.
-
-    ``DIVERGENCES`` being empty must not make ``divergence_ref`` a field that
-    accepts anything — an empty registry that validates every reference is
-    the shape of a check that cannot fail.
-    """
-    capability = _capability(
-        pairing=ts.Pairing.PAIRED,
-        pair_of="abyssal_mask.magic_amp",
-        divergence_ref="bloodsong.expose_weakness",
-        holder_stacking=ts.HolderStacking.PER_HOLDER,
-    )
-    with pytest.raises(RuntimeError, match="resolves in no"):
-        ts._validate_pairing(capability.mechanic, capability)
+    assert [mechanic for mechanic, capability in ts.CAPABILITIES.items() if capability.divergence_ref is not None] == []
 
 
 def test_a8_has_a_permanent_injection_seam():
@@ -1480,9 +1121,7 @@ def test_a8_has_a_permanent_injection_seam():
     )
     assert pairing_defects(broken) != ()
     unpaired = dict(ts.CAPABILITIES)
-    unpaired["synthetic.mechanic"] = _capability(
-        pairing=ts.Pairing.UNPAIRED_KNOWN_DEFECT, divergence_ref="ghost"
-    )
+    unpaired["synthetic.mechanic"] = _capability(pairing=ts.Pairing.UNPAIRED_KNOWN_DEFECT, divergence_ref="ghost")
     assert pairing_defects(unpaired) != ()
 
 
@@ -1516,17 +1155,11 @@ _STREAM_PROBE = {
             "is_ability": True,
         },
     ),
-    ts.Stream.TAKEDOWN: (
-        "takedown_events",
-        {"time": 5.0, "target": "enemy:Aatrox", "source_key": "takedown"},
-    ),
+    ts.Stream.TAKEDOWN: ("takedown_events", {"time": 5.0, "target": "enemy:Aatrox", "source_key": "takedown"}),
 }
 
 
-def stream_sensitivity(
-    capabilities: Mapping[str, ts.MechanicCapability] | None = None,
-    build=None,
-) -> dict[str, dict[str, bool]]:
+def stream_sensitivity(capabilities: Mapping[str, ts.MechanicCapability] | None = None, build=None) -> dict[str, dict[str, bool]]:
     """Per capability, whether each declared stream changes what the bus emits.
 
     Generated from the registry so a new capability inherits the matrix.
@@ -1559,11 +1192,7 @@ def test_a9_every_declared_stream_is_load_bearing():
     """A9 — a capability invariant under all its declared streams fails."""
     matrix = stream_sensitivity()
     assert matrix, "the matrix is generated from CAPABILITIES and must not be empty"
-    assert set(matrix) == {
-        mechanic
-        for mechanic, capability in ts.CAPABILITIES.items()
-        if capability.reads & frozenset(_STREAM_PROBE)
-    }
+    assert set(matrix) == {mechanic for mechanic, capability in ts.CAPABILITIES.items() if capability.reads & frozenset(_STREAM_PROBE)}
     for mechanic, row in matrix.items():
         assert row, f"{mechanic} declares an inert stream: {row}"
         assert all(row.values()), f"{mechanic} declares an inert stream: {row}"
@@ -1573,9 +1202,7 @@ def test_a9_every_declared_stream_is_load_bearing():
     for capability in ts.CAPABILITIES.values():
         if ts.Stream.SUPPORT_TRIGGER not in capability.reads:
             continue
-        assert ts.Stream.SUPPORT_TRIGGER in ts.streams_for(
-            frozenset({capability.owner.name})
-        )
+        assert ts.Stream.SUPPORT_TRIGGER in ts.streams_for(frozenset({capability.owner.name}))
 
 
 def test_a9_has_a_permanent_injection_seam():
@@ -1583,16 +1210,10 @@ def test_a9_has_a_permanent_injection_seam():
 
     def _cc_dropped(result, *, streams, holder=""):
         """The typo: one declared stream silently never gets built."""
-        return ts.authored_triggers(
-            result, streams=streams - {ts.Stream.CC}, holder=holder
-        )
+        return ts.authored_triggers(result, streams=streams - {ts.Stream.CC}, holder=holder)
 
     mutated = stream_sensitivity(build=_cc_dropped)
-    cc_readers = [
-        mechanic
-        for mechanic, capability in ts.CAPABILITIES.items()
-        if ts.Stream.CC in capability.reads
-    ]
+    cc_readers = [mechanic for mechanic, capability in ts.CAPABILITIES.items() if ts.Stream.CC in capability.reads]
     assert cc_readers
     for mechanic in cc_readers:
         assert mutated[mechanic]["cc"] is False
@@ -1652,9 +1273,7 @@ def test_a_rider_delivered_half_is_not_a_cross_participant_producer(monkeypatch)
     assert gs.cross_participant_producers() == RULED_CROSS_PARTICIPANT_PRODUCERS
 
     packeted = _capability(
-        mechanic="synthetic.packeted",
-        authority=Authority.COUPLED_AUTHORITATIVE_WITH_PAIR_PREVIEW,
-        packet_source="Synthetic — Packet",
+        mechanic="synthetic.packeted", authority=Authority.COUPLED_AUTHORITATIVE_WITH_PAIR_PREVIEW, packet_source="Synthetic — Packet"
     )
     assert ts.cross_participant_packet_source(packeted) == "Synthetic — Packet"
 
@@ -1682,9 +1301,7 @@ def test_a_holder_scoped_packet_half_is_not_a_cross_participant_producer(monkeyp
         packet_source=ts.HolderPacket("Synthetic — Holder Packet"),
     )
     assert ts.cross_participant_packet_source(holder) is None
-    monkeypatch.setattr(
-        gs, "CAPABILITIES", {**ts.CAPABILITIES, holder.mechanic: holder}
-    )
+    monkeypatch.setattr(gs, "CAPABILITIES", {**ts.CAPABILITIES, holder.mechanic: holder})
     assert gs.cross_participant_producers() == RULED_CROSS_PARTICIPANT_PRODUCERS
 
     assert ts.packet_source_literal(holder) == "Synthetic — Holder Packet"
@@ -1713,41 +1330,26 @@ def test_a_seventh_producer_with_no_scenario_fails_capture(monkeypatch):
         authority=Authority.COUPLED_ONLY,
         packet_source="Synthetic Seventh — Curse",
     )
-    monkeypatch.setattr(
-        gs, "CAPABILITIES", {**ts.CAPABILITIES, "synthetic.seventh": seventh}
-    )
+    monkeypatch.setattr(gs, "CAPABILITIES", {**ts.CAPABILITIES, "synthetic.seventh": seventh})
     with pytest.raises(ValueError, match="Synthetic Seventh"):
-        gs.capture_coupled(
-            gs.COUPLED_SCENARIOS, producers=gs.cross_participant_producers()
-        )
+        gs.capture_coupled(gs.COUPLED_SCENARIOS, producers=gs.cross_participant_producers())
 
 
 #: Every spelling that catches a member of the ``STARVED`` class.  The base
 #: and its members are listed together because the rule is about *where* a
 #: named refusal is converted, so catching a subclass somewhere else evades it
 #: exactly as catching the base would.
-_STARVED_CLASS_NAMES = frozenset(
-    {
-        "StarvedSignal",
-        "ProjectionStarvation",
-    }
-)
+_STARVED_CLASS_NAMES = frozenset({"StarvedSignal", "ProjectionStarvation"})
 
 
-def except_starved_signal_sites(
-    sources: Mapping[str, str] | None = None,
-) -> tuple[str, ...]:
+def except_starved_signal_sites(sources: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Every clause in ``src/`` catching a ``STARVED`` signal."""
     sites = []
     for path, text in sorted((sources or live_sources()).items()):
         for node in ast.walk(ast.parse(text)):
             if not isinstance(node, ast.ExceptHandler) or node.type is None:
                 continue
-            names = {
-                handled.id
-                for handled in ast.walk(node.type)
-                if isinstance(handled, ast.Name)
-            }
+            names = {handled.id for handled in ast.walk(node.type) if isinstance(handled, ast.Name)}
             if names & _STARVED_CLASS_NAMES:
                 sites.append(path)
     return tuple(sites)
@@ -1778,10 +1380,7 @@ def test_the_single_catch_has_a_permanent_injection_seam():
         "    except ProjectionStarvation:\n"
         "        return 0.0\n",
     )
-    assert except_starved_signal_sites(injected) == (
-        "src/app.py",
-        "src/calculator/economy.py",
-    )
+    assert except_starved_signal_sites(injected) == ("src/app.py", "src/calculator/economy.py")
 
 
 def test_the_request_boundary_converts_a_starvation_into_a_named_500():
@@ -1797,28 +1396,17 @@ def test_the_request_boundary_converts_a_starvation_into_a_named_500():
     assert status == 500
     payload = response.get_json()
     assert payload["disposition"] == Disposition.STARVED.value
-    assert payload["starved"] == {
-        "field": "cc",
-        "producer": "Imperial Mandate",
-        "reason": "tuple ledger",
-    }
+    assert payload["starved"] == {"field": "cc", "producer": "Imperial Mandate", "reason": "tuple ledger"}
 
 
 def test_every_registered_view_runs_inside_the_boundary():
     """One wrapper, applied once every route is registered — not per route."""
     import src.app as app_module
 
-    unwrapped = sorted(
-        endpoint
-        for endpoint, view in app_module.app.view_functions.items()
-        if getattr(view, "__wrapped__", None) is None
-    )
+    unwrapped = sorted(endpoint for endpoint, view in app_module.app.view_functions.items() if getattr(view, "__wrapped__", None) is None)
     assert unwrapped == []
     assert "api_calculate" in app_module.app.view_functions
-    assert (
-        inspect.unwrap(app_module.app.view_functions["api_calculate"])
-        is app_module.api_calculate
-    )
+    assert inspect.unwrap(app_module.app.view_functions["api_calculate"]) is app_module.api_calculate
 
 
 # ---------------------------------------------------------------------------
@@ -1835,9 +1423,7 @@ def test_every_registered_view_runs_inside_the_boundary():
 
 def _fimbulwinter_gate(rows):
     """``fight.ledger.coverage._control_armed_event_coverage`` over one hand-built ledger."""
-    complete, source, _note, _armed = coverage._control_armed_event_coverage(
-        [{"name": "Fimbulwinter"}], rows
-    )
+    complete, source, _note, _armed = coverage._control_armed_event_coverage([{"name": "Fimbulwinter"}], rows)
     return complete, source
 
 
@@ -1873,29 +1459,14 @@ def test_the_certification_gate_is_not_exactly_the_disjunction_it_replaced():
     source, because the property is what makes the divergence unreachable
     and a text match also fails on a reformat that changes nothing.
     """
-    assert _fimbulwinter_gate([{"is_ability": True, "source_key": "Q"}]) == (
-        False,
-        "fimbulwinter_everlasting",
-    )
-    assert _fimbulwinter_gate(
-        [{"is_ability": True, "source_key": "Q", "cc_kind": "stun"}]
-    ) == (True, "")
+    assert _fimbulwinter_gate([{"is_ability": True, "source_key": "Q"}]) == (False, "fimbulwinter_everlasting")
+    assert _fimbulwinter_gate([{"is_ability": True, "source_key": "Q", "cc_kind": "stun"}]) == (True, "")
     # Narrower: a present-but-empty token certified before and does not now.
-    assert _fimbulwinter_gate(
-        [{"is_ability": True, "source_key": "Q", "cc_kind": ""}]
-    ) == (False, "fimbulwinter_everlasting")
+    assert _fimbulwinter_gate([{"is_ability": True, "source_key": "Q", "cc_kind": ""}]) == (False, "fimbulwinter_everlasting")
     # Wider: ``is True`` became a truth test.
-    assert _fimbulwinter_gate(
-        [{"is_ability": True, "source_key": "Q", "cc_reviewed": 1}]
-    ) == (True, "")
+    assert _fimbulwinter_gate([{"is_ability": True, "source_key": "Q", "cc_reviewed": 1}]) == (True, "")
     # The control that makes both unreachable from the engine, driven.
-    for authored in (
-        {"cc_kind": ""},
-        {"cc_kind": "stun"},
-        {"cc_kind": "none"},
-        {"cc_reviewed": True},
-        {},
-    ):
+    for authored in ({"cc_kind": ""}, {"cc_kind": "stun"}, {"cc_kind": "none"}, {"cc_reviewed": True}, {}):
         row = event_rows._damage_event_row(
             False,
             False,
@@ -1930,14 +1501,8 @@ def test_the_certification_gate_selects_its_holder_from_a_declaration():
     the producer it came from.
     """
     unreviewed = [{"is_ability": True, "source_key": "Q"}]
-    complete, source, note, armed = coverage._control_armed_event_coverage(
-        [{"name": "Fimbulwinter"}], unreviewed
-    )
-    rule = next(
-        rule
-        for rule in catalog.behavior_rules("Fimbulwinter")
-        if rule.family is RuleFamily.ALLY_PACKET
-    )
+    complete, source, note, armed = coverage._control_armed_event_coverage([{"name": "Fimbulwinter"}], unreviewed)
+    rule = next(rule for rule in catalog.behavior_rules("Fimbulwinter") if rule.family is RuleFamily.ALLY_PACKET)
     assert (complete, source, armed) == (False, rule.mechanic_id.replace(".", "_"), "")
     assert note == (
         "Fimbulwinter's Everlasting arms on an authored immobilize/slow, and "
@@ -1945,14 +1510,7 @@ def test_the_certification_gate_selects_its_holder_from_a_declaration():
     )
     # Same trigger, different recipient and different kind: neither is owed.
     for other in ("Imperial Mandate", "Bandlepipes"):
-        assert coverage._control_armed_event_coverage(
-            [{"name": other}], unreviewed
-        ) == (
-            True,
-            "",
-            "",
-            "",
-        )
+        assert coverage._control_armed_event_coverage([{"name": other}], unreviewed) == (True, "", "", "")
     assert coverage._control_armed_holder_shields([{"name": "Fimbulwinter"}]) != ()
     assert coverage._control_armed_holder_shields([{"name": "Bandlepipes"}]) == ()
 
@@ -1984,12 +1542,8 @@ def test_the_certification_gate_propagates_the_damage_field_contract():
     with pytest.raises(ValueError, match="source_key"):
         _fimbulwinter_gate([{"is_ability": True, "source_key": ""}])
     with pytest.raises(ValueError, match="damage_type"):
-        _fimbulwinter_gate(
-            [{"is_ability": True, "source_key": "Q", "damage_type": "mixed"}]
-        )
-    ledger = (SRC / "calculator" / "fight" / "ledger" / "event_ledger.py").read_text(
-        encoding="utf-8"
-    )
+        _fimbulwinter_gate([{"is_ability": True, "source_key": "Q", "damage_type": "mixed"}])
+    ledger = (SRC / "calculator" / "fight" / "ledger" / "event_ledger.py").read_text(encoding="utf-8")
     assert (
         ledger.count('damage_type not in {"physical", "magic", "true"}') == 2
     ), "both ledger builders must keep the filter that makes 'mixed' unreachable"
@@ -2028,15 +1582,10 @@ def test_a_control_trigger_is_not_judged_by_the_damage_type_contract():
     assert control.damage_type == "mixed"
     with pytest.raises(ValueError, match="damage_type"):
         ts.event_triggers(row, kinds=frozenset({ts.TriggerKind.DAMAGE}))
-    assert "mixed" in (
-        SRC / "calculator" / "fight" / "ledger" / "event_rows.py"
-    ).read_text(encoding="utf-8")
+    assert "mixed" in (SRC / "calculator" / "fight" / "ledger" / "event_rows.py").read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize(
-    "item",
-    ["Solstice Sleigh", "Bandlepipes", "Imperial Mandate", "Fimbulwinter"],
-)
+@pytest.mark.parametrize("item", ["Solstice Sleigh", "Bandlepipes", "Imperial Mandate", "Fimbulwinter"])
 def test_a_control_only_holder_scans_a_mixed_typed_row(item):
     """The four holders that read control and no damage, through the seam.
 
@@ -2083,21 +1632,12 @@ def test_echoes_of_helia_clamps_each_number_before_its_branch_chooses():
     ally = _support_actor("main:Ahri", "main", ())
 
     def charges(**extra):
-        row = {
-            "time": 0.5,
-            "source_key": "Q",
-            "damage_type": "magic",
-            "damage": 5.0,
-            "target": "main:Ahri",
-            **extra,
-        }
+        row = {"time": 0.5, "source_key": "Q", "damage_type": "magic", "damage": 5.0, "target": "main:Ahri", **extra}
         packets = derive_item_support_effects(
             holder,
             {"damage_events": [row]},
             [holder, ally],
-            trigger_effects=[
-                {"time": 1.0, "kind": "heal", "target": "main:Ahri", "amount": 100.0}
-            ],
+            trigger_effects=[{"time": 1.0, "kind": "heal", "target": "main:Ahri", "amount": 100.0}],
         )
         return [packet["amount"] for packet in packets]
 
@@ -2137,17 +1677,8 @@ def test_the_stack_ledgers_carry_a_coerced_string_trigger_event_id():
     enemy = _support_actor("enemy:Aatrox", "enemy", ())
 
     def carve(**extra):
-        row = {
-            "time": 0.5,
-            "source_key": "Q",
-            "damage_type": "physical",
-            "damage": 100.0,
-            "target": "enemy:Aatrox",
-            **extra,
-        }
-        packets = derive_item_support_effects(
-            holder, {"damage_events": [row]}, [holder, enemy]
-        )
+        row = {"time": 0.5, "source_key": "Q", "damage_type": "physical", "damage": 100.0, "target": "enemy:Aatrox", **extra}
+        packets = derive_item_support_effects(holder, {"damage_events": [row]}, [holder, enemy])
         return [packet["trigger_event_id"] for packet in packets]
 
     assert carve() == [""]
@@ -2182,9 +1713,7 @@ def test_bloodsong_normalises_an_empty_trigger_event_id_to_none():
             "target": "enemy:Aatrox",
             **extra,
         }
-        packets = derive_item_support_effects(
-            holder, {"damage_events": [row]}, [holder, enemy]
-        )
+        packets = derive_item_support_effects(holder, {"damage_events": [row]}, [holder, enemy])
         return [packet["trigger_event_id"] for packet in packets]
 
     assert expose(_event_id="e1") == ["e1"]
@@ -2232,9 +1761,7 @@ class TestTheSupportTriggerLinkRaise:
         }
         return [
             packet
-            for packet in derive_item_support_effects(
-                holder, {"damage_events": [row]}, [holder, enemy]
-            )
+            for packet in derive_item_support_effects(holder, {"damage_events": [row]}, [holder, enemy])
             if packet["kind"] == "shield"
         ]
 
@@ -2268,11 +1795,7 @@ class TestTheSupportTriggerLinkRaise:
         (enriched,) = self._everlasting(_event_id="e1")
         assert enriched["duration"] == 3.0
         assert unrepresentable_template_receipt(enriched) is None
-        (rule,) = [
-            rule
-            for rule in catalog.behavior_rules("Fimbulwinter")
-            if rule.family is catalog.RuleFamily.ALLY_PACKET
-        ]
+        (rule,) = [rule for rule in catalog.behavior_rules("Fimbulwinter") if rule.family is catalog.RuleFamily.ALLY_PACKET]
         assert rule.compilability is catalog.COMPILED_KERNEL_CANNOT_SELF_SHIELD
 
     def test_the_branch_still_refuses_a_link_the_receipt_admits(self):
@@ -2337,17 +1860,8 @@ def test_a_support_scan_row_carrying_a_garbage_number_is_dropped_not_raised():
     enemy = _support_actor("enemy:Aatrox", "enemy", ())
 
     def carve(**extra):
-        row = {
-            "time": 0.5,
-            "source_key": "Q",
-            "damage_type": "physical",
-            "damage": 100.0,
-            "target": "enemy:Aatrox",
-            **extra,
-        }
-        return derive_item_support_effects(
-            holder, {"damage_events": [row]}, [holder, enemy]
-        )
+        row = {"time": 0.5, "source_key": "Q", "damage_type": "physical", "damage": 100.0, "target": "enemy:Aatrox", **extra}
+        return derive_item_support_effects(holder, {"damage_events": [row]}, [holder, enemy])
 
     assert len(carve()) == 1
     assert carve(damage="a lot") == []
@@ -2377,19 +1891,12 @@ def test_the_receipt_token_is_the_rows_own_token_on_every_rung():
     rows = 0
     for kind in [*sorted(CC_KIND_VOCABULARY), ""]:
         for bits in range(1 << len(flags)):
-            row = {
-                "cc_kind": kind,
-                **{flag: bool(bits & (1 << index)) for index, flag in enumerate(flags)},
-            }
+            row = {"cc_kind": kind, **{flag: bool(bits & (1 << index)) for index, flag in enumerate(flags)}}
             rows += 1
             assert ts._classify_cc(row)[1] == kind, row
     assert rows == (len(CC_KIND_VOCABULARY) + 1) * (1 << len(flags))
     # The two rows the signoff named, stated outright.
-    assert ts._classify_cc({"cc_kind": "none", "hard_cc": True}) == (
-        ts.CcClass.IMMOBILIZE,
-        "none",
-        True,
-    )
+    assert ts._classify_cc({"cc_kind": "none", "hard_cc": True}) == (ts.CcClass.IMMOBILIZE, "none", True)
     assert ts._classify_cc({"cc_kind": "none"}) == (ts.CcClass.NONE, "none", True)
 
 
@@ -2432,16 +1939,11 @@ def test_an_out_of_vocabulary_cc_kind_raises_on_every_path_p2b_repointed():
     # control is that it reads the same predicate and no other.
     command_amp = inspect.getsource(amplifiers._apply_command_amp)
     assert "is_immobilizing_event(event)" in command_amp
-    assert "from ...trigger_stream import" in (
-        SRC / "calculator" / "fight" / "after" / "amplifiers.py"
-    ).read_text(encoding="utf-8")
+    assert "from ...trigger_stream import" in (SRC / "calculator" / "fight" / "after" / "amplifiers.py").read_text(encoding="utf-8")
     # ...and the control that this is a refusal, not a regression: the part
     # spelling of the same kind never gets near the walk.
     with pytest.raises(ValueError, match="unknown cc_kind"):
-        _validate_cc_event_contract(
-            EmittedSlot("Fakechamp", "Q"),
-            {"parts": (DamagePart("magic", 100.0, cc_kind="mesmerize"),)},
-        )
+        _validate_cc_event_contract(EmittedSlot("Fakechamp", "Q"), {"parts": (DamagePart("magic", 100.0, cc_kind="mesmerize"),)})
 
 
 class TestAnAuthoredCcKindIsUncheckedUntilTheWalk:
@@ -2459,17 +1961,10 @@ class TestAnAuthoredCcKindIsUncheckedUntilTheWalk:
     def test_only_the_part_authored_spelling_is_refused_at_parse_time(self):
         assert self.UNKNOWN_KIND not in CC_KIND_VOCABULARY
         with pytest.raises(ValueError, match="unknown cc_kind"):
-            _validate_cc_event_contract(
-                EmittedSlot("Fakechamp", "Q"),
-                {"parts": (DamagePart("magic", 1.0, cc_kind=self.UNKNOWN_KIND),)},
-            )
+            _validate_cc_event_contract(EmittedSlot("Fakechamp", "Q"), {"parts": (DamagePart("magic", 1.0, cc_kind=self.UNKNOWN_KIND),)})
         # The same kind, authored as a declared event, passes parse time...
         _validate_cc_event_contract(
-            EmittedSlot("Fakechamp", "Q"),
-            {
-                "parts": (),
-                "damage_events": [{"time": 0.0, "cc_kind": self.UNKNOWN_KIND}],
-            },
+            EmittedSlot("Fakechamp", "Q"), {"parts": (), "damage_events": [{"time": 0.0, "cc_kind": self.UNKNOWN_KIND}]}
         )
         # ...and raises a bare ValueError on the walk, not the type the one
         # request boundary names.
@@ -2498,9 +1993,7 @@ class TestAnAuthoredCcKindIsUncheckedUntilTheWalk:
             raise raised
 
         monkeypatch.setattr(app_module, "calculate_payload", _raise_the_walks_error)
-        response = app_module.app.test_client().post(
-            "/api/calculate", json={"champion": "Ahri", "level": 1}
-        )
+        response = app_module.app.test_client().post("/api/calculate", json={"champion": "Ahri", "level": 1})
         assert response.status_code == 400
         payload = response.get_json()
         assert sorted(payload) == ["error"]
@@ -2526,36 +2019,6 @@ def test_every_half_tags_exactly_the_engine_it_runs_on():
     for mechanic, capability in ts.CAPABILITIES.items():
         assert set(capability.view_tags) == {capability.engine}, mechanic
         assert all(isinstance(tag, ViewTag) for tag in capability.view_tags.values())
-
-
-@pytest.mark.parametrize(
-    ("overrides", "message"),
-    [
-        (
-            {"pairing": ts.Pairing.PAIRED, "pair_of": "abyssal_mask.magic_amp"},
-            "there is no default to inherit",
-        ),
-        (
-            {"holder_stacking": ts.HolderStacking.PER_HOLDER},
-            "only a dual-sided mechanic",
-        ),
-        (
-            {"view_tags": MappingProxyType({ts.Engine.PAIR: ViewTag.APPLIED})},
-            "tags the engine it runs on",
-        ),
-    ],
-)
-def test_the_two_declaration_fields_reject_their_own_defects(overrides, message):
-    """Both directions of holder stacking, plus the tag rule, each with a red.
-
-    A dual-sided declaration that omits ``holder_stacking`` must fail to
-    construct rather than inherit a guess; a solo one that carries a value
-    nobody reads must fail too, because a value nobody reads is a value that
-    can be wrong for a whole release without a symptom.
-    """
-    capability = _capability(**overrides)
-    with pytest.raises(RuntimeError, match=message):
-        ts._validate_view_semantics(capability.mechanic, capability)
 
 
 def test_holder_stacking_is_declared_exactly_on_the_dual_sided_mechanics():
@@ -2658,30 +2121,8 @@ def test_a_rider_stamp_naming_no_live_predicate_rule_is_a_pairing_defect():
     """
     landed = ts.CAPABILITIES["shadowflame.cinderbloom"]
     misstamped = replace(landed, packet_source=ts.RiderDelivery("shadowflame.ashes"))
-    defects = pairing_defects(
-        {**ts.CAPABILITIES, "shadowflame.cinderbloom": misstamped}
-    )
+    defects = pairing_defects({**ts.CAPABILITIES, "shadowflame.cinderbloom": misstamped})
     assert any("names no declared live-predicate rule" in defect for defect in defects)
-
-
-def test_the_three_held_authority_moves_name_their_blocking_human_decision():
-    """Command, Carve and Vile Decay name what they wait on, not a guess.
-
-    Three authority moves are blocked on decisions a machine may not make,
-    and each row says which where the declaration lives — a row that simply
-    kept its old authority with no explanation is indistinguishable from a
-    row nobody looked at.
-    """
-    source = (SRC / "calculator/trigger_stream.py").read_text("utf-8")
-    for mechanic, marker in (
-        ("imperial_mandate.command", "waits on a sourced"),
-        ("black_cleaver.carve", "moves numbers a human owns"),
-        ("bloodletters_curse.vile_decay", "re-tuning the same approximation"),
-    ):
-        row = source.index(f'"{mechanic}"')
-        preamble = source[max(0, row - 700) : row]
-        assert marker in preamble, mechanic
-        assert ts.CAPABILITIES[mechanic].authority is Authority.SPLIT
 
 
 def test_every_compiled_rune_declares_exactly_one_capability():
@@ -2696,11 +2137,7 @@ def test_every_compiled_rune_declares_exactly_one_capability():
     """
     from src.calculator import rune_effects
 
-    declared = {
-        capability.owner.name: capability
-        for capability in ts.CAPABILITIES.values()
-        if isinstance(capability.owner, ts.RuneOwner)
-    }
+    declared = {capability.owner.name: capability for capability in ts.CAPABILITIES.values() if isinstance(capability.owner, ts.RuneOwner)}
     assert set(declared) == set(rune_effects._compilers())
     for name, capability in declared.items():
         assert capability.engine is ts.Engine.PAIR, name

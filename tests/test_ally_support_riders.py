@@ -25,18 +25,8 @@ from src.calculator.support_effects import derive_ally_effects
 
 def _effects(champion, *, level=18, ap=0.0, casts=None, ranks=None):
     data = get_champion(champion)
-    stats = {
-        "ability_power": ap,
-        "bonus_attack_damage": 0.0,
-        "health": 2000.0,
-    }
-    return derive_ally_effects(
-        data,
-        level,
-        stats,
-        casts or [{"slot": "W", "time": 1.0}],
-        ability_ranks=ranks,
-    )
+    stats = {"ability_power": ap, "bonus_attack_damage": 0.0, "health": 2000.0}
+    return derive_ally_effects(data, level, stats, casts or [{"slot": "W", "time": 1.0}], ability_ranks=ranks)
 
 
 def _nami_effects(*, ap=0.0, casts=None):
@@ -58,10 +48,7 @@ def test_nami_w_emits_base_heal_and_sourced_return_bounce():
     assert bounce["amount"] == pytest.approx(93.0)
     assert bounce["target_scope"] == "one_teammate"
     assert bounce["target_selection_key"] == "heal:W:0:bounce"
-    assert [atom["atom_id"] for atom in bounce["source_atoms"]] == [
-        "ability.heal.modifier_0",
-        "ability.minimum _heal.modifier_0",
-    ]
+    assert [atom["atom_id"] for atom in bounce["source_atoms"]] == ["ability.heal.modifier_0", "ability.minimum _heal.modifier_0"]
     assert bounce["source_atoms"][0]["hash"] == "8e0ea6f54dbba943"
     assert bounce["source_atoms"][1]["hash"] == "d8d151fc238186ff"
 
@@ -81,26 +68,13 @@ def test_nami_return_bounce_scales_with_ap_and_floors_at_minimum():
 
 
 def test_nami_repeated_casts_get_distinct_bounce_selection_keys():
-    effects = _nami_effects(
-        casts=[
-            {"slot": "W", "time": 0.0},
-            {"slot": "W", "time": 5.0},
-        ]
-    )
-    keys = {
-        e["target_selection_key"]
-        for e in effects
-        if e["kind"] == "heal" and "Bounce" in e["source"]
-    }
+    effects = _nami_effects(casts=[{"slot": "W", "time": 0.0}, {"slot": "W", "time": 5.0}])
+    keys = {e["target_selection_key"] for e in effects if e["kind"] == "heal" and "Bounce" in e["source"]}
     assert keys == {"heal:W:0:bounce", "heal:W:1:bounce"}
 
 
 def test_yuumi_r_emits_base_heal_best_friend_bonus_and_conversions():
-    effects = _effects(
-        "Yuumi",
-        casts=[{"slot": "R", "time": 1.0}],
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
+    effects = _effects("Yuumi", casts=[{"slot": "R", "time": 1.0}], ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
 
     heals = [e for e in effects if e["kind"] == "heal"]
     assert len(heals) == 2
@@ -112,10 +86,7 @@ def test_yuumi_r_emits_base_heal_best_friend_bonus_and_conversions():
     assert bonus["source"] == "Final Chapter · Best Friend Bonus"
     assert bonus["amount"] == pytest.approx(210.0)
     assert bonus["target_selection_key"] == "heal:R:0:best_friend"
-    assert [atom["atom_id"] for atom in bonus["source_atoms"]] == [
-        "ability.total _heal.modifier_0",
-        "ability.per-_level _scaling",
-    ]
+    assert [atom["atom_id"] for atom in bonus["source_atoms"]] == ["ability.total _heal.modifier_0", "ability.per-_level _scaling"]
     assert bonus["source_atoms"][0]["hash"] == "bc2763eff82ff86e"
     assert bonus["source_atoms"][1]["hash"] == "95f12244ccd7928f"
 
@@ -126,10 +97,7 @@ def test_yuumi_r_emits_base_heal_best_friend_bonus_and_conversions():
         assert shield["amount"] == 0.0
         assert shield["duration"] == pytest.approx(5.0)  # 1.5 + 3.5 channel
         assert shield["duration_atom"]["hash"] == "fa7f501d3d399129"
-        assert [a["hash"] for a in shield["source_atoms"]] == [
-            "fa7f501d3d399129",
-            "df97a8de9596e829",
-        ]
+        assert [a["hash"] for a in shield["source_atoms"]] == ["fa7f501d3d399129", "df97a8de9596e829"]
     base_shield, bonus_shield = shields
     # The conversion rides its parent heal's selection key (it lands on
     # whoever was healed), so the two shields pair with the two heals.
@@ -144,15 +112,8 @@ def test_yuumi_r_emits_base_heal_best_friend_bonus_and_conversions():
 
 
 def test_yuumi_best_friend_bonus_reads_the_per_level_row_at_level_one():
-    effects = _effects(
-        "Yuumi",
-        level=1,
-        casts=[{"slot": "R", "time": 1.0}],
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
-    bonus = next(
-        e for e in effects if e["kind"] == "heal" and "Best Friend" in e["source"]
-    )
+    effects = _effects("Yuumi", level=1, casts=[{"slot": "R", "time": 1.0}], ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
+    bonus = next(e for e in effects if e["kind"] == "heal" and "Best Friend" in e["source"])
     # Level 1 -> first bracket: 30% of 350.
     assert bonus["amount"] == pytest.approx(105.0)
 
@@ -190,15 +151,7 @@ def _roster_combat_impl(champion, allies, selections, duration):
         "fight_duration": duration,
         "include_auto_attacks": False,
         "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-        "allies": allies
-        or [
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": allies or [{"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True}],
         "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
     }
     if selections:
@@ -209,12 +162,7 @@ def _roster_combat_impl(champion, allies, selections, duration):
 
 
 def _support(combat, source_prefix):
-    return [
-        e
-        for e in combat["support_events"]
-        if e.get("attacker") == "main"
-        and str(e.get("source", "")).startswith(source_prefix)
-    ]
+    return [e for e in combat["support_events"] if e.get("attacker") == "main" and str(e.get("source", "")).startswith(source_prefix)]
 
 
 def test_nami_bounce_reaches_the_ally_ledger_and_respects_selection():
@@ -226,9 +174,7 @@ def test_nami_bounce_reaches_the_ally_ledger_and_respects_selection():
     assert events[1]["target_selection_key"] == "heal:W:0:bounce"
     assert {e["target"] for e in events} == {"ally:Jinx"}
 
-    ally_row = next(
-        row for row in combat["participants"] if row["participant_id"] == "ally:Jinx"
-    )
+    ally_row = next(row for row in combat["participants"] if row["participant_id"] == "ally:Jinx")
     # 155.0 + 69.5: at 0.25s Jinx has taken only the first of Aatrox's three
     # Q strikes, so the 93.0 bounce overheals 23.5 of itself.
     assert ally_row["survival"]["healing_received"] == pytest.approx(224.5, abs=0.05)
@@ -237,18 +183,8 @@ def test_nami_bounce_reaches_the_ally_ledger_and_respects_selection():
     combat = _roster_combat(
         "Nami",
         allies=[
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
-            {
-                "champion": "Ashe",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
+            {"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True},
+            {"champion": "Ashe", "level": 18, "items": [], "ally_effects_enabled": True},
         ],
         selections={"heal:W:0:bounce": 1},
     )
@@ -256,12 +192,7 @@ def test_nami_bounce_reaches_the_ally_ledger_and_respects_selection():
     by_key = {e["target_selection_key"]: e["target"] for e in events}
     assert by_key["heal:W:0"] == "ally:Jinx"
     assert by_key["heal:W:0:bounce"] == "ally:Ashe"
-    assert (
-        next(e for e in events if e["target_selection_key"] == "heal:W:0:bounce")[
-            "target_policy"
-        ]
-        == "selected_teammate"
-    )
+    assert next(e for e in events if e["target_selection_key"] == "heal:W:0:bounce")["target_policy"] == "selected_teammate"
 
 
 def test_yuumi_r_best_friend_and_conversion_flow_into_the_ledger():
@@ -269,18 +200,14 @@ def test_yuumi_r_best_friend_and_conversion_flow_into_the_ledger():
     heals = [e for e in _support(combat, "Final Chapter") if e["kind"] == "heal"]
     assert heals[0]["amount"] == pytest.approx(350.0)  # E8d pin preserved
     assert heals[1]["amount"] == pytest.approx(210.0)
-    conversions = [
-        e for e in _support(combat, "Final Chapter") if e["kind"] == "shield"
-    ]
+    conversions = [e for e in _support(combat, "Final Chapter") if e["kind"] == "shield"]
     assert len(conversions) == 2
     # The ally is at full health when R lands, so the whole heal converts.
     assert all(e["applied_amount"] > 0.0 for e in conversions)
     assert sum(e["applied_amount"] for e in conversions) == pytest.approx(560.0)
     assert all(e["duration"] == pytest.approx(5.0) for e in conversions)
 
-    ally_row = next(
-        row for row in combat["participants"] if row["participant_id"] == "ally:Jinx"
-    )
+    ally_row = next(row for row in combat["participants"] if row["participant_id"] == "ally:Jinx")
     assert ally_row["survival"]["support_shield_received"] >= 560.0
 
     # The bonus packet is independently selectable: send it to Ashe.
@@ -288,26 +215,14 @@ def test_yuumi_r_best_friend_and_conversion_flow_into_the_ledger():
         "Yuumi",
         duration=4.0,
         allies=[
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
-            {
-                "champion": "Ashe",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
+            {"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True},
+            {"champion": "Ashe", "level": 18, "items": [], "ally_effects_enabled": True},
         ],
         selections={"heal:R:0:best_friend": 1},
     )
     events = _support(combat, "Final Chapter")
     base_events = [e for e in events if e["target_selection_key"] == "heal:R:0"]
-    bonus_events = [
-        e for e in events if e["target_selection_key"] == "heal:R:0:best_friend"
-    ]
+    bonus_events = [e for e in events if e["target_selection_key"] == "heal:R:0:best_friend"]
     assert {e["target"] for e in base_events} == {"ally:Jinx"}
     # The bonus heal and its conversion follow the same selection: Ashe.
     assert {e["target"] for e in bonus_events} == {"ally:Ashe"}
@@ -318,18 +233,8 @@ def test_renata_e_shields_every_selected_ally_and_self_once():
     combat = _roster_combat(
         "Renata Glasc",
         allies=[
-            {
-                "champion": "Jinx",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
-            {
-                "champion": "Ashe",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            },
+            {"champion": "Jinx", "level": 18, "items": [], "ally_effects_enabled": True},
+            {"champion": "Ashe", "level": 18, "items": [], "ally_effects_enabled": True},
         ],
     )
     shields = _support(combat, "Loyalty Program")
@@ -356,25 +261,12 @@ def test_wave2_packets_compile_in_score_mode():
         main = get_champion(champion)
         stats = calculate_total_stats(main, 18, [])
         params = FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 4.0,
-                "include_auto_attacks": False,
-            },
-            deterministic=True,
+            {"fight_mode": "time_based", "fight_duration": 4.0, "include_auto_attacks": False}, deterministic=True
         )
         enemy = ChampionLoadout(champion="Aatrox", level=18, items=()).resolve()
         ally = ChampionLoadout(champion="Jinx", level=18, items=()).resolve()
         defenses = resolve_starting_defenses(champion, 18, stats, [])
         result = build_participant_timeline(
-            main,
-            18,
-            [],
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=[enemy],
-            allies=[ally],
-            include_receipt=False,
+            main, 18, [], params, main_stats=stats, main_defenses=defenses, enemies=[enemy], allies=[ally], include_receipt=False
         )
         assert result["timeline_coverage"]["complete"] is True

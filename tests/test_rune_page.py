@@ -38,13 +38,7 @@ class TestTheCachedRoster:
             key = (entry["path"], entry["row"])
             rows[key] = rows.get(key, 0) + 1
         assert len(rune_effects.RUNE_EFFECTS) == 62
-        assert {path for path, _ in rows} == {
-            "Precision",
-            "Domination",
-            "Sorcery",
-            "Resolve",
-            "Inspiration",
-        }
+        assert {path for path, _ in rows} == {"Precision", "Domination", "Sorcery", "Resolve", "Inspiration"}
         assert {row for _, row in rows} == {0, 1, 2, 3}
         # Precision and Sorcery carry a fourth keystone; every minor row is three.
         assert sum(count for (_, row), count in rows.items() if row == 0) == 17
@@ -75,11 +69,7 @@ class TestTheCachedRoster:
         assert shards["source"].endswith("/Rune")
         assert isinstance(shards["revision"], int)
         assert shards["revision"] > 0
-        assert [slot["name"] for slot in shards["slots"]] == [
-            "Offense",
-            "Flex",
-            "Defense",
-        ]
+        assert [slot["name"] for slot in shards["slots"]] == ["Offense", "Flex", "Defense"]
         assert [slot["row"] for slot in shards["slots"]] == [1, 2, 3]
         assert all(len(slot["options"]) == 3 for slot in shards["slots"])
         offense = {option["name"]: option for option in shards["slots"][0]["options"]}
@@ -112,19 +102,13 @@ def fixture_uncompiled_rune(monkeypatch):
     """
     published = rune_effects._compilers()
     name = "Triumph"
-    monkeypatch.setattr(
-        rune_effects,
-        "_COMPILERS",
-        MappingProxyType({r: c for r, c in published.items() if r != name}),
-    )
+    monkeypatch.setattr(rune_effects, "_COMPILERS", MappingProxyType({r: c for r, c in published.items() if r != name}))
     return name
 
 
 class TestPageValidation:
     def test_a_legal_page_passes_through(self):
-        page = rune_effects.validate_rune_page(
-            "Arcane Comet", ["Absolute Focus", "Scorch"], ["", "", ""]
-        )
+        page = rune_effects.validate_rune_page("Arcane Comet", ["Absolute Focus", "Scorch"], ["", "", ""])
         assert page.keystone == "Arcane Comet"
         assert page.minor_runes == ("Absolute Focus", "Scorch")
         assert page.rune_names == ("Arcane Comet", "Absolute Focus", "Scorch")
@@ -162,45 +146,29 @@ class TestPageValidation:
 
     def test_three_paths_are_refused(self):
         with pytest.raises(ValueError, match="draws from two paths"):
-            rune_effects.validate_rune_page(
-                "", ["Scorch", "Coup de Grace", "Cosmic Insight"]
-            )
+            rune_effects.validate_rune_page("", ["Scorch", "Coup de Grace", "Cosmic Insight"])
 
     def test_a_second_secondary_path_is_refused_even_under_the_keystone(self):
         """Two minors each from two paths is three paths, not two."""
         with pytest.raises(ValueError, match="keystone's path is Sorcery"):
-            rune_effects.validate_rune_page(
-                "Arcane Comet",
-                ["Triumph", "Legend: Haste", "Cheap Shot", "Sixth Sense"],
-            )
+            rune_effects.validate_rune_page("Arcane Comet", ["Triumph", "Legend: Haste", "Cheap Shot", "Sixth Sense"])
 
     def test_four_from_one_path_cannot_even_be_spelled(self):
         """A path has three minor rows, so one-per-row already forbids it."""
         with pytest.raises(ValueError, match="one rune per row"):
-            rune_effects.validate_rune_page(
-                "Arcane Comet",
-                ["Axiom Arcanist", "Transcendence", "Scorch", "Nimbus Cloak"],
-            )
+            rune_effects.validate_rune_page("Arcane Comet", ["Axiom Arcanist", "Transcendence", "Scorch", "Nimbus Cloak"])
 
     def test_three_from_the_secondary_path_are_refused(self, monkeypatch):
         _compile_every_minor(monkeypatch)
-        with pytest.raises(
-            ValueError, match="at most 2 minor runes from its secondary"
-        ):
-            rune_effects.validate_rune_page(
-                "Arcane Comet", ["Triumph", "Legend: Haste", "Coup de Grace"]
-            )
+        with pytest.raises(ValueError, match="at most 2 minor runes from its secondary"):
+            rune_effects.validate_rune_page("Arcane Comet", ["Triumph", "Legend: Haste", "Coup de Grace"])
 
     def test_the_keystone_s_path_is_the_three_rune_path(self, monkeypatch):
         """Three Sorcery minors are legal under a Sorcery keystone only."""
         _compile_every_minor(monkeypatch)
         legal = ["Axiom Arcanist", "Transcendence", "Scorch"]
-        assert rune_effects.validate_rune_page("Arcane Comet", legal).minor_runes == (
-            tuple(legal)
-        )
-        with pytest.raises(
-            ValueError, match="at most 2 minor runes from its secondary"
-        ):
+        assert rune_effects.validate_rune_page("Arcane Comet", legal).minor_runes == (tuple(legal))
+        with pytest.raises(ValueError, match="at most 2 minor runes from its secondary"):
             rune_effects.validate_rune_page("Electrocute", legal)
 
     def test_a_shard_not_in_its_row_lists_the_row_s_options(self):
@@ -208,9 +176,7 @@ class TestPageValidation:
             rune_effects.validate_rune_page("", None, ["Health"])
 
     def test_every_offered_shard_compiles(self):
-        assert rune_effects.validate_rune_page(
-            "", None, ["Adaptive Force"]
-        ).stat_shards == ("Adaptive Force",)
+        assert rune_effects.validate_rune_page("", None, ["Adaptive Force"]).stat_shards == ("Adaptive Force",)
 
     def test_too_many_shards_are_refused(self):
         with pytest.raises(ValueError, match="stat_shards may contain at most 3"):
@@ -218,30 +184,19 @@ class TestPageValidation:
 
     def test_the_same_shard_in_two_rows_is_legal(self):
         """Adaptive Force is offered in rows 1 and 2; positions tell them apart."""
-        page = rune_effects.validate_rune_page(
-            "", None, ["Adaptive Force", "Adaptive Force", ""]
-        )
+        page = rune_effects.validate_rune_page("", None, ["Adaptive Force", "Adaptive Force", ""])
         assert page.stat_shards == ("Adaptive Force", "Adaptive Force", "")
 
     def test_an_option_for_an_unselected_rune_is_refused(self):
         with pytest.raises(ValueError, match="this rune page does not select"):
-            rune_effects.validate_rune_page(
-                "", ["Scorch"], None, {"Absolute Focus": {"above_health_threshold": 0}}
-            )
+            rune_effects.validate_rune_page("", ["Scorch"], None, {"Absolute Focus": {"above_health_threshold": 0}})
 
     def test_an_undeclared_option_key_is_refused(self):
         with pytest.raises(ValueError, match="declares no option 'made_up'"):
-            rune_effects.validate_rune_page(
-                "", ["Absolute Focus"], None, {"Absolute Focus": {"made_up": 1}}
-            )
+            rune_effects.validate_rune_page("", ["Absolute Focus"], None, {"Absolute Focus": {"made_up": 1}})
 
     def test_a_declared_option_survives_onto_the_page(self):
-        page = rune_effects.validate_rune_page(
-            "",
-            ["Absolute Focus"],
-            None,
-            {"Absolute Focus": {"above_health_threshold": 0}},
-        )
+        page = rune_effects.validate_rune_page("", ["Absolute Focus"], None, {"Absolute Focus": {"above_health_threshold": 0}})
         assert page.options == {"Absolute Focus": {"above_health_threshold": 0.0}}
 
 
@@ -293,14 +248,7 @@ _STATS = {
     "ability_haste": 0.0,
 }
 _ABILITIES = {
-    "Q": {
-        "name": "Test Q",
-        "rank": 1,
-        "cooldown": 6.0,
-        "damage_type": "magic",
-        "total_raw": 300.0,
-        "parts": (DamagePart("magic", 300.0),),
-    }
+    "Q": {"name": "Test Q", "rank": 1, "cooldown": 6.0, "damage_type": "magic", "total_raw": 300.0, "parts": (DamagePart("magic", 300.0),)}
 }
 # 300 raw magic into 100 MR is 150 post-mitigation; a 20s window casts Q at
 # 0, 6, 12 and 18 seconds against a 400-health target.
@@ -352,34 +300,22 @@ class TestTheWalkerPricesEachShape:
     def test_coup_de_grace_on_a_target_that_never_drops_says_so(self):
         result = _fight(minor_runes=("Coup de Grace",), target_health=10_000.0)
         assert "rune_Coup de Grace" not in result["breakdown"]
-        assert any(
-            note.startswith("Coup de Grace amplified nothing")
-            for note in result["notes"]
-        )
+        assert any(note.startswith("Coup de Grace amplified nothing") for note in result["notes"])
 
-    def test_cosmic_insight_grants_its_haste_and_books_nothing_without_the_stream(
-        self,
-    ):
+    def test_cosmic_insight_grants_its_haste_and_books_nothing_without_the_stream(self):
         """A stat grant books no row: with no empowered-auto stream in this
         fight the 10 item haste reaches the stat block and moves no total,
         and the only receipt is the withheld summoner half, not a refusal."""
         result = _fight(minor_runes=("Cosmic Insight",))
         assert result["total_damage"] == pytest.approx(4 * _MITIGATED_CAST)
-        assert not any(
-            "Cosmic Insight is not priced" in note for note in result["notes"]
-        )
+        assert not any("Cosmic Insight is not priced" in note for note in result["notes"])
 
     def test_a_keystone_and_its_minors_are_walked_together(self):
-        result = _fight(
-            keystone="Electrocute",
-            minor_runes=("Scorch", "Coup de Grace", "Cosmic Insight"),
-        )
+        result = _fight(keystone="Electrocute", minor_runes=("Scorch", "Coup de Grace", "Cosmic Insight"))
         # Scorch's two burns join the ledger the gate reads, so the amp grows.
         amped = 2 * _MITIGATED_CAST + 20.0
         assert result["breakdown"]["rune_Scorch"]["total_damage"] == pytest.approx(40.0)
-        assert result["breakdown"]["rune_Coup de Grace"][
-            "total_damage"
-        ] == pytest.approx(amped * 0.08)
+        assert result["breakdown"]["rune_Coup de Grace"]["total_damage"] == pytest.approx(amped * 0.08)
         # Casts six seconds apart never land three instances inside
         # Electrocute's three-second stack window.
         assert "keystone_Electrocute" not in result["breakdown"]
@@ -425,10 +361,7 @@ class TestTheStatGrantReachesTheStatBlock:
         }
         bare = calculate_payload(dict(request))
         with_rune = calculate_payload({**request, "minor_runes": ["Absolute Focus"]})
-        assert (
-            bare["champion_stats"]["bonus_attack_damage"],
-            bare["champion_stats"]["ability_power"],
-        ) == (155, 169)
+        assert (bare["champion_stats"]["bonus_attack_damage"], bare["champion_stats"]["ability_power"]) == (155, 169)
         assert with_rune["champion_stats"]["bonus_attack_damage"] == 155
         assert with_rune["champion_stats"]["ability_power"] == 208
 
@@ -442,16 +375,8 @@ class TestTheStatGrantReachesTheStatBlock:
             "rune_options": {"Absolute Focus": {"above_health_threshold": 0}},
         }
         gated = calculate_payload(dict(request))
-        bare = calculate_payload(
-            {
-                key: value
-                for key, value in request.items()
-                if not key.startswith("rune") and key != "minor_runes"
-            }
-        )
-        assert gated["champion_stats"]["ability_power"] == (
-            bare["champion_stats"]["ability_power"]
-        )
+        bare = calculate_payload({key: value for key, value in request.items() if not key.startswith("rune") and key != "minor_runes"})
+        assert gated["champion_stats"]["ability_power"] == (bare["champion_stats"]["ability_power"])
         assert gated["total_damage"] == pytest.approx(bare["total_damage"])
 
 
@@ -461,12 +386,7 @@ class TestTheStatGrantReachesTheStatBlock:
 
 
 def _request(**overrides):
-    payload = {
-        "champion": "Ahri",
-        "level": 11,
-        "items": [],
-        "fight_mode": "one_rotation",
-    }
+    payload = {"champion": "Ahri", "level": 11, "items": [], "fight_mode": "one_rotation"}
     payload.update(overrides)
     return payload
 
@@ -476,12 +396,7 @@ class TestTheRunePageOverHttp:
         client = app_module.app.test_client()
         response = client.post(
             "/api/calculate",
-            json=_request(
-                keystone="Arcane Comet",
-                minor_runes=["Absolute Focus", "Scorch"],
-                fight_mode="time_based",
-                fight_duration=20.0,
-            ),
+            json=_request(keystone="Arcane Comet", minor_runes=["Absolute Focus", "Scorch"], fight_mode="time_based", fight_duration=20.0),
         )
         assert response.status_code == 200
         result = response.get_json()
@@ -506,9 +421,7 @@ class TestTheRunePageOverHttp:
 
     def test_an_unmodeled_rune_returns_400_over_http_too(self, uncompiled_rune):
         client = app_module.app.test_client()
-        response = client.post(
-            "/api/calculate", json=_request(minor_runes=[uncompiled_rune])
-        )
+        response = client.post("/api/calculate", json=_request(minor_runes=[uncompiled_rune]))
         assert response.status_code == 400
         assert "not modeled yet" in response.get_json()["error"]
 
@@ -547,30 +460,17 @@ def rune_page_ui(tmp_path_factory):
             "disclosure": "synthetic",
         },
         # Replayed through pickMinorRune after every other reading is taken.
-        "picks": [
-            "Manaflow Band",
-            "Triumph",
-            "Legend: Alacrity",
-            "Absorb Life",
-            "Cheap Shot",
-        ],
+        "picks": ["Manaflow Band", "Triumph", "Legend: Alacrity", "Absorb Life", "Cheap Shot"],
     }
     path = tmp_path_factory.mktemp("runes") / "fixture.json"
     path.write_text(json.dumps(fixture), encoding="utf-8")
-    result = subprocess.run(
-        ["node", str(RUNE_HARNESS), str(APP_JS), str(path)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = subprocess.run(["node", str(RUNE_HARNESS), str(APP_JS), str(path)], capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
 
 
 class TestThePickerBuildsTheRequestTheServerValidates:
     @pytest.mark.needs_node
-    def test_the_payload_builder_is_the_one_place_the_page_is_serialised(
-        self, rune_page_ui
-    ):
+    def test_the_payload_builder_is_the_one_place_the_page_is_serialised(self, rune_page_ui):
         assert rune_page_ui["payload"] == {
             "keystone": "Arcane Comet",
             # Empty slots are dropped; shard slots are positional and trimmed.
@@ -582,12 +482,7 @@ class TestThePickerBuildsTheRequestTheServerValidates:
     @pytest.mark.needs_node
     def test_what_it_builds_is_a_page_the_server_accepts(self, rune_page_ui):
         payload = rune_page_ui["payload"]
-        page = rune_effects.validate_rune_page(
-            payload["keystone"],
-            payload["minor_runes"],
-            payload["stat_shards"],
-            payload["rune_options"],
-        )
+        page = rune_effects.validate_rune_page(payload["keystone"], payload["minor_runes"], payload["stat_shards"], payload["rune_options"])
         assert page.minor_runes == tuple(payload["minor_runes"])
         assert page.stat_shards == tuple(payload["stat_shards"])
 
@@ -599,48 +494,15 @@ class TestThePickerBuildsTheRequestTheServerValidates:
         restarts the pair rather than leaving two paths on the page."""
         assert rune_page_ui["picks"] == [
             # Arcane Comet is Sorcery, so a Sorcery rune lands in its own row.
-            [
-                "Manaflow Band",
-                ["Manaflow Band", "Absolute Focus", "Scorch", "Coup de Grace", ""],
-            ],
+            ["Manaflow Band", ["Manaflow Band", "Absolute Focus", "Scorch", "Coup de Grace", ""]],
             # An off-path pick joins the secondary pair the page already holds.
-            [
-                "Triumph",
-                [
-                    "Manaflow Band",
-                    "Absolute Focus",
-                    "Scorch",
-                    "Coup de Grace",
-                    "Triumph",
-                ],
-            ],
+            ["Triumph", ["Manaflow Band", "Absolute Focus", "Scorch", "Coup de Grace", "Triumph"]],
             # A third, on its own row, drops the oldest of the pair.
-            [
-                "Legend: Alacrity",
-                [
-                    "Manaflow Band",
-                    "Absolute Focus",
-                    "Scorch",
-                    "Triumph",
-                    "Legend: Alacrity",
-                ],
-            ],
+            ["Legend: Alacrity", ["Manaflow Band", "Absolute Focus", "Scorch", "Triumph", "Legend: Alacrity"]],
             # Same row as Triumph, so it replaces Triumph, not Alacrity.
-            [
-                "Absorb Life",
-                [
-                    "Manaflow Band",
-                    "Absolute Focus",
-                    "Scorch",
-                    "Legend: Alacrity",
-                    "Absorb Life",
-                ],
-            ],
+            ["Absorb Life", ["Manaflow Band", "Absolute Focus", "Scorch", "Legend: Alacrity", "Absorb Life"]],
             # A third path restarts the pair — two secondary paths never coexist.
-            [
-                "Cheap Shot",
-                ["Manaflow Band", "Absolute Focus", "Scorch", "Cheap Shot", ""],
-            ],
+            ["Cheap Shot", ["Manaflow Band", "Absolute Focus", "Scorch", "Cheap Shot", ""]],
         ]
         for _, page in rune_page_ui["picks"]:
             minors = [name for name in page if name]
@@ -656,9 +518,7 @@ class TestThePickerBuildsTheRequestTheServerValidates:
         ]
 
     @pytest.mark.needs_node
-    def test_eight_enabled_slots_and_the_option_carries_its_disclosure(
-        self, rune_page_ui
-    ):
+    def test_eight_enabled_slots_and_the_option_carries_its_disclosure(self, rune_page_ui):
         rows = rune_page_ui["rows"]
         assert rows.count('data-picker="minor-rune"') == 5
         assert rows.count('data-picker="stat-shard"') == 3
@@ -670,16 +530,12 @@ class TestThePickerBuildsTheRequestTheServerValidates:
     def test_each_option_renders_the_control_its_kind_declares(self, rune_page_ui):
         """A switch is a checkbox; a count is a bounded number input."""
         rows = rune_page_ui["rows"]
-        assert (
-            '<input type="checkbox" data-rune-option="above_health_threshold"' in rows
-        )
+        assert '<input type="checkbox" data-rune-option="above_health_threshold"' in rows
         assert '<input type="number" step="1" min="0" max="10"' in rows
         assert 'data-rune-option="stacks"' in rows
 
     @pytest.mark.needs_node
-    def test_the_picker_reads_its_side_from_the_path_it_was_opened_on(
-        self, rune_page_ui
-    ):
+    def test_the_picker_reads_its_side_from_the_path_it_was_opened_on(self, rune_page_ui):
         assert rune_page_ui["sides"] == ["A", "B", "B", "A"]
 
     @pytest.mark.needs_node

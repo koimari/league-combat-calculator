@@ -12,22 +12,10 @@ import pytest
 from src.calculator.program import route
 
 ROSTER = 5
-CTX = route.RouteContext(
-    author=0,
-    holder=0,
-    pair_defender=3,
-    allies=(1, 2),
-    opponents=(3, 4),
-    trigger_subjects=(3, 4),
-)
+CTX = route.RouteContext(author=0, holder=0, pair_defender=3, allies=(1, 2), opponents=(3, 4), trigger_subjects=(3, 4))
 
 
-POLICIES: tuple[route.RoutePolicy, ...] = (
-    *route.RouteScope,
-    route.OneAlly(1),
-    route.SelfAndOneAlly(1),
-    route.ExplicitTargets((1, 2)),
-)
+POLICIES: tuple[route.RoutePolicy, ...] = (*route.RouteScope, route.OneAlly(1), route.SelfAndOneAlly(1), route.ExplicitTargets((1, 2)))
 
 
 class TestResolutionIsTotal:
@@ -38,9 +26,7 @@ class TestResolutionIsTotal:
         assert len(POLICIES) == 10
 
     @pytest.mark.parametrize("policy", POLICIES)
-    def test_every_policy_resolves_or_names_why_it_cannot(
-        self, policy: route.RoutePolicy
-    ) -> None:
+    def test_every_policy_resolves_or_names_why_it_cannot(self, policy: route.RoutePolicy) -> None:
         """No member falls through to a default — the failure mode being closed."""
         assert isinstance(route.resolve_route(policy, CTX, roster_size=ROSTER), tuple)
 
@@ -67,9 +53,7 @@ class TestEachPolicyDeliversWhatItNames:
             (route.RouteScope.TRIGGER_TARGET, (3, 4)),
         ],
     )
-    def test_the_policy_delivers_its_subjects(
-        self, policy: route.RoutePolicy, subjects: tuple
-    ) -> None:
+    def test_the_policy_delivers_its_subjects(self, policy: route.RoutePolicy, subjects: tuple) -> None:
         assert route.resolve_route(policy, CTX, roster_size=ROSTER) == subjects
 
 
@@ -80,9 +64,7 @@ class TestFailClosed:
         """Never roster slot zero, which is what the deleted scan returned."""
         ctx = route.RouteContext(author=0, holder=0, trigger_subjects=())
         with pytest.raises(ValueError) as caught:
-            route.resolve_route(
-                route.RouteScope.TRIGGER_TARGET, ctx, roster_size=ROSTER
-            )
+            route.resolve_route(route.RouteScope.TRIGGER_TARGET, ctx, roster_size=ROSTER)
         assert "roster slot zero" in str(caught.value)
 
     def test_a_pair_policy_with_no_pair_defender_raises(self) -> None:
@@ -99,10 +81,7 @@ class TestFailClosed:
     def test_an_empty_opponent_roster_is_a_legal_empty_answer(self) -> None:
         """Emptiness is legal only where the policy's own docstring says so."""
         ctx = route.RouteContext(author=0, holder=0, opponents=())
-        assert (
-            route.resolve_route(route.RouteScope.ALL_OPPONENTS, ctx, roster_size=ROSTER)
-            == ()
-        )
+        assert route.resolve_route(route.RouteScope.ALL_OPPONENTS, ctx, roster_size=ROSTER) == ()
 
 
 class TestAnnotationsCannotRoute:
@@ -113,11 +92,7 @@ class TestAnnotationsCannotRoute:
 
     def test_annotations_ride_the_resolved_route(self) -> None:
         note = route.RouteAnnotation("aura_range", "assumes every enemy in range")
-        ctx = route.RouteContext(
-            author=0, holder=0, opponents=(3, 4), annotations=(note,)
-        )
-        resolved = route.resolve(
-            route.RouteScope.ALL_OPPONENTS, ctx, roster_size=ROSTER
-        )
+        ctx = route.RouteContext(author=0, holder=0, opponents=(3, 4), annotations=(note,))
+        resolved = route.resolve(route.RouteScope.ALL_OPPONENTS, ctx, roster_size=ROSTER)
         assert resolved.subjects == (3, 4)
         assert resolved.annotations == (note,)

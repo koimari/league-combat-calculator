@@ -15,11 +15,7 @@ combine.
 import pytest
 
 from src.calculator.binary_roots import data_value, spell_object
-from src.calculator.champions.entry_shape import (
-    _ALLOWED_SWING_REFUND_KEYS,
-    EmittedSlot,
-    validate_entry_keys,
-)
+from src.calculator.champions.entry_shape import _ALLOWED_SWING_REFUND_KEYS, EmittedSlot, validate_entry_keys
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.rotation.cast_schedule import _attack_paid_cooldown
 
@@ -51,11 +47,7 @@ def _fight(*, ranks: dict, duration: float = 20.0) -> dict:
 
 
 def _cast_times(payload: dict, slot: str) -> list[float]:
-    return [
-        round(float(row["time"]), 3)
-        for row in payload["cast_timeline"]
-        if row["slot"] == slot
-    ]
+    return [round(float(row["time"]), 3) for row in payload["cast_timeline"] if row["slot"] == slot]
 
 
 class TestTheNumberIsSourcedTwice:
@@ -66,24 +58,13 @@ class TestTheNumberIsSourcedTwice:
         assert refund == pytest.approx(0.5)
 
     def test_the_cached_prose_states_the_same_half_second(self):
-        text = " ".join(
-            str(effect.get("description", ""))
-            for ability in _SIVIR["abilities"]["R"]
-            for effect in ability.get("effects", ())
-        )
+        text = " ".join(str(effect.get("description", "")) for ability in _SIVIR["abilities"]["R"] for effect in ability.get("effects", ()))
         assert "basic abilities' current cooldowns by 0.5 seconds each" in text
 
     def test_the_two_sources_are_read_and_never_pinned(self):
         """A constant would drift from the dump on the patch that moves it."""
-        source = (
-            __import__("pathlib")
-            .Path("src/calculator/champions/sivir.py")
-            .read_text(encoding="utf-8")
-        )
-        assert (
-            'data_value(spell_object("Sivir", "SivirR"), "AttackCooldownRefund")'
-            in (source)
-        )
+        source = __import__("pathlib").Path("src/calculator/champions/sivir.py").read_text(encoding="utf-8")
+        assert 'data_value(spell_object("Sivir", "SivirR"), "AttackCooldownRefund")' in (source)
 
 
 class TestTheWalkReadsTheWindow:
@@ -91,35 +72,19 @@ class TestTheWalkReadsTheWindow:
 
     def test_an_attack_inside_the_window_pays_the_cooldown_down(self):
         # 8s cooldown, 1 auto/s, 0.5s per attack, window covering the whole run.
-        walked = _attack_paid_cooldown(
-            8.0,
-            1.0,
-            flat_refund=0.5,
-            refund_window=(0.0, 100.0),
-            cooldown_start=0.0,
-        )
+        walked = _attack_paid_cooldown(8.0, 1.0, flat_refund=0.5, refund_window=(0.0, 100.0), cooldown_start=0.0)
         assert walked < 8.0
         assert walked == pytest.approx(16.0 / 3.0, abs=0.35)
 
     def test_an_attack_outside_the_window_pays_nothing(self):
-        walked = _attack_paid_cooldown(
-            8.0,
-            1.0,
-            flat_refund=0.5,
-            refund_window=(50.0, 60.0),
-            cooldown_start=0.0,
-        )
+        walked = _attack_paid_cooldown(8.0, 1.0, flat_refund=0.5, refund_window=(50.0, 60.0), cooldown_start=0.0)
         assert walked == pytest.approx(8.0)
 
     def test_a_cooldown_straddling_the_window_end_is_part_paid(self):
         """The case a flat multiplier gets wrong, and the whole reason the
         walk carries a start rather than a duration."""
-        inside = _attack_paid_cooldown(
-            8.0, 1.0, flat_refund=0.5, refund_window=(0.0, 100.0), cooldown_start=0.0
-        )
-        straddling = _attack_paid_cooldown(
-            8.0, 1.0, flat_refund=0.5, refund_window=(0.0, 3.0), cooldown_start=0.0
-        )
+        inside = _attack_paid_cooldown(8.0, 1.0, flat_refund=0.5, refund_window=(0.0, 100.0), cooldown_start=0.0)
+        straddling = _attack_paid_cooldown(8.0, 1.0, flat_refund=0.5, refund_window=(0.0, 3.0), cooldown_start=0.0)
         assert inside < straddling < 8.0
 
     def test_no_window_is_no_grant(self):
@@ -127,40 +92,23 @@ class TestTheWalkReadsTheWindow:
 
     def test_no_attacks_leaves_the_cooldown_alone(self):
         """Fail-closed: a rate of zero is the unrefunded reading, never a crash."""
-        assert _attack_paid_cooldown(
-            8.0, 0.0, flat_refund=0.5, refund_window=(0.0, 100.0)
-        ) == pytest.approx(8.0)
+        assert _attack_paid_cooldown(8.0, 0.0, flat_refund=0.5, refund_window=(0.0, 100.0)) == pytest.approx(8.0)
 
 
 class TestTheTwoReducersRideOneAttack:
     """Navori's share and a kit's flat seconds are one walk, not two."""
 
     def test_composing_two_walks_would_place_the_recast_late(self):
-        together = _attack_paid_cooldown(
-            8.0,
-            1.0,
-            refund_percent=0.15,
-            flat_refund=0.5,
-            refund_window=(0.0, 100.0),
-            cooldown_start=0.0,
-        )
+        together = _attack_paid_cooldown(8.0, 1.0, refund_percent=0.15, flat_refund=0.5, refund_window=(0.0, 100.0), cooldown_start=0.0)
         navori_only = _attack_paid_cooldown(8.0, 1.0, refund_percent=0.15)
-        composed = _attack_paid_cooldown(
-            navori_only,
-            1.0,
-            flat_refund=0.5,
-            refund_window=(0.0, 100.0),
-            cooldown_start=0.0,
-        )
+        composed = _attack_paid_cooldown(navori_only, 1.0, flat_refund=0.5, refund_window=(0.0, 100.0), cooldown_start=0.0)
         # Both reducers land on the same attacks, so one walk is shorter than
         # a walk of a walk, which charges those attacks' elapsed time twice.
         assert together < navori_only
         assert together != pytest.approx(composed)
 
     def test_each_reducer_alone_still_answers_its_own_reading(self):
-        flat = _attack_paid_cooldown(
-            8.0, 1.0, flat_refund=0.5, refund_window=(0.0, 100.0)
-        )
+        flat = _attack_paid_cooldown(8.0, 1.0, flat_refund=0.5, refund_window=(0.0, 100.0))
         share = _attack_paid_cooldown(8.0, 1.0, refund_percent=0.15)
         assert 0.0 < flat < 8.0
         assert 0.0 < share < 8.0
@@ -171,38 +119,21 @@ class TestTheRuleIsFullyDeclaredOrRefused:
     """Every number of the rule is the module's; none may be defaulted."""
 
     def test_the_sub_key_vocabulary_is_the_whole_rule(self):
-        assert _ALLOWED_SWING_REFUND_KEYS == {
-            "seconds_per_attack",
-            "slots",
-            "window_seconds",
-        }
+        assert _ALLOWED_SWING_REFUND_KEYS == {"seconds_per_attack", "slots", "window_seconds"}
 
     @pytest.mark.parametrize("missing", sorted(_ALLOWED_SWING_REFUND_KEYS))
     def test_a_rule_missing_any_field_is_refused_by_name(self, missing):
-        payload = {
-            "seconds_per_attack": 0.5,
-            "slots": ("Q",),
-            "window_seconds": 10.0,
-        }
+        payload = {"seconds_per_attack": 0.5, "slots": ("Q",), "window_seconds": 10.0}
         del payload[missing]
         with pytest.raises(ValueError, match=missing):
-            validate_entry_keys(
-                EmittedSlot("Sivir", "R"), {"swing_cooldown_refund": payload}
-            )
+            validate_entry_keys(EmittedSlot("Sivir", "R"), {"swing_cooldown_refund": payload})
 
     def test_a_misspelled_sub_key_is_refused_rather_than_ignored(self):
         """SR5's lesson: a ``.get`` that answers None is a silent no-op."""
         with pytest.raises(ValueError, match="swing_cooldown_refund"):
             validate_entry_keys(
                 EmittedSlot("Sivir", "R"),
-                {
-                    "swing_cooldown_refund": {
-                        "seconds_per_attack": 0.5,
-                        "slots": ("Q",),
-                        "window_seconds": 10.0,
-                        "second_per_attack": 0.5,
-                    }
-                },
+                {"swing_cooldown_refund": {"seconds_per_attack": 0.5, "slots": ("Q",), "window_seconds": 10.0, "second_per_attack": 0.5}},
             )
 
 

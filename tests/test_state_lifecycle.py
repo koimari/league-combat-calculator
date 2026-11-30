@@ -21,17 +21,9 @@ from src.calculator import state_lifecycle as sl
 class TestDeterministicOrdering:
     def test_expiry_precedes_gain_precedes_cooldown_start_at_one_timestamp(self):
         timeline = state_timeline.StateTimeline()
-        gain = timeline.record(
-            state_timeline.EventStamp(1.0, 7), "gain", tier=state_timeline.TIER_GAIN
-        )
-        cooldown = timeline.record(
-            state_timeline.EventStamp(1.0, 7),
-            "cooldown_start",
-            tier=state_timeline.TIER_COOLDOWN_START,
-        )
-        expiry = timeline.record(
-            state_timeline.EventStamp(1.0, 7), "expire", tier=state_timeline.TIER_EXPIRE
-        )
+        gain = timeline.record(state_timeline.EventStamp(1.0, 7), "gain", tier=state_timeline.TIER_GAIN)
+        cooldown = timeline.record(state_timeline.EventStamp(1.0, 7), "cooldown_start", tier=state_timeline.TIER_COOLDOWN_START)
+        expiry = timeline.record(state_timeline.EventStamp(1.0, 7), "expire", tier=state_timeline.TIER_EXPIRE)
         ordered = timeline.transitions()
         assert [t.kind for t in ordered] == ["expire", "gain", "cooldown_start"]
         assert ordered[0] is expiry
@@ -50,12 +42,8 @@ class TestDeterministicOrdering:
 
     def test_public_receipt_is_json_safe_and_ordered(self):
         timeline = state_timeline.StateTimeline()
-        timeline.record(
-            state_timeline.EventStamp(2.0, 0), "gain", detail={"stacks_after": 1}
-        )
-        timeline.record(
-            state_timeline.EventStamp(1.0, 0), "expire", tier=state_timeline.TIER_EXPIRE
-        )
+        timeline.record(state_timeline.EventStamp(2.0, 0), "gain", detail={"stacks_after": 1})
+        timeline.record(state_timeline.EventStamp(1.0, 0), "expire", tier=state_timeline.TIER_EXPIRE)
         receipt = timeline.public_receipt()
         assert [row["time"] for row in receipt] == [1.0, 2.0]
         assert receipt[0]["kind"] == "expire"
@@ -76,65 +64,34 @@ class TestStackRuleFailClosed:
                 max_stacks=3,
                 gain_per_application=1,
                 duration_seconds=0.0,
-                source=state_timeline.SourceReceipt(
-                    label="TestSource", url="https://x"
-                ),
+                source=state_timeline.SourceReceipt(label="TestSource", url="https://x"),
             ).validate()
 
     def test_unknown_refresh_policy_raises(self):
         with pytest.raises(ValueError, match="unknown refresh policy"):
-            stack_rules.StackRule(
-                name="S",
-                max_stacks=2,
-                gain_per_application=1,
-                duration_seconds=1.0,
-                refresh="sometimes",
-            ).validate()
+            stack_rules.StackRule(name="S", max_stacks=2, gain_per_application=1, duration_seconds=1.0, refresh="sometimes").validate()
 
     def test_step_down_requires_step_seconds(self):
         with pytest.raises(ValueError, match="step_down"):
-            stack_rules.StackRule(
-                name="S",
-                max_stacks=2,
-                gain_per_application=1,
-                duration_seconds=1.0,
-                expiry="step_down",
-            ).validate()
+            stack_rules.StackRule(name="S", max_stacks=2, gain_per_application=1, duration_seconds=1.0, expiry="step_down").validate()
 
     def test_interval_requires_an_instance_key(self):
         with pytest.raises(ValueError, match="interval_key"):
-            stack_rules.StackRule(
-                name="S",
-                max_stacks=2,
-                gain_per_application=1,
-                duration_seconds=1.0,
-                interval_seconds=4.0,
-            ).validate()
+            stack_rules.StackRule(name="S", max_stacks=2, gain_per_application=1, duration_seconds=1.0, interval_seconds=4.0).validate()
 
     def test_non_positive_gain_raises(self):
         with pytest.raises(ValueError, match="gain_per_application"):
-            stack_rules.StackRule(
-                name="S",
-                max_stacks=2,
-                gain_per_application=0,
-                duration_seconds=1.0,
-            ).validate()
+            stack_rules.StackRule(name="S", max_stacks=2, gain_per_application=0, duration_seconds=1.0).validate()
 
     def test_negative_trigger_time_raises(self):
-        state = timed_stacks.TimedStackState(
-            stack_rules.StackRule(
-                name="S", max_stacks=2, gain_per_application=1, duration_seconds=1.0
-            )
-        )
+        state = timed_stacks.TimedStackState(stack_rules.StackRule(name="S", max_stacks=2, gain_per_application=1, duration_seconds=1.0))
         with pytest.raises(ValueError, match="trigger time"):
             state.apply_gain(state_timeline.EventStamp(-1.0), kind="hit")
 
     def test_missing_source_is_optional_but_never_a_number(self):
         # A rule without a source is allowed only when every value came
         # from the consumer's own typed accessor; the receipt shows None.
-        rule = stack_rules.StackRule(
-            name="S", max_stacks=2, gain_per_application=1, duration_seconds=1.0
-        )
+        rule = stack_rules.StackRule(name="S", max_stacks=2, gain_per_application=1, duration_seconds=1.0)
         assert rule.public_receipt()["source"] is None
 
 
@@ -166,9 +123,7 @@ class TestTimedStackRefreshAndDrain:
         # First drain step lands AT the deadline, then one per second.
         expected = [(7.0, 4, 3), (8.0, 3, 2), (9.0, 2, 1), (10.0, 1, 0)]
         for time, before, after in expected:
-            transitions = state._materialize_expiries(
-                state_timeline.EventStamp(time, 99)
-            )
+            transitions = state._materialize_expiries(state_timeline.EventStamp(time, 99))
             assert transitions, f"expected an expiry at t={time}"
             assert transitions[-1].detail["stacks_before"] == before
             assert transitions[-1].detail["stacks_after"] == after
@@ -185,9 +140,7 @@ class TestTimedStackRefreshAndDrain:
     def test_capped_gain_does_not_refresh_with_noop_cap_behavior(self):
         state = timed_stacks.TimedStackState(self._ashe_rule())
         for time in (0.0, 1.0, 2.0, 3.0):
-            state.apply_gain(
-                state_timeline.EventStamp(time, int(time)), kind="on_attack"
-            )
+            state.apply_gain(state_timeline.EventStamp(time, int(time)), kind="on_attack")
         deadline_before = state.public_receipt()["expires_at"]
         denied = state.apply_gain(state_timeline.EventStamp(4.0, 4), kind="on_attack")
         assert state.stacks == 4
@@ -198,9 +151,7 @@ class TestTimedStackRefreshAndDrain:
     def test_capped_gain_refreshes_with_refresh_cap_behavior(self):
         state = timed_stacks.TimedStackState(self._ashe_rule(cap_behavior="refresh"))
         for time in (0.0, 1.0, 2.0, 3.0):
-            state.apply_gain(
-                state_timeline.EventStamp(time, int(time)), kind="on_attack"
-            )
+            state.apply_gain(state_timeline.EventStamp(time, int(time)), kind="on_attack")
         state.apply_gain(state_timeline.EventStamp(4.0, 4), kind="on_attack")
         assert state.stacks == 4
         assert state.public_receipt()["expires_at"] == pytest.approx(8.0)
@@ -208,9 +159,7 @@ class TestTimedStackRefreshAndDrain:
     def test_expiry_at_the_exact_boundary_precedes_a_same_time_gain(self):
         state = timed_stacks.TimedStackState(self._ashe_rule())
         state.apply_gain(state_timeline.EventStamp(0.0, 0), kind="on_attack")
-        transitions = state.apply_gain(
-            state_timeline.EventStamp(4.0, 7), kind="on_attack"
-        )
+        transitions = state.apply_gain(state_timeline.EventStamp(4.0, 7), kind="on_attack")
         kinds = [t.kind for t in transitions]
         assert kinds == ["expire", "gain"]
         assert transitions[0].detail["stacks_after"] == 0
@@ -225,13 +174,7 @@ class TestTimedStackRefreshAndDrain:
 
 class TestStackRefreshPolicies:
     def _rule(self, refresh: str) -> stack_rules.StackRule:
-        return stack_rules.StackRule(
-            name="S",
-            max_stacks=3,
-            gain_per_application=1,
-            duration_seconds=4.0,
-            refresh=refresh,
-        )
+        return stack_rules.StackRule(name="S", max_stacks=3, gain_per_application=1, duration_seconds=4.0, refresh=refresh)
 
     def test_extend_keeps_the_later_deadline(self):
         state = timed_stacks.TimedStackState(self._rule("extend"))
@@ -245,12 +188,7 @@ class TestStackRefreshPolicies:
 
     def test_replace_sets_the_count_absolutely(self):
         rule = stack_rules.StackRule(
-            name="S",
-            max_stacks=3,
-            gain_per_application=1,
-            duration_seconds=4.0,
-            refresh="replace",
-            gain_by_kind={"big": 2},
+            name="S", max_stacks=3, gain_per_application=1, duration_seconds=4.0, refresh="replace", gain_by_kind={"big": 2}
         )
         state = timed_stacks.TimedStackState(rule)
         state.apply_gain(state_timeline.EventStamp(0.0, 0), kind="big")
@@ -261,18 +199,10 @@ class TestStackRefreshPolicies:
 
     def test_none_uses_per_stack_timers(self):
         state = timed_stacks.TimedStackState(
-            stack_rules.StackRule(
-                name="Rengar.Ferocity",
-                max_stacks=4,
-                gain_per_application=1,
-                duration_seconds=1.0,
-                refresh="none",
-            )
+            stack_rules.StackRule(name="Rengar.Ferocity", max_stacks=4, gain_per_application=1, duration_seconds=1.0, refresh="none")
         )
         for time, seq in ((0.0, 0), (0.4, 1), (0.8, 2)):
-            state.apply_gain(
-                state_timeline.EventStamp(time, seq), kind="basic_ability_cast"
-            )
+            state.apply_gain(state_timeline.EventStamp(time, seq), kind="basic_ability_cast")
         assert state.stacks == 3
         # Each stack dies 1s after its own gain, oldest first.
         state._materialize_expiries(state_timeline.EventStamp(1.0, 99))
@@ -317,9 +247,7 @@ class TestStackRefreshPolicies:
             )
         )
         for seq in range(4):
-            state.apply_gain(
-                state_timeline.EventStamp(float(seq), seq), kind="basic_ability_cast"
-            )
+            state.apply_gain(state_timeline.EventStamp(float(seq), seq), kind="basic_ability_cast")
         consumed = state.consume(state_timeline.EventStamp(4.0, 4))
         assert consumed is not None
         assert consumed.kind == "consume"
@@ -344,11 +272,7 @@ class TestStackRefreshPolicies:
         assert state.timeline.transitions()[-1].kind == "consume_denied"
 
     def test_reset_is_idempotent_and_recorded_once(self):
-        state = timed_stacks.TimedStackState(
-            stack_rules.StackRule(
-                name="S", max_stacks=4, gain_per_application=1, duration_seconds=5.0
-            )
-        )
+        state = timed_stacks.TimedStackState(stack_rules.StackRule(name="S", max_stacks=4, gain_per_application=1, duration_seconds=5.0))
         state.apply_gain(state_timeline.EventStamp(0.0, 0), kind="hit")
         first = state.reset(1.0, sequence=1, reason="cash_in")
         assert first is not None
@@ -378,16 +302,10 @@ class TestIntervalGate:
     def test_repeat_cast_within_interval_is_denied(self):
         state = timed_stacks.TimedStackState(self._rule())
         state.apply_gain(
-            state_timeline.EventStamp(0.0, 0),
-            kind="ability_cast",
-            packet="ability_cast",
-            meta={"source_key": "Q", "source": "Q"},
+            state_timeline.EventStamp(0.0, 0), kind="ability_cast", packet="ability_cast", meta={"source_key": "Q", "source": "Q"}
         )
         denied = state.apply_gain(
-            state_timeline.EventStamp(2.0, 1),
-            kind="ability_cast",
-            packet="ability_cast",
-            meta={"source_key": "Q", "source": "Q"},
+            state_timeline.EventStamp(2.0, 1), kind="ability_cast", packet="ability_cast", meta={"source_key": "Q", "source": "Q"}
         )
         assert denied[-1].kind == "gain_denied"
         assert denied[-1].detail["reason"] == "interval_gate"
@@ -395,30 +313,16 @@ class TestIntervalGate:
 
     @pytest.mark.parametrize(
         ("time", "kind", "source_key", "source"),
-        [
-            (1.0, "ability_cast", "W", "W"),
-            (1.0, "basic_attack", "auto_attacks", "auto"),
-            (4.0, "ability_cast", "Q", "Q"),
-        ],
+        [(1.0, "ability_cast", "W", "W"), (1.0, "basic_attack", "auto_attacks", "auto"), (4.0, "ability_cast", "Q", "Q")],
         ids=["another-slot", "an-undeclared-packet", "past-the-interval"],
     )
-    def test_a_second_gain_the_gate_does_not_deny(
-        self, time: float, kind: str, source_key: str, source: str
-    ):
+    def test_a_second_gain_the_gate_does_not_deny(self, time: float, kind: str, source_key: str, source: str):
         """The gate is per source slot, per declared packet, and inclusive."""
         state = timed_stacks.TimedStackState(self._rule())
         state.apply_gain(
-            state_timeline.EventStamp(0.0, 0),
-            kind="ability_cast",
-            packet="ability_cast",
-            meta={"source_key": "Q", "source": "Q"},
+            state_timeline.EventStamp(0.0, 0), kind="ability_cast", packet="ability_cast", meta={"source_key": "Q", "source": "Q"}
         )
-        state.apply_gain(
-            state_timeline.EventStamp(time, 1),
-            kind=kind,
-            packet=kind,
-            meta={"source_key": source_key, "source": source},
-        )
+        state.apply_gain(state_timeline.EventStamp(time, 1), kind=kind, packet=kind, meta={"source_key": source_key, "source": source})
         assert state.stacks == 4
 
 
@@ -430,13 +334,7 @@ class TestIntervalGate:
 class TestWindowStackGate:
     def _gate(self, cooldown: float = 6.0) -> window_gates.WindowStackGate:
         return window_gates.WindowStackGate(
-            window_gates.WindowGateRule(
-                name="Eclipse",
-                stacks_required=2,
-                window_seconds=2.0,
-                cooldown_seconds=cooldown,
-                per_target=True,
-            )
+            window_gates.WindowGateRule(name="Eclipse", stacks_required=2, window_seconds=2.0, cooldown_seconds=cooldown, per_target=True)
         )
 
     def test_pair_completes_inside_the_window(self):
@@ -493,23 +391,14 @@ class TestWindowStackGate:
         gate.feed(1.0, sequence=1)
         receipt = gate.public_receipt()
         assert receipt["rule"]["stacks_required"] == 2
-        assert [t["kind"] for t in receipt["transitions"]] == [
-            "gain",
-            "proc",
-            "cooldown_start",
-        ]
+        assert [t["kind"] for t in receipt["transitions"]] == ["gain", "proc", "cooldown_start"]
         assert receipt["procs"][0]["time"] == 1.0
         assert receipt["procs"][0]["precision"] == "exact"
 
     def test_validate_rejects_single_stack_rule(self):
         with pytest.raises(ValueError, match="stacks_required"):
             window_gates.WindowStackGate(
-                window_gates.WindowGateRule(
-                    name="Eclipse",
-                    stacks_required=1,
-                    window_seconds=2.0,
-                    cooldown_seconds=6.0,
-                )
+                window_gates.WindowGateRule(name="Eclipse", stacks_required=1, window_seconds=2.0, cooldown_seconds=6.0)
             )
 
 
@@ -520,9 +409,7 @@ class TestWindowStackGate:
 
 class TestCooldownState:
     def test_global_cooldown_gates_and_starts(self):
-        state = sl.CooldownState(
-            sl.CooldownRule(name="Everlasting", cooldown_seconds=8.0)
-        )
+        state = sl.CooldownState(sl.CooldownRule(name="Everlasting", cooldown_seconds=8.0))
         assert state.is_ready(0.0)
         start = state.start(state_timeline.EventStamp(1.0, 0))
         assert start.kind == "cooldown_start"
@@ -531,9 +418,7 @@ class TestCooldownState:
         assert state.is_ready(9.0)  # inclusive boundary
 
     def test_per_target_cooldown_keeps_independent_clocks(self):
-        state = sl.CooldownState(
-            sl.CooldownRule(name="PerTarget", cooldown_seconds=4.0, per_target=True)
-        )
+        state = sl.CooldownState(sl.CooldownRule(name="PerTarget", cooldown_seconds=4.0, per_target=True))
         state.start(state_timeline.EventStamp(0.0, 0), target="A")
         state.start(state_timeline.EventStamp(0.5, 1), target="B")
         assert not state.is_ready(1.0, target="A")
@@ -629,13 +514,9 @@ class TestCcTriggerRule:
         assert rule.denial_reason({"damage": 100}, is_melee=True) is None
         assert rule.denial_reason({"time": 1.0}, is_melee=True) is None
         # Unknown cc_kind strings are outside the sourced vocabulary.
-        assert rule.denial_reason({"cc_kind": "petrify"}, is_melee=True) == (
-            "unknown_cc_kind"
-        )
+        assert rule.denial_reason({"cc_kind": "petrify"}, is_melee=True) == ("unknown_cc_kind")
         # A bare crowd_control flag cannot distinguish the branches.
-        assert rule.denial_reason({"crowd_control": True}, is_melee=True) == (
-            "untyped_cc"
-        )
+        assert rule.denial_reason({"crowd_control": True}, is_melee=True) == ("untyped_cc")
         # Slow-classified events on a ranged holder are rejected by name.
         assert rule.denial_reason({"cc_kind": "slow"}, is_melee=False) == "ranged_slow"
         assert rule.denial_reason({"slowed": True}, is_melee=False) == "ranged_slow"
@@ -644,19 +525,9 @@ class TestCcTriggerRule:
     def test_denial_reason_prefers_typed_kind_over_flags(self):
         rule = self._rule()
         # A typed slow with a bare flag on a ranged holder is the slow branch.
-        assert (
-            rule.denial_reason(
-                {"cc_kind": "slow", "crowd_control": True}, is_melee=False
-            )
-            == "ranged_slow"
-        )
+        assert rule.denial_reason({"cc_kind": "slow", "crowd_control": True}, is_melee=False) == "ranged_slow"
         # A typed unknown kind wins over the bare flag.
-        assert (
-            rule.denial_reason(
-                {"cc_kind": "petrify", "crowd_control": True}, is_melee=True
-            )
-            == "unknown_cc_kind"
-        )
+        assert rule.denial_reason({"cc_kind": "petrify", "crowd_control": True}, is_melee=True) == "unknown_cc_kind"
 
 
 class TestInstanceCadence:

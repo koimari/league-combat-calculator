@@ -86,16 +86,11 @@ from tests.app_config import app_config
 
 HELM = "Doran's Helm"
 HELPING_HAND_KEY = "helping_hand_minion_damage"
-AUDIT_PATH = (
-    Path(__file__).resolve().parent.parent / "docs" / "wiki-full-entry-audit.json"
-)
+AUDIT_PATH = Path(__file__).resolve().parent.parent / "docs" / "wiki-full-entry-audit.json"
 # Sourced revision receipt from docs/wiki-full-entry-audit.json (read-only docs pin).
 HELM_REVISION_ID = 4034679
 HELM_PAGE_ID = 1726898
-BRANCH_TEXT = (
-    "Basic attacks deal {{as|5 '''bonus''' physical damage}} [[on-hit]] "
-    "against [[minions]]."
-)
+BRANCH_TEXT = "Basic attacks deal {{as|5 '''bonus''' physical damage}} [[on-hit]] " "against [[minions]]."
 
 
 def _helm() -> dict:
@@ -125,9 +120,7 @@ def _champion_fight(stats, abilities=None, *, items=(), **overrides):
         "deterministic": True,
     }
     config.update(overrides)
-    return calculate_fight_damage(
-        stats, abilities or {}, list(items), FightConfig(**config)
-    )
+    return calculate_fight_damage(stats, abilities or {}, list(items), FightConfig(**config))
 
 
 # Spelling contract for the minion-kind gate.  P3-3M landed exactly ONE of
@@ -142,9 +135,7 @@ def _minion_target_kwargs(target_kind: str = "minion") -> dict:
     return {_LANDED_TARGET_FIELD: target_kind}
 
 
-def _minion_fight(
-    stats, abilities=None, *, items=(), target_kind="minion", **overrides
-):
+def _minion_fight(stats, abilities=None, *, items=(), target_kind="minion", **overrides):
     """One fight whose target is classified as *target_kind*.
 
     A bad *target_kind* spelling raises ``ValueError`` from
@@ -161,26 +152,18 @@ def _minion_fight(
     }
     config.update(overrides)
     config.update(_minion_target_kwargs(target_kind))
-    return calculate_fight_damage(
-        stats, abilities or {}, list(items), FightConfig(**config)
-    )
+    return calculate_fight_damage(stats, abilities or {}, list(items), FightConfig(**config))
 
 
-def _helm_contribution(
-    stats, *, target_kind, abilities=None, items=(), **overrides
-) -> float:
+def _helm_contribution(stats, *, target_kind, abilities=None, items=(), **overrides) -> float:
     """The Doran's Helm-sourced total-damage contribution in one target context.
 
     Doran's Helm carries no offensive stats (150 HP / 8 armor / 8 MR only),
     so ``total_damage(helm build) - total_damage(bare build)`` isolates the
     Helping Hand branch mechanism-free: any row naming the coordinator
     chooses is covered without coupling this matrix to a breakdown key."""
-    with_helm = _minion_fight(
-        stats, abilities, items=(_helm(), *items), target_kind=target_kind, **overrides
-    )
-    without = _minion_fight(
-        stats, abilities, items=items, target_kind=target_kind, **overrides
-    )
+    with_helm = _minion_fight(stats, abilities, items=(_helm(), *items), target_kind=target_kind, **overrides)
+    without = _minion_fight(stats, abilities, items=items, target_kind=target_kind, **overrides)
     return with_helm["total_damage"] - without["total_damage"]
 
 
@@ -209,9 +192,7 @@ def test_cached_entry_and_full_entry_audit_pin_the_sourced_flat_and_revision():
     assert entry["page_id"] == HELM_PAGE_ID
     assert entry["status"] == "ready"
     assert entry["source_url"] == "https://wiki.leagueoflegends.com/en-us/Doran's_Helm"
-    descriptions = entry["full_entry_review"]["expected_effects"]["effects"][0][
-        "descriptions"
-    ]
+    descriptions = entry["full_entry_review"]["expected_effects"]["effects"][0]["descriptions"]
     assert BRANCH_TEXT in descriptions
     runtime = entry["full_entry_review"]["runtime"]
     assert runtime["status"] == "stats_only"
@@ -244,13 +225,9 @@ def test_source_revision_is_discoverable_through_the_typed_registry():
     registry (ITEM_EFFECTS static keys or the ITEM_INPUT_OPTIONS source
     receipt, per the Catalyst/Tear precedents) so a parser refresh cannot
     overwrite it."""
-    revision = ITEM_INPUT_OPTIONS.get(HELM, {}).get(
-        "source_revision_id"
-    ) or ITEM_EFFECTS.get(HELM, {}).get("source_revision_id")
+    revision = ITEM_INPUT_OPTIONS.get(HELM, {}).get("source_revision_id") or ITEM_EFFECTS.get(HELM, {}).get("source_revision_id")
     assert revision == HELM_REVISION_ID
-    source_url = ITEM_INPUT_OPTIONS.get(HELM, {}).get(
-        "source_url", ITEM_EFFECTS.get(HELM, {}).get("source_url")
-    )
+    source_url = ITEM_INPUT_OPTIONS.get(HELM, {}).get("source_url", ITEM_EFFECTS.get(HELM, {}).get("source_url"))
     assert source_url == "https://wiki.leagueoflegends.com/en-us/Doran's_Helm"
 
 
@@ -266,10 +243,7 @@ def test_the_model_exposes_exactly_one_target_class_gate():
     callers disagree about which one the engine reads)."""
     field_names = {field.name for field in dataclasses.fields(FightConfig)}
     landed = field_names & set(_MINION_TARGET_FIELD_NAMES)
-    assert landed == {_LANDED_TARGET_FIELD}, (
-        "P3-3M must expose exactly one target-class gate on FightConfig; "
-        f"found {sorted(landed)}"
-    )
+    assert landed == {_LANDED_TARGET_FIELD}, "P3-3M must expose exactly one target-class gate on FightConfig; " f"found {sorted(landed)}"
     # It defaults to the historical champion model, so every pre-P3-3M
     # caller keeps its exact behavior without passing anything.
     assert FightConfig.target_class == "champion"
@@ -286,27 +260,14 @@ def test_one_qualifying_minion_auto_deals_exactly_5_bonus_physical_once(attacker
     / 8 MR), so the with-minus-without delta IS the Helping Hand branch."""
     stats = attacker_stats()
     with_helm = _minion_fight(
-        stats,
-        items=(_helm(),),
-        fight_duration_seconds=1.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-        target_armor=0.0,
+        stats, items=(_helm(),), fight_duration_seconds=1.0, auto_attack_uptime=1.0, one_rotation=False, target_armor=0.0
     )
-    without = _minion_fight(
-        stats,
-        fight_duration_seconds=1.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-        target_armor=0.0,
-    )
+    without = _minion_fight(stats, fight_duration_seconds=1.0, auto_attack_uptime=1.0, one_rotation=False, target_armor=0.0)
     assert with_helm["breakdown"]["auto_attacks"]["count"] == 1
     delta = with_helm["total_damage"] - without["total_damage"]
     assert delta == pytest.approx(5.0)
     # Applied ONCE, not folded twice into the auto's own packet.
-    assert with_helm["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-        without["breakdown"]["auto_attacks"]["damage_per_hit"]
-    )
+    assert with_helm["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(without["breakdown"]["auto_attacks"]["damage_per_hit"])
 
 
 def test_repeated_qualifying_minion_autos_each_add_the_bonus_once(attacker_stats):
@@ -317,20 +278,9 @@ def test_repeated_qualifying_minion_autos_each_add_the_bonus_once(attacker_stats
     counting and no per-fight cap."""
     stats = attacker_stats()
     with_helm = _minion_fight(
-        stats,
-        items=(_helm(),),
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-        target_armor=0.0,
+        stats, items=(_helm(),), fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False, target_armor=0.0
     )
-    without = _minion_fight(
-        stats,
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-        target_armor=0.0,
-    )
+    without = _minion_fight(stats, fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False, target_armor=0.0)
     auto_count = with_helm["breakdown"]["auto_attacks"]["count"]
     assert auto_count == 5
     delta = with_helm["total_damage"] - without["total_damage"]
@@ -351,12 +301,7 @@ def test_helping_hand_is_physical_damage_not_true(attacker_stats):
     deltas = {}
     for armor in (0.0, 100.0):
         deltas[armor] = _helm_contribution(
-            stats,
-            target_kind="minion",
-            fight_duration_seconds=5.0,
-            auto_attack_uptime=1.0,
-            one_rotation=False,
-            target_armor=armor,
+            stats, target_kind="minion", fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False, target_armor=armor
         )
     assert deltas[0.0] == pytest.approx(5 * 5.0 * 100.0 / 100.0)
     assert deltas[100.0] == pytest.approx(5 * 5.0 * 100.0 / 200.0)
@@ -377,40 +322,15 @@ def test_champion_targets_receive_zero_helping_hand_damage(attacker_stats, fight
     (no breakdown row, identical auto per-hit, empty receipt row, zero
     total-damage delta) — on both the score and receipt paths."""
     stats = attacker_stats()
-    with_helm = fight(
-        stats,
-        {},
-        items=[_helm()],
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-    )
-    without = fight(
-        stats,
-        {},
-        items=[],
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-    )
+    with_helm = fight(stats, {}, items=[_helm()], fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False)
+    without = fight(stats, {}, items=[], fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False)
     assert with_helm["total_damage"] == pytest.approx(without["total_damage"])
-    assert with_helm["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-        without["breakdown"]["auto_attacks"]["damage_per_hit"]
-    )
-    assert (
-        with_helm["breakdown"]["auto_attacks"]["count"]
-        == without["breakdown"]["auto_attacks"]["count"]
-    )
-    assert not [
-        key for key in with_helm["breakdown"] if "Helping Hand" in key or "Doran" in key
-    ]
+    assert with_helm["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(without["breakdown"]["auto_attacks"]["damage_per_hit"])
+    assert with_helm["breakdown"]["auto_attacks"]["count"] == without["breakdown"]["auto_attacks"]["count"]
+    assert not [key for key in with_helm["breakdown"] if "Helping Hand" in key or "Doran" in key]
     # The named-boundary receipt IS the 3M change: it carries the typed
     # minion-only contract, and it contributes zero champion damage.
-    helm_receipts = [
-        row
-        for row in with_helm["item_state_receipts"]
-        if row.get("item") == "Doran's Helm"
-    ]
+    helm_receipts = [row for row in with_helm["item_state_receipts"] if row.get("item") == "Doran's Helm"]
     assert len(helm_receipts) == 1
     row = helm_receipts[0]
     assert row["state"] == "helping_hand_minion_only"
@@ -468,15 +388,8 @@ def test_missing_target_kind_invents_no_helping_hand_damage(attacker_stats):
     context today) invents no Helping Hand damage: the default champion
     path contributes exactly 0 and authors no receipt row."""
     stats = attacker_stats()
-    assert _champion_contribution(
-        stats,
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-    ) == pytest.approx(0.0)
-    receipts = item_state_receipts(
-        [_helm()], {}, fight_duration_seconds=5.0, is_melee=True
-    )
+    assert _champion_contribution(stats, fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False) == pytest.approx(0.0)
+    receipts = item_state_receipts([_helm()], {}, fight_duration_seconds=5.0, is_melee=True)
     helm_rows = [r for r in receipts if r.get("item") == "Doran's Helm"]
     assert len(helm_rows) == 1
     assert helm_rows[0]["state"] == "helping_hand_minion_only"
@@ -496,12 +409,7 @@ def test_unknown_or_malformed_target_kind_fails_closed(attacker_stats):
     for bad_kind in ("monster", "structure", "MINION", "minions", ""):
         with pytest.raises(ValueError) as excinfo:
             _minion_fight(
-                stats,
-                items=(_helm(),),
-                target_kind=bad_kind,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=1.0,
-                one_rotation=False,
+                stats, items=(_helm(),), target_kind=bad_kind, fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False
             )
         message = str(excinfo.value)
         assert "target_class" in message
@@ -517,9 +425,7 @@ def test_receipt_row_pins_the_typed_minion_only_boundary():
     """P3-3M contract (receipt path): the Doran's Helm state receipt names
     the minion-only boundary with the typed 5.0 and the sourced revision —
     the Tear of the Goddess Helping Hand precedent, mirrored for the Helm."""
-    receipts = item_state_receipts(
-        [_helm()], {}, fight_duration_seconds=5.0, is_melee=True
-    )
+    receipts = item_state_receipts([_helm()], {}, fight_duration_seconds=5.0, is_melee=True)
     row = next(row for row in receipts if row["item"] == HELM)
     assert row[HELPING_HAND_KEY] == pytest.approx(5.0)
     assert row["helping_hand_minion_only"] is True
@@ -538,28 +444,15 @@ def test_minion_score_and_receipt_paths_agree(attacker_stats):
     A drift on either side (a stale receipt literal, or an engine that
     applied the branch twice) breaks this equality."""
     stats = attacker_stats()
-    receipts = item_state_receipts(
-        [_helm()], {}, fight_duration_seconds=5.0, is_melee=True
-    )
+    receipts = item_state_receipts([_helm()], {}, fight_duration_seconds=5.0, is_melee=True)
     row = next(row for row in receipts if row["item"] == HELM)
     receipt_value = row[HELPING_HAND_KEY]
     assert receipt_value == pytest.approx(5.0)
 
     with_helm = _minion_fight(
-        stats,
-        items=(_helm(),),
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-        target_armor=0.0,
+        stats, items=(_helm(),), fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False, target_armor=0.0
     )
-    without = _minion_fight(
-        stats,
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-        one_rotation=False,
-        target_armor=0.0,
-    )
+    without = _minion_fight(stats, fight_duration_seconds=5.0, auto_attack_uptime=1.0, one_rotation=False, target_armor=0.0)
     auto_count = with_helm["breakdown"]["auto_attacks"]["count"]
     per_auto = (with_helm["total_damage"] - without["total_damage"]) / auto_count
     assert per_auto == pytest.approx(receipt_value)
@@ -691,9 +584,7 @@ def test_api_defaults_to_the_champion_class_when_target_class_is_omitted(api_cli
     explicit = _calculate(api_client, target_class="champion")
     assert omitted.status_code == 200
     assert explicit.status_code == 200
-    assert omitted.get_json()["total_damage"] == pytest.approx(
-        explicit.get_json()["total_damage"]
-    )
+    assert omitted.get_json()["total_damage"] == pytest.approx(explicit.get_json()["total_damage"])
 
 
 def test_api_minion_class_arms_the_sourced_helping_hand_packet(api_client):
@@ -703,12 +594,8 @@ def test_api_minion_class_arms_the_sourced_helping_hand_packet(api_client):
 
     Sourced arithmetic: target_armor 0 and 5 autos in the 5s fight give a
     25.0 delta (5 x 5.0); the champion-class delta is exactly 0.0."""
-    minion_with = _calculate(
-        api_client, target_class="minion", items=[HELM], target_armor=0
-    )
-    minion_without = _calculate(
-        api_client, target_class="minion", items=[], target_armor=0
-    )
+    minion_with = _calculate(api_client, target_class="minion", items=[HELM], target_armor=0)
+    minion_without = _calculate(api_client, target_class="minion", items=[], target_armor=0)
     assert minion_with.status_code == 200
     assert minion_without.status_code == 200
     payload = minion_with.get_json()
@@ -717,23 +604,13 @@ def test_api_minion_class_arms_the_sourced_helping_hand_packet(api_client):
     assert delta == pytest.approx(auto_count * 5.0)
     assert f"on_hit_minion_{HELM}" in payload["breakdown"]
 
-    champion_with = _calculate(
-        api_client, target_class="champion", items=[HELM], target_armor=0
-    )
-    champion_without = _calculate(
-        api_client, target_class="champion", items=[], target_armor=0
-    )
-    assert champion_with.get_json()["total_damage"] == pytest.approx(
-        champion_without.get_json()["total_damage"]
-    )
+    champion_with = _calculate(api_client, target_class="champion", items=[HELM], target_armor=0)
+    champion_without = _calculate(api_client, target_class="champion", items=[], target_armor=0)
+    assert champion_with.get_json()["total_damage"] == pytest.approx(champion_without.get_json()["total_damage"])
 
 
-@pytest.mark.parametrize(
-    "bad_value", ["banana", "MINION", "minions", "monster", "structure", "  "]
-)
-def test_api_rejects_unknown_target_class_spellings_with_a_named_error(
-    api_client, bad_value
-):
+@pytest.mark.parametrize("bad_value", ["banana", "MINION", "minions", "monster", "structure", "  "])
+def test_api_rejects_unknown_target_class_spellings_with_a_named_error(api_client, bad_value):
     """Fail closed at the request boundary: an unknown or non-canonical
     spelling is a 400 naming the field and the accepted values — never a
     silent fallback to the champion default."""

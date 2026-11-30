@@ -56,23 +56,11 @@ class TestRBouncesOption:
     """r_bounces scales R damage and the Ablaze stacks R contributes."""
 
     def test_one_bounce(self, brand_data, parse_at):
-        _, abilities = parse_at(
-            brand_data,
-            18,
-            ap=100.0,
-            target_stats=TARGET,
-            champion_options={"r_bounces": 1},
-        )
+        _, abilities = parse_at(brand_data, 18, ap=100.0, target_stats=TARGET, champion_options={"r_bounces": 1})
         assert abilities["R"]["total_raw"] == pytest.approx(280.0)
 
     def test_two_bounces(self, brand_data, parse_at):
-        _, abilities = parse_at(
-            brand_data,
-            18,
-            ap=100.0,
-            target_stats=TARGET,
-            champion_options={"r_bounces": 2},
-        )
+        _, abilities = parse_at(brand_data, 18, ap=100.0, target_stats=TARGET, champion_options={"r_bounces": 2})
         assert abilities["R"]["total_raw"] == pytest.approx(560.0)
 
 
@@ -119,12 +107,7 @@ class TestBlazePassive:
         """With only R ranked (1 bounce), one stack burns and no
         detonation fires."""
         _, abilities = parse_at(
-            brand_data,
-            18,
-            ap=0.0,
-            target_stats=TARGET,
-            ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
-            champion_options={"r_bounces": 1},
+            brand_data, 18, ap=0.0, target_stats=TARGET, ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3}, champion_options={"r_bounces": 1}
         )
         passive = abilities["passive"]
         assert passive["total_raw"] == pytest.approx(60.0)
@@ -135,13 +118,7 @@ class TestPyroclasmHitCap:
     """The R hit cap is the cache's single-target total over per-bounce damage."""
 
     def test_a_request_past_the_cap_is_held_to_three(self, brand_data, parse_at):
-        _, abilities = parse_at(
-            brand_data,
-            18,
-            ap=0.0,
-            target_stats=TARGET,
-            champion_options={"r_bounces": 5},
-        )
+        _, abilities = parse_at(brand_data, 18, ap=0.0, target_stats=TARGET, champion_options={"r_bounces": 5})
         assert abilities["R"]["total_raw"] == pytest.approx(3 * 250.0)
 
     def test_a_ratio_that_is_no_whole_count_refuses(self, brand_data):
@@ -149,14 +126,8 @@ class TestPyroclasmHitCap:
             "effects": [
                 {
                     "leveling": [
-                        {
-                            "attribute": "Magic Damage",
-                            "modifiers": [{"values": [100.0], "units": [""]}],
-                        },
-                        {
-                            "attribute": "Total Single-Target Damage",
-                            "modifiers": [{"values": [250.0], "units": [""]}],
-                        },
+                        {"attribute": "Magic Damage", "modifiers": [{"values": [100.0], "units": [""]}]},
+                        {"attribute": "Total Single-Target Damage", "modifiers": [{"values": [250.0], "units": [""]}]},
                     ]
                 }
             ]
@@ -183,15 +154,8 @@ class TestBlazeLiandrysInteraction:
     + 4s Ablaze + 3s Torment), not just 3s past the last cast.
     """
 
-    def test_blaze_tail_extends_liandrys_window(
-        self, brand_data, parse_at, attacker_stats, fight, liandrys
-    ):
-        _, abilities = parse_at(
-            brand_data,
-            18,
-            ap=100.0,
-            target_stats={"target_max_health": 1000.0},
-        )
+    def test_blaze_tail_extends_liandrys_window(self, brand_data, parse_at, attacker_stats, fight, liandrys):
+        _, abilities = parse_at(brand_data, 18, ap=100.0, target_stats={"target_max_health": 1000.0})
         assert abilities["passive"]["dot_duration"] == pytest.approx(4.0)
 
         stats = attacker_stats(ability_power=100.0, is_melee=False)
@@ -213,15 +177,8 @@ class TestBlazeLiandrysInteraction:
 class TestBrandFightIntegration:
     """The Blaze proc entry flows through the fight engine."""
 
-    def test_one_rotation_includes_blaze(
-        self, brand_data, parse_at, attacker_stats, fight
-    ):
-        _, abilities = parse_at(
-            brand_data,
-            18,
-            ap=100.0,
-            target_stats={"target_max_health": 1000.0},
-        )
+    def test_one_rotation_includes_blaze(self, brand_data, parse_at, attacker_stats, fight):
+        _, abilities = parse_at(brand_data, 18, ap=100.0, target_stats={"target_max_health": 1000.0})
         stats = attacker_stats(ability_power=100.0, is_melee=False)
         result = fight(stats, abilities)
         # Raw Blaze vs 1000 HP: 3 x 20 DoT + 140 detonation = 200;
@@ -229,9 +186,7 @@ class TestBrandFightIntegration:
         blaze = result["breakdown"]["passive"]
         assert blaze["count"] == 1
         assert blaze["total_damage"] == pytest.approx(100.0)
-        assert sum(
-            event["damage"] for event in blaze["damage_events"]
-        ) == pytest.approx(blaze["total_damage"])
+        assert sum(event["damage"] for event in blaze["damage_events"]) == pytest.approx(blaze["total_damage"])
         assert "passive" in result["timeline_coverage"]["exact_sources"]
         assert result["total_damage"] > 0
 
@@ -247,29 +202,16 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Brand")
-        assert brand.MODULE_CC == {
-            "E": "none",
-            "W": "none",
-            "P": "none",
-            "Q": "per_part",
-            "R": "per_part",
-        }
+        assert brand.MODULE_CC == {"E": "none", "W": "none", "P": "none", "Q": "per_part", "R": "per_part"}
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
         assert "the target takes 25% increased damage" in cc_review.slot_text(data, "W")
 
     def test_pillar_of_flame_erupts_at_the_cached_total_from_cast_start(self):
         """The note gives the number that includes the cast time."""
         data = cc_review.kit("Brand")
-        assert "After a 0.627 seconds delay" in (
-            data["abilities"]["W"][0]["effects"][0]["description"]
-        )
-        assert (
-            "The delay would be a total of 0.891 seconds if it included the "
-            "cast time." in data["abilities"]["W"][0]["notes"]
-        )
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        assert "After a 0.627 seconds delay" in (data["abilities"]["W"][0]["effects"][0]["description"])
+        assert "The delay would be a total of 0.891 seconds if it included the " "cast time." in data["abilities"]["W"][0]["notes"]
+        parsed = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (part,) = parsed["W"]["parts"]
         assert part.time_offset == 0.891
         assert part.cc_kind == "none"
@@ -277,12 +219,8 @@ class TestReviewedCrowdControl:
     def test_the_ablaze_conditional_slots_keep_the_fight_coarse(self):
         """Q stuns and R slows only an already-Ablaze target."""
         data = cc_review.kit("Brand")
-        assert "Ablaze Bonus: The target is stunned" in (
-            data["abilities"]["Q"][0]["effects"][1]["description"]
-        )
-        assert "Ablaze Bonus: The target is slowed" in (
-            data["abilities"]["R"][0]["effects"][2]["description"]
-        )
+        assert "Ablaze Bonus: The target is stunned" in (data["abilities"]["Q"][0]["effects"][1]["description"])
+        assert "Ablaze Bonus: The target is slowed" in (data["abilities"]["R"][0]["effects"][2]["description"])
         assert cc_review.unreviewed_ability_slots("Brand") == ["Q", "R"]
         coverage = cc_review.fimbulwinter_coverage("Brand")
         assert coverage["complete"] is False

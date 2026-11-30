@@ -1,9 +1,9 @@
 from typing import Any
 
 from ..ability_spec import DamagePart
-from ..binary_roots import (calculation_coefficient, calculation_constant, data_value, spell_object,)
+from ..binary_roots import calculation_coefficient, calculation_constant, data_value, spell_object
 from .engine import ONHIT, SlotCtx
-from .module_helpers import (ability_slot, no_damage_slot, ranked_slot, require_named_leveling, steroid_entry,)
+from .module_helpers import ability_slot, no_damage_slot, ranked_slot, require_named_leveling, steroid_entry
 from .packet_module import build_packet_module
 from .ranked_slots import ranked_at
 from .slot_entries import damage_entry, on_hit_entry
@@ -28,6 +28,7 @@ _Q_COMBINED_ROW = "Combined Bonus Magic Damage"
 
 PACKET_SHA256 = "5ad671471e6280db293bcad126fc07d1f6a41c6f5916861a4a3b59278ea133be"
 
+
 @ability_slot("P")
 def _vow_of_the_first_lands(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     ratio = _P_CRIT_MAGIC_BASE + _P_CRIT_MAGIC_PER_AP * float(ctx.stat("ability_power"))
@@ -44,11 +45,14 @@ def _vow_of_the_first_lands(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, 
         ),
     }
 
+
 _vow_of_the_first_lands.phase = ONHIT
+
 
 def _q_row(ctx: SlotCtx, ability: dict[str, Any], row: str, rank: int) -> float:
     require_named_leveling("Yunara", ability, row)
     return extract_named(ability, row, rank, ctx.stats, ctx.target)
+
 
 @ranked_slot
 def _cultivation_of_spirit(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -82,6 +86,7 @@ def _cultivation_of_spirit(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> 
         },
     )
 
+
 @ranked_at("Q")
 def _cultivation_passive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     transcendent = bool(ctx.option("r_transcendent"))
@@ -89,27 +94,27 @@ def _cultivation_passive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> di
     per_hit = _q_row(ctx, ability, row, rank)
     entry = on_hit_entry("Cultivation of Spirit (passive)", per_hit, "magic")
     entry["detail"] = f"{per_hit:g} bonus magic damage on every basic attack" + (
-        " (Transcendent State: the passive and Unleash rows combined)"
-        if transcendent
-        else ""
+        " (Transcendent State: the passive and Unleash rows combined)" if transcendent else ""
     )
     return entry
 
+
 _cultivation_passive.phase = ONHIT
+
 
 @ranked_slot
 def _arc_of_judgment(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     transcendent = bool(ctx.option("r_transcendent"))
     if transcendent:
         r_rank = ctx.rank_for("R")
-        base = extract_named(ctx.ability("R", 0), "Arc of Ruin Base Damage", r_rank, ctx.stats, ctx.target,)
+        base = extract_named(ctx.ability("R", 0), "Arc of Ruin Base Damage", r_rank, ctx.stats, ctx.target)
         bonus_ad = float(ctx.stat("bonus_attack_damage"))
         ap = float(ctx.stat("ability_power"))
-        initial = (base + _R_ARC_OF_RUIN_BONUS_AD_RATIO * bonus_ad + _R_ARC_OF_RUIN_AP_RATIO * ap)
+        initial = base + _R_ARC_OF_RUIN_BONUS_AD_RATIO * bonus_ad + _R_ARC_OF_RUIN_AP_RATIO * ap
         name = "Arc of Ruin"
         linger_per_tick = 0.0
         linger_total = 0.0
-        detail = (f"Transcendent State: Arc of Ruin base {base:g} (R rank {r_rank}) " f"+ 120% bonus AD + 75% AP")
+        detail = f"Transcendent State: Arc of Ruin base {base:g} (R rank {r_rank}) " f"+ 120% bonus AD + 75% AP"
     else:
         initial = extract_named(ability, "Initial Magic Damage", rank, ctx.stats, ctx.target)
         linger_per_tick = extract_named(ability, "Linger Magic Damage per Tick", rank, ctx.stats, ctx.target)
@@ -119,15 +124,15 @@ def _arc_of_judgment(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
             f"initial impact {initial:g} + {_W_LINGER_TICKS} linger ticks at "
             f"{_W_LINGER_TICK_INTERVAL:g}s intervals (total {linger_total:g})"
         )
-    entry = damage_entry(name, rank, extract_cooldown(ability, rank), initial + linger_total, "magic",)
+    entry = damage_entry(name, rank, extract_cooldown(ability, rank), initial + linger_total, "magic")
     parts: list[DamagePart] = [DamagePart("magic", initial, time_offset=0.0)]
     parts.extend(
-        DamagePart("magic", linger_per_tick, time_offset=index * _W_LINGER_TICK_INTERVAL,)
-        for index in range(1, _W_LINGER_TICKS + 1)
+        DamagePart("magic", linger_per_tick, time_offset=index * _W_LINGER_TICK_INTERVAL) for index in range(1, _W_LINGER_TICKS + 1)
     )
     entry["parts"] = tuple(parts)
     entry["detail"] = detail
     return entry
+
 
 _transcend_one_self = no_damage_slot(
     f"Transcendent State ({_R_TRANSCENDENT_DURATION:g}s): a buff that "

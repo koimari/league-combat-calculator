@@ -1,9 +1,10 @@
 from ..resists import _mitigate, _resistance_met_fields
-from ..results import (AutoAttackResult, OnHitResult, RotationResult, SpellbladeResult, SwingStream,)
+from ..results import AutoAttackResult, OnHitResult, RotationResult, SpellbladeResult, SwingStream
 from ..rotation.shaped_charge import _strike_declaration
 from ..state import FightState, _damage_inputs
 from .decaying_health_walk import AutoSwings, _simulate_stacking_on_hit_damage
 from .on_hit_stream import _calculate_stacking_procs
+
 
 def _add_stacking_strikes(
     state: FightState,
@@ -30,7 +31,7 @@ def _add_stacking_strikes(
         source = effect.source
         wants_on_attack = effect.counter_trigger == "on_attack"
         counted_hits = [app for app in apps if (app.on_attack if wants_on_attack else app.on_hit)]
-        extra_stacks = (set() if wants_on_attack else on_hits.phantom_ability_stack_positions)
+        extra_stacks = set() if wants_on_attack else on_hits.phantom_ability_stack_positions
         ability_procs, proc_autos = _calculate_stacking_procs(
             num_auto_attacks,
             on_hits.phantom_hit_autos,
@@ -46,7 +47,7 @@ def _add_stacking_strikes(
         total_damage = 0.0
         proc_hp_dealt = 0.0
         declared_raws: list[float] = []
-        basic_share = (state.target_basic_damage_multiplier if source.basic_damage and source.damage_type != "true" else 1.0)
+        basic_share = state.target_basic_damage_multiplier if source.basic_damage and source.damage_type != "true" else 1.0
         ability_proc_records: list[tuple[float | None, float]] = []
         for hit_index in ability_procs:
             app = counted_hits[hit_index]
@@ -82,8 +83,8 @@ def _add_stacking_strikes(
                 declared_raws.extend(proc.raw for proc in simulated)
                 total_damage += sum(auto_proc_damages)
             else:
-                raw = (source.raw_damage(_damage_inputs(state)) * len(proc_autos) * effectiveness)
-                auto_segment_total = (_mitigate(raw, source.damage_type, resists, state.magic_amp) * basic_share)
+                raw = source.raw_damage(_damage_inputs(state)) * len(proc_autos) * effectiveness
+                auto_segment_total = _mitigate(raw, source.damage_type, resists, state.magic_amp) * basic_share
                 total_damage += auto_segment_total
                 auto_proc_damages = [auto_segment_total / len(proc_autos)] * len(proc_autos)
                 declared_raws.extend([raw * basic_share / len(proc_autos)] * len(proc_autos))
@@ -117,7 +118,7 @@ def _add_stacking_strikes(
                     "time": swing_times[auto_index],
                     "damage": damage,
                     "damage_type": source.damage_type,
-                    "declared": _strike_declaration(mechanic, declared_raws[len(ability_proc_records) + position],),
+                    "declared": _strike_declaration(mechanic, declared_raws[len(ability_proc_records) + position]),
                     **_resistance_met_fields(source.damage_type, resists),
                 }
                 for position, (auto_index, damage) in enumerate(zip(sorted(proc_autos), auto_proc_damages, strict=False))

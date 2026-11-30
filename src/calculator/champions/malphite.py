@@ -15,6 +15,7 @@ _MALPHITE_SHIELD_SPELL = spell_object("Malphite", "MalphiteShield")
 GRANITE_SHIELD_MAX_HP_RATIO = calculation_coefficient(_MALPHITE_SHIELD_SPELL, "TotalShield")
 _DEFAULT_FIGHT_WINDOW_SECONDS = 5.0
 
+
 def _seismic_shard(packet_q):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = packet_q(ctx)
@@ -42,6 +43,7 @@ def _seismic_shard(packet_q):
 
     return parse
 
+
 @ranked_slot
 def _thunderclap(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     armor_grant = extract_named(ability, "Increased Bonus Armor", rank, ctx.stats, ctx.target)
@@ -51,8 +53,8 @@ def _thunderclap(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     on_hit_bonus = extract_named(ability, "Additional Physical Damage", rank, ctx.stats, ctx.target)
     cone = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     total = on_hit_bonus + cone
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
-    entry["parts"] = (DamagePart("physical", on_hit_bonus), DamagePart("physical", cone),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
+    entry["parts"] = (DamagePart("physical", on_hit_bonus), DamagePart("physical", cone))
     entry["event_order_certified"] = "single_hit"
     entry["detail"] = (
         f"empowered-attack on-hit {on_hit_bonus:g} (Additional Physical "
@@ -62,10 +64,13 @@ def _thunderclap(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     )
     return entry
 
+
 _thunderclap.phase = BUFF
+
 
 def _unstoppable_force(packet_r):
     return with_control(packet_r, duration_attr="Knock Up Duration")
+
 
 MODULE_CC = {"Q": "slow", "W": "none", "E": "cripple", "R": "knockup", "P": "none"}
 

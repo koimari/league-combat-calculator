@@ -11,11 +11,7 @@ from dataclasses import replace
 
 import pytest
 
-from src.calculator.champions.cast_arming import (
-    CastArmingRule,
-    declared_rules,
-    ready_at,
-)
+from src.calculator.champions.cast_arming import CastArmingRule, declared_rules, ready_at
 from src.calculator.champions import parse_champion_abilities
 from src.calculator.data_fetcher import get_champion
 from src.calculator.pipeline import run_fight
@@ -38,15 +34,8 @@ def _fight(options: dict, duration: float) -> dict:
         deterministic=True,
     )
     resolved = resolve_scenario(request)
-    params = replace(
-        resolved.fight_params,
-        fight_duration_seconds=duration,
-        one_rotation=False,
-        auto_attack_uptime=1.0,
-    )
-    return run_fight(
-        resolved.champion_data, request.level, list(resolved.items), params
-    )
+    params = replace(resolved.fight_params, fight_duration_seconds=duration, one_rotation=False, auto_attack_uptime=1.0)
+    return run_fight(resolved.champion_data, request.level, list(resolved.items), params)
 
 
 class TestWhenTheCountStands:
@@ -76,13 +65,9 @@ class TestTheDeclarationFailsClosed:
     PAYLOAD = {"stacks_required": 4, "stack_seconds": 4.0, "max_stacks": 4}
 
     def test_a_complete_declaration_resolves(self):
-        assert declared_rules({"Q": {"cast_requires_stacks": dict(self.PAYLOAD)}}) == {
-            "Q": FOUR
-        }
+        assert declared_rules({"Q": {"cast_requires_stacks": dict(self.PAYLOAD)}}) == {"Q": FOUR}
 
-    @pytest.mark.parametrize(
-        "field", ["stacks_required", "stack_seconds", "max_stacks"]
-    )
+    @pytest.mark.parametrize("field", ["stacks_required", "stack_seconds", "max_stacks"])
     def test_a_missing_number_raises_and_names_the_slot(self, field):
         payload = dict(self.PAYLOAD)
         payload[field] = None

@@ -5,7 +5,8 @@ from .engine import SlotCtx
 from .module_helpers import ability_slot, at_level, no_damage_slot
 from .packet_module import build_packet_module
 
-_LIGHTSLINGER_RATIO_BANDS: tuple[tuple[int, float], ...] = ((13, 0.60), (7, 0.55), (1, 0.50),)
+_LIGHTSLINGER_RATIO_BANDS: tuple[tuple[int, float], ...] = ((13, 0.60), (7, 0.55), (1, 0.50))
+
 
 @ability_slot("P")
 def _lightslinger(ctx: SlotCtx, _passive: dict[str, Any]) -> dict[str, Any] | None:
@@ -16,6 +17,7 @@ def _lightslinger(ctx: SlotCtx, _passive: dict[str, Any]) -> dict[str, Any] | No
         "parts": (),
         "double_shot": {"name": "Lightslinger", "ad_ratio": at_level(_LIGHTSLINGER_RATIO_BANDS, ctx.level)},
     }
+
 
 _relentless_pursuit = no_damage_slot(
     "Active: Lucian dashes in the target direction, resetting his "

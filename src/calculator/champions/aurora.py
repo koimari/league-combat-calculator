@@ -11,8 +11,9 @@ from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import simple_damage
 
 _SPIRIT_STACKS = 3
-_SPIRIT_PCT_BASE = (data_value(spell_object("Aurora", "AuroraPassive"), "BaseHPDamage") * 100.0)
+_SPIRIT_PCT_BASE = data_value(spell_object("Aurora", "AuroraPassive"), "BaseHPDamage") * 100.0
 _SPIRIT_PCT_PER_100_AP = 2.7
+
 
 @ability_slot()
 def _spirit_abjuration(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -34,13 +35,16 @@ def _spirit_abjuration(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
         },
     )
 
+
 _spirit_abjuration.phase = ONHIT
+
 
 def _expunge_scaled(recast_min: float, recast_max: float) -> Callable[[float], float]:
     def scaled(missing_ratio: float) -> float:
         return recast_min + (recast_max - recast_min) * missing_ratio
 
     return scaled
+
 
 @ranked_slot
 def _twofold_hex(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -55,16 +59,16 @@ def _twofold_hex(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
 
     parts = [
         DamagePart("magic", first, time_offset=0.0),
-        DamagePart("magic", amount=recast_min, hp_scaled_damage=_expunge_scaled(recast_min, recast_max), time_offset=0.1,),
+        DamagePart("magic", amount=recast_min, hp_scaled_damage=_expunge_scaled(recast_min, recast_max), time_offset=0.1),
     ]
     bound = first + recast_min
     if extra_marks:
         parts.append(
-            DamagePart("magic", amount=bolt_min, hp_scaled_damage=_expunge_scaled(bolt_min, bolt_max), count=extra_marks, time_offset=0.1,)
+            DamagePart("magic", amount=bolt_min, hp_scaled_damage=_expunge_scaled(bolt_min, bolt_max), count=extra_marks, time_offset=0.1)
         )
         bound += bolt_min * extra_marks
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), bound, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), bound, "magic")
     entry["parts"] = tuple(parts)
     if extra_marks:
         entry["detail"] = (
@@ -73,6 +77,7 @@ def _twofold_hex(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
             "(missing-health scaled)"
         )
     return entry
+
 
 _across_the_veil = no_damage_slot(
     "Across the Veil is a dash/invisibility/movement-speed "

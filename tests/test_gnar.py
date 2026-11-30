@@ -29,13 +29,7 @@ damage slots parse.
 import pytest
 
 from src.calculator.champions import parse_champion_abilities as parse_abilities
-from src.calculator.champions.gnar import (
-    MEGA_ATTACK_SPEED_LOSS,
-    MEGA_BONUS_AD,
-    MEGA_BONUS_ARMOR,
-    MEGA_BONUS_HEALTH,
-    MEGA_BONUS_MR,
-)
+from src.calculator.champions.gnar import MEGA_ATTACK_SPEED_LOSS, MEGA_BONUS_AD, MEGA_BONUS_ARMOR, MEGA_BONUS_HEALTH, MEGA_BONUS_MR
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
 from src.calculator.fight_params import FightParams
@@ -64,14 +58,7 @@ def parse_mini(gnar_data, level=18, ranks=ALL_MAXED, **kwargs):
 
 
 def parse_mega(gnar_data, level=18, ranks=ALL_MAXED, options=None, **kwargs):
-    return parse_abilities(
-        gnar_data,
-        level,
-        0.0,
-        ability_ranks=ranks,
-        champion_options={"mega": True, **(options or {})},
-        **kwargs,
-    )
+    return parse_abilities(gnar_data, level, 0.0, ability_ranks=ranks, champion_options={"mega": True, **(options or {})}, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -94,9 +81,7 @@ class TestMegaStatConstants:
             (MEGA_ATTACK_SPEED_LOSS, 0.0, 93.5),  # 0.5/lvl vs 6.0/lvl
         ],
     )
-    def test_constants_match_game_file_endpoints(
-        self, constant, level1, level18
-    ) -> None:
+    def test_constants_match_game_file_endpoints(self, constant, level1, level18) -> None:
         base, growth = constant
         assert growth_stat(base, growth, 1) == pytest.approx(level1)
         assert growth_stat(base, growth, 18) == pytest.approx(level18)
@@ -127,12 +112,7 @@ class TestPassiveRageGene:
         assert "bonus_attack_damage" not in buff
 
     def test_mega_stat_buff_values_at_1(self, gnar_data) -> None:
-        abilities = parse_mega(
-            gnar_data,
-            level=1,
-            ranks={"Q": 1, "W": 0, "E": 0, "R": 0},
-            champion_stats={},
-        )
+        abilities = parse_mega(gnar_data, level=1, ranks={"Q": 1, "W": 0, "E": 0, "R": 0}, champion_stats={})
         buff = abilities["passive"]["stat_buff"]
         assert buff["base_health"] == pytest.approx(100.0)
         assert "health" not in buff, "Mega's grant is BASE health, not total"
@@ -167,12 +147,8 @@ class TestQBoomerangThrow:
         """Catching the boomerang refunds 40%: rank 5 CD 10s -> 6s.
         q_pickup defaults to True."""
         default = parse_mini(gnar_data, champion_stats={})
-        caught = parse_mini(
-            gnar_data, champion_options={"q_pickup": True}, champion_stats={}
-        )
-        dropped = parse_mini(
-            gnar_data, champion_options={"q_pickup": False}, champion_stats={}
-        )
+        caught = parse_mini(gnar_data, champion_options={"q_pickup": True}, champion_stats={})
+        dropped = parse_mini(gnar_data, champion_options={"q_pickup": False}, champion_stats={})
         assert caught["Q"]["cooldown"] == pytest.approx(6.0)
         assert default["Q"]["cooldown"] == pytest.approx(6.0)
         assert dropped["Q"]["cooldown"] == pytest.approx(10.0)
@@ -187,11 +163,7 @@ class TestQBoomerangThrow:
     def test_q_pickup_does_not_change_damage(self, gnar_data) -> None:
         stats = {"attack_damage": 200.0}
         caught = parse_mini(gnar_data, champion_stats=dict(stats))
-        dropped = parse_mini(
-            gnar_data,
-            champion_options={"q_pickup": False},
-            champion_stats=dict(stats),
-        )
+        dropped = parse_mini(gnar_data, champion_options={"q_pickup": False}, champion_stats=dict(stats))
         assert caught["Q"]["total_raw"] == dropped["Q"]["total_raw"]
 
 
@@ -214,9 +186,7 @@ class TestWHyper:
     def test_hyper_rank5_proc_reference(self, gnar_data) -> None:
         """Rank 5, 0 AP, 2000 HP target: 40 + 0.14*2000 = 320 per proc,
         spread across 3 hits."""
-        abilities = parse_mini(
-            gnar_data, champion_stats={}, target_stats=TARGET_2000_HP
-        )
+        abilities = parse_mini(gnar_data, champion_stats={}, target_stats=TARGET_2000_HP)
         per_hit = abilities["W"]["on_hit"]["damage_per_hit"]
         assert per_hit == pytest.approx(320.0 / 3)
 
@@ -224,14 +194,7 @@ class TestWHyper:
         """Rank 5 with 100 AP: 40 + 0.14*2000 + 1.0*100 = 420 per proc —
         the single leveling entry's flat, %target-HP, and AP modifiers
         must all be summed."""
-        abilities = parse_abilities(
-            gnar_data,
-            18,
-            100.0,
-            ability_ranks=ALL_MAXED,
-            champion_stats={},
-            target_stats=TARGET_2000_HP,
-        )
+        abilities = parse_abilities(gnar_data, 18, 100.0, ability_ranks=ALL_MAXED, champion_stats={}, target_stats=TARGET_2000_HP)
         per_hit = abilities["W"]["on_hit"]["damage_per_hit"]
         assert per_hit == pytest.approx(420.0 / 3)
 
@@ -268,16 +231,8 @@ class TestEHop:
         assert abilities["E"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(60.0)
 
     def test_hop_ignores_target_health(self, gnar_data) -> None:
-        vs_small = parse_mini(
-            gnar_data,
-            champion_stats={"health": 2500.0},
-            target_stats={"target_max_health": 1000.0},
-        )
-        vs_big = parse_mini(
-            gnar_data,
-            champion_stats={"health": 2500.0},
-            target_stats={"target_max_health": 4000.0},
-        )
+        vs_small = parse_mini(gnar_data, champion_stats={"health": 2500.0}, target_stats={"target_max_health": 1000.0})
+        vs_big = parse_mini(gnar_data, champion_stats={"health": 2500.0}, target_stats={"target_max_health": 4000.0})
         assert vs_small["E"]["total_raw"] == vs_big["E"]["total_raw"]
 
 
@@ -327,36 +282,21 @@ class TestRGnar:
     def test_r_no_wall_rank3_damage_reference(self, gnar_data) -> None:
         """No wall rank 3, 100 post-buff bonus AD, 0 AP:
         400 + 0.5*100 = 450."""
-        abilities = parse_mega(
-            gnar_data,
-            options={"r_wall": False},
-            champion_stats=dict(MEGA_18_STATS),
-        )
+        abilities = parse_mega(gnar_data, options={"r_wall": False}, champion_stats=dict(MEGA_18_STATS))
         assert abilities["R"]["total_raw"] == pytest.approx(450.0)
 
     def test_r_wall_is_default(self, gnar_data) -> None:
         default = parse_mega(gnar_data, champion_stats=dict(MEGA_18_STATS))
-        wall = parse_mega(
-            gnar_data,
-            options={"r_wall": True},
-            champion_stats=dict(MEGA_18_STATS),
-        )
+        wall = parse_mega(gnar_data, options={"r_wall": True}, champion_stats=dict(MEGA_18_STATS))
         assert default["R"]["total_raw"] == wall["R"]["total_raw"]
 
     def test_r_scales_with_ap(self, gnar_data) -> None:
         """Wall crash carries a 150% AP ratio."""
         no_ap = parse_mega(gnar_data, champion_stats=dict(MEGA_18_STATS))
         with_ap = parse_abilities(
-            gnar_data,
-            18,
-            100.0,
-            ability_ranks=ALL_MAXED,
-            champion_options={"mega": True},
-            champion_stats=dict(MEGA_18_STATS),
+            gnar_data, 18, 100.0, ability_ranks=ALL_MAXED, champion_options={"mega": True}, champion_stats=dict(MEGA_18_STATS)
         )
-        assert with_ap["R"]["total_raw"] == pytest.approx(
-            no_ap["R"]["total_raw"] + 150.0
-        )
+        assert with_ap["R"]["total_raw"] == pytest.approx(no_ap["R"]["total_raw"] + 150.0)
 
 
 # ---------------------------------------------------------------------------
@@ -370,13 +310,7 @@ class TestFightEngineIntegration:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
 
     def test_mega_buffs_applied_to_champion_stats(self, gnar_data, parse_at) -> None:
@@ -398,12 +332,7 @@ class TestFightEngineIntegration:
         fight-effective stats: Mega form changes them (user bug report:
         the panel showed Mini stats with the Mega toggle on)."""
         params = FightParams.from_request(
-            {
-                "target_health": 1000,
-                "target_armor": 100,
-                "target_mr": 100,
-                "champion_options": {"mega": True},
-            }
+            {"target_health": 1000, "target_armor": 100, "target_mr": 100, "champion_options": {"mega": True}}
         )
         result = run_fight(gnar_data, 18, [], params)
         stats = result["champion_stats"]
@@ -426,16 +355,12 @@ class TestFightEngineIntegration:
         results = {}
         for mega in (False, True):
             params = FightParams.from_request({"champion_options": {"mega": mega}})
-            results[mega] = run_fight(gnar_data, 20, list(items), params)[
-                "champion_stats"
-            ]
+            results[mega] = run_fight(gnar_data, 20, list(items), params)["champion_stats"]
 
         mega_ad = growth_stat(*MEGA_BONUS_AD, 20)
         steraks_extra = steraks_bonus_ad([{"name": "Sterak's Gage"}], mega_ad)
         assert steraks_extra > 0  # guard: the accessor found the item
-        bonus_diff = (
-            results[True]["bonus_attack_damage"] - results[False]["bonus_attack_damage"]
-        )
+        bonus_diff = results[True]["bonus_attack_damage"] - results[False]["bonus_attack_damage"]
         total_diff = results[True]["attack_damage"] - results[False]["attack_damage"]
         assert bonus_diff == pytest.approx(steraks_extra)
         assert total_diff == pytest.approx(mega_ad + steraks_extra)
@@ -446,12 +371,7 @@ class TestFightEngineIntegration:
         R (wall) 300. Pinned to the pipeline's exact outputs — R is
         exact (no bonus AD), the rest are within rounding of in-game."""
         params = FightParams.from_request(
-            {
-                "target_health": 1000,
-                "target_armor": 100,
-                "target_mr": 100,
-                "champion_options": {"mega": True},
-            }
+            {"target_health": 1000, "target_armor": 100, "target_mr": 100, "champion_options": {"mega": True}}
         )
         result = run_fight(gnar_data, 18, [], params)
         breakdown = result["breakdown"]
@@ -468,11 +388,7 @@ class TestFightEngineIntegration:
             abilities,
             [],
             FightConfig(
-                target_health=5000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=1.0,
+                target_health=5000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, auto_attack_uptime=1.0
             ),
         )
         hyper = result["breakdown"].get("on_hit_ability_W")
@@ -501,13 +417,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import gnar
 
-        assert gnar.MODULE_CC == {
-            "Q": "slow",
-            "W": "stun",
-            "E": "slow",
-            "R": "knockback",
-            "P": "none",
-        }
+        assert gnar.MODULE_CC == {"Q": "slow", "W": "stun", "E": "slow", "R": "knockback", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["Q", "slow"], ["E", "slow"], ["R", "knock"], ["W", "stun"]]:
@@ -519,10 +429,4 @@ class TestReviewedCrowdControl:
     def test_reviewed_kinds_follow_the_other_branch(self):
         """Mega adds Wallop's stun, GNAR!'s knock away, and the Rage Gene
         stat-buff row, which applies nothing and declares it."""
-        assert _CC.kinds(mega=True) == {
-            "passive": ["none"],
-            "Q": ["slow"],
-            "W": ["stun"],
-            "E": ["slow"],
-            "R": ["knockback"],
-        }
+        assert _CC.kinds(mega=True) == {"passive": ["none"], "Q": ["slow"], "W": ["stun"], "E": ["slow"], "R": ["knockback"]}

@@ -17,6 +17,7 @@ SPELL_SHIELD_REARM_RULE = (
     "not sourced never rearms."
 )
 
+
 @dataclass(frozen=True, slots=True)
 class SpellShieldRearmClock:
     cooldown: float = 0.0
@@ -27,8 +28,7 @@ class SpellShieldRearmClock:
     def __post_init__(self) -> None:
         if not self.cooldown >= 0.0:
             raise ValueError(
-                "SpellShieldRearmClock: cooldown must be a number >= 0.0 "
-                f"(0.0 = not sourced, never rearms), got {self.cooldown!r}"
+                "SpellShieldRearmClock: cooldown must be a number >= 0.0 " f"(0.0 = not sourced, never rearms), got {self.cooldown!r}"
             )
         if self.cooldown > 0.0 and self.source_atom is None:
             raise ValueError(
@@ -52,13 +52,13 @@ class SpellShieldRearmClock:
             return float("inf")
         return self.anchor(consumed_at, last_champion_damage_at) + self.cooldown
 
-    def rearmed_at(self, event_time: float, consumed_at: float, last_champion_damage_at: float | None = None,) -> bool:
+    def rearmed_at(self, event_time: float, consumed_at: float, last_champion_damage_at: float | None = None) -> bool:
         ready = self.ready_at(consumed_at, last_champion_damage_at)
         if not math.isfinite(ready):
             return False
         return float(event_time) >= ready - _EPS
 
-    def rearms_within(self, fight_until: float, consumed_at: float, last_champion_damage_at: float | None = None,) -> bool:
+    def rearms_within(self, fight_until: float, consumed_at: float, last_champion_damage_at: float | None = None) -> bool:
         ready = self.ready_at(consumed_at, last_champion_damage_at)
         if not math.isfinite(ready):
             return False

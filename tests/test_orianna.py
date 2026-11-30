@@ -26,11 +26,7 @@ from tests import cc_review
 
 ALL_MAXED = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
-STATS_100AP = {
-    "attack_damage": 100.0,
-    "bonus_attack_damage": 0.0,
-    "ability_power": 100.0,
-}
+STATS_100AP = {"attack_damage": 100.0, "bonus_attack_damage": 0.0, "ability_power": 100.0}
 
 
 def _parse(orianna_data, level=18, ap=100.0, options=None, ranks=None):
@@ -190,11 +186,7 @@ class TestFightEngineRamp:
 
     def _passive_only(self, orianna_data, stats):
         return parse_abilities(
-            orianna_data,
-            18,
-            stats["ability_power"],
-            ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
-            champion_stats=stats,
+            orianna_data, 18, stats["ability_power"], ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 0}, champion_stats=stats
         )
 
     def test_single_auto_no_stacks(self, orianna_data, attacker_stats) -> None:
@@ -213,9 +205,7 @@ class TestFightEngineRamp:
         assert row["count"] == 2
         assert row["total_damage"] == pytest.approx(50.0 + 57.5)
 
-    def test_ten_autos_ramp_holds_at_two_stacks(
-        self, orianna_data, attacker_stats
-    ) -> None:
+    def test_ten_autos_ramp_holds_at_two_stacks(self, orianna_data, attacker_stats) -> None:
         """50 + 57.5 + 8 x 65 = 627.5 raw over 10 autos."""
         stats = attacker_stats()
         abilities = self._passive_only(orianna_data, stats)
@@ -242,18 +232,10 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Orianna")
-        assert orianna.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "none",
-            "R": "stun",
-            "P": "none",
-        }
+        assert orianna.MODULE_CC == {"Q": "none", "W": "slow", "E": "none", "R": "stun", "P": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
-        assert "enemies that move within the field are slowed" in cc_review.slot_text(
-            data, "W"
-        )
+        assert "enemies that move within the field are slowed" in cc_review.slot_text(data, "W")
         # R's one timed control is the stun the cache prices ("Stun
         # Duration" 0.75s); the pull it also applies has no cached
         # interval, so the kind narrows to the sourced one rather than

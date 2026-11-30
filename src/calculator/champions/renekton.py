@@ -1,7 +1,7 @@
 from functools import partial
 from typing import Any
 
-from ..healing_helpers import (ability_json, heal_from_damage, ledger_source_key, parsed_rank,)
+from ..healing_helpers import ability_json, heal_from_damage, ledger_source_key, parsed_rank
 from .contract_vocabulary import coverage
 from .engine import DEBUFF, SlotCtx
 from .healing_contract import SelfHealCtx, self_healing_rule
@@ -11,6 +11,7 @@ from .slotlib import with_item_on_hits
 
 PACKET_SHA256 = "d331bfbe1255392c5667aa32b6403badc5674e16c7196822d0a8bee5a94a4f3f"
 _E_SHRED_DURATION = 4.0
+
 
 def _with_empowered_e_armor_shred(parser: Any) -> Any:
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -28,6 +29,7 @@ def _with_empowered_e_armor_shred(parser: Any) -> Any:
     parse.phase = DEBUFF
     return parse
 
+
 MODULE_CC = {"Q": "none", "W": "stun", "E": "none", "R": "none", "P": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -44,6 +46,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 
 MODULE_COVERAGE = coverage(no_damage="P")
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing: list[dict] = []
     ability = ability_json(ctx.champion_data, "Q")
@@ -53,5 +56,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         if ledger_source_key(event) == "Q":
             heal_from_damage(healing, event, amount, "Cull the Meek")
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Renekton")(derive_self_healing)

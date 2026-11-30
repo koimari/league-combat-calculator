@@ -16,24 +16,23 @@ from .module_helpers import ability_slot, no_damage, ranked_slot, typed_damage
 from .shared_mechanics import capped_option
 from .slot_control import park_control_interval
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers
+
 
 def _dance_of_arrows(ctx: SlotCtx) -> dict[str, Any] | None:
     result = typed_damage(ctx, "Physical Damage", "physical")
     if result:
         result["event_order_certified"] = "single_hit"
         result["detail"] = (
-            f"Dance of Arrows; {int(ctx.option('marks'))} Mark of "
-            "the Kindred stacks grant the sourced attack-speed state."
+            f"Dance of Arrows; {int(ctx.option('marks'))} Mark of " "the Kindred stacks grant the sourced attack-speed state."
         )
     return result
+
 
 _BASE_SLOTS = {
     "Q": _dance_of_arrows,
     "R": lambda ctx: no_damage(
-        ctx,
-        name="Lamb's Respite",
-        reason=("The minimum-health zone and end heal are defensive/utility " "state, not enemy damage."),
+        ctx, name="Lamb's Respite", reason=("The minimum-health zone and end heal are defensive/utility " "state, not enemy damage.")
     ),
 }
 _MARK_MAX = 25
@@ -52,18 +51,23 @@ _VIGOR = CachedSentence(
     ),
 )
 
+
 def _vigor_stack_terms(ability: dict[str, Any]) -> tuple[int, int]:
     per_attack, maximum = _VIGOR.match(ability).group("per_attack", "maximum")
     return int(per_attack), int(maximum)
+
 
 def _vigor_attacks_to_fill(ability: dict[str, Any]) -> int:
     per_attack, maximum = _vigor_stack_terms(ability)
     return -(-maximum // per_attack)
 
+
 _E_POUNCE_CRIT_EFFECTIVENESS = data_value(spell_object("Kindred", "KindredEWrapper"), "CritMod")
+
 
 def _marks(ctx: SlotCtx) -> int:
     return capped_option(ctx, "marks", _MARK_MAX)
+
 
 def _mark_scaled_override(ctx: SlotCtx, marks: int, unit_phrase: str, per_mark: float, *, target_stat: str):
 
@@ -74,6 +78,7 @@ def _mark_scaled_override(ctx: SlotCtx, marks: int, unit_phrase: str, per_mark: 
         return percent / 100.0 * float(ctx.target_stat(target_stat) or 0.0)
 
     return override
+
 
 @ability_slot()
 def _mark_of_the_kindred(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -89,6 +94,7 @@ def _mark_of_the_kindred(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any
         ),
     )
 
+
 def _pounce_damage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> float | None:
     leveling = find_named_leveling(ability, "Additional Physical Damage")
     if leveling is None:
@@ -98,11 +104,13 @@ def _pounce_damage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> float | 
         rank,
         ctx.stats,
         ctx.target,
-        modifier_override=_mark_scaled_override(ctx, _marks(ctx), "of target's missing health", 0.5, target_stat="target_missing_health",),
+        modifier_override=_mark_scaled_override(ctx, _marks(ctx), "of target's missing health", 0.5, target_stat="target_missing_health"),
     )
 
+
 def _pounce_part(damage: float) -> DamagePart:
-    return DamagePart("physical", damage, crit_effectiveness=_E_POUNCE_CRIT_EFFECTIVENESS,)
+    return DamagePart("physical", damage, crit_effectiveness=_E_POUNCE_CRIT_EFFECTIVENESS)
+
 
 @ranked_slot
 def _mounting_dread(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -137,7 +145,7 @@ def _mounting_dread(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     damage = _pounce_damage(ctx, ability, rank)
     if damage is None:
         return None
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical")
     entry["parts"] = (_pounce_part(damage),)
     entry["target_max_health_sensitive"] = True
     entry["event_order_certified"] = "single_hit"
@@ -149,6 +157,7 @@ def _mounting_dread(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     )
     return entry
 
+
 def _wolf_pounce(ctx: SlotCtx) -> dict[str, Any] | None:
     if ctx.options.get("e_stacks") is not None:
         return None
@@ -159,7 +168,7 @@ def _wolf_pounce(ctx: SlotCtx) -> dict[str, Any] | None:
     damage = _pounce_damage(ctx, ability, rank)
     if damage is None:
         return None
-    entry = damage_entry("Mounting Dread (Wolf pounce)", rank, 0.0, damage, "physical",)
+    entry = damage_entry("Mounting Dread (Wolf pounce)", rank, 0.0, damage, "physical")
     entry["parts"] = (_pounce_part(damage),)
     entry["target_max_health_sensitive"] = True
     entry["proc_count"] = 1
@@ -179,6 +188,7 @@ def _wolf_pounce(ctx: SlotCtx) -> dict[str, Any] | None:
         f"{_E_MARK_SECONDS:g}s and every marked attack refreshes it."
     )
     return entry
+
 
 @ability_slot("W")
 def _hunters_vigor(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -232,6 +242,7 @@ def _hunters_vigor(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         entry["heal_requires_stacks"] = {"per_hit": per_attack, "max_stacks": maximum, "attacks_to_fill": 1, "repeats": False}
     return entry
 
+
 @ranked_slot
 def _wolfs_frenzy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     attacks = min(max(int(ctx.option("w_attacks")), 1), 8)
@@ -245,9 +256,9 @@ def _wolfs_frenzy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
         rank,
         ctx.stats,
         ctx.target,
-        modifier_override=_mark_scaled_override(ctx, marks, "of target's current health", 1.0, target_stat="target_current_health",),
+        modifier_override=_mark_scaled_override(ctx, marks, "of target's current health", 1.0, target_stat="target_current_health"),
     )
-    entry = damage_entry(ability_name(ability), rank, 0.0, per * attacks, "magic",)
+    entry = damage_entry(ability_name(ability), rank, 0.0, per * attacks, "magic")
     entry["parts"] = (DamagePart("magic", per, count=attacks, time_offset=0.5, hit_interval=1.0),)
     entry["target_max_health_sensitive"] = True
     entry["detail"] = (
@@ -257,6 +268,7 @@ def _wolfs_frenzy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
         "bonus attack speed and the 8.5s zone duration are state"
     )
     return entry
+
 
 SLOTS = {
     "P": _mark_of_the_kindred,
@@ -274,6 +286,7 @@ parse_abilities = build_parser(SLOTS, "Kindred", cc_kinds=MODULE_CC)
 
 MODULE_COVERAGE = coverage(no_damage="PR")
 
+
 def _vigor_heal_events(counter: dict[str, Any] | None, damage_events: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if counter is None:
         return []
@@ -283,6 +296,7 @@ def _vigor_heal_events(counter: dict[str, Any] | None, damage_events: list[dict[
     autos = list(_healing.attributed_events(damage_events, lambda source, _event: source == "auto_attacks"))
     carried = [autos[index] for index in range(every - 1, len(autos), every)]
     return carried if counter["repeats"] else carried[:1]
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -297,7 +311,7 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         healing.append({"time": heal_time, "amount": r_heal, "source": "Lamb's Respite", "kind": "champion_ability", "actor_wide": True})
     if "W_vigor" in ctx.ability_damages:
         level = int(champion_stat(ctx.champion_stats, "level"))
-        heal = extract_named(_healing.ability_json(ctx.champion_data, "W"), "Heal", level, ctx.champion_stats, {},)
+        heal = extract_named(_healing.ability_json(ctx.champion_data, "W"), "Heal", level, ctx.champion_stats, {})
         counter = ctx.ability_damages["W_vigor"].get("heal_requires_stacks")
         for event in _vigor_heal_events(counter, ctx.damage_events):
             healing.append(
@@ -312,5 +326,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             )
 
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Kindred")(derive_self_healing)

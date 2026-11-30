@@ -7,10 +7,11 @@ from dataclasses import is_dataclass
 from enum import Enum
 from typing import ClassVar, NamedTuple, get_args
 
-from .ability_spec import (AttackClass, Authority, DamageClass, ZeroPolicy,)
+from .ability_spec import AttackClass, Authority, DamageClass, ZeroPolicy
 from .reference_vocabulary import ValueRefError
 from .value_ref import VALUE_REF_TYPES, AnyValueRef, LevelValueRef, resolve_flat
 from .value_source_receipt import SourceReceipt
+
 
 class EngineLane(Enum):
     PAIR_ENGINE = "pair_engine"
@@ -18,6 +19,7 @@ class EngineLane(Enum):
     COMPILED_SCORE_WALK = "compiled_score_walk"
     DEFENSE_RESOLVER = "defense_resolver"
     STAT_RESOLVER = "stat_resolver"
+
 
 class RuleFamily(Enum):
     ON_HIT_STRIKE = "on_hit_strike"
@@ -39,7 +41,9 @@ class RuleFamily(Enum):
     STAT_DERIVATION = "stat_derivation"
     ALLY_PACKET = "ally_packet"
 
+
 RULE_FAMILY_COUNT = 18
+
 
 class UtilityDimension(Enum):
     ALLY_SUPPORT = "ally_support"
@@ -72,14 +76,17 @@ class UtilityDimension(Enum):
     TAKEDOWN_STATE = "takedown_state"
     VISION = "vision"
 
+
 class ReceiptScope(Enum):
     SURVIVAL_LEDGER_TRANSITION = "survival_ledger_transition"
     SUPPORT_TEMPLATE_SHAPE = "support_template_shape"
     SCORE_KERNEL_DAMAGE_MODIFIER = "score_kernel_damage_modifier"
 
+
 @dataclass(frozen=True, slots=True)
 class Compilable:
     pass
+
 
 @dataclass(frozen=True, slots=True)
 class ReceiptOnly:
@@ -90,9 +97,11 @@ class ReceiptOnly:
         if not self.reason.strip():
             raise ValueError("ReceiptOnly needs a reason")
 
+
 Compilability = Compilable | ReceiptOnly
 
 COMPILABILITY_TYPES: tuple[type, ...] = (Compilable, ReceiptOnly)
+
 
 class TriggerEvent(Enum):
     IMMOBILIZE = "immobilize"
@@ -103,22 +112,27 @@ class TriggerEvent(Enum):
     TAKEDOWN = "takedown"
     SUPPORT_TRIGGER = "support_trigger"
 
+
 class WindowMerge(Enum):
     EXTEND = "extend"
     REFRESH = "refresh"
     INDEPENDENT = "independent"
 
+
 class WindowBoundary(Enum):
     OPEN_CLOSED = "open_closed"
     CLOSED_CLOSED = "closed_closed"
+
 
 class Isolation(Enum):
     TRIGGER_EVENT_ONLY = "trigger_event_only"
     TRIGGER_SEQUENCE = "trigger_sequence"
 
+
 class Probe(Enum):
     TARGET_HEALTH_FRACTION = "target_health_fraction"
     HOLDER_HEALTH_FRACTION = "holder_health_fraction"
+
 
 class Comparison(Enum):
     LT = "lt"
@@ -126,14 +140,17 @@ class Comparison(Enum):
     GT = "gt"
     GE = "ge"
 
+
 @dataclass(frozen=True, slots=True)
 class Always:
     pass
+
 
 @dataclass(frozen=True, slots=True)
 class AbsoluteWindow:
     start: AnyValueRef
     end: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class TriggerWindow:
@@ -142,15 +159,18 @@ class TriggerWindow:
     merge: WindowMerge
     boundary: WindowBoundary
 
+
 @dataclass(frozen=True, slots=True)
 class AfterTrigger:
     trigger: TriggerEvent
     strict: bool
 
+
 @dataclass(frozen=True, slots=True)
 class ExcludeTrigger:
     trigger: TriggerEvent
     isolation: Isolation
+
 
 @dataclass(frozen=True, slots=True)
 class LivePredicate:
@@ -158,43 +178,53 @@ class LivePredicate:
     cmp: Comparison
     threshold: AnyValueRef
 
-Activation = (Always | AbsoluteWindow | TriggerWindow | AfterTrigger | ExcludeTrigger | LivePredicate)
 
-ACTIVATION_TYPES: tuple[type, ...] = (Always, AbsoluteWindow, TriggerWindow, AfterTrigger, ExcludeTrigger, LivePredicate,)
+Activation = Always | AbsoluteWindow | TriggerWindow | AfterTrigger | ExcludeTrigger | LivePredicate
+
+ACTIVATION_TYPES: tuple[type, ...] = (Always, AbsoluteWindow, TriggerWindow, AfterTrigger, ExcludeTrigger, LivePredicate)
+
 
 @dataclass(frozen=True, slots=True)
 class Persist:
     pass
 
+
 @dataclass(frozen=True, slots=True)
 class NextEventOnly:
     pass
+
 
 @dataclass(frozen=True, slots=True)
 class NEvents:
     count: AnyValueRef
 
+
 Consumption = Persist | NextEventOnly | NEvents
 
 CONSUMPTION_TYPES: tuple[type, ...] = (Persist, NextEventOnly, NEvents)
+
 
 class RampModel(Enum):
     EXACT = "exact"
     CESARO_APPROX = "cesaro_approx"
 
+
 @dataclass(frozen=True, slots=True)
 class Fixed:
     value: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class RampPerSecond:
     per_second: AnyValueRef
     maximum: AnyValueRef
 
+
 @dataclass(frozen=True, slots=True)
 class TargetBonusHealthScaled:
     maximum: AnyValueRef
     bonus_health_cap: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class RampPerStack:
@@ -203,13 +233,16 @@ class RampPerStack:
     seconds_per_stack: AnyValueRef
     model: RampModel
 
+
 @dataclass(frozen=True, slots=True)
 class MeleeRangedSplit:
     melee: AnyValueRef
     ranged: AnyValueRef
 
+
 class HolderStat(Enum):
     BONUS_MANA = "bonus_mana"
+
 
 @dataclass(frozen=True, slots=True)
 class StatScaled:
@@ -217,18 +250,22 @@ class StatScaled:
     per_hundred: AnyValueRef
     stat: HolderStat
 
-Magnitude = (Fixed | RampPerSecond | TargetBonusHealthScaled | RampPerStack | MeleeRangedSplit | StatScaled)
 
-MAGNITUDE_TYPES: tuple[type, ...] = (Fixed, RampPerSecond, TargetBonusHealthScaled, RampPerStack, MeleeRangedSplit, StatScaled,)
+Magnitude = Fixed | RampPerSecond | TargetBonusHealthScaled | RampPerStack | MeleeRangedSplit | StatScaled
+
+MAGNITUDE_TYPES: tuple[type, ...] = (Fixed, RampPerSecond, TargetBonusHealthScaled, RampPerStack, MeleeRangedSplit, StatScaled)
+
 
 class Pool(Enum):
     ALL_EVENTS = "all_events"
     CERTIFIED_ONLY = "certified_only"
     COARSE_ROW = "coarse_row"
 
+
 class BonusTyping(Enum):
     SAME_AS_SOURCE = "same_as_source"
     TRUE = "true"
+
 
 class Subject(Enum):
     HOLDER = "holder"
@@ -236,12 +273,14 @@ class Subject(Enum):
     ALLY = "ally"
     ANY_ATTACKER = "any_attacker"
 
+
 SUBJECT_AUTHORITY: dict[Subject, frozenset[Authority]] = {
     Subject.HOLDER: frozenset(Authority),
     Subject.TARGET: frozenset(Authority),
     Subject.ALLY: frozenset(Authority) - {Authority.PAIR_ONLY},
     Subject.ANY_ATTACKER: frozenset(Authority) - {Authority.PAIR_ONLY},
 }
+
 
 @dataclass(frozen=True, slots=True)
 class Typing:
@@ -254,6 +293,7 @@ class Typing:
         if not self.attack_classes:
             raise ValueError("Typing.attack_classes must name every class the rule applies " "to; empty-means-all is banned (D-04)")
 
+
 class AmpChainSlot(Enum):
     CINDERBLOOM = "cinderbloom"
     EXPOSE_WEAKNESS = "expose_weakness"
@@ -263,6 +303,7 @@ class AmpChainSlot(Enum):
     POST_IMMOBILIZE = "post_immobilize"
     HYPERSHOT = "hypershot"
     TARGET_HEALTH_GATE = "target_health_gate"
+
 
 AMP_CHAIN_ORDER: tuple[AmpChainSlot, ...] = (
     AmpChainSlot.CINDERBLOOM,
@@ -275,8 +316,10 @@ AMP_CHAIN_ORDER: tuple[AmpChainSlot, ...] = (
     AmpChainSlot.TARGET_HEALTH_GATE,
 )
 
+
 def chain_rank(slot: AmpChainSlot) -> int:
     return AMP_CHAIN_ORDER.index(slot)
+
 
 class Basis(Enum):
     FLAT = "flat"
@@ -294,44 +337,54 @@ class Basis(Enum):
     TARGET_MISSING_HEALTH = "target_missing_health"
     PER_LEVEL = "per_level"
 
+
 @dataclass(frozen=True, slots=True)
 class LevelSteppedRate:
     base: AnyValueRef | MeleeRangedSplit
     per_level: AnyValueRef | MeleeRangedSplit
     from_level: AnyValueRef
 
+
 @dataclass(frozen=True, slots=True)
 class Term:
     coefficient: AnyValueRef | MeleeRangedSplit | LevelSteppedRate
     basis: Basis
 
+
 @dataclass(frozen=True, slots=True)
 class NoFloor:
     pass
+
 
 @dataclass(frozen=True, slots=True)
 class AtLeast:
     value: AnyValueRef
 
+
 Floor = NoFloor | AtLeast
 
 FLOOR_TYPES: tuple[type, ...] = (NoFloor, AtLeast)
+
 
 @dataclass(frozen=True, slots=True)
 class NoScaling:
     pass
 
+
 @dataclass(frozen=True, slots=True)
 class TimesValue:
     factor: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class TimesMissingHealth:
     bonus_at_full_missing: AnyValueRef
 
+
 Scaling = NoScaling | TimesValue | TimesMissingHealth
 
 SCALING_TYPES: tuple[type, ...] = (NoScaling, TimesValue, TimesMissingHealth)
+
 
 @dataclass(frozen=True, slots=True)
 class DamageFormula:
@@ -352,10 +405,12 @@ class DamageFormula:
         if not isinstance(self.floor, FLOOR_TYPES):
             raise ValueError("a DamageFormula declares its floor")
 
+
 @dataclass(frozen=True, slots=True)
 class OnHitStrikeRule:
     formula: DamageFormula
     superseded_by_ability_proc: bool
+
 
 class SecondaryDelivery(Enum):
     WINDS_FURY = ("winds_fury", "Wind's Fury bolt", "runaan_bolt")
@@ -375,6 +430,7 @@ class SecondaryDelivery(Enum):
                 return member
         raise ValueError(f"{tag!r} is not one of the declared secondary deliveries " f"{sorted(member.value[0] for member in cls)}")
 
+
 @dataclass(frozen=True, slots=True)
 class SecondaryTargetRule:
     max_targets: AnyValueRef
@@ -382,11 +438,13 @@ class SecondaryTargetRule:
     applies_on_hit: bool
     delivery: SecondaryDelivery
 
+
 @dataclass(frozen=True, slots=True)
 class EnergizedCharge:
     max_stacks: AnyValueRef
     stacks_per_attack: AnyValueRef
     abilities_also_charge: bool
+
 
 @dataclass(frozen=True, slots=True)
 class TemporaryLethality:
@@ -394,10 +452,12 @@ class TemporaryLethality:
     ranged: AnyValueRef
     duration: AnyValueRef
 
+
 @dataclass(frozen=True, slots=True)
 class ChainTargets:
     minimum: AnyValueRef
     maximum: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class EmpoweredHitRule:
@@ -408,16 +468,19 @@ class EmpoweredHitRule:
     temporary_lethality: TemporaryLethality | None
     chain_targets: ChainTargets | None
 
+
 @dataclass(frozen=True, slots=True)
 class RepeatingStrikeRule:
     formula: DamageFormula
     hits_required: AnyValueRef
     basic_damage: bool
 
+
 @dataclass(frozen=True, slots=True)
 class ShapedChargeRule:
     formula: DamageFormula
     cooldown: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class EmpoweredAutoBuffRule:
@@ -427,11 +490,13 @@ class EmpoweredAutoBuffRule:
     reduced_crit_ratio: AnyValueRef
     natural_crit_true_damage_ratio: AnyValueRef
 
+
 @dataclass(frozen=True, slots=True)
 class DecayingAttackStacks:
     per_stack: AnyValueRef
     max_stacks: AnyValueRef
     stack_duration: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class RefundedAttackWindow:
@@ -441,11 +506,13 @@ class RefundedAttackWindow:
     refund_per_attack: AnyValueRef
     refund_per_crit: AnyValueRef
 
+
 @dataclass(frozen=True, slots=True)
 class SwingScheduleRule:
     decaying_stacks: DecayingAttackStacks | None
     refunded_window: RefundedAttackWindow | None
     schedules_single_rotation: bool
+
 
 class ProcTrigger(Enum):
     COARSE = "coarse"
@@ -453,23 +520,28 @@ class ProcTrigger(Enum):
     ABILITY_DAMAGE = "ability_damage"
     DAMAGE_THRESHOLD = "damage_threshold"
 
+
 @dataclass(frozen=True, slots=True)
 class DamageThreshold:
     share_of_max_health: AnyValueRef
     window_seconds: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class ChargedSplash:
     charges: AnyValueRef
     single_target_multiplier: AnyValueRef
 
+
 @dataclass(frozen=True, slots=True)
 class StackGate:
     required: AnyValueRef
     window_seconds: AnyValueRef
 
+
 class ShieldStacking(Enum):
     ADDITIVE = "additive"
+
 
 @dataclass(frozen=True, slots=True)
 class SelfShield:
@@ -479,6 +551,7 @@ class SelfShield:
     ranged_bonus_ad_ratio: AnyValueRef
     duration: AnyValueRef
     stacking: ShieldStacking
+
 
 @dataclass(frozen=True, slots=True)
 class CooldownProcRule:
@@ -495,11 +568,13 @@ class CooldownProcRule:
     stacks: StackGate | None
     self_shield: SelfShield | None
 
+
 @dataclass(frozen=True, slots=True)
 class UltimateProcRule:
     formula: DamageFormula
     duration: AnyValueRef
     mr_reduction: AnyValueRef | None
+
 
 @dataclass(frozen=True, slots=True)
 class SpellbladeRule:
@@ -513,10 +588,12 @@ class SpellbladeRule:
     self_heal_ap_ratio: AnyValueRef | None
     self_heal_bonus_health_ratio: AnyValueRef | None
 
+
 class PeriodicCadence(Enum):
     REFRESHED_BURN = "refreshed_burn"
     CONTINUOUS_AURA = "continuous_aura"
     FIXED_INTERVAL = "fixed_interval"
+
 
 @dataclass(frozen=True, slots=True)
 class PeriodicRule:
@@ -527,15 +604,18 @@ class PeriodicRule:
     aoe_range_units: AnyValueRef | None
     self_heal_share: AnyValueRef | None
 
+
 @dataclass(frozen=True, slots=True)
 class ActiveCastRule:
     formula: DamageFormula
     cooldown: AnyValueRef
     lifesteal_effectiveness: AnyValueRef | None
 
+
 class Resistance(Enum):
     ARMOR = "armor"
     MAGIC_RESIST = "magic_resist"
+
 
 @dataclass(frozen=True, slots=True)
 class StackRamp:
@@ -545,12 +625,14 @@ class StackRamp:
     leading_stacks: AnyValueRef
     model: RampModel
 
+
 @dataclass(frozen=True, slots=True)
 class ResistanceShredRule:
     resistance: Resistance
     ramp: StackRamp
     typing: Typing
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class DeltaAmpRule:
@@ -563,6 +645,7 @@ class DeltaAmpRule:
     subject: Subject
     lane_chain_rank: int
 
+
 @dataclass(frozen=True, slots=True)
 class PartAmpRule:
     pool: Pool
@@ -573,8 +656,10 @@ class PartAmpRule:
     bonus_typing: BonusTyping
     subject: Subject
 
+
 class CritOccurrence(Enum):
     FIRST_ATTACK = "first_attack"
+
 
 @dataclass(frozen=True, slots=True)
 class ForcedCritHeal:
@@ -583,11 +668,13 @@ class ForcedCritHeal:
     missing_health_ratio: AnyValueRef
     temporary_health_duration: AnyValueRef
 
+
 @dataclass(frozen=True, slots=True)
 class CritDamageBonusRule:
     bonus: AnyValueRef
     typing: Typing
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ForcedCritRule:
@@ -598,17 +685,20 @@ class ForcedCritRule:
     typing: Typing
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class AttackCooldownRefundRule:
     refund_fraction: AnyValueRef
     trigger: TriggerEvent
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class ExecuteRule:
     threshold: AnyValueRef
     typing: Typing
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ShieldBypassRule:
@@ -618,6 +708,7 @@ class ShieldBypassRule:
     typing: Typing
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class DamageDeferralRule:
     mechanic: DefenseMechanic
@@ -625,14 +716,17 @@ class DamageDeferralRule:
     exclusivity: DefenseExclusivity
     values: tuple[AnyValueRef, ...]
 
+
 class SustainStat(Enum):
     LIFESTEAL_PERCENT = "lifesteal_percent"
     OMNIVAMP_PERCENT = "omnivamp_percent"
+
 
 @dataclass(frozen=True, slots=True)
 class RampSaturation:
     per_second: AnyValueRef
     maximum: AnyValueRef
+
 
 @dataclass(frozen=True, slots=True)
 class SustainStatRule:
@@ -642,17 +736,20 @@ class SustainStatRule:
     arms_at: RampSaturation | None
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class PostMitigationHealRule:
     ratio: AnyValueRef
     area_effectiveness: AnyValueRef
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class OnHitHealRule:
     amount: AnyValueRef
     trigger: TriggerEvent
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ResourceDrainRule:
@@ -663,6 +760,7 @@ class ResourceDrainRule:
     tick_interval: AnyValueRef
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class ManaSpentHealRule:
     heal_ratio: AnyValueRef
@@ -670,6 +768,7 @@ class ManaSpentHealRule:
     cap_per_second: AnyValueRef
     damage_taken_to_mana_ratio: AnyValueRef
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class RegenerationRule:
@@ -680,10 +779,12 @@ class RegenerationRule:
     tick_interval: AnyValueRef
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class BelowHalfHealingRule:
     bonus: AnyValueRef
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ReceivedHealingRule:
@@ -691,6 +792,7 @@ class ReceivedHealingRule:
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
     values: tuple[AnyValueRef, ...]
+
 
 class DerivedStat(Enum):
     ABILITY_POWER = "ability_power"
@@ -708,6 +810,7 @@ class DerivedStat(Enum):
     ARMOR_PENETRATION_PERCENT = "armor_penetration_percent"
     ARMOR_PENETRATION_BONUS_PERCENT = "armor_penetration_bonus_percent"
 
+
 class StatBasis(Enum):
     BONUS_MANA = "bonus_mana"
     MAX_MANA = "max_mana"
@@ -717,10 +820,12 @@ class StatBasis(Enum):
     BONUS_MANA_REGEN_PERCENT = "bonus_mana_regen_percent"
     TOTAL_MOVE_SPEED = "total_move_speed"
 
+
 class StatAvailability(Enum):
     ALWAYS = "always"
     ASSUMED_ACTIVE = "assumed_active"
     BUILD_OPTION = "build_option"
+
 
 @dataclass(frozen=True, slots=True)
 class StatConversionRule:
@@ -732,6 +837,7 @@ class StatConversionRule:
     availability: StatAvailability
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class StatMultiplierRule:
     granted: DerivedStat
@@ -739,15 +845,18 @@ class StatMultiplierRule:
     availability: StatAvailability
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class PenetrationChannelRule:
     granted: DerivedStat
     availability: StatAvailability
     subject: Subject
 
+
 class RestrictedChannel(Enum):
     SUMMONER_SPELL_HASTE = "summoner_spell_haste"
     MINION_CLASS_ON_HIT = "minion_class_on_hit"
+
 
 @dataclass(frozen=True, slots=True)
 class RestrictedPacket:
@@ -755,14 +864,14 @@ class RestrictedPacket:
     damage_class: DamageClass
     mechanic: str
 
+
 RESTRICTED_CHANNEL_PACKETS: dict[RestrictedChannel, RestrictedPacket | None] = {
     RestrictedChannel.SUMMONER_SPELL_HASTE: None,
     RestrictedChannel.MINION_CLASS_ON_HIT: RestrictedPacket(
-        target_class="minion",
-        damage_class=DamageClass.PHYSICAL,
-        mechanic="Helping Hand",
+        target_class="minion", damage_class=DamageClass.PHYSICAL, mechanic="Helping Hand"
     ),
 }
+
 
 @dataclass(frozen=True, slots=True)
 class RestrictedChannelRule:
@@ -770,6 +879,7 @@ class RestrictedChannelRule:
     amount: AnyValueRef
     availability: StatAvailability
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ResourceRestoreRule:
@@ -779,6 +889,7 @@ class ResourceRestoreRule:
     ticks: AnyValueRef
     availability: StatAvailability
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ManaflowRule:
@@ -792,6 +903,7 @@ class ManaflowRule:
     availability: StatAvailability
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class StackedStatRule:
     granted: DerivedStat
@@ -804,6 +916,7 @@ class StackedStatRule:
     availability: StatAvailability
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class FlatStatGrantRule:
     granted: DerivedStat
@@ -814,6 +927,7 @@ class FlatStatGrantRule:
     availability: StatAvailability
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class StatAuraRule:
     granted: DerivedStat
@@ -821,6 +935,7 @@ class StatAuraRule:
     radius: AnyValueRef
     availability: StatAvailability
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ThresholdRegenRule:
@@ -833,6 +948,7 @@ class ThresholdRegenRule:
     availability: StatAvailability
     subject: Subject
 
+
 @dataclass(frozen=True, slots=True)
 class UltimateRefundRule:
     base_ratio: AnyValueRef
@@ -840,6 +956,7 @@ class UltimateRefundRule:
     trigger_window: AnyValueRef
     availability: StatAvailability
     subject: Subject
+
 
 @dataclass(frozen=True, slots=True)
 class ActiveWindowCastEconomyRule:
@@ -849,7 +966,9 @@ class ActiveWindowCastEconomyRule:
     availability: StatAvailability
     subject: Subject
 
+
 DURABILITY_STATS: frozenset[DerivedStat] = frozenset({DerivedStat.HEALTH, DerivedStat.HEALTH_REGEN})
+
 
 class DefenseMechanic(Enum):
     SHIELD_OF_DURAND = "shield_of_durand"
@@ -877,6 +996,7 @@ class DefenseMechanic(Enum):
     UNDAUNTED = "undaunted"
     RESILIENCE = "resilience"
     THORNS = "thorns"
+
 
 class DefenseField(Enum):
     MAGIC_SHIELD = "magic_shield"
@@ -935,11 +1055,13 @@ class DefenseField(Enum):
     STARTING_STASIS_DURATION = "starting_stasis_duration"
     STARTING_STASIS_SOURCE = "starting_stasis_source"
 
+
 class DefenseCombine(Enum):
     SET = "set"
     ADD = "add"
     MULTIPLY = "multiply"
     FILL_IF_EMPTY = "fill_if_empty"
+
 
 DEFENSE_FIELD_COMBINE: dict[DefenseField, DefenseCombine] = {
     DefenseField.MAGIC_SHIELD: DefenseCombine.ADD,
@@ -999,20 +1121,24 @@ DEFENSE_FIELD_COMBINE: dict[DefenseField, DefenseCombine] = {
     DefenseField.STARTING_STASIS_SOURCE: DefenseCombine.SET,
 }
 
+
 class DefenseExclusivity(Enum):
     NONE = "none"
     LIFELINE = "lifeline"
     ANNUL = "annul"
     STASIS = "stasis"
 
+
 class DefenseOption(Enum):
     STARTING_ICHORSHIELD = "starting_ichorshield"
     STASIS_ACTIVE_SECONDS = "stasis_active_seconds"
+
 
 class ShieldAbsorbs(Enum):
     ALL = "all"
     MAGIC = "magic"
     PHYSICAL = "physical"
+
 
 @dataclass(frozen=True, slots=True)
 class OpeningDefenseRule:
@@ -1021,6 +1147,7 @@ class OpeningDefenseRule:
     exclusivity: DefenseExclusivity
     option: DefenseOption | None
     values: tuple[AnyValueRef, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class ThresholdDefenseRule:
@@ -1032,6 +1159,7 @@ class ThresholdDefenseRule:
     absorbs: ShieldAbsorbs | None
     values: tuple[AnyValueRef, ...]
 
+
 @dataclass(frozen=True, slots=True)
 class CombatStateRule:
     mechanic: DefenseMechanic
@@ -1039,6 +1167,7 @@ class CombatStateRule:
     exclusivity: DefenseExclusivity
     option: DefenseOption | None
     values: tuple[AnyValueRef, ...]
+
 
 @dataclass(frozen=True, slots=True)
 class ReactiveRule:
@@ -1049,6 +1178,7 @@ class ReactiveRule:
     absorbs: ShieldAbsorbs | None
     damage_class: DamageClass | None
     values: tuple[AnyValueRef, ...]
+
 
 class AllyProducer(Enum):
     EVERLASTING = "everlasting"
@@ -1079,6 +1209,7 @@ class AllyProducer(Enum):
     INSPIRING_SPEECH = "inspiring_speech"
     BREAKING_SHOCKWAVE = "breaking_shockwave"
 
+
 class PacketKind(Enum):
     HEAL = "heal"
     SHIELD = "shield"
@@ -1095,11 +1226,14 @@ class PacketKind(Enum):
     RESOURCE = "resource"
     ITEM_DENIAL = "item_denial"
 
+
 def is_packet_kind(packet: Mapping[str, object], kind: PacketKind) -> bool:
     return packet.get("kind") == kind.value
 
+
 def is_denial_receipt(packet: Mapping[str, object]) -> bool:
     return is_packet_kind(packet, PacketKind.ITEM_DENIAL)
+
 
 class PacketTrigger(Enum):
     FIGHT_START = "fight_start"
@@ -1110,6 +1244,7 @@ class PacketTrigger(Enum):
     ALLY_HEAL_OR_SHIELD = "ally_heal_or_shield"
     ALLY_DAMAGE_DEALT = "ally_damage_dealt"
     ITEM_ACTIVE = "item_active"
+
 
 class Recipients(Enum):
     SELF = "self"
@@ -1122,25 +1257,30 @@ class Recipients(Enum):
     ENEMIES = "enemies"
     TRIGGERING_ENEMY = "triggering_enemy"
 
+
 class Persistence(Enum):
     SINGLE_MOMENT = "single_moment"
     TIMED_WINDOW = "timed_window"
     PERSISTENT_AURA = "persistent_aura"
+
 
 @dataclass(frozen=True, slots=True)
 class PacketSpec:
     kind: PacketKind
     recipients: Recipients
 
+
 class LevelSubject(Enum):
     HOLDER = "your level"
     RECIPIENT = "target's level"
+
 
 @dataclass(frozen=True, slots=True)
 class DeclaredRamp:
     min_key: str
     max_key: str
     subject: LevelSubject
+
 
 @dataclass(frozen=True, slots=True)
 class LevelRamp:
@@ -1150,6 +1290,7 @@ class LevelRamp:
     @property
     def min_key(self) -> str:
         return self.reference.min_key
+
 
 @dataclass(frozen=True, slots=True)
 class AllyPacketRule:
@@ -1161,6 +1302,7 @@ class AllyPacketRule:
     redirects_incoming_damage: bool
     values: tuple[AnyValueRef, ...]
     ramps: tuple[LevelRamp, ...]
+
 
 RulePayload = (
     ActiveCastRule
@@ -1260,8 +1402,9 @@ PAYLOAD_FAMILY: dict[type, RuleFamily] = {
     ReactiveRule: RuleFamily.REACTIVE,
 }
 
-DefensePayload = (OpeningDefenseRule | ThresholdDefenseRule | CombatStateRule | ReactiveRule | DamageDeferralRule | ReceivedHealingRule)
+DefensePayload = OpeningDefenseRule | ThresholdDefenseRule | CombatStateRule | ReactiveRule | DamageDeferralRule | ReceivedHealingRule
 DEFENSE_PAYLOAD_TYPES: tuple[type[DefensePayload], ...] = get_args(DefensePayload)
+
 
 @dataclass(frozen=True, slots=True)
 class BehaviorRule:
@@ -1273,8 +1416,10 @@ class BehaviorRule:
     receipt: SourceReceipt
     zero_policy: ZeroPolicy
 
+
 def validate_rule(rule: BehaviorRule) -> None:
     pass
+
 
 @dataclass(frozen=True, slots=True)
 class PayloadStructure:
@@ -1282,15 +1427,16 @@ class PayloadStructure:
     required: tuple[str, ...] = ()
     optional: tuple[str, ...] = ()
 
+
 STRIKE_PAYLOAD_STRUCTURE: dict[type, PayloadStructure] = {
     OnHitStrikeRule: PayloadStructure(formula=True),
     EmpoweredHitRule: PayloadStructure(formula=True, required=("max_procs",)),
     RepeatingStrikeRule: PayloadStructure(formula=True, required=("hits_required",)),
     ShapedChargeRule: PayloadStructure(formula=True, required=("cooldown",)),
     UltimateProcRule: PayloadStructure(formula=True, required=("duration",), optional=("mr_reduction",)),
-    ActiveCastRule: PayloadStructure(formula=True, required=("cooldown",), optional=("lifesteal_effectiveness",),),
+    ActiveCastRule: PayloadStructure(formula=True, required=("cooldown",), optional=("lifesteal_effectiveness",)),
     EmpoweredAutoBuffRule: PayloadStructure(
-        required=("bonus_attack_speed_percent", "empowered_auto_count", "duration", "reduced_crit_ratio", "natural_crit_true_damage_ratio",)
+        required=("bonus_attack_speed_percent", "empowered_auto_count", "duration", "reduced_crit_ratio", "natural_crit_true_damage_ratio")
     ),
 }
 
@@ -1304,9 +1450,9 @@ SUSTAIN_PAYLOAD_REFERENCES: dict[type, tuple[str, ...]] = {
     SustainStatRule: ("percent",),
     OnHitHealRule: ("amount",),
     PostMitigationHealRule: ("ratio", "area_effectiveness"),
-    ResourceDrainRule: ("restoration_per_second", "combat_restoration_per_second", "combat_window", "health_conversion", "tick_interval",),
-    ManaSpentHealRule: ("heal_ratio", "cap_per_cast", "cap_per_second", "damage_taken_to_mana_ratio",),
-    RegenerationRule: ("total_melee", "total_reduced", "duration", "missing_health_cap", "tick_interval",),
+    ResourceDrainRule: ("restoration_per_second", "combat_restoration_per_second", "combat_window", "health_conversion", "tick_interval"),
+    ManaSpentHealRule: ("heal_ratio", "cap_per_cast", "cap_per_second", "damage_taken_to_mana_ratio"),
+    RegenerationRule: ("total_melee", "total_reduced", "duration", "missing_health_cap", "tick_interval"),
     BelowHalfHealingRule: ("bonus",),
 }
 
@@ -1318,7 +1464,7 @@ STAT_DERIVATION_REQUIRED_REFERENCES: dict[type, tuple[str, ...]] = {
     PenetrationChannelRule: (),
     RestrictedChannelRule: ("amount",),
     ResourceRestoreRule: ("share_of_maximum", "duration", "ticks"),
-    ManaflowRule: ("charge_interval", "bonus_mana_per_trigger", "bonus_mana_per_champion", "bonus_mana_max",),
+    ManaflowRule: ("charge_interval", "bonus_mana_per_trigger", "bonus_mana_per_champion", "bonus_mana_max"),
     StackedStatRule: ("per_stack",),
     FlatStatGrantRule: ("amount",),
     StatAuraRule: ("reduction", "radius"),
@@ -1329,8 +1475,8 @@ STAT_DERIVATION_REQUIRED_REFERENCES: dict[type, tuple[str, ...]] = {
         "champion_damage_cooldown",
         "nonchampion_damage_cooldown",
     ),
-    UltimateRefundRule: ("base_ratio", "per_lethality_ratio", "trigger_window",),
-    ActiveWindowCastEconomyRule: ("resource_cost_multiplier", "basic_cooldown_progress_multiplier", "window",),
+    UltimateRefundRule: ("base_ratio", "per_lethality_ratio", "trigger_window"),
+    ActiveWindowCastEconomyRule: ("resource_cost_multiplier", "basic_cooldown_progress_multiplier", "window"),
 }
 
 STAT_DERIVATION_OPTIONAL_REFERENCES: dict[type, tuple[str, ...]] = {
@@ -1340,7 +1486,7 @@ STAT_DERIVATION_OPTIONAL_REFERENCES: dict[type, tuple[str, ...]] = {
     RestrictedChannelRule: (),
     ResourceRestoreRule: (),
     ManaflowRule: ("max_charges", "transform_bonus_mana"),
-    StackedStatRule: ("max_stacks", "cap", "flat_base", "duration", "grants_level_at_max",),
+    StackedStatRule: ("max_stacks", "cap", "flat_base", "duration", "grants_level_at_max"),
     FlatStatGrantRule: ("duration", "cooldown", "trigger_window"),
     StatAuraRule: (),
     ThresholdRegenRule: (),
@@ -1352,20 +1498,18 @@ STAT_DERIVATION_PAYLOADS: tuple[type, ...] = tuple(STAT_DERIVATION_REQUIRED_REFE
 
 STAT_DERIVATION_TARGET_PAYLOADS: tuple[type, ...] = (StatAuraRule,)
 
-STAT_DERIVATION_UNGRANTED_PAYLOADS: tuple[type, ...] = (UltimateRefundRule, ActiveWindowCastEconomyRule, RestrictedChannelRule,)
+STAT_DERIVATION_UNGRANTED_PAYLOADS: tuple[type, ...] = (UltimateRefundRule, ActiveWindowCastEconomyRule, RestrictedChannelRule)
 
-STAT_CHANNEL_PAYLOADS: tuple[type, ...] = (PenetrationChannelRule, RestrictedChannelRule,)
+STAT_CHANNEL_PAYLOADS: tuple[type, ...] = (PenetrationChannelRule, RestrictedChannelRule)
 
 PayloadValidator = Callable[[BehaviorRule, RulePayload], None]
 
-PAYLOAD_VALIDATORS: dict[type, Any] = {}
-
-
-
+PAYLOAD_VALIDATORS: dict[type, object] = {}
 
 
 def is_value_reference(value: object) -> bool:
     return isinstance(value, VALUE_REF_TYPES)
+
 
 class KernelField(NamedTuple):
     name: str
@@ -1373,12 +1517,14 @@ class KernelField(NamedTuple):
     lane: EngineLane
     rule_id: str
 
+
 @dataclass(frozen=True, slots=True)
 class FightFacts:
     level: int
     fight_duration_seconds: float
     target_bonus_health: float
     holder_is_melee: bool
+
 
 @dataclass(frozen=True, slots=True)
 class BuildContext:
@@ -1388,6 +1534,7 @@ class BuildContext:
     fight_duration_seconds: float
     target_bonus_health: float
     holder_is_melee: bool
+
 
 @dataclass(frozen=True, slots=True)
 class DefenseSubject:
@@ -1414,10 +1561,12 @@ class DefenseSubject:
             raise ValueError(f"{owner} option {option.value!r} was supplied but the subject " "carries no typed option reader")
         return self.option_value(owner, option.value)
 
+
 @dataclass(frozen=True, slots=True)
 class DefenseOutcome:
     fields: tuple[KernelField, ...]
     notes: tuple[str, ...]
+
 
 def compiled_value(fields: Iterable[KernelField], name: str, stop: type[Exception], missing: str) -> float:
     for field in fields:
@@ -1425,7 +1574,8 @@ def compiled_value(fields: Iterable[KernelField], name: str, stop: type[Exceptio
             return float(field.value)
     raise stop(missing)
 
-def sole_declaration[T](items: Sequence[T], owners: Sequence[str], payload_type: type, stop: type[Exception],) -> T | None:
+
+def sole_declaration[T](items: Sequence[T], owners: Sequence[str], payload_type: type, stop: type[Exception]) -> T | None:
     if not items:
         return None
     if len(items) > 1:
@@ -1436,22 +1586,16 @@ def sole_declaration[T](items: Sequence[T], owners: Sequence[str], payload_type:
         )
     return items[0]
 
+
 def sole_declared[T](
-    lookup: Callable[[Sequence[str], type], Sequence[T]],
-    owners: Sequence[str],
-    payload_type: type,
-    stop: type[Exception],
+    lookup: Callable[[Sequence[str], type], Sequence[T]], owners: Sequence[str], payload_type: type, stop: type[Exception]
 ) -> T | None:
     declared = lookup(owners, payload_type)
     return sole_declaration(declared, [item.owner for item in declared], payload_type, stop)
 
+
 def flat_fields(
-    rule: BehaviorRule,
-    references: Sequence[tuple[str, AnyValueRef]],
-    lane: EngineLane,
-    stop: type[Exception],
-    *,
-    reader: str,
+    rule: BehaviorRule, references: Sequence[tuple[str, AnyValueRef]], lane: EngineLane, stop: type[Exception], *, reader: str
 ) -> tuple[KernelField, ...]:
     try:
         values = resolve_flat([reference for _, reference in references])
@@ -1466,6 +1610,7 @@ def flat_fields(
         for (name, _), value in zip(references, values, strict=False)
     )
 
+
 class CompiledSlot:
     __slots__ = ()
     rule: BehaviorRule
@@ -1474,35 +1619,183 @@ class CompiledSlot:
     missing: ClassVar[str]
 
     def value(self, name: str) -> float:
-        return compiled_value(self.fields, name, self.stop, self.missing.format(mechanic_id=self.rule.mechanic_id, name=name),)
+        return compiled_value(self.fields, name, self.stop, self.missing.format(mechanic_id=self.rule.mechanic_id, name=name))
+
 
 __all__ = [
-    'ACTIVATION_TYPES', 'AMP_CHAIN_ORDER', 'COMPILABILITY_TYPES', 'CONSUMPTION_TYPES', 'DEFENSE_FIELD_COMBINE',
-    'DEFENSE_PAYLOAD_TYPES', 'DURABILITY_STATS', 'FLOOR_TYPES', 'MAGNITUDE_TYPES', 'PAYLOAD_FAMILY', 'PAYLOAD_VALIDATORS',
-    'PERIODIC_CADENCE_FIELDS', 'RESTRICTED_CHANNEL_PACKETS', 'RULE_FAMILY_COUNT', 'SCALING_TYPES', 'STAT_CHANNEL_PAYLOADS',
-    'STAT_DERIVATION_OPTIONAL_REFERENCES', 'STAT_DERIVATION_PAYLOADS', 'STAT_DERIVATION_REQUIRED_REFERENCES',
-    'STAT_DERIVATION_TARGET_PAYLOADS', 'STAT_DERIVATION_UNGRANTED_PAYLOADS', 'SUBJECT_AUTHORITY', 'SUSTAIN_PAYLOAD_REFERENCES',
-    'SUSTAIN_VALUE_PAYLOADS', 'AbsoluteWindow', 'Activation', 'ActiveCastRule', 'ActiveWindowCastEconomyRule', 'AfterTrigger',
-    'AllyPacketRule', 'AllyProducer', 'Always', 'AmpChainSlot', 'AtLeast', 'AttackCooldownRefundRule', 'Basis', 'BehaviorRule',
-    'BelowHalfHealingRule', 'BonusTyping', 'BuildContext', 'ChainTargets', 'ChargedSplash', 'CombatStateRule', 'Comparison',
-    'Compilability', 'Compilable', 'CompiledSlot', 'Consumption', 'CooldownProcRule', 'CritDamageBonusRule', 'CritOccurrence',
-    'DamageDeferralRule', 'DamageFormula', 'DamageThreshold', 'DecayingAttackStacks', 'DeclaredRamp', 'DefenseCombine',
-    'DefenseExclusivity', 'DefenseField', 'DefenseMechanic', 'DefenseOption', 'DefenseOutcome', 'DefensePayload',
-    'DefenseSubject', 'DeltaAmpRule', 'DerivedStat', 'EmpoweredAutoBuffRule', 'EmpoweredHitRule', 'EnergizedCharge', 'EngineLane',
-    'ExcludeTrigger', 'ExecuteRule', 'Fixed', 'FlatStatGrantRule', 'Floor', 'ForcedCritHeal', 'ForcedCritRule', 'HolderStat',
-    'Isolation', 'KernelField', 'LevelRamp', 'LevelSteppedRate', 'LevelSubject', 'LivePredicate', 'Magnitude',
-    'ManaSpentHealRule', 'ManaflowRule', 'MeleeRangedSplit', 'NEvents', 'NextEventOnly', 'NoFloor', 'NoScaling', 'OnHitHealRule',
-    'OnHitStrikeRule', 'OpeningDefenseRule', 'PacketKind', 'PacketSpec', 'PacketTrigger', 'PartAmpRule', 'PenetrationChannelRule',
-    'PeriodicCadence', 'PeriodicRule', 'Persist', 'Persistence', 'Pool', 'PostMitigationHealRule', 'Probe', 'ProcTrigger',
-    'RampModel', 'RampPerSecond', 'RampPerStack', 'RampSaturation', 'ReactiveRule', 'ReceiptOnly', 'ReceiptScope',
-    'ReceivedHealingRule', 'Recipients', 'RefundedAttackWindow', 'RegenerationRule', 'RepeatingStrikeRule', 'Resistance',
-    'ResistanceShredRule', 'ResourceDrainRule', 'ResourceRestoreRule', 'RestrictedChannel', 'RestrictedChannelRule',
-    'RestrictedPacket', 'RuleFamily', 'RulePayload', 'Scaling', 'SecondaryTargetRule', 'SelfShield', 'ShieldStacking',
-    'ShapedChargeRule', 'ShieldAbsorbs', 'ShieldBypassRule', 'SpellbladeRule', 'StackGate', 'StackRamp', 'StackedStatRule',
-    'StatAuraRule', 'StatAvailability', 'StatBasis', 'StatConversionRule', 'StatMultiplierRule', 'StatScaled', 'Subject',
-    'SustainStat', 'SustainStatRule', 'SwingScheduleRule', 'TargetBonusHealthScaled', 'TemporaryLethality', 'Term',
-    'ThresholdDefenseRule', 'ThresholdRegenRule', 'TimesMissingHealth', 'TimesValue', 'TriggerEvent', 'TriggerWindow', 'Typing',
-    'UltimateProcRule', 'UltimateRefundRule', 'UtilityDimension', 'WindowBoundary', 'WindowMerge', 'ZeroPolicy', 'chain_rank',
-    'compiled_value', 'flat_fields', 'is_denial_receipt', 'is_packet_kind', 'is_value_reference', 'sole_declaration',
-    'sole_declared', 'validate_rule',
+    "ACTIVATION_TYPES",
+    "AMP_CHAIN_ORDER",
+    "COMPILABILITY_TYPES",
+    "CONSUMPTION_TYPES",
+    "DEFENSE_FIELD_COMBINE",
+    "DEFENSE_PAYLOAD_TYPES",
+    "DURABILITY_STATS",
+    "FLOOR_TYPES",
+    "MAGNITUDE_TYPES",
+    "PAYLOAD_FAMILY",
+    "PAYLOAD_VALIDATORS",
+    "PERIODIC_CADENCE_FIELDS",
+    "RESTRICTED_CHANNEL_PACKETS",
+    "RULE_FAMILY_COUNT",
+    "SCALING_TYPES",
+    "STAT_CHANNEL_PAYLOADS",
+    "STAT_DERIVATION_OPTIONAL_REFERENCES",
+    "STAT_DERIVATION_PAYLOADS",
+    "STAT_DERIVATION_REQUIRED_REFERENCES",
+    "STAT_DERIVATION_TARGET_PAYLOADS",
+    "STAT_DERIVATION_UNGRANTED_PAYLOADS",
+    "SUBJECT_AUTHORITY",
+    "SUSTAIN_PAYLOAD_REFERENCES",
+    "SUSTAIN_VALUE_PAYLOADS",
+    "AbsoluteWindow",
+    "Activation",
+    "ActiveCastRule",
+    "ActiveWindowCastEconomyRule",
+    "AfterTrigger",
+    "AllyPacketRule",
+    "AllyProducer",
+    "Always",
+    "AmpChainSlot",
+    "AtLeast",
+    "AttackCooldownRefundRule",
+    "Basis",
+    "BehaviorRule",
+    "BelowHalfHealingRule",
+    "BonusTyping",
+    "BuildContext",
+    "ChainTargets",
+    "ChargedSplash",
+    "CombatStateRule",
+    "Comparison",
+    "Compilability",
+    "Compilable",
+    "CompiledSlot",
+    "Consumption",
+    "CooldownProcRule",
+    "CritDamageBonusRule",
+    "CritOccurrence",
+    "DamageDeferralRule",
+    "DamageFormula",
+    "DamageThreshold",
+    "DecayingAttackStacks",
+    "DeclaredRamp",
+    "DefenseCombine",
+    "DefenseExclusivity",
+    "DefenseField",
+    "DefenseMechanic",
+    "DefenseOption",
+    "DefenseOutcome",
+    "DefensePayload",
+    "DefenseSubject",
+    "DeltaAmpRule",
+    "DerivedStat",
+    "EmpoweredAutoBuffRule",
+    "EmpoweredHitRule",
+    "EnergizedCharge",
+    "EngineLane",
+    "ExcludeTrigger",
+    "ExecuteRule",
+    "Fixed",
+    "FlatStatGrantRule",
+    "Floor",
+    "ForcedCritHeal",
+    "ForcedCritRule",
+    "HolderStat",
+    "Isolation",
+    "KernelField",
+    "LevelRamp",
+    "LevelSteppedRate",
+    "LevelSubject",
+    "LivePredicate",
+    "Magnitude",
+    "ManaSpentHealRule",
+    "ManaflowRule",
+    "MeleeRangedSplit",
+    "NEvents",
+    "NextEventOnly",
+    "NoFloor",
+    "NoScaling",
+    "OnHitHealRule",
+    "OnHitStrikeRule",
+    "OpeningDefenseRule",
+    "PacketKind",
+    "PacketSpec",
+    "PacketTrigger",
+    "PartAmpRule",
+    "PenetrationChannelRule",
+    "PeriodicCadence",
+    "PeriodicRule",
+    "Persist",
+    "Persistence",
+    "Pool",
+    "PostMitigationHealRule",
+    "Probe",
+    "ProcTrigger",
+    "RampModel",
+    "RampPerSecond",
+    "RampPerStack",
+    "RampSaturation",
+    "ReactiveRule",
+    "ReceiptOnly",
+    "ReceiptScope",
+    "ReceivedHealingRule",
+    "Recipients",
+    "RefundedAttackWindow",
+    "RegenerationRule",
+    "RepeatingStrikeRule",
+    "Resistance",
+    "ResistanceShredRule",
+    "ResourceDrainRule",
+    "ResourceRestoreRule",
+    "RestrictedChannel",
+    "RestrictedChannelRule",
+    "RestrictedPacket",
+    "RuleFamily",
+    "RulePayload",
+    "Scaling",
+    "SecondaryTargetRule",
+    "SelfShield",
+    "ShieldStacking",
+    "ShapedChargeRule",
+    "ShieldAbsorbs",
+    "ShieldBypassRule",
+    "SpellbladeRule",
+    "StackGate",
+    "StackRamp",
+    "StackedStatRule",
+    "StatAuraRule",
+    "StatAvailability",
+    "StatBasis",
+    "StatConversionRule",
+    "StatMultiplierRule",
+    "StatScaled",
+    "Subject",
+    "SustainStat",
+    "SustainStatRule",
+    "SwingScheduleRule",
+    "TargetBonusHealthScaled",
+    "TemporaryLethality",
+    "Term",
+    "ThresholdDefenseRule",
+    "ThresholdRegenRule",
+    "TimesMissingHealth",
+    "TimesValue",
+    "TriggerEvent",
+    "TriggerWindow",
+    "Typing",
+    "UltimateProcRule",
+    "UltimateRefundRule",
+    "UtilityDimension",
+    "WindowBoundary",
+    "WindowMerge",
+    "ZeroPolicy",
+    "chain_rank",
+    "compiled_value",
+    "flat_fields",
+    "is_denial_receipt",
+    "is_packet_kind",
+    "is_value_reference",
+    "sole_declaration",
+    "sole_declared",
+    "validate_rule",
 ]

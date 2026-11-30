@@ -9,16 +9,17 @@ from .contract_vocabulary import REQUIRED_CHAMPION_SLOTS, coverage
 from .engine import SlotCtx
 from .module_helpers import ability_slot, no_damage, ranked_slot
 from .packet_module import build_packet_module
-from .shared_option_keys import (GATHERING_STORM_OPTION, W_BLOCKED_EVENT_IDS, W_BLOCKED_SKILLSHOTS, W_WINDOW,)
+from .shared_option_keys import GATHERING_STORM_OPTION, W_BLOCKED_EVENT_IDS, W_BLOCKED_SKILLSHOTS, W_WINDOW
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
-from .yasuo_yone import (crit_conversion_certification, crit_conversion_payload, gathering_storm_thrust,)
+from .yasuo_yone import crit_conversion_certification, crit_conversion_payload, gathering_storm_thrust
 
 PACKET_SHA256 = "94e34c2bf9df12ee71c952261d6c8ca2d69773f4e5eb2fc218cd944bada606ac"
 
 CERTIFIED_CONSTANTS, ATOM_IDS = crit_conversion_certification("f375a24fbf0555e1")
 certified_constants, atom_ids = CERTIFIED_CONSTANTS, ATOM_IDS
+
 
 @ability_slot()
 def _way_of_the_wanderer(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -40,7 +41,9 @@ def _way_of_the_wanderer(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any
     entry["atom_ids"] = dict(ATOM_IDS)
     return entry
 
+
 _steel_tempest = gathering_storm_thrust("Yasuo")
+
 
 def _wind_wall(ctx: SlotCtx) -> dict[str, Any] | None:
     ability = ctx.ability()
@@ -70,6 +73,7 @@ def _wind_wall(ctx: SlotCtx) -> dict[str, Any] | None:
         "detail": ("Wind Wall destroys selected marked projectiles during the " f"active window. Source duration: {duration:g}s."),
     }
 
+
 def _per_target_lockout(ability: dict[str, Any], rank: int) -> float:
     raw = str(ability.get("onTargetCdStatic") or "")
     parts = [p.strip() for p in raw.split("/") if p.strip()]
@@ -77,10 +81,12 @@ def _per_target_lockout(ability: dict[str, Any], rank: int) -> float:
         return float(parts[min(max(rank - 1, 0), len(parts) - 1)])
     return float(extract_cooldown(ability, rank) or 0.5)
 
+
 _RIDE_THE_WIND = CachedSentence(
     re.compile(r"generates a stack of Ride the Wind for (?P<seconds>\d+(?:\.\d+)?) seconds" r"[^.]*?stacks up to (?P<stacks>\d+) times"),
     missing=("Yasuo E: the cached entry no longer states Ride the Wind's stack " "life and cap ('for N seconds ... stacks up to N times')"),
 )
+
 
 @ranked_slot
 def _sweeping_blade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -91,9 +97,9 @@ def _sweeping_blade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     per_stack = extract_named(ability, "Bonus Damage per Stack", rank, ctx.stats, ctx.target)
     total = base + stacks * per_stack
     lockout = _per_target_lockout(ability, rank)
-    entry = damage_entry(ability_name(ability), rank, lockout, total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, lockout, total, "magic")
     if requested is None:
-        entry["parts"] = (DamagePart("magic", total, stack_scaled_damage=lambda level: base + level * per_stack,),)
+        entry["parts"] = (DamagePart("magic", total, stack_scaled_damage=lambda level: base + level * per_stack),)
         entry["stack_window"] = {
             "arming_slots": ("E",),
             "max_stacks": max_stacks,
@@ -124,37 +130,29 @@ def _sweeping_blade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     )
     return entry
 
+
 MODULE_CC = {"Q": CC_PER_PART, "E": "none", "R": "knockup", "P": "none", "W": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Yasuo",
     PACKET_SHA256,
     assumption_overrides=(
-        "Q3 (Gathering Storm at 2 stacks) deals the same sourced damage as a normal "
-        "Q.",
+        "Q3 (Gathering Storm at 2 stacks) deals the same sourced damage as a normal " "Q.",
         "Its 0.9s knock-up is an authored control interval on the cast's parts.",
-        "E (Sweeping Blade) prices Ride the Wind stacks: base + N x per-stack bonus, "
-        "capped at 4 stacks.",
+        "E (Sweeping Blade) prices Ride the Wind stacks: base + N x per-stack bonus, " "capped at 4 stacks.",
         "That equals the wiki Total Combined Damage row.",
         "P (Way of the Wanderer) Intent doubles total crit chance, capped at 100%.",
-        "Crits deal 90% of normal crit damage, and excess crit chance converts to 0.5 "
-        "bonus AD per 1%.",
-        "The fight engine applies it to autos and Steel Tempest's crit-eligible AD "
-        "part.",
+        "Crits deal 90% of normal crit damage, and excess crit chance converts to 0.5 " "bonus AD per 1%.",
+        "The fight engine applies it to autos and Steel Tempest's crit-eligible AD " "part.",
         "The Flow shield stays state, with no enemy damage.",
-        "Q (Steel Tempest) splits the flat 20-120 base, which never crits, from the "
-        "105% AD portion.",
-        "That portion crits at the converted crit stats: cached 'damage based on its "
-        "AD ratio can crit'.",
-        "W (Wind Wall) uses the cached active-duration value as a selected "
-        "projectile-defense window.",
-        "The scenario can name source slots or specific event ids "
-        "(w_blocked_event_ids).",
+        "Q (Steel Tempest) splits the flat 20-120 base, which never crits, from the " "105% AD portion.",
+        "That portion crits at the converted crit stats: cached 'damage based on its " "AD ratio can crit'.",
+        "W (Wind Wall) uses the cached active-duration value as a selected " "projectile-defense window.",
+        "The scenario can name source slots or specific event ids " "(w_blocked_event_ids).",
         "Empty lists mean every marked projectile.",
         "Event ids are positional per scenario ('attacker:defender:index').",
         "Build, rank or roster changes renumber them.",
-        "An id that never matches is reported on the survival receipt as "
-        "blocked_event_ids_unmatched.",
+        "An id that never matches is reported on the survival receipt as " "blocked_event_ids_unmatched.",
         "R (Last Breath) keeps the reviewed packet pricing.",
     ),
     single_hit_slots=frozenset({"R"}),

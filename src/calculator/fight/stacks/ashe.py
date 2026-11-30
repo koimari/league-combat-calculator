@@ -15,18 +15,15 @@ from ..results import RotationResult
 from ..state import FightState
 from .account import StackEvent, _resource_ledger, _stack_receipt_row, walks_for
 
+
 class FocusWalk(NamedTuple):
     receipts: list[dict[str, Any]]
     gains: int
     consumes: int
 
+
 def _feed_ashe_focus_stack(
-    stack: Any,
-    swings: list[Any],
-    q_casts: Iterable[Mapping[str, Any]],
-    duration: float,
-    *,
-    q_window_end: float = 0.0,
+    stack: Any, swings: list[Any], q_casts: Iterable[Mapping[str, Any]], duration: float, *, q_window_end: float = 0.0
 ) -> FocusWalk:
     receipts: list[dict[str, Any]] = []
     current = stack.stacks
@@ -34,7 +31,7 @@ def _feed_ashe_focus_stack(
     consumes = 0
     sequence = 0
 
-    def _record(operation: str, amount: float, time: float, source: str, *, status: tuple[bool, str],) -> None:
+    def _record(operation: str, amount: float, time: float, source: str, *, status: tuple[bool, str]) -> None:
         nonlocal current, gains
         accepted, reason = status
         before = current
@@ -63,15 +60,15 @@ def _feed_ashe_focus_stack(
         sequence += 1
         if kind == "consume":
             before = stack.stacks
-            stack.consume(EventStamp(time, sequence), meta={"source": "Ranger's Focus activation"},)
+            stack.consume(EventStamp(time, sequence), meta={"source": "Ranger's Focus activation"})
             after = stack.stacks
             if before >= 4:
                 consumes += 1
-                _record("consume", -(before - after), time, "Ranger's Focus activation", status=(True, ""),)
+                _record("consume", -(before - after), time, "Ranger's Focus activation", status=(True, ""))
             else:
-                _record("consume", 0.0, time, "Ranger's Focus activation", status=(False, "below_cap"),)
+                _record("consume", 0.0, time, "Ranger's Focus activation", status=(False, "below_cap"))
         elif q_window_end > 0.0 and time < q_window_end:
-            _record("gain", 0.0, time, f"auto attack {index}", status=(False, "active_window"),)
+            _record("gain", 0.0, time, f"auto attack {index}", status=(False, "active_window"))
         else:
             before = stack.stacks
             transitions = stack.apply_gain(
@@ -83,19 +80,20 @@ def _feed_ashe_focus_stack(
             after = stack.stacks
             denied = bool(transitions) and transitions[-1].kind == "gain_denied"
             if denied:
-                _record("gain", 0.0, time, f"auto attack {index}", status=(False, "at_cap"),)
+                _record("gain", 0.0, time, f"auto attack {index}", status=(False, "at_cap"))
             else:
-                _record("gain", after - before, time, f"auto attack {index}", status=(True, ""),)
+                _record("gain", after - before, time, f"auto attack {index}", status=(True, ""))
     sequence += 1
     stack.materialize_expiries(duration, sequence=sequence)
     return FocusWalk(receipts, gains, consumes)
+
 
 def _add_ashe_focus(state: FightState, rotation: RotationResult) -> None:
     if not walks_for(state, "Ashe"):
         return
     option = state.champion_options
     q_entry = ability_payload(state.ability_damages, "Q")
-    q_active = bool(option.get(ASHE_FOCUS_ACTIVE, declared_option_default("champion", "Ashe", ASHE_FOCUS_ACTIVE),))
+    q_active = bool(option.get(ASHE_FOCUS_ACTIVE, declared_option_default("champion", "Ashe", ASHE_FOCUS_ACTIVE)))
     is_ashe = bool(q_entry) and str(ability_field(q_entry, "name")) == "Ranger's Focus"
     if not is_ashe and (q_active or ASHE_FOCUS_ACTIVE not in option):
         return
@@ -106,17 +104,16 @@ def _add_ashe_focus(state: FightState, rotation: RotationResult) -> None:
     auto_row = state.breakdown.get("auto_attacks")
     swings = [] if not auto_row else (source_damage_events(auto_row) or [])
     q_casts = [event for event in rotation.cast_events if cast_slot(event) == "Q"]
-    walk = _feed_ashe_focus_stack(stack, swings, q_casts, float(state.fight_duration_seconds), q_window_end=float(state.as_window_end),)
+    walk = _feed_ashe_focus_stack(stack, swings, q_casts, float(state.fight_duration_seconds), q_window_end=float(state.as_window_end))
     closing = stack.stacks
 
     if swings:
-        _add_focus_denial(walk.receipts, "auto_attack_without_identity", "missing_identity",)
+        _add_focus_denial(walk.receipts, "auto_attack_without_identity", "missing_identity")
     for source, reason in (
-        ("unsupported_focus_source:ability_cast", "unsupported_focus_source:ability_cast — only auto-attack " "swings generate Focus",),
+        ("unsupported_focus_source:ability_cast", "unsupported_focus_source:ability_cast — only auto-attack " "swings generate Focus"),
         (
             "unsupported_focus_source:on_hit",
-            "unsupported_focus_source:on_hit — on-hit riders never "
-            "generate Focus (Runaan's bolts excluded)",
+            "unsupported_focus_source:on_hit — on-hit riders never " "generate Focus (Runaan's bolts excluded)",
         ),
     ):
         _add_focus_denial(walk.receipts, source, reason)
@@ -161,7 +158,8 @@ def _add_ashe_focus(state: FightState, rotation: RotationResult) -> None:
     else:
         state.notes.append("Ashe Focus recorded no accepted auto-attack swings " "(the seeded stacks are the whole admission).")
 
-def _add_focus_denial(receipts: list[dict[str, Any]], source: str, reason: str,) -> None:
+
+def _add_focus_denial(receipts: list[dict[str, Any]], source: str, reason: str) -> None:
     receipts.append(
         {
             "owner": "main",

@@ -27,11 +27,7 @@ This is a test helper, not a test module: it holds no assertions.
 import sys
 
 #: Module namespaces whose bindings a test must give back.
-WATCHED_MODULES = (
-    "src.app",
-    "src.calculator.champions.inputs",
-    "src.calculator.rune_effects",
-)
+WATCHED_MODULES = ("src.app", "src.calculator.champions.inputs", "src.calculator.rune_effects")
 
 
 class _Absent:
@@ -68,11 +64,7 @@ def snapshot() -> dict[str, dict]:
 
 def _changed(before: dict, mapping) -> list[str]:
     """Keys of *mapping* whose value differs from what *before* recorded."""
-    return [
-        key
-        for key in before.keys() | mapping.keys()
-        if not _same(before.get(key, _ABSENT), mapping.get(key, _ABSENT))
-    ]
+    return [key for key in before.keys() | mapping.keys() if not _same(before.get(key, _ABSENT), mapping.get(key, _ABSENT))]
 
 
 def _same(was, now) -> bool:
@@ -97,10 +89,7 @@ def restore_and_report(before: dict[str, dict]) -> list[str]:
         if was is None:
             continue
         for key in _changed(was, mapping):
-            report.append(
-                f"{label.format(key)}: "
-                f"{was.get(key, _ABSENT)!r} -> {mapping.get(key, _ABSENT)!r}"
-            )
+            report.append(f"{label.format(key)}: " f"{was.get(key, _ABSENT)!r} -> {mapping.get(key, _ABSENT)!r}")
             if key in was:
                 mapping[key] = was[key]
             else:

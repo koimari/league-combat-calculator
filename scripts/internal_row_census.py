@@ -35,14 +35,9 @@ from typing import Any
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT))
 
-from src.calculator.champions import (
-    registered_champion_names,
-)
+from src.calculator.champions import registered_champion_names
 from src.calculator.pipeline import run_fight
-from src.calculator.scenario import (
-    parse_scenario_request,
-    resolve_scenario,
-)
+from src.calculator.scenario import parse_scenario_request, resolve_scenario
 
 RECEIPT = REPO_ROOT / "docs" / "receipts" / "internal-row-census.json"
 
@@ -50,21 +45,10 @@ RECEIPT = REPO_ROOT / "docs" / "receipts" / "internal-row-census.json"
 #: ``breakdown`` is a table keyed by damage source rather than a list, and
 #: ``breakdown_damage_events`` is the packets its rows author, a third
 #: population that is neither the table nor the top-level stream.
-STREAMS = (
-    "damage_events",
-    "self_healing_events",
-    "control_events",
-    "breakdown",
-    "breakdown_damage_events",
-)
+STREAMS = ("damage_events", "self_healing_events", "control_events", "breakdown", "breakdown_damage_events")
 
 #: The one probe shape, stated so a reader knows what the corpus covers.
-PROBE = {
-    "level": 13,
-    "role": "mid",
-    "fight_duration_seconds": 10.0,
-    "enemy": "Aatrox",
-}
+PROBE = {"level": 13, "role": "mid", "fight_duration_seconds": 10.0, "enemy": "Aatrox"}
 
 
 def _fight(champion: str) -> dict[str, Any]:
@@ -75,22 +59,15 @@ def _fight(champion: str) -> dict[str, Any]:
             "level": PROBE["level"],
             "role": PROBE["role"],
             "items": [],
-            "enemies": [
-                {"champion": PROBE["enemy"], "level": PROBE["level"], "role": "top"}
-            ],
+            "enemies": [{"champion": PROBE["enemy"], "level": PROBE["level"], "role": "top"}],
         },
         deterministic=True,
     )
     resolved = resolve_scenario(request)
     params = replace(
-        resolved.fight_params,
-        fight_duration_seconds=PROBE["fight_duration_seconds"],
-        one_rotation=False,
-        auto_attack_uptime=1.0,
+        resolved.fight_params, fight_duration_seconds=PROBE["fight_duration_seconds"], one_rotation=False, auto_attack_uptime=1.0
     )
-    return run_fight(
-        resolved.champion_data, request.level, list(resolved.items), params
-    )
+    return run_fight(resolved.champion_data, request.level, list(resolved.items), params)
 
 
 def _stream_rows(result: dict[str, Any], stream: str) -> list[dict]:
@@ -98,10 +75,7 @@ def _stream_rows(result: dict[str, Any], stream: str) -> list[dict]:
     source, or the packets those table rows author."""
     if stream == "breakdown_damage_events":
         return [
-            packet
-            for row in _stream_rows(result, "breakdown")
-            for packet in (row.get("damage_events") or ())
-            if isinstance(packet, dict)
+            packet for row in _stream_rows(result, "breakdown") for packet in (row.get("damage_events") or ()) if isinstance(packet, dict)
         ]
     published = result.get(stream) or ()
     values = published.values() if isinstance(published, dict) else published
@@ -116,21 +90,13 @@ def measure() -> dict[str, Any]:
         result = _fight(champion)
         for stream in STREAMS:
             rows[stream].extend(_stream_rows(result, stream))
-    census: dict[str, Any] = {
-        "champions": len(champions),
-        "probe": dict(PROBE),
-        "streams": {},
-    }
+    census: dict[str, Any] = {"champions": len(champions), "probe": dict(PROBE), "streams": {}}
     for stream, seen in rows.items():
         counts = Counter(key for row in seen for key in row)
         census["streams"][stream] = {
             "keys": dict(sorted(counts.items())),
             "rows": len(seen),
-            "universal": (
-                sorted(key for key, count in counts.items() if count == len(seen))
-                if seen
-                else []
-            ),
+            "universal": (sorted(key for key, count in counts.items() if count == len(seen)) if seen else []),
         }
     return census
 
@@ -142,14 +108,10 @@ def main() -> int:
     action = parser.parse_args().action
     measured = measure()
     if action == "capture":
-        RECEIPT.write_text(
-            json.dumps(measured, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        RECEIPT.write_text(json.dumps(measured, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         print(f"Captured internal row census -> {RECEIPT}")
         for stream, block in sorted(measured["streams"].items()):
-            print(
-                f"  {stream}: {block['rows']} rows, {len(block['universal'])} universal"
-            )
+            print(f"  {stream}: {block['rows']} rows, {len(block['universal'])} universal")
         return 0
     if not RECEIPT.exists():
         print(f"FAIL: {RECEIPT} is not committed; run capture", file=sys.stderr)

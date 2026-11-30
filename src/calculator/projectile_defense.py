@@ -5,15 +5,23 @@ from dataclasses import dataclass
 from typing import Any
 
 from .ability_atoms import atom_receipt, required_ability_atom
-from .champions.shared_option_keys import (E_BLOCKED_EVENT_IDS, E_BLOCKED_SKILLSHOTS, E_WINDOW, WINDOW_OPTIONS,)
-from .defense_composition import (DefenseComposition, DestructionRule, FullBlockRule, ReductionRule, UseBudget,)
-from .delivery_eligibility import (DefenseEligibility, DeliveryAcceptance, SourceSelection,)
+from .champions.shared_option_keys import E_BLOCKED_EVENT_IDS, E_BLOCKED_SKILLSHOTS, E_WINDOW, WINDOW_OPTIONS
+from .defense_composition import DefenseComposition, DestructionRule, FullBlockRule, ReductionRule, UseBudget
+from .delivery_eligibility import DefenseEligibility, DeliveryAcceptance, SourceSelection
 from .delivery_facts import CombatantFacts, DefenseWindow
 from .interaction_atoms import (
-    BRAUM_DURATION_QUERY, BRAUM_REDUCTION_QUERY, PROSE_DURATION_WINDOWS, cached_ability, prose_duration_atom, rank_for,
-    ranked_atom_value, requested_window, source_selection,
+    BRAUM_DURATION_QUERY,
+    BRAUM_REDUCTION_QUERY,
+    PROSE_DURATION_WINDOWS,
+    cached_ability,
+    prose_duration_atom,
+    rank_for,
+    ranked_atom_value,
+    requested_window,
+    source_selection,
 )
 from .state_timeline import SourceReceipt
+
 
 @dataclass(frozen=True, slots=True)
 class ProjectileDefense:
@@ -36,6 +44,7 @@ class ProjectileDefense:
     def until(self) -> float:
         return self.start + self.duration
 
+
 def resolve_projectile_defense(combatant: CombatantFacts) -> ProjectileDefense | None:
     champion_data = combatant.champion_data
     champion = str(champion_data.get("name", ""))
@@ -50,8 +59,8 @@ def resolve_projectile_defense(combatant: CombatantFacts) -> ProjectileDefense |
             return None
         duration_atom = required_ability_atom(champion, champion_data, "E", query=BRAUM_DURATION_QUERY)
         reduction_atom = required_ability_atom(champion, champion_data, "E", query=BRAUM_REDUCTION_QUERY)
-        source_duration = ranked_atom_value(duration_atom, rank, source=BRAUM_DURATION_QUERY.source, unit="seconds",)
-        reduction = (ranked_atom_value(reduction_atom, rank, source=BRAUM_REDUCTION_QUERY.source, unit="%",) / 100.0)
+        source_duration = ranked_atom_value(duration_atom, rank, source=BRAUM_DURATION_QUERY.source, unit="seconds")
+        reduction = ranked_atom_value(reduction_atom, rank, source=BRAUM_REDUCTION_QUERY.source, unit="%") / 100.0
         start, duration = requested_window(options, E_WINDOW.active_from, E_WINDOW.active_seconds, source_duration)
         return ProjectileDefense(
             kind="braum_unbreakable",
@@ -62,7 +71,7 @@ def resolve_projectile_defense(combatant: CombatantFacts) -> ProjectileDefense |
             blocked_event_ids=source_selection(options, E_BLOCKED_EVENT_IDS),
             damage_reduction=reduction,
             full_block_first=True,
-            source_atoms=(atom_receipt(duration_atom), atom_receipt(reduction_atom),),
+            source_atoms=(atom_receipt(duration_atom), atom_receipt(reduction_atom)),
         )
 
     window = PROSE_DURATION_WINDOWS.get(champion)
@@ -79,31 +88,33 @@ def resolve_projectile_defense(combatant: CombatantFacts) -> ProjectileDefense |
     source_duration, duration_atom = prose_duration_atom(champion, champion_data, slot)
     start, duration = requested_window(options, keys.active_from, keys.active_seconds, source_duration)
     selections = {name: source_selection(options, fields[name]) for name in ("blocked_sources", "blocked_event_ids") if name in fields}
-    return ProjectileDefense(start=start, duration=duration, source_atoms=(duration_atom,), **{**fields, **selections},)
+    return ProjectileDefense(start=start, duration=duration, source_atoms=(duration_atom,), **{**fields, **selections})
+
 
 def defense_eligibility(defense: ProjectileDefense | None) -> DefenseEligibility | None:
     if defense is None:
         return None
     return DefenseEligibility(
         name=defense.kind,
-        window=DefenseWindow(start=defense.start, until=defense.until, source_atoms=defense.source_atoms,),
-        selection=SourceSelection(blocked_sources=defense.blocked_sources, blocked_event_ids=defense.blocked_event_ids,),
+        window=DefenseWindow(start=defense.start, until=defense.until, source_atoms=defense.source_atoms),
+        selection=SourceSelection(blocked_sources=defense.blocked_sources, blocked_event_ids=defense.blocked_event_ids),
         acceptance=DeliveryAcceptance(
             requires_skillshot=defense.requires_skillshot,
             blocks_basic_attacks=defense.blocks_basic_attacks,
             area_damage_reduction=defense.area_damage_reduction,
             accepts_unknown=not (defense.requires_skillshot or defense.blocks_basic_attacks or defense.area_damage_reduction > 0.0),
         ),
-        source=SourceReceipt(label=str(defense.source or defense.kind), url="https://wiki.leagueoflegends.com",),
+        source=SourceReceipt(label=str(defense.source or defense.kind), url="https://wiki.leagueoflegends.com"),
     )
+
 
 def defense_composition(defense: ProjectileDefense | None) -> DefenseComposition | None:
     if defense is None:
         return None
-    full_mode = ("all" if defense.full_block_all else ("first" if defense.full_block_first else "none"))
-    uses = (UseBudget(action_mode="full_block", uses=1, consume="first_eligible",) if defense.full_block_first else None)
+    full_mode = "all" if defense.full_block_all else ("first" if defense.full_block_first else "none")
+    uses = UseBudget(action_mode="full_block", uses=1, consume="first_eligible") if defense.full_block_first else None
     return DefenseComposition(
-        full_block=FullBlockRule(mode=full_mode, blocks_true_damage=defense.full_block_all,),
+        full_block=FullBlockRule(mode=full_mode, blocks_true_damage=defense.full_block_all),
         full_block_uses=uses,
         destroy=DestructionRule(enabled=defense.destroy_projectiles),
         reduction=ReductionRule(
@@ -112,6 +123,7 @@ def defense_composition(defense: ProjectileDefense | None) -> DefenseComposition
             applies_to_true_damage=defense.full_block_all,
         ),
     )
+
 
 def public_defense(defense: ProjectileDefense | None) -> dict[str, Any] | None:
     if defense is None:

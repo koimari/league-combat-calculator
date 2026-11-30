@@ -3,6 +3,7 @@ from dataclasses import dataclass
 from .attack_cadence import impact_times
 from .stats import ATTACK_SPEED_CAP, calculate_attack_speed
 
+
 @dataclass(frozen=True, slots=True)
 class AttackSpeedWindow:
     event_id: str
@@ -12,14 +13,9 @@ class AttackSpeedWindow:
     bonus_percent: float
     stack_group: str = "whimsy"
 
+
 def attack_times_for_windows(
-    windows: tuple[AttackSpeedWindow, ...],
-    *,
-    attack_speed: float,
-    ratio: float,
-    duration: float,
-    uptime: float,
-    phase: float,
+    windows: tuple[AttackSpeedWindow, ...], *, attack_speed: float, ratio: float, duration: float, uptime: float, phase: float
 ) -> tuple[float, ...]:
     if uptime <= 0 or duration <= 0 or attack_speed <= 0:
         return ()
@@ -31,6 +27,6 @@ def attack_times_for_windows(
             if window.start <= start < window.end:
                 active_groups[window.stack_group] = max(active_groups.get(window.stack_group, 0.0), window.bonus_percent)
         bonus = sum(active_groups.values())
-        rate = (min(ATTACK_SPEED_CAP, calculate_attack_speed(attack_speed, ratio, bonus)) * uptime)
+        rate = min(ATTACK_SPEED_CAP, calculate_attack_speed(attack_speed, ratio, bonus)) * uptime
         spans.append((start, end, rate))
     return impact_times(spans, phase)

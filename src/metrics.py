@@ -11,12 +11,31 @@ from sqlalchemy import select
 from src import db
 
 from .beta_gate import (
-    _GATE_RULE, BETA_WINDOW_DAYS, BIAS_FLAGGED_MAX, BIAS_MAX_PERCENT, BIAS_MIN_RECEIPTS, RECEIPTS_PER_WEEK, RETENTION_THRESHOLD,
-    STALE_MAX_HOURS, Window, _activity_rows, _bias_flagged_count, _checked_at_naive, _naive_utc, _receipt_count,
-    _retention_metrics, _session_timeline, _stale_flag_count, _staleness_report, _staleness_week, _week_windows, _weekly_gate,
+    _GATE_RULE,
+    BETA_WINDOW_DAYS,
+    BIAS_FLAGGED_MAX,
+    BIAS_MAX_PERCENT,
+    BIAS_MIN_RECEIPTS,
+    RECEIPTS_PER_WEEK,
+    RETENTION_THRESHOLD,
+    STALE_MAX_HOURS,
+    Window,
+    _activity_rows,
+    _bias_flagged_count,
+    _checked_at_naive,
+    _naive_utc,
+    _receipt_count,
+    _retention_metrics,
+    _session_timeline,
+    _stale_flag_count,
+    _staleness_report,
+    _staleness_week,
+    _week_windows,
+    _weekly_gate,
 )
 
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
+
 
 def _source_counts(db_module: Any, window: Window) -> dict[str, int]:
     def _count_rows(model):
@@ -31,13 +50,9 @@ def _source_counts(db_module: Any, window: Window) -> dict[str, int]:
         "metrics_events": _count_rows(db_module.MetricsEvent),
     }
 
+
 def _retention_section(
-    timeline: Any,
-    windows: Sequence[Window],
-    beta_start: datetime,
-    effective_end: datetime,
-    *,
-    now: datetime,
+    timeline: Any, windows: Sequence[Window], beta_start: datetime, effective_end: datetime, *, now: datetime
 ) -> tuple[dict, list[dict], str]:
     overall = _retention_metrics(timeline, beta_start, effective_end, now)
     weeks = []
@@ -55,8 +70,9 @@ def _retention_section(
             }
         )
     status = overall["status"]
-    gate = ("pass" if status == "pass" else "fail" if status == "fail" else "insufficient_data")
+    gate = "pass" if status == "pass" else "fail" if status == "fail" else "insufficient_data"
     return overall, weeks, gate
+
 
 def _receipt_weeks(db_module: Any, windows: Sequence[Window], now: datetime) -> list[dict]:
     weeks = []
@@ -73,6 +89,7 @@ def _receipt_weeks(db_module: Any, windows: Sequence[Window], now: datetime) -> 
         )
     return weeks
 
+
 def _bias_weeks(db_module: Any, windows: Sequence[Window], now: datetime) -> list[dict]:
     weeks = []
     for index, (_wk_start, wk_end) in enumerate(windows, start=1):
@@ -88,7 +105,8 @@ def _bias_weeks(db_module: Any, windows: Sequence[Window], now: datetime) -> lis
         )
     return weeks
 
-def _staleness_weeks(report: dict | None, checked_at: datetime | None, windows: Sequence[Window], now: datetime,) -> list[dict]:
+
+def _staleness_weeks(report: dict | None, checked_at: datetime | None, windows: Sequence[Window], now: datetime) -> list[dict]:
     weeks = []
     for index, (wk_start, wk_end) in enumerate(windows, start=1):
         complete = now >= wk_end
@@ -104,12 +122,14 @@ def _staleness_weeks(report: dict | None, checked_at: datetime | None, windows: 
         )
     return weeks
 
+
 def _gate_status(gates: Mapping[str, str], beta_complete: bool) -> str:
     if "fail" in gates.values():
         return "fail"
     if not beta_complete or any(status in {"at_risk", "insufficient_data"} for status in gates.values()):
         return "pending"
     return "pass"
+
 
 def _staleness_detail(report: dict | None, checked_at: datetime | None, age_hours: float | None) -> str:
     if report is None:
@@ -120,11 +140,13 @@ def _staleness_detail(report: dict | None, checked_at: datetime | None, age_hour
         return f"staleness report {age_hours:.1f}h old"
     return f"staleness report {age_hours:.1f}h old (SLA {STALE_MAX_HOURS}h)"
 
+
 def _cache_context(db_module: Any) -> dict:
     try:
         return db_module.cache_stats()
     except Exception:
         return {"error": "cache stats unavailable"}
+
 
 def compute_scorecard(
     *,
@@ -136,12 +158,12 @@ def compute_scorecard(
 ) -> dict[str, Any]:
     db_module = db_module or db
     now = _naive_utc(now)
-    beta_start = (_naive_utc(beta_start) if beta_start is not None else now - timedelta(days=BETA_WINDOW_DAYS))
+    beta_start = _naive_utc(beta_start) if beta_start is not None else now - timedelta(days=BETA_WINDOW_DAYS)
     weeks = max(1, int(weeks))
     beta_end = beta_start + timedelta(days=7 * weeks)
     effective_end = min(now, beta_end)
     windows = _week_windows(beta_start, weeks)
-    report_path = (Path(staleness_path) if staleness_path is not None else PACKAGE_ROOT / "data" / "staleness.json")
+    report_path = Path(staleness_path) if staleness_path is not None else PACKAGE_ROOT / "data" / "staleness.json"
     report = _staleness_report(report_path)
     checked_at = _checked_at_naive(report)
 
@@ -166,10 +188,10 @@ def compute_scorecard(
     gate_status = _gate_status(gates, beta_complete)
 
     cache = _cache_context(db_module)
-    age_hours = (round((now - checked_at).total_seconds() / 3600.0, 2) if checked_at is not None else None)
+    age_hours = round((now - checked_at).total_seconds() / 3600.0, 2) if checked_at is not None else None
     missed_weeks = {
         name: sum(1 for week in week_rows if week["status"] == "fail")
-        for name, week_rows in (("receipts", receipt_weeks), ("bias", bias_weeks), ("staleness", staleness_weeks),)
+        for name, week_rows in (("receipts", receipt_weeks), ("bias", bias_weeks), ("staleness", staleness_weeks))
     }
 
     return {

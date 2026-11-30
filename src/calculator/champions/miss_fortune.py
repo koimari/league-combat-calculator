@@ -5,15 +5,17 @@ from .engine import BUFF, ONHIT, SlotCtx
 from .module_helpers import ability_slot, ranked_slot
 from .packet_module import build_packet_module
 from .slot_entries import damage_entry, on_hit_entry
-from .slot_extract import (PER_LEVEL_SCALING, ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling,)
+from .slot_extract import PER_LEVEL_SCALING, ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling
 from .stat_grants import attack_speed_steroid
 
 _LOVE_TAP_LEVEL1_AD_RATIO = 0.5
 _LOVE_TAP_BREAKPOINT_LEVELS = (4, 7, 9, 11, 13, 20, 25, 30)
 _LOVE_TAP_BREAKPOINT_STEP = 0.1
 
+
 def _love_tap_tier(level: int) -> int:
     return sum(1 for threshold in _LOVE_TAP_BREAKPOINT_LEVELS if level >= threshold)
+
 
 def _love_tap_ad_ratio(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     tier = _love_tap_tier(ctx.level)
@@ -38,7 +40,9 @@ def _love_tap_ad_ratio(ctx: SlotCtx, ability: dict[str, Any]) -> float:
             )
     return ratio
 
+
 _STRUT_ACTIVE_SECONDS = 4.0
+
 
 @ranked_slot
 def _bullet_time(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -47,8 +51,8 @@ def _bullet_time(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     waves = max(1, int(extract_value(ability, "Total Waves", rank)))
     interval = extract_value(ability, "Wave Interval Time", rank)
     total = per_wave * waves
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
-    entry["parts"] = (DamagePart("physical", per_wave, count=waves, time_offset=0.0, hit_interval=interval,),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
+    entry["parts"] = (DamagePart("physical", per_wave, count=waves, time_offset=0.0, hit_interval=interval),)
     entry["dot_duration"] = waves * interval
     entry["detail"] = (
         f"{waves} sourced waves of {per_wave:.6g} physical damage "
@@ -57,6 +61,7 @@ def _bullet_time(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         "rounding artifact)"
     )
     return entry
+
 
 @ability_slot()
 def _love_tap(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -76,17 +81,16 @@ def _love_tap(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
+
 _love_tap.phase = ONHIT
+
 
 @ranked_slot
 def _strut(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return attack_speed_steroid(
-        ctx,
-        ability,
-        rank,
-        duration=_STRUT_ACTIVE_SECONDS,
-        aside="the passive's 30-50 / 60-100 bonus movement speed has no stat_buff key",
+        ctx, ability, rank, duration=_STRUT_ACTIVE_SECONDS, aside="the passive's 30-50 / 60-100 bonus movement speed has no stat_buff key"
     )
+
 
 _strut.phase = BUFF
 

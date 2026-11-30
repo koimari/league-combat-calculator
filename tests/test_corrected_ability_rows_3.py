@@ -46,9 +46,7 @@ _CACHE_KEY = "MonkeyKing"
 # ---------------------------------------------------------------------------
 
 
-def _fight(
-    *, options: dict | None = None, mode: str = "one_rotation", armor: float = 100.0
-) -> dict:
+def _fight(*, options: dict | None = None, mode: str = "one_rotation", armor: float = 100.0) -> dict:
     """One /api/calculate fight at level 18, rank 5 / R rank 3, no items."""
     payload = {
         "champion": "Wukong",
@@ -74,16 +72,11 @@ def _leveling(slot: str, attribute: str, occurrence: int = 0) -> dict:
     ability = _CHAMPION_DATA[_CACHE_KEY]["abilities"][slot][0]
     leveling = find_named_leveling(ability, attribute, occurrence=occurrence)
     if leveling is None:
-        raise AssertionError(
-            f"MonkeyKing {slot} has no leveling attribute {attribute!r} "
-            f"(occurrence {occurrence})"
-        )
+        raise AssertionError(f"MonkeyKing {slot} has no leveling attribute {attribute!r} " f"(occurrence {occurrence})")
     return leveling
 
 
-def _resolve(
-    slot: str, attribute: str, rank: int, stats: dict, target_max_health: float
-) -> float:
+def _resolve(slot: str, attribute: str, rank: int, stats: dict, target_max_health: float) -> float:
     """Sum one leveling entry at rank against the fight's own stats.
 
     Handles exactly the unit vocabulary Wukong's tested rows use; an
@@ -110,9 +103,7 @@ def _resolve(
         elif unit == "% of target's maximum health":
             total += value / 100.0 * target_max_health
         else:
-            raise AssertionError(
-                f"unhandled unit {unit!r} for MonkeyKing {slot} {attribute}"
-            )
+            raise AssertionError(f"unhandled unit {unit!r} for MonkeyKing {slot} {attribute}")
     return total
 
 
@@ -137,13 +128,7 @@ class TestQArmorReductionParse:
     def test_q_shred_present_at_rank_5(self) -> None:
         data = get_champion(_CACHE_KEY)
         stats = calculate_total_stats(data, 18, [])
-        abilities = parse_champion_abilities(
-            data,
-            18,
-            0.0,
-            ability_ranks=dict(_FULL_RANKS),
-            champion_stats=stats,
-        )
+        abilities = parse_champion_abilities(data, 18, 0.0, ability_ranks=dict(_FULL_RANKS), champion_stats=stats)
         assert abilities["Q"]["target_debuff"] == {
             "armor_reduction_percent": pytest.approx(30.0),
             "duration": pytest.approx(wukong.Q_SHRED_DURATION),
@@ -155,13 +140,7 @@ class TestQArmorReductionParse:
         stats = calculate_total_stats(data, 18, [])
         expected = {1: 10.0, 2: 15.0, 3: 20.0, 4: 25.0, 5: 30.0}
         for rank, pct in expected.items():
-            abilities = parse_champion_abilities(
-                data,
-                18,
-                0.0,
-                ability_ranks={"Q": rank, "W": 5, "E": 5, "R": 3},
-                champion_stats=stats,
-            )
+            abilities = parse_champion_abilities(data, 18, 0.0, ability_ranks={"Q": rank, "W": 5, "E": 5, "R": 3}, champion_stats=stats)
             debuff = abilities["Q"]["target_debuff"]
             assert debuff["armor_reduction_percent"] == pytest.approx(pct)
             # Every rank of the leveling row declares the same %-of-armor unit.
@@ -176,12 +155,7 @@ class TestQArmorReductionParse:
         data = get_champion(_CACHE_KEY)
         stats = calculate_total_stats(data, 18, [])
         abilities = parse_champion_abilities(
-            data,
-            18,
-            0.0,
-            ability_ranks=dict(_FULL_RANKS),
-            champion_stats=stats,
-            champion_options={"q_armor_reduction": False},
+            data, 18, 0.0, ability_ranks=dict(_FULL_RANKS), champion_stats=stats, champion_options={"q_armor_reduction": False}
         )
         assert "target_debuff" not in abilities["Q"]
 
@@ -189,13 +163,7 @@ class TestQArmorReductionParse:
         """Q's own packet is untouched: 120 + 50% bonus AD at rank 5."""
         data = get_champion(_CACHE_KEY)
         stats = calculate_total_stats(data, 18, [])
-        abilities = parse_champion_abilities(
-            data,
-            18,
-            0.0,
-            ability_ranks=dict(_FULL_RANKS),
-            champion_stats=stats,
-        )
+        abilities = parse_champion_abilities(data, 18, 0.0, ability_ranks=dict(_FULL_RANKS), champion_stats=stats)
         expected = _resolve("Q", "Bonus Physical Damage", 5, stats, 2000.0)
         assert abilities["Q"]["total_raw"] == pytest.approx(expected)
 
@@ -218,55 +186,33 @@ class TestFightCorrectedDamage:
         """
         data = _fight(mode="one_rotation", armor=100.0)
         stats = data["champion_stats"]
-        assert data["effective_armor"] == pytest.approx(
-            _effective_armor(100.0, 30.0, 1.0)
-        )
+        assert data["effective_armor"] == pytest.approx(_effective_armor(100.0, 30.0, 1.0))
 
-        q_per_cast = _resolve("Q", "Bonus Physical Damage", 5, stats, 2000.0) + float(
-            stats.get("attack_damage", 0.0)
-        )
-        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            _mitigate(q_per_cast, 100.0), abs=0.06
-        )
-        assert data["breakdown"]["E"]["total_damage"] == pytest.approx(
-            _resolve("E", "Magic Damage", 5, stats, 2000.0), abs=0.06
-        )
+        q_per_cast = _resolve("Q", "Bonus Physical Damage", 5, stats, 2000.0) + float(stats.get("attack_damage", 0.0))
+        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(_mitigate(q_per_cast, 100.0), abs=0.06)
+        assert data["breakdown"]["E"]["total_damage"] == pytest.approx(_resolve("E", "Magic Damage", 5, stats, 2000.0), abs=0.06)
         r_per_tick = _resolve("R", "Physical Damage Per Tick", 3, stats, 2000.0)
         r_expected = 8 * _mitigate(r_per_tick, _effective_armor(100.0, 30.0, 1.0))
-        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(
-            r_expected, abs=0.06
-        )
+        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(r_expected, abs=0.06)
 
-        expected_total = (
-            _mitigate(q_per_cast, 100.0)
-            + _resolve("E", "Magic Damage", 5, stats, 2000.0)
-            + r_expected
-        )
+        expected_total = _mitigate(q_per_cast, 100.0) + _resolve("E", "Magic Damage", 5, stats, 2000.0) + r_expected
         assert data["total_damage"] == pytest.approx(expected_total, abs=0.5)
 
     def test_shred_off_leaves_armor_untouched(self) -> None:
         """q_armor_reduction=False restores the pre-fix behavior: R ticks
         mitigate against the full 100 armor, and the total strictly drops."""
-        data_off = _fight(
-            mode="one_rotation", armor=100.0, options={"q_armor_reduction": False}
-        )
+        data_off = _fight(mode="one_rotation", armor=100.0, options={"q_armor_reduction": False})
         data_on = _fight(mode="one_rotation", armor=100.0)
         assert data_off["effective_armor"] == pytest.approx(100.0)
-        assert data_off["breakdown"]["R"]["total_damage"] == pytest.approx(
-            8 * _mitigate(83.3125, 100.0), abs=0.06
-        )
+        assert data_off["breakdown"]["R"]["total_damage"] == pytest.approx(8 * _mitigate(83.3125, 100.0), abs=0.06)
         assert data_on["total_damage"] > data_off["total_damage"]
 
     def test_q_own_swing_never_benefits_from_its_own_shred(self) -> None:
         """The empowered attack lands before the debuff: Q's row is
         identical with the shred on and off."""
         on = _fight(mode="one_rotation", armor=100.0)
-        off = _fight(
-            mode="one_rotation", armor=100.0, options={"q_armor_reduction": False}
-        )
-        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            off["breakdown"]["Q"]["total_damage"]
-        )
+        off = _fight(mode="one_rotation", armor=100.0, options={"q_armor_reduction": False})
+        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(off["breakdown"]["Q"]["total_damage"])
 
     def test_time_based_ticks_inside_the_window_meet_the_whole_shred(self) -> None:
         """10s fight, Q rank-5 CD 6s -> casts at t=0 and t=6, each opening a
@@ -277,24 +223,12 @@ class TestFightCorrectedDamage:
         first window and meet the whole shred, 100 -> 70."""
         data = _fight(mode="time_based", armor=100.0)
         casts = [(cast["slot"], cast["time"]) for cast in data["cast_timeline"]]
-        assert [cast for cast in casts if cast[0] in ("Q", "R")] == [
-            ("Q", 0.0),
-            ("R", 0.0),
-            ("Q", 6.0),
-        ]
-        assert data["effective_armor"] == pytest.approx(
-            _effective_armor(100.0, 30.0, 6.0 / 10.0)
-        )
+        assert [cast for cast in casts if cast[0] in ("Q", "R")] == [("Q", 0.0), ("R", 0.0), ("Q", 6.0)]
+        assert data["effective_armor"] == pytest.approx(_effective_armor(100.0, 30.0, 6.0 / 10.0))
         stats = data["champion_stats"]
         r_per_tick = _resolve("R", "Physical Damage Per Tick", 3, stats, 2000.0)
         r_expected = 8 * _mitigate(r_per_tick, _effective_armor(100.0, 30.0, 1.0))
-        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(
-            r_expected, abs=0.06
-        )
+        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(r_expected, abs=0.06)
         # Two Q casts in 10s (rank-5 CD 6s), both priced at pre-shred armor.
-        q_per_cast = _resolve("Q", "Bonus Physical Damage", 5, stats, 2000.0) + float(
-            stats.get("attack_damage", 0.0)
-        )
-        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            2 * _mitigate(q_per_cast, 100.0), abs=0.06
-        )
+        q_per_cast = _resolve("Q", "Bonus Physical Damage", 5, stats, 2000.0) + float(stats.get("attack_damage", 0.0))
+        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(2 * _mitigate(q_per_cast, 100.0), abs=0.06)

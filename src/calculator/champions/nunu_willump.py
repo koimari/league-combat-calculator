@@ -14,9 +14,10 @@ _NUNU_PASSIVE_SPELL = spell_object("Nunu", "NunuPassive")
 _P_BONUS_ATTACK_SPEED = data_value(_NUNU_PASSIVE_SPELL, "ASIncrease") * 100.0
 _P_BONUS_MOVEMENT_SPEED = data_value(_NUNU_PASSIVE_SPELL, "MSIncrease") * 100.0
 
+
 @ability_slot("P")
 def _call_of_the_freljord(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_attack_speed": _P_BONUS_ATTACK_SPEED}
     entry["detail"] = (
         f"+{_P_BONUS_ATTACK_SPEED:g}% bonus attack speed, refreshed by "
@@ -25,6 +26,7 @@ def _call_of_the_freljord(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, An
         "the buff and Willump's secondary-target cleave have no channel"
     )
     return entry
+
 
 _call_of_the_freljord.phase = BUFF
 
@@ -58,16 +60,13 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     cc_kinds=MODULE_CC,
 )
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     base = extract_named(
-        ability_json(ctx.champion_data, "Q"),
-        "Base Champion Heal",
-        parsed_rank(ctx.ability_damages, "Q"),
-        ctx.champion_stats,
-        {},
+        ability_json(ctx.champion_data, "Q"), "Base Champion Heal", parsed_rank(ctx.ability_damages, "Q"), ctx.champion_stats, {}
     )
 
-    def consume_heal(current_health: float, maximum_health: float, base_amount: float = base,) -> float:
+    def consume_heal(current_health: float, maximum_health: float, base_amount: float = base) -> float:
         if maximum_health > 0.0 and current_health < maximum_health * 0.5:
             return base_amount * 1.5
         return base_amount
@@ -83,5 +82,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         }
         for payment in ctx.payments(HealAnchor.CAST, "Q")
     ]
+
 
 SELF_HEALING_RULE = self_healing_rule("Nunu & Willump")(derive_self_healing)

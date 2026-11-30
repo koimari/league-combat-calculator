@@ -18,13 +18,7 @@ import pytest
 from src.calculator.program import rung
 from src.calculator.program import walk as walk_module
 from src.calculator.starting_defenses import StartingDefenses
-from src.calculator.survival import (
-    ScoreLedger,
-    SurvivalAction,
-    TransitionContext,
-    TransitionRank,
-    build_states,
-)
+from src.calculator.survival import ScoreLedger, SurvivalAction, TransitionContext, TransitionRank, build_states
 from src.calculator.survival.action_families import DamageAction
 from src.calculator.survival.event_slots import EVENT_SLOTS
 from src.calculator.survival.typed_action import ActionKind
@@ -38,12 +32,7 @@ def one_participant_context() -> tuple[TransitionContext, ScoreLedger]:
             champion_data={"name": ""},
             request=SimpleNamespace(champion_options=None),
             stats={"health": 100.0, "is_melee": True},
-            defenses=StartingDefenses(
-                magic_shield=0.0,
-                physical_shield=0.0,
-                general_shield=0.0,
-                healing_received_multiplier=1.0,
-            ),
+            defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
         )
     ]
     ledger = ScoreLedger(1)
@@ -113,9 +102,7 @@ class TestTheResultIsFrozen:
     def test_the_rung_rides_the_result_rather_than_the_caller(self) -> None:
         ctx, _ = one_participant_context()
         reason = "delta_amp is not representable in the score kernel"
-        result = walk_module.walk(
-            [damage_action(5.0)], ctx, rung=rung.ReceiptWalk(reason)
-        )
+        result = walk_module.walk([damage_action(5.0)], ctx, rung=rung.ReceiptWalk(reason))
         assert rung.reason_of(result.rung) == reason
 
     def test_the_states_come_back_as_a_tuple(self) -> None:
@@ -157,11 +144,7 @@ class TestTheWalkFoldsWhatItsStateImplies:
         ctx, _ = one_participant_context()
         result = walk_module.walk([damage_action(0.0)], ctx)
         pools = result.states[0]["pools"]
-        pools.magic_shield, pools.physical_shield, pools.general_shield = (
-            1.5,
-            2.25,
-            4.0,
-        )
+        pools.magic_shield, pools.physical_shield, pools.general_shield = (1.5, 2.25, 4.0)
         assert walk_module.survival_folds(result.states)[0].remaining_shield == 7.75
 
     def test_the_effective_health_keeps_its_five_terms_in_order(self) -> None:
@@ -174,13 +157,9 @@ class TestTheWalkFoldsWhatItsStateImplies:
         state["starting_shield"] = 0.2
         state["support_shield_received"] = 0.4
         state["healing_received"] = 0.5
-        assert walk_module.survival_folds([state])[0].effective_health == (
-            0.1 + 0.2 + 0.4 - 0.3 + 0.5
-        )
+        assert walk_module.survival_folds([state])[0].effective_health == (0.1 + 0.2 + 0.4 - 0.3 + 0.5)
 
-    def test_the_fold_is_the_walks_and_not_a_projection_a_caller_hands_back(
-        self,
-    ) -> None:
+    def test_the_fold_is_the_walks_and_not_a_projection_a_caller_hands_back(self) -> None:
         """``projected`` names the folds a composition may supply; not this one."""
         ctx, _ = one_participant_context()
         result = walk_module.walk([damage_action(5.0)], ctx)
@@ -220,18 +199,12 @@ class TestOneWalkPerPassAtRuntime:
         sink = self._sink()
         timeline = _coupled_fixture()
         items = [get_item_by_name("Rabadon's Deathcap")]
-        timeline(
-            items,
-            include_receipt=False,
-            search_context=CoupledSearchContext(work_counters=sink),
-        )
+        timeline(items, include_receipt=False, search_context=CoupledSearchContext(work_counters=sink))
         passes = pass_count(timeline_module._cross_pass_dependencies(items, (), ()))
         assert passes == 1
         assert sink.walk_invocations == passes
 
-    def test_a_two_pass_roster_prices_its_fight_once_inside_its_two_passes(
-        self, monkeypatch
-    ) -> None:
+    def test_a_two_pass_roster_prices_its_fight_once_inside_its_two_passes(self, monkeypatch) -> None:
         """The declared pass budget is a ceiling the composition does not spend.
 
         Criterion 1 asks for ``len(passes)`` invocations, and a Catalyst
@@ -251,19 +224,11 @@ class TestOneWalkPerPassAtRuntime:
         from src.calculator import participant_timeline as timeline_module
         from src.calculator.champion_loadout import ChampionLoadout
         from src.calculator.fight_params import FightParams
-        from src.calculator.participant_timeline import (
-            CoupledSearchContext,
-            build_participant_timeline,
-        )
+        from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
         from src.calculator.program.dependency import pass_count
 
-        main = ChampionLoadout(
-            champion="Ahri", level=13, role="mid", items=("Catalyst of Aeons",)
-        ).resolve()
-        enemies = [
-            ChampionLoadout(champion=name, level=13, role="top").resolve()
-            for name in ("Aatrox", "Malphite")
-        ]
+        main = ChampionLoadout(champion="Ahri", level=13, role="mid", items=("Catalyst of Aeons",)).resolve()
+        enemies = [ChampionLoadout(champion=name, level=13, role="top").resolve() for name in ("Aatrox", "Malphite")]
         composed: list[int] = []
         original = timeline_module._compose_pass
 
@@ -277,9 +242,7 @@ class TestOneWalkPerPassAtRuntime:
             main.champion_data,
             main.request.level,
             list(main.item_data),
-            FightParams.from_request(
-                {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-            ),
+            FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
             main_stats=main.stats,
             main_defenses=main.defenses,
             enemies=enemies,
@@ -287,9 +250,7 @@ class TestOneWalkPerPassAtRuntime:
             search_context=CoupledSearchContext(work_counters=sink),
         )
 
-        budget = pass_count(
-            timeline_module._cross_pass_dependencies(list(main.item_data), enemies, [])
-        )
+        budget = pass_count(timeline_module._cross_pass_dependencies(list(main.item_data), enemies, []))
         assert composed == [1, 2]
         assert budget == 2
         assert sink.walk_invocations == 1
@@ -311,10 +272,7 @@ class TestOneWalkPerPassAtRuntime:
         from src.calculator.data_fetcher import get_champion, get_item_by_name
         from src.calculator.defensive_effects import resolve_starting_defenses
         from src.calculator.fight_params import FightParams
-        from src.calculator.participant_timeline import (
-            CoupledSearchContext,
-            build_participant_timeline,
-        )
+        from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
         from src.calculator.stats import calculate_total_stats
         from src.calculator.work_counters import Rung
 
@@ -327,9 +285,7 @@ class TestOneWalkPerPassAtRuntime:
             champion,
             13,
             items,
-            FightParams.from_request(
-                {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-            ),
+            FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
             main_stats=stats,
             main_defenses=resolve_starting_defenses("Ahri", 13, stats, items),
             enemies=enemies,
@@ -423,17 +379,13 @@ class TestEveryViewOfOneRequestProjectsOneWalk:
 
             monkeypatch.setattr(module, attribute, spy)
 
-        main = ChampionLoadout(
-            champion="Ahri", level=13, role="mid", items=("Luden's Echo",)
-        ).resolve()
+        main = ChampionLoadout(champion="Ahri", level=13, role="mid", items=("Luden's Echo",)).resolve()
         enemies = [ChampionLoadout(champion="Aatrox", level=13, role="top").resolve()]
         timeline_module.build_participant_timeline(
             main.champion_data,
             main.request.level,
             list(main.item_data),
-            FightParams.from_request(
-                {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-            ),
+            FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
             main_stats=main.stats,
             main_defenses=main.defenses,
             enemies=enemies,
@@ -453,9 +405,7 @@ class TestEveryViewOfOneRequestProjectsOneWalk:
         for name, records in seen.items():
             assert records[0].origin is kernel.origin, name
 
-    def test_every_view_reads_that_walks_own_actions_states_and_folds(
-        self, monkeypatch
-    ) -> None:
+    def test_every_view_reads_that_walks_own_actions_states_and_folds(self, monkeypatch) -> None:
         walked, seen = self._one_request(monkeypatch)
         kernel = walked[0]
         for name, records in seen.items():

@@ -31,15 +31,7 @@ def _yuumi_fight(level: int, ranks: dict, items: list | None = None) -> dict:
         "fight_duration": 25,
         "include_auto_attacks": True,
         "ability_ranks": ranks,
-        "enemies": [
-            {
-                "champion": "Ahri",
-                "level": level,
-                "items": [],
-                "role": "mid",
-                "ability_ranks": enemy_ranks,
-            }
-        ],
+        "enemies": [{"champion": "Ahri", "level": level, "items": [], "role": "mid", "ability_ranks": enemy_ranks}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_json()
@@ -50,8 +42,7 @@ def _feline_heals(result: dict) -> list[dict]:
     return [
         event
         for event in result["combat"].get("healing_events", [])
-        if event.get("attacker") == "main"
-        and event.get("source") == "Feline Friendship"
+        if event.get("attacker") == "main" and event.get("source") == "Feline Friendship"
     ]
 
 
@@ -63,13 +54,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Yuumi")
-        assert yuumi.MODULE_CC == {
-            "Q": "slow",
-            "R": "slow",
-            "P": "none",
-            "W": "none",
-            "E": "none",
-        }
+        assert yuumi.MODULE_CC == {"Q": "slow", "R": "slow", "P": "none", "W": "none", "E": "none"}
         assert "slowed by 20% for 1 second" in cc_review.slot_text(data, "Q")
         assert "slowed by 10% for 1.25 seconds" in cc_review.slot_text(data, "R")
 
@@ -109,16 +94,12 @@ class TestFelineFriendship:
         assert heals[0]["amount"] == pytest.approx(110.0, rel=1e-6)
 
     def test_the_heal_carries_the_thirty_percent_ap_ratio(self):
-        result = _yuumi_fight(
-            18, {"Q": 5, "W": 5, "E": 5, "R": 3}, items=["Rabadon's Deathcap"]
-        )
+        result = _yuumi_fight(18, {"Q": 5, "W": 5, "E": 5, "R": 3}, items=["Rabadon's Deathcap"])
         ability_power = float(result["champion_stats"]["ability_power"])
         assert ability_power > 0.0
         heals = _feline_heals(result)
         assert heals
-        assert heals[0]["amount"] == pytest.approx(
-            110.0 + 0.30 * ability_power, rel=1e-6
-        )
+        assert heals[0]["amount"] == pytest.approx(110.0 + 0.30 * ability_power, rel=1e-6)
 
     @pytest.mark.parametrize(
         ("level", "ranks", "heal", "recharge"),
@@ -128,9 +109,7 @@ class TestFelineFriendship:
             (18, {"Q": 5, "W": 5, "E": 5, "R": 3}, 110.0, 8.0),
         ],
     )
-    def test_the_passive_cooldown_row_gates_every_later_payment(
-        self, level, ranks, heal, recharge
-    ):
+    def test_the_passive_cooldown_row_gates_every_later_payment(self, level, ranks, heal, recharge):
         """Each payment re-arms the gate; no hit inside the recharge pays."""
         heals = _feline_heals(_yuumi_fight(level, ranks))
         assert heals
@@ -138,10 +117,7 @@ class TestFelineFriendship:
         assert all(event["amount"] == pytest.approx(round(heal, 1)) for event in heals)
         times = [float(event["time"]) for event in heals]
         assert times[0] == pytest.approx(0.0)
-        assert all(
-            later - earlier >= recharge - 1e-6
-            for earlier, later in itertools.pairwise(times)
-        )
+        assert all(later - earlier >= recharge - 1e-6 for earlier, later in itertools.pairwise(times))
 
     def test_the_recharge_is_the_innates_own_haste_immune_row(self):
         """The cached innate sets ``affectedByCdr`` false, so haste is inert.
@@ -156,16 +132,9 @@ class TestFelineFriendship:
     def test_a_hit_inside_the_recharge_pays_nothing(self):
         """The gate, exercised directly on a synthetic ledger."""
         data = copy.deepcopy(cc_review.kit("Yuumi"))
-        events = [
-            {"time": time, "source_key": "auto_attacks", "damage": 50.0}
-            for time in (0.0, 3.0, 7.9, 8.0, 12.0, 16.5)
-        ]
-        heals = yuumi.derive_self_healing(
-            SelfHealCtx(data, {"level": 18}, {}, events, [], 20.0)
-        )
-        paid = [
-            event["time"] for event in heals if event["source"] == "Feline Friendship"
-        ]
+        events = [{"time": time, "source_key": "auto_attacks", "damage": 50.0} for time in (0.0, 3.0, 7.9, 8.0, 12.0, 16.5)]
+        heals = yuumi.derive_self_healing(SelfHealCtx(data, {"level": 18}, {}, events, [], 20.0))
+        paid = [event["time"] for event in heals if event["source"] == "Feline Friendship"]
         # recharge 8.0 at level 18: 0.0 pays, 3.0/7.9 are inside it, 8.0
         # re-arms, 12.0 is inside the second window, 16.5 pays.
         assert paid == [0.0, 8.0, 16.5]
@@ -173,16 +142,9 @@ class TestFelineFriendship:
     def test_a_hit_that_dealt_no_damage_never_spends_the_buff(self):
         """A whiff is not a hit; the buff survives it."""
         data = copy.deepcopy(cc_review.kit("Yuumi"))
-        events = [
-            {"time": 0.0, "source_key": "auto_attacks", "damage": 0.0},
-            {"time": 1.0, "source_key": "Q", "damage": 40.0},
-        ]
-        heals = yuumi.derive_self_healing(
-            SelfHealCtx(data, {"level": 18}, {}, events, [], 20.0)
-        )
-        paid = [
-            event["time"] for event in heals if event["source"] == "Feline Friendship"
-        ]
+        events = [{"time": 0.0, "source_key": "auto_attacks", "damage": 0.0}, {"time": 1.0, "source_key": "Q", "damage": 40.0}]
+        heals = yuumi.derive_self_healing(SelfHealCtx(data, {"level": 18}, {}, events, [], 20.0))
+        paid = [event["time"] for event in heals if event["source"] == "Feline Friendship"]
         assert paid == [1.0]
 
     def test_a_kit_with_no_heal_row_is_refused_not_paid_as_zero(self):
@@ -190,15 +152,9 @@ class TestFelineFriendship:
         data = copy.deepcopy(cc_review.kit("Yuumi"))
         passive = data["abilities"]["P"][0]
         for effect in passive.get("effects", []):
-            effect["leveling"] = [
-                row
-                for row in effect.get("leveling", [])
-                if row.get("attribute") != "Heal"
-            ]
+            effect["leveling"] = [row for row in effect.get("leveling", []) if row.get("attribute") != "Heal"]
         with pytest.raises(ValueError, match="no cached 'Heal' leveling row"):
-            yuumi.derive_self_healing(
-                SelfHealCtx(data, {"level": 18}, {}, [], [], 10.0)
-            )
+            yuumi.derive_self_healing(SelfHealCtx(data, {"level": 18}, {}, [], [], 10.0))
 
 
 class TestYouAndMeIsASourcedZeroDamageRow:
@@ -231,10 +187,7 @@ class TestYouAndMeIsASourcedZeroDamageRow:
             assert entry["affects"] == "Allies"
             for effect in entry.get("effects", []):
                 for row in effect.get("leveling", []):
-                    assert row["attribute"] in (
-                        "Heal and Shield Power",
-                        "Healing On-Hit",
-                    )
+                    assert row["attribute"] in ("Heal and Shield Power", "Healing On-Hit")
 
     def test_the_row_reads_both_best_friend_rows_at_this_rank(self):
         """Rank 5: 8% heal and shield power, 7 (+3% AP) healing on-hit."""
@@ -268,10 +221,6 @@ class TestYouAndMeIsASourcedZeroDamageRow:
         data = copy.deepcopy(cc_review.kit("Yuumi"))
         for entry in data["abilities"]["W"]:
             for effect in entry.get("effects", []):
-                effect["leveling"] = [
-                    row
-                    for row in effect.get("leveling", [])
-                    if row.get("attribute") != attribute
-                ]
+                effect["leveling"] = [row for row in effect.get("leveling", []) if row.get("attribute") != attribute]
         with pytest.raises(ValueError, match=f"no cached '{attribute}' leveling row"):
             yuumi.parse_abilities(data, 18, 0.0, dict(RANKS))

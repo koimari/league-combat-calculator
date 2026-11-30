@@ -31,11 +31,7 @@ from scripts.golden_snapshot import COUPLED_SCENARIOS
 from src.calculator.calculate import calculate_payload
 from src.calculator.program import walk as walk_module
 from src.calculator.survival.action_families import DamageAction
-from src.calculator.survival.typed_action import (
-    ACTION_FIELDS,
-    ActionKind,
-    SurvivalAction,
-)
+from src.calculator.survival.typed_action import ACTION_FIELDS, ActionKind, SurvivalAction
 
 REPEATS = 15
 NUMBER = 20_000
@@ -47,20 +43,10 @@ GROUPS = {
     "heal": ("HEAL", "OVERHEAL_SHIELD", "ICHOR_CONVERT"),
     "shield": ("SHIELD", "TEMP_HEALTH"),
     "buff": ("STAT_BUFF", "DAMAGE_MODIFIER", "ON_HIT_MAGIC"),
-    "state": (
-        "REVIVE",
-        "STASIS",
-        "INVULNERABLE",
-        "UNTARGETABLE",
-        "SPELL_SHIELD",
-        "CROWD_CONTROL",
-        "CROWD_CONTROL_RESIST",
-    ),
+    "state": ("REVIVE", "STASIS", "INVULNERABLE", "UNTARGETABLE", "SPELL_SHIELD", "CROWD_CONTROL", "CROWD_CONTROL_RESIST"),
     "utility": ("UTILITY",),
 }
-GROUP_OF = {
-    ActionKind[kind]: group for group, kinds in GROUPS.items() for kind in kinds
-}
+GROUP_OF = {ActionKind[kind]: group for group, kinds in GROUPS.items() for kind in kinds}
 
 #: ``(group, golden scenario its representative is read from)``.  No golden
 #: scenario walks a utility action, so that group has no row.
@@ -73,23 +59,12 @@ CONSTRUCTION_INPUTS = (
 )
 
 #: Damage and ichor heals, damage-modifier buffs and heals, the most shields.
-WALK_SCENARIOS = (
-    "crit_onhit_carry_roster",
-    "cleaver_bloodsong_roster",
-    "lethality_window_assassin_roster",
-)
+WALK_SCENARIOS = ("crit_onhit_carry_roster", "cleaver_bloodsong_roster", "lethality_window_assassin_roster")
 
 CONSTRUCTORS = ("keywords", "narrow")
 
 TABLES = {
-    "construction": (
-        "group",
-        "scenario",
-        "set fields",
-        "all-kw µs",
-        "set-kw µs",
-        "narrow µs",
-    ),
+    "construction": ("group", "scenario", "set fields", "all-kw µs", "set-kw µs", "narrow µs"),
     "constructor": ("constructor", "fields", "µs"),
     "walk": ("scenario", "actions", "walk median µs", "p10-p90 µs", "request ms"),
 }
@@ -129,9 +104,7 @@ def set_fields(action: SurvivalAction) -> dict[str, Any]:
     """The fields this action holds away from their neutral value."""
     neutral = {name: getattr(SurvivalAction, name) for name in action._fields}
     return {
-        name: value
-        for name, value in zip(action._fields, action, strict=True)
-        if value is not neutral[name] and value != neutral[name]
+        name: value for name, value in zip(action._fields, action, strict=True) if value is not neutral[name] and value != neutral[name]
     }
 
 
@@ -149,26 +122,13 @@ def narrow_type(fields: Mapping[str, Any]) -> type:
     return NamedTuple("NarrowAction", [(name, Any) for name in fields])
 
 
-def per_call_us(
-    call: Callable[..., object],
-    kwargs: Mapping[str, object],
-    *,
-    repeats: int,
-    number: int,
-) -> float:
+def per_call_us(call: Callable[..., object], kwargs: Mapping[str, object], *, repeats: int, number: int) -> float:
     """Median over ``repeats`` of ``number`` keyword calls, in µs per call."""
-    readings = timeit.repeat(
-        "call(**kwargs)",
-        globals={"call": call, "kwargs": dict(kwargs)},
-        repeat=repeats,
-        number=number,
-    )
+    readings = timeit.repeat("call(**kwargs)", globals={"call": call, "kwargs": dict(kwargs)}, repeat=repeats, number=number)
     return round(statistics.median(readings) / number * 1e6, 3)
 
 
-def construction_row(
-    group: str, scenario: str, action: SurvivalAction, *, repeats: int, number: int
-) -> dict[str, Any]:
+def construction_row(group: str, scenario: str, action: SurvivalAction, *, repeats: int, number: int) -> dict[str, Any]:
     """One group's action built by every stored field, by its set ones, and narrow."""
     held = set_fields(action)
     timing = {"repeats": repeats, "number": number}
@@ -186,34 +146,22 @@ def construction_row(
 def compiled_damage_fields() -> tuple[str, ...]:
     """The keywords the score compiler builds a ``DamageAction`` with, read off its call."""
     tree = ast.parse(_COMPILER.read_text(encoding="utf-8"))
-    compile_pair = next(
-        node
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef) and node.name == "_compile_pair"
-    )
+    compile_pair = next(node for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "_compile_pair")
     call = next(
         node
         for node in ast.walk(compile_pair)
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Name)
-        and node.func.id == "DamageAction"
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "DamageAction"
     )
     return tuple(keyword.arg for keyword in call.keywords if keyword.arg)
 
 
-def constructor_rows(
-    action: SurvivalAction, *, repeats: int, number: int
-) -> list[dict[str, Any]]:
+def constructor_rows(action: SurvivalAction, *, repeats: int, number: int) -> list[dict[str, Any]]:
     """The score compiler's damage construction, and the narrow type of its fields."""
     every = {name: getattr(action, name) for name in compiled_damage_fields()}
     timing = {"repeats": repeats, "number": number}
     readings = ((DamageAction, every), (narrow_type(every), every))
     return [
-        {
-            "constructor": name,
-            "fields": len(every),
-            "µs": per_call_us(call, kwargs, **timing),
-        }
+        {"constructor": name, "fields": len(every), "µs": per_call_us(call, kwargs, **timing)}
         for name, (call, kwargs) in zip(CONSTRUCTORS, readings, strict=True)
     ]
 
@@ -229,38 +177,23 @@ def walk_row(scenario: str, *, repeats: int) -> dict[str, Any]:
         "actions": len(runs[0][0]),
         "walk median µs": round(statistics.median(walk_us)),
         "p10-p90 µs": round(deciles[8] - deciles[0]),
-        "request ms": round(
-            statistics.median(request * 1e3 for *_, request in runs), 2
-        ),
+        "request ms": round(statistics.median(request * 1e3 for *_, request in runs), 2),
     }
 
 
-def bench(
-    walk_scenarios: Sequence[str], *, repeats: int, number: int, walk_repeats: int
-) -> dict[str, Any]:
+def bench(walk_scenarios: Sequence[str], *, repeats: int, number: int, walk_repeats: int) -> dict[str, Any]:
     """Every table, plus the width census over the pinned walks."""
-    sources = {
-        scenario: walked(scenario)[0]
-        for scenario in dict.fromkeys(s for _, s in CONSTRUCTION_INPUTS)
-    }
+    sources = {scenario: walked(scenario)[0] for scenario in dict.fromkeys(s for _, s in CONSTRUCTION_INPUTS)}
     walked_actions = [a for actions in sources.values() for a in actions]
     held = [set_fields(a) for a in walked_actions]
     damage = representative(sources[CONSTRUCTION_INPUTS[0][1]], "damage")
     return {
         "construction": [
-            construction_row(
-                group,
-                scenario,
-                representative(sources[scenario], group),
-                repeats=repeats,
-                number=number,
-            )
+            construction_row(group, scenario, representative(sources[scenario], group), repeats=repeats, number=number)
             for group, scenario in CONSTRUCTION_INPUTS
         ],
         "constructor": constructor_rows(damage, repeats=repeats, number=number),
-        "walk": [
-            walk_row(scenario, repeats=walk_repeats) for scenario in walk_scenarios
-        ],
+        "walk": [walk_row(scenario, repeats=walk_repeats) for scenario in walk_scenarios],
         "census": {
             "actions": len(held),
             "median stored": statistics.median(len(a) for a in walked_actions),
@@ -272,26 +205,17 @@ def bench(
 
 def markdown(report: Mapping[str, Any]) -> str:
     """The committed tables' own shape, so a run pastes into ``benchmarks.md``."""
-    head = subprocess.run(
-        ["git", "rev-parse", "--short", "HEAD"],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    ).stdout.strip()
+    head = subprocess.run(["git", "rev-parse", "--short", "HEAD"], cwd=ROOT, capture_output=True, text=True, check=False).stdout.strip()
     census = report["census"]
     lines = [
         f"CPython {sys.version.split()[0]} at {head or 'unknown'}; "
         f"{len(ACTION_FIELDS)} fields, {census['actions']} walked actions, "
         f"median {census['median stored']} stored, "
-        f"median {census['median set fields']} set, {census['never set']} never set",
+        f"median {census['median set fields']} set, {census['never set']} never set"
     ]
     for table, columns in TABLES.items():
         lines += ["", "| " + " | ".join(columns) + " |", "|" + "---|" * len(columns)]
-        lines += [
-            "| " + " | ".join(str(row[c]) for c in columns) + " |"
-            for row in report[table]
-        ]
+        lines += ["| " + " | ".join(str(row[c]) for c in columns) + " |" for row in report[table]]
     return "\n".join(lines)
 
 
@@ -309,11 +233,7 @@ def committed_medians(text: str) -> dict[str, float]:
 def regressions(measured: str, committed: str, tolerance: float = 1.25) -> list[str]:
     """Rows whose median exceeds the committed one by more than 25%."""
     now, then = committed_medians(measured), committed_medians(committed)
-    return [
-        f"{name}: {then[name]} -> {value}"
-        for name, value in now.items()
-        if name in then and value > then[name] * tolerance
-    ]
+    return [f"{name}: {then[name]} -> {value}" for name, value in now.items() if name in then and value > then[name] * tolerance]
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -323,20 +243,11 @@ def main(argv: Sequence[str] | None = None) -> None:
     parser.add_argument("--repeats", type=int, default=REPEATS)
     parser.add_argument("--number", type=int, default=NUMBER)
     parser.add_argument("--walk-repeats", type=int, default=WALK_REPEATS)
-    parser.add_argument(
-        "--compare", default=None, help="fail if a median regressed vs benchmarks.md"
-    )
+    parser.add_argument("--compare", default=None, help="fail if a median regressed vs benchmarks.md")
     args = parser.parse_args(argv)
 
     selected = tuple(name for name in WALK_SCENARIOS if args.scenario in (None, name))
-    table = markdown(
-        bench(
-            selected,
-            repeats=args.repeats,
-            number=args.number,
-            walk_repeats=args.walk_repeats,
-        )
-    )
+    table = markdown(bench(selected, repeats=args.repeats, number=args.number, walk_repeats=args.walk_repeats))
     print(table)
     if args.compare:
         slower = regressions(table, Path(args.compare).read_text(encoding="utf-8"))

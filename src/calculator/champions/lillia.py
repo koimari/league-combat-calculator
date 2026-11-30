@@ -3,9 +3,10 @@ from typing import Any
 
 from ..ability_spec import DamagePart
 from .engine import SlotCtx, build_parser
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, ability_slot, mixed_damage, named_damage, no_damage, typed_damage,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_slot, mixed_damage, named_damage, no_damage, typed_damage
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import simple_damage
+
 
 @ability_slot()
 def _dream_laden_bough(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -25,6 +26,7 @@ def _dream_laden_bough(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
         "detail": f"Dream Dust over 3 seconds; {ticks} half-second ticks selected.",
     }
 
+
 @ability_slot()
 def _blooming_blows(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     rank = ctx.rank_for()
@@ -42,6 +44,7 @@ def _blooming_blows(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | N
     entry["parts"] = tuple(replace(part, time_offset=0.0) for part in entry["parts"])
     return entry
 
+
 _watch_out_eep = named_damage(
     lambda ctx: ("Increased Damage" if bool(ctx.option("w_epicenter")) else "Magic Damage"),
     "magic",
@@ -49,13 +52,15 @@ _watch_out_eep = named_damage(
     detail=("Watch Out! Eep! epicenter branch is explicit; dash distance and " "slow are utility state."),
 )
 
+
 def _lilting_lullaby(ctx: SlotCtx) -> dict[str, Any] | None:
     if not bool(ctx.option("r_wake")):
-        return no_damage(ctx, name="Lilting Lullaby", reason="The sleep is applied but no post-sleep waking damage is selected.",)
+        return no_damage(ctx, name="Lilting Lullaby", reason="The sleep is applied but no post-sleep waking damage is selected.")
     result = typed_damage(ctx, "Magic Damage", "magic", time_offset=2.3)
     if result:
-        result["detail"] = ("Lilting Lullaby wake damage after drowsy and sleep; the " "crowd-control window is state.")
+        result["detail"] = "Lilting Lullaby wake damage after drowsy and sleep; the " "crowd-control window is state."
     return result
+
 
 SLOTS = {
     "P": _dream_laden_bough,

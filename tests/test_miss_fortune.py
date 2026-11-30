@@ -23,11 +23,7 @@ import json
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_module_contract,
-    get_champion_options_meta,
-    miss_fortune,
-)
+from src.calculator.champions import get_champion_module_contract, get_champion_options_meta, miss_fortune
 from src.calculator.champions.engine import SlotCtx
 from src.calculator.data_fetcher import get_champion
 from src.calculator.stats import calculate_total_stats
@@ -47,13 +43,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert miss_fortune.MODULE_CC == {
-            "Q": "none",
-            "E": "slow",
-            "R": "none",
-            "P": "none",
-            "W": "none",
-        }
+        assert miss_fortune.MODULE_CC == {"Q": "none", "E": "slow", "R": "none", "P": "none", "W": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 
@@ -72,9 +62,7 @@ class TestLoveTap:
     def test_the_ratio_is_the_cached_six_band_row(self, cached):
         """The champion row is 50 : 100; the minion half-row is not read."""
         champion_band, minion_band = [
-            leveling["modifiers"][0]["values"]
-            for effect in cached["abilities"]["P"][0]["effects"]
-            for leveling in effect["leveling"]
+            leveling["modifiers"][0]["values"] for effect in cached["abilities"]["P"][0]["effects"] for leveling in effect["leveling"]
         ]
         assert champion_band == [50, 60, 70, 80, 90, 100]
         assert minion_band == [25, 30, 35, 40, 45, 50]
@@ -124,9 +112,7 @@ class TestStrut:
         assert entry["total_raw"] == 0.0
 
     def test_every_slot_now_prices_something(self):
-        assert get_champion_module_contract("Miss Fortune").coverage == dict.fromkeys(
-            "PQWER", "modeled"
-        )
+        assert get_champion_module_contract("Miss Fortune").coverage == dict.fromkeys("PQWER", "modeled")
 
 
 # ---------------------------------------------------------------------------
@@ -152,16 +138,7 @@ class TestLoveTapRatioLadder:
     def test_tier_breakpoints_pinned(self):
         # The tier function counts breakpoints reached at-or-before the
         # level; every cited endpoint lands on the expected tier index.
-        assert miss_fortune._LOVE_TAP_BREAKPOINT_LEVELS == (
-            4,
-            7,
-            9,
-            11,
-            13,
-            20,
-            25,
-            30,
-        )
+        assert miss_fortune._LOVE_TAP_BREAKPOINT_LEVELS == (4, 7, 9, 11, 13, 20, 25, 30)
         assert miss_fortune._love_tap_tier(1) == 0
         assert miss_fortune._love_tap_tier(3) == 0
         assert miss_fortune._love_tap_tier(4) == 1
@@ -170,21 +147,14 @@ class TestLoveTapRatioLadder:
         assert miss_fortune._love_tap_tier(18) == 5  # 20-breakpoint not reached
         assert miss_fortune._love_tap_tier(20) == 6
 
-    @pytest.mark.parametrize(
-        ("level", "expected_ratio"), sorted(_RATIO_ENDPOINTS.items())
-    )
+    @pytest.mark.parametrize(("level", "expected_ratio"), sorted(_RATIO_ENDPOINTS.items()))
     def test_ratio_at_verified_endpoints(self, level, expected_ratio):
         # Recompute independently of the module's own tier arithmetic:
         # level1 + step * tier, using the module's public constants.
         tier = miss_fortune._love_tap_tier(level)
-        recomputed = (
-            miss_fortune._LOVE_TAP_LEVEL1_AD_RATIO
-            + miss_fortune._LOVE_TAP_BREAKPOINT_STEP * tier
-        )
+        recomputed = miss_fortune._LOVE_TAP_LEVEL1_AD_RATIO + miss_fortune._LOVE_TAP_BREAKPOINT_STEP * tier
         assert recomputed == pytest.approx(expected_ratio)
-        assert miss_fortune._love_tap_ad_ratio(
-            _ratio_ctx(level), _P_ABILITY
-        ) == pytest.approx(expected_ratio)
+        assert miss_fortune._love_tap_ad_ratio(_ratio_ctx(level), _P_ABILITY) == pytest.approx(expected_ratio)
 
     def test_ratio_cross_checked_against_cached_wiki_row(self):
         # The module asserts its game-binary ladder against the cached
@@ -193,19 +163,14 @@ class TestLoveTapRatioLadder:
         # that drops or reorders it fails here instead of silently
         # disabling the module's own cross-check.
         leveling = [
-            row
-            for effect in _P_ABILITY["effects"]
-            for row in effect.get("leveling", [])
-            if row.get("attribute") == "Per-Level Scaling"
+            row for effect in _P_ABILITY["effects"] for row in effect.get("leveling", []) if row.get("attribute") == "Per-Level Scaling"
         ]
         assert leveling, "Love Tap lost its cached Per-Level Scaling row"
         assert leveling[0]["modifiers"][0]["values"] == _WIKI_PER_LEVEL_SCALING_PERCENT
         for level, expected_ratio in _RATIO_ENDPOINTS.items():
             tier = miss_fortune._love_tap_tier(level)
             if tier < len(_WIKI_PER_LEVEL_SCALING_PERCENT):
-                assert _WIKI_PER_LEVEL_SCALING_PERCENT[tier] / 100.0 == pytest.approx(
-                    expected_ratio
-                )
+                assert _WIKI_PER_LEVEL_SCALING_PERCENT[tier] / 100.0 == pytest.approx(expected_ratio)
 
     def test_drifted_cache_row_fails_loud(self):
         # A patch that moves the cached row out from under the binary
@@ -238,16 +203,9 @@ class TestLoveTapLadderInTheFight:
     def test_the_parsed_row_carries_the_ladder_ratio(self, level):
         cached = get_champion("Miss Fortune")
         stats = calculate_total_stats(cached, level, [])
-        parsed = miss_fortune.parse_abilities(
-            cached,
-            level,
-            stats.get("ability_power", 0.0),
-            champion_stats=stats,
-        )
+        parsed = miss_fortune.parse_abilities(cached, level, stats.get("ability_power", 0.0), champion_stats=stats)
         expected = _RATIO_ENDPOINTS[level] * float(stats["attack_damage"])
-        assert parsed["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(
-            expected, abs=0.05
-        )
+        assert parsed["passive"]["on_hit"]["damage_per_hit"] == pytest.approx(expected, abs=0.05)
         assert parsed["passive"]["on_hit"]["damage_type"] == "physical"
 
     def test_one_tap_is_capped_however_long_the_fight_runs(self):
@@ -258,9 +216,7 @@ class TestLoveTapLadderInTheFight:
         long_fight = rider_probe.rider_row("Miss Fortune", fight_duration=15.0)
         assert short["count"] == 1
         assert long_fight["count"] == 1
-        assert long_fight["total_damage"] == pytest.approx(
-            short["total_damage"], abs=0.05
-        )
+        assert long_fight["total_damage"] == pytest.approx(short["total_damage"], abs=0.05)
 
     def test_no_autos_prices_nothing(self):
         # No basic attacks -> Love Tap has no swing to ride, so the
@@ -298,12 +254,8 @@ class TestStrutRow:
 class TestAssumptionsNameBothClosedSlots:
     def test_assumptions_name_love_tap_and_strut(self):
         assumptions = get_champion_options_meta("Miss Fortune")["assumptions"]
-        assert any(
-            "Love Tap" in row and "ByCharLevelBreakpoints" in row for row in assumptions
-        )
-        assert any(
-            "Strut" in row and "Bonus Attack Speed" in row for row in assumptions
-        )
+        assert any("Love Tap" in row and "ByCharLevelBreakpoints" in row for row in assumptions)
+        assert any("Strut" in row and "Bonus Attack Speed" in row for row in assumptions)
 
     def test_parse_publishes_both_slots(self):
         assert row_review.entry("Miss Fortune", "passive")["on_hit"]["max_procs"] == 1

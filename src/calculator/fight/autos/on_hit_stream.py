@@ -7,7 +7,8 @@ from ..ledger.event_rows import _finite_numeric_receipt
 from ..resists import _mitigate
 from ..state import FightState, _damage_inputs
 
-def _active_lifesteal_amount(state: FightState, damage_event: Mapping[str, Any], effectiveness: float,) -> float | None:
+
+def _active_lifesteal_amount(state: FightState, damage_event: Mapping[str, Any], effectiveness: float) -> float | None:
     event_time = _finite_numeric_receipt(damage_event.get("time"))
     damage = _finite_numeric_receipt(damage_event.get("damage"))
     if event_time is None or damage is None or damage <= 0.0:
@@ -24,7 +25,8 @@ def _active_lifesteal_amount(state: FightState, damage_event: Mapping[str, Any],
     amount = damage * (lifesteal_percent / 100.0) * effectiveness
     return amount if math.isfinite(amount) and amount > 0.0 else None
 
-def _add_lifesteal_events(state: FightState, ordered_events: Sequence[Mapping[str, Any]] | None = None,) -> None:
+
+def _add_lifesteal_events(state: FightState, ordered_events: Sequence[Mapping[str, Any]] | None = None) -> None:
     raw_percent = _finite_numeric_receipt(state.champion_stats.get("lifesteal_percent"))
     if raw_percent is None or raw_percent <= 0.0:
         return
@@ -70,7 +72,8 @@ def _add_lifesteal_events(state: FightState, ordered_events: Sequence[Mapping[st
         "event_phase": "heal",
     }
 
-def _add_omnivamp_events(state: FightState, ordered_events: Sequence[Mapping[str, Any]] | None = None,) -> None:
+
+def _add_omnivamp_events(state: FightState, ordered_events: Sequence[Mapping[str, Any]] | None = None) -> None:
     raw_percent = _finite_numeric_receipt(state.champion_stats.get("omnivamp_percent"))
     if raw_percent is None or raw_percent <= 0.0:
         return
@@ -84,7 +87,7 @@ def _add_omnivamp_events(state: FightState, ordered_events: Sequence[Mapping[str
         damage_type = event.get("damage_type")
         damage = _finite_numeric_receipt(event.get("damage"))
         event_time = _finite_numeric_receipt(event.get("time"))
-        if (effectiveness is None or effectiveness <= 0.0 or damage is None or damage <= 0.0 or event_time is None):
+        if effectiveness is None or effectiveness <= 0.0 or damage is None or damage <= 0.0 or event_time is None:
             continue
         amount = damage * (raw_percent / 100.0) * effectiveness
         if math.isfinite(amount) and amount > 0.0:
@@ -101,7 +104,8 @@ def _add_omnivamp_events(state: FightState, ordered_events: Sequence[Mapping[str
         "event_phase": "heal",
     }
 
-def _ability_applied_on_hit_damage(state: FightState, effectiveness: float, target_current_health: float,) -> dict[str, float]:
+
+def _ability_applied_on_hit_damage(state: FightState, effectiveness: float, target_current_health: float) -> dict[str, float]:
     inputs = _damage_inputs(state, target_current_health)
     by_type: dict[str, float] = {}
     for effect in state.per_hit_strikes:
@@ -114,10 +118,9 @@ def _ability_applied_on_hit_damage(state: FightState, effectiveness: float, targ
         by_type[dtype] = by_type.get(dtype, 0.0) + _mitigate(raw, dtype, state.resists, state.magic_amp)
     return by_type
 
+
 def _calculate_phantom_hits(
-    num_auto_attacks: int,
-    effect: item_effects.PhantomHitEffect | None,
-    leading_attacks: int = 0,
+    num_auto_attacks: int, effect: item_effects.PhantomHitEffect | None, leading_attacks: int = 0
 ) -> tuple[list[int], set[int]]:
     total_attacks = leading_attacks + num_auto_attacks
     if effect is None or total_attacks <= effect.stacking_autos:
@@ -134,6 +137,7 @@ def _calculate_phantom_hits(
         attack_index += effect.interval
 
     return ability_phantoms, phantom_autos
+
 
 def _calculate_stacking_procs(
     num_auto_attacks: int,
@@ -185,7 +189,8 @@ def _calculate_stacking_procs(
 
     return ability_procs, proc_autos
 
-def _schedule_cooldown_procs(swing_times: Sequence[float], proc_cooldown: float,) -> list[int]:
+
+def _schedule_cooldown_procs(swing_times: Sequence[float], proc_cooldown: float) -> list[int]:
     proc_autos: list[int] = []
     next_ready = 0.0
     for i, timestamp in enumerate(swing_times):

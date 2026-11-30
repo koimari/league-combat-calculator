@@ -7,7 +7,8 @@ from .shared_option_keys import PASSIVE_PROCS_OPTION
 from .slot_context import BUFF, DAMAGE, SlotCtx, SlotParser
 from .slot_control import extract_recharge, resolve_casts, resolve_source
 from .slot_entries import MODULE_FORMULA_ZERO, STEROID_ZERO, damage_entry, on_hit_entry
-from .slot_extract import (ability_name, extract_auto, extract_cooldown, extract_named, extract_value,)
+from .slot_extract import ability_name, extract_auto, extract_cooldown, extract_named, extract_value
+
 
 def simple_damage(
     *,
@@ -46,7 +47,7 @@ def simple_damage(
         cd_value = extract_cd(cd_ability, rank, level=ctx.level) if cd_ability else 0.0
 
         if attr is None:
-            total, resolved_type = extract_auto(ability, rank, ctx.stats, ctx.target, level=ctx.level,)
+            total, resolved_type = extract_auto(ability, rank, ctx.stats, ctx.target, level=ctx.level)
             if total <= 0 and not ability.get("damageType"):
                 return None
         else:
@@ -75,6 +76,7 @@ def simple_damage(
 
     parse.phase = DAMAGE
     return parse
+
 
 def stat_buff(
     attr: str,
@@ -125,18 +127,18 @@ def stat_buff(
         )
         entry["stat_buff"] = {stat: value}
         if uptime_option is not None:
-            entry["detail"] = (f"{attr} priced at {uptime:.0%} uptime ({value:g} applied " "across the fight window)")
+            entry["detail"] = f"{attr} priced at {uptime:.0%} uptime ({value:g} applied " "across the fight window)"
         return entry
 
     parse.phase = BUFF
     return parse
 
-def by_option(option: str, cases: Mapping[bool | int | str, SlotParser], default: bool | int | str,) -> SlotParser:
+
+def by_option(option: str, cases: Mapping[bool | int | str, SlotParser], default: bool | int | str) -> SlotParser:
     phases = {getattr(parser, "phase", DAMAGE) for parser in cases.values()}
     if len(phases) != 1:
         raise ValueError(
-            f"by_option({option!r}): case parsers span multiple engine "
-            f"phases {sorted(phases)} — a slot has exactly one phase"
+            f"by_option({option!r}): case parsers span multiple engine " f"phases {sorted(phases)} — a slot has exactly one phase"
         )
     bool_cases = all(isinstance(key, bool) for key in cases)
 
@@ -150,7 +152,9 @@ def by_option(option: str, cases: Mapping[bool | int | str, SlotParser], default
     parse.phase = phases.pop()
     return parse
 
+
 ProcDamageResolver = Callable[[SlotCtx, dict[str, Any]], float]
+
 
 def proc_damage(
     per_proc: ProcDamageResolver,
@@ -186,15 +190,15 @@ def proc_damage(
         if phase_order_events:
             result["event_phase"] = "effect"
             result["damage_events"] = [
-                {"time": 0.0, "damage_type": dmg_type, "damage": per_proc_damage, "event_precision": "phase_order"}
-                for _ in range(count)
+                {"time": 0.0, "damage_type": dmg_type, "damage": per_proc_damage, "event_precision": "phase_order"} for _ in range(count)
             ]
         return result
 
     parse.phase = DAMAGE
     return parse
 
-def _slot_passive_on_hit(ctx: SlotCtx, ability: dict[str, Any],) -> dict[str, Any] | None:
+
+def _slot_passive_on_hit(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     rank = ctx.rank_for()
     if rank < 1:
         return None
@@ -206,7 +210,8 @@ def _slot_passive_on_hit(ctx: SlotCtx, ability: dict[str, Any],) -> dict[str, An
     name = ability_name(ability)
     return on_hit_entry(name, total, resolved_type)
 
-def with_item_on_hits(parser: SlotParser, *, effectiveness: float, hits: int = 1, triggers: Iterable[str] = ("on_hit",),) -> SlotParser:
+
+def with_item_on_hits(parser: SlotParser, *, effectiveness: float, hits: int = 1, triggers: Iterable[str] = ("on_hit",)) -> SlotParser:
 
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = parser(ctx)

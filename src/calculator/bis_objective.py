@@ -5,7 +5,7 @@ from .bis_candidates import enemy_bis_rank_key
 from .fight_request_bounds import DEFAULT_FIGHT_DURATION
 from .interpreters import survival_ledger_note
 from .program.tagged import Tagged, ranked_total
-from .program.views.dispositions import (published_quantity, published_tag, refuse_previewed,)
+from .program.views.dispositions import published_quantity, published_tag, refuse_previewed
 from .program.views.leaf import RankingWriter, name_every_number
 from .program.views.view_tag import UnrankableNumber
 from .public_response import https_icon
@@ -30,8 +30,10 @@ BIS_OBJECTIVES: dict[str, dict[str, str]] = {
 
 BIS_UNMODELED_DEFENSIVE_EFFECTS: dict[str, str] = {}
 
+
 def _survival_measure(survival: Mapping[str, object], key: str) -> float:
     return float(survival.get(key, 0.0) or 0.0)
+
 
 def bis_defensive_effect_receipt(item_name: str, survival: Mapping[str, object]) -> dict[str, object]:
     certified_note = survival_ledger_note(item_name)
@@ -48,17 +50,20 @@ def bis_defensive_effect_receipt(item_name: str, survival: Mapping[str, object])
         },
     }
 
+
 def bis_objective_meta(key: str) -> dict[str, str]:
     meta = BIS_OBJECTIVES.get(key)
     if meta is None:
         raise ValueError("objective must be one of: team_outcome, overall, kill, survival, damage, utility")
     return {"key": key, **meta}
 
+
 def bis_objective_contract() -> dict[str, dict[str, str]]:
     units = {"team_outcome": "TDD", "overall": "TDD", "kill": "", "survival": "eHP", "damage": "TDD", "utility": ""}
     return {key: {**meta, "unit": units[key]} for key, meta in BIS_OBJECTIVES.items()}
 
-def bis_time_to_target_defeat(combat: Mapping[str, object], *, subject_team: str, focus_id: str, duration: float,) -> float:
+
+def bis_time_to_target_defeat(combat: Mapping[str, object], *, subject_team: str, focus_id: str, duration: float) -> float:
     participants = combat.get("participants", [])
     if not isinstance(participants, list):
         participants = []
@@ -66,13 +71,11 @@ def bis_time_to_target_defeat(combat: Mapping[str, object], *, subject_team: str
         participant_ids = {focus_id}
     else:
         participant_ids = {
-            str(row.get("participant_id", ""))
-            for row in participants
-            if isinstance(row, Mapping) and row.get("team") == "enemy"
+            str(row.get("participant_id", "")) for row in participants if isinstance(row, Mapping) and row.get("team") == "enemy"
         }
     times: list[float] = []
     for row in participants:
-        if (not isinstance(row, Mapping) or str(row.get("participant_id", "")) not in participant_ids):
+        if not isinstance(row, Mapping) or str(row.get("participant_id", "")) not in participant_ids:
             continue
         survival = row.get("survival")
         if not isinstance(survival, Mapping):
@@ -88,7 +91,9 @@ def bis_time_to_target_defeat(combat: Mapping[str, object], *, subject_team: str
             times.append(max(0.0, min(duration, parsed)))
     return min(times, default=duration)
 
+
 BIS_SURFACE = "the BIS objective"
+
 
 def _focus_survival_path(combat: Mapping[str, object], focus: Mapping[str, object]) -> str:
     for index, row in enumerate(combat.get("participants", ())):
@@ -96,25 +101,24 @@ def _focus_survival_path(combat: Mapping[str, object], focus: Mapping[str, objec
             return f"participants[{index}].survival"
     raise UnrankableNumber(BIS_SURFACE, "a row the payload does not publish", ["participants"])
 
+
 def _team_damage_advantage(
-    subject_team: str,
-    objective: Mapping[str, object],
-    part: Callable[[str, float], Tagged],
+    subject_team: str, objective: Mapping[str, object], part: Callable[[str, float], Tagged]
 ) -> tuple[float, str, dict[str, float], None]:
     damage = {
         team: ranked_total(
-            [part(f"objective.{team}_team_damage_before_death", float(objective[f"{team}_team_damage_before_death"]),)],
-            surface=BIS_SURFACE,
+            [part(f"objective.{team}_team_damage_before_death", float(objective[f"{team}_team_damage_before_death"]))], surface=BIS_SURFACE
         )
         for team in ("main", "enemy")
     }
-    selected, opposing = (("enemy", "main") if subject_team == "enemy" else ("main", "enemy"))
+    selected, opposing = ("enemy", "main") if subject_team == "enemy" else ("main", "enemy")
     return (
         damage[selected] - damage[opposing],
         BIS_OBJECTIVES["team_outcome"]["metric"],
         {"selected_side_damage_before_death": damage[selected], "opposing_side_damage_before_death": damage[opposing]},
         None,
     )
+
 
 def bis_objective_score(
     objective_key: str,
@@ -131,8 +135,7 @@ def bis_objective_score(
 
     def part(path: str, value: float) -> Tagged:
         return Tagged(
-            published_quantity(dispositions, path, value, surface=BIS_SURFACE),
-            published_tag(dispositions, path, surface=BIS_SURFACE),
+            published_quantity(dispositions, path, value, surface=BIS_SURFACE), published_tag(dispositions, path, surface=BIS_SURFACE)
         )
 
     focus_survival = focus["survival"]
@@ -177,7 +180,7 @@ def bis_objective_score(
                 "effective_health": effective_health,
             }
             return score, metric, components, None
-        survival_time = bis_time_to_target_defeat(combat, subject_team=subject_team, focus_id=focus_id, duration=duration,)
+        survival_time = bis_time_to_target_defeat(combat, subject_team=subject_team, focus_id=focus_id, duration=duration)
         rank_key = enemy_bis_rank_key(objective, focus_survival, duration=duration)
         score = ranked_total([damage_part], surface=BIS_SURFACE)
         metric = "enemy survival gate · threat before defeat"
@@ -191,7 +194,7 @@ def bis_objective_score(
         return score, metric, components, rank_key
 
     if objective_key == "kill":
-        score = bis_time_to_target_defeat(combat, subject_team=subject_team, focus_id=focus_id, duration=duration,)
+        score = bis_time_to_target_defeat(combat, subject_team=subject_team, focus_id=focus_id, duration=duration)
         metric = BIS_OBJECTIVES[objective_key]["metric"]
         components = {"time_to_target_defeat": score, "damage_before_death": focus_damage}
         return score, metric, components, None
@@ -203,7 +206,7 @@ def bis_objective_score(
     if objective_key == "damage":
         if subject_team == "ally":
             score = ranked_total(
-                [part("objective.main_team_damage_before_death", float(objective.get("main_team_damage_before_death", 0.0) or 0.0),)],
+                [part("objective.main_team_damage_before_death", float(objective.get("main_team_damage_before_death", 0.0) or 0.0))],
                 surface=BIS_SURFACE,
             )
         else:
@@ -223,13 +226,9 @@ def bis_objective_score(
     components = {"support_value": support_value, "healing": healing, "support_shield_received": support_shield}
     return score, metric, components, None
 
+
 def _withheld_candidate(
-    candidate: Mapping[str, object],
-    *,
-    reason: str,
-    detail: str | None,
-    timeline_coverage: Mapping[str, object],
-    **extra: object,
+    candidate: Mapping[str, object], *, reason: str, detail: str | None, timeline_coverage: Mapping[str, object], **extra: object
 ) -> dict[str, object]:
     receipt = {
         "name": candidate["name"],
@@ -241,6 +240,7 @@ def _withheld_candidate(
     if detail is not None:
         receipt["detail"] = detail
     return receipt
+
 
 def _bis_coverage_receipt(
     certified_ranked: list[dict],
@@ -276,12 +276,13 @@ def _bis_coverage_receipt(
             "have partial event order."
         )
     else:
-        note = ("No candidate has complete sourced event order; BIS is withheld and " "only partial or pre-timeline receipts are shown.")
+        note = "No candidate has complete sourced event order; BIS is withheld and " "only partial or pre-timeline receipts are shown."
     if timing_excluded:
-        note += (f" {len(timing_excluded)} candidate timing receipt(s) were excluded " "before ranking.")
+        note += f" {len(timing_excluded)} candidate timing receipt(s) were excluded " "before ranking."
     if target_note:
         note += f" {target_note}"
-    return ({"complete": complete, "certification": certification, "note": note}, target_note, timing_excluded,)
+    return ({"complete": complete, "certification": certification, "note": note}, target_note, timing_excluded)
+
 
 def _bis_dispositions(payload: dict) -> dict[str, dict[str, object]]:
     return name_every_number(payload, RankingWriter())

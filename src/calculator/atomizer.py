@@ -9,6 +9,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+
 @dataclass
 class Atom:
     atom_id: str
@@ -31,6 +32,7 @@ class Atom:
         }
         record["hash"] = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
         return record
+
 
 class Atomizer:
     def __init__(self, domain: str, source_ref: str | None = None) -> None:
@@ -62,7 +64,8 @@ class Atomizer:
         atom.evidence.extend(evidence)
 
     def emit(self) -> list[dict[str, Any]]:
-        return sorted((a.to_dict() for a in self._atoms.values()), key=lambda d: (d["atom_id"], d["behavior"], d["source"]),)
+        return sorted((a.to_dict() for a in self._atoms.values()), key=lambda d: (d["atom_id"], d["behavior"], d["source"]))
+
 
 def number_and_unit(text: str) -> tuple[list[float], list[str]]:
     values: list[float] = []
@@ -78,15 +81,18 @@ def number_and_unit(text: str) -> tuple[list[float], list[str]]:
             units.append("flat")
     return values, units
 
+
 def content_hash(payload: Mapping[str, Any]) -> str:
     stable = {"domain": payload["domain"], "source_ref": payload.get("source_ref"), "objects": payload["objects"]}
     return hashlib.sha256(json.dumps(stable, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()[:16]
+
 
 def hash_domain_file(path: Path) -> str:
     payload = json.loads(path.read_text(encoding="utf-8"))
     return content_hash(payload)
 
-def write_atoms(out_path: Path, *, domain: str, objects: dict[str, list[dict[str, Any]]], source_ref: str | None = None,) -> dict[str, Any]:
+
+def write_atoms(out_path: Path, *, domain: str, objects: dict[str, list[dict[str, Any]]], source_ref: str | None = None) -> dict[str, Any]:
     payload = {"domain": domain, "generated_at": time.time(), "source_ref": source_ref, "objects": objects}
     out_path.parent.mkdir(parents=True, exist_ok=True)
     tmp = out_path.with_suffix(out_path.suffix + ".tmp")
@@ -100,15 +106,17 @@ def write_atoms(out_path: Path, *, domain: str, objects: dict[str, list[dict[str
         "source_ref": source_ref,
     }
 
+
 def write_manifest(path: Path, payload: dict[str, Any]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
     tmp.write_text(json.dumps(payload, indent=1, ensure_ascii=False), encoding="utf-8")
     tmp.replace(path)
 
+
 def split_effect_fragments(effect: Mapping[str, Any], *, prefix: str, index: int) -> list[tuple[str, str]]:
     fragments: list[tuple[str, str]] = []
-    branches = (effect.get("branches") if isinstance(effect.get("branches"), list) else None)
+    branches = effect.get("branches") if isinstance(effect.get("branches"), list) else None
     if branches:
         for branch_index, branch in enumerate(branches):
             if isinstance(branch, str):

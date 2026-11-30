@@ -8,14 +8,16 @@ from .slot_extract import ability_name, extract_cooldown, extract_value
 from .slotlib import simple_damage
 
 _AZIR_W_SPELL = spell_object("Azir", "AzirW")
-SOLDIER_EXTRA_DAMAGE = (data_value(_AZIR_W_SPELL, "SubsequentDamageMod") / 100.0)
+SOLDIER_EXTRA_DAMAGE = data_value(_AZIR_W_SPELL, "SubsequentDamageMod") / 100.0
 SOLDIER_ON_HIT_EFFECTIVENESS = data_value(_AZIR_W_SPELL, "OnHitMultiplier")
 
-def _soldier_attack_damage(ability: dict[str, Any], rank: int, level: int, ability_power: float,) -> float:
+
+def _soldier_attack_damage(ability: dict[str, Any], rank: int, level: int, ability_power: float) -> float:
     flat_level = extract_value(ability, "Magic Damage", level, modifier_index=0)
     rank_base = extract_value(ability, "Magic Damage", rank, modifier_index=1)
     ap_ratio = extract_value(ability, "Magic Damage", rank, modifier_index=2)
     return flat_level + rank_base + ap_ratio / 100.0 * ability_power
+
 
 def _arise(ctx: SlotCtx) -> dict[str, Any] | None:
     if not bool(ctx.option("soldier_autos")):
@@ -30,7 +32,7 @@ def _arise(ctx: SlotCtx) -> dict[str, Any] | None:
     per_attack = per_soldier * (1.0 + SOLDIER_EXTRA_DAMAGE * (soldiers - 1))
 
     rates = ability.get("rechargeRate") or []
-    cooldown = (float(rates[min(rank - 1, len(rates) - 1)]) if rates else extract_cooldown(ability, rank))
+    cooldown = float(rates[min(rank - 1, len(rates) - 1)]) if rates else extract_cooldown(ability, rank)
 
     return {
         "name": ability_name(ability),
@@ -47,6 +49,7 @@ def _arise(ctx: SlotCtx) -> dict[str, Any] | None:
             "on_hit_effectiveness": SOLDIER_ON_HIT_EFFECTIVENESS,
         },
     }
+
 
 SLOTS = {
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),

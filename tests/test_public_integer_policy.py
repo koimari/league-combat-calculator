@@ -46,10 +46,7 @@ def test_observed_paste_logic_has_a_non_flask_owner() -> None:
     """Combat-log parsing is reusable without importing the web app."""
     from src.calculator.validation_receipts import parse_observed_paste
 
-    assert parse_observed_paste("Q 100\nW 50\ntotal 150") == {
-        "tdd": 150.0,
-        "sources": {"Q": 100.0, "W": 50.0},
-    }
+    assert parse_observed_paste("Q 100\nW 50\ntotal 150") == {"tdd": 150.0, "sources": {"Q": 100.0, "W": 50.0}}
     source = (ROOT / "src/app.py").read_text(encoding="utf-8")
     assert "def _parse_observed_paste(" not in source
     assert "def _normalize_observed_payload(" not in source
@@ -74,8 +71,7 @@ def test_validation_receipt_calculation_is_reusable() -> None:
     from src.calculator.validation_receipts import evaluate_validation_receipt
 
     evaluation = evaluate_validation_receipt(
-        {"total_damage": 100.0, "breakdown": {"Q": {"total_damage": 80.0}}},
-        {"off_by_percent": 10, "direction": "higher"},
+        {"total_damage": 100.0, "breakdown": {"Q": {"total_damage": 80.0}}}, {"off_by_percent": 10, "direction": "higher"}
     )
 
     assert evaluation["public"] == {

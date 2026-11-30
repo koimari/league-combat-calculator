@@ -16,10 +16,12 @@ from ..state import FightState
 _TIME_EPSILON = 1e-9
 _MATCH_TOLERANCE = 1e-6
 
+
 class _ShredWindow(NamedTuple):
     start: float
     end: float
     fraction: float
+
 
 class _Shred(NamedTuple):
     source_key: str
@@ -30,8 +32,7 @@ class _Shred(NamedTuple):
 
     def fraction_at(self, source_key: str, time: float, rank: float) -> float:
         applies = source_key == self.source_key or (
-            source_key == "auto_attacks"
-            and any(abs(time - carrier) <= _TIME_EPSILON for carrier in self.carriers)
+            source_key == "auto_attacks" and any(abs(time - carrier) <= _TIME_EPSILON for carrier in self.carriers)
         )
         tied = self.tie_rank is not None and not applies and rank > self.tie_rank
         return max(
@@ -44,6 +45,7 @@ class _Shred(NamedTuple):
             default=0.0,
         )
 
+
 def _hit_times(row: Any) -> list[float]:
     events = row.get("damage_events") if isinstance(row, Mapping) else None
     if not isinstance(events, list):
@@ -51,10 +53,10 @@ def _hit_times(row: Any) -> list[float]:
     times = {
         _finite_numeric_receipt(event.get("time"))
         for event in events
-        if isinstance(event, Mapping)
-        and (_finite_numeric_receipt(event.get("damage")) or 0.0) > 0.0
+        if isinstance(event, Mapping) and (_finite_numeric_receipt(event.get("damage")) or 0.0) > 0.0
     }
     return sorted(time for time in times if time is not None)
+
 
 def _windows_of(declaration: ShredDeclaration, hits: list[float]) -> tuple[_ShredWindow, ...]:
     debuff = declaration.debuff
@@ -74,8 +76,10 @@ def _windows_of(declaration: ShredDeclaration, hits: list[float]) -> tuple[_Shre
             windows.append(_ShredWindow(cast_hits[0], cast_hits[0] + span, 1.0))
     return tuple(windows)
 
+
 def _cast_rank(state: FightState) -> dict[str, float]:
     return {slot: float(index) for index, slot in enumerate(state.cast_order)}
+
 
 def _shred_windows(state: FightState) -> list[_Shred]:
     rank = _cast_rank(state)
@@ -90,6 +94,7 @@ def _shred_windows(state: FightState) -> list[_Shred]:
         for declaration in state.shred_declarations
     }
     return [shred for shred in shreds.values() if shred.windows]
+
 
 def _lethality_windows(state: FightState) -> list[dict[str, Any]]:
     windows: list[dict[str, Any]] = []
@@ -123,6 +128,7 @@ def _lethality_windows(state: FightState) -> list[dict[str, Any]]:
         )
     return windows
 
+
 def _lethality_at(
     windows: list[dict[str, Any]], source_key: str, row: Mapping[str, Any], time: float
 ) -> tuple[float, list[dict[str, Any]]]:
@@ -134,16 +140,17 @@ def _lethality_at(
             and abs(time - window["trigger_time"]) <= _TIME_EPSILON
             and (source_key == window["source_key"] or source_event_phase(row) != "ability")
         )
-        later_event = (window["trigger_time"] < time <= window["end_time"] + _TIME_EPSILON)
+        later_event = window["trigger_time"] < time <= window["end_time"] + _TIME_EPSILON
         if same_time_trigger or later_event:
             extra += float(window["amount"])
             active.append(window)
     return extra, active
 
+
 class _LiveResistance:
     def __init__(self, resists: Resists) -> None:
         self.final = resists
-        self.targets = ((resists.opening_armor, resists.opening_mr), *resists.shredded_targets,)
+        self.targets = ((resists.opening_armor, resists.opening_mr), *resists.shredded_targets)
         self.memo: dict[tuple[Any, ...], float] = {}
 
     def _served(
@@ -153,7 +160,7 @@ class _LiveResistance:
         shreds: tuple[tuple[int, Mapping[str, Any], float], ...] = (),
         extra_lethality: float = 0.0,
     ) -> float:
-        key = (damage_class, target, tuple((index, fraction) for index, _, fraction in shreds), extra_lethality,)
+        key = (damage_class, target, tuple((index, fraction) for index, _, fraction in shreds), extra_lethality)
         known = self.memo.get(key)
         if known is not None:
             return known
@@ -179,8 +186,9 @@ class _LiveResistance:
     def met_served_pipeline(self, damage_class: str, met: float) -> bool:
         return any(abs(self._served(damage_class, target) - met) <= _MATCH_TOLERANCE for target in self.targets)
 
-    def at(self, damage_class: str, shreds: tuple[tuple[int, Mapping[str, Any], float], ...], extra_lethality: float,) -> float:
+    def at(self, damage_class: str, shreds: tuple[tuple[int, Mapping[str, Any], float], ...], extra_lethality: float) -> float:
         return self._served(damage_class, self.targets[0], shreds, extra_lethality)
+
 
 def _met_resistance(event: Mapping[str, Any], published: float) -> float:
     met = _finite_numeric_receipt(event.get("resistance_met"))
@@ -188,8 +196,9 @@ def _met_resistance(event: Mapping[str, Any], published: float) -> float:
         met = AuthoredDeclaration(*event["declared"]).effective_resistance
     return published if met is None else float(met)
 
+
 class _Pricing:
-    def __init__(self, state: FightState, shreds: list[_Shred], lethality: list[dict[str, Any]],) -> None:
+    def __init__(self, state: FightState, shreds: list[_Shred], lethality: list[dict[str, Any]]) -> None:
         resists = state.resists
         self.rank = _cast_rank(state)
         self.shreds = shreds
@@ -208,18 +217,17 @@ class _Pricing:
         damage = _finite_numeric_receipt(event.get("damage"))
         if shredding is None or time is None or damage is None or damage <= 0.0:
             return 0.0
-        extra, granting = (_lethality_at(self.lethality, source_key, row, time) if damage_class == "physical" else (0.0, []))
+        extra, granting = _lethality_at(self.lethality, source_key, row, time) if damage_class == "physical" else (0.0, [])
         if not shredding and extra <= 0.0:
             return 0.0
-        met = _met_resistance(event, (self.live.final.effective_armor if damage_class == "physical" else self.live.final.effective_mr),)
+        met = _met_resistance(event, (self.live.final.effective_armor if damage_class == "physical" else self.live.final.effective_mr))
         if not self.live.met_served_pipeline(damage_class, met):
             self.kept += 1
             return 0.0
         active = tuple(
             (index, self.shreds[index].debuff, fraction)
             for index in shredding
-            if (fraction := self.shreds[index].fraction_at(source_key, time, self.rank.get(source_key, math.inf)))
-            > 0.0
+            if (fraction := self.shreds[index].fraction_at(source_key, time, self.rank.get(source_key, math.inf))) > 0.0
         )
         meets = self.live.at(damage_class, active, extra)
         repriced = rescale_mitigated(damage, met, meets)
@@ -231,6 +239,7 @@ class _Pricing:
         for window in granting:
             window["applied_count"] += 1
         return repriced - damage
+
 
 def _reprice_row(pricing: _Pricing, source_key: str, row: dict[str, Any]) -> float:
     moved: dict[str, float] = {}
@@ -250,6 +259,7 @@ def _reprice_row(pricing: _Pricing, source_key: str, row: dict[str, Any]) -> flo
             _move_by_class(row.get(field_name), moved)
     return row_delta
 
+
 def _move_by_class(split: Any, moved: Mapping[str, float]) -> None:
     if isinstance(split, dict):
         for damage_class, delta in moved.items():
@@ -263,6 +273,7 @@ def _move_by_class(split: Any, moved: Mapping[str, float]) -> None:
         total = sum(float(part["damage"]) for part in held)
         for part in held if total > 0.0 else ():
             part["damage"] = float(part["damage"]) * (total + delta) / total
+
 
 def _apply_resistance_windows(state: FightState) -> None:
     shreds = _shred_windows(state)
@@ -280,6 +291,7 @@ def _apply_resistance_windows(state: FightState) -> None:
             "mid-fight penetration change) the resistance windows do not replay."
         )
     _publish_lethality_receipts(state, lethality)
+
 
 def serialize_shred_windows(state: FightState) -> list[dict[str, Any]]:
     out: list[dict[str, Any]] = []
@@ -311,11 +323,13 @@ def serialize_shred_windows(state: FightState) -> list[dict[str, Any]]:
             )
     return out
 
+
 def _reduces(debuff: Mapping[str, Any], resistance: str) -> bool:
     return bool(
         ability_field(debuff, f"{resistance}_reduction_percent", form="target_debuff")
         or ability_field(debuff, f"{resistance}_reduction_flat", form="target_debuff")
     )
+
 
 def _publish_lethality_receipts(state: FightState, windows: list[dict[str, Any]]) -> None:
     for window in windows:
@@ -327,14 +341,12 @@ def _publish_lethality_receipts(state: FightState, windows: list[dict[str, Any]]
             continue
         applied = int(window["applied_count"])
         temporary["applied_to_triggering_event"] = bool(
-            ability_field(temporary, "applied_to_triggering_event", form="temporary_buff")
-            and applied > 0
+            ability_field(temporary, "applied_to_triggering_event", form="temporary_buff") and applied > 0
         )
         temporary["applied_to_later_events"] = applied > 0
         temporary["applied_event_count"] = applied
         temporary["note"] = (
-            "Applied before the triggering Firmament packet and to later "
-            "timestamped physical events within the sourced window."
+            "Applied before the triggering Firmament packet and to later " "timestamped physical events within the sourced window."
             if applied > 0
             else "No timestamped physical events fell within the window."
         )

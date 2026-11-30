@@ -14,7 +14,7 @@ from .module_helpers import ability_slot
 from .packet_module import build_packet_module
 from .slot_control import with_control
 from .slot_entries import on_hit_entry
-from .slot_extract import (PER_LEVEL_SCALING, ability_name, extract_named, find_named_leveling, sum_modifiers,)
+from .slot_extract import PER_LEVEL_SCALING, ability_name, extract_named, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 PACKET_SHA256 = "c4661e1dfa5a63e1d512d64efc3bbb6cfb5e5d22f3c5d3e08c363f4d5c672cb4"
@@ -31,21 +31,21 @@ _BRAVADO_ATTACK_WORDS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5}
 _BRAVADO_ARMED_BY = ("Q", "W", "E", "R")
 _BRAVADO_REFRESH_ON_CONSUME = True
 
+
 def _bravado_window_terms(ability: Mapping[str, Any]) -> tuple[int, float, float]:
     window = _BRAVADO_WINDOW.match(ability)
     word = window.group("attacks")
     if word not in _BRAVADO_ATTACK_WORDS:
         raise ValueError("Taric P (Bravado): the cached description empowers " f"'{word}' basic attacks, which is not a known count")
-    return (_BRAVADO_ATTACK_WORDS[word], float(window.group("seconds")), _BRAVADO_BONUS_ARMOR.value(ability) / 100.0,)
+    return (_BRAVADO_ATTACK_WORDS[word], float(window.group("seconds")), _BRAVADO_BONUS_ARMOR.value(ability) / 100.0)
+
 
 @ability_slot("P")
 def _bravado(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     leveling = find_named_leveling(ability, PER_LEVEL_SCALING)
     if leveling is None:
         raise ValueError(
-            "Taric P (Bravado): the cached P entry has no "
-            f"'{PER_LEVEL_SCALING}' leveling row for its "
-            "on-attack bonus magic damage"
+            "Taric P (Bravado): the cached P entry has no " f"'{PER_LEVEL_SCALING}' leveling row for its " "on-attack bonus magic damage"
         )
     charges, duration, armor_ratio = _bravado_window_terms(ability)
     base = sum_modifiers(leveling, ctx.level, ctx.stats, ctx.target)
@@ -65,6 +65,7 @@ def _bravado(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         f"{duration:g}s and re-arming refreshes rather than stacks"
     )
     return entry
+
 
 _bravado.phase = ONHIT
 
@@ -88,7 +89,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Taric",
     PACKET_SHA256,
     slot_parsers={
-        "E": simple_damage(attr="Magic Damage", dmg_type="magic", ranks="rank", source=("E", 0), event_order_certified="single_hit",),
+        "E": simple_damage(attr="Magic Damage", dmg_type="magic", ranks="rank", source=("E", 0), event_order_certified="single_hit"),
         "P": _bravado,
     },
     slot_wrappers={"E": partial(with_control, duration_attr="Stun Duration")},
@@ -125,7 +126,8 @@ _STARLIGHT_CEILING = CachedSentence(
     ),
 )
 
-def _starlights_touch(q_ability: dict[str, Any], q_rank: int, champion_stats: dict[str, float],) -> tuple[float, int]:
+
+def _starlights_touch(q_ability: dict[str, Any], q_rank: int, champion_stats: dict[str, float]) -> tuple[float, int]:
     charges = extract_named(q_ability, "Maximum Charges", q_rank, champion_stats, {})
     per_charge_terms = _STARLIGHT_PER_CHARGE.match(q_ability)
     ceiling_terms = _STARLIGHT_CEILING.match(q_ability)
@@ -144,9 +146,10 @@ def _starlights_touch(q_ability: dict[str, Any], q_rank: int, champion_stats: di
     heal = min(charges * _charge_heal(per_charge_terms), _charge_heal(ceiling_terms))
     return max(0.0, heal), max(0, round(charges))
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing: list[dict] = []
-    heal, charges = _starlights_touch(ability_json(ctx.champion_data, "Q"), parsed_rank(ctx.ability_damages, "Q"), ctx.champion_stats,)
+    heal, charges = _starlights_touch(ability_json(ctx.champion_data, "Q"), parsed_rank(ctx.ability_damages, "Q"), ctx.champion_stats)
     if heal > 0.0:
         for cast_index, cast in enumerate(ctx.cast_timeline or []):
             if cast.get("slot") != "Q":
@@ -164,5 +167,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 }
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Taric")(derive_self_healing)

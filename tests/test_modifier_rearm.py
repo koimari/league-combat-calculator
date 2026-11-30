@@ -27,10 +27,7 @@ import pytest
 
 from src.calculator.ability_spec import AttackClass, DamageClass
 from src.calculator.survival.action_families import DamageAction, ModifierAction
-from src.calculator.survival.transitions import (
-    _apply_cross_participant_modifiers,
-    _apply_damage_modifier,
-)
+from src.calculator.survival.transitions import _apply_cross_participant_modifiers, _apply_damage_modifier
 
 ALL_DAMAGE = frozenset(DamageClass)
 ALL_ATTACK = frozenset(AttackClass)
@@ -88,13 +85,7 @@ def _arm(state, ctx, *, source, at, duration, holder, multiplier=1.08, **overrid
 
 def _packet(*, at, attacker=_ALLY, damage_type="physical"):
     """A damage packet delivered by somebody who is not the holder."""
-    return DamageAction(
-        time=at,
-        attacker=attacker,
-        damage_type=damage_type,
-        basic_attack=True,
-        event={},
-    )
+    return DamageAction(time=at, attacker=attacker, damage_type=damage_type, basic_attack=True, event={})
 
 
 @pytest.fixture(name="walk")
@@ -126,11 +117,7 @@ class TestOneHolderArmsOneModifier:
         state, ctx = walk
         _arm(state, ctx, source=EXPOSE, at=1.5, duration=4.0, holder=_HOLDER)
         action = _arm(state, ctx, source=EXPOSE, at=4.5, duration=4.0, holder=_HOLDER)
-        assert action.event["refresh"] == {
-            "reason": "refresh",
-            "source": EXPOSE,
-            "previous_expires_at": 5.5,
-        }
+        assert action.event["refresh"] == {"reason": "refresh", "source": EXPOSE, "previous_expires_at": 5.5}
 
     def test_a_first_arm_publishes_no_refresh(self, walk):
         state, ctx = walk
@@ -250,15 +237,7 @@ class TestThePublishedFactorIsNotTheAppliedProduct:
     def test_two_mechanics_on_one_packet_publish_one_of_them(self):
         state, ctx = {"active_damage_modifiers": []}, _Ctx()
         for source, multiplier in ((EXPOSE, 1.08), (UNMAKE, 1.12)):
-            _arm(
-                state,
-                ctx,
-                source=source,
-                at=0.0,
-                duration=4.0,
-                holder=_HOLDER,
-                multiplier=multiplier,
-            )
+            _arm(state, ctx, source=source, at=0.0, duration=4.0, holder=_HOLDER, multiplier=multiplier)
         packet = _packet(at=1.0, damage_type="magic")
         amount = _apply_cross_participant_modifiers(ctx, packet, state, 100.0)
         published = packet.event["support_damage_multiplier"]["multiplier"]

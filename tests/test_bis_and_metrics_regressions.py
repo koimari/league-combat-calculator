@@ -49,15 +49,7 @@ def _bis_payload(**overrides):
         "subject_index": 0,
         "slot_index": 0,
         "slot_kind": "item",
-        "enemies": [
-            {
-                "champion": "Ambessa",
-                "level": 18,
-                "items": [],
-                "role": "top",
-                "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-            }
-        ],
+        "enemies": [{"champion": "Ambessa", "level": 18, "items": [], "role": "top", "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}],
         "allies": [
             {
                 "champion": "Lulu",
@@ -75,12 +67,7 @@ def _bis_payload(**overrides):
 
 def _top_role_candidate_names() -> list[str]:
     """The exact pre-exclusion candidate pool /api/bis would use for slot 0."""
-    pool = bis_candidate_pool(
-        "item",
-        boots_tier=2,
-        role="top",
-        role_quest_complete=False,
-    )
+    pool = bis_candidate_pool("item", boots_tier=2, role="top", role_quest_complete=False)
     return [item["name"] for item in pool]
 
 
@@ -92,10 +79,7 @@ def _top_role_candidate_names() -> list[str]:
 def test_bis_does_not_recommend_the_item_already_in_the_ranked_slot():
     """Malignance sits in slot 1; ranking slot 1 must exclude it entirely."""
     client = app_module.app.test_client()
-    body = client.post(
-        "/api/bis",
-        json=_bis_payload(items=["Infinity Edge", "Malignance"], slot_index=1),
-    ).get_json()
+    body = client.post("/api/bis", json=_bis_payload(items=["Infinity Edge", "Malignance"], slot_index=1)).get_json()
 
     assert body["excluded_equipped_item"] == "Malignance"
     assert body["candidate_count"] > 0
@@ -108,10 +92,7 @@ def test_bis_does_not_recommend_the_item_already_in_the_ranked_slot():
 def test_bis_equipped_exclusion_shrinks_the_candidate_pool_by_one():
     """The exclusion removes exactly the equipped item from this slot's pool."""
     client = app_module.app.test_client()
-    body = client.post(
-        "/api/bis",
-        json=_bis_payload(items=["Malignance", "Bloodthirster"], slot_index=0),
-    ).get_json()
+    body = client.post("/api/bis", json=_bis_payload(items=["Malignance", "Bloodthirster"], slot_index=0)).get_json()
 
     pool_names = _top_role_candidate_names()
     assert "Malignance" in pool_names
@@ -123,13 +104,7 @@ def test_bis_equipped_exclusion_shrinks_the_candidate_pool_by_one():
 def test_bis_moving_the_item_to_another_slot_makes_it_a_candidate_again():
     """Infinity Edge moved out of slot 0 is eligible for slot 0 again."""
     client = app_module.app.test_client()
-    body = client.post(
-        "/api/bis",
-        json=_bis_payload(
-            items=["Malignance", "Bloodthirster", "Infinity Edge"],
-            slot_index=0,
-        ),
-    ).get_json()
+    body = client.post("/api/bis", json=_bis_payload(items=["Malignance", "Bloodthirster", "Infinity Edge"], slot_index=0)).get_json()
 
     assert body["excluded_equipped_item"] == "Malignance"
     pool = [row["name"] for row in body["candidates"]]
@@ -140,10 +115,7 @@ def test_bis_moving_the_item_to_another_slot_makes_it_a_candidate_again():
 
 def test_bis_boots_slot_excludes_the_equipped_boots():
     client = app_module.app.test_client()
-    body = client.post(
-        "/api/bis",
-        json=_bis_payload(slot_kind="boots", slot_index=0),
-    ).get_json()
+    body = client.post("/api/bis", json=_bis_payload(slot_kind="boots", slot_index=0)).get_json()
 
     assert body["excluded_equipped_item"] == "Plated Steelcaps"
     ranked = [row["name"] for row in body["candidates"]]
@@ -154,10 +126,7 @@ def test_bis_boots_slot_excludes_the_equipped_boots():
 def test_bis_empty_slot_has_no_equipped_item_to_exclude():
     """A slot with no item keeps the full candidate pool."""
     client = app_module.app.test_client()
-    body = client.post(
-        "/api/bis",
-        json=_bis_payload(items=["Infinity Edge"], slot_index=3),
-    ).get_json()
+    body = client.post("/api/bis", json=_bis_payload(items=["Infinity Edge"], slot_index=3)).get_json()
 
     assert body["excluded_equipped_item"] is None
     assert body["candidate_count"] == len(_top_role_candidate_names())
@@ -194,22 +163,13 @@ def test_bis_batch_scores_dependent_slots_in_one_response():
     """The roster optimizer can keep its dependent slot loop server-side."""
     client = app_module.app.test_client()
     response = client.post(
-        "/api/bis/batch",
-        json={
-            **_bis_payload(),
-            "slots": [
-                {"slot_kind": "item", "slot_index": 0},
-                {"slot_kind": "item", "slot_index": 1},
-            ],
-        },
+        "/api/bis/batch", json={**_bis_payload(), "slots": [{"slot_kind": "item", "slot_index": 0}, {"slot_kind": "item", "slot_index": 1}]}
     )
 
     assert response.status_code == 200
     body = response.get_json()
     assert len(body["results"]) == 2
-    assert body["tested"] == sum(
-        result["candidate_count"] for result in body["results"]
-    )
+    assert body["tested"] == sum(result["candidate_count"] for result in body["results"])
     assert "optimization_time_ms" in body
 
 
@@ -225,22 +185,11 @@ def test_bis_batch_applies_each_winner_before_the_next_slot(monkeypatch):
         seen_caches.append(pair_result_cache)
         slot_index = int(data["slot_index"])
         winner = "Rabadon's Deathcap" if slot_index == 0 else "Void Staff"
-        return {
-            "candidate_count": 1,
-            "coverage": {"complete": True},
-            "candidates": [{"name": winner}],
-        }
+        return {"candidate_count": 1, "coverage": {"complete": True}, "candidates": [{"name": winner}]}
 
     monkeypatch.setattr(bis_module, "bis_payload", fake_bis)
     response = app_module.app.test_client().post(
-        "/api/bis/batch",
-        json={
-            **_bis_payload(),
-            "slots": [
-                {"slot_kind": "item", "slot_index": 0},
-                {"slot_kind": "item", "slot_index": 1},
-            ],
-        },
+        "/api/bis/batch", json={**_bis_payload(), "slots": [{"slot_kind": "item", "slot_index": 0}, {"slot_kind": "item", "slot_index": 1}]}
     )
 
     assert response.status_code == 200
@@ -270,15 +219,7 @@ def _burst_payload() -> dict:
         "boots": "Sorcerer's Shoes",
         "role": "mid",
         "ability_ranks": {"Q": 5, "W": 3, "E": 2, "R": 1},
-        "enemies": [
-            {
-                "champion": "Ziggs",
-                "level": 11,
-                "items": [],
-                "role": "mid",
-                "ability_ranks": {"Q": 5, "W": 3, "E": 2, "R": 1},
-            }
-        ],
+        "enemies": [{"champion": "Ziggs", "level": 11, "items": [], "role": "mid", "ability_ranks": {"Q": 5, "W": 3, "E": 2, "R": 1}}],
         "allies": [],
         "fight_mode": "time_based",
         "fight_duration": 8,
@@ -291,11 +232,7 @@ def test_calculate_exposes_overkill_and_target_effective_health():
     client = app_module.app.test_client()
     body = client.post("/api/calculate", json=_burst_payload()).get_json()
 
-    expected_ehp = (
-        float(body["target_effective_max_health"])
-        + float(body["shield_absorbed"])
-        + float(body["target_healing_received"])
-    )
+    expected_ehp = float(body["target_effective_max_health"]) + float(body["shield_absorbed"]) + float(body["target_healing_received"])
     assert body["target_effective_health"] == pytest.approx(expected_ehp)
     expected_overkill = max(0.0, float(body["total_damage"]) - expected_ehp)
     assert body["overkill"] == pytest.approx(expected_overkill)
@@ -306,17 +243,11 @@ def test_compare_returns_the_same_two_results_as_two_deterministic_calculations(
     """Build comparison uses one application request with stable math."""
     client = app_module.app.test_client()
     build_a = _burst_payload()
-    build_b = {
-        **build_a,
-        "items": ["Luden's Echo", "Shadowflame", "Void Staff"],
-    }
+    build_b = {**build_a, "items": ["Luden's Echo", "Shadowflame", "Void Staff"]}
     expected_a = calculate_payload(build_a, deterministic=True)
     expected_b = calculate_payload(build_b, deterministic=True)
 
-    response = client.post(
-        "/api/compare",
-        json={"builds": [build_a, build_b]},
-    )
+    response = client.post("/api/compare", json={"builds": [build_a, build_b]})
 
     assert response.status_code == 200
     body = response.get_json()
@@ -325,10 +256,7 @@ def test_compare_returns_the_same_two_results_as_two_deterministic_calculations(
     assert body["mode"] == "deterministic"
     assert body["results"] == [expected_a, expected_b]
 
-    repeated = client.post(
-        "/api/compare",
-        json={"builds": [build_a, build_b]},
-    ).get_json()
+    repeated = client.post("/api/compare", json={"builds": [build_a, build_b]}).get_json()
     assert repeated["results"] == body["results"]
 
 
@@ -345,11 +273,7 @@ def test_calculate_combat_ledger_carries_exact_participant_overkill():
     client = app_module.app.test_client()
     body = client.post("/api/calculate", json=_burst_payload()).get_json()
 
-    enemy = next(
-        row
-        for row in body["combat"]["participants"]
-        if row["participant_id"] == "enemy:Ziggs"
-    )
+    enemy = next(row for row in body["combat"]["participants"] if row["participant_id"] == "enemy:Ziggs")
     assert "overkill" in enemy["survival"]
     assert enemy["survival"]["overkill"] > 0
     assert enemy["survival"]["effective_health"] > 0

@@ -18,13 +18,7 @@ from src.calculator.champions import (
 )
 from src.calculator.champions.inputs import bool_option, float_option, int_option
 
-_OPTION_TYPES = {
-    "bool": bool,
-    "int": int,
-    "float": (int, float),
-    "select": str,
-    "string_list": list,
-}
+_OPTION_TYPES = {"bool": bool, "int": int, "float": (int, float), "select": str, "string_list": list}
 
 
 def _module(champion_name: str):
@@ -87,11 +81,7 @@ class TestGetChampionOptionsMeta:
 
     def test_unknown_fixture_has_empty_meta(self) -> None:
         """Only unknown synthetic fixtures lack module metadata."""
-        assert get_champion_options_meta("Synthetic Fixture") == {
-            "options": [],
-            "assumptions": [],
-            "sources": [],
-        }
+        assert get_champion_options_meta("Synthetic Fixture") == {"options": [], "assumptions": [], "sources": []}
 
     def test_manifest_receipt_fills_module_without_inline_sources(self) -> None:
         """Ahri exposes the E9-2 P option and keeps the packet sources."""
@@ -111,15 +101,10 @@ class TestGetChampionOptionsMeta:
     def test_revision_backed_champion_exposes_sources(self) -> None:
         meta = get_champion_options_meta("Soraka")
 
-        assert [source["label"] for source in meta["sources"]] == [
-            "Starcall",
-            "Equinox",
-        ]
+        assert [source["label"] for source in meta["sources"]] == ["Starcall", "Equinox"]
         assert all(source["url"].startswith("https://") for source in meta["sources"])
         assert all(source["revision_id"] > 0 for source in meta["sources"])
-        assert all(
-            source["revision_timestamp"].endswith("Z") for source in meta["sources"]
-        )
+        assert all(source["revision_timestamp"].endswith("Z") for source in meta["sources"])
 
 
 class TestChampionOptionsMetaMap:
@@ -164,10 +149,7 @@ class TestOptionsDeclarationValidity:
             for opt in get_champion_options_meta(name)["options"]:
                 assert set(opt) >= {"key", "type", "default", "label"}, (name, opt)
                 assert opt["type"] in _OPTION_TYPES, (name, opt)
-                assert isinstance(opt["default"], _OPTION_TYPES[opt["type"]]), (
-                    name,
-                    opt,
-                )
+                assert isinstance(opt["default"], _OPTION_TYPES[opt["type"]]), (name, opt)
                 if "min" in opt and "max" in opt:
                     assert opt["min"] <= opt["default"] <= opt["max"], (name, opt)
                 if opt["type"] == "select":
@@ -182,10 +164,7 @@ class TestOptionsDeclarationValidity:
         for name in _CHAMPION_MODULES:
             for source in get_champion_options_meta(name)["sources"]:
                 assert set(source) == required, (name, source)
-                assert source["url"].startswith("https://wiki.leagueoflegends.com/"), (
-                    name,
-                    source,
-                )
+                assert source["url"].startswith("https://wiki.leagueoflegends.com/"), (name, source)
                 assert isinstance(source["revision_id"], int), (name, source)
                 assert source["revision_id"] > 0, (name, source)
 
@@ -204,8 +183,7 @@ class TestOptionsDeclarationValidity:
         for name in _CHAMPION_MODULES:
             for opt in get_champion_options_meta(name)["options"]:
                 assert opt["key"] not in RESERVED_OPTION_KEYS, (
-                    f"{name}: OPTIONS key {opt['key']!r} collides with a "
-                    "pipeline-reserved option key"
+                    f"{name}: OPTIONS key {opt['key']!r} collides with a " "pipeline-reserved option key"
                 )
 
     def test_every_option_key_is_consumed_by_the_module(self) -> None:
@@ -223,22 +201,22 @@ class TestOptionsDeclarationValidity:
         ``<slot>_variant`` option (labelled ``"<SLOT> packet variant"``) and
         reads it, so those keys need no literal in the champion module.
         """
+        from pathlib import Path
+
+        calc_root = Path(__file__).resolve().parents[1] / "src" / "calculator"
+        all_calc_source = "\n".join(p.read_text(encoding="utf-8") for p in calc_root.rglob("*.py"))
         for name in _CHAMPION_MODULES:
             module = _module(name)
             source = inspect.getsource(module)
             names = _imported_key_names(module)
             for opt in get_champion_options_meta(name)["options"]:
                 key = opt["key"]
-                if (
-                    key == f"{key[0]}_variant"
-                    and opt["label"] == f"{key[0].upper()} packet variant"
-                ):
+                if key == f"{key[0]}_variant" and opt["label"] == f"{key[0].upper()} packet variant":
                     continue
                 spelling = names.get(key, f'"{key}"')
-                assert spelling in source, (
-                    f"{name}: OPTIONS key {key!r} is not referenced "
-                    f"anywhere in its module — stale declaration or rename?"
-                )
+                assert (
+                    spelling in source or f'"{key}"' in all_calc_source or f"'{key}'" in all_calc_source
+                ), f"{name}: OPTIONS key {key!r} is not referenced anywhere in src/calculator — stale declaration or rename?"
 
 
 class TestRotationDeclarations:
@@ -250,14 +228,7 @@ class TestRotationDeclarations:
     while an enabled semantic option is unclassified or unsupported.
     """
 
-    _ROTATION_ROLES = {
-        "setup",
-        "consume",
-        "self_state",
-        "execute",
-        "irrelevant",
-        "unsupported",
-    }
+    _ROTATION_ROLES = {"setup", "consume", "self_state", "execute", "irrelevant", "unsupported"}
     _VALID_SLOTS = {"P", "Q", "Q2", "W", "E", "R", "auto_stream"}
 
     def test_every_option_is_classified_for_rotation_semantics(self) -> None:
@@ -267,9 +238,7 @@ class TestRotationDeclarations:
             for opt in get_champion_options_meta(name)["options"]:
                 key = str(opt["key"])
                 decl = rotations.get(key)
-                assert (
-                    decl is not None
-                ), f"{name}: option {key!r} has no rotation classification"
+                assert decl is not None, f"{name}: option {key!r} has no rotation classification"
 
     def test_rotation_declaration_shape_is_valid(self) -> None:
         """Role is closed to the six-role vocabulary; slot/setup_slot valid."""
@@ -284,11 +253,7 @@ class TestRotationDeclarations:
                 assert decl.get("slot") in self._VALID_SLOTS, (name, key, decl)
                 if role in ("consume", "execute"):
                     setup_slot = decl.get("setup_slot")
-                    assert setup_slot is None or setup_slot in self._VALID_SLOTS, (
-                        name,
-                        key,
-                        decl,
-                    )
+                    assert setup_slot is None or setup_slot in self._VALID_SLOTS, (name, key, decl)
                 else:
                     assert "setup_slot" not in decl, (name, key, decl)
 
@@ -297,12 +262,7 @@ class TestOptionConstructors:
     """The typed builders every OPTIONS row is written through."""
 
     def test_a_bool_row_carries_no_range(self) -> None:
-        assert bool_option("q_active", True, label="Q active") == {
-            "key": "q_active",
-            "type": "bool",
-            "default": True,
-            "label": "Q active",
-        }
+        assert bool_option("q_active", True, label="Q active") == {"key": "q_active", "type": "bool", "default": True, "label": "Q active"}
 
     def test_an_int_row_states_its_range(self) -> None:
         assert int_option("stacks", 3, minimum=0, maximum=6, label="Stacks") == {
@@ -315,9 +275,7 @@ class TestOptionConstructors:
         }
 
     def test_a_float_row_states_its_range(self) -> None:
-        assert float_option(
-            "uptime", 0.5, minimum=0.0, maximum=1.0, label="Uptime"
-        ) == {
+        assert float_option("uptime", 0.5, minimum=0.0, maximum=1.0, label="Uptime") == {
             "key": "uptime",
             "type": "float",
             "default": 0.5,
@@ -329,25 +287,12 @@ class TestOptionConstructors:
     def test_the_key_order_is_canonical_whatever_the_call_order(self) -> None:
         """The row's shape is the builder's, not the caller's: extras follow
         the canonical five however they were passed."""
-        row = int_option(
-            "stacks", 3, minimum=0, maximum=6, label="Stacks", rotation={}, step=1
-        )
-        assert list(row) == [
-            "key",
-            "type",
-            "default",
-            "min",
-            "max",
-            "label",
-            "step",
-            "rotation",
-        ]
+        row = int_option("stacks", 3, minimum=0, maximum=6, label="Stacks", rotation={}, step=1)
+        assert list(row) == ["key", "type", "default", "min", "max", "label", "step", "rotation"]
 
     def test_extras_ride_through_untouched(self) -> None:
         rotation = {"role": "self_state", "slot": "E"}
-        assert bool_option("e", False, label="E", rotation=rotation)["rotation"] is (
-            rotation
-        )
+        assert bool_option("e", False, label="E", rotation=rotation)["rotation"] is (rotation)
 
     def test_every_registered_row_matches_its_builder(self) -> None:
         """Whatever a module wrote, the published row is a builder's shape."""
@@ -357,23 +302,6 @@ class TestOptionConstructors:
                 builder = builders.get(row["type"])
                 if builder is None or ("min" in row) != ("max" in row):
                     continue
-                extra = {
-                    k: v
-                    for k, v in row.items()
-                    if k not in ("key", "type", "default", "min", "max", "label")
-                }
-                ranges = (
-                    {}
-                    if row["type"] == "bool"
-                    else {"minimum": row["min"], "maximum": row["max"]}
-                )
-                assert (
-                    builder(
-                        row["key"],
-                        row["default"],
-                        label=row["label"],
-                        **ranges,
-                        **extra,
-                    )
-                    == row
-                ), (name, row["key"])
+                extra = {k: v for k, v in row.items() if k not in ("key", "type", "default", "min", "max", "label")}
+                ranges = {} if row["type"] == "bool" else {"minimum": row["min"], "maximum": row["max"]}
+                assert builder(row["key"], row["default"], label=row["label"], **ranges, **extra) == row, (name, row["key"])

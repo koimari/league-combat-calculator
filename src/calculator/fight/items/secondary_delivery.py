@@ -3,15 +3,20 @@ from typing import Any
 
 from ... import item_effects
 from ..autos.copied_on_hit import (
-    _add_copied_stacking_on_hit_packets, _bolt_declaration, _copied_on_hit_declaration, _copied_on_hit_packet,
-    _copied_on_hit_shares, _copied_packets_by_type,
+    _add_copied_stacking_on_hit_packets,
+    _bolt_declaration,
+    _copied_on_hit_declaration,
+    _copied_on_hit_packet,
+    _copied_on_hit_shares,
+    _copied_packets_by_type,
 )
 from ..autos.decaying_health_walk import DecayingTarget
 from ..ledger.event_rows import _damage_type_fields
 from ..mitigation import _mitigate_basic_attack_swing
 from ..resists import _mitigate
-from ..results import (OnHitResult, RotationResult, SpellbladeResult, SwingStream,)
+from ..results import OnHitResult, RotationResult, SpellbladeResult, SwingStream
 from ..state import FightState
+
 
 def _add_bolt_delivery(state: FightState, on_hits: OnHitResult, *, swings: SwingStream) -> None:
     num_auto_attacks = state.num_auto_attacks
@@ -23,15 +28,13 @@ def _add_bolt_delivery(state: FightState, on_hits: OnHitResult, *, swings: Swing
 
     secondary_target_count = bolts.bolt_count(state.roster_target_count)
     if 1 <= state.roster_target_index <= secondary_target_count:
-        raw_bolt = (bolts.bolt_damage(state.champion_stats["attack_damage"]) * effectiveness)
+        raw_bolt = bolts.bolt_damage(state.champion_stats["attack_damage"]) * effectiveness
         if raw_bolt > 0.0:
             crit_raw = raw_bolt * state.crit_multiplier
             if state.deterministic:
-                bolt_damage = state.crit_chance * _mitigate_basic_attack_swing(
-                    state, crit_raw, critical_strike=True
-                ) + (1.0 - state.crit_chance) * _mitigate_basic_attack_swing(
-                    state, raw_bolt
-                )
+                bolt_damage = state.crit_chance * _mitigate_basic_attack_swing(state, crit_raw, critical_strike=True) + (
+                    1.0 - state.crit_chance
+                ) * _mitigate_basic_attack_swing(state, raw_bolt)
             else:
                 bolt_damage = _mitigate_basic_attack_swing(state, raw_bolt)
             bolt_total = bolt_damage * num_auto_attacks
@@ -70,7 +73,7 @@ def _add_bolt_delivery(state: FightState, on_hits: OnHitResult, *, swings: Swing
                 copied_events.append(
                     {
                         "time": event_time,
-                        "shares": _copied_on_hit_shares(state, on_hits, effectiveness, DecayingTarget.ledger_health(state, event_time),),
+                        "shares": _copied_on_hit_shares(state, on_hits, effectiveness, DecayingTarget.ledger_health(state, event_time)),
                     }
                 )
             for copied_event in copied_events:
@@ -78,7 +81,7 @@ def _add_bolt_delivery(state: FightState, on_hits: OnHitResult, *, swings: Swing
             copied_by_type: dict[str, float] = {}
             for copied_event in copied_events:
                 for damage_type, amount in copied_event["packets"].items():
-                    copied_by_type[damage_type] = (copied_by_type.get(damage_type, 0.0) + amount)
+                    copied_by_type[damage_type] = copied_by_type.get(damage_type, 0.0) + amount
             copied_total = sum(copied_by_type.values())
             if copied_total > 0.0:
                 copied_key = f"on_hit_{bolts.row_key}"
@@ -119,9 +122,7 @@ def _add_bolt_delivery(state: FightState, on_hits: OnHitResult, *, swings: Swing
                             "damage_type": share.damage_type,
                             **(
                                 {"declared": declaration}
-                                if declarable
-                                and (declaration := _copied_on_hit_declaration(share, router))
-                                is not None
+                                if declarable and (declaration := _copied_on_hit_declaration(share, router)) is not None
                                 else {}
                             ),
                         }
@@ -132,14 +133,9 @@ def _add_bolt_delivery(state: FightState, on_hits: OnHitResult, *, swings: Swing
                 breakdown[copied_key] = copied_row
                 state.total_damage += copied_total
 
+
 def _splash_row(
-    state: FightState,
-    *,
-    name: str,
-    kind: str,
-    damages: list[float],
-    swing_times: Sequence[float],
-    secondary_target_count: int,
+    state: FightState, *, name: str, kind: str, damages: list[float], swing_times: Sequence[float], secondary_target_count: int
 ) -> dict[str, Any]:
     total = sum(damages)
     row: dict[str, Any] = {
@@ -159,10 +155,10 @@ def _splash_row(
     if len(swing_times) == len(damages):
         row["event_phase"] = "auto"
         row["damage_events"] = [
-            {"time": swing_times[index], "damage": damage, "damage_type": "physical"}
-            for index, damage in enumerate(damages)
+            {"time": swing_times[index], "damage": damage, "damage_type": "physical"} for index, damage in enumerate(damages)
         ]
     return row
+
 
 def _add_cleave_delivery(state: FightState, *, swings: SwingStream) -> None:
     num_auto_attacks = state.num_auto_attacks
@@ -172,13 +168,11 @@ def _add_cleave_delivery(state: FightState, *, swings: SwingStream) -> None:
 
     cleave_item_name = item_effects.cleave_on_hit_item_name(state.items)
     secondary_target_count = max(0, state.roster_target_count - 1)
-    if (cleave_item_name is not None and secondary_target_count > 0 and 1 <= state.roster_target_index <= secondary_target_count):
+    if cleave_item_name is not None and secondary_target_count > 0 and 1 <= state.roster_target_index <= secondary_target_count:
         cleave_damages = [
             _mitigate(
                 item_effects.hydra_cleave_secondary_ad_damage(
-                    total_attack_damage=state.champion_stats["attack_damage"],
-                    is_melee=state.is_melee,
-                    item_name=cleave_item_name,
+                    total_attack_damage=state.champion_stats["attack_damage"], is_melee=state.is_melee, item_name=cleave_item_name
                 )
                 * effectiveness,
                 "physical",
@@ -199,6 +193,7 @@ def _add_cleave_delivery(state: FightState, *, swings: SwingStream) -> None:
             )
             state.total_damage += cleave_total
 
+
 def _add_chain_copied_delivery(
     state: FightState,
     rotation: RotationResult,
@@ -218,7 +213,7 @@ def _add_chain_copied_delivery(
         copied_events.append(
             {
                 "time": proc_time,
-                "packets": _copied_on_hit_packet(state, on_hits, effectiveness, DecayingTarget.ledger_health(state, proc_time),),
+                "packets": _copied_on_hit_packet(state, on_hits, effectiveness, DecayingTarget.ledger_health(state, proc_time)),
             }
         )
     copied_stacking_certified = _add_copied_stacking_on_hit_packets(
@@ -264,7 +259,8 @@ def _add_chain_copied_delivery(
         breakdown[copied_key] = copied_row
         state.total_damage += copied_total
 
-def _add_cone_delivery(state: FightState, *, empowered_autos: tuple[int, ...], swings: SwingStream,) -> None:
+
+def _add_cone_delivery(state: FightState, *, empowered_autos: tuple[int, ...], swings: SwingStream) -> None:
     num_auto_attacks = state.num_auto_attacks
     if num_auto_attacks <= 0:
         return

@@ -21,5 +21,6 @@ DerivedOp = Literal["ADD", "SUB", "MUL", "MIN", "MAX", "RATIO"]
 
 DERIVED_OPS: frozenset[str] = frozenset(get_args(DerivedOp))
 
+
 class ValueRefError(ValueError):
     pass

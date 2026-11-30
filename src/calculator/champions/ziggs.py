@@ -14,26 +14,26 @@ from .slotlib import by_option, proc_damage, simple_damage
 SHORT_FUSE_AP_RATIO = data_value(spell_object("Ziggs", "ZiggsPassiveBuff"), "APRatio")
 
 _SHORT_FUSE_REFUND = CachedSentence(
-    re.compile(r"reduced by\s*(?P<values>\d+\s*/\s*\d+\s*/\s*\d+)\s*\(based on level\)", re.IGNORECASE,),
+    re.compile(r"reduced by\s*(?P<values>\d+\s*/\s*\d+\s*/\s*\d+)\s*\(based on level\)", re.IGNORECASE),
     missing="Ziggs P: Short Fuse cooldown refund is missing from the cached source",
 )
+
 
 def _short_fuse_refund_seconds(ability: Mapping[str, Any], level: int) -> float:
     values = _SHORT_FUSE_REFUND.level_values(ability)
     breakpoint_index = 0 if level < 7 else (1 if level < 13 else 2)
     return values[breakpoint_index]
 
+
 def _short_fuse_damage(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     base = extract_value(ability, "Per-Level Scaling", ctx.level)
     return base + SHORT_FUSE_AP_RATIO * ctx.stat("ability_power")
 
+
 _short_fuse_packet = proc_damage(
-    per_proc=_short_fuse_damage,
-    dmg_type="magic",
-    count_option=PASSIVE_PROCS_OPTION,
-    default_count=2,
-    phase_order_events=True,
+    per_proc=_short_fuse_damage, dmg_type="magic", count_option=PASSIVE_PROCS_OPTION, default_count=2, phase_order_events=True
 )
+
 
 def _short_fuse(ctx: SlotCtx) -> dict[str, Any] | None:
     ability = ctx.ability()
@@ -53,6 +53,7 @@ def _short_fuse(ctx: SlotCtx) -> dict[str, Any] | None:
     }
     return entry
 
+
 @ranked_slot
 def _hexplosive_minefield(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -61,9 +62,10 @@ def _hexplosive_minefield(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> d
     reduced = extract_named(ability, "Reduced Damage per Mine", rank, ctx.stats, ctx.target)
     cap = extract_named(ability, "Maximum Total Magic Damage", rank, ctx.stats, ctx.target)
     total = min(full + (mines - 1) * reduced, cap)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["event_order_certified"] = "single_hit"
     return entry
+
 
 SLOTS = {
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
@@ -72,8 +74,8 @@ SLOTS = {
     "R": by_option(
         "r_sweet_spot",
         {
-            True: simple_damage(attr="Epicenter Magic Damage", dmg_type="magic", event_order_certified="single_hit",),
-            False: simple_damage(attr="Reduced Damage", dmg_type="magic", event_order_certified="single_hit",),
+            True: simple_damage(attr="Epicenter Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
+            False: simple_damage(attr="Reduced Damage", dmg_type="magic", event_order_certified="single_hit"),
         },
         default=True,
     ),

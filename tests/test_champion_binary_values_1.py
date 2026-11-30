@@ -2,11 +2,7 @@
 
 import pytest
 
-from src.calculator.binary_roots import (
-    calculation_coefficient,
-    data_value,
-    spell_object,
-)
+from src.calculator.binary_roots import calculation_coefficient, data_value, spell_object
 
 
 def test_rammus_w_flat_thorns_damage_comes_from_the_binary():
@@ -27,9 +23,7 @@ def test_sett_right_punch_bonus_ad_ratio_comes_from_the_binary():
     from src.calculator.champions import sett
 
     p = spell_object("Sett", "SettPassive")
-    assert calculation_coefficient(p, "RightPunchBonus") == pytest.approx(
-        sett._RIGHT_PUNCH_BONUS_AD_RATIO
-    )
+    assert calculation_coefficient(p, "RightPunchBonus") == pytest.approx(sett._RIGHT_PUNCH_BONUS_AD_RATIO)
 
 
 def test_teemo_r_debuff_duration_comes_from_the_binary():
@@ -43,6 +37,4 @@ def test_viego_q_second_attack_ad_ratio_comes_from_the_binary():
     from src.calculator.champions import viego
 
     q = spell_object("Viego", "ViegoQ")
-    assert calculation_coefficient(q, "SecondAttackDamage") == pytest.approx(
-        viego._Q_SECOND_STRIKE_AD_RATIO
-    )
+    assert calculation_coefficient(q, "SecondAttackDamage") == pytest.approx(viego._Q_SECOND_STRIKE_AD_RATIO)

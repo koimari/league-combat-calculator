@@ -10,16 +10,12 @@ from ..resists import Resists, _mitigate, _resistance_met_fields
 from ..results import RotationResult, StackTimeline
 from ..state import FightState
 
+
 def _ability_dot_tick_events(
-    entry: dict[str, Any],
-    info: dict[str, Any],
-    *,
-    cast_times: Sequence[float],
-    resists: Resists,
-    cutoff: float | None = None,
+    entry: dict[str, Any], info: dict[str, Any], *, cast_times: Sequence[float], resists: Resists, cutoff: float | None = None
 ) -> list[dict[str, float | str]] | None:
     dot_duration = _finite_numeric_receipt(ability_field(info, "dot_duration")) or 0.0
-    tick_interval = (_finite_numeric_receipt(ability_field(info, "dot_tick_interval")) or 0.0)
+    tick_interval = _finite_numeric_receipt(ability_field(info, "dot_tick_interval")) or 0.0
     if dot_duration <= 0 or tick_interval <= 0:
         return None
     if info.get("empowers_next_auto"):
@@ -29,7 +25,7 @@ def _ability_dot_tick_events(
         return None
     parts = _row_damage_parts(entry)
     priced = source_total_damage(entry)
-    if (priced is None or not parts or not math.isclose(sum(amount for _, amount in parts), priced, rel_tol=1e-9, abs_tol=1e-6,)):
+    if priced is None or not parts or not math.isclose(sum(amount for _, amount in parts), priced, rel_tol=1e-9, abs_tol=1e-6):
         return None
     events: list[dict[str, float | str]] = []
     for cast_index in range(casts):
@@ -37,7 +33,7 @@ def _ability_dot_tick_events(
         for dtype, amount in parts:
             ticks = [
                 {**tick, "time": cast_time + float(tick["time"])}
-                for tick in _periodic_damage_events(amount / casts, dtype, dot_duration, tick_interval, resists=resists,)
+                for tick in _periodic_damage_events(amount / casts, dtype, dot_duration, tick_interval, resists=resists)
             ]
             if cutoff is not None:
                 kept = [tick for tick in ticks if float(tick["time"]) <= cutoff + 1e-9]
@@ -50,6 +46,7 @@ def _ability_dot_tick_events(
             events.extend(ticks)
     events.sort(key=_row_time)
     return events or None
+
 
 def _author_ability_dot_events(state: FightState, rotation: RotationResult) -> None:
     times_by_slot: dict[str, list[float]] = {}
@@ -71,8 +68,9 @@ def _author_ability_dot_events(state: FightState, rotation: RotationResult) -> N
             entry["damage_events"] = events
             entry["event_phase"] = "ability"
 
+
 class _DotTickLedger:
-    def __init__(self, interval: float, integrate: Callable[[float, float, int], float],) -> None:
+    def __init__(self, interval: float, integrate: Callable[[float, float, int], float]) -> None:
         self.interval = interval
         self.authoring = interval > 0
         self._integrate = integrate
@@ -124,7 +122,8 @@ class _DotTickLedger:
         events[-1]["damage"] += total - sum(event["damage"] for event in events)
         return events
 
-def _integrate_stack_chains(timeline: StackTimeline, duration: float, ledger: _DotTickLedger, cutoff: float | None = None,) -> float:
+
+def _integrate_stack_chains(timeline: StackTimeline, duration: float, ledger: _DotTickLedger, cutoff: float | None = None) -> float:
     raw_total = 0.0
     stacks = timeline.starting_stacks
     previous_hit = 0.0
@@ -148,6 +147,7 @@ def _integrate_stack_chains(timeline: StackTimeline, duration: float, ledger: _D
     ledger.close_chain(tail_end)
     return raw_total
 
+
 def _add_stacking_dot_damage(state: FightState) -> None:
     timeline = state.stack_timeline
     if timeline is None:
@@ -159,7 +159,7 @@ def _add_stacking_dot_damage(state: FightState) -> None:
     duration = float(spec["duration"])
     extra_effectiveness = float(spec["extra_stack_effectiveness"])
     single_stack_dps = float(spec["single_stack_raw"]) / duration
-    buffed_bonus_dps = (float(ability_field(spec, "single_stack_bonus_ad_ratio", form="stacking_dot")) * timeline.buff_bonus_ad / duration)
+    buffed_bonus_dps = float(ability_field(spec, "single_stack_bonus_ad_ratio", form="stacking_dot")) * timeline.buff_bonus_ad / duration
 
     def tick_rate(stacks: int, buffed: bool) -> float:
         single = single_stack_dps + (buffed_bonus_dps if buffed else 0.0)
@@ -184,7 +184,7 @@ def _add_stacking_dot_damage(state: FightState) -> None:
         return total_raw
 
     ledger = _DotTickLedger(float(ability_field(spec, "tick_interval", form="stacking_dot")), integrate)
-    raw_total = _integrate_stack_chains(timeline, duration, ledger, cutoff=state.fight_duration_seconds if state.clip_to_window else None,)
+    raw_total = _integrate_stack_chains(timeline, duration, ledger, cutoff=state.fight_duration_seconds if state.clip_to_window else None)
 
     damage_type = ability_field(spec, "damage_type", form="stacking_dot")
     total = _mitigate(raw_total, damage_type, state.resists, state.magic_amp)
@@ -205,13 +205,9 @@ def _add_stacking_dot_damage(state: FightState) -> None:
     state.breakdown[f"stacking_dot_{dot_key}"] = row
     state.total_damage += total
 
+
 def _periodic_damage_events(
-    total_damage: float,
-    damage_type: str,
-    duration: float,
-    interval: float,
-    *,
-    resists: Resists | None = None,
+    total_damage: float, damage_type: str, duration: float, interval: float, *, resists: Resists | None = None
 ) -> list[dict[str, float | str]]:
     if total_damage <= 0 or duration <= 0 or interval <= 0:
         return []
@@ -220,8 +216,7 @@ def _periodic_damage_events(
     full_ticks = int(duration / interval + 1e-9)
     damage_rate = total_damage / duration
     events.extend(
-        {"time": (index + 1) * interval, "damage_type": damage_type, "damage": damage_rate * interval, **met}
-        for index in range(full_ticks)
+        {"time": (index + 1) * interval, "damage_type": damage_type, "damage": damage_rate * interval, **met} for index in range(full_ticks)
     )
     remainder = duration - full_ticks * interval
     if remainder > 1e-9:

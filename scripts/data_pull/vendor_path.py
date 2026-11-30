@@ -11,9 +11,7 @@ import sys
 from pathlib import Path
 
 #: The checkout root, and where its generators write their output.
-LOLSTATICDATA_ROOT = (
-    Path(__file__).resolve().parent.parent.parent / "vendor" / "lolstaticdata"
-)
+LOLSTATICDATA_ROOT = Path(__file__).resolve().parent.parent.parent / "vendor" / "lolstaticdata"
 if str(LOLSTATICDATA_ROOT) not in sys.path:
     sys.path.insert(0, str(LOLSTATICDATA_ROOT))
 
@@ -21,9 +19,4 @@ lsd_utils = importlib.import_module("lolstaticdata.common.utils")
 download_json = lsd_utils.download_json
 get_latest_patch_version = lsd_utils.get_latest_patch_version
 
-__all__ = [
-    "LOLSTATICDATA_ROOT",
-    "download_json",
-    "get_latest_patch_version",
-    "lsd_utils",
-]
+__all__ = ["LOLSTATICDATA_ROOT", "download_json", "get_latest_patch_version", "lsd_utils"]

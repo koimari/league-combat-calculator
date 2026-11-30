@@ -5,10 +5,11 @@ from ...program.capability import dropped_preview_mechanics
 from ...survival.pricing import restate_declaration
 from ..config import FightConfig
 from ..ledger.event_rows import _damage_type_fields
-from ..ledger.pool_walk import (_LIANDRY_BURN_KEY, PoolAdjustments, _simulate_ordered_damage,)
+from ..ledger.pool_walk import _LIANDRY_BURN_KEY, PoolAdjustments, _simulate_ordered_damage
 from ..results import RotationResult
 from ..state import FightState
 from .amp_chain import _amp_slot
+
 
 def _apply_liandry_reprice(state: FightState, adjustments: PoolAdjustments) -> None:
     liandry_delta = float(adjustments.liandry_delta)
@@ -21,6 +22,7 @@ def _apply_liandry_reprice(state: FightState, adjustments: PoolAdjustments) -> N
     liandry_row["total_damage"] = float(liandry_row["total_damage"]) + liandry_delta
     liandry_row["damage_events"] = repriced
     state.total_damage += liandry_delta
+
 
 def _carry_declarations_onto_repriced_ticks(authored: Any, repriced: list[dict[str, Any]]) -> list[dict[str, Any]]:
     if not isinstance(authored, list):
@@ -39,15 +41,14 @@ def _carry_declarations_onto_repriced_ticks(authored: Any, repriced: list[dict[s
             continue
         authored_damage = float(authored_tick["damage"])
         restate_declaration(
-            authored_tick,
-            scale=(float(repriced_tick["damage"]) / authored_damage if authored_damage else 1.0),
-            onto=repriced_tick,
+            authored_tick, scale=(float(repriced_tick["damage"]) / authored_damage if authored_damage else 1.0), onto=repriced_tick
         )
     return repriced
 
+
 def _add_shadowflame_cinderbloom(state: FightState, config: FightConfig, rotation: RotationResult) -> None:
     cinderbloom = _amp_slot(state, AmpChainSlot.CINDERBLOOM)
-    if (cinderbloom is not None and config.roster_composed and cinderbloom.rules[0].mechanic_id in dropped_preview_mechanics()):
+    if cinderbloom is not None and config.roster_composed and cinderbloom.rules[0].mechanic_id in dropped_preview_mechanics():
         cinderbloom = None
     has_threshold_health = config.target_threshold_health_bonus > 0
     if cinderbloom is None and not has_threshold_health:

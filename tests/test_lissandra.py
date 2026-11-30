@@ -8,12 +8,7 @@ from tests.ability_math import parts_raw_total
 
 
 def test_lissandra_full_rotation_uses_each_direct_hit(lissandra_data, parse_at):
-    _, abilities = parse_at(
-        lissandra_data,
-        18,
-        ap=200,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
+    _, abilities = parse_at(lissandra_data, 18, ap=200, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
 
     expected = {"Q": 370.0, "W": 350.0, "E": 330.0, "R": 500.0}
     assert set(abilities) == set(expected) | {"passive"}
@@ -25,12 +20,7 @@ class TestPassive:
     """P (Iceborn Subjugation) emits a zero-damage boundary receipt."""
 
     def test_passive_emits_zero_damage_row(self, lissandra_data, parse_at) -> None:
-        _, abilities = parse_at(
-            lissandra_data,
-            18,
-            ap=200,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        )
+        _, abilities = parse_at(lissandra_data, 18, ap=200, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         assert abilities["passive"]["name"] == "Iceborn Subjugation"
         assert abilities["passive"]["total_raw"] == pytest.approx(0.0)
         assert abilities["passive"]["parts"] == ()
@@ -40,24 +30,12 @@ class TestPassive:
         assert "520" in abilities["passive"]["detail"]
 
 
-def test_lissandra_rotation_is_mitigated_and_resource_ordered(
-    lissandra_data, parse_at, fight
-):
-    stats, abilities = parse_at(
-        lissandra_data,
-        18,
-        ap=200,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
+def test_lissandra_rotation_is_mitigated_and_resource_ordered(lissandra_data, parse_at, fight):
+    stats, abilities = parse_at(lissandra_data, 18, ap=200, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
     result = fight(stats, abilities, target_magic_resistance=100)
 
     assert result["total_damage"] == pytest.approx(775.0)
-    assert [event["slot"] for event in result["cast_timeline"]] == [
-        "Q",
-        "W",
-        "E",
-        "R",
-    ]
+    assert [event["slot"] for event in result["cast_timeline"]] == ["Q", "W", "E", "R"]
     assert sum(ability["resource_cost"] for ability in abilities.values()) == 315.0
     assert stats["max_mana"] >= 315.0
 
@@ -76,22 +54,12 @@ class TestReviewedCrowdControl:
     """
 
     def test_declared_kinds_quote_the_cached_text(self, lissandra_data):
-        assert lissandra.MODULE_CC == {
-            "Q": "slow",
-            "W": "root",
-            "E": "none",
-            "R": "slow",
-            "P": "per_part",
-        }
-        assert "slows enemies hit for 1.5 seconds" in cc_review.slot_text(
-            lissandra_data, "Q"
-        )
+        assert lissandra.MODULE_CC == {"Q": "slow", "W": "root", "E": "none", "R": "slow", "P": "per_part"}
+        assert "slows enemies hit for 1.5 seconds" in cc_review.slot_text(lissandra_data, "Q")
         assert "rooting them for a duration" in cc_review.slot_text(lissandra_data, "W")
         # R's priced instance is the ice field, which slows on either cast;
         # the enemy cast's stun is not the hit the module counts.
-        assert "slowing them for 0.5 seconds" in cc_review.slot_text(
-            lissandra_data, "R"
-        )
+        assert "slowing them for 0.5 seconds" in cc_review.slot_text(lissandra_data, "R")
 
     def test_the_reviewed_absence_read_the_whole_slot(self, lissandra_data):
         """E's claw only decelerates itself — no control word at all."""

@@ -109,21 +109,12 @@ def _params(*, duration=12.0, one_rotation=False, item_options=None, **overrides
 
 def _jayce_restores(receipts):
     """Jayce W passive restore receipts, identified by the sourced atom."""
-    return [
-        r
-        for r in receipts
-        if r["operation"] == "gain"
-        and any(tuple(atom) == JAYCE_RESTORE_ATOM for atom in r["atoms"])
-    ]
+    return [r for r in receipts if r["operation"] == "gain" and any(tuple(atom) == JAYCE_RESTORE_ATOM for atom in r["atoms"])]
 
 
 def _ezreal_refunds(receipts):
     """Ezreal W-mark refund receipts (source string prefix TBD — RLM-1)."""
-    return [
-        r
-        for r in receipts
-        if r["operation"] == "gain" and r["source"].startswith("Ezreal")
-    ]
+    return [r for r in receipts if r["operation"] == "gain" and r["source"].startswith("Ezreal")]
 
 
 def _expected_ezreal_refunds(result):
@@ -140,11 +131,7 @@ def _expected_ezreal_refunds(result):
     # denied cast never consumes a mark — FIFO persistence, pinned in M2).
     # Times come from the unrounded ledger spend receipts, not the rounded
     # cast_timeline display rows.
-    spend_times = [
-        r["time"]
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    ]
+    spend_times = [r["time"] for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["accepted"]]
     accepted_casts = [(c["slot"], c["resource_cost"]) for c in result["cast_timeline"]]
     expected = []
     for index, (slot, _cost) in enumerate(accepted_casts):
@@ -188,23 +175,15 @@ def _assert_accounting_identity(result):
         if receipt["accepted"]:
             current_delta += receipt["current_after"] - receipt["current_before"]
             maximum_delta += receipt["maximum_after"] - receipt["maximum_before"]
-    assert ledger["closing_current"] == pytest.approx(
-        opening_current + current_delta, abs=1e-6
-    )
-    assert ledger["closing_maximum"] == pytest.approx(
-        opening_maximum + maximum_delta, abs=1e-6
-    )
+    assert ledger["closing_current"] == pytest.approx(opening_current + current_delta, abs=1e-6)
+    assert ledger["closing_maximum"] == pytest.approx(opening_maximum + maximum_delta, abs=1e-6)
 
 
 def _assert_cast_timeline_agrees_with_spend_receipts(result):
     """Existing consumer-test pattern: cast_timeline rows are projections of
     ledger spend receipts (per-cast resource_before/after)."""
     ledger = result["resource_ledger"]
-    by_slot_ordinal = {
-        (r["detail"]["slot"], r["detail"]["ordinal"]): r
-        for r in ledger["receipts"]
-        if r["operation"] == "spend"
-    }
+    by_slot_ordinal = {(r["detail"]["slot"], r["detail"]["ordinal"]): r for r in ledger["receipts"] if r["operation"] == "spend"}
     for cast in result["cast_timeline"]:
         receipt = by_slot_ordinal[(cast["slot"], cast["ordinal"])]
         assert cast["resource_before"] == pytest.approx(receipt["current_before"])
@@ -224,12 +203,7 @@ def test_m1_jayce_restore_per_auto_amount_timing_and_rank():
         champ,
         18,  # W rank 6 -> atom value 25
         [],
-        _params(
-            duration=12.0,
-            auto_attack_uptime=1.0,
-            auto_attack_uptime_mode="explicit",
-            champion_options={"hammer_stance": True},
-        ),
+        _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
     )
     receipts = result["resource_ledger"]["receipts"]
     restores = _jayce_restores(receipts)
@@ -239,14 +213,10 @@ def test_m1_jayce_restore_per_auto_amount_timing_and_rank():
     assert len(restores) == expected_count
     assert all(r["amount"] == pytest.approx(25.0) for r in restores)
     assert all(r["tier"] == 0.0 for r in restores)  # restore tier
-    assert [r["time"] for r in restores] == [
-        pytest.approx(t, abs=1e-6) for t in expected_times
-    ]
+    assert [r["time"] for r in restores] == [pytest.approx(t, abs=1e-6) for t in expected_times]
     # Every modeled swing that deals damage also restores (the auto row is
     # the walk schedule minus R's one empowered swing moved to R's row).
-    auto_times = [
-        event["time"] for event in result["breakdown"]["auto_attacks"]["damage_events"]
-    ]
+    auto_times = [event["time"] for event in result["breakdown"]["auto_attacks"]["damage_events"]]
     restore_times = {r["time"] for r in restores}
     assert all(any(abs(t - rt) <= 1e-6 for rt in restore_times) for t in auto_times)
     # No other gain exists in a no-item fight: restores are the ONLY gains.
@@ -260,21 +230,14 @@ def test_m1_jayce_restore_two_ranks_match_ranked_atom_values():
     champ = get_champion("Jayce")
     for level, expected in ((6, 15.0), (18, 25.0)):
         rank = 6 if level == 18 else 1
-        atom_value, atom = required_ranked_attribute_atom(
-            "Jayce", champ, "W", "Mana Restored", rank, entry_index=0
-        )
+        atom_value, atom = required_ranked_attribute_atom("Jayce", champ, "W", "Mana Restored", rank, entry_index=0)
         assert atom_value == expected
         assert atom["hash"] == JAYCE_RESTORE_ATOM[1]
         result = run_fight(
             champ,
             level,
             [],
-            _params(
-                duration=12.0,
-                auto_attack_uptime=1.0,
-                auto_attack_uptime_mode="explicit",
-                champion_options={"hammer_stance": True},
-            ),
+            _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
         )
         restores = _jayce_restores(result["resource_ledger"]["receipts"])
         assert restores, f"no restore events at level {level}"
@@ -291,12 +254,7 @@ def test_m1_jayce_restore_capped_when_mana_near_full():
         champ,
         18,
         [],
-        _params(
-            duration=12.0,
-            auto_attack_uptime=1.0,
-            auto_attack_uptime_mode="explicit",
-            champion_options={"hammer_stance": True},
-        ),
+        _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
     )
     ledger = result["resource_ledger"]
     restores = _jayce_restores(ledger["receipts"])
@@ -329,12 +287,7 @@ def test_m1_jayce_restore_tier_before_simultaneous_cast(monkeypatch):
         champ,
         18,
         [],
-        _params(
-            duration=12.0,
-            auto_attack_uptime=1.0,
-            auto_attack_uptime_mode="explicit",
-            champion_options={"hammer_stance": True},
-        ),
+        _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
     )
     receipts = result["resource_ledger"]["receipts"]
     restores = _jayce_restores(receipts)
@@ -359,35 +312,21 @@ def test_m2_jayce_restore_keeps_later_casts_affordable():
     # denied with insufficient_resource receipts; with the same fight plus
     # the auto stream, the restores keep those exact later casts affordable.
     champ = get_champion("Jayce")
-    kwargs = {
-        "duration": 60.0,
-        "auto_attack_uptime_mode": "explicit",
-        "champion_options": {"hammer_stance": True},
-    }
+    kwargs = {"duration": 60.0, "auto_attack_uptime_mode": "explicit", "champion_options": {"hammer_stance": True}}
     without = run_fight(champ, 6, [], _params(auto_attack_uptime=0.0, **kwargs))
     with_autos = run_fight(champ, 6, [], _params(auto_attack_uptime=1.0, **kwargs))
 
-    denied_without = [
-        r for r in without["resource_ledger"]["receipts"] if not r["accepted"]
-    ]
+    denied_without = [r for r in without["resource_ledger"]["receipts"] if not r["accepted"]]
     assert denied_without, "baseline fight must run out of mana"
     assert all(r["reason"] == "insufficient_resource" for r in denied_without)
-    denied_slots = {
-        (r["detail"]["slot"], r["detail"]["ordinal"]) for r in denied_without
-    }
+    denied_slots = {(r["detail"]["slot"], r["detail"]["ordinal"]) for r in denied_without}
     assert ("W", 6) in denied_slots
     assert ("W", 7) in denied_slots
 
     restores = _jayce_restores(with_autos["resource_ledger"]["receipts"])
     assert restores
-    assert not [
-        r for r in with_autos["resource_ledger"]["receipts"] if not r["accepted"]
-    ], "restores must keep every later cast affordable"
-    spends = [
-        r
-        for r in with_autos["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    ]
+    assert not [r for r in with_autos["resource_ledger"]["receipts"] if not r["accepted"]], "restores must keep every later cast affordable"
+    spends = [r for r in with_autos["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["accepted"]]
     accepted_slots = {(r["detail"]["slot"], r["detail"]["ordinal"]) for r in spends}
     assert denied_slots <= accepted_slots  # the casts denied without autos land
 
@@ -429,12 +368,7 @@ def test_m2_denied_casts_never_produce_refund():
         "resource_regen_per_second": 10.0,
     }
     abilities = parse_abilities(
-        get_champion("Ezreal"),
-        18,
-        0.0,
-        champion_options={},
-        champion_stats=dict(stats),
-        target_stats={"target_max_health": 2000.0},
+        get_champion("Ezreal"), 18, 0.0, champion_options={}, champion_stats=dict(stats), target_stats={"target_max_health": 2000.0}
     )
     result = calculate_fight_damage(
         stats,
@@ -460,16 +394,10 @@ def test_m2_denied_casts_never_produce_refund():
     denied_times = {r["time"] for r in denied}
     # The mark was NOT consumed by a denied cast: the only refund lands at
     # the first ACCEPTED cast after the W (Q's ordinal-2 cast at 3.5s).
-    assert [(r["time"], r["amount"]) for r in refunds] == [
-        (pytest.approx(3.5, abs=1e-6), pytest.approx(100.0))
-    ]
+    assert [(r["time"], r["amount"]) for r in refunds] == [(pytest.approx(3.5, abs=1e-6), pytest.approx(100.0))]
     assert not any(abs(r["time"] - t) <= _EPS for r in refunds for t in denied_times)
-    accepted_spend_times = {
-        r["time"] for r in receipts if r["operation"] == "spend" and r["accepted"]
-    }
-    assert all(
-        any(abs(r["time"] - t) <= _EPS for t in accepted_spend_times) for r in refunds
-    )
+    accepted_spend_times = {r["time"] for r in receipts if r["operation"] == "spend" and r["accepted"]}
+    assert all(any(abs(r["time"] - t) <= _EPS for t in accepted_spend_times) for r in refunds)
     # Public receipt: the consumed mark names the detonating cast and the
     # later armed mark is receipted undetonated (never guessed).
     marks = result["resource_ledger"]["mark_refunds"]["marks"]
@@ -489,27 +417,11 @@ def test_m2_denied_casts_never_produce_refund():
 def test_m3_jayce_no_autos_means_no_restores():
     # M3: zero modeled autos -> zero restore events, in both fight modes.
     champ = get_champion("Jayce")
-    one_rotation = run_fight(
-        champ,
-        18,
-        [],
-        _params(
-            duration=5.0, one_rotation=True, champion_options={"hammer_stance": True}
-        ),
-    )
+    one_rotation = run_fight(champ, 18, [], _params(duration=5.0, one_rotation=True, champion_options={"hammer_stance": True}))
     assert one_rotation["auto_attack_schedule"]["expected_autos_total"] == 0
     assert _jayce_restores(one_rotation["resource_ledger"]["receipts"]) == []
 
-    timed_no_autos = run_fight(
-        champ,
-        18,
-        [],
-        _params(
-            duration=12.0,
-            auto_attack_uptime=0.0,
-            champion_options={"hammer_stance": True},
-        ),
-    )
+    timed_no_autos = run_fight(champ, 18, [], _params(duration=12.0, auto_attack_uptime=0.0, champion_options={"hammer_stance": True}))
     assert timed_no_autos["auto_attack_schedule"]["expected_autos_total"] == 0
     assert _jayce_restores(timed_no_autos["resource_ledger"]["receipts"]) == []
 
@@ -551,25 +463,13 @@ def test_m4_ezreal_refund_amount_timing_and_order():
             assert refund["tier"] == 0.0  # restore tier on the receipt
             # Lands AFTER the detonating cast's spend (same timestamp): the
             # unique spend receipt at this time appears earlier in the stream.
-            spends_at_time = [
-                r
-                for r in receipts
-                if r["operation"] == "spend" and abs(r["time"] - time) <= _EPS
-            ]
+            spends_at_time = [r for r in receipts if r["operation"] == "spend" and abs(r["time"] - time) <= _EPS]
             assert len(spends_at_time) == 1
             assert receipts.index(spends_at_time[0]) < receipts.index(refund)
     # Different detonating costs refund different amounts (Q 40 -> 100,
     # E 70 -> 130).
-    q_refunds = _ezreal_refunds(
-        run_fight(champ, 18, [], _params(duration=12.0, cast_order=["W", "Q"]))[
-            "resource_ledger"
-        ]["receipts"]
-    )
-    e_refunds = _ezreal_refunds(
-        run_fight(champ, 18, [], _params(duration=12.0, cast_order=["W", "E"]))[
-            "resource_ledger"
-        ]["receipts"]
-    )
+    q_refunds = _ezreal_refunds(run_fight(champ, 18, [], _params(duration=12.0, cast_order=["W", "Q"]))["resource_ledger"]["receipts"])
+    e_refunds = _ezreal_refunds(run_fight(champ, 18, [], _params(duration=12.0, cast_order=["W", "E"]))["resource_ledger"]["receipts"])
     assert q_refunds
     assert e_refunds
     assert all(r["amount"] == pytest.approx(100.0) for r in q_refunds)
@@ -585,31 +485,20 @@ def test_m4_ezreal_refund_enables_later_casts_and_basic_attack_option():
     champ = get_champion("Ezreal")
     kwargs = {"duration": 45.0, "cast_order": ["W", "Q", "E"]}
     ability_detonation = run_fight(champ, 6, [], _params(**kwargs))
-    basic_attack = run_fight(
-        champ,
-        6,
-        [],
-        _params(**kwargs, champion_options={"w_mark_detonation": "basic_attack"}),
-    )
+    basic_attack = run_fight(champ, 6, [], _params(**kwargs, champion_options={"w_mark_detonation": "basic_attack"}))
 
     refunds = _ezreal_refunds(ability_detonation["resource_ledger"]["receipts"])
     expected = _expected_ezreal_refunds(ability_detonation)
     assert len(refunds) == len(expected) >= 6
-    assert [r["amount"] for r in refunds] == [
-        pytest.approx(amount) for _, amount in expected
-    ]
+    assert [r["amount"] for r in refunds] == [pytest.approx(amount) for _, amount in expected]
     assert not [
-        r
-        for r in ability_detonation["resource_ledger"]["receipts"]
-        if not r["accepted"]
+        r for r in ability_detonation["resource_ledger"]["receipts"] if not r["accepted"]
     ], "refunds must keep the late casts affordable"
 
     # The same casts are denied when the mechanic is switched off.
     basic_refunds = _ezreal_refunds(basic_attack["resource_ledger"]["receipts"])
     assert basic_refunds == []
-    denied_basic = [
-        r for r in basic_attack["resource_ledger"]["receipts"] if not r["accepted"]
-    ]
+    denied_basic = [r for r in basic_attack["resource_ledger"]["receipts"] if not r["accepted"]]
     assert denied_basic
     assert all(r["reason"] == "insufficient_resource" for r in denied_basic)
     denied_times = {r["time"] for r in denied_basic}
@@ -637,12 +526,7 @@ def test_m5_ezreal_refund_capped_and_restore_tier_before_later_cast():
     # still applied before the simultaneous E cast, whose spend sees the
     # restored (capped) pool.
     champ = get_champion("Ezreal")
-    result = run_fight(
-        champ,
-        18,
-        [],
-        _params(duration=5.0, one_rotation=True, cast_order=["W", "Q", "E"]),
-    )
+    result = run_fight(champ, 18, [], _params(duration=5.0, one_rotation=True, cast_order=["W", "Q", "E"]))
     receipts = result["resource_ledger"]["receipts"]
     refunds = _ezreal_refunds(receipts)
     assert len(refunds) == 1
@@ -680,21 +564,11 @@ def test_m5_ezreal_last_w_with_no_following_cast_refunds_nothing():
     refunds = _ezreal_refunds(result["resource_ledger"]["receipts"])
     assert len(refunds) == 0
     marks = result["resource_ledger"]["mark_refunds"]["marks"]
-    assert [m["reason"] for m in marks] == [
-        "mark_expired",
-        "mark_expired",
-        "mark_undetonated",
-    ]
+    assert [m["reason"] for m in marks] == ["mark_expired", "mark_expired", "mark_undetonated"]
     assert all(m["refund_amount"] == pytest.approx(0.0) for m in marks)
     # The last W cast itself is still accepted and spent.
-    spends = [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    ]
-    assert any(
-        r["detail"]["slot"] == "W" and r["detail"]["ordinal"] == 3 for r in spends
-    )
+    spends = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["accepted"]]
+    assert any(r["detail"]["slot"] == "W" and r["detail"]["ordinal"] == 3 for r in spends)
 
 
 # ---------------------------------------------------------------------------
@@ -712,22 +586,14 @@ def test_m6_no_duplicate_mana_state_jayce():
         champ,
         18,
         [],
-        _params(
-            duration=12.0,
-            auto_attack_uptime=1.0,
-            auto_attack_uptime_mode="explicit",
-            champion_options={"hammer_stance": True},
-        ),
+        _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
     )
     restores = _jayce_restores(result["resource_ledger"]["receipts"])
     assert restores  # the mechanic is active; the invariants below pin no duplicates
     _assert_accounting_identity(result)
     _assert_cast_timeline_agrees_with_spend_receipts(result)
     assert all(cast["resource_restored"] == 0.0 for cast in result["cast_timeline"])
-    keys = [
-        (r["time"], r["operation"], r["source"])
-        for r in result["resource_ledger"]["receipts"]
-    ]
+    keys = [(r["time"], r["operation"], r["source"]) for r in result["resource_ledger"]["receipts"]]
     assert len(keys) == len(set(keys))  # one receipt per applied event
 
 
@@ -739,10 +605,7 @@ def test_m6_no_duplicate_mana_state_ezreal():
     _assert_accounting_identity(result)
     _assert_cast_timeline_agrees_with_spend_receipts(result)
     assert all(cast["resource_restored"] == 0.0 for cast in result["cast_timeline"])
-    keys = [
-        (r["time"], r["operation"], r["source"])
-        for r in result["resource_ledger"]["receipts"]
-    ]
+    keys = [(r["time"], r["operation"], r["source"]) for r in result["resource_ledger"]["receipts"]]
     assert len(keys) == len(set(keys))
 
 
@@ -759,12 +622,7 @@ def test_m7_receipt_public_shape_and_atoms():
         champ,
         18,
         [],
-        _params(
-            duration=12.0,
-            auto_attack_uptime=1.0,
-            auto_attack_uptime_mode="explicit",
-            champion_options={"hammer_stance": True},
-        ),
+        _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
     )
     restores = _jayce_restores(result["resource_ledger"]["receipts"])
     assert restores
@@ -792,9 +650,7 @@ def test_m7_receipt_public_shape_and_atoms():
         assert r["accepted"] in (True, False)
 
     # Same shape on the Ezreal refund side (atoms empty — rule constant).
-    ez = run_fight(
-        get_champion("Ezreal"), 18, [], _params(duration=12.0, cast_order=["W", "Q"])
-    )
+    ez = run_fight(get_champion("Ezreal"), 18, [], _params(duration=12.0, cast_order=["W", "Q"]))
     refunds = _ezreal_refunds(ez["resource_ledger"]["receipts"])
     assert refunds
     for r in refunds:
@@ -838,14 +694,8 @@ def test_m8_score_parity_jayce():
     assert full["resource_spent"] == pytest.approx(score["resource_spent"])
     assert full["resource_remaining"] == pytest.approx(score["resource_remaining"])
     assert full["resource_ledger"]["receipts"] == score["resource_ledger"]["receipts"]
-    full_rows = [
-        (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-        for c in full["cast_timeline"]
-    ]
-    score_rows = [
-        (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-        for c in score["cast_timeline"]
-    ]
+    full_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in full["cast_timeline"]]
+    score_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in score["cast_timeline"]]
     assert full_rows == score_rows
     assert _jayce_restores(score["resource_ledger"]["receipts"])
 
@@ -859,14 +709,8 @@ def test_m8_score_parity_ezreal():
     assert full["resource_spent"] == pytest.approx(score["resource_spent"])
     assert full["resource_remaining"] == pytest.approx(score["resource_remaining"])
     assert full["resource_ledger"]["receipts"] == score["resource_ledger"]["receipts"]
-    full_rows = [
-        (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-        for c in full["cast_timeline"]
-    ]
-    score_rows = [
-        (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-        for c in score["cast_timeline"]
-    ]
+    full_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in full["cast_timeline"]]
+    score_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in score["cast_timeline"]]
     assert full_rows == score_rows
     assert _ezreal_refunds(score["resource_ledger"]["receipts"])
 
@@ -906,12 +750,7 @@ def test_m10_jayce_restore_and_tear_share_one_account():
         champ,
         18,
         [get_item_by_name("Tear of the Goddess")],
-        _params(
-            duration=12.0,
-            auto_attack_uptime=1.0,
-            auto_attack_uptime_mode="explicit",
-            champion_options={"hammer_stance": True},
-        ),
+        _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
     )
     ledger = result["resource_ledger"]
     restores = _jayce_restores(ledger["receipts"])
@@ -932,36 +771,20 @@ def test_m10_ezreal_refund_tear_and_lost_chapter_share_one_account():
     # gains, and cast spends all flow through ONE receipt stream with no
     # duplicates, and the accounting identity reproduces the closing state.
     champ = get_champion("Ezreal")
-    items = [
-        get_item_by_name("Tear of the Goddess"),
-        get_item_by_name("Lost Chapter"),
-    ]
+    items = [get_item_by_name("Tear of the Goddess"), get_item_by_name("Lost Chapter")]
     result = run_fight(
-        champ,
-        18,
-        items,
-        _params(
-            duration=24.0,
-            cast_order=["W", "Q"],
-            item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}},
-        ),
+        champ, 18, items, _params(duration=24.0, cast_order=["W", "Q"], item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}})
     )
     ledger = result["resource_ledger"]
     refunds = _ezreal_refunds(ledger["receipts"])
     expected = _expected_ezreal_refunds(result)
     assert len(refunds) == len(expected) == 5  # five W casts, all detonated
-    assert [r["amount"] for r in refunds] == [
-        pytest.approx(amount) for _, amount in expected
-    ]
-    assert [r["time"] for r in refunds] == [
-        pytest.approx(time, abs=1e-6) for time, _ in expected
-    ]
+    assert [r["amount"] for r in refunds] == [pytest.approx(amount) for _, amount in expected]
+    assert [r["time"] for r in refunds] == [pytest.approx(time, abs=1e-6) for time, _ in expected]
     assert ledger["manaflow"]["use_count"] == 3
     assert ledger["bonus_maximum"] == pytest.approx(18.0)
     assert ledger["enlighten"]["triggered"] is True
-    enlighten_gains = [
-        r for r in ledger["receipts"] if r["source"] == "Lost Chapter — Enlighten"
-    ]
+    enlighten_gains = [r for r in ledger["receipts"] if r["source"] == "Lost Chapter — Enlighten"]
     assert [r["time"] for r in enlighten_gains] == [3.0, 4.0, 5.0]
     _assert_accounting_identity(result)
     keys = [(r["time"], r["operation"], r["source"]) for r in ledger["receipts"]]
@@ -981,9 +804,7 @@ def test_s1_restore_values_come_from_the_sourced_atom():
     # exists by design, same as Manaflow's cadence.)
     champ = get_champion("Jayce")
     for level, rank in ((6, 1), (18, 6)):
-        atom_value, atom = required_ranked_attribute_atom(
-            "Jayce", champ, "W", "Mana Restored", rank, entry_index=0
-        )
+        atom_value, atom = required_ranked_attribute_atom("Jayce", champ, "W", "Mana Restored", rank, entry_index=0)
         assert atom["atom_id"] == JAYCE_RESTORE_ATOM[0]
         assert atom["hash"] == JAYCE_RESTORE_ATOM[1]
         assert atom["values"] == [15.0, 17.0, 19.0, 21.0, 23.0, 25.0]
@@ -991,12 +812,7 @@ def test_s1_restore_values_come_from_the_sourced_atom():
             champ,
             level,
             [],
-            _params(
-                duration=12.0,
-                auto_attack_uptime=1.0,
-                auto_attack_uptime_mode="explicit",
-                champion_options={"hammer_stance": True},
-            ),
+            _params(duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": True}),
         )
         restores = _jayce_restores(result["resource_ledger"]["receipts"])
         assert restores
@@ -1032,10 +848,7 @@ def test_s2_jayce_restore_applies_in_both_stances():
             18,
             [],
             _params(
-                duration=12.0,
-                auto_attack_uptime=1.0,
-                auto_attack_uptime_mode="explicit",
-                champion_options={"hammer_stance": hammer_stance},
+                duration=12.0, auto_attack_uptime=1.0, auto_attack_uptime_mode="explicit", champion_options={"hammer_stance": hammer_stance}
             ),
         )
         restores = _jayce_restores(result["resource_ledger"]["receipts"])
@@ -1048,21 +861,15 @@ def test_s2_jayce_restore_applies_in_both_stances():
             burst_as = 3.003
             burst_phase = _jayce_phase(burst_as)
             burst_seconds = 3.0 * len(w_casts) / burst_as
-            _, expected_times = _modeled_auto_times(
-                rate, max(0.0, 12.0 - burst_seconds)
-            )
+            _, expected_times = _modeled_auto_times(rate, max(0.0, 12.0 - burst_seconds))
             for cast_time in w_casts:
                 expected_times.extend(
-                    cast_time + (k + burst_phase) / burst_as
-                    for k in range(3)
-                    if cast_time + (k + burst_phase) / burst_as <= 12.0 + _EPS
+                    cast_time + (k + burst_phase) / burst_as for k in range(3) if cast_time + (k + burst_phase) / burst_as <= 12.0 + _EPS
                 )
             expected_times.sort()
             expected_count = len(expected_times)
         assert len(restores) == expected_count
-        assert [r["time"] for r in restores] == [
-            pytest.approx(t, abs=1e-6) for t in expected_times
-        ]
+        assert [r["time"] for r in restores] == [pytest.approx(t, abs=1e-6) for t in expected_times]
         assert all(r["amount"] == pytest.approx(25.0) for r in restores)
         assert all(r["tier"] == 0.0 for r in restores)
 

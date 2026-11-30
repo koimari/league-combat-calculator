@@ -10,17 +10,14 @@ the real pipeline.
 
 import pytest
 
-from src.calculator import rune_effects, rune_parser
+from scripts.data_pull import rune_parser
+from src.calculator import rune_effects
 from src.calculator.calculate import calculate_payload
 from src.calculator.rune_paths import sorcery
 
 
 def _context(*, level=11, ability_power=0.0, bonus_attack_damage=0.0, options=None):
-    return rune_effects.RuneStatContext(
-        level=level,
-        is_melee=False,
-        options=options or {},
-    )
+    return rune_effects.RuneStatContext(level=level, is_melee=False, options=options or {})
 
 
 def _stacked(stacks):
@@ -35,9 +32,7 @@ def _priced_fight(champion, role, keystone, items, stacks):
         "level": 18,
         "role": role,
         "items": list(items),
-        "enemies": [
-            {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
-        ],
+        "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
         "fight_duration": 10,
         "fight_mode": "time_based",
         "include_auto_attacks": True,
@@ -61,13 +56,7 @@ def _garen(*, stacks=None):
 
 
 def _request(**overrides):
-    payload = {
-        "champion": "Ahri",
-        "level": 11,
-        "items": [],
-        "fight_mode": "time_based",
-        "fight_duration": 20.0,
-    }
+    payload = {"champion": "Ahri", "level": 11, "items": [], "fight_mode": "time_based", "fight_duration": 20.0}
     payload.update(overrides)
     return payload
 
@@ -94,9 +83,7 @@ class TestTranscendence:
         with pytest.raises(KeyError, match="ability_haste_level_gates"):
             sorcery.COMPILERS["Transcendence"]({"effects": {}})
         with pytest.raises(KeyError, match="states no gates"):
-            sorcery.COMPILERS["Transcendence"](
-                {"effects": {"ability_haste_level_gates": []}}
-            )
+            sorcery.COMPILERS["Transcendence"]({"effects": {"ability_haste_level_gates": []}})
 
     def test_the_haste_reaches_the_fight_and_buys_casts(self):
         """Blackfire Torch's 20 haste plus the rune's 10 crosses a cadence."""
@@ -171,9 +158,7 @@ class TestWaterwalking:
         """23 force at level 11, taken as AP and multiplied by the hat."""
         request = _request(items=["Rabadon's Deathcap"], minor_runes=["Waterwalking"])
         dry = calculate_payload(dict(request))
-        wet = calculate_payload(
-            {**request, "rune_options": {"Waterwalking": {"in_river": 1}}}
-        )
+        wet = calculate_payload({**request, "rune_options": {"Waterwalking": {"in_river": 1}}})
         assert dry["champion_stats"]["ability_power"] == 169
         assert wet["champion_stats"]["ability_power"] == 199
         assert dry["total_damage"] == pytest.approx(1886.1, abs=0.1)
@@ -189,9 +174,7 @@ class TestGatheringStorm:
         assert effect.stat is rune_effects.RuneStat.ADAPTIVE_FORCE
 
         def at(minute):
-            return effect.amount(
-                _context(options={"Gathering Storm": {"game_minute": minute}})
-            )
+            return effect.amount(_context(options={"Gathering Storm": {"game_minute": minute}}))
 
         assert [at(minute) for minute in (0, 10, 20, 30)] == [0.0, 8.0, 24.0, 48.0]
         assert at(70) == pytest.approx(224.0)
@@ -216,30 +199,17 @@ class TestGatheringStorm:
     def test_a_table_that_is_not_the_force_and_its_rendering_fails_closed(self):
         """Table 0 must be table 1 times Template:Adaptive's own conversion."""
         with pytest.raises(KeyError, match="attack-damage rendering"):
-            sorcery.COMPILERS["Gathering Storm"](
-                {
-                    "effects": {
-                        "leveling": [[0.0, 9.0], [0.0, 8.0]],
-                        "minutes_range": [0.0, 10.0],
-                    }
-                }
-            )
+            sorcery.COMPILERS["Gathering Storm"]({"effects": {"leveling": [[0.0, 9.0], [0.0, 8.0]], "minutes_range": [0.0, 10.0]}})
 
     def test_a_single_column_table_states_no_step_and_fails_closed(self):
         with pytest.raises(KeyError, match="needs at least two"):
-            sorcery.COMPILERS["Gathering Storm"](
-                {"effects": {"leveling": [[0.0], [0.0]], "minutes_range": [0.0, 10.0]}}
-            )
+            sorcery.COMPILERS["Gathering Storm"]({"effects": {"leveling": [[0.0], [0.0]], "minutes_range": [0.0, 10.0]}})
 
     def test_the_clock_reaches_ability_power(self):
         """48 force at minute 30, taken as AP and multiplied by the hat."""
-        request = _request(
-            items=["Rabadon's Deathcap"], minor_runes=["Gathering Storm"]
-        )
+        request = _request(items=["Rabadon's Deathcap"], minor_runes=["Gathering Storm"])
         early = calculate_payload(dict(request))
-        late = calculate_payload(
-            {**request, "rune_options": {"Gathering Storm": {"game_minute": 30}}}
-        )
+        late = calculate_payload({**request, "rune_options": {"Gathering Storm": {"game_minute": 30}}})
         assert early["champion_stats"]["ability_power"] == 169
         assert late["champion_stats"]["ability_power"] == 231
         assert early["total_damage"] == pytest.approx(1886.1, abs=0.1)
@@ -247,12 +217,7 @@ class TestGatheringStorm:
 
     def test_the_note_names_the_option_and_never_asserts_the_priced_minute(self):
         """A disclosure is compiled once; a set option must not make it a lie."""
-        late = calculate_payload(
-            _request(
-                minor_runes=["Gathering Storm"],
-                rune_options={"Gathering Storm": {"game_minute": 30}},
-            )
-        )
+        late = calculate_payload(_request(minor_runes=["Gathering Storm"], rune_options={"Gathering Storm": {"game_minute": 30}}))
         note = next(note for note in late["notes"] if "Gathering Storm" in note)
         assert "'game_minute' option names" in note
         assert "is priced at game minute 0" not in note
@@ -270,9 +235,7 @@ class TestManaflowBand:
 
     def test_the_parser_reads_both_of_its_numbers_out_of_prose(self):
         entry = rune_effects.RUNE_EFFECTS["Manaflow Band"]
-        effects, _ = rune_parser.parse_rune_effects(
-            "Manaflow Band", entry["description"]
-        )
+        effects, _ = rune_parser.parse_rune_effects("Manaflow Band", entry["description"])
         assert effects == {"max_mana_per_stack": 25.0, "max_mana_cap": 250.0}
         assert entry["effects"] == effects
 
@@ -281,9 +244,7 @@ class TestManaflowBand:
         matched = {
             name
             for name, entry in rune_effects.RUNE_EFFECTS.items()
-            if entry.get("description")
-            and "max_mana_per_stack"
-            in rune_parser.parse_rune_effects(name, entry["description"])[0]
+            if entry.get("description") and "max_mana_per_stack" in rune_parser.parse_rune_effects(name, entry["description"])[0]
         }
         assert matched == {"Manaflow Band"}
 
@@ -304,40 +265,28 @@ class TestManaflowBand:
 
     def test_a_cache_whose_ceiling_is_not_whole_steps_fails_closed(self):
         with pytest.raises(KeyError, match="stacks to nothing"):
-            sorcery.COMPILERS["Manaflow Band"](
-                {"effects": {"max_mana_per_stack": 25.0, "max_mana_cap": 0.0}}
-            )
+            sorcery.COMPILERS["Manaflow Band"]({"effects": {"max_mana_per_stack": 25.0, "max_mana_cap": 0.0}})
 
     def test_muramana_buys_attack_damage_from_the_granted_mana(self):
         """2% of maximum mana: 250 mana is 5 bonus attack damage."""
         bare = _ezreal()
         held = _ezreal(stacks=10)
-        assert held["champion_stats"]["max_mana"] - bare["champion_stats"][
-            "max_mana"
-        ] == pytest.approx(250.0)
-        assert held["champion_stats"]["attack_damage"] - bare["champion_stats"][
-            "attack_damage"
-        ] == pytest.approx(5.0)
-        assert held["total_damage"] - bare["total_damage"] == pytest.approx(
-            103.8, abs=0.1
-        )
+        assert held["champion_stats"]["max_mana"] - bare["champion_stats"]["max_mana"] == pytest.approx(250.0)
+        assert held["champion_stats"]["attack_damage"] - bare["champion_stats"]["attack_damage"] == pytest.approx(5.0)
+        assert held["total_damage"] - bare["total_damage"] == pytest.approx(103.8, abs=0.1)
 
     def test_archangels_buys_ability_power_from_it_as_bonus_mana(self):
         """1% of bonus mana: a rune's grant is bonus mana as much as an item's."""
         bare = _ezreal(items=["Archangel's Staff"])
         held = _ezreal(items=["Archangel's Staff"], stacks=10)
-        assert held["champion_stats"]["bonus_mana"] - bare["champion_stats"][
-            "bonus_mana"
-        ] == pytest.approx(250.0)
+        assert held["champion_stats"]["bonus_mana"] - bare["champion_stats"]["bonus_mana"] == pytest.approx(250.0)
         assert held["total_damage"] > bare["total_damage"]
 
     def test_without_a_mana_reading_item_the_pool_moves_and_damage_does_not(self):
         """The control: mana is not damage until an item makes it damage."""
         bare = _ezreal(items=[])
         held = _ezreal(items=[], stacks=10)
-        assert held["champion_stats"]["max_mana"] - bare["champion_stats"][
-            "max_mana"
-        ] == pytest.approx(250.0)
+        assert held["champion_stats"]["max_mana"] - bare["champion_stats"]["max_mana"] == pytest.approx(250.0)
         assert held["total_damage"] == pytest.approx(bare["total_damage"])
 
     def test_a_kit_with_no_mana_pool_takes_no_rune_mana_either(self):
@@ -371,22 +320,14 @@ class TestSorceryCoverage:
     def test_every_sorcery_minor_compiles(self):
         """All nine Sorcery minors compile; Axiom Arcanist rides the flat-amp kind."""
         catalog = {entry["name"]: entry for entry in rune_effects.rune_catalog()}
-        minors = [
-            entry
-            for entry in catalog.values()
-            if entry["path"] == "Sorcery" and entry["row"]
-        ]
+        minors = [entry for entry in catalog.values() if entry["path"] == "Sorcery" and entry["row"]]
         assert len(minors) == 9
         assert [entry["name"] for entry in minors if not entry["implemented"]] == []
 
     def test_the_declared_options_reach_the_catalog(self):
         catalog = {entry["name"]: entry for entry in rune_effects.rune_catalog()}
-        assert [option["key"] for option in catalog["Gathering Storm"]["options"]] == (
-            ["game_minute"]
-        )
-        assert [option["key"] for option in catalog["Waterwalking"]["options"]] == (
-            ["in_river"]
-        )
+        assert [option["key"] for option in catalog["Gathering Storm"]["options"]] == (["game_minute"])
+        assert [option["key"] for option in catalog["Waterwalking"]["options"]] == (["in_river"])
         assert catalog["Gathering Storm"]["options"][0]["maximum"] == 70.0
 
 
@@ -395,24 +336,16 @@ class TestTheParseTheseRunesNeeded:
 
     def test_a_column_count_span_runs_x_over_the_columns_not_the_keys(self):
         """ "0 to 70 for 8" is eight columns; the formula's x is 1 through 8."""
-        assert rune_parser.evaluate_pp("4*x*(x-1)", "0 to 70 for 8") == (
-            [0.0, 8.0, 24.0, 48.0, 80.0, 120.0, 168.0, 224.0]
-        )
+        assert rune_parser.evaluate_pp("4*x*(x-1)", "0 to 70 for 8") == ([0.0, 8.0, 24.0, 48.0, 80.0, 120.0, 168.0, 224.0])
 
     def test_an_unbounded_final_column_is_dropped_not_evaluated(self):
-        assert rune_parser.evaluate_pp("4*x*(x-1);∞", "0 to 70 for 8;∞") == (
-            rune_parser.evaluate_pp("4*x*(x-1)", "0 to 70 for 8")
-        )
+        assert rune_parser.evaluate_pp("4*x*(x-1);∞", "0 to 70 for 8;∞") == (rune_parser.evaluate_pp("4*x*(x-1)", "0 to 70 for 8"))
 
     def test_the_key_span_is_recorded_under_the_table_s_own_type(self):
-        effects, warnings = rune_parser.parse_effects(
-            "{{pp|4*x*(x-1);∞|0 to 70 for 8;∞|type=minutes}}"
-        )
+        effects, warnings = rune_parser.parse_effects("{{pp|4*x*(x-1);∞|0 to 70 for 8;∞|type=minutes}}")
         assert effects["minutes_range"] == [0.0, 70.0]
         assert warnings == []
 
     def test_a_level_gated_grant_records_the_level_with_the_number(self):
-        effects, _ = rune_parser.parse_effects(
-            "* Level 5: + 5 [[ability haste]].\n* Level 8: + 5 [[ability haste]]."
-        )
+        effects, _ = rune_parser.parse_effects("* Level 5: + 5 [[ability haste]].\n* Level 8: + 5 [[ability haste]].")
         assert effects["ability_haste_level_gates"] == [[5, 5.0], [8, 5.0]]

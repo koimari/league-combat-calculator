@@ -152,12 +152,7 @@ from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.item_behavior import DefenseMechanic
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    require_certified_target_timeline,
-    target_item_model_coverage,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, require_certified_target_timeline, target_item_model_coverage
 from src.calculator.item_effects import (
     ITEM_EFFECTS,
     ITEM_INPUT_OPTIONS,
@@ -165,11 +160,7 @@ from src.calculator.item_effects import (
     required_effect_value,
     validate_item_input_options,
 )
-from src.calculator.participant_timeline import (
-    Combatant,
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import Combatant, CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 
 # Ours' declaration layer raises its own fail-closed error where main's
@@ -229,26 +220,14 @@ def _maw_item() -> dict:
 
 
 def _stats(**overrides) -> dict:
-    stats = {
-        "health": 3000.0,
-        "is_melee": True,
-        "bonus_attack_damage": 0.0,
-    }
+    stats = {"health": 3000.0, "is_melee": True, "bonus_attack_damage": 0.0}
     stats.update(overrides)
     return stats
 
 
-def _holder(
-    health: float,
-    *,
-    is_melee: bool = True,
-    bonus_attack_damage: float = 0.0,
-    items: tuple[dict, ...] | None = None,
-) -> Combatant:
+def _holder(health: float, *, is_melee: bool = True, bonus_attack_damage: float = 0.0, items: tuple[dict, ...] | None = None) -> Combatant:
     """A Maw holder used by the packet-level survival-walk probes."""
-    stats = _stats(
-        health=health, is_melee=is_melee, bonus_attack_damage=bonus_attack_damage
-    )
+    stats = _stats(health=health, is_melee=is_melee, bonus_attack_damage=bonus_attack_damage)
     item_list = ({"name": ITEM_NAME},) if items is None else items
     return Combatant(
         participant_id="target",
@@ -269,24 +248,12 @@ def _dummy_source(participant_id: str = "source", team: str = "enemy") -> Combat
         level=1,
         items=(),
         stats={"health": 5000.0},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
 def _packet(
-    time: float,
-    sequence: int,
-    *,
-    damage: float,
-    damage_type: str,
-    attacker: str = "source",
-    source_key: str = "Q",
-    **extra,
+    time: float, sequence: int, *, damage: float, damage_type: str, attacker: str = "source", source_key: str = "Q", **extra
 ) -> dict:
     packet = {
         "time": time,
@@ -302,17 +269,9 @@ def _packet(
     return packet
 
 
-def _run_packets(
-    holder: Combatant,
-    events: list[dict],
-    *,
-    duration: float = 10.0,
-    holder_id: str = "target",
-) -> dict:
+def _run_packets(holder: Combatant, events: list[dict], *, duration: float = 10.0, holder_id: str = "target") -> dict:
     """Run one _simulate_survival with the Maw holder as target."""
-    return simulate_survival(
-        [_dummy_source(), holder], {holder_id: events}, {}, {}, duration
-    )
+    return simulate_survival([_dummy_source(), holder], {holder_id: events}, {}, {}, duration)
 
 
 def _row(result: dict, participant_id: str = "target") -> dict:
@@ -320,11 +279,7 @@ def _row(result: dict, participant_id: str = "target") -> dict:
 
 
 def _holder_fight(
-    duration: float,
-    *,
-    include_receipt: bool = True,
-    search_context: CoupledSearchContext | None = None,
-    arm_lifeline: bool = True,
+    duration: float, *, include_receipt: bool = True, search_context: CoupledSearchContext | None = None, arm_lifeline: bool = True
 ) -> dict:
     """A coupled fight where the MAIN (Ahri, ranged) holds Maw against a
     magic dealer (Cassiopeia).
@@ -344,13 +299,7 @@ def _holder_fight(
     items = [_maw_item()] if arm_lifeline else []
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": duration,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": duration, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy_loadout = ChampionLoadout(champion="Cassiopeia", level=18, items=[]).resolve()
@@ -442,21 +391,15 @@ def test_typed_lifeline_values_return_exact_numbers():
     assert effect["type"] == "stat_conversion"
     assert float(effect["health_threshold"]) == pytest.approx(HEALTH_THRESHOLD)
     assert float(effect["shield_melee_base"]) == pytest.approx(SHIELD_MELEE_BASE)
-    assert float(effect["shield_melee_bonus_ad_ratio"]) == pytest.approx(
-        SHIELD_MELEE_AD_RATIO
-    )
+    assert float(effect["shield_melee_bonus_ad_ratio"]) == pytest.approx(SHIELD_MELEE_AD_RATIO)
     assert float(effect["shield_ranged_base"]) == pytest.approx(SHIELD_RANGED_BASE)
-    assert float(effect["shield_ranged_bonus_ad_ratio"]) == pytest.approx(
-        SHIELD_RANGED_AD_RATIO
-    )
+    assert float(effect["shield_ranged_bonus_ad_ratio"]) == pytest.approx(SHIELD_RANGED_AD_RATIO)
     assert float(effect["duration"]) == pytest.approx(SHIELD_DURATION)
     assert str(effect["damage_type"]) == DAMAGE_TYPE
     assert float(effect["lifeline_omnivamp_percent"]) == pytest.approx(OMNIVAMP_PERCENT)
     # The typed reads the engine actually consumes.
     assert str(required_effect_value(ITEM_NAME, "damage_type")) == DAMAGE_TYPE
-    assert float(
-        required_effect_value(ITEM_NAME, "lifeline_omnivamp_percent")
-    ) == pytest.approx(OMNIVAMP_PERCENT)
+    assert float(required_effect_value(ITEM_NAME, "lifeline_omnivamp_percent")) == pytest.approx(OMNIVAMP_PERCENT)
 
 
 def test_lifeline_source_rides_the_reviewed_source_receipt():
@@ -466,16 +409,11 @@ def test_lifeline_source_rides_the_reviewed_source_receipt():
     assert not ({"source_url", "source_revision_id"} & set(ITEM_EFFECTS[ITEM_NAME]))
     assert ITEM_NAME not in ITEM_INPUT_OPTIONS
     assert _SOURCE.label == "Maw of Malmortius — Lifeline"
-    assert (
-        _SOURCE.source_url == "https://wiki.leagueoflegends.com/en-us/Maw_of_Malmortius"
-    )
+    assert _SOURCE.source_url == "https://wiki.leagueoflegends.com/en-us/Maw_of_Malmortius"
     assert _SOURCE.revision_id == SOURCE_REVISION
     assert _SOURCE.revision_timestamp == "2026-01-14T23:08:00Z"
     source = SourceReceipt(
-        label=_SOURCE.label,
-        url=_SOURCE.source_url,
-        revision_id=_SOURCE.revision_id,
-        revision_timestamp=_SOURCE.revision_timestamp,
+        label=_SOURCE.label, url=_SOURCE.source_url, revision_id=_SOURCE.revision_id, revision_timestamp=_SOURCE.revision_timestamp
     )
     assert source.revision_id == SOURCE_REVISION
 
@@ -496,9 +434,7 @@ def test_starting_defenses_resolve_the_lifeline_fields():
     }
     assert summary["maw_lifeline_omnivamp_percent"] == pytest.approx(OMNIVAMP_PERCENT)
     assert any("Maw of Malmortius" in text for text in defenses.assumptions)
-    assert any(
-        "omnivamp only after Lifeline triggers" in text for text in defenses.assumptions
-    )
+    assert any("omnivamp only after Lifeline triggers" in text for text in defenses.assumptions)
 
 
 _DELETE = object()
@@ -541,10 +477,7 @@ def test_missing_typed_key_fails_loud_naming_item_and_key():
     every build, while ``damage_type`` is policy the catalog converts once
     when the rule is compiled — so only replacing the entry re-runs it.
     """
-    for corrupt, missing in (
-        (_corrupt_by_replacement, "damage_type"),
-        (_corrupt_in_place, "lifeline_omnivamp_percent"),
-    ):
+    for corrupt, missing in ((_corrupt_by_replacement, "damage_type"), (_corrupt_in_place, "lifeline_omnivamp_percent")):
         with pytest.MonkeyPatch.context() as patch:
             corrupt(patch, missing)
             with pytest.raises((KeyError, ValueRefError)) as excinfo:
@@ -561,12 +494,7 @@ def test_missing_shield_keys_still_fail_closed_with_a_key_error():
     corruption that outlived its case would let the *first* missing key
     answer for the second and the assertion would pass on the wrong stop.
     """
-    for missing in (
-        "shield_melee_base",
-        "shield_melee_bonus_ad_ratio",
-        "health_threshold",
-        "duration",
-    ):
+    for missing in ("shield_melee_base", "shield_melee_bonus_ad_ratio", "health_threshold", "duration"):
         with pytest.MonkeyPatch.context() as patch:
             _corrupt_in_place(patch, missing)
             with pytest.raises((KeyError, ValueRefError)) as excinfo:
@@ -577,11 +505,7 @@ def test_missing_shield_keys_still_fail_closed_with_a_key_error():
 
 def test_malformed_typed_values_fail_loudly():
     """A non-numeric value is a ``ValueRefError`` naming the item and key."""
-    for key, value in (
-        ("shield_melee_base", "two hundred"),
-        ("duration", None),
-        ("lifeline_omnivamp_percent", "ten"),
-    ):
+    for key, value in (("shield_melee_base", "two hundred"), ("duration", None), ("lifeline_omnivamp_percent", "ten")):
         with pytest.MonkeyPatch.context() as patch:
             _corrupt_in_place(patch, key, value)
             with pytest.raises(ValueRefError) as excinfo:
@@ -650,9 +574,7 @@ def test_a_holder_already_below_thirty_percent_arms_on_the_next_magic_hit():
 
 def test_physical_damage_never_arms_a_magic_only_lifeline():
     holder = _holder(1000.0)
-    result = _run_packets(
-        holder, [_packet(0.0, 0, damage=800.0, damage_type="physical")]
-    )
+    result = _run_packets(holder, [_packet(0.0, 0, damage=800.0, damage_type="physical")])
     row = _row(result)
     assert row["threshold_shield_triggered"] is False
     assert row["ending_health"] == pytest.approx(200.0)
@@ -690,23 +612,11 @@ def test_a_physical_hit_after_arming_passes_through_the_magic_shield():
 
 @pytest.mark.parametrize(
     ("is_melee", "bonus_ad", "expected"),
-    [
-        (True, 0.0, 200.0),
-        (True, 60.0, 290.0),
-        (True, 100.0, 350.0),
-        (False, 0.0, 150.0),
-        (False, 60.0, 217.5),
-        (False, 100.0, 262.5),
-    ],
+    [(True, 0.0, 200.0), (True, 60.0, 290.0), (True, 100.0, 350.0), (False, 0.0, 150.0), (False, 60.0, 217.5), (False, 100.0, 262.5)],
 )
-def test_shield_amount_is_base_plus_bonus_ad_ratio_by_range_type(
-    is_melee, bonus_ad, expected
-):
+def test_shield_amount_is_base_plus_bonus_ad_ratio_by_range_type(is_melee, bonus_ad, expected):
     defenses = resolve_starting_defenses(
-        "Aatrox" if is_melee else "Caitlyn",
-        18,
-        _stats(is_melee=is_melee, bonus_attack_damage=bonus_ad),
-        [{"name": ITEM_NAME}],
+        "Aatrox" if is_melee else "Caitlyn", 18, _stats(is_melee=is_melee, bonus_attack_damage=bonus_ad), [{"name": ITEM_NAME}]
     )
     assert defenses.threshold_shield_amount == pytest.approx(expected)
     assert defenses.threshold_shield_damage_type == DAMAGE_TYPE
@@ -717,30 +627,10 @@ def test_shield_amount_has_no_level_scaling():
     """The {{rd|200|150}} markup is melee|ranged, NOT a level-scaled value:
     identical amounts at level 1 and level 18 for equal bonus AD (contrast
     Hexdrinker's min/max level scaling)."""
-    melee_1 = resolve_starting_defenses(
-        "Aatrox",
-        1,
-        _stats(is_melee=True, bonus_attack_damage=100.0),
-        [{"name": ITEM_NAME}],
-    )
-    melee_18 = resolve_starting_defenses(
-        "Aatrox",
-        18,
-        _stats(is_melee=True, bonus_attack_damage=100.0),
-        [{"name": ITEM_NAME}],
-    )
-    ranged_1 = resolve_starting_defenses(
-        "Caitlyn",
-        1,
-        _stats(is_melee=False, bonus_attack_damage=100.0),
-        [{"name": ITEM_NAME}],
-    )
-    ranged_18 = resolve_starting_defenses(
-        "Caitlyn",
-        18,
-        _stats(is_melee=False, bonus_attack_damage=100.0),
-        [{"name": ITEM_NAME}],
-    )
+    melee_1 = resolve_starting_defenses("Aatrox", 1, _stats(is_melee=True, bonus_attack_damage=100.0), [{"name": ITEM_NAME}])
+    melee_18 = resolve_starting_defenses("Aatrox", 18, _stats(is_melee=True, bonus_attack_damage=100.0), [{"name": ITEM_NAME}])
+    ranged_1 = resolve_starting_defenses("Caitlyn", 1, _stats(is_melee=False, bonus_attack_damage=100.0), [{"name": ITEM_NAME}])
+    ranged_18 = resolve_starting_defenses("Caitlyn", 18, _stats(is_melee=False, bonus_attack_damage=100.0), [{"name": ITEM_NAME}])
     assert melee_1.threshold_shield_amount == pytest.approx(350.0)
     assert melee_18.threshold_shield_amount == pytest.approx(350.0)
     assert ranged_1.threshold_shield_amount == pytest.approx(262.5)
@@ -808,31 +698,15 @@ def test_post_trigger_omnivamp_heals_ten_percent_until_end_of_combat():
                 basic_attack=True,
                 source_key="auto_attacks",
             ),
-            _packet(
-                2.0,
-                1,
-                damage=50.0,
-                damage_type="true",
-                attacker="target",
-                target="source",
-                source_key="R",
-            ),
-            _packet(
-                3.0,
-                2,
-                damage=200.0,
-                damage_type="magic",
-                attacker="target",
-                target="source",
-                source_key="Q",
-            ),
+            _packet(2.0, 1, damage=50.0, damage_type="true", attacker="target", target="source", source_key="R"),
+            _packet(3.0, 2, damage=200.0, damage_type="magic", attacker="target", target="source", source_key="Q"),
         ],
     }
     result = simulate_survival([holder, _dummy_source()], incoming, {}, {}, 5.0)
     row = _row(result)
     assert row["threshold_shield_triggered"] is True
-    # 10% of 100 physical + 10% of 200 magic = 30; the true hit heals 0.
-    assert row["healing_received"] == pytest.approx(30.0)
+    # 10% of 100 physical + 10% of 200 magic + 10% of 50 true = 35 (omnivamp heals off all damage types per League Wiki).
+    assert row["healing_received"] == pytest.approx(35.0)
 
 
 def test_no_omnivamp_heal_before_the_lifeline_triggers():
@@ -849,7 +723,7 @@ def test_no_omnivamp_heal_before_the_lifeline_triggers():
                 target="source",
                 basic_attack=True,
                 source_key="auto_attacks",
-            ),
+            )
         ],
     }
     result = simulate_survival([holder, _dummy_source()], incoming, {}, {}, 5.0)
@@ -883,27 +757,16 @@ def test_certified_timeline_guard_withholds_uncertified_maw_fights():
     """The event-certified gate: a timed fight whose timeline is not
     complete is withheld when the enemy holds Maw, naming the item AND the
     exact uncertified source."""
-    with pytest.raises(
-        ValueError,
-        match=r"Maw of Malmortius.*muramana_ability is not event-certified",
-    ):
-        require_certified_target_timeline(
-            [_maw_item()],
-            {"complete": False, "coarse_sources": ["muramana_ability"]},
-        )
+    with pytest.raises(ValueError, match=r"Maw of Malmortius.*muramana_ability is not event-certified"):
+        require_certified_target_timeline([_maw_item()], {"complete": False, "coarse_sources": ["muramana_ability"]})
 
 
 def test_certified_timeline_guard_allows_certified_maw_fights():
-    require_certified_target_timeline(
-        [_maw_item()], {"complete": True, "coarse_sources": []}
-    )
+    require_certified_target_timeline([_maw_item()], {"complete": True, "coarse_sources": []})
 
 
 def test_certified_timeline_guard_ignores_targets_without_maw():
-    require_certified_target_timeline(
-        [get_item_by_name("Kaenic Rookern")],
-        {"complete": False, "coarse_sources": ["passive"]},
-    )
+    require_certified_target_timeline([get_item_by_name("Kaenic Rookern")], {"complete": False, "coarse_sources": ["passive"]})
 
 
 def _maw_timed_request() -> dict:
@@ -916,9 +779,7 @@ def _maw_timed_request() -> dict:
         "fight_duration": 8,
         "include_auto_attacks": True,
         "auto_attack_uptime": 0.8,
-        "enemies": [
-            {"champion": "Galio", "level": 18, "items": [ITEM_NAME], "role": "top"}
-        ],
+        "enemies": [{"champion": "Galio", "level": 18, "items": [ITEM_NAME], "role": "top"}],
     }
 
 
@@ -940,9 +801,7 @@ def test_calculate_api_certifies_the_timed_maw_fight_it_once_withheld():
     assert coverage["coarse_sources"] == []
 
 
-def test_calculate_api_withholds_an_uncertified_timed_fight_with_maw_enemy(
-    monkeypatch,
-):
+def test_calculate_api_withholds_an_uncertified_timed_fight_with_maw_enemy(monkeypatch):
     """API-level pin that the gate is *on the route*, not just importable.
 
     The coverage a fight reports is what the gate reads, so an incomplete
@@ -976,9 +835,7 @@ def test_calculate_api_withholds_an_uncertified_timed_fight_with_maw_enemy(
     assert "Q is not event-certified" in body["error"]
 
     without_maw = _maw_timed_request()
-    without_maw["enemies"] = [
-        {"champion": "Galio", "level": 18, "items": [], "role": "top"}
-    ]
+    without_maw["enemies"] = [{"champion": "Galio", "level": 18, "items": [], "role": "top"}]
     assert client.post("/api/calculate", json=without_maw).status_code == 200
 
 
@@ -994,9 +851,7 @@ def test_calculate_api_models_the_enemy_maw_shield_in_certified_timed_fights():
         "items": ["Rabadon's Deathcap", "Shadowflame", "Liandry's Torment"],
         "fight_mode": "timed",
         "fight_duration": 10,
-        "enemies": [
-            {"champion": "Galio", "level": 18, "items": [ITEM_NAME], "role": "top"}
-        ],
+        "enemies": [{"champion": "Galio", "level": 18, "items": [ITEM_NAME], "role": "top"}],
     }
     response = client.post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_json()
@@ -1007,26 +862,14 @@ def test_calculate_api_models_the_enemy_maw_shield_in_certified_timed_fights():
     assert starting["threshold_shield"]["damage_type"] == "magic"
     assert starting["maw_lifeline_omnivamp_percent"] == pytest.approx(10.0)
     assert target["result"]["threshold_shield_absorbed"] == pytest.approx(290.0)
-    galio = next(
-        row for row in body["combat"]["participants"] if row["champion"] == "Galio"
-    )
+    galio = next(row for row in body["combat"]["participants"] if row["champion"] == "Galio")
     assert galio["survival"]["threshold_shield_triggered"] is True
     assert galio["survival"]["healing_received"] > 0.0
-    triggered = [
-        event
-        for event in body["combat"]["events"]
-        if event.get("threshold_shield_triggered")
-    ]
+    triggered = [event for event in body["combat"]["events"] if event.get("threshold_shield_triggered")]
     assert triggered
     assert triggered[0]["maw_lifeline_omnivamp_activated"] == pytest.approx(10.0)
-    assert galio["survival"]["threshold_shield_expired_at"] == pytest.approx(
-        triggered[0]["time"] + SHIELD_DURATION
-    )
-    maw_heals = [
-        event
-        for event in body["combat"].get("healing_events", [])
-        if "Maw of Malmortius" in str(event.get("source", ""))
-    ]
+    assert galio["survival"]["threshold_shield_expired_at"] == pytest.approx(triggered[0]["time"] + SHIELD_DURATION)
+    maw_heals = [event for event in body["combat"].get("healing_events", []) if "Maw of Malmortius" in str(event.get("source", ""))]
     assert maw_heals
     assert all(event["time"] >= triggered[0]["time"] for event in maw_heals)
 
@@ -1039,9 +882,7 @@ def test_calculate_api_models_the_enemy_maw_shield_in_certified_timed_fights():
 def test_item_state_receipts_emits_no_maw_row_today():
     """P3-3T: item_state_receipts emits exactly ONE lifeline row carrying
     the typed Lifeline declaration and the source receipt."""
-    receipts = item_state_receipts(
-        [_maw_item()], {}, fight_duration_seconds=16.0, is_melee=False
-    )
+    receipts = item_state_receipts([_maw_item()], {}, fight_duration_seconds=16.0, is_melee=False)
     (row,) = [r for r in receipts if r.get("item") == ITEM_NAME]
     assert row["state"] == "lifeline"
     assert row["health_threshold"] == pytest.approx(HEALTH_THRESHOLD)
@@ -1062,27 +903,19 @@ def test_item_state_receipts_emits_exactly_one_lifeline_row():
     boundaries (the cached 90s passive cooldown is not enforced inside a
     fight; the omnivamp window runs from the trigger through end of
     combat)."""
-    receipts = item_state_receipts(
-        [_maw_item()], {}, fight_duration_seconds=16.0, is_melee=False
-    )
+    receipts = item_state_receipts([_maw_item()], {}, fight_duration_seconds=16.0, is_melee=False)
     (receipt,) = [row for row in receipts if row.get("item") == ITEM_NAME]
     assert receipt["state"] == "lifeline"
     assert receipt["health_threshold"] == pytest.approx(HEALTH_THRESHOLD)
     assert receipt["shield_melee_base"] == pytest.approx(SHIELD_MELEE_BASE)
-    assert receipt["shield_melee_bonus_ad_ratio"] == pytest.approx(
-        SHIELD_MELEE_AD_RATIO
-    )
+    assert receipt["shield_melee_bonus_ad_ratio"] == pytest.approx(SHIELD_MELEE_AD_RATIO)
     assert receipt["shield_ranged_base"] == pytest.approx(SHIELD_RANGED_BASE)
-    assert receipt["shield_ranged_bonus_ad_ratio"] == pytest.approx(
-        SHIELD_RANGED_AD_RATIO
-    )
+    assert receipt["shield_ranged_bonus_ad_ratio"] == pytest.approx(SHIELD_RANGED_AD_RATIO)
     assert receipt["duration_seconds"] == pytest.approx(SHIELD_DURATION)
     assert receipt["damage_type"] == DAMAGE_TYPE
     assert receipt["lifeline_omnivamp_percent"] == pytest.approx(OMNIVAMP_PERCENT)
     assert receipt["source_revision_id"] == SOURCE_REVISION
-    assert str(receipt["source_url"]).startswith(
-        "https://wiki.leagueoflegends.com/en-us/Maw_of_Malmortius"
-    )
+    assert str(receipt["source_url"]).startswith("https://wiki.leagueoflegends.com/en-us/Maw_of_Malmortius")
 
 
 # ---------------------------------------------------------------------------
@@ -1103,14 +936,9 @@ def test_score_path_agrees_with_receipt_on_every_lifeline_observable():
     compiled = _holder_fight(16.0, include_receipt=False, search_context=compiled_ctx)
     for surface in (score, compiled):
         assert surface["participants"][0]["survival"] == _main_survival(receipt)
-        assert (
-            surface["participants"][1]["survival"]
-            == receipt["participants"][1]["survival"]
-        )
+        assert surface["participants"][1]["survival"] == receipt["participants"][1]["survival"]
         assert surface["duration"] == receipt["duration"]
-        for score_row, receipt_row in zip(
-            surface["breakdown"], receipt["breakdown"], strict=False
-        ):
+        for score_row, receipt_row in zip(surface["breakdown"], receipt["breakdown"], strict=False):
             assert score_row["participant_id"] == receipt_row["participant_id"]
             assert score_row["total_damage"] == receipt_row["total_damage"]
             assert score_row["incoming_damage"] == receipt_row["incoming_damage"]
@@ -1135,28 +963,18 @@ def test_trigger_event_stamps_threshold_and_omnivamp_receipts():
     maw_lifeline_omnivamp_activated = 10.0; the vamp heals that follow ride
     the healing ledger with the sourced label and only after the trigger."""
     receipt = _holder_fight(16.0)
-    triggered = [
-        event for event in receipt["events"] if event.get("threshold_shield_triggered")
-    ]
+    triggered = [event for event in receipt["events"] if event.get("threshold_shield_triggered")]
     assert len(triggered) == 1
     trigger = triggered[0]
     assert trigger["damage_type"] == "magic"
-    assert trigger["threshold_shield_expires_at"] == pytest.approx(
-        trigger["time"] + SHIELD_DURATION
-    )
+    assert trigger["threshold_shield_expires_at"] == pytest.approx(trigger["time"] + SHIELD_DURATION)
     assert trigger["maw_lifeline_omnivamp_activated"] == pytest.approx(OMNIVAMP_PERCENT)
-    maw_heals = [
-        event
-        for event in receipt.get("healing_events", [])
-        if event.get("source") == "Maw of Malmortius (Lifeline omnivamp)"
-    ]
+    maw_heals = [event for event in receipt.get("healing_events", []) if event.get("source") == "Maw of Malmortius (Lifeline omnivamp)"]
     assert maw_heals
     assert all(event["time"] > trigger["time"] for event in maw_heals)
     survival = _main_survival(receipt)
     # Each heal and the total are published to one decimal on their own.
-    assert survival["healing_received"] == pytest.approx(
-        sum(event["amount"] for event in maw_heals), abs=0.05 * len(maw_heals)
-    )
+    assert survival["healing_received"] == pytest.approx(sum(event["amount"] for event in maw_heals), abs=0.05 * len(maw_heals))
 
 
 def test_compiled_panels_carry_the_maw_fight():
@@ -1185,13 +1003,7 @@ def test_maw_enemy_holder_poisons_the_compiled_context():
     main = get_champion("Ahri")
     main_stats = calculate_total_stats(main, 18, [])
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Janna", level=18, items=[ITEM_NAME]).resolve()
@@ -1201,20 +1013,9 @@ def test_maw_enemy_holder_poisons_the_compiled_context():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, [], params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, [], params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        [],
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, [], params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     # P3-3T: the roster-side Maw holder compiles like the main holder —
     # the capability scan does not poison the context.
@@ -1231,13 +1032,7 @@ def test_tuple_ledger_champion_holding_maw_fails_closed_with_parity():
     items = [_maw_item()]
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "top",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "top", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Cassiopeia", level=18, items=[]).resolve()
@@ -1247,20 +1042,9 @@ def test_tuple_ledger_champion_holding_maw_fails_closed_with_parity():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, items, params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, items, params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        items,
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, items, params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     assert ctx.uncompilable is False
     riven = next(row for row in legacy["participants"] if row["champion"] == "Riven")
@@ -1308,9 +1092,7 @@ def test_coverage_posture_stays_eligible_with_the_current_dimensions():
     below).  target_item_model_coverage is "modeled_event_certified"
     naming the bonus-AD-scaled 30%-health magic shield and the certified-
     timeline gate."""
-    coverage = item_model_coverage(
-        str(_maw_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_maw_item()["name"]), ATTACKER_LANES).as_payload()
     assert coverage["status"] == "modeled_state"
     assert coverage["optimizer_eligible"] is True
     assert coverage["calculation_eligible"] is True
@@ -1329,9 +1111,7 @@ def test_model_coverage_reason_names_lifeline_and_magic_shield():
     and the outcome dimensions should include "defense".  Today the model
     posture falls through to the generic ITEM_EFFECTS reason with []
     dimensions, so this xfails."""
-    coverage = item_model_coverage(
-        str(_maw_item()["name"]), ATTACKER_LANES
-    ).as_payload()
+    coverage = item_model_coverage(str(_maw_item()["name"]), ATTACKER_LANES).as_payload()
     # Ours' attacker-lane reason is derived from the declared families and
     # never repeats a mechanic's prose; the mechanic is named on the
     # target lane, which this file asserts above.

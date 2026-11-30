@@ -29,12 +29,8 @@ from src.calculator.starting_defenses import StartingDefenses
 
 def test_a_roster_card_and_the_main_params_build_one_request_shape():
     """Both producers emit an ``ActorRequest``; neither invents a type."""
-    params = FightParams.from_request(
-        {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-    )
-    main = main_combatant(
-        {"name": "Ahri"}, 18, [], stats={}, defenses=StartingDefenses(), params=params
-    )
+    params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
+    main = main_combatant({"name": "Ahri"}, 18, [], stats={}, defenses=StartingDefenses(), params=params)
     loadout = SimpleNamespace(
         champion_data={"name": "Lux"},
         request=ChampionLoadout(champion="Lux", level=12, ally_effects_enabled=True),
@@ -85,14 +81,7 @@ def test_main_and_actor_params_keep_their_own_request_controls():
         },
         deterministic=True,
     )
-    main = main_combatant(
-        {"name": "Ahri"},
-        18,
-        [],
-        stats={},
-        defenses=StartingDefenses(),
-        params=params,
-    )
+    main = main_combatant({"name": "Ahri"}, 18, [], stats={}, defenses=StartingDefenses(), params=params)
     roster = Combatant(
         participant_id="ally:Lux",
         team="ally",
@@ -154,12 +143,7 @@ def _catalyst_actor() -> Combatant:
 
 
 def _incoming(*times: float) -> dict:
-    return {
-        "main": [
-            {"time": time, "raw_damage": 100.0, "attacker": "enemy:Aatrox"}
-            for time in times
-        ]
-    }
+    return {"main": [{"time": time, "raw_damage": 100.0, "attacker": "enemy:Aatrox"} for time in times]}
 
 
 def test_a_hit_past_the_window_is_dropped_rather_than_refusing_the_packet():
@@ -172,9 +156,7 @@ def test_a_hit_past_the_window_is_dropped_rather_than_refusing_the_packet():
     ``time_offset`` at the fight length — which is what kept Aatrox's Q
     cadence out (its third strike lands at 8.85s in an eight-second fight).
     """
-    restores, complete = roster_composition.resource_restores(
-        _catalyst_actor(), _incoming(2.0, 8.85), 8.0
-    )
+    restores, complete = roster_composition.resource_restores(_catalyst_actor(), _incoming(2.0, 8.85), 8.0)
 
     assert complete is True
     assert [time for time, _amount in restores] == [2.0]
@@ -183,9 +165,7 @@ def test_a_hit_past_the_window_is_dropped_rather_than_refusing_the_packet():
 @pytest.mark.parametrize("bad_time", [float("nan"), float("inf"), -1.0])
 def test_a_time_the_packet_cannot_state_still_refuses_the_whole_packet(bad_time):
     """The fail-closed check survives, on the cases it was built for."""
-    restores, complete = roster_composition.resource_restores(
-        _catalyst_actor(), _incoming(2.0, bad_time), 8.0
-    )
+    restores, complete = roster_composition.resource_restores(_catalyst_actor(), _incoming(2.0, bad_time), 8.0)
 
     assert complete is False
     assert restores == ()
@@ -236,15 +216,11 @@ def test_the_attack_speed_cripple_is_the_declared_reduction():
     own answer rather than against a literal — a literal here would pass on
     the commit that broke the reference.
     """
-    reduction = item_effects.required_effect_value(
-        AURA_HOLDER, "attack_speed_reduction"
-    )
+    reduction = item_effects.required_effect_value(AURA_HOLDER, "attack_speed_reduction")
 
     overrides = target_overrides(_defender(AURA_HOLDER))
 
-    assert overrides["attacker_attack_speed_multiplier"] == pytest.approx(
-        1.0 - reduction
-    )
+    assert overrides["attacker_attack_speed_multiplier"] == pytest.approx(1.0 - reduction)
 
 
 def test_a_defender_declaring_no_aura_leaves_the_attacker_alone():
@@ -254,9 +230,7 @@ def test_a_defender_declaring_no_aura_leaves_the_attacker_alone():
     assert overrides["attacker_attack_speed_multiplier"] == 1.0
 
 
-def test_two_declared_attack_speed_auras_stop_rather_than_pick_one(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_two_declared_attack_speed_auras_stop_rather_than_pick_one(monkeypatch: pytest.MonkeyPatch) -> None:
     """The red: nothing declares how two auras of one stat compose.
 
     Only one item declares a ``StatAuraRule`` today, so the second holder is
@@ -271,12 +245,7 @@ def test_two_declared_attack_speed_auras_stop_rather_than_pick_one(
             StatSlot(
                 rule=slot.rule,
                 fields=tuple(
-                    KernelField(
-                        name=field.name,
-                        value=field.value,
-                        lane=EngineLane.STAT_RESOLVER,
-                        rule_id=field.rule_id,
-                    )
+                    KernelField(name=field.name, value=field.value, lane=EngineLane.STAT_RESOLVER, rule_id=field.rule_id)
                     for field in slot.fields
                 ),
             )
@@ -299,13 +268,7 @@ def test_a_roster_actor_wears_none_of_the_attacker_s_rune_page():
     actor carries no page until it can carry its own.
     """
     params = FightParams.from_request(
-        {
-            "fight_mode": "one_rotation",
-            "role": "mid",
-            "minor_runes": ["Scorch"],
-            "stat_shards": ["Adaptive Force"],
-        },
-        deterministic=True,
+        {"fight_mode": "one_rotation", "role": "mid", "minor_runes": ["Scorch"], "stat_shards": ["Adaptive Force"]}, deterministic=True
     )
     assert params.minor_runes == ("Scorch",)
     assert params.stat_shards == ("Adaptive Force",)
@@ -320,12 +283,7 @@ def test_a_roster_actor_wears_none_of_the_attacker_s_rune_page():
             stats={},
             defenses=StartingDefenses(),
             request=ActorRequest(
-                role="support",
-                role_quest_complete=False,
-                ability_ranks=None,
-                champion_options={},
-                cast_order=None,
-                item_options={},
+                role="support", role_quest_complete=False, ability_ranks=None, champion_options={}, cast_order=None, item_options={}
             ),
         )
 
@@ -353,11 +311,6 @@ def _main_actor() -> Combatant:
         stats={},
         defenses=StartingDefenses(),
         request=ActorRequest(
-            role="mid",
-            role_quest_complete=False,
-            ability_ranks=None,
-            champion_options={},
-            cast_order=None,
-            item_options={},
+            role="mid", role_quest_complete=False, ability_ranks=None, champion_options={}, cast_order=None, item_options={}
         ),
     )

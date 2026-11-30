@@ -22,12 +22,7 @@ from src.calculator.calculate import calculate_payload
 
 RIDER_ROW = "on_hit_ability_passive"
 
-_PROBE = {
-    "level": 18,
-    "items": [],
-    "fight_mode": "timed",
-    "include_auto_attacks": True,
-}
+_PROBE = {"level": 18, "items": [], "fight_mode": "timed", "include_auto_attacks": True}
 
 
 def fight(champion, *, deterministic=False, **request):
@@ -37,9 +32,7 @@ def fight(champion, *, deterministic=False, **request):
     ``level``) exactly as a caller would.  ``deterministic`` is the crit
     roll's seed switch, required on any crit-capable build.
     """
-    return calculate_payload(
-        {"champion": champion, **_PROBE, **request}, deterministic=deterministic
-    )
+    return calculate_payload({"champion": champion, **_PROBE, **request}, deterministic=deterministic)
 
 
 def rider_row(champion, **request):
@@ -49,8 +42,4 @@ def rider_row(champion, **request):
 
 def healing_from(result, source):
     """Total self-healing one named source paid in a fight result."""
-    return sum(
-        float(event.get("amount", 0.0))
-        for event in result.get("self_healing_events") or []
-        if event.get("source") == source
-    )
+    return sum(float(event.get("amount", 0.0)) for event in result.get("self_healing_events") or [] if event.get("source") == source)

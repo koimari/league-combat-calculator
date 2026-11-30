@@ -7,6 +7,7 @@ from typing import Any
 
 _DATA_PATH = Path(__file__).resolve().parents[2] / "data" / "economics-sourced.json"
 
+
 class _Tables:
     _loaded: dict[str, Any] | None = None
 
@@ -17,6 +18,7 @@ class _Tables:
                 cls._loaded = json.load(handle)
         return cls._loaded
 
+
 def sourced_total(item: Mapping[str, Any]) -> int | None:
     item_id = int(item.get("id") or 0)
     for row in _Tables.load().get("per_item_sell", []):
@@ -26,6 +28,7 @@ def sourced_total(item: Mapping[str, Any]) -> int | None:
                 raise KeyError(f"{item.get('name')}: economics-sourced per_item_sell.total")
             return int(value)
     return None
+
 
 def sourced_sell_value(item: Mapping[str, Any]) -> int:
     name = str(item.get("name") or "Unknown item")
@@ -38,6 +41,7 @@ def sourced_sell_value(item: Mapping[str, Any]) -> int:
                 raise KeyError(f"{name}: economics-sourced per_item_sell.ddragon_sell")
             return int(value)
     raise KeyError(f"{name}: economics-sourced per_item_sell")
+
 
 def sourced_combine_cost(item: Mapping[str, Any]) -> int | None:
     name = str(item.get("name") or "Unknown item")

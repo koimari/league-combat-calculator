@@ -8,11 +8,12 @@ from .inputs import champion_stat
 from .packet_module import build_packet_module
 from .slot_cc import CC_PER_PART
 from .slot_control import with_control, with_control_event
-from .slot_extract import (build_stats_context, extract_cooldown, extract_named, find_named_leveling,)
+from .slot_extract import build_stats_context, extract_cooldown, extract_named, find_named_leveling
 
 PACKET_SHA256 = "9b4c1e8f16ad0424b82b068c7d55f47892f0345ff70020773135903cc8233776"
 
 _Q_FUSE_SECONDS = 3.0
+
 
 def _time_bomb(compiled):
     def parse(ctx):
@@ -22,13 +23,14 @@ def _time_bomb(compiled):
         second_bomb = bool(ctx.option("q_second_bomb"))
         entry["parts"] = tuple(replace(part, time_offset=0.0 if second_bomb else _Q_FUSE_SECONDS) for part in entry.get("parts") or ())
         if second_bomb:
-            entry = with_control(lambda _ctx, built=entry: built, kind="stun", duration_attr="Stun Duration", effect_index=2,)(ctx)
+            entry = with_control(lambda _ctx, built=entry: built, kind="stun", duration_attr="Stun Duration", effect_index=2)(ctx)
         else:
             entry["parts"] = tuple(replace(part, cc_kind="none") for part in entry["parts"])
         entry["cc_reviewed"] = True
         return entry
 
     return parse
+
 
 MODULE_CC = {"Q": CC_PER_PART, "E": "slow", "P": "none", "W": "none", "R": "none"}
 
@@ -38,10 +40,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     slot_wrappers={
         "Q": _time_bomb,
         "E": lambda parser: with_control_event(
-            parser,
-            duration_source="active",
-            magnitude_attr="Movement Speed Modifier",
-            scope=ControlScope.ONE_TARGET,
+            parser, duration_source="active", magnitude_attr="Movement Speed Modifier", scope=ControlScope.ONE_TARGET
         ),
     },
     cc_kinds=MODULE_CC,
@@ -50,6 +49,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 REVIVE_DELAY_SECONDS = 3.0
 _REVIVE_HEAL_ATTRIBUTE = "Heal"
 _REVIVE_MAX_RANK = 3
+
 
 def starting_revive_defense(level: int, stats: dict[str, float]) -> dict[str, float]:
     rank = max(1, min(_REVIVE_MAX_RANK, get_ability_rank("R", level, "Zilean")))
@@ -65,6 +65,7 @@ def starting_revive_defense(level: int, stats: dict[str, float]) -> dict[str, fl
         "revive_delay": REVIVE_DELAY_SECONDS,
         "revive_cooldown": cooldown,
     }
+
 
 MODULE_COVERAGE = coverage(no_damage="PWE")
 COVERAGE_CHANNELS = {"R": ("starting_revive_defense",)}

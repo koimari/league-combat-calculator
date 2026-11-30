@@ -10,6 +10,7 @@ _STATIC_ROOT = Path(__file__).resolve().parents[3] / "static"
 _RECEIPT_ASSET = _STATIC_ROOT / "champion-source-receipts.json"
 _PACKET_MANIFEST = _STATIC_ROOT / "reviewed-packets.json"
 
+
 def _read_json(path: Path) -> dict[str, Any]:
     try:
         payload = json.loads(path.read_text(encoding="utf-8"))
@@ -18,6 +19,7 @@ def _read_json(path: Path) -> dict[str, Any]:
     if not isinstance(payload, dict):
         raise RuntimeError(f"Champion source receipt asset is not an object: {path}")
     return payload
+
 
 def _valid_rows(rows: Any) -> list[dict[str, Any]] | None:
     if not isinstance(rows, list) or not rows:
@@ -43,6 +45,7 @@ def _valid_rows(rows: Any) -> list[dict[str, Any]] | None:
             return None
     return [dict(row) for row in rows]
 
+
 @lru_cache(maxsize=1)
 def _source_index() -> dict[str, tuple[dict[str, Any], ...]]:
     index: dict[str, tuple[dict[str, Any], ...]] = {}
@@ -64,11 +67,13 @@ def _source_index() -> dict[str, tuple[dict[str, Any], ...]]:
             index[str(name)] = tuple(valid)
     return index
 
+
 def load_champion_sources(name: str) -> list[dict[str, Any]]:
     rows = _source_index().get(name)
     if rows is None:
         raise RuntimeError(f"No source receipts are published for {name!r}")
     return [dict(row) for row in rows]
+
 
 def _published(value: Any) -> Any:
     if isinstance(value, Mapping):
@@ -76,6 +81,7 @@ def _published(value: Any) -> Any:
     if isinstance(value, (list, tuple)):
         return list(value)
     return value
+
 
 def state_receipt(name: str, rule: NamedTuple) -> dict[str, Any]:
     fields = {key: _published(value) for key, value in rule._asdict().items()}

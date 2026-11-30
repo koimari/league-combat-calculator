@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Skarner")
-        assert skarner.MODULE_CC == {
-            "P": "none",
-            "Q": "slow",
-            "W": "slow",
-            "E": "stun",
-            "R": "suppression",
-        }
+        assert skarner.MODULE_CC == {"P": "none", "Q": "slow", "W": "slow", "E": "stun", "R": "suppression"}
         assert cc_review.control_words(cc_review.slot_text(data, "P")) == []
         assert "slowing afflicted enemies by 40%" in cc_review.slot_text(data, "Q")
         assert "slow them by 20% for 1 second" in cc_review.slot_text(data, "W")
@@ -58,9 +52,7 @@ class TestSkarner:
 
     def test_w_shield_is_8_percent_max_health(self):
         """W shields Skarner for 8% of his maximum health for 2.5s."""
-        data = _closure_fight(
-            "Skarner", mode="time_based", duration=6, enemy=closure.AHRI
-        )
+        data = _closure_fight("Skarner", mode="time_based", duration=6, enemy=closure.AHRI)
         rows = closure.response_shields(data, "Seismic Bastion")
         assert len(rows) == 1
         expected = 0.08 * float(closure.fight_stats(data)["health"])
@@ -71,11 +63,7 @@ class TestSkarner:
         health) — the formula slot now matches MODULE_COVERAGE."""
         data = _closure_fight("Skarner")
         stats = closure.fight_stats(data)
-        flat = extract_named(
-            closure.ability_row("Skarner", "E"), "Physical Damage", 5, stats, {}
-        )
-        max_hp_pct = extract_value(
-            closure.ability_row("Skarner", "E"), "Physical Damage", 5, 2
-        )
+        flat = extract_named(closure.ability_row("Skarner", "E"), "Physical Damage", 5, stats, {})
+        max_hp_pct = extract_value(closure.ability_row("Skarner", "E"), "Physical Damage", 5, 2)
         expected = flat + max_hp_pct / 100.0 * float(stats["health"])
         assert closure.slot_total(data, "E") == pytest.approx(expected, abs=0.6)

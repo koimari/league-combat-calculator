@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import gangplank
 
-        assert gangplank.MODULE_CC == {
-            "P": "none",
-            "Q": "none",
-            "E": "slow",
-            "R": "slow",
-            "W": "none",
-        }
+        assert gangplank.MODULE_CC == {"P": "none", "Q": "none", "E": "slow", "R": "slow", "W": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["E", "slow"], ["R", "slow"]]:
@@ -46,21 +40,11 @@ class TestReviewedCrowdControl:
         """The burn row is always emitted now: the fight decides its count
         (``champions/armed_procs.py``), so the slot no longer withholds
         itself when nobody has declared a proc."""
-        assert _CC.kinds() == {
-            "passive": ["none"],
-            "Q": ["none"],
-            "E": ["slow"],
-            "R": ["slow"],
-        }
+        assert _CC.kinds() == {"passive": ["none"], "Q": ["none"], "E": ["slow"], "R": ["slow"]}
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """A request that names the count reads the same review."""
-        assert _CC.kinds(p_procs=2) == {
-            "passive": ["none"],
-            "Q": ["none"],
-            "E": ["slow"],
-            "R": ["slow"],
-        }
+        assert _CC.kinds(p_procs=2) == {"passive": ["none"], "Q": ["none"], "E": ["slow"], "R": ["slow"]}
 
 
 def test_the_packet_states_gangplanks_proc_count_and_ult_upgrades():
@@ -68,7 +52,5 @@ def test_the_packet_states_gangplanks_proc_count_and_ult_upgrades():
     from tests import row_review
 
     assert row_review.parts("Gangplank", "passive", p_procs=1)[0].count == 10
-    upgraded = row_review.parts(
-        "Gangplank", "R", r_fire_at_will=True, r_deaths_daughter=True
-    )
+    upgraded = row_review.parts("Gangplank", "R", r_fire_at_will=True, r_deaths_daughter=True)
     assert len(upgraded) == 2

@@ -37,12 +37,7 @@ from src.calculator.atomizer import hash_domain_file
 from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.packet_module import packet_spec_sha256
 from src.calculator.champions.slot_extract import extract_value
-from src.calculator.champions.vladimir import (
-    _E_CHANNEL_SECONDS,
-    _E_CHARGE_RAMP_SECONDS,
-    MODULE_COVERAGE,
-    PACKET_SHA256,
-)
+from src.calculator.champions.vladimir import _E_CHANNEL_SECONDS, _E_CHARGE_RAMP_SECONDS, MODULE_COVERAGE, PACKET_SHA256
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.config import FightConfig
@@ -51,16 +46,10 @@ from tests.committed_bytes import sha256_as_committed
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
 _VLADIMIR_DATA = _CHAMPION_DATA["Vladimir"]
 _E_ABILITY = _VLADIMIR_DATA["abilities"]["E"][0]
-_ABILITIES_ATOMS = json.loads(
-    Path("data/atoms/abilities.json").read_text(encoding="utf-8")
-)["objects"]["Vladimir"]
-_CHAMPIONS_ATOMS = json.loads(
-    Path("data/atoms/champions.json").read_text(encoding="utf-8")
-)["objects"]["Vladimir"]
+_ABILITIES_ATOMS = json.loads(Path("data/atoms/abilities.json").read_text(encoding="utf-8"))["objects"]["Vladimir"]
+_CHAMPIONS_ATOMS = json.loads(Path("data/atoms/champions.json").read_text(encoding="utf-8"))["objects"]["Vladimir"]
 _MANIFEST = json.loads(Path("data/atoms/manifest.json").read_text(encoding="utf-8"))
-_PACKET_VLADIMIR = json.loads(
-    Path("static/reviewed-packets.json").read_text(encoding="utf-8")
-)["champions"]["Vladimir"]
+_PACKET_VLADIMIR = json.loads(Path("static/reviewed-packets.json").read_text(encoding="utf-8"))["champions"]["Vladimir"]
 
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _REF_HEALTH = 2500.0  # fabricated engine-level champion max health
@@ -117,11 +106,7 @@ def _stats() -> dict:
     }
 
 
-def _parse(
-    options: dict | None = None,
-    ranks: dict | None = None,
-    stats: dict | None = None,
-):
+def _parse(options: dict | None = None, ranks: dict | None = None, stats: dict | None = None):
     return parse_champion_abilities(
         get_champion("Vladimir"),
         18,
@@ -194,22 +179,13 @@ def _ability_atom(atom_id: str) -> dict:
     # timing.* ids are shared across abilities (W/R also carry
     # timing.active_duration); the E rows are always sourced from
     # Vladimir.E[0].
-    matches = [
-        atom
-        for atom in _ABILITIES_ATOMS
-        if atom["atom_id"] == atom_id and "E[0]" in atom.get("source", "")
-    ]
+    matches = [atom for atom in _ABILITIES_ATOMS if atom["atom_id"] == atom_id and "E[0]" in atom.get("source", "")]
     assert len(matches) == 1, f"ability atom {atom_id!r}: {len(matches)}"
     return matches[0]
 
 
 def _champion_atom(atom_id: str, behavior: str | None = None) -> dict:
-    matches = [
-        atom
-        for atom in _CHAMPIONS_ATOMS
-        if atom["atom_id"] == atom_id
-        and (behavior is None or atom.get("behavior") == behavior)
-    ]
+    matches = [atom for atom in _CHAMPIONS_ATOMS if atom["atom_id"] == atom_id and (behavior is None or atom.get("behavior") == behavior)]
     assert len(matches) == 1, f"champion atom {atom_id!r} {behavior!r}: {len(matches)}"
     return matches[0]
 
@@ -232,11 +208,9 @@ class TestSourceEvidence:
             "Recast: Vladimir unleashes a nova of 15 blood bolts around "
             "himself that each deal magic damage to the first enemy hit, "
             "increased based on charge time up to the first second.",
-            "If Tides of Blood was charged for at least 1 second, enemies "
-            "hit are also slowed for 0.5 seconds.",
+            "If Tides of Blood was charged for at least 1 second, enemies " "hit are also slowed for 0.5 seconds.",
             "Enemies can intercept multiple bolts, but can be damaged only " "once.",
-            "If Vladimir is below 12% of his maximum health, Tides of Blood "
-            "will not cost any health.",
+            "If Vladimir is below 12% of his maximum health, Tides of Blood " "will not cost any health.",
         ]
 
     def test_charge_time_effect_is_the_degraded_row(self):
@@ -250,21 +224,9 @@ class TestSourceEvidence:
     def test_min_and_max_leveling_rows_pinned(self):
         minimum = _leveling("Minimum Magic Damage")
         maximum = _leveling("Maximum Magic Damage")
-        assert [m["values"] for m in minimum["modifiers"]] == [
-            _MIN_FLAT,
-            [_MIN_MAXHP] * 5,
-            [_MIN_AP] * 5,
-        ]
-        assert [m["units"] for m in minimum["modifiers"]] == [
-            ["", "", "", "", ""],
-            ["% maximum health"] * 5,
-            ["% AP"] * 5,
-        ]
-        assert [m["values"] for m in maximum["modifiers"]] == [
-            _MAX_FLAT,
-            [_MAX_MAXHP] * 5,
-            [_MAX_AP] * 5,
-        ]
+        assert [m["values"] for m in minimum["modifiers"]] == [_MIN_FLAT, [_MIN_MAXHP] * 5, [_MIN_AP] * 5]
+        assert [m["units"] for m in minimum["modifiers"]] == [["", "", "", "", ""], ["% maximum health"] * 5, ["% AP"] * 5]
+        assert [m["values"] for m in maximum["modifiers"]] == [_MAX_FLAT, [_MAX_MAXHP] * 5, [_MAX_AP] * 5]
 
     def test_slow_leveling_row_pinned(self):
         slow = _leveling("Slow")
@@ -276,10 +238,7 @@ class TestSourceEvidence:
         # 2/4/6/8% tiers live in the unit prose only.
         cost = _E_ABILITY["cost"]
         assert cost["modifiers"][0]["values"] == [0, 0, 0, 0, 0]
-        assert (
-            cost["modifiers"][0]["units"]
-            == ["2% / 4% / 6% / 8% (based on " "charge time)"] * 5
-        )
+        assert cost["modifiers"][0]["units"] == ["2% / 4% / 6% / 8% (based on " "charge time)"] * 5
         assert _E_ABILITY["resource"] == "MAXIMUM_HEALTH"
 
     def test_cooldown_row_pinned(self):
@@ -317,9 +276,7 @@ class TestSourceEvidence:
     def test_no_atom_carries_the_one_second_ramp(self):
         # The ramp (1.0s) is the degraded row's missing half: every E
         # abilities-domain atom is listed above and none carries 1.0.
-        e_atoms = [
-            atom for atom in _ABILITIES_ATOMS if "E[0]" in atom.get("source", "")
-        ]
+        e_atoms = [atom for atom in _ABILITIES_ATOMS if "E[0]" in atom.get("source", "")]
         assert {atom["atom_id"] for atom in e_atoms} == {
             "ability.minimum _magic _damage.modifier_0",
             "ability.minimum _magic _damage.modifier_1",
@@ -341,10 +298,7 @@ class TestSourceEvidence:
             ("damage.aoe", "VladimirE"): "580c5d8ca6091984",
             ("damage.damage-instance", "VladimirE"): "75001ca6bfeeea3e",
             ("damage.damage-instance", "VladimirTidesofBloodNuke"): "2493ebc69f194d05",
-            (
-                "stack-transform-summon-resource.health-as-resource",
-                "VladimirTidesofBloodCost",
-            ): "77fd5d82b6181e37",
+            ("stack-transform-summon-resource.health-as-resource", "VladimirTidesofBloodCost"): "77fd5d82b6181e37",
             ("heal-shield.heal", "VladimirTidesofBloodHeal"): "bba17d1afe12f8bd",
         }
         for (atom_id, behavior), want in expected.items():
@@ -356,33 +310,19 @@ class TestSourceEvidence:
         assert channel["values"] == [15.0, 5.0, 550.0, 8192.0]
         # The cost atom carries NO numbers (values empty) — the 2/4/6/8%
         # tiers are not atomized anywhere.
-        cost = _champion_atom(
-            "stack-transform-summon-resource.health-as-resource",
-            "VladimirTidesofBloodCost",
-        )
+        cost = _champion_atom("stack-transform-summon-resource.health-as-resource", "VladimirTidesofBloodCost")
         assert cost["values"] == []
 
     def test_module_declaration_pinned(self):
         import src.calculator.champions.vladimir as vlad
 
-        assert (
-            PACKET_SHA256
-            == "03e211424b005b94fe9d0df6d90a10efc1aa4d935e306143b14b0b254bd3532d"
-        )
-        assert MODULE_COVERAGE == {
-            "P": "no_damage",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert PACKET_SHA256 == "03e211424b005b94fe9d0df6d90a10efc1aa4d935e306143b14b0b254bd3532d"
+        assert MODULE_COVERAGE == {"P": "no_damage", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}
         # MERGE: the review status has ONE home — the validated module
         # contract; a module restating it is refused at import.
         from src.calculator.champions import get_champion_module_contract
 
-        assert (
-            get_champion_module_contract("Vladimir").review_status == "reviewed_module"
-        )
+        assert get_champion_module_contract("Vladimir").review_status == "reviewed_module"
         assert set(vlad.SLOTS) == {"Q", "W", "E", "R", "P", "hemoplague"}
         assert _E_CHARGE_RAMP_SECONDS == 1.0
         assert _E_CHANNEL_SECONDS == 1.5
@@ -397,9 +337,7 @@ class TestSourceEvidence:
         assert charge["step"] == 0.1
         assert "1s of the 1.5s channel" in charge["label"]
         assert any(o["key"] == "r_hemoplague_debuff" for o in meta["options"])
-        assert any(
-            "interpolates each sourced modifier" in text for text in meta["assumptions"]
-        )
+        assert any("interpolates each sourced modifier" in text for text in meta["assumptions"])
         assert any("40-60% slow" in text for text in meta["assumptions"])
 
     def test_reviewed_packet_e_slot_is_the_max_row(self):
@@ -422,33 +360,14 @@ class TestChargeFractions:
     @pytest.mark.parametrize(
         ("fraction", "total_raw", "detail"),
         [
-            (
-                0.0,
-                162.5,
-                "0% charge (0s of the 1s ramp; 1.5s channel): flat 90 + "
-                "1.5% maximum health + 35% AP",
-            ),
-            (
-                0.5,
-                286.25,
-                "50% charge (0.5s of the 1s ramp; 1.5s channel): flat 135 + "
-                "3.75% maximum health + 57.5% AP",
-            ),
-            (
-                1.0,
-                410.0,
-                "100% charge (1s of the 1s ramp; 1.5s channel): flat 180 + "
-                "6% maximum health + 80% AP",
-            ),
+            (0.0, 162.5, "0% charge (0s of the 1s ramp; 1.5s channel): flat 90 + " "1.5% maximum health + 35% AP"),
+            (0.5, 286.25, "50% charge (0.5s of the 1s ramp; 1.5s channel): flat 135 + " "3.75% maximum health + 57.5% AP"),
+            (1.0, 410.0, "100% charge (1s of the 1s ramp; 1.5s channel): flat 180 + " "6% maximum health + 80% AP"),
         ],
         ids=["zero", "half", "full"],
     )
-    def test_the_charge_fraction_interpolates_every_modifier(
-        self, fraction: float, total_raw: float, detail: str
-    ):
-        entry = _parse({"e_charge_fraction": fraction, "r_hemoplague_debuff": False})[
-            "E"
-        ]
+    def test_the_charge_fraction_interpolates_every_modifier(self, fraction: float, total_raw: float, detail: str):
+        entry = _parse({"e_charge_fraction": fraction, "r_hemoplague_debuff": False})["E"]
         assert entry["total_raw"] == pytest.approx(total_raw)
         assert entry["detail"] == detail
 
@@ -465,13 +384,8 @@ class TestChargeFractions:
         # interpolates on its own (the module's HARDCODED note).
         entry = _parse({"e_charge_fraction": 0.25, "r_hemoplague_debuff": False})["E"]
         assert entry["total_raw"] == pytest.approx(224.375)
-        assert entry["detail"] == (
-            "25% charge (0.25s of the 1s ramp; 1.5s channel): flat 112.5 + "
-            "2.625% maximum health + 46.25% AP"
-        )
-        assert entry["total_raw"] == pytest.approx(
-            _e_damage(5, 0.25, _REF_HEALTH, _REF_AP)
-        )
+        assert entry["detail"] == ("25% charge (0.25s of the 1s ramp; 1.5s channel): flat 112.5 + " "2.625% maximum health + 46.25% AP")
+        assert entry["total_raw"] == pytest.approx(_e_damage(5, 0.25, _REF_HEALTH, _REF_AP))
 
     def test_health_cost_is_unpriced_at_every_fraction(self):
         # The 2%/4%/6%/8% current-health cost is NOT modeled: no
@@ -492,9 +406,7 @@ class TestChargeFractions:
         # The typed cost seam: 2% of CURRENT health at fraction 0, 8% at
         # fraction 1.0, monotone between (the 4%/6% tier boundaries are
         # not sourced — AMBIGUITY 3; only endpoints are pinned here).
-        from src.calculator.champions.vladimir import (
-            TIDES_OF_BLOOD_BOUNDARY_RECEIPT,
-        )
+        from src.calculator.champions.vladimir import TIDES_OF_BLOOD_BOUNDARY_RECEIPT
 
         receipt = TIDES_OF_BLOOD_BOUNDARY_RECEIPT["health_cost"]
         assert receipt["cost_percent_at_min_charge"] == pytest.approx(2.0)
@@ -510,20 +422,14 @@ class TestChargeFractions:
 class TestLevelEndpoints:
     def test_min_rows_at_ranks_1_to_5(self):
         for rank in range(1, 6):
-            entry = _parse(
-                {"e_charge_fraction": 0.0, "r_hemoplague_debuff": False},
-                ranks={**dict(_RANKS), "E": rank},
-            )["E"]
+            entry = _parse({"e_charge_fraction": 0.0, "r_hemoplague_debuff": False}, ranks={**dict(_RANKS), "E": rank})["E"]
             want = _e_damage(rank, 0.0, _REF_HEALTH, _REF_AP)
             assert entry["total_raw"] == pytest.approx(want), rank
             assert entry["rank"] == rank
 
     def test_max_rows_at_ranks_1_to_5(self):
         for rank in range(1, 6):
-            entry = _parse(
-                {"e_charge_fraction": 1.0, "r_hemoplague_debuff": False},
-                ranks={**dict(_RANKS), "E": rank},
-            )["E"]
+            entry = _parse({"e_charge_fraction": 1.0, "r_hemoplague_debuff": False}, ranks={**dict(_RANKS), "E": rank})["E"]
             want = _e_damage(rank, 1.0, _REF_HEALTH, _REF_AP)
             assert entry["total_raw"] == pytest.approx(want), rank
             assert entry["rank"] == rank
@@ -532,20 +438,11 @@ class TestLevelEndpoints:
         # Rank 1..5 max: 290/320/350/380/410; min: 102.5/117.5/132.5/
         # 147.5/162.5 at AP 100 / health 2500.
         for rank, want_max, want_min in zip(
-            range(1, 6),
-            (290.0, 320.0, 350.0, 380.0, 410.0),
-            (102.5, 117.5, 132.5, 147.5, 162.5),
-            strict=False,
+            range(1, 6), (290.0, 320.0, 350.0, 380.0, 410.0), (102.5, 117.5, 132.5, 147.5, 162.5), strict=False
         ):
             ranks = {**dict(_RANKS), "E": rank}
-            entry_max = _parse(
-                {"e_charge_fraction": 1.0, "r_hemoplague_debuff": False},
-                ranks=ranks,
-            )["E"]
-            entry_min = _parse(
-                {"e_charge_fraction": 0.0, "r_hemoplague_debuff": False},
-                ranks=ranks,
-            )["E"]
+            entry_max = _parse({"e_charge_fraction": 1.0, "r_hemoplague_debuff": False}, ranks=ranks)["E"]
+            entry_min = _parse({"e_charge_fraction": 0.0, "r_hemoplague_debuff": False}, ranks=ranks)["E"]
             assert entry_max["total_raw"] == pytest.approx(want_max)
             assert entry_min["total_raw"] == pytest.approx(want_min)
 
@@ -553,10 +450,7 @@ class TestLevelEndpoints:
         # The module reads the live cooldown row 13/11/9/7/5, NOT the
         # reviewed packet's fixed 13.0.
         for rank, want in zip(range(1, 6), _COOLDOWN_ROW, strict=False):
-            entry = _parse(
-                {"r_hemoplague_debuff": False},
-                ranks={**dict(_RANKS), "E": rank},
-            )["E"]
+            entry = _parse({"r_hemoplague_debuff": False}, ranks={**dict(_RANKS), "E": rank})["E"]
             assert entry["cooldown"] == pytest.approx(want), rank
 
     def test_unranked_e_is_absent(self):
@@ -575,9 +469,7 @@ class TestChargeWindow:
         # degraded effects[0] prose "charges for up to 1.5 seconds").
         assert _E_CHANNEL_SECONDS == 1.5
         assert _ability_atom("timing.active_duration")["values"] == [1.5]
-        assert (
-            "charges for up to 1.5 seconds" in _E_ABILITY["effects"][0]["description"]
-        )
+        assert "charges for up to 1.5 seconds" in _E_ABILITY["effects"][0]["description"]
 
     def test_ramp_constant_is_the_unsourced_degraded_row_half(self):
         # 1.0s = the ramp, wiki prose only: "increases Tides of Blood's
@@ -586,10 +478,7 @@ class TestChargeWindow:
         # (effects[1]).  No atom carries 1.0 (S1) — the module constant
         # is the only home, with the "verify on patch updates" comment.
         assert _E_CHARGE_RAMP_SECONDS == 1.0
-        assert (
-            "over the first second of the channel"
-            in _E_ABILITY["effects"][0]["description"]
-        )
+        assert "over the first second of the channel" in _E_ABILITY["effects"][0]["description"]
         assert "up to the first second" in _E_ABILITY["effects"][1]["description"]
 
     def test_detail_carries_the_window_semantics(self):
@@ -599,9 +488,7 @@ class TestChargeWindow:
         entry = _parse({"e_charge_fraction": 0.5, "r_hemoplague_debuff": False})["E"]
         assert "0.5s of the 1s ramp" in entry["detail"]
         assert "1.5s channel" in entry["detail"]
-        entry_full = _parse({"e_charge_fraction": 1.0, "r_hemoplague_debuff": False})[
-            "E"
-        ]
+        entry_full = _parse({"e_charge_fraction": 1.0, "r_hemoplague_debuff": False})["E"]
         assert "1s of the 1s ramp" in entry_full["detail"]
 
     def test_slow_boundary_is_the_ramp_completion(self):
@@ -609,9 +496,7 @@ class TestChargeWindow:
         # completed == fraction 1.0.  The slow exists only at full
         # charge; below it the enemy takes the interpolated nova with no
         # slow (the seam's boundary semantics — S6 xfail).
-        assert (
-            "charged for at least 1 second" in _E_ABILITY["effects"][2]["description"]
-        )
+        assert "charged for at least 1 second" in _E_ABILITY["effects"][2]["description"]
         assert _E_CHARGE_RAMP_SECONDS == 1.0
 
 
@@ -623,8 +508,7 @@ class TestChargeWindow:
 class TestHealthCostFreeRule:
     def test_free_rule_effect_verbatim(self):
         assert _E_ABILITY["effects"][4]["description"] == (
-            "If Vladimir is below 12% of his maximum health, Tides of "
-            "Blood will not cost any health."
+            "If Vladimir is below 12% of his maximum health, Tides of " "Blood will not cost any health."
         )
 
     def test_cost_notes_verbatim(self):
@@ -648,9 +532,7 @@ class TestHealthCostFreeRule:
         # when the caster's current health is below 12% of max health
         # (effects[4]); the engine has no attacker current-health input
         # today (AMBIGUITY 3), so the seam needs one.
-        from src.calculator.champions.vladimir import (
-            TIDES_OF_BLOOD_BOUNDARY_RECEIPT,
-        )
+        from src.calculator.champions.vladimir import TIDES_OF_BLOOD_BOUNDARY_RECEIPT
 
         receipt = TIDES_OF_BLOOD_BOUNDARY_RECEIPT["health_cost"]
         assert receipt["free_below_fraction_of_max_health"] == pytest.approx(0.12)
@@ -664,8 +546,7 @@ class TestHealthCostFreeRule:
 class TestSlow:
     def test_slow_effect_and_row_verbatim(self):
         assert _E_ABILITY["effects"][2]["description"] == (
-            "If Tides of Blood was charged for at least 1 second, enemies "
-            "hit are also slowed for 0.5 seconds."
+            "If Tides of Blood was charged for at least 1 second, enemies " "hit are also slowed for 0.5 seconds."
         )
         slow = _leveling("Slow")
         assert slow["modifiers"][0]["values"] == _SLOW_ROW
@@ -689,9 +570,7 @@ class TestSlow:
         # The enemy slow: rank values for 0.5s, ONLY at fraction 1.0
         # ("charged for at least 1 second" == ramp completion); below
         # full charge the interpolated nova carries no slow.
-        from src.calculator.champions.vladimir import (
-            TIDES_OF_BLOOD_BOUNDARY_RECEIPT,
-        )
+        from src.calculator.champions.vladimir import TIDES_OF_BLOOD_BOUNDARY_RECEIPT
 
         receipt = TIDES_OF_BLOOD_BOUNDARY_RECEIPT["slow"]
         assert receipt["slow_level_1"] == pytest.approx(40.0)
@@ -712,19 +591,11 @@ class TestFailClosed:
         # charge-time row (effects[0]) is never read — the fraction IS
         # the selection.  Values resolve exactly, never a zero fallback.
         for rank, want in zip(range(1, 6), _MIN_FLAT, strict=False):
-            assert extract_value(
-                _E_ABILITY, "Minimum Magic Damage", rank, 0
-            ) == pytest.approx(want)
+            assert extract_value(_E_ABILITY, "Minimum Magic Damage", rank, 0) == pytest.approx(want)
         for rank, want in zip(range(1, 6), _MAX_FLAT, strict=False):
-            assert extract_value(
-                _E_ABILITY, "Maximum Magic Damage", rank, 0
-            ) == pytest.approx(want)
-        assert extract_value(_E_ABILITY, "Minimum Magic Damage", 5, 1) == pytest.approx(
-            1.5
-        )
-        assert extract_value(_E_ABILITY, "Maximum Magic Damage", 5, 2) == pytest.approx(
-            80.0
-        )
+            assert extract_value(_E_ABILITY, "Maximum Magic Damage", rank, 0) == pytest.approx(want)
+        assert extract_value(_E_ABILITY, "Minimum Magic Damage", 5, 1) == pytest.approx(1.5)
+        assert extract_value(_E_ABILITY, "Maximum Magic Damage", 5, 2) == pytest.approx(80.0)
 
     def test_parse_clamps_out_of_range_fraction(self):
         # Direct-parse path: the module clamps to [0, 1] (a defensive
@@ -771,14 +642,8 @@ class TestFailClosed:
 class TestSourceAndAtomReceipts:
     def test_atom_hashes_are_stable(self):
         # Pinned above in S1; re-pin the four most drift-prone rows here.
-        assert (
-            _ability_atom("ability.minimum _magic _damage.modifier_0")["hash"]
-            == "ed0a9a756a254ee9"
-        )
-        assert (
-            _ability_atom("ability.maximum _magic _damage.modifier_0")["hash"]
-            == "1e9f85c82f8835bf"
-        )
+        assert _ability_atom("ability.minimum _magic _damage.modifier_0")["hash"] == "ed0a9a756a254ee9"
+        assert _ability_atom("ability.maximum _magic _damage.modifier_0")["hash"] == "1e9f85c82f8835bf"
         assert _ability_atom("ability.slow")["hash"] == "9542f5ef5b374978"
         assert _ability_atom("timing.active_duration")["hash"] == "367b90ae9fc5cf38"
 
@@ -791,13 +656,9 @@ class TestSourceAndAtomReceipts:
         domains = _MANIFEST["domains"]
         assert domains["champions"]["object_count"] == 173
         for domain in ("champions", "stats", "abilities"):
-            assert domains[domain]["sha256"] == hash_domain_file(
-                Path(f"data/atoms/{domain}.json")
-            )
+            assert domains[domain]["sha256"] == hash_domain_file(Path(f"data/atoms/{domain}.json"))
         actual = sha256_as_committed("data/champions.json")
-        assert domains["champions"]["source_ref"].endswith(
-            f"data/champions.json@sha256:{actual[:16]};data/bin/characters"
-        )
+        assert domains["champions"]["source_ref"].endswith(f"data/champions.json@sha256:{actual[:16]};data/bin/characters")
 
     def test_packet_spec_digests_to_the_module_hash(self):
         assert packet_spec_sha256(_PACKET_VLADIMIR) == PACKET_SHA256
@@ -811,10 +672,7 @@ class TestSourceAndAtomReceipts:
         assert parent["revision_id"] == 3960728
         assert parent["revision_timestamp"] == "2025-10-22T22:09:57Z"
         e_entry = sources["Vladimir E ability entry"]
-        assert (
-            e_entry["url"]
-            == "https://wiki.leagueoflegends.com/en-us/Template:Data_Vladimir/E"
-        )
+        assert e_entry["url"] == "https://wiki.leagueoflegends.com/en-us/Template:Data_Vladimir/E"
         assert e_entry["revision_id"] == 2864482  # STALE (AMBIGUITY 6)
         assert e_entry["revision_timestamp"] == "2019-11-03T20:13:56Z"
 
@@ -825,26 +683,15 @@ class TestSourceAndAtomReceipts:
         # default fraction, and the atom ids it is backed by — with the
         # wiki prose named as the 1s-ramp root (no atom carries it,
         # AMBIGUITY 2).
-        from src.calculator.champions.vladimir import (
-            TIDES_OF_BLOOD_CHARGE_RECEIPT,
-        )
+        from src.calculator.champions.vladimir import TIDES_OF_BLOOD_CHARGE_RECEIPT
 
         receipt = TIDES_OF_BLOOD_CHARGE_RECEIPT
         assert receipt["ramp_seconds"] == pytest.approx(1.0)
         assert receipt["channel_seconds"] == pytest.approx(1.5)
         assert receipt["default_fraction"] == pytest.approx(1.0)
-        assert (
-            "timing.active_duration"
-            in receipt["atom_ids"]["channel_seconds"]["atom_id"]
-        )
-        assert (
-            "ability.minimum _magic _damage.modifier_0"
-            in receipt["atom_ids"]["min_modifier_0"]["atom_id"]
-        )
-        assert (
-            "ability.maximum _magic _damage.modifier_0"
-            in receipt["atom_ids"]["max_modifier_0"]["atom_id"]
-        )
+        assert "timing.active_duration" in receipt["atom_ids"]["channel_seconds"]["atom_id"]
+        assert "ability.minimum _magic _damage.modifier_0" in receipt["atom_ids"]["min_modifier_0"]["atom_id"]
+        assert "ability.maximum _magic _damage.modifier_0" in receipt["atom_ids"]["max_modifier_0"]["atom_id"]
         assert receipt["ramp_source"]  # names the wiki prose root
 
 
@@ -860,9 +707,7 @@ class TestApiValidation:
     # 328.2 (MR 0, debuff off, one cast; rows rounded to 1dp).
     @staticmethod
     def _expected(frac: float) -> float:
-        return (
-            90.0 + (180.0 - 90.0) * frac + (1.5 + (6.0 - 1.5) * frac) / 100.0 * 2470.0
-        )
+        return 90.0 + (180.0 - 90.0) * frac + (1.5 + (6.0 - 1.5) * frac) / 100.0 * 2470.0
 
     def test_api_accepts_charge_fraction_and_applies(self):
         response = _api({"e_charge_fraction": 0.5, "r_hemoplague_debuff": False})
@@ -877,9 +722,7 @@ class TestApiValidation:
     def test_api_fraction_changes_the_e_row(self):
         rows = {}
         for fraction in (0.0, 0.5, 1.0):
-            response = _api(
-                {"e_charge_fraction": fraction, "r_hemoplague_debuff": False}
-            )
+            response = _api({"e_charge_fraction": fraction, "r_hemoplague_debuff": False})
             assert response.status_code == 200
             rows[fraction] = response.get_json()["breakdown"]["E"]["total_damage"]
         assert rows[0.0] == pytest.approx(self._expected(0.0), abs=0.06)
@@ -889,27 +732,19 @@ class TestApiValidation:
 
     def test_api_bounds_are_inclusive(self):
         for fraction in (0.0, 1.0, 0, 1):
-            response = _api(
-                {"e_charge_fraction": fraction, "r_hemoplague_debuff": False}
-            )
+            response = _api({"e_charge_fraction": fraction, "r_hemoplague_debuff": False})
             assert response.status_code == 200, fraction
 
     def test_api_unknown_option_400(self):
         response = _api({"unknown_key": True})
         assert response.status_code == 400
-        assert (
-            "champion_options contains unknown option unknown_key"
-            in response.get_json()["error"]
-        )
+        assert "champion_options contains unknown option unknown_key" in response.get_json()["error"]
 
     def test_api_out_of_range_400(self):
         for fraction in (1.5, -0.5):
             response = _api({"e_charge_fraction": fraction})
             assert response.status_code == 400, fraction
-            assert (
-                "e_charge_fraction must be between 0.0 and 1.0"
-                in response.get_json()["error"]
-            )
+            assert "e_charge_fraction must be between 0.0 and 1.0" in response.get_json()["error"]
 
     def test_api_non_numeric_400(self):
         response = _api({"e_charge_fraction": "not-a-number"})
@@ -919,12 +754,8 @@ class TestApiValidation:
     def test_api_hemoplague_default_scales_e_by_ten_percent(self):
         # The R debuff (default ON) amplifies the charged E by exactly
         # 1.1 on top of the interpolation.
-        base = _api(
-            {"e_charge_fraction": 0.5, "r_hemoplague_debuff": False}
-        ).get_json()["breakdown"]["E"]["total_damage"]
-        amped = _api({"e_charge_fraction": 0.5}).get_json()["breakdown"]["E"][
-            "total_damage"
-        ]
+        base = _api({"e_charge_fraction": 0.5, "r_hemoplague_debuff": False}).get_json()["breakdown"]["E"]["total_damage"]
+        amped = _api({"e_charge_fraction": 0.5}).get_json()["breakdown"]["E"]["total_damage"]
         assert amped == pytest.approx(base * 1.1, abs=0.06)
 
 
@@ -947,12 +778,8 @@ class TestScoreReceiptParity:
             assert full["notes"] == scored["notes"], fraction
             shared = ("time", "slot", "name", "ordinal", "resource_cost")
             assert len(full["cast_timeline"]) == len(scored["cast_timeline"])
-            for full_row, scored_row in zip(
-                full["cast_timeline"], scored["cast_timeline"], strict=False
-            ):
-                assert {k: full_row[k] for k in shared} == {
-                    k: scored_row[k] for k in shared
-                }, fraction
+            for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}, fraction
 
     def test_full_vs_score_only_byte_identical_timed(self):
         for fraction in (0.0, 0.5, 1.0):
@@ -979,10 +806,7 @@ class TestScoreReceiptParity:
 class TestRegressionSurface:
     def test_module_meta_pins_unchanged(self):
         meta = get_champion_options_meta("Vladimir")
-        assert [option["key"] for option in meta["options"]] == [
-            "e_charge_fraction",
-            "r_hemoplague_debuff",
-        ]
+        assert [option["key"] for option in meta["options"]] == ["e_charge_fraction", "r_hemoplague_debuff"]
         assert any("Tides of Blood" in text for text in meta["assumptions"])
         assert any("Hemoplague" in text for text in meta["assumptions"])
         assert MODULE_COVERAGE["E"] == "modeled"

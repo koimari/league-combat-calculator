@@ -8,17 +8,32 @@ from .champions.shared_option_keys import SERAPHINE_ALREADY_SHIELDED
 from .champions.slot_extract import extract_named
 from .support_bailout import _bailout_denial_rows, _bailout_ramp_metadata
 from .support_champion_packets import (
-    _morgana_black_shield_metadata, _nami_return_bounce_packet, _target_max_health_shield_metadata,
-    _target_missing_health_heal_metadata, _yuumi_best_friend_packet, _yuumi_conversion_shield_packet,
+    _morgana_black_shield_metadata,
+    _nami_return_bounce_packet,
+    _target_max_health_shield_metadata,
+    _target_missing_health_heal_metadata,
+    _yuumi_best_friend_packet,
+    _yuumi_conversion_shield_packet,
 )
 from .support_row_metadata import (
-    _caster_as_recipient, _invulnerability_timing_metadata, _shield_duration_metadata, _slot_rank, _slot_rows,
+    _caster_as_recipient,
+    _invulnerability_timing_metadata,
+    _shield_duration_metadata,
+    _slot_rank,
+    _slot_rows,
     recipient_max_health_ratio,
 )
 from .support_scan import (
-    _SCOPE_OVERRIDES, _SUPPORT_BUFF_SLOTS, _SUPPORT_SLOTS, _SUPPORT_STATE_SLOTS, _ability, _has_support_attributes,
-    _sourced_cast_time, _support_profile,
+    _SCOPE_OVERRIDES,
+    _SUPPORT_BUFF_SLOTS,
+    _SUPPORT_SLOTS,
+    _SUPPORT_STATE_SLOTS,
+    _ability,
+    _has_support_attributes,
+    _sourced_cast_time,
+    _support_profile,
 )
+
 
 def derive_ally_effects(
     champion_data: dict[str, Any],
@@ -31,8 +46,7 @@ def derive_ally_effects(
 ) -> list[dict[str, Any]]:
     champion_name = str(champion_data["name"])
     if not _has_support_attributes(champion_data) and not any(
-        (champion_name, slot) in _SUPPORT_STATE_SLOTS | _SUPPORT_BUFF_SLOTS
-        for slot in ("Q", "W", "E", "R")
+        (champion_name, slot) in _SUPPORT_STATE_SLOTS | _SUPPORT_BUFF_SLOTS for slot in ("Q", "W", "E", "R")
     ):
         return []
     effects: list[dict[str, Any]] = []
@@ -102,11 +116,7 @@ def derive_ally_effects(
                 )
                 effects.extend(
                     _bailout_denial_rows(
-                        ramp,
-                        time=cast_time,
-                        target_self=target_self,
-                        target_scope=target_scope,
-                        target_selection_key=selection_key,
+                        ramp, time=cast_time, target_self=target_self, target_scope=target_scope, target_selection_key=selection_key
                     )
                 )
             continue
@@ -123,11 +133,7 @@ def derive_ally_effects(
                     if key != "amount"
                 }
                 amount = extract_named(
-                    ability,
-                    shield_attr,
-                    rank,
-                    stats,
-                    _caster_as_recipient(stats) if shield_row.recipient_scaled else {},
+                    ability, shield_attr, rank, stats, _caster_as_recipient(stats) if shield_row.recipient_scaled else {}
                 )
                 shield_scope = shield_row.target_scope
                 shield_self = shield_row.target_self
@@ -145,7 +151,7 @@ def derive_ally_effects(
                         **amount_metadata,
                     }
                     if shield_row.recipient_max_health:
-                        event["recipient_max_health_ratio"] = (recipient_max_health_ratio(ability, shield_attr, rank))
+                        event["recipient_max_health_ratio"] = recipient_max_health_ratio(ability, shield_attr, rank)
                     if shield_attr == "Magic Shield Strength":
                         event["shield_pool"] = "magic"
                     if champion_key == ("Morgana", "E"):
@@ -166,11 +172,11 @@ def derive_ally_effects(
                     duration_metadata = _shield_duration_metadata(champion_data, slot)
                     duration = float(duration_metadata["duration"])
                     heal_time = cast_time + duration
-                    shield_gate_assumed = (bool(options.get(SERAPHINE_ALREADY_SHIELDED, False)) and cast_index == 0)
+                    shield_gate_assumed = bool(options.get(SERAPHINE_ALREADY_SHIELDED, False)) and cast_index == 0
                     requires_existing_shield = not shield_gate_assumed
                     shield_gate_time = cast_time
                 amount_metadata.pop("amount", None)
-                amount = extract_named(ability, heal_attr, rank, stats, _caster_as_recipient(stats) if heal_row.recipient_scaled else {},)
+                amount = extract_named(ability, heal_attr, rank, stats, _caster_as_recipient(stats) if heal_row.recipient_scaled else {})
                 source_label = f"{ability.get('name', slot)} · {heal_attr}"
                 if amount > 0:
                     event = {
@@ -210,15 +216,9 @@ def derive_ally_effects(
                         )
                     elif champion_key == ("Yuumi", "R"):
                         best_friend = _yuumi_best_friend_packet(
-                            champion_data,
-                            slot,
-                            level,
-                            rank,
-                            base_amount=amount,
-                            cast_time=heal_time,
-                            cast_index=cast_index,
+                            champion_data, slot, level, rank, base_amount=amount, cast_time=heal_time, cast_index=cast_index
                         )
                         effects.append(best_friend)
-                        effects.append(_yuumi_conversion_shield_packet(champion_data, event, slot,))
-                        effects.append(_yuumi_conversion_shield_packet(champion_data, best_friend, slot,))
+                        effects.append(_yuumi_conversion_shield_packet(champion_data, event, slot))
+                        effects.append(_yuumi_conversion_shield_packet(champion_data, best_friend, slot))
     return sorted(effects, key=lambda event: (event["time"], event["kind"]))

@@ -9,7 +9,7 @@ from .shared_option_keys import E_BLOCKED_EVENT_IDS, E_BLOCKED_SKILLSHOTS, E_WIN
 from .slot_cc import CC_PER_PART
 from .slot_control import with_control
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 _BRAUM_P_SPELL = spell_object("Braum", "BraumPassive")
@@ -22,8 +22,10 @@ _IMMUNITY_BREAKPOINTS = ((11, 4.0), (6, 6.0), (1, 8.0))
 _Q_HIT = 0
 _AUTO = 1
 
+
 def _trigger_damage(level: int) -> float:
     return _TRIGGER_BASE + _TRIGGER_PER_LEVEL * level
+
 
 def _hit_timeline(ctx: SlotCtx, duration: float) -> list[tuple[float, int]]:
     events = [(time, _AUTO) for time in ctx.ambient_swings(duration)]
@@ -38,6 +40,7 @@ def _hit_timeline(ctx: SlotCtx, duration: float) -> list[tuple[float, int]]:
 
     events.sort()
     return events
+
 
 @ability_slot()
 def _concussive_blows(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -90,13 +93,14 @@ def _concussive_blows(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] |
         "name": ability_name(ability),
         "damage_type": "magic",
         "total_raw": total,
-        "parts": (DamagePart("magic", trigger, count=procs), DamagePart("magic", bonus_per_auto, count=bonus_autos),),
+        "parts": (DamagePart("magic", trigger, count=procs), DamagePart("magic", bonus_per_auto, count=bonus_autos)),
         "proc_count": 1,
         "timeline_event_model": "module_walk",
         "damage_events": damage_events,
         "event_phase": "effect",
         "detail": (f"{procs} proc(s) + {bonus_autos} empowered auto(s) " f"over {float(duration):g}s"),
     }
+
 
 @ranked_slot
 def _winters_bite(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -111,12 +115,13 @@ def _winters_bite(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
         return None
 
     total = sum_modifiers(leveling, rank, ctx.stats, ctx.target, modifier_override=own_max_health)
-    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit",)
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit")
+
 
 @ranked_slot
 def _stand_behind_me(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic")
     if not ctx.option("w_active"):
         return entry
 
@@ -131,7 +136,9 @@ def _stand_behind_me(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
     }
     return entry
 
+
 _stand_behind_me.phase = BUFF
+
 
 def _unbreakable(ctx: SlotCtx) -> dict[str, Any] | None:
     ability = ctx.ability()
@@ -166,6 +173,7 @@ def _unbreakable(ctx: SlotCtx) -> dict[str, Any] | None:
         ),
     }
 
+
 _unbreakable.phase = BUFF
 
 SLOTS = {
@@ -173,8 +181,7 @@ SLOTS = {
     "W": _stand_behind_me,
     "E": _unbreakable,
     "R": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Maximum Knock up Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Maximum Knock up Duration"
     ),
     "P": _concussive_blows,
 }

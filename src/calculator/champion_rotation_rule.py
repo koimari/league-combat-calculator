@@ -8,14 +8,15 @@ from .cast_dependency import CastDependency, ResolvedCycleError
 from .cast_edge_markers import _recast_parent, detect_aoe_cap
 from .cast_edge_resolution import _kahn_order, resolved_edges
 from .cast_order_overrides import ComboRule
-from .champions import (get_champion_cast_dependencies, get_champion_option_rotation, get_champion_options_meta, parse_champion_abilities,)
+from .champions import get_champion_cast_dependencies, get_champion_option_rotation, get_champion_options_meta, parse_champion_abilities
 from .data_registry import data_version
 from .fight.cast_slots import DEFAULT_CAST_ORDER
 from .stats import calculate_total_stats
 
 _DERIVED_RULE_CACHE: dict[tuple[str, frozenset[tuple[str, Any]] | None, int], ComboRule] = {}
 
-def _canonical_kit_parse(champion_data: Mapping[str, Any], champion_options: Mapping[str, Any] | None = None,) -> dict[str, dict[str, Any]]:
+
+def _canonical_kit_parse(champion_data: Mapping[str, Any], champion_options: Mapping[str, Any] | None = None) -> dict[str, dict[str, Any]]:
 
     data = dict(champion_data)
     stats = calculate_total_stats(data, 11, [])
@@ -29,12 +30,14 @@ def _canonical_kit_parse(champion_data: Mapping[str, Any], champion_options: Map
         champion_options=champion_options,
     )
 
+
 def _freeze_option_value(value: Any) -> Any:
     if isinstance(value, Mapping):
         return tuple(sorted((str(key), _freeze_option_value(item)) for key, item in value.items()))
     if isinstance(value, (list, tuple)):
         return tuple(_freeze_option_value(item) for item in value)
     return value
+
 
 def _option_signature(champion_name: str, champion_options: Mapping[str, Any] | None) -> frozenset[tuple[str, Any]] | None:
     if not champion_options:
@@ -43,12 +46,8 @@ def _option_signature(champion_name: str, champion_options: Mapping[str, Any] | 
     declared = {str(opt["key"]) for opt in get_champion_options_meta(champion_name)["options"]}
     return frozenset((key, _freeze_option_value(champion_options[key])) for key in sorted(champion_options) if key in declared)
 
-def _fit_rule_to_fight(
-    cached: ComboRule,
-    champion_name: str,
-    fight_slots: Collection[str],
-    certified_order: list[str] | None,
-) -> ComboRule:
+
+def _fit_rule_to_fight(cached: ComboRule, champion_name: str, fight_slots: Collection[str], certified_order: list[str] | None) -> ComboRule:
     available = [s for s in cached.order if s in fight_slots]
     base = [s for s in (certified_order or list(DEFAULT_CAST_ORDER)) if s in fight_slots]
     for slot in base:
@@ -64,6 +63,7 @@ def _fit_rule_to_fight(
         aoe=dict(cached.aoe),
         derived=True,
     )
+
 
 def derive_champion_rule(
     champion_name: str,
@@ -126,7 +126,7 @@ def derive_champion_rule(
 
     if declarations is None:
         declarations = get_champion_cast_dependencies(champion_name)
-    merged, _receipt = resolved_edges(champion_name, ability_damages, champion_data, slot_options, declarations=declarations,)
+    merged, _receipt = resolved_edges(champion_name, ability_damages, champion_data, slot_options, declarations=declarations)
     edges = list(merged)
 
     if not edges:
@@ -150,12 +150,12 @@ def derive_champion_rule(
                 + " is kept exactly as reviewed; the flat kit derives no reorder."
             )
             if option_receipts:
-                rationale += (" Declared options classified for rotation: " + ", ".join(option_receipts) + ".")
+                rationale += " Declared options classified for rotation: " + ", ".join(option_receipts) + "."
         rule = ComboRule(
             champion=champion_name,
             order=tuple(base),
             rationale=rationale,
-            sources=("no setup/consume atoms detected (flat kit)", *tuple(option_receipts),),
+            sources=("no setup/consume atoms detected (flat kit)", *tuple(option_receipts)),
             setup=(),
             consume=(),
             aoe=aoe,
@@ -202,7 +202,7 @@ def derive_champion_rule(
     dps_idx = {s: i for i, (s, *_) in enumerate(fight_dps)}
 
     def tie_by(idx: Mapping[str, int]) -> Callable[[str], tuple[Any, ...]]:
-        return lambda s: (idx.get(s, 10**9), 0 if outgoing.get(s) else 1, base_idx.get(s, 99),)
+        return lambda s: (idx.get(s, 10**9), 0 if outgoing.get(s) else 1, base_idx.get(s, 99))
 
     fight_order = _kahn_order(base, edges, tie_by(dps_idx))
     use_dps_order = fight_order is not None

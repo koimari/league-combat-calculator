@@ -10,13 +10,13 @@ from ..results import RotationResult
 from ..rotation.dot_ticks import _periodic_damage_events
 from ..state import FightState, _damage_inputs
 
+
 def _periodic_declaration(mechanic_id: str, raw_amount: float) -> tuple[Any, ...]:
-    return tuple(AuthoredDeclaration(mechanic_id, raw_amount, AttackClass.OTHER.value,))
+    return tuple(AuthoredDeclaration(mechanic_id, raw_amount, AttackClass.OTHER.value))
+
 
 def _declared_periodic_ticks(
-    events: list[dict[str, float | str]],
-    declaration: tuple[Any, ...],
-    total_damage: float,
+    events: list[dict[str, float | str]], declaration: tuple[Any, ...], total_damage: float
 ) -> list[dict[str, float | str]]:
     for event in events:
         share = _row_declaration_share(declaration, float(event["damage"]), total_damage)
@@ -24,10 +24,11 @@ def _declared_periodic_ticks(
             event["declared"] = share
     return events
 
+
 def _add_burn_damage(state: FightState, rotation: RotationResult) -> None:
     resists = state.resists
     ability_damages = state.ability_damages
-    lit_burns = (state.declared.periodics.burns if _damaging_cast_times(state, rotation) else ())
+    lit_burns = state.declared.periodics.burns if _damaging_cast_times(state, rotation) else ()
 
     for effect in lit_burns:
         source = effect.source
@@ -40,7 +41,7 @@ def _add_burn_damage(state: FightState, rotation: RotationResult) -> None:
         inter_cast_delay = 0.5
         cast_spread = (rotation.total_ability_casts - 1 + r_extra) * inter_cast_delay
 
-        champion_dot_tail = max((ability_field(info, "dot_duration") for info in ability_damages.values()), default=0.0,)
+        champion_dot_tail = max((ability_field(info, "dot_duration") for info in ability_damages.values()), default=0.0)
         dot_refresh_end = max(cast_spread, rotation.last_cast_time) + champion_dot_tail
         if resists.ult_cast:
             for ultimate_proc in state.declared.cast_procs.ultimate_procs:
@@ -64,7 +65,7 @@ def _add_burn_damage(state: FightState, rotation: RotationResult) -> None:
             "pair_preview_of": source.previewed_mechanic(),
             "declared": declaration,
             "damage_events": _declared_periodic_ticks(
-                _periodic_damage_events(burn_mitigated, source.damage_type, effective_burn_time, effect.tick_interval, resists=resists,),
+                _periodic_damage_events(burn_mitigated, source.damage_type, effective_burn_time, effect.tick_interval, resists=resists),
                 declaration,
                 burn_mitigated,
             ),
@@ -86,29 +87,23 @@ def _add_burn_damage(state: FightState, rotation: RotationResult) -> None:
             "declared": declaration,
         }
         if source.event_interval is not None:
-            state.breakdown[source.breakdown_key]["damage_events"] = (
-                _declared_periodic_ticks(
-                    _periodic_damage_events(
-                        immolate_mitigated,
-                        source.damage_type,
-                        state.fight_duration_seconds,
-                        source.event_interval,
-                        resists=resists,
-                    ),
-                    declaration,
-                    immolate_mitigated,
-                )
+            state.breakdown[source.breakdown_key]["damage_events"] = _declared_periodic_ticks(
+                _periodic_damage_events(
+                    immolate_mitigated, source.damage_type, state.fight_duration_seconds, source.event_interval, resists=resists
+                ),
+                declaration,
+                immolate_mitigated,
             )
             state.breakdown[source.breakdown_key]["event_phase"] = "effect"
         state.total_damage += immolate_mitigated
 
     for effect in state.declared.periodics.intervals:
         source = effect.source
-        procs = (int(state.fight_duration_seconds / effect.interval) if effect.interval > 0 else 0)
+        procs = int(state.fight_duration_seconds / effect.interval) if effect.interval > 0 else 0
         raw_periodic = source.raw_damage(_damage_inputs(state)) * procs
         if raw_periodic > 0:
             periodic_mitigated = _mitigate(raw_periodic, source.damage_type, resists, state.magic_amp)
-            combat_start = min((float(event["time"]) for event in rotation.cast_events), default=0.0,)
+            combat_start = min((float(event["time"]) for event in rotation.cast_events), default=0.0)
             damage_per_proc = periodic_mitigated / procs if procs else 0.0
             declaration = _periodic_declaration(source.previewed_mechanic(), raw_periodic)
             damage_events = [
@@ -134,6 +129,6 @@ def _add_burn_damage(state: FightState, rotation: RotationResult) -> None:
                 "event_phase": "effect",
             }
             if effect.self_heal_post_mitigation_multiplier > 0.0:
-                row["self_heal_post_mitigation_multiplier"] = (effect.self_heal_post_mitigation_multiplier)
+                row["self_heal_post_mitigation_multiplier"] = effect.self_heal_post_mitigation_multiplier
             state.breakdown[source.breakdown_key] = row
             state.total_damage += periodic_mitigated

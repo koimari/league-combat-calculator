@@ -53,31 +53,15 @@ from src.calculator.fight.after import reprice
 from src.calculator.fight.autos import swing_profile
 from src.calculator.fight.items import actives, burns, secondary_delivery
 from src.calculator.fight_params import FightParams
-from src.calculator.interpreters import (
-    INTERPRETERS,
-    active_cast,
-    cast_proc,
-    part_amp,
-    secondary_target,
-)
+from src.calculator.interpreters import INTERPRETERS, active_cast, cast_proc, part_amp, secondary_target
 from src.calculator.interpreters.reactive import thorns_effects
-from src.calculator.interpreters.spellblade import (
-    resolve_slot as resolve_spellblade_slot,
-)
-from src.calculator.item_behavior import (
-    DefenseField,
-    EngineLane,
-    FightFacts,
-    RuleFamily,
-)
+from src.calculator.interpreters.spellblade import resolve_slot as resolve_spellblade_slot
+from src.calculator.item_behavior import DefenseField, EngineLane, FightFacts, RuleFamily
 from src.calculator.item_behavior_catalog import behavior_rules, rule_owners
 from src.calculator.item_effects import DamageInputs, required_effect_value
 from src.calculator.participant_timeline import Combatant
 from src.calculator.pipeline import run_fight
-from src.calculator.program.capability import (
-    pair_preview_mechanics,
-    walk_repriced_mechanics,
-)
+from src.calculator.program.capability import pair_preview_mechanics, walk_repriced_mechanics
 from src.calculator.program.compile import action_from_event, declared_packet_of
 from src.calculator.resistance import apply_magic_penetration, apply_resistance
 from src.calculator.scenario import parse_scenario_request, resolve_scenario
@@ -107,28 +91,10 @@ from src.calculator.survival.pricing import (
     route_declared_packet,
     unroute_declared_packet,
 )
-from src.calculator.trigger_stream import (
-    CAPABILITIES,
-    Engine,
-    ViewTag,
-    tuple_incapable_items,
-)
+from src.calculator.trigger_stream import CAPABILITIES, Engine, ViewTag, tuple_incapable_items
 
-from .kernel_coverage import (
-    _fixture_coverage,
-    _reached_keys,
-    missing_fixtures,
-    required_coverage_keys,
-)
-from .kernel_fixtures import (
-    REGISTRY_FIXTURES,
-    _ally_survival,
-    _assert_contract,
-    _assert_rung,
-    _differing_leaves,
-    _item,
-    _roster,
-)
+from .kernel_coverage import _fixture_coverage, _reached_keys, missing_fixtures, required_coverage_keys
+from .kernel_fixtures import REGISTRY_FIXTURES, _ally_survival, _assert_contract, _assert_rung, _differing_leaves, _item, _roster
 
 # ---------------------------------------------------------------------------
 # Compiled scenarios — the score adapter drives the shared kernel
@@ -153,13 +119,7 @@ def test_plain_ad_fight_compiled_walk_equals_receipt_walk():
             )
         ],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 10,
-                "role": "mid",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 1.0,
-            },
+            {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
             deterministic=True,
         ),
         [_roster("Janna")],
@@ -172,13 +132,7 @@ def test_taric_1v1_compiled_walk_equals_receipt_walk():
         "Taric",
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 8,
-                "role": "support",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 0.5,
-            },
+            {"fight_mode": "time_based", "fight_duration": 8, "role": "support", "include_auto_attacks": True, "auto_attack_uptime": 0.5},
             deterministic=True,
         ),
         [_roster("Draven", role="bottom")],
@@ -194,13 +148,7 @@ def test_taric_roster_compiled_walk_equals_receipt_walk():
         "Taric",
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 8,
-                "role": "support",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 0.5,
-            },
+            {"fight_mode": "time_based", "fight_duration": 8, "role": "support", "include_auto_attacks": True, "auto_attack_uptime": 0.5},
             deterministic=True,
         ),
         [_roster("Draven", role="bottom")],
@@ -213,24 +161,12 @@ def test_support_fan_out_heals_compiled_walk_equals_receipt_walk():
     """Sona/Janna/Milio fan-out heals (caster + selected ally) ride the
     compiled walk and deep-equal the receipt."""
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 8,
-            "role": "support",
-            "include_auto_attacks": False,
-            "auto_attack_uptime": 0.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 8, "role": "support", "include_auto_attacks": False, "auto_attack_uptime": 0.0},
         deterministic=True,
     )
     for champion in ("Sona", "Janna", "Milio"):
         _assert_contract(
-            f"{champion}-fanout",
-            champion,
-            [],
-            params,
-            [_roster("Draven", role="bottom")],
-            [_roster("Ashe", role="bottom")],
-            role="support",
+            f"{champion}-fanout", champion, [], params, [_roster("Draven", role="bottom")], [_roster("Ashe", role="bottom")], role="support"
         )
 
 
@@ -241,13 +177,7 @@ def test_volibear_w_compiled_walk_equals_receipt_walk():
         "Volibear",
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 8,
-                "role": "top",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 0.5,
-            },
+            {"fight_mode": "time_based", "fight_duration": 8, "role": "top", "include_auto_attacks": True, "auto_attack_uptime": 0.5},
             deterministic=True,
         ),
         [_roster("Ahri")],
@@ -263,13 +193,7 @@ def test_rakan_q_compiled_walk_equals_receipt_walk():
         "Rakan",
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 8,
-                "role": "support",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 0.5,
-            },
+            {"fight_mode": "time_based", "fight_duration": 8, "role": "support", "include_auto_attacks": True, "auto_attack_uptime": 0.5},
             deterministic=True,
         ),
         [_roster("Draven", role="bottom")],
@@ -286,13 +210,7 @@ def test_threshold_shield_compiled_walk_equals_receipt_walk():
         "Ahri",
         [_item("Infinity Edge")],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 12,
-                "role": "mid",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 1.0,
-            },
+            {"fight_mode": "time_based", "fight_duration": 12, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
             deterministic=True,
         ),
         [_roster("Janna", items=("Sterak's Gage",))],
@@ -312,13 +230,7 @@ def test_starting_stasis_compiled_walk_equals_receipt_walk():
         },
         deterministic=True,
     )
-    _assert_contract(
-        "zhonya-stasis",
-        "Ahri",
-        [_item("Infinity Edge")],
-        params,
-        [_roster("Janna")],
-    )
+    _assert_contract("zhonya-stasis", "Ahri", [_item("Infinity Edge")], params, [_roster("Janna")])
 
 
 def test_taric_invulnerability_compiled_walk_equals_receipt_walk():
@@ -328,13 +240,7 @@ def test_taric_invulnerability_compiled_walk_equals_receipt_walk():
         "Taric",
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 8,
-                "role": "support",
-                "include_auto_attacks": False,
-            },
-            deterministic=True,
+            {"fight_mode": "time_based", "fight_duration": 8, "role": "support", "include_auto_attacks": False}, deterministic=True
         ),
         [_roster("Janna")],
         allies=[_roster("Jinx", role="bottom")],
@@ -351,13 +257,7 @@ def test_champion_revive_compiled_walk_equals_receipt_walk():
         "Zac",
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 12,
-                "role": "top",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 1.0,
-            },
+            {"fight_mode": "time_based", "fight_duration": 12, "role": "top", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
             deterministic=True,
         ),
         [_roster("Janna")],
@@ -403,14 +303,7 @@ def test_aphelios_severum_score_path_matches_receipt():
         ],
     ):
         _assert_contract(
-            "aphelios-severum",
-            "Aphelios",
-            items,
-            params,
-            [_roster("Janna", role="support")],
-            level=18,
-            role="bottom",
-            compiled=False,
+            "aphelios-severum", "Aphelios", items, params, [_roster("Janna", role="support")], level=18, role="bottom", compiled=False
         )
 
 
@@ -420,19 +313,12 @@ def test_roster_warmog_heart_rides_compiled_walk():
     walk authors, and the score receipt deep-equals it.
     Constant pressure keeps every tick behind the damage-free gate; a
     sparse-caster window lets later ticks through it."""
-    warmog_mundo = _roster(
-        "Dr. Mundo",
-        level=18,
-        items=("Warmog's Armor", "Heartsteel", "Randuin's Omen"),
-        role="top",
-    )
+    warmog_mundo = _roster("Dr. Mundo", level=18, items=("Warmog's Armor", "Heartsteel", "Randuin's Omen"), role="top")
     _assert_contract(
         "warmog-roster-gated",
         "Cassiopeia",
         [_item("Rabadon's Deathcap")],
-        FightParams.from_request(
-            {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-        ),
+        FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
         [warmog_mundo],
         level=13,
     )
@@ -441,13 +327,7 @@ def test_roster_warmog_heart_rides_compiled_walk():
         "Janna",
         [],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 20,
-                "role": "support",
-                "include_auto_attacks": False,
-                "auto_attack_uptime": 0.0,
-            },
+            {"fight_mode": "time_based", "fight_duration": 20, "role": "support", "include_auto_attacks": False, "auto_attack_uptime": 0.0},
             deterministic=True,
         ),
         [warmog_mundo],
@@ -466,22 +346,10 @@ def test_enemy_actor_wide_heal_keeps_main_pair_copy_with_allies():
         "enemy-actor-wide-precedence",
         "Cassiopeia",
         [_item("Rabadon's Deathcap")],
-        FightParams.from_request(
-            {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-        ),
+        FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
         [
-            _roster(
-                "Alistar",
-                level=13,
-                items=("Randuin's Omen", "Bramble Vest"),
-                role="support",
-            ),
-            _roster(
-                "Dr. Mundo",
-                level=13,
-                items=("Kaenic Rookern", "Warmog's Armor", "Spirit Visage"),
-                role="top",
-            ),
+            _roster("Alistar", level=13, items=("Randuin's Omen", "Bramble Vest"), role="support"),
+            _roster("Dr. Mundo", level=13, items=("Kaenic Rookern", "Warmog's Armor", "Spirit Visage"), role="top"),
         ],
         [_roster("Alistar", level=13, items=("Dead Man's Plate",), role="support")],
         level=13,
@@ -498,22 +366,10 @@ def test_secondary_target_allocation_matches_receipt_composition():
         "cleave-secondary-target",
         "Dr. Mundo",
         [get_item_by_name("Ravenous Hydra")],
-        FightParams.from_request(
-            {"fight_mode": "one_rotation", "role": "top"}, deterministic=True
-        ),
+        FightParams.from_request({"fight_mode": "one_rotation", "role": "top"}, deterministic=True),
         [
-            _roster(
-                "Cassiopeia",
-                level=13,
-                items=("Rabadon's Deathcap", "Void Staff"),
-                role="mid",
-            ),
-            _roster(
-                "Vayne",
-                level=13,
-                items=("Kraken Slayer", "Phantom Dancer"),
-                role="bottom",
-            ),
+            _roster("Cassiopeia", level=13, items=("Rabadon's Deathcap", "Void Staff"), role="mid"),
+            _roster("Vayne", level=13, items=("Kraken Slayer", "Phantom Dancer"), role="bottom"),
         ],
         level=13,
         role="top",
@@ -526,32 +382,14 @@ def test_vamp_candidate_rides_compiled_walk():
     multiplier exemption and Bloodthirster's ichor conversion — match the
     receipt walk exactly."""
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     # Full-health lifesteal converts its overheal into the ichor shield.
-    _assert_contract(
-        "bloodthirster-ichor",
-        "Ahri",
-        [_item("Bloodthirster"), _item("Infinity Edge")],
-        params,
-        [_roster("Cassiopeia")],
-    )
+    _assert_contract("bloodthirster-ichor", "Ahri", [_item("Bloodthirster"), _item("Infinity Edge")], params, [_roster("Cassiopeia")])
     # Omnivamp beside Spirit Visage: the received-healing multiplier must
     # keep exempting vamp heals on the compiled path.
-    _assert_contract(
-        "omnivamp-spirit-visage",
-        "Ahri",
-        [_item("Hextech Gunblade"), _item("Spirit Visage")],
-        params,
-        [_roster("Cassiopeia")],
-    )
+    _assert_contract("omnivamp-spirit-visage", "Ahri", [_item("Hextech Gunblade"), _item("Spirit Visage")], params, [_roster("Cassiopeia")])
 
 
 def test_grievous_builds_ride_compiled_walk():
@@ -559,13 +397,7 @@ def test_grievous_builds_ride_compiled_walk():
     pack prices enemy healing, and a roster wound prices the candidate's vamp
     healing."""
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     # Candidate Morellonomicon wounds a self-healing enemy.
@@ -596,13 +428,7 @@ def test_collector_execute_falls_back():
         "Ahri",
         [_item("The Collector"), _item("Infinity Edge"), _item("Rapid Firecannon")],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 10,
-                "role": "mid",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 1.0,
-            },
+            {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
             deterministic=True,
         ),
         [_roster("Janna")],
@@ -619,13 +445,7 @@ def test_deaths_dance_deferral_falls_back():
         "Ahri",
         [_item("Death's Dance"), _item("Infinity Edge")],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 10,
-                "role": "mid",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 1.0,
-            },
+            {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
             deterministic=True,
         ),
         [_roster("Janna")],
@@ -646,13 +466,7 @@ def test_knights_vow_redirect_compiles_and_stays_byte_parity():
         "Ahri",
         [_item("Infinity Edge")],
         FightParams.from_request(
-            {
-                "fight_mode": "time_based",
-                "fight_duration": 12,
-                "role": "mid",
-                "include_auto_attacks": True,
-                "auto_attack_uptime": 1.0,
-            },
+            {"fight_mode": "time_based", "fight_duration": 12, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
             deterministic=True,
         ),
         [_roster("Janna")],
@@ -672,15 +486,7 @@ def test_receipt_and_score_adapters_share_one_kernel():
     from src.calculator.program.compile import action_from_event
     from src.calculator.program.views.survival import survival
     from src.calculator.program.walk import walk as run_one_walk
-    from src.calculator.survival import (
-        EVENT_SLOTS,
-        ActionKind,
-        ReceiptLedger,
-        ScoreLedger,
-        TransitionContext,
-        TransitionRank,
-        build_states,
-    )
+    from src.calculator.survival import EVENT_SLOTS, ActionKind, ReceiptLedger, ScoreLedger, TransitionContext, TransitionRank, build_states
 
     combatant = Combatant(
         participant_id="target",
@@ -689,12 +495,7 @@ def test_receipt_and_score_adapters_share_one_kernel():
         level=1,
         items=(),
         stats={"health": 100.0, "is_melee": True},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
     actions = [
         DamageAction(
@@ -713,16 +514,7 @@ def test_receipt_and_score_adapters_share_one_kernel():
             sequence=0,
         ),
         HealAction(
-            sort_key=(
-                1.0,
-                TransitionRank.DEBUFF_ARM,
-                0,
-                0,
-                0,
-                "target",
-                "heal",
-                "heal",
-            ),
+            sort_key=(1.0, TransitionRank.DEBUFF_ARM, 0, 0, 0, "target", "heal", "heal"),
             time=1.0,
             phase=TransitionRank.RECOVERY,
             kind=ActionKind.HEAL,
@@ -749,21 +541,9 @@ def test_receipt_and_score_adapters_share_one_kernel():
         else:
             ledger = ledger_cls(len(actions))
         ctx = TransitionContext(
-            duration=5.0,
-            states=states,
-            combatants=[combatant],
-            index_of={"target": 0},
-            ledger=ledger,
-            regeneration_windows=(None,),
+            duration=5.0, states=states, combatants=[combatant], index_of={"target": 0}, ledger=ledger, regeneration_windows=(None,)
         )
-        result = run_one_walk(
-            (
-                actions
-                if ledger_cls is ScoreLedger
-                else [a._replace(event={}) for a in actions]
-            ),
-            ctx,
-        )
+        result = run_one_walk((actions if ledger_cls is ScoreLedger else [a._replace(event={}) for a in actions]), ctx)
         return survival(roster_program([combatant]), result)["target"]
 
     receipt_row = _walk(ReceiptLedger, annotate=False)
@@ -787,12 +567,7 @@ def test_compiled_support_arms_at_the_rank_the_walk_reads():
     the tree today is excluded by one of the other three receipts.
     """
     from src.calculator.program.compile import WalkCompiler
-    from src.calculator.survival import (
-        EVENT_SLOTS,
-        SUPPORT_RANK_KEY,
-        TransitionRank,
-        support_transition_rank,
-    )
+    from src.calculator.survival import EVENT_SLOTS, SUPPORT_RANK_KEY, TransitionRank, support_transition_rank
     from src.calculator.survival.compile import unrepresentable_template_receipt
     from src.calculator.survival.phases import ordering_slot
 
@@ -816,9 +591,7 @@ def test_compiled_support_arms_at_the_rank_the_walk_reads():
 
     compiler = WalkCompiler()
     compiler.add_support_templates([declared, plain], 0, {"main": 0})
-    by_event = {
-        EVENT_SLOTS.text(action.event_slot): action for action in compiler.actions
-    }
+    by_event = {EVENT_SLOTS.text(action.event_slot): action for action in compiler.actions}
 
     for template in (declared, plain):
         expected = support_transition_rank(template)
@@ -854,9 +627,7 @@ def test_compiled_support_arms_at_the_rank_the_walk_reads():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "fixture", REGISTRY_FIXTURES, ids=[fixture.name for fixture in REGISTRY_FIXTURES]
-)
+@pytest.mark.parametrize("fixture", REGISTRY_FIXTURES, ids=[fixture.name for fixture in REGISTRY_FIXTURES])
 def test_registry_fixture_pins_the_two_walks(fixture):
     """Every registry-derived fixture pins the two walks against each other.
 
@@ -880,16 +651,12 @@ def test_registry_fixture_pins_the_two_walks(fixture):
         return
     legacy, fast, context = fixture.walk_both()
     assert fast != legacy, (
-        f"{fixture.name}: the pinned divergence is gone — "
-        f"{fixture.pinned_divergence}.  Delete the pin in the commit that "
-        "fixed it."
+        f"{fixture.name}: the pinned divergence is gone — " f"{fixture.pinned_divergence}.  Delete the pin in the commit that " "fixed it."
     )
     # The rung is pinned for a pinned fixture too — the whole rung, through
     # the same helper the equality fixtures use: a divergence that moved to a
     # different rung is a different divergence.
-    _assert_rung(
-        fixture.name, context, compiled=fixture.compiled, invariant=fixture.invariant
-    )
+    _assert_rung(fixture.name, context, compiled=fixture.compiled, invariant=fixture.invariant)
 
 
 def test_pinned_ally_takedown_divergence_is_the_dropped_nova_heal():
@@ -917,9 +684,7 @@ def test_pinned_ally_takedown_divergence_is_the_dropped_nova_heal():
     assert _healed(fast) == 0.0
 
     _, ally_reached = _reached_keys(fixture)
-    assert (
-        "Cryptbloom — Life From Death" in ally_reached
-    ), "the receipt walk must author the nova heal"
+    assert "Cryptbloom — Life From Death" in ally_reached, "the receipt walk must author the nova heal"
 
     # Every leaf that moved is a healing or health consequence of the drop.
     leaves = _differing_leaves(legacy, fast)
@@ -951,12 +716,7 @@ def test_every_fixture_item_name_resolves():
     """
     names = sorted(
         {name for fixture in REGISTRY_FIXTURES for name in fixture.items}
-        | {
-            name
-            for fixture in REGISTRY_FIXTURES
-            for holder in fixture.enemies + fixture.allies
-            for name in holder.items
-        }
+        | {name for fixture in REGISTRY_FIXTURES for holder in fixture.enemies + fixture.allies for name in holder.items}
     )
     assert names, "the fixture table equips nothing"
     for name in names:
@@ -984,9 +744,7 @@ def test_the_rung_pin_rejects_a_mis_declared_rung():
     with pytest.raises(AssertionError):
         _assert_rung("takedown_ally", compiled_context, compiled=True, invariant=True)
     with pytest.raises(AssertionError):
-        _assert_rung(
-            "cc_trigger_candidate", fallback_context, compiled=True, invariant=False
-        )
+        _assert_rung("cc_trigger_candidate", fallback_context, compiled=True, invariant=False)
 
 
 def test_every_registry_key_has_a_candidate_and_an_ally_fixture():
@@ -1043,18 +801,12 @@ def test_a_second_producer_on_a_covered_item_fails_the_coverage_check(monkeypatc
     """
     extra = "Black Cleaver — Brand New Effect"
     assert producer_item(extra) in _fixture_coverage()[0], (
-        "the counterexample only bites when the item itself is already "
-        "covered on the candidate side"
+        "the counterexample only bites when the item itself is already " "covered on the candidate side"
     )
     declared = dict(_declared_authorities())
-    monkeypatch.setattr(
-        "tests.kernel_coverage._declared_authorities",
-        lambda: {**declared, extra: None},
-    )
+    monkeypatch.setattr("tests.kernel_coverage._declared_authorities", lambda: {**declared, extra: None})
     candidate_reached, ally_reached = _fixture_coverage()
-    assert missing_fixtures(
-        required_coverage_keys(), candidate_reached, ally_reached
-    ) == ((extra, "ally"), (extra, "candidate"))
+    assert missing_fixtures(required_coverage_keys(), candidate_reached, ally_reached) == ((extra, "ally"), (extra, "candidate"))
 
 
 # ---------------------------------------------------------------------------
@@ -1092,9 +844,7 @@ class TestRawDeclaredDamageBecomesAMitigatedNumber:
 
     def test_a_negative_resistance_amplifies_it(self):
         """Negative resistance is a real state, and it is the formula's."""
-        assert mitigate_declared(100.0, "magic", -100.0) == apply_resistance(
-            100.0, -100.0
-        )
+        assert mitigate_declared(100.0, "magic", -100.0) == apply_resistance(100.0, -100.0)
 
     def test_true_damage_meets_no_resistance(self):
         """Priced, never refused: the resistance handed in is ignored."""
@@ -1116,18 +866,14 @@ class TestTheWalkPricesADeclarationAgainstWhatItMeets:
 
     def test_a_magic_packet_reads_the_published_magic_resistance(self):
         packet = DeclaredPacket(252.0, "magic", "sunfire_aegis.continuous_aura")
-        price = price_declared_packet(
-            packet, baseline_effective_armor=120.0, baseline_effective_mr=67.0
-        )
+        price = price_declared_packet(packet, baseline_effective_armor=120.0, baseline_effective_mr=67.0)
         assert price.refusal == ""
         assert price.resistance == 67.0
         assert price.amount == apply_resistance(252.0, 67.0)
 
     def test_a_physical_packet_reads_the_published_armour(self):
         packet = DeclaredPacket(100.0, "physical", "fixture.physical")
-        price = price_declared_packet(
-            packet, baseline_effective_armor=100.0, baseline_effective_mr=67.0
-        )
+        price = price_declared_packet(packet, baseline_effective_armor=100.0, baseline_effective_mr=67.0)
         assert price.resistance == 100.0
         assert price.amount == 50.0
 
@@ -1143,23 +889,16 @@ class TestTheWalkPricesADeclarationAgainstWhatItMeets:
         """
         packet = DeclaredPacket(252.0, "magic", "fixture.armed")
         price = price_declared_packet(
-            packet,
-            baseline_effective_armor=None,
-            baseline_effective_mr=67.0,
-            dynamic_bonus_magic_resistance=30.0,
+            packet, baseline_effective_armor=None, baseline_effective_mr=67.0, dynamic_bonus_magic_resistance=30.0
         )
         assert price.resistance == 97.0
-        ratioed = apply_resistance(252.0, 67.0) * (
-            apply_resistance(1.0, 97.0) / apply_resistance(1.0, 67.0)
-        )
+        ratioed = apply_resistance(252.0, 67.0) * (apply_resistance(1.0, 97.0) / apply_resistance(1.0, 67.0))
         assert price.amount == pytest.approx(ratioed, rel=1e-12)
 
     def test_true_damage_is_priced_without_any_baseline(self):
         """No baseline is consulted, so none can be missing."""
         price = price_declared_packet(
-            DeclaredPacket(300.0, "true", "fixture.true"),
-            baseline_effective_armor=None,
-            baseline_effective_mr=None,
+            DeclaredPacket(300.0, "true", "fixture.true"), baseline_effective_armor=None, baseline_effective_mr=None
         )
         assert price == (300.0, None, "")
 
@@ -1171,9 +910,7 @@ class TestTheWalkPricesADeclarationAgainstWhatItMeets:
         `None` amount, never a zero a caller could add to a total.
         """
         price = price_declared_packet(
-            DeclaredPacket(252.0, "magic", "fixture.blind"),
-            baseline_effective_armor=120.0,
-            baseline_effective_mr=None,
+            DeclaredPacket(252.0, "magic", "fixture.blind"), baseline_effective_armor=120.0, baseline_effective_mr=None
         )
         assert price.amount is None
         assert price.refusal == NO_RESISTANCE_PUBLISHED
@@ -1184,9 +921,7 @@ class TestTheWalkPricesADeclarationAgainstWhatItMeets:
         Paying it raw would be a mitigation decision taken by silence.
         """
         price = price_declared_packet(
-            DeclaredPacket(252.0, "adaptive", "fixture.unknown"),
-            baseline_effective_armor=120.0,
-            baseline_effective_mr=67.0,
+            DeclaredPacket(252.0, "adaptive", "fixture.unknown"), baseline_effective_armor=120.0, baseline_effective_mr=67.0
         )
         assert price.amount is None
         assert price.refusal == UNPRICEABLE_DAMAGE_TYPE
@@ -1208,9 +943,7 @@ def test_the_strike_back_prices_through_the_shared_arithmetic():
 
     expected_resistance = apply_magic_penetration(67.0, 0.0, 0.0)
     expected_raw = profile.damage + profile.bonus_armor_ratio * 80.0
-    assert thorns_return_damage(profile, holder, striker) == mitigate_declared(
-        expected_raw, "magic", expected_resistance
-    )
+    assert thorns_return_damage(profile, holder, striker) == mitigate_declared(expected_raw, "magic", expected_resistance)
 
 
 # ---------------------------------------------------------------------------
@@ -1258,10 +991,7 @@ def _repriced_owners() -> frozenset[str]:
     step by hand.
     """
     return frozenset(
-        rule.owner
-        for owner in rule_owners()
-        for rule in behavior_rules(owner)
-        if rule.mechanic_id in walk_repriced_mechanics()
+        rule.owner for owner in rule_owners() for rule in behavior_rules(owner) if rule.mechanic_id in walk_repriced_mechanics()
     )
 
 
@@ -1269,14 +999,11 @@ def _src_sources() -> Mapping[str, str]:
     """Every `src/calculator/` module's text, keyed by repo-relative path."""
     root = Path(__file__).parents[1]
     return {
-        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8")
-        for path in sorted((root / "src" / "calculator").rglob("*.py"))
+        path.relative_to(root).as_posix(): path.read_text(encoding="utf-8") for path in sorted((root / "src" / "calculator").rglob("*.py"))
     }
 
 
-def declared_packet_construction_sites(
-    sources: Mapping[str, str] | None = None,
-) -> tuple[str, ...]:
+def declared_packet_construction_sites(sources: Mapping[str, str] | None = None) -> tuple[str, ...]:
     """Every `src/` file that builds a declared packet, its own home aside.
 
     `sources` is the seam the negative below drives: a scan that
@@ -1286,8 +1013,7 @@ def declared_packet_construction_sites(
     return tuple(
         path
         for path, text in sorted((sources or _src_sources()).items())
-        if path not in DECLARED_PACKET_HOMES
-        and DECLARED_PACKET_CONSTRUCTION.search(text)
+        if path not in DECLARED_PACKET_HOMES and DECLARED_PACKET_CONSTRUCTION.search(text)
     )
 
 
@@ -1300,12 +1026,7 @@ def _pricing_target():
         level=1,
         items=(),
         stats={"health": 100000.0, "magic_resistance": DECLARED_SUBJECT_MR},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
@@ -1337,21 +1058,11 @@ def _walk_one_declared_packet(packet, *, baseline_mr=DECLARED_SUBJECT_MR):
     )
     target = _pricing_target()
     states = build_states([target], (0.0,))
-    ledger = ReceiptLedger(
-        actions=[action],
-        index_of={"target": 0},
-        compile_event=action_from_event,
-        annotating=True,
-    )
+    ledger = ReceiptLedger(actions=[action], index_of={"target": 0}, compile_event=action_from_event, annotating=True)
     run_survival_walk(
         [action],
         TransitionContext(
-            duration=10.0,
-            states=states,
-            combatants=[target],
-            index_of={"target": 0},
-            ledger=ledger,
-            regeneration_windows=(None,),
+            duration=10.0, states=states, combatants=[target], index_of={"target": 0}, ledger=ledger, regeneration_windows=(None,)
         ),
     )
     return event
@@ -1368,9 +1079,7 @@ class TestTheWalkPricesADeclaredPacketItself:
         proves is only that the walk's arm reaches it from a packet whose own
         damage field says zero.
         """
-        row = _walk_one_declared_packet(
-            DeclaredPacket(252.0, "magic", "fixture.periodic")
-        )
+        row = _walk_one_declared_packet(DeclaredPacket(252.0, "magic", "fixture.periodic"))
         assert row["damage"] == round(apply_resistance(252.0, DECLARED_SUBJECT_MR), 6)
 
     def test_the_receipt_names_the_rule_and_the_resistance_it_met(self):
@@ -1381,9 +1090,7 @@ class TestTheWalkPricesADeclaredPacketItself:
         from an amplified one, and the whole point of the term riding the
         packet is that it stays separately readable.
         """
-        row = _walk_one_declared_packet(
-            DeclaredPacket(252.0, "magic", "fixture.periodic")
-        )
+        row = _walk_one_declared_packet(DeclaredPacket(252.0, "magic", "fixture.periodic"))
         assert row["declared_price"] == {
             "rule": "fixture.periodic",
             "raw": 252.0,
@@ -1394,9 +1101,7 @@ class TestTheWalkPricesADeclaredPacketItself:
 
     def test_true_damage_is_paid_whole_and_records_no_resistance(self):
         """`None` rather than 0.0: it met no resistance, it did not meet zero."""
-        row = _walk_one_declared_packet(
-            DeclaredPacket(300.0, "true", "fixture.execute"), baseline_mr=None
-        )
+        row = _walk_one_declared_packet(DeclaredPacket(300.0, "true", "fixture.execute"), baseline_mr=None)
         assert row["damage"] == 300.0
         assert row["declared_price"]["resistance"] is None
 
@@ -1409,15 +1114,9 @@ class TestTheWalkPricesADeclaredPacketItself:
         difference between a family that went unpaid and a family that dealt
         no damage.
         """
-        row = _walk_one_declared_packet(
-            DeclaredPacket(252.0, "magic", "fixture.blind"), baseline_mr=None
-        )
+        row = _walk_one_declared_packet(DeclaredPacket(252.0, "magic", "fixture.blind"), baseline_mr=None)
         assert row["damage"] == 0.0
-        assert row["declared_price_unavailable"] == {
-            "rule": "fixture.blind",
-            "reason": NO_RESISTANCE_PUBLISHED,
-            "damage_type": "magic",
-        }
+        assert row["declared_price_unavailable"] == {"rule": "fixture.blind", "reason": NO_RESISTANCE_PUBLISHED, "damage_type": "magic"}
         assert "declared_price" not in row
 
 
@@ -1431,12 +1130,7 @@ def _repriced_families() -> tuple[RuleFamily, ...]:
     repriced = walk_repriced_mechanics()
     return tuple(
         sorted(
-            {
-                rule.family
-                for owner in rule_owners()
-                for rule in behavior_rules(owner)
-                if rule.mechanic_id in repriced
-            },
+            {rule.family for owner in rule_owners() for rule in behavior_rules(owner) if rule.mechanic_id in repriced},
             key=lambda family: family.value,
         )
     )
@@ -1498,12 +1192,7 @@ class TestTheOptInSetIsExactlyTheFamiliesThatRetired:
         """
         repriced = walk_repriced_mechanics()
         for family in _repriced_families():
-            declared = {
-                rule.mechanic_id
-                for owner in rule_owners()
-                for rule in behavior_rules(owner)
-                if rule.family is family
-            }
+            declared = {rule.mechanic_id for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is family}
             assert declared, family.value
             for mechanic in sorted(declared - repriced):
                 capability = CAPABILITIES.get(mechanic)
@@ -1521,10 +1210,7 @@ class TestTheOptInSetIsExactlyTheFamiliesThatRetired:
         """
         repriced = walk_repriced_mechanics()
         untouched = {
-            rule.mechanic_id
-            for owner in rule_owners()
-            for rule in behavior_rules(owner)
-            if rule.family not in _repriced_families()
+            rule.mechanic_id for owner in rule_owners() for rule in behavior_rules(owner) if rule.family not in _repriced_families()
         }
         assert untouched
         assert not untouched & repriced
@@ -1548,13 +1234,9 @@ class TestTheOptInSetIsExactlyTheFamiliesThatRetired:
         """A second composition site is a finding, on demand."""
         injected = {
             PRICING_MODULE: "class DeclaredPacket(NamedTuple):\n",
-            "src/calculator/interpreters/spellblade.py": (
-                "DeclaredPacket(140.0, 'physical', 'bloodsong.spellblade')\n"
-            ),
+            "src/calculator/interpreters/spellblade.py": ("DeclaredPacket(140.0, 'physical', 'bloodsong.spellblade')\n"),
         }
-        assert declared_packet_construction_sites(injected) == (
-            "src/calculator/interpreters/spellblade.py",
-        )
+        assert declared_packet_construction_sites(injected) == ("src/calculator/interpreters/spellblade.py",)
 
 
 # ---------------------------------------------------------------------------
@@ -1626,15 +1308,9 @@ def _covering_scenario(fixture):
     roster that does not hold it.
     """
     assert fixture.owner in {
-        rule.owner
-        for rule in behavior_rules(fixture.owner)
-        if rule.family is fixture.family
+        rule.owner for rule in behavior_rules(fixture.owner) if rule.family is fixture.family
     }, "the catalog no longer joins this owner to this family"
-    return next(
-        scenario
-        for scenario in gs.COUPLED_SCENARIOS
-        if fixture.owner in scenario.equipped() and not scenario.score_mode
-    )
+    return next(scenario for scenario in gs.COUPLED_SCENARIOS if fixture.owner in scenario.equipped() and not scenario.score_mode)
 
 
 def _pair_priced(fixture):
@@ -1643,9 +1319,7 @@ def _pair_priced(fixture):
     parsed = parse_scenario_request(dict(scenario.request), deterministic=True)
     resolved = resolve_scenario(parsed)
     params = resolved.target_fight_params[0]
-    result = run_fight(
-        resolved.champion_data, parsed.level, list(resolved.items), params
-    )
+    result = run_fight(resolved.champion_data, parsed.level, list(resolved.items), params)
     return parsed, resolved, params, result
 
 
@@ -1679,11 +1353,7 @@ def _declared_packet(fixture, parsed, resolved, params):
     )
     assert slot is not None
     assert slot.source.breakdown_key == fixture.breakdown_key
-    rule = next(
-        declared
-        for declared in behavior_rules(fixture.owner)
-        if declared.family is fixture.family
-    )
+    rule = next(declared for declared in behavior_rules(fixture.owner) if declared.family is fixture.family)
     # The proc COUNT is the pair engine's own, read off the row it published:
     # how often a spellblade charge is spent is a fact about the fight's casts
     # and swings, not about the declaration, and the half this fixture
@@ -1706,9 +1376,7 @@ def _declared_packet(fixture, parsed, resolved, params):
 
 def result_row(fixture, parsed, resolved, params):
     """The pair engine's own row for this fixture's family."""
-    result = run_fight(
-        resolved.champion_data, parsed.level, list(resolved.items), params
-    )
+    result = run_fight(resolved.champion_data, parsed.level, list(resolved.items), params)
     return result["breakdown"][fixture.breakdown_key]
 
 
@@ -1745,9 +1413,7 @@ class TestTheFromDeclarationPriceReproducesThePairEngines:
         packet = _declared_packet(PRICING_EQUIVALENCE, parsed, resolved, params)
 
         price = price_declared_packet(
-            packet,
-            baseline_effective_armor=float(result["effective_armor"]),
-            baseline_effective_mr=float(result["effective_mr"]),
+            packet, baseline_effective_armor=float(result["effective_armor"]), baseline_effective_mr=float(result["effective_mr"])
         )
         assert price.amount == pair
         assert price.resistance == float(result[PRICING_EQUIVALENCE.resistance_field])
@@ -1765,21 +1431,13 @@ class TestTheFromDeclarationPriceReproducesThePairEngines:
         parsed, resolved, params, result = _pair_priced(PRICING_EQUIVALENCE)
         pair = result["breakdown"][PRICING_EQUIVALENCE.breakdown_key]["total_damage"]
         packet = _declared_packet(PRICING_EQUIVALENCE, parsed, resolved, params)
-        baselines = {
-            "baseline_effective_armor": float(result["effective_armor"]),
-            "baseline_effective_mr": float(result["effective_mr"]),
-        }
+        baselines = {"baseline_effective_armor": float(result["effective_armor"]), "baseline_effective_mr": float(result["effective_mr"])}
         field = f"baseline_{PRICING_EQUIVALENCE.resistance_field}"
         resistance = baselines[field]
 
         assert packet.raw_amount > pair > 0.0
         assert resistance > 0.0
-        assert (
-            price_declared_packet(
-                packet, **{**baselines, field: resistance + 1.0}
-            ).amount
-            != pair
-        )
+        assert price_declared_packet(packet, **{**baselines, field: resistance + 1.0}).amount != pair
 
 
 # ---------------------------------------------------------------------------
@@ -1849,9 +1507,7 @@ def _amp_armed_fight(seed):
     parsed = parse_scenario_request(dict(scenario.request), deterministic=True)
     resolved = resolve_scenario(parsed)
     params = resolved.target_fight_params[0]
-    result = run_fight(
-        resolved.champion_data, parsed.level, list(resolved.items), params
-    )
+    result = run_fight(resolved.champion_data, parsed.level, list(resolved.items), params)
     stats = calculate_total_stats(
         resolved.champion_data,
         parsed.level,
@@ -1881,9 +1537,7 @@ def _amp_armed_reading(seed):
         target_bonus_health=max(0.0, float(params.target_bonus_health or 0.0)),
         holder_is_melee=is_melee,
     )
-    source = seed.raw_of(
-        [str(item["name"]) for item in resolved.items], seed.breakdown_key, build
-    )
+    source = seed.raw_of([str(item["name"]) for item in resolved.items], seed.breakdown_key, build)
     raw = source.raw_damage(
         DamageInputs(
             champion_stats=stats,
@@ -1948,26 +1602,13 @@ class AmpArmedReading:
 
     def priced(self, seed, *, amped: bool = True):
         """The walk's price for this seed, with or without the declared term."""
-        packet = DeclaredPacket(
-            self.raw,
-            self.damage_type,
-            f"fixture.{seed.name}",
-            holder_amp=self.factor(seed) if amped else 1.0,
-        )
-        return price_declared_packet(
-            packet,
-            baseline_effective_armor=self.effective_armor,
-            baseline_effective_mr=self.effective_mr,
-        )
+        packet = DeclaredPacket(self.raw, self.damage_type, f"fixture.{seed.name}", holder_amp=self.factor(seed) if amped else 1.0)
+        return price_declared_packet(packet, baseline_effective_armor=self.effective_armor, baseline_effective_mr=self.effective_mr)
 
 
 def _active_source(owners, breakdown_key, build):
     """The item active the pair engine prices, from its own interpreter."""
-    return next(
-        source
-        for source in active_cast.active_sources(owners, facts=build)
-        if source.breakdown_key == breakdown_key
-    )
+    return next(source for source in active_cast.active_sources(owners, facts=build) if source.breakdown_key == breakdown_key)
 
 
 def _cast_proc_source(owners, breakdown_key, build):
@@ -2043,9 +1684,7 @@ class TestTheDeclaredAmpTermReproducesThePairEngines:
         to, so the ordering cannot move a leaf any gate reads.
         """
         reading = _amp_armed_reading(seed)
-        assert round(reading.priced(seed).amount, GOLDEN_DECIMALS) == round(
-            reading.pair, GOLDEN_DECIMALS
-        )
+        assert round(reading.priced(seed).amount, GOLDEN_DECIMALS) == round(reading.pair, GOLDEN_DECIMALS)
 
     def test_dropping_the_term_would_be_visible(self, seed):
         """The red for the term itself, on the seed that carries it.
@@ -2127,11 +1766,7 @@ LIANDRY_SEED = WindowSeed(
 def _mundo_probe_request():
     """The pinned `mundo_3champ` scenario and probe build, read not retyped."""
     build = bench.PROBE_BUILDS["mundo_3champ"]
-    return {
-        **bench.MUNDO_SCENARIO,
-        "items": list(build["items"]),
-        "boots": build["boots"],
-    }
+    return {**bench.MUNDO_SCENARIO, "items": list(build["items"]), "boots": build["boots"]}
 
 
 def _stamping(step, stamp):
@@ -2158,20 +1793,11 @@ def _declare_authored_row(state, seed):
     row = state.breakdown.get(seed.breakdown_key)
     if not isinstance(row, dict):
         return
-    resistance = (
-        state.resists.effective_armor
-        if seed.damage_type == "physical"
-        else state.resists.effective_mr
-    )
+    resistance = state.resists.effective_armor if seed.damage_type == "physical" else state.resists.effective_mr
     factor = apply_resistance(1.0, resistance)
     for event in row.get("damage_events") or ():
         event["declared"] = tuple(
-            AuthoredDeclaration(
-                seed.rule_id,
-                float(event["damage"]) / factor,
-                AttackClass.OTHER.value,
-                float(resistance),
-            )
+            AuthoredDeclaration(seed.rule_id, float(event["damage"]) / factor, AttackClass.OTHER.value, float(resistance))
         )
 
 
@@ -2186,44 +1812,22 @@ def _window_readings(seed, request_key):
     request = (
         _mundo_probe_request()
         if request_key == "mundo_3champ"
-        else dict(
-            next(s for s in gs.COUPLED_SCENARIOS if s.name == request_key).request
-        )
+        else dict(next(s for s in gs.COUPLED_SCENARIOS if s.name == request_key).request)
     )
     parsed = parse_scenario_request(dict(request), deterministic=True)
     resolved = resolve_scenario(parsed)
-    step = (
-        actives._add_item_active_damage
-        if seed.damage_type == "physical"
-        else burns._add_burn_damage
-    )
+    step = actives._add_item_active_damage if seed.damage_type == "physical" else burns._add_burn_damage
     readings = []
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            pair_engine,
-            step.__name__,
-            _stamping(step, lambda state: _declare_authored_row(state, seed)),
-        )
+        patch.setattr(pair_engine, step.__name__, _stamping(step, lambda state: _declare_authored_row(state, seed)))
         for params in resolved.target_fight_params:
-            result = run_fight(
-                resolved.champion_data, parsed.level, list(resolved.items), params
-            )
+            result = run_fight(resolved.champion_data, parsed.level, list(resolved.items), params)
             row = result["breakdown"][seed.breakdown_key]
             readings.append(
                 WindowReading(
-                    published=float(
-                        result["effective_armor"]
-                        if seed.damage_type == "physical"
-                        else result["effective_mr"]
-                    ),
+                    published=float(result["effective_armor"] if seed.damage_type == "physical" else result["effective_mr"]),
                     row_total=float(row["total_damage"]),
-                    packets=tuple(
-                        (
-                            float(event["damage"]),
-                            AuthoredDeclaration(*event["declared"]),
-                        )
-                        for event in row["damage_events"]
-                    ),
+                    packets=tuple((float(event["damage"]), AuthoredDeclaration(*event["declared"])) for event in row["damage_events"]),
                 )
             )
     return tuple(readings)
@@ -2245,11 +1849,7 @@ class WindowReading:
                 declaration.raw_amount,
                 seed.damage_type,
                 declaration.rule_id,
-                effective_resistance=(
-                    None
-                    if at_the_published_baseline
-                    else declaration.effective_resistance
-                ),
+                effective_resistance=(None if at_the_published_baseline else declaration.effective_resistance),
             ),
             baseline_effective_armor=self.published,
             baseline_effective_mr=self.published,
@@ -2305,9 +1905,7 @@ class TestTheLethalityWindowPacketPricesAtTheArmourItMet:
         for reading in _window_readings(LETHALITY_SEED, "mundo_3champ"):
             for packet in reading.packets:
                 damage, _ = packet
-                forbidden = reading.priced(
-                    LETHALITY_SEED, packet, at_the_published_baseline=True
-                ).amount
+                forbidden = reading.priced(LETHALITY_SEED, packet, at_the_published_baseline=True).amount
                 assert forbidden < damage
                 assert round(damage - forbidden, GOLDEN_DECIMALS) > 0.0
 
@@ -2379,14 +1977,7 @@ class TestTheLiandryRepriceKeepsTheDeclarationInStep:
         repriced = [{"time": 0.0, "damage_type": "magic", "damage": 12.0}]
         assert "declared" not in repriced[0]
         reprice._carry_declarations_onto_repriced_ticks(authored, repriced)
-        assert repriced[0]["declared"] == (
-            "fixture.burn",
-            24.0,
-            "other",
-            30.0,
-            None,
-            None,
-        )
+        assert repriced[0]["declared"] == ("fixture.burn", 24.0, "other", 30.0, None, None)
         carried = AuthoredDeclaration(*repriced[0]["declared"])
         assert carried.swing is None
         assert carried.routing is None
@@ -2402,10 +1993,7 @@ class TestTheLiandryRepriceKeepsTheDeclarationInStep:
         one_tick = [{"time": 0.0, "damage_type": "magic", "damage": 12.0}]
         reprice._carry_declarations_onto_repriced_ticks(undeclared, one_tick)
 
-        declared = [
-            {"damage": 10.0, "declared": ("fixture.burn", 20.0, "other", 30.0)},
-            {"damage": 10.0},
-        ]
+        declared = [{"damage": 10.0, "declared": ("fixture.burn", 20.0, "other", 30.0)}, {"damage": 10.0}]
         with pytest.raises(RuntimeError, match="positional carry"):
             reprice._carry_declarations_onto_repriced_ticks(declared, one_tick)
 
@@ -2434,16 +2022,10 @@ def test_no_leaf_sums_a_pair_preview_and_the_walks_amped_number():
     # amp — `ability_amp_<owner>` — is stamped `informational` and never added
     # to the pair total.  The owners are read from the same amp-kind join the
     # coverage guard makes, so a fourth amp kind arrives here declared.
-    amp_owners = {
-        owner for owners in gs.holder_amp_declarations().values() for owner in owners
-    }
+    amp_owners = {owner for owners in gs.holder_amp_declarations().values() for owner in owners}
     assert amp_owners
-    previewed_owners = {
-        mechanic.split(".", 1)[0] for mechanic in pair_preview_mechanics()
-    }
-    assert not previewed_owners & {
-        owner.lower().replace(" ", "_").replace("'", "") for owner in amp_owners
-    }
+    previewed_owners = {mechanic.split(".", 1)[0] for mechanic in pair_preview_mechanics()}
+    assert not previewed_owners & {owner.lower().replace(" ", "_").replace("'", "") for owner in amp_owners}
 
     # And the walk's side: a packet carrying no declaration pays the pair
     # engine's number and never the walk's, so the two contributions cannot
@@ -2477,21 +2059,14 @@ def _repriced_owners_of(family):
     """The item names declaring a mechanic of *family* that the walk re-prices."""
     repriced = walk_repriced_mechanics()
     return frozenset(
-        rule.owner
-        for owner in rule_owners()
-        for rule in behavior_rules(owner)
-        if rule.family is family and rule.mechanic_id in repriced
+        rule.owner for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is family and rule.mechanic_id in repriced
     )
 
 
 def _covering_scenarios_of(family):
     """Committed coupled scenarios equipping a declaring owner of *family*."""
     owners = _repriced_owners_of(family)
-    return tuple(
-        scenario
-        for scenario in gs.COUPLED_SCENARIOS
-        if scenario.equipped() & owners and not scenario.score_mode
-    )
+    return tuple(scenario for scenario in gs.COUPLED_SCENARIOS if scenario.equipped() & owners and not scenario.score_mode)
 
 
 @cache
@@ -2508,9 +2083,7 @@ def _priced_declarations(scenario_name):
     under one row, and a key that stopped at the row would call a fight's
     fourteen honest applications a double count.
     """
-    scenario = next(
-        entry for entry in gs.COUPLED_SCENARIOS if entry.name == scenario_name
-    )
+    scenario = next(entry for entry in gs.COUPLED_SCENARIOS if entry.name == scenario_name)
     recorded = []
     real = transitions.apply_declared_price
 
@@ -2518,20 +2091,14 @@ def _priced_declarations(scenario_name):
         priced = real(ctx, action, state)
         recorded.append(
             (
-                (
-                    action.source_key,
-                    action.subject,
-                    EVENT_SLOTS.text(action.event_slot),
-                ),
+                (action.source_key, action.subject, EVENT_SLOTS.text(action.event_slot)),
                 action.declared,
                 priced,
                 {
                     "baseline_effective_armor": action.baseline_effective_armor,
                     "baseline_effective_mr": action.baseline_effective_mr,
                     "dynamic_bonus_armor": state.get("dynamic_bonus_armor", 0.0),
-                    "dynamic_bonus_magic_resistance": state.get(
-                        "dynamic_bonus_magic_resistance", 0.0
-                    ),
+                    "dynamic_bonus_magic_resistance": state.get("dynamic_bonus_magic_resistance", 0.0),
                 },
             )
         )
@@ -2545,9 +2112,7 @@ def _priced_declarations(scenario_name):
     return tuple(recorded)
 
 
-@pytest.mark.parametrize(
-    "family", _repriced_families(), ids=lambda family: family.value
-)
+@pytest.mark.parametrize("family", _repriced_families(), ids=lambda family: family.value)
 def test_a_retired_family_is_declared_by_the_pair_engine_and_priced_by_the_walk(family):
     """One family, both halves, on a roster that holds it.
 
@@ -2566,12 +2131,7 @@ def test_a_retired_family_is_declared_by_the_pair_engine_and_priced_by_the_walk(
 
     rows = 0
     family_rows = 0
-    mechanics = frozenset(
-        rule.mechanic_id
-        for owner in rule_owners()
-        for rule in behavior_rules(owner)
-        if rule.family is family
-    )
+    mechanics = frozenset(rule.mechanic_id for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is family)
     for scenario in scenarios:
         parsed = parse_scenario_request(dict(scenario.request), deterministic=True)
         resolved = resolve_scenario(parsed)
@@ -2581,13 +2141,9 @@ def test_a_retired_family_is_declared_by_the_pair_engine_and_priced_by_the_walk(
         # family it never reached.  A manual-target scenario has no enemies and
         # prices the request's own params.
         for params in resolved.target_fight_params or (resolved.fight_params,):
-            result = run_fight(
-                resolved.champion_data, parsed.level, list(resolved.items), params
-            )
+            result = run_fight(resolved.champion_data, parsed.level, list(resolved.items), params)
             for key, entry in result["breakdown"].items():
-                stamp = (
-                    entry.get("pair_preview_of") if isinstance(entry, Mapping) else None
-                )
+                stamp = entry.get("pair_preview_of") if isinstance(entry, Mapping) else None
                 if stamp not in repriced:
                     continue
                 rows += 1
@@ -2617,9 +2173,7 @@ def test_a_retired_family_is_declared_by_the_pair_engine_and_priced_by_the_walk(
     assert family_rows, f"no pair row previewed a mechanic of {family.value}"
 
 
-@pytest.mark.parametrize(
-    "family", _repriced_families(), ids=lambda family: family.value
-)
+@pytest.mark.parametrize("family", _repriced_families(), ids=lambda family: family.value)
 def test_no_leaf_of_a_retired_family_sums_the_preview_and_the_walks_price(family):
     """The number arrives once, measured on the walk that pays it.
 
@@ -2706,14 +2260,7 @@ _ON_HIT_AMP_OWNER = "Abyssal Mask"
 def _on_hit_owners() -> tuple[str, ...]:
     """Every item declaring an ``on_hit_strike`` rule, read from the catalog."""
     return tuple(
-        sorted(
-            {
-                rule.owner
-                for owner in rule_owners()
-                for rule in behavior_rules(owner)
-                if rule.family is RuleFamily.ON_HIT_STRIKE
-            }
-        )
+        sorted({rule.owner for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is RuleFamily.ON_HIT_STRIKE})
     )
 
 
@@ -2758,9 +2305,7 @@ def _on_hit_probe(owner: str):
 
 
 @pytest.mark.parametrize("owner", _on_hit_owners())
-def test_every_on_hit_owner_prices_from_its_declaration_to_the_pair_engines_number(
-    owner,
-):
+def test_every_on_hit_owner_prices_from_its_declaration_to_the_pair_engines_number(owner):
     """One owner, every application: the walk's price is the pair engine's.
 
     The equivalence this family's retirement rests on, stated per owner
@@ -2778,16 +2323,9 @@ def test_every_on_hit_owner_prices_from_its_declaration_to_the_pair_engines_numb
 
     magnitudes = set()
     for event in events:
-        packet = declared_packet_of(
-            event["declared"],
-            str(event["damage_type"]),
-            f"on_hit_{owner}",
-            amps,
-        )
+        packet = declared_packet_of(event["declared"], str(event["damage_type"]), f"on_hit_{owner}", amps)
         price = price_declared_packet(
-            packet,
-            baseline_effective_armor=float(result["effective_armor"]),
-            baseline_effective_mr=float(result["effective_mr"]),
+            packet, baseline_effective_armor=float(result["effective_armor"]), baseline_effective_mr=float(result["effective_mr"])
         )
         assert price.amount == pytest.approx(float(event["damage"]), rel=1e-12)
         magnitudes.add(packet.raw_amount)
@@ -2831,16 +2369,7 @@ _PERIODIC_PROBE_CHAMPION = "Darius"
 
 def _periodic_owners() -> tuple[str, ...]:
     """Every item declaring a ``periodic`` rule, read from the catalog."""
-    return tuple(
-        sorted(
-            {
-                rule.owner
-                for owner in rule_owners()
-                for rule in behavior_rules(owner)
-                if rule.family is RuleFamily.PERIODIC
-            }
-        )
-    )
+    return tuple(sorted({rule.owner for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is RuleFamily.PERIODIC}))
 
 
 @cache
@@ -2877,9 +2406,7 @@ def _periodic_probe(owner: str):
 
 
 @pytest.mark.parametrize("owner", _periodic_owners())
-def test_every_periodic_owner_prices_from_its_declaration_to_the_pair_engines_number(
-    owner,
-):
+def test_every_periodic_owner_prices_from_its_declaration_to_the_pair_engines_number(owner):
     """One owner, every tick: the walk's price is the pair engine's.
 
     The equivalence this family's retirement rests on, stated per owner
@@ -2893,9 +2420,7 @@ def test_every_periodic_owner_prices_from_its_declaration_to_the_pair_engines_nu
     row = next(
         entry
         for key, entry in result["breakdown"].items()
-        if isinstance(entry, Mapping)
-        and entry.get("pair_preview_of") in _periodic_mechanics()
-        and key.endswith(owner)
+        if isinstance(entry, Mapping) and entry.get("pair_preview_of") in _periodic_mechanics() and key.endswith(owner)
     )
     assert row["pair_preview_of"] in walk_repriced_mechanics()
     events = row["damage_events"]
@@ -2903,16 +2428,9 @@ def test_every_periodic_owner_prices_from_its_declaration_to_the_pair_engines_nu
 
     paid = 0.0
     for event in events:
-        packet = declared_packet_of(
-            event["declared"],
-            str(event["damage_type"]),
-            row["pair_preview_of"],
-            amps,
-        )
+        packet = declared_packet_of(event["declared"], str(event["damage_type"]), row["pair_preview_of"], amps)
         price = price_declared_packet(
-            packet,
-            baseline_effective_armor=float(result["effective_armor"]),
-            baseline_effective_mr=float(result["effective_mr"]),
+            packet, baseline_effective_armor=float(result["effective_armor"]), baseline_effective_mr=float(result["effective_mr"])
         )
         assert price.amount == pytest.approx(float(event["damage"]), rel=1e-12)
         # All seven declare magic, so the holder's static magic amp is live
@@ -2928,12 +2446,7 @@ def test_every_periodic_owner_prices_from_its_declaration_to_the_pair_engines_nu
 
 def _periodic_mechanics() -> frozenset[str]:
     """Every declared ``periodic`` mechanic id, read from the catalog."""
-    return frozenset(
-        rule.mechanic_id
-        for owner in rule_owners()
-        for rule in behavior_rules(owner)
-        if rule.family is RuleFamily.PERIODIC
-    )
+    return frozenset(rule.mechanic_id for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is RuleFamily.PERIODIC)
 
 
 # ---------------------------------------------------------------------------
@@ -2962,16 +2475,7 @@ _SPELLBLADE_PROBE_CHAMPION = "Ezreal"
 
 def _spellblade_owners() -> tuple[str, ...]:
     """Every item declaring a ``spellblade`` rule, read from the catalog."""
-    return tuple(
-        sorted(
-            {
-                rule.owner
-                for owner in rule_owners()
-                for rule in behavior_rules(owner)
-                if rule.family is RuleFamily.SPELLBLADE
-            }
-        )
-    )
+    return tuple(sorted({rule.owner for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is RuleFamily.SPELLBLADE}))
 
 
 @cache
@@ -3018,9 +2522,7 @@ def _spellblade_probe(owner: str):
 
 
 @pytest.mark.parametrize("owner", _spellblade_owners())
-def test_every_spellblade_owner_prices_from_its_declaration_to_the_pair_engines_number(
-    owner,
-):
+def test_every_spellblade_owner_prices_from_its_declaration_to_the_pair_engines_number(owner):
     """One owner, every proc: the walk's price is the pair engine's.
 
     The equivalence this family's retirement rests on, stated per owner
@@ -3043,16 +2545,9 @@ def test_every_spellblade_owner_prices_from_its_declaration_to_the_pair_engines_
 
     magnitudes = set()
     for event in events:
-        packet = declared_packet_of(
-            event["declared"],
-            str(event["damage_type"]),
-            f"spellblade_{owner}",
-            amps,
-        )
+        packet = declared_packet_of(event["declared"], str(event["damage_type"]), f"spellblade_{owner}", amps)
         price = price_declared_packet(
-            packet,
-            baseline_effective_armor=float(result["effective_armor"]),
-            baseline_effective_mr=float(result["effective_mr"]),
+            packet, baseline_effective_armor=float(result["effective_armor"]), baseline_effective_mr=float(result["effective_mr"])
         )
         assert price.amount == pytest.approx(float(event["damage"]), rel=1e-12)
         # Non-vacuity: a declaration is a pre-mitigation magnitude, so it is
@@ -3082,10 +2577,7 @@ def test_both_declared_spellblade_damage_classes_are_inside_the_fixture_set():
     holder's magic amp unexercised for this family, which is the state the
     covering scenario is in on its own.
     """
-    classes = {
-        _spellblade_probe(owner)[0]["breakdown"][f"spellblade_{owner}"]["damage_type"]
-        for owner in _spellblade_owners()
-    }
+    classes = {_spellblade_probe(owner)[0]["breakdown"][f"spellblade_{owner}"]["damage_type"] for owner in _spellblade_owners()}
     assert classes == {"physical", "magic"}
 
 
@@ -3155,26 +2647,16 @@ def _swing_seed_states():
     plating factor scales the number Rock Solid's cap is a share of, and a
     fixture that only ever armed one at a time would never price that.
     """
-    plating = _declared_target_term(
-        "Plated Steelcaps", DefenseField.BASIC_DAMAGE_MULTIPLIER.value
-    )
-    crit = _declared_target_term(
-        "Randuin's Omen", DefenseField.CRITICAL_STRIKE_DAMAGE_MULTIPLIER.value
-    )
+    plating = _declared_target_term("Plated Steelcaps", DefenseField.BASIC_DAMAGE_MULTIPLIER.value)
+    crit = _declared_target_term("Randuin's Omen", DefenseField.CRITICAL_STRIKE_DAMAGE_MULTIPLIER.value)
     flat = {
-        "target_basic_damage_flat_reduction": _declared_target_term(
-            "Warden's Mail", DefenseField.BASIC_DAMAGE_FLAT_REDUCTION.value
-        ),
+        "target_basic_damage_flat_reduction": _declared_target_term("Warden's Mail", DefenseField.BASIC_DAMAGE_FLAT_REDUCTION.value),
         "target_basic_damage_flat_reduction_cap": _declared_target_term(
             "Warden's Mail", DefenseField.BASIC_DAMAGE_FLAT_REDUCTION_CAP.value
         ),
     }
     return {
-        "all_three": {
-            "target_basic_damage_multiplier": plating,
-            "target_critical_strike_damage_multiplier": crit,
-            **flat,
-        },
+        "all_three": {"target_basic_damage_multiplier": plating, "target_critical_strike_damage_multiplier": crit, **flat},
         "crit_damage": {"target_critical_strike_damage_multiplier": crit},
         "inert": {},
         "plating": {"target_basic_damage_multiplier": plating},
@@ -3198,28 +2680,16 @@ def _declare_swing_row(state):
     bolts = state.declared.secondary_target_bolts
     if not isinstance(row, dict) or bolts is None:
         return
-    raw = bolts.bolt_damage(
-        state.champion_stats["attack_damage"]
-    ) * swing_profile._on_hit_effectiveness(state)
+    raw = bolts.bolt_damage(state.champion_stats["attack_damage"]) * swing_profile._on_hit_effectiveness(state)
     plating = float(state.target_basic_damage_multiplier)
     swing = BasicAttackSwing(
         crit_chance=float(state.crit_chance),
-        crit_raw_amount=(
-            raw
-            * state.crit_multiplier
-            * state.target_critical_strike_damage_multiplier
-            * plating
-        ),
+        crit_raw_amount=(raw * state.crit_multiplier * state.target_critical_strike_damage_multiplier * plating),
         basic_damage_flat_reduction=float(state.target_basic_damage_flat_reduction),
-        basic_damage_flat_reduction_cap=float(
-            state.target_basic_damage_flat_reduction_cap
-        ),
+        basic_damage_flat_reduction_cap=float(state.target_basic_damage_flat_reduction_cap),
     )
     declaration = AuthoredDeclaration(
-        SWING_SEED_RULE,
-        raw * plating,
-        AttackClass.BASIC_ATTACK.value,
-        float(state.resists.effective_armor),
+        SWING_SEED_RULE, raw * plating, AttackClass.BASIC_ATTACK.value, float(state.resists.effective_armor)
     ).delivered_as_a_swing(swing)
     for event in row.get("damage_events") or ():
         event["declared"] = tuple(declaration)
@@ -3251,11 +2721,7 @@ def _swing_seed_reading(case):
         **_swing_seed_states()[case],
     )
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            pair_engine,
-            SWING_SEED_STEP.__name__,
-            _stamping(SWING_SEED_STEP, _declare_swing_row),
-        )
+        patch.setattr(pair_engine, SWING_SEED_STEP.__name__, _stamping(SWING_SEED_STEP, _declare_swing_row))
         result = run_fight(champion, level, list(items), params)
     stats = calculate_total_stats(champion, level, list(items))
     amps = part_amp.resolve_static_holder_amps(
@@ -3280,10 +2746,7 @@ def _swing_seed_packets(case):
         result,
         row,
         tuple(
-            (
-                float(event["damage"]),
-                declared_packet_of(event["declared"], "physical", SWING_SEED_ROW, amps),
-            )
+            (float(event["damage"]), declared_packet_of(event["declared"], "physical", SWING_SEED_ROW, amps))
             for event in row["damage_events"]
         ),
     )
@@ -3310,12 +2773,7 @@ def _swing_seed_price(result, packet, *, composed=True):
 #: Warden's Mail's flat 15.0 (capped at 0.2 of the instance) is a subtraction
 #: and a bigger instance loses proportionally less to it.  That is also why the
 #: published overpayment fell: 20.3% -> 19.3%.
-SWING_SEED_PER_HIT = {
-    "inert": 90.45833333333331,
-    "plating": 81.4125,
-    "crit_damage": 79.60333333333332,
-    "rock_solid": 75.85333333333332,
-}
+SWING_SEED_PER_HIT = {"inert": 90.45833333333331, "plating": 81.4125, "crit_damage": 79.60333333333332, "rock_solid": 75.85333333333332}
 
 
 class TestTheSeedIsTheOneTheRulingWasMeasuredOn:
@@ -3350,9 +2808,7 @@ class TestTheSeedIsTheOneTheRulingWasMeasuredOn:
 class TestTheSwingCompositionReproducesThePairEngines:
     """The fixture, in every target-side state the seed is run in."""
 
-    def test_the_declaration_carries_the_composition_and_the_family_is_deferred(
-        self, case
-    ):
+    def test_the_declaration_carries_the_composition_and_the_family_is_deferred(self, case):
         """The declaration the fixture stamps is the one the tree stamps.
 
         The row the fixture stamps is stamped by the ENGINE, as a preview of
@@ -3408,12 +2864,7 @@ class TestTheSwingCompositionReproducesThePairEngines:
         result, _, packets = _swing_seed_packets(case)
         armed = "target_basic_damage_flat_reduction" in _swing_seed_states()[case]
         for damage, packet in packets:
-            unreduced = packet._replace(
-                swing=packet.swing._replace(
-                    basic_damage_flat_reduction=0.0,
-                    basic_damage_flat_reduction_cap=0.0,
-                )
-            )
+            unreduced = packet._replace(swing=packet.swing._replace(basic_damage_flat_reduction=0.0, basic_damage_flat_reduction_cap=0.0))
             without = _swing_seed_price(result, unreduced).amount
             if not armed:
                 assert without == damage
@@ -3467,9 +2918,7 @@ class TestRockSolidIsCarriedAsASubtractionAndNeverFolded:
         assert non_crit * swing.basic_damage_flat_reduction_cap < flat
         assert crit * swing.basic_damage_flat_reduction_cap > flat
         assert crit - swing.less_flat_reduction(crit) == flat
-        assert non_crit - swing.less_flat_reduction(non_crit) == pytest.approx(
-            non_crit * swing.basic_damage_flat_reduction_cap
-        )
+        assert non_crit - swing.less_flat_reduction(non_crit) == pytest.approx(non_crit * swing.basic_damage_flat_reduction_cap)
 
     def test_no_single_factor_on_the_blend_reproduces_both_branches(self):
         """Stated as the impossibility it is, not as a preference.
@@ -3483,20 +2932,14 @@ class TestRockSolidIsCarriedAsASubtractionAndNeverFolded:
         _, packet = packets[0]
         swing = packet.swing
         armour = float(result["effective_armor"])
-        branches = (
-            mitigate_declared(packet.amped_raw, "physical", armour),
-            mitigate_declared(packet.amped_crit_raw, "physical", armour),
-        )
+        branches = (mitigate_declared(packet.amped_raw, "physical", armour), mitigate_declared(packet.amped_crit_raw, "physical", armour))
         ratios = {swing.less_flat_reduction(branch) / branch for branch in branches}
         assert len(ratios) == 2
 
     def test_a_subtraction_can_never_drive_a_branch_below_zero(self):
         """The floor the pair engine applies, applied here for the same reason."""
         swing = BasicAttackSwing(
-            crit_chance=0.0,
-            crit_raw_amount=0.0,
-            basic_damage_flat_reduction=1000.0,
-            basic_damage_flat_reduction_cap=1.0,
+            crit_chance=0.0, crit_raw_amount=0.0, basic_damage_flat_reduction=1000.0, basic_damage_flat_reduction_cap=1.0
         )
         assert swing.less_flat_reduction(10.0) == 0.0
         # A negative branch is an algebraic modifier to a swing, not an
@@ -3524,15 +2967,13 @@ class TestTheBlendIsTheDeterministicReadingAndNotAnAverage:
         resistance and the amps alone.
         """
         for width in (3, 4):
-            declaration = AuthoredDeclaration(
-                "fixture.rule", 100.0, AttackClass.OTHER.value, 50.0
-            )[:width]
+            declaration = AuthoredDeclaration("fixture.rule", 100.0, AttackClass.OTHER.value, 50.0)[:width]
             assert AuthoredDeclaration(*declaration).swing is None
         packet = DeclaredPacket(100.0, "physical", "fixture.rule")
         assert packet.swing is None
-        assert price_declared_packet(
-            packet, baseline_effective_armor=50.0, baseline_effective_mr=50.0
-        ).amount == mitigate_declared(100.0, "physical", 50.0)
+        assert price_declared_packet(packet, baseline_effective_armor=50.0, baseline_effective_mr=50.0).amount == mitigate_declared(
+            100.0, "physical", 50.0
+        )
 
 
 # ---------------------------------------------------------------------------
@@ -3591,9 +3032,7 @@ def _routing_slot():
     champion = gs.fetch_champion_data()[_ON_HIT_PROBE_CHAMPION]
     by_name = {data["name"]: data for data in gs.fetch_item_data().values()}
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(
-            pair_engine, SWING_SEED_STEP.__name__, _stamping(SWING_SEED_STEP, capture)
-        )
+        patch.setattr(pair_engine, SWING_SEED_STEP.__name__, _stamping(SWING_SEED_STEP, capture))
         run_fight(
             champion,
             18,
@@ -3617,9 +3056,7 @@ def _routing_slot():
 def _routing_provenance():
     """The routing this family declares, built from its own compiled fields."""
     slot = _routing_slot()[0]
-    return RoutingProvenance(
-        slot.rule.mechanic_id, slot.value(secondary_target.DAMAGE_SHARE_FIELD)
-    )
+    return RoutingProvenance(slot.rule.mechanic_id, slot.value(secondary_target.DAMAGE_SHARE_FIELD))
 
 
 class TestTheRouterDeclaresNoMagnitude:
@@ -3634,10 +3071,7 @@ class TestTheRouterDeclaresNoMagnitude:
         becoming a second producer of a number a source family declares.
         """
         slot = _routing_slot()[0]
-        assert {field.name for field in slot.fields} == {
-            secondary_target.MAX_TARGETS_FIELD,
-            secondary_target.DAMAGE_SHARE_FIELD,
-        }
+        assert {field.name for field in slot.fields} == {secondary_target.MAX_TARGETS_FIELD, secondary_target.DAMAGE_SHARE_FIELD}
 
     def test_neither_routing_fact_is_a_magnitude(self):
         """A count and a fraction: one bounds subjects, one scales somebody else's.
@@ -3663,10 +3097,7 @@ class TestTheRouterDeclaresNoMagnitude:
         """
         assert (RuleFamily.SECONDARY_TARGET, EngineLane.RECEIPT_WALK) in INTERPRETERS
         slot = _routing_slot()[0]
-        assert {field.name for field in slot.fields} == {
-            secondary_target.MAX_TARGETS_FIELD,
-            secondary_target.DAMAGE_SHARE_FIELD,
-        }
+        assert {field.name for field in slot.fields} == {secondary_target.MAX_TARGETS_FIELD, secondary_target.DAMAGE_SHARE_FIELD}
 
 
 class TestARoutedPacketIsTheSourceFamilysNumber:
@@ -3683,9 +3114,7 @@ class TestARoutedPacketIsTheSourceFamilysNumber:
         """
         slot, attack_damage, effectiveness, *_ = _routing_slot()
         routing = _routing_provenance()
-        source = DeclaredPacket(
-            attack_damage * effectiveness, "physical", "fixture.swing"
-        )
+        source = DeclaredPacket(attack_damage * effectiveness, "physical", "fixture.swing")
         routed = route_declared_packet(source, routing)
         assert routed.raw_amount == slot.bolt_damage(attack_damage) * effectiveness
         # The seed figure, re-measured on 16.16.1 data: Runaan's bolt share
@@ -3746,17 +3175,13 @@ class TestARoutedPacketIsTheSourceFamilysNumber:
         source = DeclaredPacket(100.0, "physical", "fixture.swing")
         for share in (1.5, -0.1):
             with pytest.raises(ValueError, match=re.escape("fixture.rout")):
-                route_declared_packet(
-                    source, RoutingProvenance("fixture.router", share)
-                )
+                route_declared_packet(source, RoutingProvenance("fixture.router", share))
 
 
 class TestTheCopiedRowsMagnitudesBelongToTheOnHitFamily:
     """The routing family's other half, on the copied row."""
 
-    def test_the_first_copied_packet_is_an_on_hit_declaration_priced_at_the_subject(
-        self,
-    ):
+    def test_the_first_copied_packet_is_an_on_hit_declaration_priced_at_the_subject(self):
         """The magnitude is the source family's, and the router declares none.
 
         The first swing lands at its windup, after the opening casts at t=0,
@@ -3769,9 +3194,7 @@ class TestTheCopiedRowsMagnitudesBelongToTheOnHitFamily:
         """
         result, _ = _swing_seed_reading("inert")
         row = result["breakdown"][COPIED_ROW]
-        _, _, effectiveness, strikes, target_health, level, is_melee, stats = (
-            _routing_slot()
-        )
+        _, _, effectiveness, strikes, target_health, level, is_melee, stats = _routing_slot()
         first_swing = float(row["damage_events"][0]["time"])
         subject_health = target_health - sum(
             float(event["damage"])
@@ -3795,13 +3218,9 @@ class TestTheCopiedRowsMagnitudesBelongToTheOnHitFamily:
             if strike.source.damage_type == "physical"
         )
         source = DeclaredPacket(declared, "physical", "blade_of_the_ruined_king.on_hit")
-        routed = route_declared_packet(
-            source, RoutingProvenance(_routing_provenance().router_rule_id, 1.0)
-        )
+        routed = route_declared_packet(source, RoutingProvenance(_routing_provenance().router_rule_id, 1.0))
         price = price_declared_packet(
-            routed,
-            baseline_effective_armor=float(result["effective_armor"]),
-            baseline_effective_mr=float(result["effective_mr"]),
+            routed, baseline_effective_armor=float(result["effective_armor"]), baseline_effective_mr=float(result["effective_mr"])
         )
         # Non-vacuity first: an equality between two zeros proves nothing, and
         # the source declaration is strictly larger than the priced packet
@@ -3810,9 +3229,7 @@ class TestTheCopiedRowsMagnitudesBelongToTheOnHitFamily:
         assert price.amount == float(row["damage_events"][0]["damage"])
         assert routed.rule_id == "blade_of_the_ruined_king.on_hit"
 
-    def test_the_source_family_declares_the_magnitude_and_the_router_declares_none(
-        self,
-    ):
+    def test_the_source_family_declares_the_magnitude_and_the_router_declares_none(self):
         """One producer each, which is what makes the two rows priceable at all.
 
         The magnitudes the copied row carries belong to a family the walk
@@ -3827,14 +3244,7 @@ class TestTheCopiedRowsMagnitudesBelongToTheOnHitFamily:
         assert (RuleFamily.SECONDARY_TARGET, EngineLane.RECEIPT_WALK) in INTERPRETERS
         slot = _routing_slot()[0]
         assert slot.applies_on_hit
-        assert all(
-            field.name
-            in (
-                secondary_target.MAX_TARGETS_FIELD,
-                secondary_target.DAMAGE_SHARE_FIELD,
-            )
-            for field in slot.fields
-        )
+        assert all(field.name in (secondary_target.MAX_TARGETS_FIELD, secondary_target.DAMAGE_SHARE_FIELD) for field in slot.fields)
 
 
 class TestTheCopiedRowPricesFromItsRoutedDeclarations:
@@ -3866,17 +3276,11 @@ class TestTheCopiedRowPricesFromItsRoutedDeclarations:
             events = row["damage_events"]
             assert events, case
             for event in events:
-                packet = declared_packet_of(
-                    event["declared"], str(event["damage_type"]), COPIED_ROW, amps
-                )
+                packet = declared_packet_of(event["declared"], str(event["damage_type"]), COPIED_ROW, amps)
                 price = price_declared_packet(
-                    packet,
-                    baseline_effective_armor=float(result["effective_armor"]),
-                    baseline_effective_mr=float(result["effective_mr"]),
+                    packet, baseline_effective_armor=float(result["effective_armor"]), baseline_effective_mr=float(result["effective_mr"])
                 )
-                assert price.amount == pytest.approx(
-                    float(event["damage"]), rel=1e-12
-                ), case
+                assert price.amount == pytest.approx(float(event["damage"]), rel=1e-12), case
                 # Non-vacuity, and the routing beside it: a pre-mitigation
                 # magnitude is strictly larger than what the subject was paid,
                 # and the packet says who re-delivered it.
@@ -3893,14 +3297,8 @@ class TestTheCopiedRowPricesFromItsRoutedDeclarations:
         naming the wrong one.
         """
         result, _ = _swing_seed_reading("inert")
-        bolt = {
-            AuthoredDeclaration(*event["declared"]).rule_id
-            for event in result["breakdown"][SWING_SEED_ROW]["damage_events"]
-        }
-        copied = {
-            AuthoredDeclaration(*event["declared"]).rule_id
-            for event in result["breakdown"][COPIED_ROW]["damage_events"]
-        }
+        bolt = {AuthoredDeclaration(*event["declared"]).rule_id for event in result["breakdown"][SWING_SEED_ROW]["damage_events"]}
+        copied = {AuthoredDeclaration(*event["declared"]).rule_id for event in result["breakdown"][COPIED_ROW]["damage_events"]}
         assert bolt == {SWING_SEED_RULE}
         assert copied
         assert SWING_SEED_RULE not in copied
@@ -3917,16 +3315,11 @@ class TestTheRoutingReachesTheReceipt:
         asserted is the receipt the kernel writes.
         """
         routing = _routing_provenance()
-        packet = route_declared_packet(
-            DeclaredPacket(252.0, "magic", "wits_end.on_hit"), routing
-        )
+        packet = route_declared_packet(DeclaredPacket(252.0, "magic", "wits_end.on_hit"), routing)
         row = _walk_one_declared_packet(packet)["declared_price"]
         assert row["rule"] == "wits_end.on_hit"
         assert row["raw"] == round(252.0 * routing.damage_share, 6)
-        assert row["routing"] == {
-            "router": routing.router_rule_id,
-            "damage_share": routing.damage_share,
-        }
+        assert row["routing"] == {"router": routing.router_rule_id, "damage_share": routing.damage_share}
 
     def test_a_packet_that_reached_its_subject_directly_publishes_no_routing(self):
         """Absent rather than false: nobody claimed anything about it.
@@ -3935,9 +3328,7 @@ class TestTheRoutingReachesTheReceipt:
         were always present would publish "not routed" as a fact about the
         whole model.
         """
-        row = _walk_one_declared_packet(
-            DeclaredPacket(252.0, "magic", "wits_end.on_hit")
-        )["declared_price"]
+        row = _walk_one_declared_packet(DeclaredPacket(252.0, "magic", "wits_end.on_hit"))["declared_price"]
         assert "routing" not in row
 
     def test_d62_keys_the_two_deliveries_apart_by_their_subject(self):
@@ -3951,10 +3342,7 @@ class TestTheRoutingReachesTheReceipt:
         source = DeclaredPacket(100.0, "physical", "blade_of_the_ruined_king.on_hit")
         routed = route_declared_packet(source, routing)
         assert routed.rule_id == source.rule_id
-        keys = {
-            (source.rule_id, 0, 7),
-            (routed.rule_id, 1, 7),
-        }
+        keys = {(source.rule_id, 0, 7), (routed.rule_id, 1, 7)}
         assert len(keys) == 2
 
 
@@ -3975,12 +3363,7 @@ class TestTemporaryMaximumIsOneRule:
 
     @staticmethod
     def _state(pools):
-        return {
-            "pools": pools,
-            "temporary_health_amount": 0.0,
-            "temporary_health_until": 0.0,
-            "temporary_health_expired_at": None,
-        }
+        return {"pools": pools, "temporary_health_amount": 0.0, "temporary_health_until": 0.0, "temporary_health_expired_at": None}
 
     def test_an_overheal_grant_keeps_the_health_it_was_spent_into(self):
         pools = shield_pools.ShieldPools(health=700.0, max_health=1200.0)
@@ -4001,11 +3384,7 @@ class TestTemporaryMaximumIsOneRule:
         answer.
         """
         pools = shield_pools.build_pools(
-            1000.0,
-            threshold_health_bonus=200.0,
-            threshold_health_heal=300.0,
-            threshold_health_ratio=0.30,
-            threshold_health_duration=5.0,
+            1000.0, threshold_health_bonus=200.0, threshold_health_heal=300.0, threshold_health_ratio=0.30, threshold_health_duration=5.0
         )
         outcome = shield_ledger.absorb(pools, 800.0, "magic", 0.0)
         assert outcome.threshold_health_triggered is True
@@ -4018,11 +3397,7 @@ class TestTemporaryMaximumIsOneRule:
 
     def test_a_lifeline_inside_its_window_is_left_alone(self):
         pools = shield_pools.build_pools(
-            1000.0,
-            threshold_health_bonus=200.0,
-            threshold_health_heal=300.0,
-            threshold_health_ratio=0.30,
-            threshold_health_duration=5.0,
+            1000.0, threshold_health_bonus=200.0, threshold_health_heal=300.0, threshold_health_ratio=0.30, threshold_health_duration=5.0
         )
         shield_ledger.absorb(pools, 800.0, "magic", 0.0)
 
@@ -4048,15 +3423,7 @@ def test_existing_shield_gate_uses_the_cast_time_snapshot_in_both_adapters():
     from src.calculator.program.compile import action_from_event
     from src.calculator.program.views.survival import survival
     from src.calculator.program.walk import walk as run_one_walk
-    from src.calculator.survival import (
-        EVENT_SLOTS,
-        ActionKind,
-        ReceiptLedger,
-        ScoreLedger,
-        TransitionContext,
-        TransitionRank,
-        build_states,
-    )
+    from src.calculator.survival import EVENT_SLOTS, ActionKind, ReceiptLedger, ScoreLedger, TransitionContext, TransitionRank, build_states
 
     combatant = Combatant(
         participant_id="target",
@@ -4065,12 +3432,7 @@ def test_existing_shield_gate_uses_the_cast_time_snapshot_in_both_adapters():
         level=1,
         items=(),
         stats={"health": 100.0, "is_melee": True},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=20.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=20.0, healing_received_multiplier=1.0),
     )
     actions = [
         DamageAction(
@@ -4089,16 +3451,7 @@ def test_existing_shield_gate_uses_the_cast_time_snapshot_in_both_adapters():
             sequence=0,
         ),
         HealAction(
-            sort_key=(
-                1.0,
-                TransitionRank.RECOVERY,
-                0,
-                0,
-                0,
-                "target",
-                "heal",
-                "heal",
-            ),
+            sort_key=(1.0, TransitionRank.RECOVERY, 0, 0, 0, "target", "heal", "heal"),
             time=1.0,
             phase=TransitionRank.RECOVERY,
             kind=ActionKind.HEAL,
@@ -4120,22 +3473,12 @@ def test_existing_shield_gate_uses_the_cast_time_snapshot_in_both_adapters():
         states = build_states([combatant], (0.0,))
         if ledger_cls is ReceiptLedger:
             walk_actions = [action._replace(event={}) for action in actions]
-            ledger = ledger_cls(
-                actions=list(walk_actions),
-                index_of={"target": 0},
-                compile_event=action_from_event,
-                annotating=False,
-            )
+            ledger = ledger_cls(actions=list(walk_actions), index_of={"target": 0}, compile_event=action_from_event, annotating=False)
         else:
             walk_actions = actions
             ledger = ledger_cls(len(actions))
         ctx = TransitionContext(
-            duration=5.0,
-            states=states,
-            combatants=[combatant],
-            index_of={"target": 0},
-            ledger=ledger,
-            regeneration_windows=(None,),
+            duration=5.0, states=states, combatants=[combatant], index_of={"target": 0}, ledger=ledger, regeneration_windows=(None,)
         )
         result = run_one_walk(walk_actions, ctx)
         return survival(roster_program([combatant]), result)["target"]
@@ -4160,12 +3503,7 @@ def _bare_combatant(participant_id: str, health: float) -> Combatant:
         level=1,
         items=(),
         stats={"health": health, "magic_resistance": 0.0},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
@@ -4174,31 +3512,21 @@ class TestARouteInvertsExactly:
     that has to hand a whole packet back after staging a share of it."""
 
     def test_the_share_divides_back_out(self):
-        packet = DeclaredPacket(
-            raw_amount=250.0, damage_type="magic", rule_id="aura", holder_amp=1.0
-        )
-        routed = route_declared_packet(
-            packet, RoutingProvenance("knights_vow.sacrifice", 0.14)
-        )
+        packet = DeclaredPacket(raw_amount=250.0, damage_type="magic", rule_id="aura", holder_amp=1.0)
+        routed = route_declared_packet(packet, RoutingProvenance("knights_vow.sacrifice", 0.14))
         assert routed.raw_amount == pytest.approx(35.0)
         recovered = unroute_declared_packet(routed)
         assert recovered.raw_amount == pytest.approx(packet.raw_amount)
         assert recovered._replace(raw_amount=packet.raw_amount) == packet
 
     def test_an_unrouted_packet_is_returned_untouched(self):
-        packet = DeclaredPacket(
-            raw_amount=250.0, damage_type="magic", rule_id="aura", holder_amp=1.0
-        )
+        packet = DeclaredPacket(raw_amount=250.0, damage_type="magic", rule_id="aura", holder_amp=1.0)
         assert unroute_declared_packet(packet) is packet
         assert unroute_declared_packet(None) is None
 
     def test_a_zero_share_is_refused_rather_than_inverted(self):
         packet = DeclaredPacket(
-            raw_amount=0.0,
-            damage_type="magic",
-            rule_id="aura",
-            holder_amp=1.0,
-            routing=RoutingProvenance("knights_vow.sacrifice", 0.0),
+            raw_amount=0.0, damage_type="magic", rule_id="aura", holder_amp=1.0, routing=RoutingProvenance("knights_vow.sacrifice", 0.0)
         )
         with pytest.raises(ValueError, match="zero share"):
             unroute_declared_packet(packet)
@@ -4222,9 +3550,7 @@ def test_a_cancelled_redirect_restores_the_whole_packet_in_both_lanes():
     holder = _bare_combatant("holder", 100.0)
     parent_slot = EVENT_SLOTS.slot("parent")
     declared_slot = EVENT_SLOTS.slot("declared-parent")
-    aura = DeclaredPacket(
-        raw_amount=100.0, damage_type="magic", rule_id="aura", holder_amp=1.0
-    )
+    aura = DeclaredPacket(raw_amount=100.0, damage_type="magic", rule_id="aura", holder_amp=1.0)
     children = {}
 
     def _parent(aidx, slot, name, amount, original, declaration):
@@ -4289,20 +3615,10 @@ def test_a_cancelled_redirect_restores_the_whole_packet_in_both_lanes():
     plain_parent = _parent(1, parent_slot, "parent", 43.0, 50.0, None)
     plain_child = _child(2, 1, parent_slot, "parent:redirect", 7.0, None)
     declared_parent = _parent(
-        3,
-        declared_slot,
-        "declared-parent",
-        86.0,
-        100.0,
-        route_declared_packet(aura, RoutingProvenance("knights_vow.sacrifice", 0.86)),
+        3, declared_slot, "declared-parent", 86.0, 100.0, route_declared_packet(aura, RoutingProvenance("knights_vow.sacrifice", 0.86))
     )
     declared_child = _child(
-        4,
-        3,
-        declared_slot,
-        "declared-parent:redirect",
-        14.0,
-        route_declared_packet(aura, RoutingProvenance("knights_vow.sacrifice", 0.14)),
+        4, 3, declared_slot, "declared-parent:redirect", 14.0, route_declared_packet(aura, RoutingProvenance("knights_vow.sacrifice", 0.14))
     )
     children = {parent_slot: plain_child, declared_slot: declared_child}
     actions = [opening, plain_parent, plain_child, declared_parent, declared_child]
@@ -4311,18 +3627,8 @@ def test_a_cancelled_redirect_restores_the_whole_packet_in_both_lanes():
         states = build_states([worthy, holder], (0.0, 0.0))
         index_of = {"worthy": 0, "holder": 1}
         if ledger_cls is ReceiptLedger:
-            walk_actions = [
-                action._replace(
-                    event={"_event_id": str(action.aidx), "damage": action.amount}
-                )
-                for action in actions
-            ]
-            ledger = ledger_cls(
-                actions=list(walk_actions),
-                index_of=index_of,
-                compile_event=action_from_event,
-                annotating=False,
-            )
+            walk_actions = [action._replace(event={"_event_id": str(action.aidx), "damage": action.amount}) for action in actions]
+            ledger = ledger_cls(actions=list(walk_actions), index_of=index_of, compile_event=action_from_event, annotating=False)
             live = {slot: walk_actions[child.aidx] for slot, child in children.items()}
         else:
             walk_actions = actions

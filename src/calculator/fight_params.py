@@ -3,7 +3,9 @@ from dataclasses import dataclass
 from typing import Any
 
 from .auto_attack_policy import (
-    AUTO_ATTACK_UPTIME_MODE_CALCULATED, AUTO_ATTACK_UPTIME_MODE_EXPLICIT, AUTO_ATTACK_UPTIME_MODE_LEGACY,
+    AUTO_ATTACK_UPTIME_MODE_CALCULATED,
+    AUTO_ATTACK_UPTIME_MODE_EXPLICIT,
+    AUTO_ATTACK_UPTIME_MODE_LEGACY,
     AUTO_ATTACK_UPTIME_MODES,
 )
 from .cast_dependency import BASE_CAST_SLOTS, orderable_slots
@@ -12,9 +14,20 @@ from .champions.skill_orders import get_ability_rank
 from .combat_events import parse_combat_events, parse_combat_events_mode
 from .fight.config import FightConfig
 from .fight_request_bounds import (
-    _PUBLIC_FIGHT_MODES, DEFAULT_AUTO_ATTACK_UPTIME, DEFAULT_FIGHT_DURATION, DEFAULT_FIGHT_MODE, DEFAULT_TARGET, MAX_ALLIES,
-    MAX_ROTATIONS, ONE_ROTATION_DURATION, _bounded_request_float, _request_minion_type, _request_target_class,
-    _request_target_durability, cast_slot_surface, validate_cast_order_shape,
+    _PUBLIC_FIGHT_MODES,
+    DEFAULT_AUTO_ATTACK_UPTIME,
+    DEFAULT_FIGHT_DURATION,
+    DEFAULT_FIGHT_MODE,
+    DEFAULT_TARGET,
+    MAX_ALLIES,
+    MAX_ROTATIONS,
+    ONE_ROTATION_DURATION,
+    _bounded_request_float,
+    _request_minion_type,
+    _request_target_class,
+    _request_target_durability,
+    cast_slot_surface,
+    validate_cast_order_shape,
 )
 from .item_effects import validate_item_input_options
 from .rank_allocation import validate_manual_ranks
@@ -22,6 +35,7 @@ from .request_parsing import request_bool, request_index_map, request_int
 from .role_quests import max_champion_level, validate_role
 from .rune_effects import rune_page_from_request
 from .stats import resolve_pre_combat_stats
+
 
 @dataclass(frozen=True)
 class FightParams(FightConfig):
@@ -35,7 +49,7 @@ class FightParams(FightConfig):
     ally_stat_bonuses: dict[str, float] | None = None
     enemies_attack: bool = True
 
-    def pre_combat_stats(self, champion_data: dict[str, Any], level: int, items: list[dict[str, Any]],) -> dict[str, float]:
+    def pre_combat_stats(self, champion_data: dict[str, Any], level: int, items: list[dict[str, Any]]) -> dict[str, float]:
         return resolve_pre_combat_stats(
             champion_data,
             level,
@@ -48,30 +62,26 @@ class FightParams(FightConfig):
         )
 
     @classmethod
-    def from_request(cls, data: Mapping[str, Any], *, deterministic: bool = False,) -> "FightParams":
+    def from_request(cls, data: Mapping[str, Any], *, deterministic: bool = False) -> "FightParams":
         fight_mode = data.get("fight_mode", DEFAULT_FIGHT_MODE)
         if not isinstance(fight_mode, str) or fight_mode not in _PUBLIC_FIGHT_MODES:
             raise ValueError("fight_mode must be one_rotation, time_based, timed, or auto_only")
         one_rotation = fight_mode == "one_rotation"
-        auto_attacks_only = (request_bool(data, "auto_attacks_only", False) or fight_mode == "auto_only")
+        auto_attacks_only = request_bool(data, "auto_attacks_only", False) or fight_mode == "auto_only"
         requested_duration = _bounded_request_float(data, "fight_duration", DEFAULT_FIGHT_DURATION)
         requested_uptime = _bounded_request_float(data, "auto_attack_uptime", DEFAULT_AUTO_ATTACK_UPTIME)
         rotation_count = request_int(data, "rotations", 1, minimum=1, maximum=MAX_ROTATIONS)
         uptime_mode = data.get("auto_attack_uptime_mode", AUTO_ATTACK_UPTIME_MODE_LEGACY)
-        if (not isinstance(uptime_mode, str) or uptime_mode not in AUTO_ATTACK_UPTIME_MODES):
+        if not isinstance(uptime_mode, str) or uptime_mode not in AUTO_ATTACK_UPTIME_MODES:
             raise ValueError("auto_attack_uptime_mode must be legacy, explicit, or calculated")
 
         if one_rotation:
             duration = ONE_ROTATION_DURATION
-            uptime = (requested_uptime if uptime_mode == AUTO_ATTACK_UPTIME_MODE_EXPLICIT else 0.0)
+            uptime = requested_uptime if uptime_mode == AUTO_ATTACK_UPTIME_MODE_EXPLICIT else 0.0
         else:
             duration = requested_duration
             include_autos = request_bool(data, "include_auto_attacks", False)
-            uptime = (
-                requested_uptime
-                if (include_autos or auto_attacks_only or uptime_mode == AUTO_ATTACK_UPTIME_MODE_CALCULATED)
-                else 0.0
-            )
+            uptime = requested_uptime if (include_autos or auto_attacks_only or uptime_mode == AUTO_ATTACK_UPTIME_MODE_CALCULATED) else 0.0
 
         ability_ranks = data.get("ability_ranks")
         if ability_ranks is not None and not isinstance(ability_ranks, Mapping):
@@ -81,9 +91,7 @@ class FightParams(FightConfig):
             raise ValueError("champion_options must be an object")
         item_options = validate_item_input_options(data.get("item_options"))
         support_target_selections = request_index_map(
-            data.get("support_target_selections"),
-            field="support_target_selections",
-            maximum_index=MAX_ALLIES - 1,
+            data.get("support_target_selections"), field="support_target_selections", maximum_index=MAX_ALLIES - 1
         )
         rune_page, keystone_options = rune_page_from_request(data)
         role = validate_role(data.get("role"))
@@ -150,7 +158,7 @@ class FightParams(FightConfig):
             "roster_target_count": float(self.roster_target_count),
         }
 
-    def validate_for_champion(self, champion_name: str, level: int, *, kit: Mapping[str, Any] | None = None,) -> None:
+    def validate_for_champion(self, champion_name: str, level: int, *, kit: Mapping[str, Any] | None = None) -> None:
         if level > max_champion_level(self.role, self.role_quest_complete):
             raise ValueError(f"Level {level} requires the completed top role quest")
 

@@ -11,10 +11,9 @@ from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 
 _demon_shade = no_damage_slot(
-    "Camouflage and low-health regeneration are self-state; no outgoing "
-    "damage is implied.",
-    name="Demon Shade",
+    "Camouflage and low-health regeneration are self-state; no outgoing " "damage is implied.", name="Demon Shade"
 )
+
 
 @ranked_slot
 def _hate_spike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -24,26 +23,25 @@ def _hate_spike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
     spike = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     marked_bonus = extract_named(ability, "Bonus Magic Damage", rank, ctx.stats, ctx.target)
     total = dart + recasts * (spike + (marked_bonus if marked else 0.0))
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     parts = [DamagePart("magic", dart, time_offset=0.3)]
-    parts.extend(DamagePart("magic", spike + (marked_bonus if marked else 0.0), time_offset=0.6 + 0.3 * index,) for index in range(recasts))
+    parts.extend(DamagePart("magic", spike + (marked_bonus if marked else 0.0), time_offset=0.6 + 0.3 * index) for index in range(recasts))
     entry["parts"] = tuple(parts)
-    entry["detail"] = (f"Dart plus {recasts} recast spike(s); mark bonus {'on' if marked else 'off'}.")
+    entry["detail"] = f"Dart plus {recasts} recast spike(s); mark bonus {'on' if marked else 'off'}."
     return entry
+
 
 @ranked_slot
 def _allure(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     entry = no_damage(
-        ctx,
-        name=ability_name(ability),
-        reason=("Charm/slow is selected from the full W entry; champion target is the " "default branch."),
+        ctx, name=ability_name(ability), reason=("Charm/slow is selected from the full W entry; champion target is the " "default branch.")
     )
     if entry is None:
         return None
     if bool(ctx.option("w_charmed")):
         shred = extract_value(ability, "Magic Resistance Reduction", rank)
         entry["target_debuff"] = {"mr_reduction_percent": shred, "duration": 4.0}
-        entry["detail"] = (f"Charmed champion branch: {shred:g}% magic-resistance reduction for 4 seconds.")
+        entry["detail"] = f"Charmed champion branch: {shred:g}% magic-resistance reduction for 4 seconds."
         if bool(ctx.option("w_charm_triggered")):
             entry["control_events"] = (
                 ControlEvent(
@@ -54,8 +52,9 @@ def _allure(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] 
                     scope=ControlScope.ONE_TARGET,
                 ),
             )
-            entry["detail"] += (" The matured mark is explicitly expunged by a later hit at " "the 2.5 second trigger boundary.")
+            entry["detail"] += " The matured mark is explicitly expunged by a later hit at " "the 2.5 second trigger boundary."
     return entry
+
 
 def _whiplash(ctx: SlotCtx) -> dict[str, Any] | None:
     empowered = bool(ctx.option("e_empowered"))
@@ -69,13 +68,14 @@ def _whiplash(ctx: SlotCtx) -> dict[str, Any] | None:
         return None
     attr = "Empowered Magic Damage" if empowered else "Magic Damage"
     value = extract_named(ability, attr, rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(base_ability, rank), value, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(base_ability, rank), value, "magic")
     entry["parts"] = (DamagePart("magic", value),)
     entry["event_order_certified"] = "single_hit"
     entry["target_max_health_sensitive"] = True
     entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
     entry["detail"] = "Empowered Whiplash applies on-hit only to its primary target."
     return entry
+
 
 _last_caress = named_damage(
     lambda ctx: ("Empowered Damage" if bool(ctx.option("r_execute_ready")) else "Magic Damage"),

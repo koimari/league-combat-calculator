@@ -11,7 +11,8 @@ from .survival.phases import TransitionRank
 
 _SELF_STATE_EVENT_KINDS = frozenset({"spell_shield", "stasis", "invulnerability", "untargetable", "crowd_control", "damage_modifier"})
 
-def derive_self_state_effects(ability_damages: Mapping[str, Any], cast_timeline: Iterable[dict[str, Any]],) -> list[dict[str, Any]]:
+
+def derive_self_state_effects(ability_damages: Mapping[str, Any], cast_timeline: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
     effects: list[dict[str, Any]] = []
     for slot, entry in ability_damages.items():
         if not isinstance(entry, Mapping):
@@ -57,7 +58,7 @@ def derive_self_state_effects(ability_damages: Mapping[str, Any], cast_timeline:
                     "rank": entry.get("rank", 0),
                     "_event_id": f"self_state:{slot}:{cast_index}:{state_index}",
                 }
-                for field in ("on_block_heal_amount", "on_block_heal_delay", "on_block_heal_source",):
+                for field in ("on_block_heal_amount", "on_block_heal_delay", "on_block_heal_source"):
                     if field in raw_event:
                         event[field] = raw_event[field]
                 if "source_atoms" in raw_event:
@@ -65,7 +66,7 @@ def derive_self_state_effects(ability_damages: Mapping[str, Any], cast_timeline:
                     if not isinstance(atoms, list) or not all(isinstance(atom, Mapping) for atom in atoms):
                         raise ValueError(f"{slot} self state source_atoms must be a list " "of atom objects")
                     event["source_atoms"] = [dict(atom) for atom in atoms]
-                for field in ("multiplier", "amount", "armor_reduction_percent", "mr_reduction_percent",):
+                for field in ("multiplier", "amount", "armor_reduction_percent", "mr_reduction_percent"):
                     if field in raw_event:
                         try:
                             number = float(raw_event[field])
@@ -98,4 +99,4 @@ def derive_self_state_effects(ability_damages: Mapping[str, Any], cast_timeline:
                         raise ValueError(f"{slot} self state source_atoms must be a list of atoms")
                     event["source_atoms"] = [dict(atom) for atom in atoms]
                 effects.append(event)
-    return sorted(effects, key=lambda event: (float(event["time"]), str(event["source_key"]), str(event["_event_id"]),),)
+    return sorted(effects, key=lambda event: (float(event["time"]), str(event["source_key"]), str(event["_event_id"])))

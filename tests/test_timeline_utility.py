@@ -19,13 +19,7 @@ from src.calculator.timeline.utility import _utility_outcome_receipt
 def _actor() -> Combatant:
     """One item-less actor: of the actor the receipt reads only the items."""
     return Combatant(
-        participant_id="main",
-        team="main",
-        champion_data={"name": "Ahri"},
-        level=18,
-        items=(),
-        stats={},
-        defenses=StartingDefenses(),
+        participant_id="main", team="main", champion_data={"name": "Ahri"}, level=18, items=(), stats={}, defenses=StartingDefenses()
     )
 
 
@@ -34,18 +28,8 @@ def test_each_support_row_folds_into_its_own_dimension_and_defaults_the_rest():
     receipt = _utility_outcome_receipt(
         _actor(),
         [
-            {
-                "kind": "movement",
-                "amount": 30.0,
-                "duration": 2.0,
-                "applied_amount": 30.0,
-            },
-            {
-                "kind": "slow",
-                "slow_percent": 40.0,
-                "duration": 1.5,
-                "applied_amount": 40.0,
-            },
+            {"kind": "movement", "amount": 30.0, "duration": 2.0, "applied_amount": 30.0},
+            {"kind": "slow", "slow_percent": 40.0, "duration": 1.5, "applied_amount": 40.0},
             {"kind": "economy", "gold_amount": 350.0, "applied_amount": 350.0},
         ],
         [],

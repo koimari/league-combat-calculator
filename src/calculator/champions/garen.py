@@ -11,7 +11,7 @@ from .module_helpers import named_damage, no_damage_slot, ranked_slot
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 
-_perseverance = no_damage_slot("Out-of-combat regeneration is self sustain, not outgoing damage.", name="Perseverance",)
+_perseverance = no_damage_slot("Out-of-combat regeneration is self sustain, not outgoing damage.", name="Perseverance")
 
 _decisive_strike = named_damage(
     "Bonus Physical Damage",
@@ -19,13 +19,13 @@ _decisive_strike = named_damage(
     basic_damage=True,
     event_order_certified="single_hit",
     empowers_next_auto=True,
-    detail="One uncancellable, silencing empowered basic attack; slow cleanse/movement "
-    "speed are state-only.",
+    detail="One uncancellable, silencing empowered basic attack; slow cleanse/movement " "speed are state-only.",
 )
 
-_courage = no_damage_slot("Courage resist stacks, shield and damage reduction are defensive state.", name="Courage",)
+_courage = no_damage_slot("Courage resist stacks, shield and damage reduction are defensive state.", name="Courage")
 
 _courage.phase = BUFF
+
 
 @ranked_slot
 def _judgment(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -34,14 +34,14 @@ def _judgment(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any
     spins = min(max(spins, 7), 15)
     attr = "Increased Damage Per Spin" if nearest else "Physical Damage Per Spin"
     per_spin = extract_named(ability, attr, rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_spin * spins, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_spin * spins, "physical")
     entry["parts"] = (DamagePart("physical", per_spin, count=spins, time_offset=0.0, hit_interval=3.0 / spins),)
     entry["detail"] = (
-        f"{spins} spin(s); nearest-target 25% branch={'on' if nearest else 'off'}. Six "
-        f"hits apply the sourced 25% armor reduction."
+        f"{spins} spin(s); nearest-target 25% branch={'on' if nearest else 'off'}. Six " f"hits apply the sourced 25% armor reduction."
     )
     entry["target_debuff"] = {"armor_reduction_percent": 25.0, "duration": 6.0, "threshold_hits": 6}
     return entry
+
 
 _demacian_justice = named_damage(
     "True Damage",
@@ -49,14 +49,14 @@ _demacian_justice = named_damage(
     time_offset=0.435,
     event_order_certified="single_hit",
     target_max_health_sensitive=True,
-    detail="True damage scales from target missing health; the execute/reveal threshold "
-    "is target state.",
+    detail="True damage scales from target missing health; the execute/reveal threshold " "is target state.",
 )
 
 SLOTS = {"P": _perseverance, "Q": _decisive_strike, "W": _courage, "E": _judgment, "R": _demacian_justice}
 MODULE_CC = {"Q": "none", "E": "none", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities = build_parser(SLOTS, "Garen", cc_kinds=MODULE_CC)
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -94,5 +94,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             sequence += 1
             tick += 0.5
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Garen")(derive_self_healing)

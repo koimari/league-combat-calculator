@@ -58,9 +58,7 @@ def test_former_withholding_has_a_complete_event_timeline(data_key, display_name
 
 def test_multi_hit_and_state_packets_are_not_generated_single_hits():
     kalista = get_champion("Kalista")
-    kalista_abilities, _ = _fight(
-        kalista, options={"rend_stacks": 3, "soul_mark_proc": True}
-    )
+    kalista_abilities, _ = _fight(kalista, options={"rend_stacks": 3, "soul_mark_proc": True})
     assert kalista_abilities["E"]["detail"] == "3 Rend stack(s)"
     assert "W" in kalista_abilities
 

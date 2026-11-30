@@ -17,11 +17,12 @@ _W_ATTACKS_PER_SECOND = data_value(_URGOT_W_SPELL, "WAttacksPerSecond")
 _W_SHOTS = int(_W_DURATION * _W_ATTACKS_PER_SECOND)
 _W_TICK_INTERVAL = 1.0 / _W_ATTACKS_PER_SECOND
 
+
 @ranked_slot
 def _purge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_shot = extract_named(ability, "Modified Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_shot * _W_SHOTS, "physical",)
-    entry["parts"] = (DamagePart("physical", per_shot, count=_W_SHOTS, time_offset=0.0, hit_interval=_W_TICK_INTERVAL,),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_shot * _W_SHOTS, "physical")
+    entry["parts"] = (DamagePart("physical", per_shot, count=_W_SHOTS, time_offset=0.0, hit_interval=_W_TICK_INTERVAL),)
     entry["dot_duration"] = _W_DURATION
     entry["detail"] = (
         f"{_W_SHOTS} sourced shots over {_W_DURATION:g}s at the fixed 3.0 "
@@ -30,6 +31,7 @@ def _purge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] |
     )
     return entry
 
+
 def _echoing_flames_per_proc(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     ad_percent = extract_value(ability, "Per-Level Scaling", ctx.level, 0)
     max_hp_percent = extract_value(ability, "Max Health Damage", ctx.level, 0)
@@ -37,10 +39,11 @@ def _echoing_flames_per_proc(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     target_max = float(ctx.target_stat("target_max_health") or 0.0)
     return ad_percent / 100.0 * ad + max_hp_percent / 100.0 * target_max
 
+
 @ranked_slot
 def _fear_beyond_death(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     value = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical")
     entry["parts"] = (DamagePart("physical", value),)
     entry["event_order_certified"] = "single_hit"
     entry["detail"] = (
@@ -51,13 +54,9 @@ def _fear_beyond_death(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict
     )
     return entry
 
+
 _echoing_flames_proc = proc_damage(
-    _echoing_flames_per_proc,
-    "physical",
-    count_option="p_legs",
-    default_count=1,
-    name="Echoing Flames",
-    phase_order_events=True,
+    _echoing_flames_per_proc, "physical", count_option="p_legs", default_count=1, name="Echoing Flames", phase_order_events=True
 )
 
 MODULE_CC = {"Q": "slow", "W": "none", "E": "immobilize", "R": "slow", "P": "none"}

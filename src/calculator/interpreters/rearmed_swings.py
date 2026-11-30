@@ -7,6 +7,7 @@ from ..item_behavior import SwingScheduleRule
 from ..stat_formulas import calculate_attack_speed
 from ..value_ref import resolve
 
+
 @dataclass(frozen=True, slots=True)
 class DecayingStackRamp:
     per_stack: float
@@ -21,6 +22,7 @@ class DecayingStackRamp:
         first = self.per_stack if self.first_stack is None else self.first_stack
         return 100.0 * (first + (live - 1) * self.per_stack)
 
+
 @dataclass(frozen=True, slots=True)
 class RearmedWindow:
     bonus_percent: float
@@ -30,7 +32,8 @@ class RearmedWindow:
     refund_per_crit: float
 
     def refund(self, critical_chance: float) -> float:
-        return (self.refund_per_attack + max(0.0, min(1.0, float(critical_chance))) * self.refund_per_crit)
+        return self.refund_per_attack + max(0.0, min(1.0, float(critical_chance))) * self.refund_per_crit
+
 
 @dataclass(frozen=True, slots=True)
 class ActiveWindow:
@@ -40,6 +43,7 @@ class ActiveWindow:
 
     def bonus_at(self, time: float) -> float:
         return self.bonus_percent if self.start <= time < self.end else 0.0
+
 
 @dataclass(frozen=True, slots=True)
 class SwingSchedule:
@@ -53,6 +57,7 @@ class SwingSchedule:
 
     def schedules(self, *, one_rotation: bool) -> bool:
         return self.schedules_single_rotation or not one_rotation
+
 
 def _merged_schedule(declared: Sequence[SwingScheduleRule], level: int) -> SwingSchedule | None:
     if not declared:
@@ -76,9 +81,11 @@ def _merged_schedule(declared: Sequence[SwingScheduleRule], level: int) -> Swing
                 refund_per_attack=resolve(declared_window.refund_per_attack, level),
                 refund_per_crit=resolve(declared_window.refund_per_crit, level),
             )
-    return SwingSchedule(ramp=ramp, window=window, schedules_single_rotation=any(rule.schedules_single_rotation for rule in declared),)
+    return SwingSchedule(ramp=ramp, window=window, schedules_single_rotation=any(rule.schedules_single_rotation for rule in declared))
+
 
 _SWING_EPSILON = 1e-12
+
 
 def swing_times(
     schedule: SwingSchedule,
@@ -98,8 +105,7 @@ def swing_times(
         return ()
     ramp, window = schedule.ramp, schedule.window
     opening_rate = (
-        calculate_attack_speed(attack_speed, attack_speed_ratio, 0.0 if active_window is None else active_window.bonus_at(0.0),)
-        * uptime
+        calculate_attack_speed(attack_speed, attack_speed_ratio, 0.0 if active_window is None else active_window.bonus_at(0.0)) * uptime
     )
     if opening_rate <= 0.0:
         return ()
@@ -124,7 +130,7 @@ def swing_times(
         if kit_ramp is None:
             kit_stack_times.clear()
         else:
-            while (admitted < len(pending_ability_stacks) and pending_ability_stacks[admitted] <= current + _SWING_EPSILON):
+            while admitted < len(pending_ability_stacks) and pending_ability_stacks[admitted] <= current + _SWING_EPSILON:
                 kit_stack_times.append(pending_ability_stacks[admitted])
                 admitted += 1
             kit_stack_times[:] = [start for start in kit_stack_times if current - start < kit_ramp.stack_duration]
@@ -133,7 +139,7 @@ def swing_times(
             bonus += active_window.bonus_at(current)
         rate = calculate_attack_speed(attack_speed, attack_speed_ratio, bonus) * uptime
         if window is not None and not first_attack and current < active_until:
-            rate += (calculate_attack_speed(0.0, attack_speed_ratio, window.bonus_percent) * uptime)
+            rate += calculate_attack_speed(0.0, attack_speed_ratio, window.bonus_percent) * uptime
         if rate <= 0.0:
             break
         next_time = current + 1.0 / rate

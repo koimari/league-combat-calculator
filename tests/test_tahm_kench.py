@@ -11,9 +11,7 @@ from tests import cc_review
 def _q_parts(stacks: int):
     """Tongue Lash's parts at a stack count, through the module."""
     data = cc_review.kit("Tahm Kench")
-    results = tahm_kench.parse_abilities(
-        data, 18, 0.0, champion_options={"q_passive_stacks": stacks}
-    )
+    results = tahm_kench.parse_abilities(data, 18, 0.0, champion_options={"q_passive_stacks": stacks})
     return results["Q"]["parts"]
 
 
@@ -22,17 +20,10 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Tahm Kench")
-        assert tahm_kench.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "W": "immobilize",
-            "R": "suppression",
-            "P": "none",
-        }
+        assert tahm_kench.MODULE_CC == {"Q": CC_PER_PART, "W": "immobilize", "R": "suppression", "P": "none"}
         # Abyssal Dive lands two immobilize kinds at once, so the reviewed
         # kind is the un-narrowed one.
-        assert "knocking them up and stunning them for 1 second" in (
-            cc_review.slot_text(data, "W")
-        )
+        assert "knocking them up and stunning them for 1 second" in (cc_review.slot_text(data, "W"))
         # Devour "can only be cast on enemies with 3 stacks", whose bonus is
         # the suppression the Regurgitate damage is the end of.
         assert "suppressed during devour's cast time" in cc_review.slot_text(data, "R")

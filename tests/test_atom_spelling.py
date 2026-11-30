@@ -6,13 +6,7 @@ from src.calculator.atom_spelling import _stat_unit
 
 
 @pytest.mark.parametrize(
-    ("field", "unit"),
-    [
-        ("flat", "flat"),
-        ("perLevel", "per_level"),
-        ("percent", "percent"),
-        ("percentPerLevel", "percent_per_level"),
-    ],
+    ("field", "unit"), [("flat", "flat"), ("perLevel", "per_level"), ("percent", "percent"), ("percentPerLevel", "percent_per_level")]
 )
 def test_each_cached_spelling_has_its_unit(field, unit):
     assert _stat_unit(field) == unit

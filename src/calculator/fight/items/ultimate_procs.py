@@ -4,7 +4,8 @@ from ..results import RotationResult
 from ..state import FightState, _damage_inputs
 from .cast_procs import _proc_declaration
 
-def _add_ultimate_proc_damage(state: FightState, rotation: RotationResult,) -> None:
+
+def _add_ultimate_proc_damage(state: FightState, rotation: RotationResult) -> None:
     resists = state.resists
     for effect in state.declared.cast_procs.ultimate_procs:
         r_info = state.ability_damages.get("R")

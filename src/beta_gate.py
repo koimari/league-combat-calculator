@@ -32,6 +32,7 @@ _GATE_RULE = (
     "FAIL = any criterion missed 2 weeks running"
 )
 
+
 def _naive_utc(value: datetime | None) -> datetime:
     if value is None:
         return datetime.now(UTC).replace(tzinfo=None)
@@ -39,20 +40,24 @@ def _naive_utc(value: datetime | None) -> datetime:
         return value.astimezone(UTC).replace(tzinfo=None)
     return value
 
+
 class Window(NamedTuple):
     start: datetime
     end: datetime
 
+
 def _week_windows(beta_start: datetime, weeks: int) -> list[Window]:
-    return [Window(beta_start + timedelta(days=7 * index), beta_start + timedelta(days=7 * (index + 1)),) for index in range(weeks)]
+    return [Window(beta_start + timedelta(days=7 * index), beta_start + timedelta(days=7 * (index + 1))) for index in range(weeks)]
+
 
 def _activity_rows(db_module: Any, window: Window) -> list[tuple[str | None, datetime]]:
     rows: list[tuple[str | None, datetime]] = []
     with db_module.session() as db_session:
-        for model in (db_module.Build, db_module.ShareLink, db_module.ValidationFeedback, db_module.MetricsEvent,):
+        for model in (db_module.Build, db_module.ShareLink, db_module.ValidationFeedback, db_module.MetricsEvent):
             statement = select(model.session_id, model.created_at).where(model.created_at >= window.start, model.created_at <= window.end)
             rows.extend(db_session.execute(statement).all())
     return rows
+
 
 def _receipt_count(db_module: Any, window: Window) -> int:
     with db_module.session() as db_session:
@@ -63,14 +68,13 @@ def _receipt_count(db_module: Any, window: Window) -> int:
         )
         return len(db_session.execute(statement).scalars().all())
 
+
 def _bias_flagged_count(db_module: Any, end: datetime) -> int:
     with db_module.session() as db_session:
         rows = db_session.execute(
-            select(
-                db_module.ValidationFeedback.champion,
-                db_module.ValidationFeedback.delta,
-                db_module.ValidationFeedback.expected,
-            ).where(db_module.ValidationFeedback.created_at <= end)
+            select(db_module.ValidationFeedback.champion, db_module.ValidationFeedback.delta, db_module.ValidationFeedback.expected).where(
+                db_module.ValidationFeedback.created_at <= end
+            )
         ).all()
     by_champion: dict[str, dict[str, float | int]] = {}
     for champion, delta, expected in rows:
@@ -87,11 +91,9 @@ def _bias_flagged_count(db_module: Any, end: datetime) -> int:
         entry["n"] += 1
         entry["bias_sum"] += delta / expected_tdd * 100.0
     return sum(
-        1
-        for entry in by_champion.values()
-        if entry["n"] >= BIAS_MIN_RECEIPTS
-        and abs(entry["bias_sum"] / entry["n"]) > BIAS_MAX_PERCENT
+        1 for entry in by_champion.values() if entry["n"] >= BIAS_MIN_RECEIPTS and abs(entry["bias_sum"] / entry["n"]) > BIAS_MAX_PERCENT
     )
+
 
 def _staleness_report(staleness_path: str | Path) -> dict | None:
     path = Path(staleness_path)
@@ -103,6 +105,7 @@ def _staleness_report(staleness_path: str | Path) -> dict | None:
     except (json.JSONDecodeError, OSError):
         return None
 
+
 def _checked_at_naive(report: dict | None) -> datetime | None:
     raw = report.get("checked_at") if isinstance(report, dict) else None
     if not isinstance(raw, str):
@@ -112,6 +115,7 @@ def _checked_at_naive(report: dict | None) -> datetime | None:
     except ValueError:
         return None
     return _naive_utc(parsed)
+
 
 def _stale_flag_count(report: dict | None) -> int:
     if not isinstance(report, dict):
@@ -124,7 +128,8 @@ def _stale_flag_count(report: dict | None) -> int:
         count += sum(1 for entry in entries.values() if isinstance(entry, dict) and entry.get("stale"))
     return count
 
-def _session_timeline(rows: Iterable[tuple[str | None, datetime]],) -> dict[str, list[datetime]]:
+
+def _session_timeline(rows: Iterable[tuple[str | None, datetime]]) -> dict[str, list[datetime]]:
     timeline: dict[str, list[datetime]] = {}
     for session_id, created_at in rows:
         if not session_id:
@@ -134,7 +139,8 @@ def _session_timeline(rows: Iterable[tuple[str | None, datetime]],) -> dict[str,
         stamps.sort()
     return timeline
 
-def _retention_metrics(timeline: Mapping[str, list[datetime]], start: datetime, end: datetime, now: datetime,) -> dict:
+
+def _retention_metrics(timeline: Mapping[str, list[datetime]], start: datetime, end: datetime, now: datetime) -> dict:
     cohort = {session_id: stamps for session_id, stamps in timeline.items() if start <= stamps[0] < end}
     eligible = {session_id: stamps for session_id, stamps in cohort.items() if now - stamps[0] >= timedelta(days=RETENTION_WINDOW_DAYS)}
     if not eligible:
@@ -161,13 +167,9 @@ def _retention_metrics(timeline: Mapping[str, list[datetime]], start: datetime, 
         "detail": (f"{numerator}/{denominator} sessions first active in range returned " f"within {RETENTION_WINDOW_DAYS} days"),
     }
 
+
 def _staleness_week(
-    report: dict | None,
-    checked_at: datetime | None,
-    wk_start: datetime,
-    _wk_end: datetime,
-    *,
-    effective_end: datetime,
+    report: dict | None, checked_at: datetime | None, wk_start: datetime, _wk_end: datetime, *, effective_end: datetime
 ) -> dict:
     if report is None:
         return {"status": "fail", "detail": "no staleness report on disk (run patch regression)"}
@@ -184,6 +186,7 @@ def _staleness_week(
     if age_hours > STALE_MAX_HOURS:
         return {"status": "fail", "detail": (f"staleness report {age_hours:.1f}h old at week end " f"(SLA {STALE_MAX_HOURS}h)")}
     return {"status": "pass", "detail": f"staleness report {age_hours:.1f}h old at week end"}
+
 
 def _weekly_gate(week_results: Sequence[dict]) -> str:
     judged = [result["status"] for result in week_results[-2:] if result.get("complete") and result["status"] in ("pass", "fail")]

@@ -6,10 +6,11 @@ from ..results import RotationResult
 from ..state import FightState
 from .account import StackEvent, _resource_ledger, _StackAccount, walks_for
 
+
 def _add_ksante_path_maker(state: FightState, rotation: RotationResult) -> None:
     if not walks_for(state, "K'Sante"):
         return
-    if (KSANTE_PATH_MAKER_CHARGE not in state.champion_options and KSANTE_ALL_OUT not in state.champion_options):
+    if KSANTE_PATH_MAKER_CHARGE not in state.champion_options and KSANTE_ALL_OUT not in state.champion_options:
         return
 
     w_entry = state.ability_damages.get("W")
@@ -43,7 +44,7 @@ def _add_ksante_path_maker(state: FightState, rotation: RotationResult) -> None:
                 )
             )
     else:
-        account.add(StackEvent("deny", 0.0, 0.0, "w_unavailable", accepted=False, reason="w_unavailable — no W cast",))
+        account.add(StackEvent("deny", 0.0, 0.0, "w_unavailable", accepted=False, reason="w_unavailable — no W cast"))
 
     if missing_bonus_state:
         account.add(
@@ -53,36 +54,31 @@ def _add_ksante_path_maker(state: FightState, rotation: RotationResult) -> None:
                 0.0,
                 "w_missing_resist_state",
                 accepted=False,
-                reason="w_missing_resist_state — bonus armor/magic resistance absent; "
-                "the resist terms priced at 0 (no invented stats)",
+                reason="w_missing_resist_state — bonus armor/magic resistance absent; " "the resist terms priced at 0 (no invented stats)",
                 fields={"event": "missing_resist_state", "event_time": 0.0},
             )
         )
     for source, reason in (
         (
             "r_resist_conversion",
-            "unsupported_state:r_resist_conversion — the All Out "
-            "armor/MR-to-AD resist conversion is state, never priced",
+            "unsupported_state:r_resist_conversion — the All Out " "armor/MR-to-AD resist conversion is state, never priced",
         ),
         (
             "w_multi_target_dash",
-            "unsupported_claim:w_multi_target_dash — the W dash passes "
-            "through enemies; the model prices ONE champion target",
+            "unsupported_claim:w_multi_target_dash — the W dash passes " "through enemies; the model prices ONE champion target",
         ),
         (
             "w_knockback_stun_control",
-            "unsupported_claim:w_knockback_stun_control — the W "
-            "knockback/stun control is state/utility, not damage",
+            "unsupported_claim:w_knockback_stun_control — the W " "knockback/stun control is state/utility, not damage",
         ),
         (
             "w_monster_damage_cap",
-            "unsupported_claim:w_monster_damage_cap — the Monster Damage "
-            "Cap row is monster-only, never priced for champion fights",
+            "unsupported_claim:w_monster_damage_cap — the Monster Damage " "Cap row is monster-only, never priced for champion fights",
         ),
-        ("w_health_threshold", "unsupported_state:w_health_threshold — the All Out 65% " "health threshold is named state, never priced",),
+        ("w_health_threshold", "unsupported_state:w_health_threshold — the All Out 65% " "health threshold is named state, never priced"),
     ):
-        account.add(StackEvent("deny", 0.0, 0.0, source, accepted=False, reason=reason, fields={"event": source, "event_time": 0.0},))
-    account.add(StackEvent("deny", 0.0, 0.0, "w_event_without_identity", accepted=False, reason="missing_identity",))
+        account.add(StackEvent("deny", 0.0, 0.0, source, accepted=False, reason=reason, fields={"event": source, "event_time": 0.0}))
+    account.add(StackEvent("deny", 0.0, 0.0, "w_event_without_identity", accepted=False, reason="missing_identity"))
 
     _resource_ledger(rotation)["w"] = {
         "contract": "resource_ledger_v1",

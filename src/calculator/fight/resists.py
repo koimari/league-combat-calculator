@@ -2,7 +2,8 @@ from dataclasses import dataclass, field
 
 from ..ability_spec import DamageClass
 from ..interpreters import resistance_shred
-from ..resistance import (apply_armor_penetration, apply_magic_penetration, apply_resistance, reduce_resistance,)
+from ..resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance, reduce_resistance
+
 
 @dataclass
 class Resists:
@@ -50,10 +51,10 @@ class Resists:
 
     def _select_mr(self) -> None:
         if self.mr_shred is None or self.shred_stacks <= 0:
-            self.effective_mr = (self.effective_mr_post_ult if self.ult_cast else self.effective_mr_pre_ult)
+            self.effective_mr = self.effective_mr_post_ult if self.ult_cast else self.effective_mr_pre_ult
             return
         base = self.reduced_mr if self.ult_cast else self.base_mr
-        stacked = max(reduce_resistance(base, self.mr_shred.reduction_percent(self.shred_stacks)), min(0.0, base),)
+        stacked = max(reduce_resistance(base, self.mr_shred.reduction_percent(self.shred_stacks)), min(0.0, base))
         self.effective_mr = apply_magic_penetration(stacked, self.magic_pen_flat, self.effective_magic_pen_percent)
 
     def _served_pen(self, stat_pen: float) -> float:
@@ -111,7 +112,8 @@ class Resists:
         self.shredded_targets.append((self.target_armor, self.base_mr))
         self._resolve_mr_from_target()
 
-def _mitigate(raw_damage: float, damage_type: str, resists: Resists, magic_amp: float, *, ability_mr: float | None = None,) -> float:
+
+def _mitigate(raw_damage: float, damage_type: str, resists: Resists, magic_amp: float, *, ability_mr: float | None = None) -> float:
     damage_class = DamageClass.named(damage_type)
     if damage_class is DamageClass.MAGIC:
         mr = resists.effective_mr if ability_mr is None else ability_mr
@@ -121,17 +123,18 @@ def _mitigate(raw_damage: float, damage_type: str, resists: Resists, magic_amp: 
         return apply_resistance(reduced_raw, resists.effective_armor)
     return raw_damage
 
-def _resistance_met_fields(damage_type: str, resists: Resists, *, ability_mr: float | None = None,) -> dict[str, float]:
+
+def _resistance_met_fields(damage_type: str, resists: Resists, *, ability_mr: float | None = None) -> dict[str, float]:
     damage_class = DamageClass.named(damage_type)
     met = (
         None
         if damage_class is None
         else damage_class.resistance_term(
-            armor=resists.effective_armor,
-            magic_resistance=(resists.effective_mr if ability_mr is None else ability_mr),
+            armor=resists.effective_armor, magic_resistance=(resists.effective_mr if ability_mr is None else ability_mr)
         )
     )
     return {} if met is None else {"resistance_met": float(met)}
+
 
 def _apply_physical_damage_reduction(raw_damage: float, resists: Resists) -> float:
     if raw_damage <= 0.0:

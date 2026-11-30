@@ -67,13 +67,7 @@ def _fight(
     return response.get_json()
 
 
-def _leveling(
-    champion: str,
-    slot: str,
-    attribute: str,
-    *,
-    description_contains: str | None = None,
-) -> dict:
+def _leveling(champion: str, slot: str, attribute: str, *, description_contains: str | None = None) -> dict:
     """Return one leveling entry from data/champions.json, failing loudly.
 
     ``description_contains`` narrows to the effect whose description
@@ -82,9 +76,7 @@ def _leveling(
     """
     ability = _CHAMPION_DATA[_CACHE_KEY_BY_DISPLAY[champion]]["abilities"][slot][0]
     for effect in ability.get("effects", []):
-        if description_contains is not None and description_contains not in effect.get(
-            "description", ""
-        ):
+        if description_contains is not None and description_contains not in effect.get("description", ""):
             continue
         for leveling in effect.get("leveling", []):
             if leveling.get("attribute") == attribute:
@@ -112,18 +104,12 @@ def _resolve(
     term.
     """
     total = 0.0
-    for modifier in _leveling(
-        champion, slot, attribute, description_contains=description_contains
-    ).get("modifiers", []):
+    for modifier in _leveling(champion, slot, attribute, description_contains=description_contains).get("modifiers", []):
         values = modifier.get("values", [])
         units = modifier.get("units", [])
         if not values:
             continue
-        idx = (
-            min(LEVEL - 1, len(values) - 1)
-            if level_index
-            else min(rank - 1, len(values) - 1)
-        )
+        idx = min(LEVEL - 1, len(values) - 1) if level_index else min(rank - 1, len(values) - 1)
         value = float(values[idx])
         unit = re.sub(r"\s+", " ", str(units[idx]).strip()) if idx < len(units) else ""
         if unit in ("", "%"):
@@ -136,15 +122,10 @@ def _resolve(
             total += value / 100.0 * float(stats.get("bonus_attack_damage", 0.0))
         elif unit == "% of target's maximum health":
             total += value / 100.0 * target_max_health
-        elif (
-            unit == "% of target's missing health"
-            or "of target's missing health" in unit
-        ):
+        elif unit == "% of target's missing health" or "of target's missing health" in unit:
             total += 0.0  # run_fight parses a full-health target (missing 0)
         else:
-            raise AssertionError(
-                f"unhandled unit {unit!r} for {champion} {slot} {attribute}"
-            )
+            raise AssertionError(f"unhandled unit {unit!r} for {champion} {slot} {attribute}")
     return total
 
 
@@ -163,12 +144,7 @@ def _parse(champion: str, options: dict | None = None, target: dict | None = Non
         stats["ability_power"],
         ability_ranks=_FULL_RANKS,
         champion_stats=stats,
-        target_stats=target
-        or {
-            "target_max_health": 2000.0,
-            "target_current_health": 2000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats=target or {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
         champion_options=options or None,
     )
 
@@ -183,9 +159,7 @@ def test_ekko_resonance_prices_three_stack_detonations():
     level-18 flat + 80% AP (no items -> 0 AP)."""
     data = _fight("Ekko", options={"p_procs": 2})
     stats = data["champion_stats"]
-    per_detonation = _resolve(
-        "Ekko", "P", "Bonus Magic Damage", LEVEL, stats, 2000.0, level_index=True
-    )
+    per_detonation = _resolve("Ekko", "P", "Bonus Magic Damage", LEVEL, stats, 2000.0, level_index=True)
     row = data["breakdown"]["passive"]
     assert row["count"] == 2
     assert row["damage_per_hit"] == pytest.approx(round(per_detonation, 1), abs=0.06)
@@ -204,36 +178,14 @@ def test_ashe_focus_stacks_gate_rangers_focus():
     # P1-11: the 5s window keeps the fight fully in-window (the flurry
     # ratio holds for every swing; a 10s fight would mix the post-window
     # normal swings).
-    active = _fight(
-        "Ashe",
-        ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-        autos=True,
-        uptime=1.0,
-        options={"q_focus_stacks": 4},
-        duration=5.0,
-    )
-    inactive = _fight(
-        "Ashe",
-        ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-        autos=True,
-        uptime=1.0,
-        options={"q_focus_stacks": 3},
-        duration=5.0,
-    )
+    active = _fight("Ashe", ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, autos=True, uptime=1.0, options={"q_focus_stacks": 4}, duration=5.0)
+    inactive = _fight("Ashe", ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, autos=True, uptime=1.0, options={"q_focus_stacks": 3}, duration=5.0)
     ad = active["champion_stats"]["attack_damage"]
-    flurry = (
-        _leveling("Ashe", "Q", "Total Damage Per Flurry")["modifiers"][0]["values"][4]
-        / 100.0
-    )
-    assert active["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-        ad * flurry
-    )
+    flurry = _leveling("Ashe", "Q", "Total Damage Per Flurry")["modifiers"][0]["values"][4] / 100.0
+    assert active["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(ad * flurry)
     assert inactive["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(ad)
     # The Focus gate also withholds Q's bonus attack speed (fewer autos).
-    assert (
-        active["breakdown"]["auto_attacks"]["count"]
-        > inactive["breakdown"]["auto_attacks"]["count"]
-    )
+    assert active["breakdown"]["auto_attacks"]["count"] > inactive["breakdown"]["auto_attacks"]["count"]
 
 
 # ---------------------------------------------------------------------------
@@ -266,9 +218,7 @@ def test_yasuo_q3_gathering_storm_keeps_sourced_damage():
     stats = q3["champion_stats"]
     per_cast = _resolve("Yasuo", "Q", "Physical Damage", 5, stats, 2000.0)
     _api_total(q3["breakdown"]["Q"], per_cast * q3["breakdown"]["Q"]["casts"])
-    assert q3["breakdown"]["Q"]["total_damage"] == pytest.approx(
-        plain["breakdown"]["Q"]["total_damage"]
-    )
+    assert q3["breakdown"]["Q"]["total_damage"] == pytest.approx(plain["breakdown"]["Q"]["total_damage"])
     assert "Q3" in q3["breakdown"]["Q"].get("detail", "")
 
 
@@ -284,9 +234,7 @@ def test_yone_q3_gathering_storm_keeps_sourced_damage():
     stats = q3["champion_stats"]
     per_cast = _resolve("Yone", "Q", "Physical Damage", 5, stats, 2000.0)
     _api_total(q3["breakdown"]["Q"], per_cast * q3["breakdown"]["Q"]["casts"])
-    assert q3["breakdown"]["Q"]["total_damage"] == pytest.approx(
-        plain["breakdown"]["Q"]["total_damage"]
-    )
+    assert q3["breakdown"]["Q"]["total_damage"] == pytest.approx(plain["breakdown"]["Q"]["total_damage"])
     assert "Q3" in q3["breakdown"]["Q"].get("detail", "")
 
 
@@ -307,9 +255,7 @@ def test_rengar_ferocity_empowers_q_w_e():
     base = _fight("Rengar", options={"p_ferocity": 0, "r_thrill_attack": False})
     stats = empowered["champion_stats"]
 
-    q_emp = _resolve(
-        "Rengar", "Q", "Bonus Physical Damage", LEVEL, stats, 2000.0, level_index=True
-    )
+    q_emp = _resolve("Rengar", "Q", "Bonus Physical Damage", LEVEL, stats, 2000.0, level_index=True)
     q_base = _resolve("Rengar", "Q", "Additional Physical Damage", 5, stats, 2000.0)
     assert q_emp > q_base
     # Live: the seeded-4 fight's FIRST Q consumes (empowered) and the
@@ -319,34 +265,17 @@ def test_rengar_ferocity_empowers_q_w_e():
     assert empowered["breakdown"]["Q"]["total_damage"] > q_base * 3
     assert base["breakdown"]["Q"]["total_damage"] > q_base * 3
 
-    _resolve(
-        "Rengar",
-        "W",
-        "Bonus Magic Damage",
-        LEVEL,
-        stats,
-        2000.0,
-        level_index=True,
-        description_contains="Ferocity Bonus",
-    )
+    _resolve("Rengar", "W", "Bonus Magic Damage", LEVEL, stats, 2000.0, level_index=True, description_contains="Ferocity Bonus")
     w_base = _resolve("Rengar", "W", "Magic Damage", 5, stats, 2000.0)
     # The seed-4 fight's second W (at t=10) hits the cap and empowers.
     assert empowered["breakdown"]["W"]["total_damage"] > w_base * 2
-    assert base["breakdown"]["W"]["total_damage"] == pytest.approx(
-        w_base * base["breakdown"]["W"]["casts"], abs=0.06
-    )
+    assert base["breakdown"]["W"]["total_damage"] == pytest.approx(w_base * base["breakdown"]["W"]["casts"], abs=0.06)
 
-    e_emp = _resolve(
-        "Rengar", "E", "Bonus Physical Damage", LEVEL, stats, 2000.0, level_index=True
-    )
+    e_emp = _resolve("Rengar", "E", "Bonus Physical Damage", LEVEL, stats, 2000.0, level_index=True)
     e_base = _resolve("Rengar", "E", "Physical Damage", 5, stats, 2000.0)
     assert e_emp > e_base
-    assert empowered["breakdown"]["E"]["total_damage"] == pytest.approx(
-        e_base * empowered["breakdown"]["E"]["casts"], abs=0.06
-    )
-    assert base["breakdown"]["E"]["total_damage"] == pytest.approx(
-        e_base * base["breakdown"]["E"]["casts"], abs=0.06
-    )
+    assert empowered["breakdown"]["E"]["total_damage"] == pytest.approx(e_base * empowered["breakdown"]["E"]["casts"], abs=0.06)
+    assert base["breakdown"]["E"]["total_damage"] == pytest.approx(e_base * base["breakdown"]["E"]["casts"], abs=0.06)
 
 
 # ---------------------------------------------------------------------------
@@ -358,17 +287,10 @@ def test_jhin_fourth_shot_prices_missing_health_bonus():
     """Pre-stacked to the final round (p_shot_number=4), each final round
     adds 25% (level 18) of target max health at the declared missing-health
     ratio; the fight's auto stream determines how many final rounds land."""
-    data = _fight(
-        "Jhin",
-        autos=True,
-        uptime=1.0,
-        options={"p_shot_number": 4, "p_missing_health": 1.0},
-    )
+    data = _fight("Jhin", autos=True, uptime=1.0, options={"p_shot_number": 4, "p_missing_health": 1.0})
     row = data["breakdown"]["final_round"]
     per_round = 0.25 * data["target_effective_max_health"]
-    assert (
-        row["count"] == 2
-    )  # 6 autos at 0.625 AS over 10s: final rounds on autos 1 and 5
+    assert row["count"] == 2  # 6 autos at 0.625 AS over 10s: final rounds on autos 1 and 5
     assert row["damage_per_hit"] == pytest.approx(round(per_round, 1), abs=0.06)
     _api_total(row, 2 * per_round)
 
@@ -380,11 +302,7 @@ def test_jhin_fourth_shot_parse_formula_matches_wiki():
     _stats, abilities = _parse(
         "Jhin",
         options={"p_shot_number": 4},
-        target={
-            "target_max_health": 2000.0,
-            "target_current_health": 1000.0,
-            "target_missing_health": 1000.0,
-        },
+        target={"target_max_health": 2000.0, "target_current_health": 1000.0, "target_missing_health": 1000.0},
     )
     part = abilities["passive"]["parts"][0]
     assert part.hp_scaled_damage(1.0) == pytest.approx(0.25 * 2000.0)
@@ -421,9 +339,7 @@ def test_sett_right_punch_prices_combo_bonus():
     5 : 100 by level (+ 55% bonus AD) bonus physical damage."""
     data = _fight("Sett", options={"p_right_punches": 3})
     stats = data["champion_stats"]
-    flat = _leveling("Sett", "P", "Per-Level Scaling")["modifiers"][0]["values"][
-        LEVEL - 1
-    ]
+    flat = _leveling("Sett", "P", "Per-Level Scaling")["modifiers"][0]["values"][LEVEL - 1]
     per_punch = flat + 0.55 * stats["bonus_attack_damage"]
     row = data["breakdown"]["passive"]
     assert row["count"] == 3
@@ -440,20 +356,8 @@ def test_caitlyn_pre_stacked_headshot_advances_cadence():
     """Pre-stacked Count stacks advance the headshot cadence: with 4
     pre-stacks the first auto is already a Headshot, so an 11-auto fight
     lands 2 cadence headshots instead of 1."""
-    pre = _fight(
-        "Caitlyn",
-        ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-        autos=True,
-        uptime=1.0,
-        options={"p_pre_stacks": 4},
-    )
-    plain = _fight(
-        "Caitlyn",
-        ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-        autos=True,
-        uptime=1.0,
-        options={"p_pre_stacks": 0},
-    )
+    pre = _fight("Caitlyn", ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, autos=True, uptime=1.0, options={"p_pre_stacks": 4})
+    plain = _fight("Caitlyn", ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, autos=True, uptime=1.0, options={"p_pre_stacks": 0})
     assert pre["breakdown"]["auto_attacks"]["count"] == 11
     assert "2 cadence" in pre["breakdown"]["passive"]["detail"]
     assert "1 cadence" in plain["breakdown"]["passive"]["detail"]
@@ -473,15 +377,11 @@ def test_caitlyn_pre_stacked_headshot_advances_cadence():
 def test_draven_adoration_is_explicit_economy_state():
     """Adoration is a gold economy: a champion kill cashes in
     25 + 2 x stacks bonus gold and never contributes damage."""
-    _, abilities = _parse(
-        "Draven", options={"adoration_stacks": 100, "adoration_cash_in": True}
-    )
+    _, abilities = _parse("Draven", options={"adoration_stacks": 100, "adoration_cash_in": True})
     detail = abilities["passive"]["detail"]
     assert "100 Adoration" in detail
     assert "225 bonus gold" in detail
-    with_adoration = _fight(
-        "Draven", options={"adoration_stacks": 100, "adoration_cash_in": True}
-    )
+    with_adoration = _fight("Draven", options={"adoration_stacks": 100, "adoration_cash_in": True})
     without = _fight("Draven", options={"adoration_stacks": 0})
     assert with_adoration["total_damage"] == pytest.approx(without["total_damage"])
 
@@ -497,9 +397,7 @@ def test_kindred_mounting_dread_pounces_on_third_stack():
     the target parses at full health, so the flat+AD portion is priced."""
     data = _fight("Kindred", options={"marks": 4, "e_stacks": 3})
     stats = data["champion_stats"]
-    per_pounce = _resolve(
-        "Kindred", "E", "Additional Physical Damage", 5, stats, 2000.0
-    )
+    per_pounce = _resolve("Kindred", "E", "Additional Physical Damage", 5, stats, 2000.0)
     row = data["breakdown"]["E"]
     _api_total(row, per_pounce * row["casts"])
 
@@ -510,15 +408,9 @@ def test_kindred_marks_scale_e_missing_health_term():
     stats, abilities = _parse(
         "Kindred",
         options={"marks": 4, "e_stacks": 3},
-        target={
-            "target_max_health": 2000.0,
-            "target_current_health": 1500.0,
-            "target_missing_health": 500.0,
-        },
+        target={"target_max_health": 2000.0, "target_current_health": 1500.0, "target_missing_health": 500.0},
     )
-    per_pounce = _resolve(
-        "Kindred", "E", "Additional Physical Damage", 5, stats, 2000.0
-    )
+    per_pounce = _resolve("Kindred", "E", "Additional Physical Damage", 5, stats, 2000.0)
     assert abilities["E"]["total_raw"] == pytest.approx(per_pounce + 0.07 * 500.0)
 
 

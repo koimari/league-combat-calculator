@@ -17,7 +17,8 @@ from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import simple_damage
 
-def _extract_e_on_hit_damage(ability: Mapping[str, Any], level: int,) -> float:
+
+def _extract_e_on_hit_damage(ability: Mapping[str, Any], level: int) -> float:
     for effect in ability.get("effects", []):
         for leveling in effect.get("leveling", []):
             if leveling.get("attribute", "") != "Bonus Magic Damage":
@@ -47,13 +48,15 @@ def _extract_e_on_hit_damage(ability: Mapping[str, Any], level: int,) -> float:
             low_idx = int(index_float)
             high_idx = min(low_idx + 1, num_values - 1)
             weight = index_float - low_idx
-            return (float(values[low_idx]) * (1 - weight) + float(values[high_idx]) * weight)
+            return float(values[low_idx]) * (1 - weight) + float(values[high_idx]) * weight
 
     return 0.0
+
 
 _E_TICKS = 10
 _E_DURATION = 5.0
 _E_TICK_INTERVAL = _E_DURATION / _E_TICKS
+
 
 @ranked_slot
 def _trample(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -61,16 +64,18 @@ def _trample(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
     empowered = _extract_e_on_hit_damage(ability, ctx.level)
 
     name = ability_name(ability)
-    entry = damage_entry(name, rank, extract_cooldown(ability, rank), per_tick * _E_TICKS + empowered, "magic",)
+    entry = damage_entry(name, rank, extract_cooldown(ability, rank), per_tick * _E_TICKS + empowered, "magic")
     entry["parts"] = (
-        DamagePart("magic", per_tick, count=_E_TICKS, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL, cc_kind="none",),
+        DamagePart("magic", per_tick, count=_E_TICKS, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL, cc_kind="none"),
         DamagePart("magic", empowered, time_offset=_E_DURATION, cc_kind="stun"),
     )
     entry["dot_duration"] = _E_DURATION
-    entry["detail"] = (f"{_E_TICKS} sourced trample ticks; empowered auto lands after the channel.")
+    entry["detail"] = f"{_E_TICKS} sourced trample ticks; empowered auto lands after the channel."
     return entry
 
+
 _TRIUMPH_CARRY_MAX = 6
+
 
 @ability_slot("P")
 def _triumphant_roar(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -88,6 +93,7 @@ def _triumphant_roar(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | 
         "detail": f"{stacks} Triumph stack(s) carried into the fight",
     }
 
+
 _R_DURATION_SOURCE = "Alistar.R[0].effects[0].description"
 
 _TRIUMPHANT_ROAR_STACKS = CachedSentence(
@@ -95,12 +101,13 @@ _TRIUMPHANT_ROAR_STACKS = CachedSentence(
     missing=("Alistar P (Triumphant Roar): the cached innate no longer states the " "stack cost of a heal ('At N stacks')"),
 )
 _TRIUMPHANT_ROAR_SELF_HEAL = CachedSentence(
-    re.compile(r"heal(?:s|ing)? himself for\s+(?P<value>\d+(?:\.\d+)?)%\s+" r"of his maximum health", re.IGNORECASE,),
+    re.compile(r"heal(?:s|ing)? himself for\s+(?P<value>\d+(?:\.\d+)?)%\s+" r"of his maximum health", re.IGNORECASE),
     missing=(
         "Alistar P (Triumphant Roar): the cached innate no longer states the "
         "self-heal share ('heals himself for N% of his maximum health')"
     ),
 )
+
 
 @ranked_slot
 def _unbreakable_will(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -118,6 +125,7 @@ def _unbreakable_will(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
         ),
     )
 
+
 SLOTS = {
     "P": _triumphant_roar,
     "Q": simple_damage(event_order_certified="single_hit"),
@@ -130,6 +138,7 @@ MODULE_CC = {"Q": "immobilize", "W": "immobilize", "E": CC_PER_PART, "P": "none"
 
 parse_abilities = build_parser(SLOTS, "Alistar", cc_kinds=MODULE_CC)
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing: list[dict[str, Any]] = []
     passive = ability_json(ctx.champion_data, "P")
@@ -137,9 +146,9 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     if stack_cap <= 0:
         return healing
     self_ratio = _TRIUMPHANT_ROAR_SELF_HEAL.value(passive) / 100.0
-    casts = sorted(ctx.payments(HealAnchor.CAST, "Q") + ctx.payments(HealAnchor.CAST, "W"), key=lambda payment: _row_time(payment.event),)
+    casts = sorted(ctx.payments(HealAnchor.CAST, "Q") + ctx.payments(HealAnchor.CAST, "W"), key=lambda payment: _row_time(payment.event))
     carried = ability_payload(ctx.ability_damages, "passive").get("self_heal_state")
-    qw_seen = (int(ability_field(carried, "stacks", form="self_heal_state")) if isinstance(carried, dict) else 0)
+    qw_seen = int(ability_field(carried, "stacks", form="self_heal_state")) if isinstance(carried, dict) else 0
     for payment in casts:
         event = payment.event
         qw_seen += 1
@@ -154,5 +163,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 }
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Alistar")(derive_self_healing)

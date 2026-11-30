@@ -8,7 +8,8 @@ from ...interpreters import rearmed_swings
 from ...stats import calculate_attack_speed
 from ..state import FightState
 
-def _weave_around_bursts(offsets: Iterable[float], blocks: tuple[tuple[float, float], ...],) -> list[float]:
+
+def _weave_around_bursts(offsets: Iterable[float], blocks: tuple[tuple[float, float], ...]) -> list[float]:
     times: list[float] = []
     for offset in offsets:
         time = offset
@@ -17,6 +18,7 @@ def _weave_around_bursts(offsets: Iterable[float], blocks: tuple[tuple[float, fl
                 time += end - start
         times.append(time)
     return times
+
 
 def _base_auto_attack_timestamps(state: FightState) -> list[float]:
     if state.support_attack_times is not None:
@@ -30,10 +32,7 @@ def _base_auto_attack_timestamps(state: FightState) -> list[float]:
     burst = state.burst_swings
     if burst is not None:
         ordinary = state.num_auto_attacks - len(burst.times)
-        return sorted(
-            burst.times
-            + tuple(_weave_around_bursts(attack_cadence.counted_impacts(ordinary, normal_rate, phase), burst.blocks,))
-        )
+        return sorted(burst.times + tuple(_weave_around_bursts(attack_cadence.counted_impacts(ordinary, normal_rate, phase), burst.blocks)))
     if state.as_window_end > 0.0:
         return list(state.as_window_impacts())
     buff = state.declared.charged_strikes.empowered_auto_buff
@@ -49,8 +48,7 @@ def _base_auto_attack_timestamps(state: FightState) -> list[float]:
                     duration_seconds=state.fight_duration_seconds,
                     phase=phase,
                     uptime=state.auto_attack_uptime,
-                    critical_chance=state.champion_stats["critical_strike_chance"]
-                    / 100.0,
+                    critical_chance=state.champion_stats["critical_strike_chance"] / 100.0,
                 )
             )
             if len(times) != state.num_auto_attacks:
@@ -59,16 +57,16 @@ def _base_auto_attack_timestamps(state: FightState) -> list[float]:
             times = attack_cadence.counted_impacts(state.num_auto_attacks, normal_rate, phase)
         return times
 
-    buffed_as = (state.attack_speed + state.attack_speed_ratio * buff.bonus_attack_speed_percent / 100.0)
+    buffed_as = state.attack_speed + state.attack_speed_ratio * buff.bonus_attack_speed_percent / 100.0
     buffed_rate = buffed_as * state.auto_attack_uptime
     if buffed_rate <= 0:
         return attack_cadence.counted_impacts(state.num_auto_attacks, normal_rate, phase)
     return list(
         attack_cadence.impact_times(
-            attack_cadence.opener_spans(buffed_rate, empowered, normal_rate, state.fight_duration_seconds),
-            state.impact_phase(buffed_as),
+            attack_cadence.opener_spans(buffed_rate, empowered, normal_rate, state.fight_duration_seconds), state.impact_phase(buffed_as)
         )[: state.num_auto_attacks]
     )
+
 
 def _install_swing_count(state: FightState, count: int) -> None:
     state.num_auto_attacks = count
@@ -79,11 +77,12 @@ def _install_swing_count(state: FightState, count: int) -> None:
     state.resists.resolve_magic()
     state.resists.resolve_armor()
 
+
 def _prepare_support_attack_schedule(state: FightState) -> None:
     windows = tuple(window for window in state.event_attack_speed_windows if window.recipient_id == state.event_actor_id)
     if not windows or state.auto_attack_uptime <= 0:
         return
-    if isinstance(state.keystone_effect, (rune_effects.KeystoneHailOfBladesEffect, rune_effects.KeystoneLethalTempoEffect,),):
+    if isinstance(state.keystone_effect, (rune_effects.KeystoneHailOfBladesEffect, rune_effects.KeystoneLethalTempoEffect)):
         raise ValueError("Timed Whimsy with a keystone that changes attack cadence " "requires combined schedule support")
     if (
         state.declared.charged_strikes.swing_schedule is not None
@@ -102,9 +101,7 @@ def _prepare_support_attack_schedule(state: FightState) -> None:
                 recipient_id=state.event_actor_id,
                 start=state.as_window_start,
                 end=state.as_window_end,
-                bonus_percent=(state.attack_speed - base_rate)
-                / state.attack_speed_ratio
-                * 100.0,
+                bonus_percent=(state.attack_speed - base_rate) / state.attack_speed_ratio * 100.0,
                 stack_group="champion_active",
             ),
         )
@@ -120,6 +117,7 @@ def _prepare_support_attack_schedule(state: FightState) -> None:
         state.as_window_pre_autos = sum(time < state.as_window_start for time in state.support_attack_times)
         state.as_window_autos = sum(state.as_window_start <= time < state.as_window_end for time in state.support_attack_times)
     _install_swing_count(state, len(state.support_attack_times))
+
 
 class _HailStacks:
     def __init__(self, effect: "rune_effects.KeystoneHailOfBladesEffect") -> None:
@@ -152,10 +150,12 @@ class _HailStacks:
             return True
         return False
 
+
 class HailSchedule(NamedTuple):
     times: list[float]
     active_indexes: list[int]
     activation_times: list[float]
+
 
 class LethalTempoSchedule(NamedTuple):
     times: list[float]
@@ -163,13 +163,14 @@ class LethalTempoSchedule(NamedTuple):
     stack_counts: list[int]
     activation_times: list[float]
 
+
 def _hail_attack_schedule(state: FightState, effect: "rune_effects.KeystoneHailOfBladesEffect") -> HailSchedule:
     base_rate = state.attack_speed * state.auto_attack_uptime
-    if (base_rate <= 0.0 or state.fight_duration_seconds <= 0.0 or effect.initial_stacks <= 0 or effect.stack_duration_seconds <= 0.0):
+    if base_rate <= 0.0 or state.fight_duration_seconds <= 0.0 or effect.initial_stacks <= 0 or effect.stack_duration_seconds <= 0.0:
         return HailSchedule([], [], [])
 
     bonus_percent = effect.bonus_attack_speed_percent(state.is_melee)
-    active_rate = (calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime)
+    active_rate = calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime
     if active_rate <= 0.0:
         return HailSchedule([], [], [])
 
@@ -194,6 +195,7 @@ def _hail_attack_schedule(state: FightState, effect: "rune_effects.KeystoneHailO
 
     return HailSchedule(times, active_indexes, hail.activation_times)
 
+
 def _prepare_hail_attack_schedule(state: FightState) -> None:
     effect = state.keystone_effect
     if not isinstance(effect, rune_effects.KeystoneHailOfBladesEffect):
@@ -204,11 +206,9 @@ def _prepare_hail_attack_schedule(state: FightState) -> None:
     state.hail_activation_times = tuple(schedule.activation_times)
     _install_swing_count(state, len(schedule.times))
 
+
 def _lethal_tempo_stacks_at(
-    effect: "rune_effects.KeystoneLethalTempoEffect",
-    stacks: int,
-    last_attack: float | None,
-    attack_time: float,
+    effect: "rune_effects.KeystoneLethalTempoEffect", stacks: int, last_attack: float | None, attack_time: float
 ) -> int:
     if last_attack is None or attack_time < last_attack + effect.stack_duration_seconds:
         return stacks
@@ -216,10 +216,9 @@ def _lethal_tempo_stacks_at(
     expired = 1 + math.floor(elapsed / effect.expiry_step_seconds + 1e-9)
     return max(0, stacks - expired)
 
+
 def _lethal_tempo_attack_schedule(
-    state: FightState,
-    effect: "rune_effects.KeystoneLethalTempoEffect",
-    attack_times: list[float] | None = None,
+    state: FightState, effect: "rune_effects.KeystoneLethalTempoEffect", attack_times: list[float] | None = None
 ) -> LethalTempoSchedule:
     base_rate = state.attack_speed * state.auto_attack_uptime
     if (
@@ -258,7 +257,7 @@ def _lethal_tempo_attack_schedule(
             times.append(current)
             swing(current)
             bonus_percent = effect.attack_speed_percent(state.is_melee, stacks)
-            rate = (calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime)
+            rate = calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime
             if rate <= 0.0:
                 break
             current += 1.0 / rate
@@ -267,6 +266,7 @@ def _lethal_tempo_attack_schedule(
     for attack_time in times:
         swing(attack_time)
     return LethalTempoSchedule(times, bolt_indexes, stack_counts, activation_times)
+
 
 def _prepare_lethal_tempo_attack_schedule(state: FightState) -> None:
     effect = state.keystone_effect
@@ -279,6 +279,7 @@ def _prepare_lethal_tempo_attack_schedule(state: FightState) -> None:
     state.lethal_activation_times = tuple(schedule.activation_times)
     _install_swing_count(state, len(schedule.times))
 
+
 def _auto_attack_timestamps(state: FightState) -> list[float]:
     times = (
         list(state.hail_attack_times)
@@ -286,6 +287,7 @@ def _auto_attack_timestamps(state: FightState) -> list[float]:
         else (list(state.lethal_attack_times) if state.lethal_attack_times else _base_auto_attack_timestamps(state))
     )
     return _apply_spellblade_attack_speed(state, times)
+
 
 def _restore_stream_attack_timestamps(state: FightState) -> list[float]:
     if state.hail_attack_times:
@@ -301,13 +303,14 @@ def _restore_stream_attack_timestamps(state: FightState) -> list[float]:
         times = []
     return list(times) if times else _base_auto_attack_timestamps(state)
 
+
 def _apply_spellblade_attack_speed(state: FightState, times: list[float]) -> list[float]:
     bonus_percent = state.spellblade_attack_speed_percent
     proc_times = state.spellblade_proc_times
     if bonus_percent <= 0.0 or not proc_times or len(times) < 2:
         return times
     normal_rate = state.attack_speed * state.auto_attack_uptime
-    buffed_rate = (calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime)
+    buffed_rate = calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime
     if normal_rate <= 0.0 or buffed_rate <= normal_rate:
         return times
     normal_interval = 1.0 / normal_rate

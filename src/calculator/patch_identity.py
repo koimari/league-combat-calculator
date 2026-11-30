@@ -3,15 +3,19 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
+
 class PatchIdentityError(ValueError):
     pass
 
+
 _PATCH_RE = re.compile(r"^v?(?P<major>\d{2})\.(?P<minor>\d{1,2})(?:\.\d+)?$")
+
 
 @dataclass(frozen=True)
 class PatchIdentity:
     public_patch: str
     client_patch: str
+
 
 def canonical_patch(value: object) -> PatchIdentity:
     text = str(value or "").strip()
@@ -25,6 +29,7 @@ def canonical_patch(value: object) -> PatchIdentity:
     public_major = major if major in {25, 26} else major + 10
     client_major = major if major in {15, 16} else major - 10
     client_minor = str(minor) if minor < 10 else f"{minor:02d}"
-    return PatchIdentity(public_patch=f"{public_major}.{minor:02d}", client_patch=f"{client_major}.{client_minor}",)
+    return PatchIdentity(public_patch=f"{public_major}.{minor:02d}", client_patch=f"{client_major}.{client_minor}")
+
 
 __all__ = ["PatchIdentity", "PatchIdentityError", "canonical_patch"]

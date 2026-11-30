@@ -90,10 +90,7 @@ from src.calculator.cast_dependency import (
     orderable_slots,
 )
 from src.calculator.cast_edge_resolution import resolved_edges
-from src.calculator.cast_order_overrides import (
-    CAST_ORDER_OVERRIDES,
-    ORDER_OVERRIDE_REASONS,
-)
+from src.calculator.cast_order_overrides import CAST_ORDER_OVERRIDES, ORDER_OVERRIDE_REASONS
 from src.calculator.champion_rotation_rule import derive_champion_rule
 from src.calculator.champions import (
     get_champion_cast_dependencies,
@@ -131,11 +128,7 @@ MATRIX_BUILDS: tuple[tuple[str, tuple[str, ...]], ...] = (
     ("physical", ("Kraken Slayer", "Infinity Edge", "Lord Dominik's Regards")),
     ("spellblade", ("Trinity Force", "Infinity Edge", "Berserker's Greaves")),
 )
-MATRIX_TARGET_STATS = {
-    "target_max_health": 2000.0,
-    "target_current_health": 2000.0,
-    "target_missing_health": 0.0,
-}
+MATRIX_TARGET_STATS = {"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0}
 
 # The ledgers an acknowledged gap may excuse a member of.
 GAP_LEDGERS = ("inferred_kind_coverage", "authored_marker_reach")
@@ -154,11 +147,7 @@ GAP_LEDGERS = ("inferred_kind_coverage", "authored_marker_reach")
 #                             currently refuses legal again — the
 #                             route a head-only declaration takes when its
 #                             champion's hand seed still decides the order
-DECLARATION_ROUTES: tuple[str, ...] = (
-    "derived_order",
-    "confirmed_by_inference",
-    "custom_order_refusal",
-)
+DECLARATION_ROUTES: tuple[str, ...] = ("derived_order", "confirmed_by_inference", "custom_order_refusal")
 
 
 class AuditDerivationError(RuntimeError):
@@ -199,10 +188,7 @@ def apply_marker_keys(source: str | None = None) -> tuple[str, ...]:
     for node in ast.walk(step):
         keys.update(_entry_key_reads(node))
     if not keys:
-        raise AuditDerivationError(
-            "the apply-atom builder reads no parsed-entry key, which cannot "
-            "be true of a working detector"
-        )
+        raise AuditDerivationError("the apply-atom builder reads no parsed-entry key, which cannot " "be true of a working detector")
     return tuple(sorted(keys))
 
 
@@ -211,9 +197,7 @@ def _apply_atom_step(tree: ast.AST) -> ast.FunctionDef | None:
     builders = {
         node.value.func.id
         for node in ast.walk(tree)
-        if _assigns_apply_atoms(node)
-        and isinstance(node.value, ast.Call)
-        and isinstance(node.value.func, ast.Name)
+        if _assigns_apply_atoms(node) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
     }
     for node in ast.walk(tree):
         if isinstance(node, ast.FunctionDef) and node.name in builders:
@@ -238,20 +222,11 @@ def _entry_key_reads(node: ast.AST) -> set[str]:
     """Every parsed-entry key *node* reads, as literal strings."""
     if isinstance(node, ast.Call):
         func = node.func
-        if (
-            isinstance(func, ast.Attribute)
-            and func.attr == "get"
-            and isinstance(func.value, ast.Name)
-            and func.value.id == "info"
-        ):
+        if isinstance(func, ast.Attribute) and func.attr == "get" and isinstance(func.value, ast.Name) and func.value.id == "info":
             return _literal_arg(node.args, 0)
         if isinstance(func, ast.Name) and func.id == "getattr":
             return _literal_arg(node.args, 1)
-    if (
-        isinstance(node, ast.Subscript)
-        and isinstance(node.value, ast.Name)
-        and node.value.id == "info"
-    ):
+    if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Name) and node.value.id == "info":
         return _literal_arg([node.slice], 0)
     return set()
 
@@ -278,20 +253,13 @@ def declared_negative_tests(source: str | None = None) -> dict[str, str]:
     """
     if source is None and not NEGATIVE_TEST_SOURCE.exists():
         raise AuditDerivationError(
-            f"{NEGATIVE_TEST_SOURCE.name} does not exist, so no marker carries "
-            "the negative test the audit requires"
+            f"{NEGATIVE_TEST_SOURCE.name} does not exist, so no marker carries " "the negative test the audit requires"
         )
-    text = (
-        source
-        if source is not None
-        else NEGATIVE_TEST_SOURCE.read_text(encoding="utf-8")
-    )
+    text = source if source is not None else NEGATIVE_TEST_SOURCE.read_text(encoding="utf-8")
     for node in ast.walk(ast.parse(text)):
         if not isinstance(node, ast.Assign):
             continue
-        if NEGATIVE_TEST_MAPPING not in [
-            target.id for target in node.targets if isinstance(target, ast.Name)
-        ]:
+        if NEGATIVE_TEST_MAPPING not in [target.id for target in node.targets if isinstance(target, ast.Name)]:
             continue
         mapping = _literal_string_dict(node.value)
         if mapping is not None:
@@ -335,11 +303,7 @@ def option_states(champion_name: str) -> tuple[tuple[str, dict[str, Any]], ...]:
     """
     meta = get_champion_options_meta(champion_name) or {}
     options = meta.get("options", []) or []
-    defaults = {
-        str(option["key"]): option["default"]
-        for option in options
-        if option.get("key") and "default" in option
-    }
+    defaults = {str(option["key"]): option["default"] for option in options if option.get("key") and "default" in option}
     states: list[tuple[str, dict[str, Any]]] = [("defaults", dict(defaults))]
     seen = {_state_key(defaults)}
     for option in options:
@@ -359,18 +323,12 @@ def _declared_extremes(option: Mapping[str, Any]) -> tuple[Any, ...]:
     """The declared boundary values of one option."""
     kind = option.get("type")
     if kind in ("int", "float"):
-        return tuple(
-            value
-            for value in (option.get("min"), option.get("max"))
-            if value is not None
-        )
+        return tuple(value for value in (option.get("min"), option.get("max")) if value is not None)
     if kind == "bool":
         return (False, True)
     if kind == "select":
         return tuple(
-            choice.get("value")
-            for choice in option.get("choices") or ()
-            if isinstance(choice, Mapping) and choice.get("value") is not None
+            choice.get("value") for choice in option.get("choices") or () if isinstance(choice, Mapping) and choice.get("value") is not None
         )
     return ()
 
@@ -388,15 +346,9 @@ def slot_option_keys(champion_name: str) -> dict[str, list[str]]:
     for option in meta.get("options", []) or []:
         key = str(option.get("key", ""))
         declaration = rotations.get(key)
-        if not declaration or declaration.get("role") not in (
-            "setup",
-            "consume",
-            "execute",
-        ):
+        if not declaration or declaration.get("role") not in ("setup", "consume", "execute"):
             continue
-        slot_options.setdefault(str(declaration.get("slot") or "__all__"), []).append(
-            key
-        )
+        slot_options.setdefault(str(declaration.get("slot") or "__all__"), []).append(key)
     return slot_options
 
 
@@ -413,10 +365,7 @@ def _marker_authored(entry: Mapping[str, Any], marker: str) -> bool:
     entry key.
     """
     if marker == "cc_kind":
-        return any(
-            getattr(part, "cc_kind", None) not in (None, "none")
-            for part in entry.get("parts", ()) or ()
-        )
+        return any(getattr(part, "cc_kind", None) not in (None, "none") for part in entry.get("parts", ()) or ())
     return bool(entry.get(marker))
 
 
@@ -430,16 +379,8 @@ def _walk_roster(markers: Sequence[str]) -> dict[str, Any]:
         conflict, which champions author each marker, and any state whose
         merge raised.
     """
-    champions = {
-        str(data.get("name")): data
-        for data in fetch_champion_data().values()
-        if data.get("name")
-    }
-    items_by_name = {
-        str(item["name"]): item
-        for item in fetch_item_data().values()
-        if item.get("name")
-    }
+    champions = {str(data.get("name")): data for data in fetch_champion_data().values() if data.get("name")}
+    items_by_name = {str(item["name"]): item for item in fetch_item_data().values() if item.get("name")}
 
     kind_producers: dict[str, set[str]] = {kind: set() for kind in INFERRED_EDGE_KINDS}
     marker_authors: dict[str, set[str]] = {marker: set() for marker in markers}
@@ -464,53 +405,22 @@ def _walk_roster(markers: Sequence[str]) -> dict[str, Any]:
                     state = f"{label}|L{level}|{build_label}"
                     states_walked += 1
                     parsed = _parse(data, level, build, items_by_name, options=options)
-                    _record_markers(
-                        name,
-                        parsed,
-                        markers,
-                        marker_authors,
-                        cc_markers=cc_markers,
-                        cc_contract=cc_contract,
-                    )
+                    _record_markers(name, parsed, markers, marker_authors, cc_markers=cc_markers, cc_contract=cc_contract)
                     try:
                         edges, receipt = resolved_edges(name, parsed, data, option_keys)
                     except ConflictingInferenceError as error:
-                        uncovered.append(
-                            {"champion": name, "state": state, "detail": str(error)}
-                        )
+                        uncovered.append({"champion": name, "state": state, "detail": str(error)})
                         continue
                     except CastDependencyError as error:
-                        walk_errors.append(
-                            {
-                                "champion": name,
-                                "state": state,
-                                "error": type(error).__name__,
-                                "detail": str(error),
-                            }
-                        )
+                        walk_errors.append({"champion": name, "state": state, "error": type(error).__name__, "detail": str(error)})
                         continue
                     for edge in edges:
                         if edge.origin == "inferred":
                             kind_producers.setdefault(edge.kind, set()).add(name)
                     _record_merge(
-                        name,
-                        state,
-                        declarations,
-                        receipt,
-                        activation=activation,
-                        matched=matched,
-                        latent=latent,
-                        conflicts=conflicts,
+                        name, state, declarations, receipt, activation=activation, matched=matched, latent=latent, conflicts=conflicts
                     )
-                    _record_routes(
-                        name,
-                        data,
-                        parsed,
-                        options,
-                        declarations=declarations,
-                        receipt=receipt,
-                        routes=routes,
-                    )
+                    _record_routes(name, data, parsed, options, declarations=declarations, receipt=receipt, routes=routes)
 
     return {
         "champions": sorted(champions),
@@ -530,12 +440,7 @@ def _walk_roster(markers: Sequence[str]) -> dict[str, Any]:
 
 
 def _parse(
-    champion_data: Mapping[str, Any],
-    level: int,
-    build: Sequence[str],
-    items_by_name: Mapping[str, Any],
-    *,
-    options: Mapping[str, Any],
+    champion_data: Mapping[str, Any], level: int, build: Sequence[str], items_by_name: Mapping[str, Any], *, options: Mapping[str, Any]
 ) -> dict[str, Any]:
     """One champion's parsed ability package for one matrix cell."""
     items = [items_by_name[name] for name in build if name in items_by_name]
@@ -567,11 +472,7 @@ def _record_markers(
         for marker in markers:
             if _marker_authored(entry, marker):
                 marker_authors[marker].add(name)
-        kinds = {
-            str(part.cc_kind)
-            for part in entry.get("parts", ()) or ()
-            if getattr(part, "cc_kind", None) not in (None, "none")
-        }
+        kinds = {str(part.cc_kind) for part in entry.get("parts", ()) or () if getattr(part, "cc_kind", None) not in (None, "none")}
         if not kinds:
             continue
         cc_markers.setdefault((name, slot), set()).update(kinds)
@@ -604,29 +505,18 @@ def _record_merge(
     for dependency in declarations:
         key = (name, dependency.slot, dependency.requires)
         activation.setdefault(key, set())
-        if _has_prefix(
-            receipt.active, f"{dependency.slot} requires {dependency.requires}"
-        ):
+        if _has_prefix(receipt.active, f"{dependency.slot} requires {dependency.requires}"):
             activation[key].add(state)
         for suppression in dependency.suppresses:
-            prefix = (
-                f"{suppression.setup} -> {suppression.consume} ({suppression.kind})"
-            )
-            suppression_key = (
-                name,
-                suppression.setup,
-                suppression.consume,
-                suppression.kind,
-            )
+            prefix = f"{suppression.setup} -> {suppression.consume} ({suppression.kind})"
+            suppression_key = (name, suppression.setup, suppression.consume, suppression.kind)
             matched.setdefault(suppression_key, set())
             latent.setdefault(suppression_key, set())
             if _has_prefix(receipt.suppressed, prefix):
                 matched[suppression_key].add(state)
             if _has_prefix(receipt.latent, prefix):
                 latent[suppression_key].add(state)
-    conflicts.extend(
-        {"champion": name, "state": state, "row": row} for row in receipt.conflicts
-    )
+    conflicts.extend({"champion": name, "state": state, "row": row} for row in receipt.conflicts)
 
 
 def _has_prefix(rows: Iterable[str], prefix: str) -> bool:
@@ -653,34 +543,14 @@ def _record_routes(
     if not declarations:
         return
     certified = get_champion_cast_order(name)
-    full_order = _derived_order(
-        name,
-        parsed,
-        champion_data,
-        certified,
-        options=options,
-        declarations=declarations,
-    )
+    full_order = _derived_order(name, parsed, champion_data, certified, options=options, declarations=declarations)
     for dependency in declarations:
         key = (name, dependency.slot, dependency.requires)
         routes.setdefault(key, set())
         rest = tuple(other for other in declarations if other is not dependency)
-        if (
-            _derived_order(
-                name,
-                parsed,
-                champion_data,
-                certified,
-                options=options,
-                declarations=rest,
-            )
-            != full_order
-        ):
+        if _derived_order(name, parsed, champion_data, certified, options=options, declarations=rest) != full_order:
             routes[key].add("derived_order")
-        if _has_prefix(
-            receipt.confirmed_by_inference,
-            f"{dependency.slot} requires {dependency.requires}",
-        ):
+        if _has_prefix(receipt.confirmed_by_inference, f"{dependency.slot} requires {dependency.requires}"):
             routes[key].add("confirmed_by_inference")
         if _frees_a_refused_order(dependency, declarations, rest, parsed):
             routes[key].add("custom_order_refusal")
@@ -702,24 +572,14 @@ def _derived_order(
     order to a refusal" is a change like any other.
     """
     try:
-        rule = derive_champion_rule(
-            name,
-            parsed,
-            champion_data,
-            certified,
-            dict(options) or None,
-            declarations=declarations,
-        )
+        rule = derive_champion_rule(name, parsed, champion_data, certified, dict(options) or None, declarations=declarations)
     except ResolvedCycleError:
         return None
     return tuple(rule.order)
 
 
 def _frees_a_refused_order(
-    dependency: CastDependency,
-    declarations: Sequence[CastDependency],
-    rest: Sequence[CastDependency],
-    parsed: Mapping[str, Any],
+    dependency: CastDependency, declarations: Sequence[CastDependency], rest: Sequence[CastDependency], parsed: Mapping[str, Any]
 ) -> bool:
     """Does deleting *dependency* make a refused request order legal?
 
@@ -738,12 +598,8 @@ def _frees_a_refused_order(
     nameable = orderable_slots(surface)
     if dependency.slot not in nameable:
         return False
-    head = [dependency.slot] + [
-        slot for slot in (dependency.requires,) if slot in nameable
-    ]
-    inverted = expand_user_order(
-        head + [slot for slot in nameable if slot not in head], surface
-    )
+    head = [dependency.slot] + [slot for slot in (dependency.requires,) if slot in nameable]
+    inverted = expand_user_order(head + [slot for slot in nameable if slot not in head], surface)
     try:
         check_order_satisfies_dependencies(inverted, declarations, live)
     except CustomOrderViolatesDependencyError:
@@ -772,10 +628,7 @@ def wiki_revisions() -> dict[str, int]:
         if isinstance(url, str) and isinstance(revision, int):
             revisions[url] = revision
     if not revisions:
-        raise AuditDerivationError(
-            f"{WIKI_AUDIT_PATH.name} carries no reviewed revision, so no "
-            "declaration source could ever resolve"
-        )
+        raise AuditDerivationError(f"{WIKI_AUDIT_PATH.name} carries no reviewed revision, so no " "declaration source could ever resolve")
     return revisions
 
 
@@ -822,16 +675,10 @@ def committed_acknowledged_gaps() -> tuple[dict[str, Any], ...]:
     if not RECEIPT_PATH.exists():
         return ()
     receipt = json.loads(RECEIPT_PATH.read_text(encoding="utf-8"))
-    return tuple(
-        dict(gap)
-        for gap in receipt.get("acknowledged_gaps") or []
-        if isinstance(gap, Mapping)
-    )
+    return tuple(dict(gap) for gap in receipt.get("acknowledged_gaps") or [] if isinstance(gap, Mapping))
 
 
-def run_audit(
-    *, acknowledged_gaps: Iterable[Mapping[str, Any]] | None = None
-) -> dict[str, Any]:
+def run_audit(*, acknowledged_gaps: Iterable[Mapping[str, Any]] | None = None) -> dict[str, Any]:
     """Return the deterministic cast-dependency audit receipt.
 
     Args:
@@ -842,36 +689,20 @@ def run_audit(
     Returns:
         The gate-receipt envelope carrying the five ledgers.
     """
-    gaps = tuple(
-        dict(gap)
-        for gap in (
-            committed_acknowledged_gaps()
-            if acknowledged_gaps is None
-            else acknowledged_gaps
-        )
-    )
+    gaps = tuple(dict(gap) for gap in (committed_acknowledged_gaps() if acknowledged_gaps is None else acknowledged_gaps))
     markers = apply_marker_keys()
     negative_tests = declared_negative_tests()
     revisions = wiki_revisions()
     observed = _walk_roster(markers)
 
-    kind_coverage = {
-        kind: sorted(observed["kind_producers"].get(kind, ()))
-        for kind in sorted(INFERRED_EDGE_KINDS)
-    }
+    kind_coverage = {kind: sorted(observed["kind_producers"].get(kind, ())) for kind in sorted(INFERRED_EDGE_KINDS)}
     activation_ledger, activation_failures = _activation_ledger(observed, revisions)
     suppression_ledger, suppression_failures = _suppression_ledger(observed)
     conflict_ledger, conflict_failures = _conflict_ledger(observed)
     marker_ledger, marker_failures = _marker_ledger(markers, observed, negative_tests)
 
-    unfilled = [
-        ("inferred_kind_coverage", kind)
-        for kind, producers in kind_coverage.items()
-        if not producers
-    ] + [
-        ("authored_marker_reach", marker)
-        for marker, row in marker_ledger.items()
-        if not row["authors"]
+    unfilled = [("inferred_kind_coverage", kind) for kind, producers in kind_coverage.items() if not producers] + [
+        ("authored_marker_reach", marker) for marker, row in marker_ledger.items() if not row["authors"]
     ]
     failures = (
         activation_failures
@@ -880,10 +711,7 @@ def run_audit(
         + marker_failures
         + _gap_failures(gaps, unfilled)
         + [
-            {
-                "item": f"walk:{error['champion']}",
-                "reason": f"{error['state']}: {error['error']}: {error['detail']}",
-            }
+            {"item": f"walk:{error['champion']}", "reason": f"{error['state']}: {error['error']}: {error['detail']}"}
             for error in observed["walk_errors"]
         ]
     )
@@ -931,9 +759,7 @@ def _declaration_item(row: Mapping[str, Any]) -> str:
 
 def _suppression_item(row: Mapping[str, Any]) -> str:
     """The gate-unit id of one suppression row."""
-    return (
-        f"suppression:{row['champion']}:{row['setup']}->{row['consume']}:{row['kind']}"
-    )
+    return f"suppression:{row['champion']}:{row['setup']}->{row['consume']}:{row['kind']}"
 
 
 def _gap_item(gap: Mapping[str, Any]) -> str:
@@ -941,19 +767,13 @@ def _gap_item(gap: Mapping[str, Any]) -> str:
     return f"acknowledged_gap:{gap.get('ledger')}:{gap.get('member')}"
 
 
-def _activation_ledger(
-    observed: Mapping[str, Any], revisions: Mapping[str, int]
-) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+def _activation_ledger(observed: Mapping[str, Any], revisions: Mapping[str, int]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Every declaration with its activation, source and enabler resolution."""
     rows: list[dict[str, Any]] = []
     failures: list[dict[str, str]] = []
     for name in observed["champions"]:
         for dependency in get_champion_cast_dependencies(name):
-            states = sorted(
-                observed["activation"].get(
-                    (name, dependency.slot, dependency.requires), ()
-                )
-            )
+            states = sorted(observed["activation"].get((name, dependency.slot, dependency.requires), ()))
             source = resolve_source(dependency.source, revisions)
             row: dict[str, Any] = {
                 "champion": name,
@@ -964,24 +784,17 @@ def _activation_ledger(
                 "sample_active_state": states[0] if states else None,
                 "source_resolution": source,
                 "load_bearing_routes": sorted(
-                    observed["routes"].get(
-                        (name, dependency.slot, dependency.requires), ()
-                    ),
-                    key=DECLARATION_ROUTES.index,
+                    observed["routes"].get((name, dependency.slot, dependency.requires), ()), key=DECLARATION_ROUTES.index
                 ),
             }
             if dependency.kind == "cc_enabler":
-                row["cc_enabler_resolution"] = _resolve_cc_enabler(
-                    name, dependency, observed
-                )
+                row["cc_enabler_resolution"] = _resolve_cc_enabler(name, dependency, observed)
             rows.append(row)
             failures.extend(_declaration_failures(row, dependency))
     return rows, failures
 
 
-def _resolve_cc_enabler(
-    champion_name: str, dependency: CastDependency, observed: Mapping[str, Any]
-) -> dict[str, Any]:
+def _resolve_cc_enabler(champion_name: str, dependency: CastDependency, observed: Mapping[str, Any]) -> dict[str, Any]:
     """Resolve one ``cc_enabler`` against the marker it claims to enable.
 
     The marker sits on the declaration's own ``slot``: an enabler exists
@@ -1002,9 +815,7 @@ def _resolve_cc_enabler(
     }
 
 
-def _declaration_failures(
-    row: Mapping[str, Any], dependency: CastDependency
-) -> list[dict[str, str]]:
+def _declaration_failures(row: Mapping[str, Any], dependency: CastDependency) -> list[dict[str, str]]:
     """Everything one declaration failed to resolve."""
     item = _declaration_item(row)
     source = row["source_resolution"]
@@ -1014,8 +825,7 @@ def _declaration_failures(
             {
                 "item": item,
                 "reason": (
-                    "the declaration is active in no certified option state, so "
-                    "it constrains nothing and no test can falsify it"
+                    "the declaration is active in no certified option state, so " "it constrains nothing and no test can falsify it"
                 ),
             }
         )
@@ -1056,21 +866,11 @@ def _declaration_failures(
             }
         )
     elif enabler and not enabler["reaches_event_ledger"]:
-        failures.append(
-            {
-                "item": item,
-                "reason": (
-                    "the enabled cc_kind never reaches the event ledger: "
-                    f"{enabler['contract_error']}"
-                ),
-            }
-        )
+        failures.append({"item": item, "reason": ("the enabled cc_kind never reaches the event ledger: " f"{enabler['contract_error']}")})
     return failures
 
 
-def _suppression_ledger(
-    observed: Mapping[str, Any],
-) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+def _suppression_ledger(observed: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Every nested suppression, matched or latent, with its reason."""
     rows: list[dict[str, Any]] = []
     failures: list[dict[str, str]] = []
@@ -1098,9 +898,7 @@ def _suppression_ledger(
                         {
                             "item": item,
                             "reason": (
-                                "the suppression stood latent with no "
-                                "latent_reason — a claim about an inference "
-                                "nobody can see"
+                                "the suppression stood latent with no " "latent_reason — a claim about an inference " "nobody can see"
                             ),
                         }
                     )
@@ -1108,52 +906,34 @@ def _suppression_ledger(
                     failures.append(
                         {
                             "item": item,
-                            "reason": (
-                                "the suppression neither matched an inference nor "
-                                "stood latent in any certified state"
-                            ),
+                            "reason": ("the suppression neither matched an inference nor " "stood latent in any certified state"),
                         }
                     )
     return rows, failures
 
 
-def _conflict_ledger(
-    observed: Mapping[str, Any],
-) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
+def _conflict_ledger(observed: Mapping[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     """Covered oppositions as rows; uncovered ones as rows *and* failures."""
     covered: dict[tuple[str, str], set[str]] = {}
     for row in observed["conflicts"]:
         covered.setdefault((row["champion"], row["row"]), set()).add(row["state"])
     rows: list[dict[str, Any]] = [
-        {"champion": champion, "row": text, "covered": True, "states": len(states)}
-        for (champion, text), states in sorted(covered.items())
+        {"champion": champion, "row": text, "covered": True, "states": len(states)} for (champion, text), states in sorted(covered.items())
     ]
     failures: list[dict[str, str]] = []
     for row in observed["uncovered"]:
-        rows.append(
-            {
-                "champion": row["champion"],
-                "row": row["detail"],
-                "covered": False,
-                "states": 1,
-            }
-        )
+        rows.append({"champion": row["champion"], "row": row["detail"], "covered": False, "states": 1})
         failures.append(
             {
                 "item": f"conflict:{row['champion']}",
-                "reason": (
-                    f"{row['state']}: an inference opposes a declaration with no "
-                    f"suppression covering it: {row['detail']}"
-                ),
+                "reason": (f"{row['state']}: an inference opposes a declaration with no " f"suppression covering it: {row['detail']}"),
             }
         )
     return rows, failures
 
 
 def _marker_ledger(
-    markers: Sequence[str],
-    observed: Mapping[str, Any],
-    negative_tests: Mapping[str, str],
+    markers: Sequence[str], observed: Mapping[str, Any], negative_tests: Mapping[str, str]
 ) -> tuple[dict[str, Any], list[dict[str, str]]]:
     """The derived marker surface, its authors and its negative tests."""
     ledger: dict[str, Any] = {}
@@ -1179,19 +959,14 @@ def _marker_ledger(
     failures.extend(
         {
             "item": f"authored_marker_reach:{marker}",
-            "reason": (
-                "a negative test claims a marker the interpreter no longer "
-                "reads; the test is stale"
-            ),
+            "reason": ("a negative test claims a marker the interpreter no longer " "reads; the test is stale"),
         }
         for marker in sorted(set(negative_tests) - set(markers))
     )
     return ledger, failures
 
 
-def _gap_failures(
-    gaps: Sequence[Mapping[str, Any]], unfilled: Sequence[tuple[str, str]]
-) -> list[dict[str, str]]:
+def _gap_failures(gaps: Sequence[Mapping[str, Any]], unfilled: Sequence[tuple[str, str]]) -> list[dict[str, str]]:
     """Unexcused empty members, stale gap entries, and malformed ones.
 
     A gap that excuses nothing is deleted rather than kept: a stale
@@ -1208,8 +983,7 @@ def _gap_failures(
             {
                 "item": f"{ledger}:{member}",
                 "reason": (
-                    f"{member!r} is unfilled in {ledger} and is not on the "
-                    "acknowledged-gap list, so the branch reading it is dead"
+                    f"{member!r} is unfilled in {ledger} and is not on the " "acknowledged-gap list, so the branch reading it is dead"
                 ),
             }
         )
@@ -1227,19 +1001,12 @@ def _gap_failures(
             }
         )
     for gap in gaps:
-        missing = [
-            field
-            for field in ("ledger", "member", "dated", "decision", "reason")
-            if not str(gap.get(field, "")).strip()
-        ]
+        missing = [field for field in ("ledger", "member", "dated", "decision", "reason") if not str(gap.get(field, "")).strip()]
         if missing or str(gap.get("ledger")) not in GAP_LEDGERS:
             failures.append(
                 {
                     "item": _gap_item(gap),
-                    "reason": (
-                        f"the gap entry is missing {sorted(missing)} or names a "
-                        f"ledger outside {list(GAP_LEDGERS)}"
-                    ),
+                    "reason": (f"the gap entry is missing {sorted(missing)} or names a " f"ledger outside {list(GAP_LEDGERS)}"),
                 }
             )
     return failures
@@ -1274,11 +1041,7 @@ def _override_frontier() -> dict[str, Any]:
         "champions": sorted(CAST_ORDER_OVERRIDES),
         "reasons": histogram,
         "unclassified": unclassified,
-        "head_only": [
-            name
-            for name in sorted(CAST_ORDER_OVERRIDES)
-            if get_champion_cast_dependencies(name)
-        ],
+        "head_only": [name for name in sorted(CAST_ORDER_OVERRIDES) if get_champion_cast_dependencies(name)],
     }
 
 

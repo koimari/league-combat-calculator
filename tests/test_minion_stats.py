@@ -38,14 +38,7 @@ MINION_TEAMS = ("chaos", "order")
 #: The anchor the sourcing task named, transcribed once here so the pin has
 #: a value that did NOT come from the module under test.  Everything else is
 #: compared against the binaries themselves.
-MELEE_ANCHOR = {
-    "health": 430.0,
-    "attack_damage": 11.0,
-    "armor": 0.0,
-    "attack_speed": 1.25,
-    "attack_range": 110.0,
-    "move_speed": 350.0,
-}
+MELEE_ANCHOR = {"health": 430.0, "attack_damage": 11.0, "armor": 0.0, "attack_speed": 1.25, "attack_range": 110.0, "move_speed": 350.0}
 
 
 def _record(team: str, minion_type: str) -> dict:
@@ -89,9 +82,7 @@ def test_the_melee_anchor_is_what_the_binary_states(stat, expected):
     binary are each independently compared against a value typed by hand, so
     agreeing with each other is not enough to pass.
     """
-    assert (
-        _field(_record("chaos", "melee"), minion_stats.SOURCE_FIELDS[stat]) == expected
-    )
+    assert _field(_record("chaos", "melee"), minion_stats.SOURCE_FIELDS[stat]) == expected
 
 
 @pytest.mark.parametrize("minion_type", minion_stats.MINION_TYPES)
@@ -129,10 +120,7 @@ def test_the_two_teams_state_the_same_stats(minion_type):
 
 def test_the_four_types_are_not_all_the_same_minion():
     """A guard against the pin passing by comparing one record to itself."""
-    healths = {
-        minion_type: minion_stats.sourced_stat(minion_type, "health")
-        for minion_type in minion_stats.MINION_TYPES
-    }
+    healths = {minion_type: minion_stats.sourced_stat(minion_type, "health") for minion_type in minion_stats.MINION_TYPES}
     assert sorted(healths.values()) == [275.0, 430.0, 750.0, 1500.0]
     assert minion_stats.sourced_stat("super", "armor") == 100.0
 
@@ -167,9 +155,7 @@ def test_magic_resistance_is_absent_from_every_record(minion_type):
 
 
 @pytest.mark.parametrize("minion_type", minion_stats.MINION_TYPES)
-def test_asking_for_minion_magic_resistance_raises_and_says_what_was_looked_for(
-    minion_type,
-):
+def test_asking_for_minion_magic_resistance_raises_and_says_what_was_looked_for(minion_type):
     """No minion type answers a magic resistance, and none answers 0.0."""
     with pytest.raises(minion_stats.MinionStatUnavailable) as excinfo:
         minion_stats.sourced_stat(minion_type, "magic_resistance")
@@ -200,9 +186,7 @@ def test_the_source_field_table_names_only_real_stat_fields():
     """
     block = minion_stats.SourcedMinionBaseStats.__dataclass_fields__
     assert set(minion_stats.SOURCE_FIELDS) <= set(block)
-    assert set(minion_stats.SOURCE_FIELDS).isdisjoint(
-        minion_stats.ABSENT_FROM_EVERY_RECORD
-    )
+    assert set(minion_stats.SOURCE_FIELDS).isdisjoint(minion_stats.ABSENT_FROM_EVERY_RECORD)
 
 
 def test_an_unknown_stat_name_is_refused_rather_than_defaulted():
@@ -323,12 +307,7 @@ def test_the_default_fight_is_untouched_by_any_of_this():
     The whole change has to be invisible to a champion-class caller, so this
     pins the default value AND that the guard exits before reading anything.
     """
-    config = FightConfig(
-        target_health=2000.0,
-        target_armor=100.0,
-        target_magic_resistance=50.0,
-        fight_duration_seconds=5.0,
-    )
+    config = FightConfig(target_health=2000.0, target_armor=100.0, target_magic_resistance=50.0, fight_duration_seconds=5.0)
     assert config.minion_type == ""
     assert config.target_class == item_effects.DEFAULT_TARGET_CLASS
     assert config.target_health == 2000.0
@@ -396,21 +375,11 @@ def test_the_api_prices_a_named_minion_with_its_own_armor(api_client, minion_typ
     the sourced numbers reach the damage math rather than stopping at the
     config — a wiring bug that dropped them would make all four equal.
     """
-    response = _calculate(
-        api_client,
-        target_class="minion",
-        minion_type=minion_type,
-        target_mr=0,
-        items=["Doran's Helm"],
-    )
+    response = _calculate(api_client, target_class="minion", minion_type=minion_type, target_mr=0, items=["Doran's Helm"])
     assert response.status_code == 200, response.get_json()
-    zero_armor = _calculate(
-        api_client,
-        target_class="minion",
-        minion_type="melee",
-        target_mr=0,
-        items=["Doran's Helm"],
-    ).get_json()["total_damage"]
+    zero_armor = _calculate(api_client, target_class="minion", minion_type="melee", target_mr=0, items=["Doran's Helm"]).get_json()[
+        "total_damage"
+    ]
     total = response.get_json()["total_damage"]
     if minion_stats.sourced_stat(minion_type, "armor") == 0.0:
         assert total == pytest.approx(zero_armor)
@@ -421,21 +390,14 @@ def test_the_api_prices_a_named_minion_with_its_own_armor(api_client, minion_typ
 def test_the_api_refuses_a_body_that_also_supplies_a_sourced_field(api_client):
     """A request cannot claim a sourced minion and hand it other numbers."""
     for field_name in sorted(config.MINION_SOURCED_TARGET_FIELDS):
-        response = _calculate(
-            api_client,
-            target_class="minion",
-            minion_type="melee",
-            **{field_name: 999},
-        )
+        response = _calculate(api_client, target_class="minion", minion_type="melee", **{field_name: 999})
         assert response.status_code == 400, field_name
         assert field_name in response.get_json()["error"]
 
 
 def test_the_api_still_takes_a_magic_resistance_for_a_named_minion(api_client):
     """target_mr stays the caller's, because no record states one."""
-    response = _calculate(
-        api_client, target_class="minion", minion_type="melee", target_mr=40
-    )
+    response = _calculate(api_client, target_class="minion", minion_type="melee", target_mr=40)
     assert response.status_code == 200, response.get_json()
 
 
@@ -456,14 +418,10 @@ def test_the_api_refuses_an_unknown_minion_type(api_client):
 def test_omitting_the_minion_type_is_the_request_that_always_worked(api_client):
     """Every pre-existing body is unchanged, minion-class ones included."""
     omitted = _calculate(api_client, target_class="minion", target_armor=0)
-    explicit = _calculate(
-        api_client, target_class="minion", minion_type="", target_armor=0
-    )
+    explicit = _calculate(api_client, target_class="minion", minion_type="", target_armor=0)
     assert omitted.status_code == 200
     assert explicit.status_code == 200
-    assert omitted.get_json()["total_damage"] == pytest.approx(
-        explicit.get_json()["total_damage"]
-    )
+    assert omitted.get_json()["total_damage"] == pytest.approx(explicit.get_json()["total_damage"])
 
 
 def test_a_champion_fight_is_unaffected_by_the_new_key(api_client):
@@ -481,11 +439,7 @@ def test_a_champion_fight_is_unaffected_by_the_new_key(api_client):
 
 def test_all_eight_evidence_files_are_tracked_and_parse():
     """The constants are only defensible while their sources are in the tree."""
-    expected = {
-        f"sru_{team}minion{minion_type}.bin.json"
-        for team in MINION_TEAMS
-        for minion_type in minion_stats.MINION_TYPES
-    }
+    expected = {f"sru_{team}minion{minion_type}.bin.json" for team in MINION_TEAMS for minion_type in minion_stats.MINION_TYPES}
     assert len(expected) == 8
     for name in sorted(expected):
         path = BIN_DIR / name

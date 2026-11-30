@@ -9,8 +9,10 @@ MINION_TYPES = ("melee", "ranged", "siege", "super")
 
 SOURCE_PATCH = "16.15.8024387"
 
+
 class MinionStatUnavailable(ApplicationError):
     error_code = "minion_stat_unsourced"
+
 
 @dataclass(frozen=True)
 class SourcedMinionBaseStats:
@@ -27,6 +29,7 @@ class SourcedMinionBaseStats:
     experience_on_death: float
     critical_strike_damage_multiplier: float
     attack_speed_ratio: float | None
+
 
 SOURCE_FIELDS: Mapping[str, str] = {
     "health": "baseHPModifiable",
@@ -142,22 +145,19 @@ MINION_SCALING_AUTHORITY: Mapping[str, object] = {
         },
     ),
     "searched": (
-        "hashes.binentries.txt + hashes.binhashes.txt"
-        " -> all 8 entry-name hashes unresolved",
-        "map11.bin.json referrer scan"
-        " -> 0 referrers; each hash occurs exactly once, as its own key",
-        "Maps/Shipping/Map11/Modes/CLASSIC .Configs"
-        " -> 13 links, none of type BarracksConfig",
+        "hashes.binentries.txt + hashes.binhashes.txt" " -> all 8 entry-name hashes unresolved",
+        "map11.bin.json referrer scan" " -> 0 referrers; each hash occurs exactly once, as its own key",
+        "Maps/Shipping/Map11/Modes/CLASSIC .Configs" " -> 13 links, none of type BarracksConfig",
         "Maps/Shipping/Map11/Modes/CLASSIC .AdditionalPropertyDataPaths"
         " -> Maps/ModeSpecificData/{CLASSIC,WASD}, neither present in map11",
-        "game/maps/modespecificdata/*.bin.json (15 modes incl. classic)"
-        " -> 0 references, 0 BarracksConfig entries",
+        "game/maps/modespecificdata/*.bin.json (15 modes incl. classic)" " -> 0 references, 0 BarracksConfig entries",
         "game/data/maps/shipping/common/common.bin.json -> 0 matches",
         "game/data/maps/mapgeometry/map11/ -> materials only",
         "fields BarracksLink / LinkedBarracks -> 0 occurrences in map11",
     ),
-    "denied_reads": ("wave_upgrade_count", "upgrade_interval_seconds",),
+    "denied_reads": ("wave_upgrade_count", "upgrade_interval_seconds"),
 }
+
 
 def _require_type(minion_type: str) -> SourcedMinionBaseStats:
     stats = MINION_BASE_STATS.get(minion_type)
@@ -165,8 +165,10 @@ def _require_type(minion_type: str) -> SourcedMinionBaseStats:
         raise KeyError(f"MINION_BASE_STATS[{minion_type!r}] does not exist; " f"the sourced types are {', '.join(MINION_TYPES)}")
     return stats
 
+
 def base_stats(minion_type: str) -> SourcedMinionBaseStats:
     return _require_type(minion_type)
+
 
 def sourced_stat(minion_type: str, stat: str) -> float:
     stats = _require_type(minion_type)

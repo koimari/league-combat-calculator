@@ -27,13 +27,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import fiddlesticks
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert fiddlesticks.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "W": "none",
-            "E": "slow",
-            "R": "none",
-            "P": "none",
-        }
+        assert fiddlesticks.MODULE_CC == {"Q": CC_PER_PART, "W": "none", "E": "slow", "R": "none", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["Q", "fear"], ["E", "slow"]]:
@@ -44,21 +38,11 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "Q": ["fear"],
-            "W": ["none"],
-            "E": ["slow"],
-            "R": ["none"],
-        }
+        assert _CC.kinds() == {"Q": ["fear"], "W": ["none"], "E": ["slow"], "R": ["none"]}
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """A target that 'cannot be affected by it again' is not feared."""
-        assert _CC.kinds(q_target_already_feared=True) == {
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["slow"],
-            "R": ["none"],
-        }
+        assert _CC.kinds(q_target_already_feared=True) == {"Q": ["none"], "W": ["none"], "E": ["slow"], "R": ["none"]}
 
 
 def test_the_packet_prices_every_drain_and_crowstorm_tick():

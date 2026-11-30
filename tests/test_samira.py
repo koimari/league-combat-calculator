@@ -14,13 +14,7 @@ class TestReviewedCrowdControl:
 
     def test_every_damaging_cast_is_free_of_control_vocabulary(self):
         data = cc_review.kit("Samira")
-        assert samira.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "none",
-            "R": "none",
-            "P": "per_part",
-        }
+        assert samira.MODULE_CC == {"Q": "none", "W": "none", "E": "none", "R": "none", "P": "per_part"}
         for slot in ("Q", "W", "E", "R"):
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == []
         # P is absent: it is a state row with no damage, and its knock-up
@@ -44,18 +38,12 @@ class TestCoverageMap:
     """
 
     def test_the_map_is_the_rows_the_module_prices(self):
-        assert get_champion_module_contract("Samira").coverage == dict.fromkeys(
-            "PQWER", "modeled"
-        )
-        assert coverage_truth.emitted("Samira") == dict.fromkeys(
-            "PQWER", coverage_truth.PRICED
-        )
+        assert get_champion_module_contract("Samira").coverage == dict.fromkeys("PQWER", "modeled")
+        assert coverage_truth.emitted("Samira") == dict.fromkeys("PQWER", coverage_truth.PRICED)
 
     def test_the_blade_zone_option_is_the_riders_only_gate(self):
         """Outside the zone P falls back to the Style state row."""
-        assert coverage_truth.emitted("Samira", p_blade_zone=False)["P"] == (
-            coverage_truth.ZERO
-        )
+        assert coverage_truth.emitted("Samira", p_blade_zone=False)["P"] == (coverage_truth.ZERO)
 
 
 class TestBladeRider:
@@ -77,36 +65,17 @@ class TestBladeRider:
         assert "Inferno Trigger" not in text
 
         ability = cc_review.kit("Samira")["abilities"]["P"][0]
-        for level, flat, ad_percent in (
-            (1, 2.0, 3.5),
-            (18, 19.0, 10.5),
-            (20, 21.0, 11.32),
-        ):
-            assert (
-                slot_extract.extract_value(
-                    ability, "Bonus Magic Damage", level, level=level
-                )
-                == flat
-            )
-            assert (
-                slot_extract.extract_value(
-                    ability, "Per-Level Scaling", level, level=level
-                )
-                == ad_percent
-            )
+        for level, flat, ad_percent in ((1, 2.0, 3.5), (18, 19.0, 10.5), (20, 21.0, 11.32)):
+            assert slot_extract.extract_value(ability, "Bonus Magic Damage", level, level=level) == flat
+            assert slot_extract.extract_value(ability, "Per-Level Scaling", level, level=level) == ad_percent
             # The wiki's "up to" maximum is exactly the doubling this
             # module prices as a missing-health amplification of 1.0.
-            assert (
-                slot_extract.extract_value(
-                    ability, "Per-Level Scaling", level, level=level, occurrence=1
-                )
-                == 2 * flat
-            )
+            assert slot_extract.extract_value(ability, "Per-Level Scaling", level, level=level, occurrence=1) == 2 * flat
             # abs=0.01: the wiki rounds each array to two decimals before
             # doubling, so level 20 reads 22.65 rather than 2 x 11.32.
-            assert slot_extract.extract_value(
-                ability, "Per-Level Scaling", level, level=level, occurrence=2
-            ) == pytest.approx(2 * ad_percent, abs=0.01)
+            assert slot_extract.extract_value(ability, "Per-Level Scaling", level, level=level, occurrence=2) == pytest.approx(
+                2 * ad_percent, abs=0.01
+            )
 
     def test_one_declaration_serves_both_channels(self):
         """The auto entry and the ability parts read the same rider."""
@@ -123,16 +92,12 @@ class TestBladeRider:
             assert rider.amount == pytest.approx(on_hit["damage_per_hit"])
             assert rider.count == rest[-1].count == hits
         # Inferno Trigger is not a carrier.
-        assert all(
-            part.damage_type == "physical" for part in row_review.parts("Samira", "R")
-        )
+        assert all(part.damage_type == "physical" for part in row_review.parts("Samira", "R"))
 
     def test_the_rider_reaches_the_fight_on_both_channels(self):
         """Level 18, no items, timed: eight swings, Wild Rush's window inside."""
         on = rider_probe.fight("Samira", deterministic=True)
-        off = rider_probe.fight(
-            "Samira", deterministic=True, champion_options={"p_blade_zone": False}
-        )
+        off = rider_probe.fight("Samira", deterministic=True, champion_options={"p_blade_zone": False})
         row = on["breakdown"][rider_probe.RIDER_ROW]
         assert row["name"] == "Daredevil Impulse (on-hit)"
         assert row["count"] == on["breakdown"]["auto_attacks"]["count"] == 8

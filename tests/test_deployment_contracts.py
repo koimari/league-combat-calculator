@@ -43,10 +43,7 @@ def invite_env(monkeypatch):
     """Auth gate on with a configured invite-code list."""
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "1")
     monkeypatch.setenv("SCRYGLASS_AUTH_SECRET", "p0a-invite-secret")
-    monkeypatch.setenv(
-        "SCRYGLASS_AUTH_USERS",
-        json.dumps({"BetaResearcher": _test_password_hash()}),
-    )
+    monkeypatch.setenv("SCRYGLASS_AUTH_USERS", json.dumps({"BetaResearcher": _test_password_hash()}))
     monkeypatch.setenv("SCRYGLASS_INVITE_CODES", "BETA-2026, PRESS-CLUB")
     return app_module
 
@@ -56,15 +53,9 @@ def invite_env(monkeypatch):
 # ---------------------------------------------------------------------------
 
 
-def test_invite_codes_parse_trims_deduplicates_and_are_case_sensitive(
-    monkeypatch,
-):
+def test_invite_codes_parse_trims_deduplicates_and_are_case_sensitive(monkeypatch):
     monkeypatch.setenv("SCRYGLASS_INVITE_CODES", " BETA-2026 ,beta-2026,, PRESS-CLUB ")
-    assert app_module._invite_codes() == (
-        "BETA-2026",
-        "beta-2026",
-        "PRESS-CLUB",
-    )
+    assert app_module._invite_codes() == ("BETA-2026", "beta-2026", "PRESS-CLUB")
     assert "beta-2026" in app_module._invite_codes()
     assert "BETA-2026" not in app_module._invite_codes()[1:]
 
@@ -106,19 +97,14 @@ def test_invite_endpoint_validates_codes(invite_env):
     non_string = client.post("/api/auth/invite", json={"code": 42})
     assert non_string.status_code == 400
 
-    invalid_json = client.post(
-        "/api/auth/invite", data="{not json", content_type="application/json"
-    )
+    invalid_json = client.post("/api/auth/invite", data="{not json", content_type="application/json")
     assert invalid_json.status_code == 400
 
 
 def test_invite_endpoint_fails_closed_when_no_codes_configured(monkeypatch):
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "1")
     monkeypatch.setenv("SCRYGLASS_AUTH_SECRET", "p0a-secret")
-    monkeypatch.setenv(
-        "SCRYGLASS_AUTH_USERS",
-        json.dumps({"BetaResearcher": _test_password_hash()}),
-    )
+    monkeypatch.setenv("SCRYGLASS_AUTH_USERS", json.dumps({"BetaResearcher": _test_password_hash()}))
     monkeypatch.delenv("SCRYGLASS_INVITE_CODES", raising=False)
     client = app_module.app.test_client()
 
@@ -133,12 +119,7 @@ def test_login_with_invite_records_invite_source(invite_env):
     client = app_module.app.test_client()
     login = client.post(
         "/auth/login",
-        data={
-            "username": "BetaResearcher",
-            "password": "secret",
-            "invite_code": "BETA-2026",
-            "next": "/",
-        },
+        data={"username": "BetaResearcher", "password": "secret", "invite_code": "BETA-2026", "next": "/"},
         follow_redirects=False,
     )
     assert login.status_code == 302
@@ -153,44 +134,21 @@ def test_login_with_invite_records_invite_source(invite_env):
     # A different invite batch is recorded per session.
     second = app_module.app.test_client()
     second.post(
-        "/auth/login",
-        data={
-            "username": "BetaResearcher",
-            "password": "secret",
-            "invite_code": "PRESS-CLUB",
-        },
-        follow_redirects=False,
+        "/auth/login", data={"username": "BetaResearcher", "password": "secret", "invite_code": "PRESS-CLUB"}, follow_redirects=False
     )
     assert second.get("/auth/status").get_json()["user"]["invite"] == "PRESS-CLUB"
 
 
 def test_login_rejects_bad_invite_or_credentials(invite_env):
     client = app_module.app.test_client()
-    bad_invite = client.post(
-        "/auth/login",
-        data={
-            "username": "BetaResearcher",
-            "password": "secret",
-            "invite_code": "not-a-code",
-        },
-    )
+    bad_invite = client.post("/auth/login", data={"username": "BetaResearcher", "password": "secret", "invite_code": "not-a-code"})
     assert bad_invite.status_code == 401
     assert "valid invite code" in bad_invite.get_data(as_text=True).lower()
 
-    missing_invite = client.post(
-        "/auth/login",
-        data={"username": "BetaResearcher", "password": "secret"},
-    )
+    missing_invite = client.post("/auth/login", data={"username": "BetaResearcher", "password": "secret"})
     assert missing_invite.status_code == 401
 
-    bad_password = client.post(
-        "/auth/login",
-        data={
-            "username": "BetaResearcher",
-            "password": "wrong",
-            "invite_code": "BETA-2026",
-        },
-    )
+    bad_password = client.post("/auth/login", data={"username": "BetaResearcher", "password": "wrong", "invite_code": "BETA-2026"})
     assert bad_password.status_code == 401
     assert "not recognised" in bad_password.get_data(as_text=True).lower()
 
@@ -198,18 +156,11 @@ def test_login_rejects_bad_invite_or_credentials(invite_env):
 def test_password_only_login_still_works_without_invite_codes(monkeypatch):
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "1")
     monkeypatch.setenv("SCRYGLASS_AUTH_SECRET", "p0a-secret")
-    monkeypatch.setenv(
-        "SCRYGLASS_AUTH_USERS",
-        json.dumps({"BetaResearcher": _test_password_hash()}),
-    )
+    monkeypatch.setenv("SCRYGLASS_AUTH_USERS", json.dumps({"BetaResearcher": _test_password_hash()}))
     monkeypatch.delenv("SCRYGLASS_INVITE_CODES", raising=False)
     client = app_module.app.test_client()
 
-    login = client.post(
-        "/auth/login",
-        data={"username": "BetaResearcher", "password": "secret", "next": "/"},
-        follow_redirects=False,
-    )
+    login = client.post("/auth/login", data={"username": "BetaResearcher", "password": "secret", "next": "/"}, follow_redirects=False)
     assert login.status_code == 302
     status = client.get("/auth/status").get_json()
     assert status["user"]["username"] == "BetaResearcher"
@@ -244,10 +195,7 @@ def test_landing_page_renders_beta_content(invite_env):
 def test_landing_page_omits_invite_field_in_password_only_mode(monkeypatch):
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "1")
     monkeypatch.setenv("SCRYGLASS_AUTH_SECRET", "p0a-secret")
-    monkeypatch.setenv(
-        "SCRYGLASS_AUTH_USERS",
-        json.dumps({"BetaResearcher": _test_password_hash()}),
-    )
+    monkeypatch.setenv("SCRYGLASS_AUTH_USERS", json.dumps({"BetaResearcher": _test_password_hash()}))
     monkeypatch.delenv("SCRYGLASS_INVITE_CODES", raising=False)
     body = app_module.app.test_client().get("/auth/login").get_data(as_text=True)
     assert 'name="invite_code"' not in body
@@ -258,13 +206,7 @@ def test_privacy_page_is_public_and_lists_beta_data(invite_env):
     page = invite_env.app.test_client().get("/privacy")
     body = page.get_data(as_text=True)
     assert page.status_code == 200
-    for required in (
-        "Privacy during the closed beta",
-        "session cookie",
-        "invite code you used",
-        "Riot account",
-        "no analytics",
-    ):
+    for required in ("Privacy during the closed beta", "session cookie", "invite code you used", "Riot account", "no analytics"):
         assert required in body, required
 
 
@@ -454,9 +396,7 @@ def test_runtime_manifests_include_redis():
     runtime_in = Path("requirements-runtime.in").read_text(encoding="utf-8")
     runtime_lock = Path("requirements-runtime.txt").read_text(encoding="utf-8")
     pyproject = Path("pyproject.toml").read_text(encoding="utf-8")
-    redis_pin = next(
-        line.strip() for line in runtime_in.splitlines() if line.startswith("redis==")
-    )
+    redis_pin = next(line.strip() for line in runtime_in.splitlines() if line.startswith("redis=="))
     assert redis_pin in runtime_lock
     assert "--hash=sha256:" in runtime_lock
     assert f'"{redis_pin}"' in pyproject

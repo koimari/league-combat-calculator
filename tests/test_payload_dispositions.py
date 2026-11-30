@@ -86,15 +86,8 @@ def assert_covered(payload: Mapping, *, skip: Sequence[str] = ()) -> None:
     """
     dispositions = payload["dispositions"]
     entries_are_well_formed(dispositions)
-    published = numeric_leaf_paths(
-        {key: value for key, value in payload.items() if key != "dispositions"},
-        skip=skip,
-    )
-    withheld = {
-        path
-        for path, entry in dispositions.items()
-        if entry["disposition"] == Disposition.WITHHELD.value
-    }
+    published = numeric_leaf_paths({key: value for key, value in payload.items() if key != "dispositions"}, skip=skip)
+    withheld = {path for path, entry in dispositions.items() if entry["disposition"] == Disposition.WITHHELD.value}
     named = set(dispositions)
     # A map entry naming neither a present leaf nor a withheld path fails.
     assert sorted(named - published - withheld) == []
@@ -121,29 +114,17 @@ def coverage_of_a_whole_response(response: Mapping) -> dict[str, set[str]]:
     """
     combat = response.get("combat") or {}
     body = {key: value for key, value in response.items() if key != "combat"}
-    published = numeric_leaf_paths(
-        {key: value for key, value in body.items() if key != "dispositions"}
-    ) | {
-        f"combat.{path}"
-        for path in numeric_leaf_paths(
-            {key: value for key, value in combat.items() if key != "dispositions"}
-        )
+    published = numeric_leaf_paths({key: value for key, value in body.items() if key != "dispositions"}) | {
+        f"combat.{path}" for path in numeric_leaf_paths({key: value for key, value in combat.items() if key != "dispositions"})
     }
     own = response["dispositions"]
-    inherited = {
-        f"combat.{path}": entry
-        for path, entry in combat.get("dispositions", {}).items()
-    }
+    inherited = {f"combat.{path}": entry for path, entry in combat.get("dispositions", {}).items()}
     entries_are_well_formed(own)
     entries_are_well_formed(inherited)
     return {
         "published": published,
         "named": set(own) | set(inherited),
-        "withheld": {
-            path
-            for path, entry in {**own, **inherited}.items()
-            if entry["disposition"] == Disposition.WITHHELD.value
-        },
+        "withheld": {path for path, entry in {**own, **inherited}.items() if entry["disposition"] == Disposition.WITHHELD.value},
         "overlapping": set(own) & set(inherited),
     }
 
@@ -162,9 +143,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 
 def _golden_snapshot():
     """The capture instrument, imported by path exactly as its own tests do."""
-    spec = importlib.util.spec_from_file_location(
-        "golden_snapshot", REPO_ROOT / "scripts" / "golden_snapshot.py"
-    )
+    spec = importlib.util.spec_from_file_location("golden_snapshot", REPO_ROOT / "scripts" / "golden_snapshot.py")
     module = importlib.util.module_from_spec(spec)
     sys.modules.setdefault("golden_snapshot", module)
     spec.loader.exec_module(module)
@@ -181,17 +160,12 @@ def _combat(name: str = "mandate_abyssal_curse_roster") -> Mapping:
 def _score_mode(scenario_name: str, *, published: bool) -> Mapping:
     """One score-mode scenario's payload, with and without a reader."""
     from src.calculator.defensive_effects import resolve_starting_defenses
-    from src.calculator.participant_timeline import (
-        CoupledSearchContext,
-        build_participant_timeline,
-    )
+    from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
     from src.calculator.scenario import parse_scenario_request, resolve_scenario
     from src.calculator.stats import calculate_total_stats
 
     snapshot = _golden_snapshot()
-    scenario = next(
-        item for item in snapshot.COUPLED_SCENARIOS if item.name == scenario_name
-    )
+    scenario = next(item for item in snapshot.COUPLED_SCENARIOS if item.name == scenario_name)
     parsed = parse_scenario_request(dict(scenario.request), deterministic=True)
     resolved = resolve_scenario(parsed)
     params = resolved.fight_params
@@ -211,11 +185,7 @@ def _score_mode(scenario_name: str, *, published: bool) -> Mapping:
         params,
         main_stats=stats,
         main_defenses=resolve_starting_defenses(
-            resolved.champion_data["name"],
-            parsed.level,
-            stats,
-            list(resolved.items),
-            item_options=params.item_options,
+            resolved.champion_data["name"], parsed.level, stats, list(resolved.items), item_options=params.item_options
         ),
         enemies=list(resolved.enemies),
         allies=list(resolved.allies),
@@ -245,10 +215,7 @@ CALCULATE_REQUEST = {
     "champion": "Syndra",
     "level": 13,
     "items": ["Malignance"],
-    "enemies": [
-        {"champion": "Aatrox", "level": 13, "items": []},
-        {"champion": "Ashe", "level": 13, "items": []},
-    ],
+    "enemies": [{"champion": "Aatrox", "level": 13, "items": []}, {"champion": "Ashe", "level": 13, "items": []}],
     "allies": [{"champion": "Lulu", "level": 13, "items": [], "role": "support"}],
 }
 
@@ -258,9 +225,7 @@ def _calculate(request: Mapping | None = None) -> Mapping:
     from src.app import app
 
     with app_config(RATE_LIMIT_ENABLED=False):
-        response = app.test_client().post(
-            "/api/calculate", json=dict(request or CALCULATE_REQUEST)
-        )
+        response = app.test_client().post("/api/calculate", json=dict(request or CALCULATE_REQUEST))
     assert response.status_code == 200
     return response.get_json()
 
@@ -282,10 +247,7 @@ class TestTheWholeCalculateResponse:
     def test_every_number_the_endpoint_serves_carries_exactly_one_entry(self) -> None:
         """Both maps, one union, both directions, no overlap."""
         coverage = coverage_of_a_whole_response(_calculate())
-        assert (
-            sorted(coverage["named"] - coverage["published"] - coverage["withheld"])
-            == []
-        )
+        assert sorted(coverage["named"] - coverage["published"] - coverage["withheld"]) == []
         assert sorted(coverage["published"] - coverage["named"]) == []
         assert sorted(coverage["overlapping"]) == []
 
@@ -328,13 +290,8 @@ class TestTheWholeCalculateResponse:
         from src.calculator.calculate import _name_the_response, calculate_payload
 
         payload = calculate_payload(dict(CALCULATE_REQUEST))
-        before = json.dumps(
-            {key: value for key, value in payload.items() if key != "dispositions"},
-            sort_keys=False,
-        )
-        rewritten = {
-            key: value for key, value in payload.items() if key != "dispositions"
-        }
+        before = json.dumps({key: value for key, value in payload.items() if key != "dispositions"}, sort_keys=False)
+        rewritten = {key: value for key, value in payload.items() if key != "dispositions"}
         _name_the_response(rewritten)
         rewritten.pop("dispositions")
         assert json.dumps(rewritten, sort_keys=False) == before
@@ -344,9 +301,7 @@ class TestTheCalculatePayload:
     """``/api/calculate``'s combat receipt — the five views' own output."""
 
     @pytest.mark.parametrize("scenario", COMBAT_SCENARIOS)
-    def test_every_number_it_publishes_carries_exactly_one_entry(
-        self, scenario: str
-    ) -> None:
+    def test_every_number_it_publishes_carries_exactly_one_entry(self, scenario: str) -> None:
         """The whole payload, walked by the map's own path grammar.
 
         No block list and no skips.  An enumerated list of blocks is a
@@ -376,11 +331,7 @@ class TestTheCalculatePayload:
         combat = _combat()
         dispositions = combat["dispositions"]
         focus = combat["objective"]["focus_participant_id"]
-        index = next(
-            index
-            for index, row in enumerate(combat["participants"])
-            if row["participant_id"] == focus
-        )
+        index = next(index for index, row in enumerate(combat["participants"]) if row["participant_id"] == focus)
         republished = {
             path[len("objective.focus_survival.") :]: entry
             for path, entry in dispositions.items()
@@ -407,17 +358,8 @@ class TestARetaggedFieldFailsTheRankingSurfaces:
 
         objective = combat["objective"]
         focus_id = objective["focus_participant_id"]
-        focus = next(
-            row for row in combat["participants"] if row["participant_id"] == focus_id
-        )
-        return bis_objective_score(
-            "overall",
-            subject_team="main",
-            focus_id=focus_id,
-            combat=combat,
-            objective=objective,
-            focus=focus,
-        )
+        focus = next(row for row in combat["participants"] if row["participant_id"] == focus_id)
+        return bis_objective_score("overall", subject_team="main", focus_id=focus_id, combat=combat, objective=objective, focus=focus)
 
     def test_an_applied_receipt_still_scores(self) -> None:
         """The positive control: the refusal is the tag, not the mechanism."""
@@ -432,10 +374,7 @@ class TestARetaggedFieldFailsTheRankingSurfaces:
 
         combat = dict(_combat())
         leaf = "objective.focus_damage_before_death"
-        combat["dispositions"] = {
-            **combat["dispositions"],
-            leaf: {**combat["dispositions"][leaf], "view_tag": "theoretical"},
-        }
+        combat["dispositions"] = {**combat["dispositions"], leaf: {**combat["dispositions"][leaf], "view_tag": "theoretical"}}
         with pytest.raises(UnrankableNumber) as raised:
             self._scored(combat)
         assert raised.value.paths == (leaf,)
@@ -505,9 +444,7 @@ class TestTheTwoScoreServingPayloads:
 
         assert_covered(bis_payload(dict(BIS_REQUEST)))
 
-    def test_the_bis_map_is_not_vacuous_and_reaches_the_score_components(
-        self,
-    ) -> None:
+    def test_the_bis_map_is_not_vacuous_and_reaches_the_score_components(self) -> None:
         """A check that passes on an empty map is not a check."""
         from src.calculator.bis import bis_payload
 
@@ -595,27 +532,16 @@ class TestAWithheldComponentMakesEveryTotalReadingItWithheld:
         combat["objective"] = objective
         combat["dispositions"] = {
             **combat["dispositions"],
-            self.LEAF: {
-                "disposition": "WITHHELD",
-                "view_tag": "applied",
-                "receipts": [self.RECEIPT],
-            },
+            self.LEAF: {"disposition": "WITHHELD", "view_tag": "applied", "receipts": [self.RECEIPT]},
         }
         return combat, objective["focus_participant_id"]
 
     def _score(self, combat: Mapping, focus_id: str):
         from src.calculator.bis_objective import bis_objective_score
 
-        focus = next(
-            row for row in combat["participants"] if row["participant_id"] == focus_id
-        )
+        focus = next(row for row in combat["participants"] if row["participant_id"] == focus_id)
         return bis_objective_score(
-            "overall",
-            subject_team="main",
-            focus_id=focus_id,
-            combat=combat,
-            objective=combat["objective"],
-            focus=focus,
+            "overall", subject_team="main", focus_id=focus_id, combat=combat, objective=combat["objective"], focus=focus
         )
 
     def test_the_total_refuses_and_names_the_member_it_swallowed(self) -> None:
@@ -633,9 +559,7 @@ class TestAWithheldComponentMakesEveryTotalReadingItWithheld:
         from src.calculator.quantity import Measured
 
         combat, _ = self._withheld_receipt()
-        withheld = published_quantity(
-            combat["dispositions"], self.LEAF, 0.0, surface="the fixture"
-        )
+        withheld = published_quantity(combat["dispositions"], self.LEAF, 0.0, surface="the fixture")
         total = fold_tagged(
             [
                 Tagged(Measured(amount=1200.0), ViewTag.APPLIED),
@@ -676,8 +600,6 @@ class TestAWithheldComponentMakesEveryTotalReadingItWithheld:
     def test_the_unwithheld_roster_still_scores(self) -> None:
         """The positive control: the refusal is the withholding, not the path."""
         combat = _combat()
-        score, metric, _components, _ = self._score(
-            combat, combat["objective"]["focus_participant_id"]
-        )
+        score, metric, _components, _ = self._score(combat, combat["objective"]["focus_participant_id"])
         assert isinstance(score, float)
         assert metric

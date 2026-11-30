@@ -18,10 +18,7 @@ from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.cast_control_marker import _entry_control_scope
 from src.calculator.fight.ledger.event_ledger import _ordered_damage_events
 
-TWO_ENEMIES = [
-    {"champion": "Garen", "level": 18, "items": []},
-    {"champion": "Malphite", "level": 18, "items": []},
-]
+TWO_ENEMIES = [{"champion": "Garen", "level": 18, "items": []}, {"champion": "Malphite", "level": 18, "items": []}]
 
 
 #: One row per targeted cast: the champion, the slot, the kind that slot
@@ -35,13 +32,7 @@ ONE_TARGET_CASTS = [
     ("Zilean", "E", "slow", {}, "applies Time Warp to the target champion"),
     ("Udyr", "E", "stun", {}, "pounce on the target to stun them"),
     ("Nocturne", "E", "fear", {"e_tether_holds": True}, "torments the target"),
-    (
-        "Evelynn",
-        "W",
-        "charm",
-        {"w_charmed": True, "w_charm_triggered": True},
-        "curses the target enemy champion",
-    ),
+    ("Evelynn", "W", "charm", {"w_charmed": True, "w_charm_triggered": True}, "curses the target enemy champion"),
 ]
 
 
@@ -54,9 +45,7 @@ def _control_rows(payload: dict, kind: str) -> list[dict]:
     return [
         event
         for event in payload["combat"]["events"]
-        if event.get("attacker") == "main"
-        and event.get("cc_kind") == kind
-        and event.get("cc_duration") is not None
+        if event.get("attacker") == "main" and event.get("cc_kind") == kind and event.get("cc_duration") is not None
     ]
 
 
@@ -114,10 +103,7 @@ def test_an_area_cast_still_roots_every_enemy() -> None:
         deterministic=True,
     )
     rows = _control_rows(payload, "root")
-    assert sorted({row["target"] for row in rows}) == [
-        "enemy:Garen",
-        "enemy:Malphite",
-    ]
+    assert sorted({row["target"] for row in rows}) == ["enemy:Garen", "enemy:Malphite"]
     assert len(rows) == 4
 
 
@@ -126,18 +112,14 @@ def test_an_area_cast_still_roots_every_enemy() -> None:
     ONE_TARGET_CASTS,
     ids=[f"{champion}-{slot}" for champion, slot, *_ in ONE_TARGET_CASTS],
 )
-def test_a_targeted_cast_holds_one_roster_enemy(
-    champion: str, slot: str, kind: str, options: dict, sentence: str
-) -> None:
+def test_a_targeted_cast_holds_one_roster_enemy(champion: str, slot: str, kind: str, options: dict, sentence: str) -> None:
     """Each of these eight casts names one enemy in the cache.
 
     The sentence is asserted with the allocation, so a patch that widens the
     cast fails here instead of leaving a stale ``ONE_TARGET`` behind.
     """
     cached = " ".join(
-        effect.get("description") or ""
-        for ability in get_champion(champion)["abilities"][slot]
-        for effect in ability.get("effects") or ()
+        effect.get("description") or "" for ability in get_champion(champion)["abilities"][slot] for effect in ability.get("effects") or ()
     )
     assert sentence in cached
     payload = calculate_payload(
@@ -166,18 +148,12 @@ TARGETED_CONTROL_CASES = [
     ("Zilean", {}, "slow"),
     ("Udyr", {}, "stun"),
     ("Nocturne", {}, "fear"),
-    (
-        "Evelynn",
-        {"champion_options": {"w_charmed": True, "w_charm_triggered": True}},
-        "charm",
-    ),
+    ("Evelynn", {"champion_options": {"w_charmed": True, "w_charm_triggered": True}}, "charm"),
 ]
 
 
 @pytest.mark.parametrize(("champion", "options", "kind"), TARGETED_CONTROL_CASES)
-def test_targeted_control_casts_do_not_broadcast(
-    champion: str, options: dict, kind: str
-) -> None:
+def test_targeted_control_casts_do_not_broadcast(champion: str, options: dict, kind: str) -> None:
     """Targeted authored controls land on only the allocated enemy."""
     payload = calculate_payload(
         {
@@ -191,11 +167,7 @@ def test_targeted_control_casts_do_not_broadcast(
         },
         deterministic=True,
     )
-    rows = [
-        event
-        for event in payload["combat"]["events"]
-        if event.get("attacker") == "main" and event.get("cc_kind") == kind
-    ]
+    rows = [event for event in payload["combat"]["events"] if event.get("attacker") == "main" and event.get("cc_kind") == kind]
     assert rows
     assert {row["target"] for row in rows} == {"enemy:Garen"}
 
@@ -230,11 +202,7 @@ def test_cheap_shot_only_procs_on_the_control_recipient(champion):
         },
         deterministic=True,
     )
-    procs = [
-        event
-        for event in payload["combat"]["events"]
-        if event.get("attacker") == "main" and event.get("source") == "rune_Cheap Shot"
-    ]
+    procs = [event for event in payload["combat"]["events"] if event.get("attacker") == "main" and event.get("source") == "rune_Cheap Shot"]
     assert procs
     assert {event["target"] for event in procs} == {"enemy:Garen"}
     assert all(event["damage"] > 0 for event in procs)
@@ -255,11 +223,7 @@ def test_vayne_condemn_scope_applies_with_and_without_a_wall(condemn_wall):
         },
         deterministic=True,
     )
-    events = [
-        event
-        for event in payload["combat"]["events"]
-        if event.get("attacker") == "main"
-    ]
+    events = [event for event in payload["combat"]["events"] if event.get("attacker") == "main"]
     procs = [event for event in events if event.get("source") == "rune_Cheap Shot"]
     assert procs
     assert {event["target"] for event in procs} == {"enemy:Garen"}
@@ -279,24 +243,11 @@ def test_authored_control_scope_rejects_untyped_values(invalid):
 
 def test_absent_cast_scope_uses_event_scope_or_remains_unspecified():
     assert _entry_control_scope({}) is None
-    assert (
-        _entry_control_scope(
-            {
-                "control_events": (
-                    ControlEvent("stun", 1.0, scope=ControlScope.ONE_TARGET),
-                )
-            }
-        )
-        is ControlScope.ONE_TARGET
-    )
+    assert _entry_control_scope({"control_events": (ControlEvent("stun", 1.0, scope=ControlScope.ONE_TARGET),)}) is ControlScope.ONE_TARGET
 
 
-@pytest.mark.parametrize(
-    ("roster_target_index", "cc_kind"), [(None, "stun"), (0, "stun"), (1, None)]
-)
-def test_a_lumped_cast_carries_its_scoped_control_for_the_target_it_reaches(
-    roster_target_index, cc_kind
-):
+@pytest.mark.parametrize(("roster_target_index", "cc_kind"), [(None, "stun"), (0, "stun"), (1, None)])
+def test_a_lumped_cast_carries_its_scoped_control_for_the_target_it_reaches(roster_target_index, cc_kind):
     """A row without authored events lumps each cast, and a one-target stun
     marks the lump for target 0 and no other."""
     events = _ordered_damage_events(

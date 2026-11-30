@@ -9,7 +9,8 @@ from .leaf import LeafWriter
 
 __all__ = ["breakdown", "breakdown_leaves"]
 
-def breakdown_leaves(program: Program, result: WalkResult, writer: LeafWriter, prefix: str = "breakdown",) -> list[dict[str, Any]]:
+
+def breakdown_leaves(program: Program, result: WalkResult, writer: LeafWriter, prefix: str = "breakdown") -> list[dict[str, Any]]:
     if len(result.outcomes) != len(program.actors):
         raise ValueError(
             "the walk folded "
@@ -26,8 +27,8 @@ def breakdown_leaves(program: Program, result: WalkResult, writer: LeafWriter, p
         leaf.raw("champion", outcome.champion)
         leaf.measured("total_damage", round_field("total_damage", outcome.total_damage))
         leaf.structure("sources", list(outcome.sources))
-        leaf.measured("outgoing_damage_before_death", round_field("outgoing_damage_before_death", outcome.total_damage),)
-        leaf.measured("incoming_damage", round_field("incoming_damage", outcome.incoming_damage),)
+        leaf.measured("outgoing_damage_before_death", round_field("outgoing_damage_before_death", outcome.total_damage))
+        leaf.measured("incoming_damage", round_field("incoming_damage", outcome.incoming_damage))
         leaf.measured("health_damage", outcome.health_damage)
         leaf.measured("shield_absorbed", outcome.shield_absorbed)
         leaf.measured("effective_health", outcome.effective_health)
@@ -42,6 +43,7 @@ def breakdown_leaves(program: Program, result: WalkResult, writer: LeafWriter, p
         leaf.optional_measured("death_time", outcome.death_time)
         rows.append(row)
     return rows
+
 
 def breakdown(program: Program, result: WalkResult) -> list[dict[str, Any]]:
     return breakdown_leaves(program, result, LeafWriter())

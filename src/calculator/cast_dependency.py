@@ -23,14 +23,18 @@ INFERRED_EDGE_KINDS: frozenset[str] = frozenset(
     }
 )
 
+
 class CastDependencyError(ValueError):
     pass
+
 
 class ConflictingInferenceError(CastDependencyError):
     pass
 
+
 class ResolvedCycleError(CastDependencyError):
     pass
+
 
 class CustomOrderViolatesDependencyError(CastDependencyError):
     def __init__(self, dependency: "CastDependency", order: Sequence[str]) -> None:
@@ -42,6 +46,7 @@ class CustomOrderViolatesDependencyError(CastDependencyError):
             f"{dependency.requires} ({dependency.kind}): {dependency.reason} "
             f"[source: {dependency.source}]"
         )
+
 
 @dataclass(frozen=True, slots=True)
 class SuppressedInference:
@@ -55,6 +60,7 @@ class SuppressedInference:
     def triple(self) -> tuple[str, str, str]:
         return (self.setup, self.consume, self.kind)
 
+
 @dataclass(frozen=True, slots=True)
 class CastDependency:
     slot: str
@@ -64,7 +70,8 @@ class CastDependency:
     source: str
     suppresses: tuple[SuppressedInference, ...] = ()
 
-def validate_cast_dependencies(deps: Iterable[CastDependency], *, slot_surface: Collection[str], module: str,) -> None:
+
+def validate_cast_dependencies(deps: Iterable[CastDependency], *, slot_surface: Collection[str], module: str) -> None:
     declarations = tuple(deps)
     seen_pairs: set[tuple[str, str]] = set()
     for dep in declarations:
@@ -86,27 +93,25 @@ def validate_cast_dependencies(deps: Iterable[CastDependency], *, slot_surface: 
     if cycle is not None:
         raise CastDependencyError(f"{module}: declared dependencies are cyclic: {' -> '.join(cycle)}")
 
+
 def validate_cast_order_declaration(
-    order: Sequence[str],
-    deps: Iterable[CastDependency],
-    *,
-    slot_surface: Collection[str],
-    module: str,
+    order: Sequence[str], deps: Iterable[CastDependency], *, slot_surface: Collection[str], module: str
 ) -> None:
     seen: set[str] = set()
     for slot in order:
         if slot not in slot_surface:
             raise CastDependencyError(
-                f"{module}: CAST_ORDER names {slot!r}, which is not one of this "
-                f"module's slots {sorted(slot_surface)}"
+                f"{module}: CAST_ORDER names {slot!r}, which is not one of this " f"module's slots {sorted(slot_surface)}"
             )
         if slot in seen:
             raise CastDependencyError(f"{module}: CAST_ORDER repeats {slot!r}")
         seen.add(slot)
     check_order_satisfies_dependencies(order, deps, seen)
 
-def active_dependencies(deps: Iterable[CastDependency], live_slots: Collection[str],) -> tuple[CastDependency, ...]:
+
+def active_dependencies(deps: Iterable[CastDependency], live_slots: Collection[str]) -> tuple[CastDependency, ...]:
     return tuple(dep for dep in deps if dep.slot in live_slots and dep.requires in live_slots)
+
 
 def orderable_slots(slot_surface: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
     orderable: set[str] = set()
@@ -122,7 +127,8 @@ def orderable_slots(slot_surface: Mapping[str, Mapping[str, Any]]) -> tuple[str,
         orderable.add(slot)
     return tuple(slot for slot in BASE_CAST_SLOTS if slot in orderable)
 
-def expand_user_order(user_order: Sequence[str], live_slots: Mapping[str, Mapping[str, Any]],) -> list[str]:
+
+def expand_user_order(user_order: Sequence[str], live_slots: Mapping[str, Mapping[str, Any]]) -> list[str]:
     children: dict[str, list[str]] = {}
     for slot, entry in live_slots.items():
         parent = _recast_parent(entry)
@@ -145,7 +151,8 @@ def expand_user_order(user_order: Sequence[str], live_slots: Mapping[str, Mappin
             pending = list(children.get(child, ())) + pending
     return expanded
 
-def check_order_satisfies_dependencies(order: Sequence[str], deps: Iterable[CastDependency], live_slots: Collection[str],) -> None:
+
+def check_order_satisfies_dependencies(order: Sequence[str], deps: Iterable[CastDependency], live_slots: Collection[str]) -> None:
     position = {slot: index for index, slot in enumerate(order)}
     for dep in active_dependencies(deps, live_slots):
         if dep.slot not in position or dep.requires not in position:
@@ -153,9 +160,11 @@ def check_order_satisfies_dependencies(order: Sequence[str], deps: Iterable[Cast
         if position[dep.requires] > position[dep.slot]:
             raise CustomOrderViolatesDependencyError(dep, order)
 
+
 def _recast_parent(entry: Mapping[str, Any]) -> str | None:
     parent = entry.get("recast_of")
     return parent if isinstance(parent, str) and parent else None
+
 
 def _validate_endpoints(dep: CastDependency, *, slot_surface: Collection[str], module: str) -> None:
     for role, slot in (("slot", dep.slot), ("requires", dep.requires)):
@@ -164,18 +173,20 @@ def _validate_endpoints(dep: CastDependency, *, slot_surface: Collection[str], m
     if dep.slot == dep.requires:
         raise CastDependencyError(f"{module}: {dep.slot} requires itself")
 
+
 def _validate_justification(dep: CastDependency, *, module: str) -> None:
     if not dep.reason.strip():
         raise CastDependencyError(f"{module}: {dep.slot} requires {dep.requires} carries no reason")
     if not _is_sourced(dep.source):
         raise CastDependencyError(
-            f"{module}: {dep.slot} requires {dep.requires} carries source "
-            f"{dep.source!r}, which is not '<wiki url>@<revision_id>'"
+            f"{module}: {dep.slot} requires {dep.requires} carries source " f"{dep.source!r}, which is not '<wiki url>@<revision_id>'"
         )
+
 
 def _is_sourced(source: str) -> bool:
     url, separator, revision = source.rpartition("@")
     return bool(separator and url.startswith(("http://", "https://")) and len(url) > len("https://") and revision.isdigit())
+
 
 def _validate_suppressions(dep: CastDependency, *, module: str) -> None:
     seen: set[tuple[str, str, str]] = set()
@@ -205,12 +216,12 @@ def _validate_suppressions(dep: CastDependency, *, module: str) -> None:
         triple = suppression.triple
         if triple in seen:
             raise CastDependencyError(
-                f"{module}: suppression {suppression.setup}->"
-                f"{suppression.consume} ({suppression.kind}) is declared twice"
+                f"{module}: suppression {suppression.setup}->" f"{suppression.consume} ({suppression.kind}) is declared twice"
             )
         seen.add(triple)
 
-def _first_declared_cycle(deps: Sequence[CastDependency],) -> tuple[str, ...] | None:
+
+def _first_declared_cycle(deps: Sequence[CastDependency]) -> tuple[str, ...] | None:
     successors: dict[str, list[str]] = {}
     for dep in deps:
         successors.setdefault(dep.requires, []).append(dep.slot)

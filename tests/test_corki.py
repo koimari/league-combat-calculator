@@ -100,12 +100,8 @@ class TestAbilityValues:
         stats = dict(_STATS, ability_power=100.0)
         with_ap = _parse(corki_data, stats=stats)
         without = _parse(corki_data)
-        assert with_ap["Q"]["total_raw"] - without["Q"]["total_raw"] == pytest.approx(
-            100.0
-        )
-        assert with_ap["W"]["total_raw"] - without["W"]["total_raw"] == pytest.approx(
-            150.0
-        )
+        assert with_ap["Q"]["total_raw"] - without["Q"]["total_raw"] == pytest.approx(100.0)
+        assert with_ap["W"]["total_raw"] - without["W"]["total_raw"] == pytest.approx(150.0)
         assert with_ap["E"]["total_raw"] == pytest.approx(without["E"]["total_raw"])
         assert with_ap["R"]["total_raw"] == pytest.approx(without["R"]["total_raw"])
 
@@ -214,9 +210,7 @@ class TestPassive:
         row = result["breakdown"]["auto_attacks_true_damage"]
         assert row["total_damage"] == pytest.approx(640.0)
 
-    def test_basic_damage_amplifiers_apply_to_the_true_instance(
-        self, corki_data
-    ) -> None:
+    def test_basic_damage_amplifiers_apply_to_the_true_instance(self, corki_data) -> None:
         """The wiki: "Both instances deal basic damage", so Hexoptics amps
         the true half exactly as it amps the physical one."""
         abilities = _parse(corki_data)
@@ -238,10 +232,7 @@ class TestPassive:
         amped_true = amped["breakdown"]["auto_attacks_true_damage"]["total_damage"]
         # Same AD both runs (Hexoptics grants no AD), so the whole delta
         # is the amp, and it matches the autos' own multiplier.
-        auto_ratio = (
-            amped["breakdown"]["auto_attacks"]["total_damage"]
-            / plain["breakdown"]["auto_attacks"]["total_damage"]
-        )
+        auto_ratio = amped["breakdown"]["auto_attacks"]["total_damage"] / plain["breakdown"]["auto_attacks"]["total_damage"]
         assert amped_true / plain_true == pytest.approx(auto_ratio)
         assert amped_true > plain_true
 
@@ -299,16 +290,11 @@ class TestGatlingGunShred:
             ),
         )
         # Ticks land at 100/97/94/91 armor, then 12 ticks at 88.
-        expected = (
-            sum(20.0 * 100.0 / (100.0 + armor) for armor in (100.0, 97.0, 94.0, 91.0))
-            + 12 * 20.0 * 100.0 / 188.0
-        )
+        expected = sum(20.0 * 100.0 / (100.0 + armor) for armor in (100.0, 97.0, 94.0, 91.0)) + 12 * 20.0 * 100.0 / 188.0
         assert result["breakdown"]["E"]["total_damage"] == pytest.approx(expected)
         assert result["effective_armor"] == pytest.approx(88.0)
 
-    def test_mr_reduction_item_never_helps_a_negative_mr_target(
-        self, corki_data
-    ) -> None:
+    def test_mr_reduction_item_never_helps_a_negative_mr_target(self, corki_data) -> None:
         """Bloodletter's Vile Decay is a PERCENT reduction. Against MR that
         E already drove negative it must do nothing — scaling a negative
         toward zero would make an MR-shred item lower Corki's damage."""
@@ -328,12 +314,7 @@ class TestGatlingGunShred:
             mr_shred=resistance_shred.resolve_slot(
                 ["Bloodletter's Curse"],
                 Resistance.MAGIC_RESIST,
-                facts=FightFacts(
-                    level=18,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=False,
-                ),
+                facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=False),
             ),
         )
         resists.resolve_magic()
@@ -341,9 +322,7 @@ class TestGatlingGunShred:
         resists.shred_mr(reduction_flat=12.0)  # Corki E rank 1: 5 -> -7
         assert resists.base_mr == pytest.approx(-7.0)
 
-        damage = [
-            apply_resistance(100.0, _ability_mr(resists, stacks)) for stacks in range(4)
-        ]
+        damage = [apply_resistance(100.0, _ability_mr(resists, stacks)) for stacks in range(4)]
         assert damage == sorted(damage), "more shred stacks must never deal less"
         assert damage[-1] == pytest.approx(damage[0])
 
@@ -443,26 +422,12 @@ class TestMissileEconomy:
 
     def test_timed_fight_adds_recharged_missiles(self, corki_data) -> None:
         """0 stored, 10s, no autos: 10s of a 20s recharge is not a charge."""
-        entry = _parse(
-            corki_data,
-            options={
-                "r_starting_charges": 0,
-                "fight_duration_seconds": 10.0,
-                "auto_attack_uptime": 0.0,
-            },
-        )["R"]
+        entry = _parse(corki_data, options={"r_starting_charges": 0, "fight_duration_seconds": 10.0, "auto_attack_uptime": 0.0})["R"]
         assert self._missiles(entry) == 0
 
     def test_autos_accelerate_the_recharge(self, corki_data) -> None:
         """0 stored, 10s, 10 autos at 0% crit: 10 + 10x2 = 30s -> 1 charge."""
-        entry = _parse(
-            corki_data,
-            options={
-                "r_starting_charges": 0,
-                "fight_duration_seconds": 10.0,
-                "auto_attack_uptime": 1.0,
-            },
-        )["R"]
+        entry = _parse(corki_data, options={"r_starting_charges": 0, "fight_duration_seconds": 10.0, "auto_attack_uptime": 1.0})["R"]
         assert self._missiles(entry) == 1
 
     def test_crit_chance_raises_the_per_auto_reduction(self, corki_data) -> None:
@@ -470,31 +435,19 @@ class TestMissileEconomy:
         entry = _parse(
             corki_data,
             stats=dict(_STATS, critical_strike_chance=100.0),
-            options={
-                "r_starting_charges": 0,
-                "fight_duration_seconds": 10.0,
-                "auto_attack_uptime": 1.0,
-            },
+            options={"r_starting_charges": 0, "fight_duration_seconds": 10.0, "auto_attack_uptime": 1.0},
         )["R"]
         assert self._missiles(entry) == 3
 
     def test_trigger_cycle_caps_the_barrage(self, corki_data) -> None:
         """Full ammo + recharge over 5s still fits only 1 + 5/2.175 = 3."""
         entry = _parse(
-            corki_data,
-            stats=dict(_STATS, critical_strike_chance=100.0),
-            options={
-                "fight_duration_seconds": 5.0,
-                "auto_attack_uptime": 1.0,
-            },
+            corki_data, stats=dict(_STATS, critical_strike_chance=100.0), options={"fight_duration_seconds": 5.0, "auto_attack_uptime": 1.0}
         )["R"]
         assert self._missiles(entry) == 3
 
     def test_detail_row_explains_the_count(self, corki_data) -> None:
-        entry = _parse(
-            corki_data,
-            options={"fight_duration_seconds": 8.0, "auto_attack_uptime": 1.0},
-        )["R"]
+        entry = _parse(corki_data, options={"fight_duration_seconds": 8.0, "auto_attack_uptime": 1.0})["R"]
         assert "missile(s) incl." in entry["detail"]
         assert "Big One" in entry["detail"]
 
@@ -529,10 +482,7 @@ class TestSpellbladeRider:
         # The proc is physical, each packet mitigated by the armour it met
         # inside or outside E's shred; the rider is 20% of the PRE-mitigation
         # proc and takes no mitigation.
-        raw = sum(
-            event["damage"] * (100.0 + event["resistance_met"]) / 100.0
-            for event in proc["damage_events"]
-        )
+        raw = sum(event["damage"] * (100.0 + event["resistance_met"]) / 100.0 for event in proc["damage_events"])
         assert rider["total_damage"] == pytest.approx(raw * 0.20)
 
     def test_no_spellblade_item_means_no_rider(self, corki_data) -> None:

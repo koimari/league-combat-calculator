@@ -51,10 +51,7 @@ class TestQTumble:
             18,
             100.0,
             ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-            champion_stats={
-                "attack_damage": 200.0,
-                "bonus_attack_damage": 100.0,
-            },
+            champion_stats={"attack_damage": 200.0, "bonus_attack_damage": 100.0},
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(280.0, abs=1.0)
 
@@ -65,20 +62,14 @@ class TestQTumble:
             9,
             0.0,
             ability_ranks={"Q": 1, "W": 0, "E": 0, "R": 0},
-            champion_stats={
-                "attack_damage": 100.0,
-                "bonus_attack_damage": 0.0,
-            },
+            champion_stats={"attack_damage": 100.0, "bonus_attack_damage": 0.0},
         )
         abilities_r5 = parse_abilities(
             vayne_data,
             9,
             0.0,
             ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-            champion_stats={
-                "attack_damage": 100.0,
-                "bonus_attack_damage": 0.0,
-            },
+            champion_stats={"attack_damage": 100.0, "bonus_attack_damage": 0.0},
         )
         assert abilities_r5["Q"]["total_raw"] > abilities_r1["Q"]["total_raw"]
 
@@ -89,10 +80,7 @@ class TestQTumble:
             1,
             0.0,
             ability_ranks={"Q": 1, "W": 0, "E": 0, "R": 0},
-            champion_stats={
-                "attack_damage": 100.0,
-                "bonus_attack_damage": 0.0,
-            },
+            champion_stats={"attack_damage": 100.0, "bonus_attack_damage": 0.0},
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(75.0, abs=1.0)
 
@@ -107,23 +95,15 @@ class TestQCooldownWithR:
 
     # Q rank 5 has a 2 s base cooldown, and R reduces it by 30% at rank 1
     # and 50% at rank 3.
-    @pytest.mark.parametrize(
-        ("level", "r_rank", "cooldown"),
-        [(9, 0, 2.0), (18, 1, 1.4), (18, 3, 1.0)],
-    )
-    def test_q_cooldown_is_reduced_by_the_r_rank(
-        self, vayne_data, level: int, r_rank: int, cooldown: float
-    ) -> None:
+    @pytest.mark.parametrize(("level", "r_rank", "cooldown"), [(9, 0, 2.0), (18, 1, 1.4), (18, 3, 1.0)])
+    def test_q_cooldown_is_reduced_by_the_r_rank(self, vayne_data, level: int, r_rank: int, cooldown: float) -> None:
         learned = 5 if r_rank else 0
         abilities = parse_abilities(
             vayne_data,
             level,
             0.0,
             ability_ranks={"Q": 5, "W": learned, "E": learned, "R": r_rank},
-            champion_stats={
-                "attack_damage": 100.0,
-                "bonus_attack_damage": 0.0,
-            },
+            champion_stats={"attack_damage": 100.0, "bonus_attack_damage": 0.0},
         )
         assert abilities["Q"]["cooldown"] == pytest.approx(cooldown, abs=0.1)
 
@@ -166,11 +146,7 @@ class TestTumbleAutoCoupling:
 
     @pytest.fixture
     def reference_setup(self, vayne_data, parse_at) -> tuple[dict, dict]:
-        stats, abilities = parse_at(
-            vayne_data,
-            18,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        )
+        stats, abilities = parse_at(vayne_data, 18, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         stats["ability_haste"] = 50.0
         stats["attack_speed"] = 1.29
         return stats, abilities
@@ -222,13 +198,7 @@ class TestTumbleAutoCoupling:
         """A pure one-rotation has no auto stream, but casting Q still
         attacks: the row is the full empowered hit — base swing + bonus."""
         stats, abilities = reference_setup
-        result = self._run_fight(
-            stats,
-            abilities,
-            one_rotation=True,
-            auto_attack_uptime=0.0,
-            target_armor=0.0,
-        )
+        result = self._run_fight(stats, abilities, one_rotation=True, auto_attack_uptime=0.0, target_armor=0.0)
         expected = stats["attack_damage"] + abilities["Q"]["total_raw"]
         assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(expected)
 
@@ -253,36 +223,18 @@ class TestWSilverBolts:
 
     def test_w_has_on_hit_data(self, vayne_data) -> None:
         """W should return on_hit data for fight engine integration."""
-        abilities = parse_abilities(
-            vayne_data,
-            9,
-            0.0,
-            ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-            target_stats=TARGET_2000_HP,
-        )
+        abilities = parse_abilities(vayne_data, 9, 0.0, ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0}, target_stats=TARGET_2000_HP)
         assert "W" in abilities
         assert "on_hit" in abilities["W"]
 
     def test_w_damage_type_is_true(self, vayne_data) -> None:
-        abilities = parse_abilities(
-            vayne_data,
-            9,
-            0.0,
-            ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-            target_stats=TARGET_2000_HP,
-        )
+        abilities = parse_abilities(vayne_data, 9, 0.0, ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0}, target_stats=TARGET_2000_HP)
         assert abilities["W"]["on_hit"]["damage_type"] == "true"
 
     def test_w_rank5_damage_per_hit_reference(self, vayne_data) -> None:
         """W rank 5 vs 2000 HP target: max(2000*0.10, 110)=200 per proc,
         damage_per_hit = 200 / 3 ≈ 66.67."""
-        abilities = parse_abilities(
-            vayne_data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-            target_stats=TARGET_2000_HP,
-        )
+        abilities = parse_abilities(vayne_data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0}, target_stats=TARGET_2000_HP)
         on_hit = abilities["W"]["on_hit"]
         assert on_hit["damage_per_hit"] == pytest.approx(200.0 / 3, abs=0.5)
 
@@ -291,56 +243,28 @@ class TestWSilverBolts:
         Rank 5 minimum is 110, 10% of 500 = 50 < 110.
         damage_per_hit = 110 / 3 ≈ 36.67."""
         abilities = parse_abilities(
-            vayne_data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-            target_stats={"target_max_health": 500.0},
+            vayne_data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0}, target_stats={"target_max_health": 500.0}
         )
         on_hit = abilities["W"]["on_hit"]
         assert on_hit["damage_per_hit"] == pytest.approx(110.0 / 3, abs=0.5)
 
     def test_w_scales_with_rank(self, vayne_data) -> None:
         """W on-hit damage increases with rank."""
-        abilities_r1 = parse_abilities(
-            vayne_data,
-            9,
-            0.0,
-            ability_ranks={"Q": 0, "W": 1, "E": 0, "R": 0},
-            target_stats=TARGET_2000_HP,
-        )
-        abilities_r5 = parse_abilities(
-            vayne_data,
-            9,
-            0.0,
-            ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-            target_stats=TARGET_2000_HP,
-        )
+        abilities_r1 = parse_abilities(vayne_data, 9, 0.0, ability_ranks={"Q": 0, "W": 1, "E": 0, "R": 0}, target_stats=TARGET_2000_HP)
+        abilities_r5 = parse_abilities(vayne_data, 9, 0.0, ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0}, target_stats=TARGET_2000_HP)
         r1_dmg = abilities_r1["W"]["on_hit"]["damage_per_hit"]
         r5_dmg = abilities_r5["W"]["on_hit"]["damage_per_hit"]
         assert r5_dmg > r1_dmg
 
     def test_w_rank1_per_hit(self, vayne_data) -> None:
         """W rank 1: 6% of 2000 = 120 per proc, damage_per_hit = 40."""
-        abilities = parse_abilities(
-            vayne_data,
-            9,
-            0.0,
-            ability_ranks={"Q": 0, "W": 1, "E": 0, "R": 0},
-            target_stats=TARGET_2000_HP,
-        )
+        abilities = parse_abilities(vayne_data, 9, 0.0, ability_ranks={"Q": 0, "W": 1, "E": 0, "R": 0}, target_stats=TARGET_2000_HP)
         on_hit = abilities["W"]["on_hit"]
         assert on_hit["damage_per_hit"] == pytest.approx(120.0 / 3, abs=0.5)
 
     def test_w_no_direct_damage(self, vayne_data) -> None:
         """W should have no direct cast damage."""
-        abilities = parse_abilities(
-            vayne_data,
-            9,
-            0.0,
-            ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-            target_stats=TARGET_2000_HP,
-        )
+        abilities = parse_abilities(vayne_data, 9, 0.0, ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0}, target_stats=TARGET_2000_HP)
         assert abilities["W"]["total_raw"] == 0.0
 
 
@@ -363,10 +287,7 @@ class TestECondemn:
 
     def test_e_wall_damage_higher_than_no_wall(self, vayne_data) -> None:
         """E with wall should deal more damage than without."""
-        stats = {
-            "attack_damage": 200.0,
-            "bonus_attack_damage": 100.0,
-        }
+        stats = {"attack_damage": 200.0, "bonus_attack_damage": 100.0}
         abilities_wall = parse_abilities(
             vayne_data,
             18,
@@ -387,17 +308,8 @@ class TestECondemn:
 
     def test_e_wall_is_default(self, vayne_data) -> None:
         """condemn_wall defaults to True."""
-        stats = {
-            "attack_damage": 200.0,
-            "bonus_attack_damage": 100.0,
-        }
-        default = parse_abilities(
-            vayne_data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-            champion_stats=stats,
-        )
+        stats = {"attack_damage": 200.0, "bonus_attack_damage": 100.0}
+        default = parse_abilities(vayne_data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0}, champion_stats=stats)
         wall = parse_abilities(
             vayne_data,
             18,
@@ -416,10 +328,7 @@ class TestECondemn:
             0.0,
             ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
             champion_options={"condemn_wall": True},
-            champion_stats={
-                "attack_damage": 200.0,
-                "bonus_attack_damage": 100.0,
-            },
+            champion_stats={"attack_damage": 200.0, "bonus_attack_damage": 100.0},
         )
         assert abilities["E"]["total_raw"] == pytest.approx(600.0, abs=1.0)
 
@@ -431,10 +340,7 @@ class TestECondemn:
             0.0,
             ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
             champion_options={"condemn_wall": False},
-            champion_stats={
-                "attack_damage": 200.0,
-                "bonus_attack_damage": 100.0,
-            },
+            champion_stats={"attack_damage": 200.0, "bonus_attack_damage": 100.0},
         )
         assert abilities["E"]["total_raw"] == pytest.approx(240.0, abs=1.0)
 
@@ -457,51 +363,20 @@ class TestRFinalHour:
         assert abilities["R"]["stat_buff"]["bonus_attack_damage"] > 0
 
     @pytest.mark.parametrize(
-        ("level", "ranks", "bonus_ad"),
-        [
-            (11, {"Q": 5, "W": 3, "E": 1, "R": 1}, 35.0),
-            (16, {"Q": 5, "W": 5, "E": 3, "R": 3}, 65.0),
-        ],
+        ("level", "ranks", "bonus_ad"), [(11, {"Q": 5, "W": 3, "E": 1, "R": 1}, 35.0), (16, {"Q": 5, "W": 5, "E": 3, "R": 3}, 65.0)]
     )
-    def test_r_grants_its_ranked_bonus_ad(
-        self, vayne_data, level: int, ranks: dict, bonus_ad: float
-    ) -> None:
+    def test_r_grants_its_ranked_bonus_ad(self, vayne_data, level: int, ranks: dict, bonus_ad: float) -> None:
         abilities = parse_abilities(
-            vayne_data,
-            level,
-            0.0,
-            ability_ranks=ranks,
-            champion_stats={
-                "attack_damage": 100.0,
-                "bonus_attack_damage": 0.0,
-            },
+            vayne_data, level, 0.0, ability_ranks=ranks, champion_stats={"attack_damage": 100.0, "bonus_attack_damage": 0.0}
         )
-        assert abilities["R"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(
-            bonus_ad,
-            abs=1.0,
-        )
+        assert abilities["R"]["stat_buff"]["bonus_attack_damage"] == pytest.approx(bonus_ad, abs=1.0)
 
     @pytest.mark.parametrize("slot", ["Q", "E"])
     def test_r_buff_increases_the_ad_scaling_slots(self, vayne_data, slot: str) -> None:
         """The slot deals more when R is ranked, because its bonus AD applies."""
-        stats = {
-            "attack_damage": 100.0,
-            "bonus_attack_damage": 0.0,
-        }
-        no_r = parse_abilities(
-            vayne_data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-            champion_stats=dict(stats),
-        )
-        with_r = parse_abilities(
-            vayne_data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-            champion_stats=dict(stats),
-        )
+        stats = {"attack_damage": 100.0, "bonus_attack_damage": 0.0}
+        no_r = parse_abilities(vayne_data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0}, champion_stats=dict(stats))
+        with_r = parse_abilities(vayne_data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, champion_stats=dict(stats))
         assert with_r[slot]["total_raw"] > no_r[slot]["total_raw"]
 
 
@@ -522,13 +397,7 @@ class TestRStatBuffInFightEngine:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert stats["attack_damage"] > original_ad
 
@@ -539,13 +408,7 @@ class TestRStatBuffInFightEngine:
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         r_entry = result["breakdown"].get("R", {})
         assert r_entry.get("total_damage", 0.0) == 0.0
@@ -575,26 +438,14 @@ class TestChampionOptions:
 
     def test_default_condemn_wall(self, vayne_data) -> None:
         """Default: condemn_wall should be True."""
-        stats = {
-            "attack_damage": 200.0,
-            "bonus_attack_damage": 100.0,
-        }
-        abilities = parse_abilities(
-            vayne_data,
-            18,
-            0.0,
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-            champion_stats=stats,
-        )
+        stats = {"attack_damage": 200.0, "bonus_attack_damage": 100.0}
+        abilities = parse_abilities(vayne_data, 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 0}, champion_stats=stats)
         # E should use total (wall) damage by default
         assert abilities["E"]["total_raw"] == pytest.approx(600.0, abs=1.0)
 
     def test_condemn_wall_disabled(self, vayne_data) -> None:
         """With condemn_wall=False, E uses base damage only."""
-        stats = {
-            "attack_damage": 200.0,
-            "bonus_attack_damage": 100.0,
-        }
+        stats = {"attack_damage": 200.0, "bonus_attack_damage": 100.0}
         abilities = parse_abilities(
             vayne_data,
             18,
@@ -614,12 +465,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Vayne")
-        assert vayne.MODULE_CC == {
-            "Q": "none",
-            "E": "knockback",
-            "W": "none",
-            "R": "none",
-        }
+        assert vayne.MODULE_CC == {"Q": "none", "E": "knockback", "W": "none", "R": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         # Condemn knocks back on every cast; the terrain stun is the
         # conditional second control, not the one the slot always applies.

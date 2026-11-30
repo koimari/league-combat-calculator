@@ -95,10 +95,7 @@ def _leveling(champion: str, slot: str, attribute: str, occurrence: int = 0) -> 
     ability = _CHAMPION_DATA[_CACHE_KEY_BY_DISPLAY[champion]]["abilities"][slot][0]
     leveling = find_named_leveling(ability, attribute, occurrence=occurrence)
     if leveling is None:
-        raise AssertionError(
-            f"{champion} {slot} has no leveling attribute {attribute!r} "
-            f"(occurrence {occurrence})"
-        )
+        raise AssertionError(f"{champion} {slot} has no leveling attribute {attribute!r} " f"(occurrence {occurrence})")
     return leveling
 
 
@@ -109,16 +106,7 @@ def _normalize_unit(unit: str) -> str:
     return re.sub(r"^% of the target's", "% of target's", unit)
 
 
-def _resolve(
-    champion: str,
-    slot: str,
-    attribute: str,
-    rank: int,
-    stats: dict,
-    target_max_health: float,
-    *,
-    stacks: float = 0.0,
-) -> float:
+def _resolve(champion: str, slot: str, attribute: str, rank: int, stats: dict, target_max_health: float, *, stacks: float = 0.0) -> float:
     """Sum one leveling entry at rank against the fight's own stats.
 
     Handles exactly the unit vocabularies the tested abilities use; an
@@ -149,9 +137,7 @@ def _resolve(
         elif unit == "% of Siphoning Strike stacks":
             total += value / 100.0 * stacks
         else:
-            raise AssertionError(
-                f"unhandled unit {unit!r} for {champion} {slot} {attribute}"
-            )
+            raise AssertionError(f"unhandled unit {unit!r} for {champion} {slot} {attribute}")
     return total
 
 
@@ -188,59 +174,28 @@ class TestVarusBlight:
         # P1-3: the W-active empowered-shot rider is disabled here so this
         # suite pins the detonation-only math (3 x per-stack %maxHP); the
         # empower is priced by tests/test_varus.py.
-        data = _fight(
-            "Varus",
-            include_autos=True,
-            options={"w_active_empower": False, "blight_stacks": 3},
-        )
+        data = _fight("Varus", include_autos=True, options={"w_active_empower": False, "blight_stacks": 3})
         stats = data["champion_stats"]
-        per_stack = _resolve(
-            "Varus",
-            "W",
-            "Bonus Magic Damage per Stack",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_stack = _resolve("Varus", "W", "Bonus Magic Damage per Stack", 5, stats, data["target_effective_max_health"])
         expected = per_stack * varus._BLIGHT_MAX_STACKS
-        assert data["breakdown"]["blight_detonation"]["total_damage"] == pytest.approx(
-            expected
-        )
+        assert data["breakdown"]["blight_detonation"]["total_damage"] == pytest.approx(expected)
         assert data["breakdown"]["blight_detonation"]["count"] == 1
         assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            _resolve(
-                "Varus",
-                "Q",
-                "Maximum Physical Damage",
-                5,
-                stats,
-                data["target_effective_max_health"],
-            )
+            _resolve("Varus", "Q", "Maximum Physical Damage", 5, stats, data["target_effective_max_health"])
         )
 
     def test_w_on_hit_rides_every_auto(self) -> None:
         """W's on-hit bonus magic damage applies per basic attack."""
         data = _fight("Varus", include_autos=True)
         stats = data["champion_stats"]
-        per_hit = _resolve(
-            "Varus",
-            "W",
-            "Bonus Magic Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        per_hit = _resolve("Varus", "W", "Bonus Magic Damage", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["on_hit_ability_W"]
         assert row["total_damage"] == pytest.approx(per_hit * _attack_hits(data))
         assert row["damage_per_hit"] == pytest.approx(per_hit)
 
     def test_blight_stacks_option_seeds_the_detonation(self) -> None:
         """blight_stacks=0 models a fresh target: no detonation fires."""
-        data = _fight(
-            "Varus",
-            options={"blight_stacks": 0, "w_active_empower": False},
-            include_autos=True,
-        )
+        data = _fight("Varus", options={"blight_stacks": 0, "w_active_empower": False}, include_autos=True)
         assert "blight_detonation" not in data["breakdown"]
 
 
@@ -258,44 +213,20 @@ class TestTwitchDeadlyVenom:
         the response stats, exactly as in game."""
         data = _fight("Twitch")
         stats = data["champion_stats"]
-        base = _resolve(
-            "Twitch",
-            "E",
-            "Base Physical Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
-        per_stack = _resolve(
-            "Twitch",
-            "E",
-            "Physical Damage Per Stack",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        base = _resolve("Twitch", "E", "Base Physical Damage", 5, stats, data["target_effective_max_health"])
+        per_stack = _resolve("Twitch", "E", "Physical Damage Per Stack", 5, stats, data["target_effective_max_health"])
         casts = int(data["breakdown"]["E"]["casts"])
         expected_physical = base + per_stack * twitch._POISON_MAX_STACKS
-        expected_magic = (
-            twitch._E_MAGIC_AP_RATIO
-            * float(stats.get("ability_power", 0.0))
-            * twitch._POISON_MAX_STACKS
-        )
-        assert data["breakdown"]["E"]["total_damage"] == pytest.approx(
-            casts * (expected_physical + expected_magic)
-        )
+        expected_magic = twitch._E_MAGIC_AP_RATIO * float(stats.get("ability_power", 0.0)) * twitch._POISON_MAX_STACKS
+        assert data["breakdown"]["E"]["total_damage"] == pytest.approx(casts * (expected_physical + expected_magic))
 
     def test_poison_dot_prices_six_stacks_of_level_scaling(self) -> None:
         """Level 18 -> 30 (+18% AP) true damage per stack x 6 = 180."""
         data = _fight("Twitch")
         stats = data["champion_stats"]
-        per_stack = 30.0 + twitch._POISON_AP_RATIO * float(
-            stats.get("ability_power", 0.0)
-        )
+        per_stack = 30.0 + twitch._POISON_AP_RATIO * float(stats.get("ability_power", 0.0))
         row = data["breakdown"]["passive"]
-        assert row["total_damage"] == pytest.approx(
-            per_stack * twitch._POISON_MAX_STACKS
-        )
+        assert row["total_damage"] == pytest.approx(per_stack * twitch._POISON_MAX_STACKS)
 
     def test_poison_stacks_option_controls_the_detonation(self) -> None:
         """poison_stacks=0: E prices only its base (2 casts x 60), and the
@@ -357,22 +288,8 @@ class TestTristanaExplosiveCharge:
         """
         data = _fight("Tristana", options={"e_stacks": 4})
         stats = data["champion_stats"]
-        base = _resolve(
-            "Tristana",
-            "E",
-            "Minimum Physical Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
-        per_stack = _resolve(
-            "Tristana",
-            "E",
-            "Bonus Damage Per Stack",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        base = _resolve("Tristana", "E", "Minimum Physical Damage", 5, stats, data["target_effective_max_health"])
+        per_stack = _resolve("Tristana", "E", "Bonus Damage Per Stack", 5, stats, data["target_effective_max_health"])
         expected = base + per_stack * 4
         assert data["breakdown"]["E"]["total_damage"] == pytest.approx(expected)
 
@@ -381,20 +298,10 @@ class TestTristanaExplosiveCharge:
         window stack it, so a fight with no swings detonates at the base."""
         with_autos = _fight("Tristana", include_autos=True)
         without = _fight("Tristana")
-        assert (
-            with_autos["breakdown"]["E"]["total_damage"]
-            > without["breakdown"]["E"]["total_damage"]
-        )
+        assert with_autos["breakdown"]["E"]["total_damage"] > without["breakdown"]["E"]["total_damage"]
         # The floor is the unstacked row: every stack is a hit that landed.
         stats = without["champion_stats"]
-        base = _resolve(
-            "Tristana",
-            "E",
-            "Minimum Physical Damage",
-            5,
-            stats,
-            without["target_effective_max_health"],
-        )
+        base = _resolve("Tristana", "E", "Minimum Physical Damage", 5, stats, without["target_effective_max_health"])
         assert without["breakdown"]["E"]["total_damage"] == pytest.approx(base)
         assert without["breakdown"]["E"]["casts"] == 1
 
@@ -402,14 +309,7 @@ class TestTristanaExplosiveCharge:
         """e_stacks=0 prices the 0-stack base only."""
         data = _fight("Tristana", options={"e_stacks": 0})
         stats = data["champion_stats"]
-        base = _resolve(
-            "Tristana",
-            "E",
-            "Minimum Physical Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        base = _resolve("Tristana", "E", "Minimum Physical Damage", 5, stats, data["target_effective_max_health"])
         assert data["breakdown"]["E"]["total_damage"] == pytest.approx(base)
 
 
@@ -427,28 +327,16 @@ class TestNasusSiphoningStrike:
         forced auto swing (empowers_next_auto), 1 cast."""
         data = _fight("Nasus", options={"q_stacks": 100}, one_rotation=True)
         stats = data["champion_stats"]
-        flat = _resolve(
-            "Nasus",
-            "Q",
-            "Bonus Physical Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-            stacks=100.0,
-        )
+        flat = _resolve("Nasus", "Q", "Bonus Physical Damage", 5, stats, data["target_effective_max_health"], stacks=100.0)
         assert flat == pytest.approx(220.0)
         row = data["breakdown"]["Q"]
         assert row["casts"] == 1
-        assert row["total_damage"] == pytest.approx(
-            220.0 + float(stats.get("attack_damage", 0.0))
-        )
+        assert row["total_damage"] == pytest.approx(220.0 + float(stats.get("attack_damage", 0.0)))
 
     def test_q_stacks_option_defaults_to_fresh_nasus(self) -> None:
         data = _fight("Nasus", one_rotation=True)
         stats = data["champion_stats"]
-        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            120.0 + float(stats.get("attack_damage", 0.0))
-        )
+        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(120.0 + float(stats.get("attack_damage", 0.0)))
 
 
 # ---------------------------------------------------------------------------
@@ -466,14 +354,10 @@ class TestDariusHemorrhage:
         data = _fight("Darius")
         # The P bleed's level arrays and the Might array share the
         # "Per-Level Scaling" attribute; occurrence 4 is the Might row.
-        might = _modifier_value(
-            _leveling("Darius", "P", "Per-Level Scaling", occurrence=4), 0, 18
-        )
+        might = _modifier_value(_leveling("Darius", "P", "Per-Level Scaling", occurrence=4), 0, 18)
         assert might == pytest.approx(230.0)
         base = _resolve("Darius", "R", "True Damage", 3, {}, 0.0) + 0.75 * might
-        per_stack = (
-            _resolve("Darius", "R", "Bonus Damage Per Stack", 3, {}, 0.0) + 0.15 * might
-        )
+        per_stack = _resolve("Darius", "R", "Bonus Damage Per Stack", 3, {}, 0.0) + 0.15 * might
         expected = base + per_stack * darius.P_BLEED_MAX_STACKS
         row = data["breakdown"]["R"]
         assert row["casts"] == 1
@@ -502,16 +386,8 @@ class TestBrandBlaze:
         data = _fight("Brand", one_rotation=True)
         stats = data["champion_stats"]
         dot = 3 * (0.02 * data["target_effective_max_health"])
-        detonation = (
-            _modifier_value(_leveling("Brand", "P", "Max Health Damage"), 0, 18)
-            / 100.0
-            * data["target_effective_max_health"]
-        )
-        detonation += (
-            _modifier_value(_leveling("Brand", "P", "Max Health Damage"), 1, 18)
-            * float(stats.get("ability_power", 0.0))
-            / 100.0
-        )
+        detonation = _modifier_value(_leveling("Brand", "P", "Max Health Damage"), 0, 18) / 100.0 * data["target_effective_max_health"]
+        detonation += _modifier_value(_leveling("Brand", "P", "Max Health Damage"), 1, 18) * float(stats.get("ability_power", 0.0)) / 100.0
         row = data["breakdown"]["passive"]
         assert row["total_damage"] == pytest.approx(dot + detonation)
 
@@ -529,9 +405,7 @@ class TestBraumConcussiveBlows:
         data = _fight("Braum", include_autos=True)
         trigger = braum._TRIGGER_BASE + braum._TRIGGER_PER_LEVEL * 18
         row = data["breakdown"]["passive"]
-        match = re.search(
-            r"(\d+) proc\(s\) \+ (\d+) empowered auto\(s\)", row["detail"]
-        )
+        match = re.search(r"(\d+) proc\(s\) \+ (\d+) empowered auto\(s\)", row["detail"])
         assert match is not None, row["detail"]
         procs, empowered = int(match.group(1)), int(match.group(2))
         assert procs >= 1
@@ -553,14 +427,7 @@ class TestVayneSilverBolts:
         stats = data["champion_stats"]
         proc = max(
             0.10 * data["target_effective_max_health"],
-            _resolve(
-                "Vayne",
-                "W",
-                "Minimum Bonus Damage",
-                5,
-                stats,
-                data["target_effective_max_health"],
-            ),
+            _resolve("Vayne", "W", "Minimum Bonus Damage", 5, stats, data["target_effective_max_health"]),
         )
         row = data["breakdown"]["on_hit_ability_W"]
         assert row["damage_per_hit"] == pytest.approx(proc)
@@ -584,22 +451,8 @@ class TestKalistaRend:
         (35 + 50% AD) physical (0 AP)."""
         data = _fight("Kalista", options={"rend_stacks": 10}, one_rotation=True)
         stats = data["champion_stats"]
-        first = _resolve(
-            "Kalista",
-            "E",
-            "Physical Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
-        additional = _resolve(
-            "Kalista",
-            "E",
-            "Bonus Damage per Additional Stack",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        first = _resolve("Kalista", "E", "Physical Damage", 5, stats, data["target_effective_max_health"])
+        additional = _resolve("Kalista", "E", "Bonus Damage per Additional Stack", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["E"]
         assert row["casts"] == 1
         assert row["total_damage"] == pytest.approx(first + 9 * additional)
@@ -616,9 +469,7 @@ class TestLeonaSunlight:
 
     def test_sunlight_detonation_is_level_scaled(self) -> None:
         data = _fight("Leona", one_rotation=True)
-        level_value = _modifier_value(
-            _leveling("Leona", "P", "Per-Level Scaling"), 0, 18
-        )
+        level_value = _modifier_value(_leveling("Leona", "P", "Per-Level Scaling"), 0, 18)
         assert level_value == pytest.approx(151.0)
         row = data["breakdown"]["passive"]
         assert row["total_damage"] == pytest.approx(151.0)
@@ -639,14 +490,7 @@ class TestGnarHyper:
     def test_third_hit_procs_hyper(self) -> None:
         data = _fight("Gnar", include_autos=True)
         stats = data["champion_stats"]
-        proc = _resolve(
-            "Gnar",
-            "W",
-            "Bonus Magic Damage",
-            5,
-            stats,
-            data["target_effective_max_health"],
-        )
+        proc = _resolve("Gnar", "W", "Bonus Magic Damage", 5, stats, data["target_effective_max_health"])
         row = data["breakdown"]["on_hit_ability_W"]
         assert row["damage_per_hit"] == pytest.approx(proc)
         hits = _attack_hits(data)

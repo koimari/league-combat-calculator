@@ -50,10 +50,7 @@ def test_sell_value_respects_reviewed_exceptions():
     assert sourced_sell_value(_item("Guardian Angel")) == 1280  # 40% legendary
     rows = {row["name"]: row for row in _Tables.load()["per_item_sell"]}
     assert rows["Redemption"]["ratio"] >= 0.7  # 70% ordinary legendary
-    assert any(
-        "Slightly Magical Footwear" in item
-        for item in _Tables.load()["sell_rule"]["exceptions_30pct"]
-    )
+    assert any("Slightly Magical Footwear" in item for item in _Tables.load()["sell_rule"]["exceptions_30pct"])
 
 
 def test_combine_cost_identity_for_infinity_edge():
@@ -70,24 +67,14 @@ def test_combine_cost_uses_sourced_table_for_stale_cache_items():
 
 def test_buy_completed_item_charges_remaining_and_consumes_components():
     """H1b full: buying IE with BF+Pickaxe owned charges 1325 and consumes them."""
-    plan = apply_purchase_plan(
-        [_item("B. F. Sword"), _item("Pickaxe")],
-        None,
-        [_item("Infinity Edge")],
-        gold_on_hand=1400,
-    )
+    plan = apply_purchase_plan([_item("B. F. Sword"), _item("Pickaxe")], None, [_item("Infinity Edge")], gold_on_hand=1400)
     assert [item["name"] for item in plan.final_items] == ["Infinity Edge"]
     assert plan.spend == 1325
     assert plan.remaining == 75
 
 
 def test_buy_completed_item_with_no_components_is_full_price():
-    plan = apply_purchase_plan(
-        [],
-        None,
-        [_item("Infinity Edge")],
-        gold_on_hand=3500,
-    )
+    plan = apply_purchase_plan([], None, [_item("Infinity Edge")], gold_on_hand=3500)
     assert [item["name"] for item in plan.final_items] == ["Infinity Edge"]
     assert plan.spend == 3500
 
@@ -132,12 +119,7 @@ def test_duplicate_component_recipe_combine_fee():
 
 
 def test_two_long_swords_legal_as_components():
-    plan = apply_purchase_plan(
-        [],
-        None,
-        [_item("Long Sword"), _item("Long Sword")],
-        gold_on_hand=700,
-    )
+    plan = apply_purchase_plan([], None, [_item("Long Sword"), _item("Long Sword")], gold_on_hand=700)
     assert [item["name"] for item in plan.final_items] == ["Long Sword", "Long Sword"]
     assert plan.spend == 700
     # 2x Long Sword satisfies Tiamat, Last Whisper and Serrated Dirk recipes
@@ -146,24 +128,14 @@ def test_two_long_swords_legal_as_components():
 
 def test_component_accumulate_does_not_flag_leftover_recipes():
     plan = apply_purchase_plan(
-        [],
-        None,
-        [_item("Long Sword"), _item("Long Sword")],
-        gold_on_hand=700,
-        combine_policy="component_accumulate",
+        [], None, [_item("Long Sword"), _item("Long Sword")], gold_on_hand=700, combine_policy="component_accumulate"
     )
     assert [item["name"] for item in plan.final_items] == ["Long Sword", "Long Sword"]
     assert plan.incomplete_combine is False
 
 
 def test_sell_refunds_before_purchase():
-    plan = apply_purchase_plan(
-        [_item("Long Sword")],
-        None,
-        [_item("Pickaxe")],
-        gold_on_hand=900,
-        sell_items=[_item("Long Sword")],
-    )
+    plan = apply_purchase_plan([_item("Long Sword")], None, [_item("Pickaxe")], gold_on_hand=900, sell_items=[_item("Long Sword")])
     assert plan.refund == 245  # 70% of 350 (Long Sword)
     assert plan.remaining == 270
     assert [item["name"] for item in plan.final_items] == ["Pickaxe"]
@@ -171,12 +143,7 @@ def test_sell_refunds_before_purchase():
 
 
 def test_boots_purchase_uses_dedicated_slot():
-    plan = apply_purchase_plan(
-        [],
-        None,
-        [_item("Sorcerer's Shoes")],
-        gold_on_hand=1100,
-    )
+    plan = apply_purchase_plan([], None, [_item("Sorcerer's Shoes")], gold_on_hand=1100)
     assert plan.final_boots["name"] == "Sorcerer's Shoes"
     assert plan.final_items == []
 
@@ -187,18 +154,13 @@ def test_combine_candidates_requires_all_components():
     from src.calculator.economy import _item_by_id
 
     by_id = _item_by_id()
-    inv = Counter(
-        int(item["id"])
-        for item in [_item("Bramble Vest"), _item("Chain Vest"), _item("Ruby Crystal")]
-    )
+    inv = Counter(int(item["id"]) for item in [_item("Bramble Vest"), _item("Chain Vest"), _item("Ruby Crystal")])
     candidates = combine_candidates(inv, by_id)
     assert any(by_id[item_id]["name"] == "Thornmail" for item_id, _d, _f in candidates)
     # One missing component removes the candidate.
     inv.pop(int(_item("Ruby Crystal")["id"]))
     candidates = combine_candidates(inv, by_id)
-    assert not any(
-        by_id[item_id]["name"] == "Thornmail" for item_id, _d, _f in candidates
-    )
+    assert not any(by_id[item_id]["name"] == "Thornmail" for item_id, _d, _f in candidates)
 
 
 def test_transformation_items_are_not_purchasable():
@@ -234,17 +196,8 @@ def by_name(items):
 
 def test_buying_final_component_never_auto_combines():
     """H0 rejected: buying Cloak while owning BF+Pickaxe keeps all three items."""
-    plan = apply_purchase_plan(
-        [_item("B. F. Sword"), _item("Pickaxe")],
-        None,
-        [_item("Cloak of Agility")],
-        gold_on_hand=600,
-    )
-    assert sorted(item["name"] for item in plan.final_items) == [
-        "B. F. Sword",
-        "Cloak of Agility",
-        "Pickaxe",
-    ]
+    plan = apply_purchase_plan([_item("B. F. Sword"), _item("Pickaxe")], None, [_item("Cloak of Agility")], gold_on_hand=600)
+    assert sorted(item["name"] for item in plan.final_items) == ["B. F. Sword", "Cloak of Agility", "Pickaxe"]
     assert plan.spend == 600
     # The recipe is satisfiable but the plan did not combine it.
     assert plan.incomplete_combine is True
@@ -253,24 +206,13 @@ def test_buying_final_component_never_auto_combines():
 def test_combine_requires_all_components():
     """COMPLETE(y) requires D(y) subset of inventory; partial is rejected."""
     with pytest.raises(ValueError, match="not all components"):
-        apply_purchase_plan(
-            [_item("B. F. Sword"), _item("Pickaxe")],
-            None,
-            [],
-            gold_on_hand=1000,
-            combine_items=[_item("Infinity Edge")],
-        )
+        apply_purchase_plan([_item("B. F. Sword"), _item("Pickaxe")], None, [], gold_on_hand=1000, combine_items=[_item("Infinity Edge")])
 
 
 def test_direct_completed_purchase_with_partial_components_charges_missing_cost():
     """2020 Item page: 'the combined cost will be increased by the cost of the
     missing components' — with BF owned (1300 of 3500), IE costs 2200."""
-    plan = apply_purchase_plan(
-        [_item("B. F. Sword")],
-        None,
-        [_item("Infinity Edge")],
-        gold_on_hand=2200,
-    )
+    plan = apply_purchase_plan([_item("B. F. Sword")], None, [_item("Infinity Edge")], gold_on_hand=2200)
     assert [item["name"] for item in plan.final_items] == ["Infinity Edge"]
     assert plan.spend == 2200
     assert plan.remaining == 0
@@ -301,10 +243,7 @@ def test_selling_completed_item_is_not_always_better_than_components():
     seekers = _item("Seeker's Armguard")
     by_id = _item_by_id()
     demand = recipe_demand(seekers)
-    components_sell = sum(
-        sourced_sell_value(by_id[component_id]) * count
-        for component_id, count in demand.items()
-    )
+    components_sell = sum(sourced_sell_value(by_id[component_id]) * count for component_id, count in demand.items())
     assert components_sell == 770
     assert sourced_sell_value(seekers) == 640
     assert sourced_sell_value(seekers) < components_sell

@@ -41,22 +41,10 @@ from src import app as app_module
 from src.calculator.champions import parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_named, extract_value
 from src.calculator.data_fetcher import get_champion
-from src.calculator.healing_reduction import (
-    champion_grievous_wound_sources,
-)
+from src.calculator.healing_reduction import champion_grievous_wound_sources
 
-_DATA = json.loads(
-    Path(__file__)
-    .resolve()
-    .parents[1]
-    .joinpath("data", "champions.json")
-    .read_text(encoding="utf-8")
-)
-_DATA_BY_NAME = {
-    str(value.get("name", "")): value
-    for value in _DATA.values()
-    if isinstance(value, dict)
-}
+_DATA = json.loads(Path(__file__).resolve().parents[1].joinpath("data", "champions.json").read_text(encoding="utf-8"))
+_DATA_BY_NAME = {str(value.get("name", "")): value for value in _DATA.values() if isinstance(value, dict)}
 
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _ENEMY_RANKS = {"Q": 5, "W": 5, "E": 0, "R": 3}
@@ -71,11 +59,7 @@ _PARSE_STATS = {
     "bonus_health": 0.0,
     "critical_strike_chance": 0.0,
 }
-_PARSE_TARGET = {
-    "target_max_health": 2_000.0,
-    "target_current_health": 2_000.0,
-    "target_missing_health": 0.0,
-}
+_PARSE_TARGET = {"target_max_health": 2_000.0, "target_current_health": 2_000.0, "target_missing_health": 0.0}
 
 
 def _fight(
@@ -119,10 +103,7 @@ def _main_sources(data: dict) -> dict[str, float]:
     if isinstance(participants, list):
         for participant in participants:
             if participant.get("participant_id") == "main":
-                return {
-                    source["name"]: source["total_damage"]
-                    for source in participant.get("sources", [])
-                }
+                return {source["name"]: source["total_damage"] for source in participant.get("sources", [])}
     # Bare-target response: the top-level breakdown is the main-only dict.
     return {
         entry["name"]: entry["total_damage"]
@@ -135,16 +116,8 @@ def _main_heals(data: dict, source: str) -> list[dict]:
     """Main-owned heal events (either response shape)."""
     combat = data.get("combat") or {}
     if combat.get("healing_events"):
-        return [
-            event
-            for event in combat["healing_events"]
-            if event.get("attacker") == "main" and event.get("source") == source
-        ]
-    return [
-        event
-        for event in data.get("self_healing_events", [])
-        if event.get("source") == source
-    ]
+        return [event for event in combat["healing_events"] if event.get("attacker") == "main" and event.get("source") == source]
+    return [event for event in data.get("self_healing_events", []) if event.get("source") == source]
 
 
 def _parse(champion: str, options: dict | None = None):
@@ -198,9 +171,7 @@ class TestAhriEssenceTheft:
         abilities = _parse("Ahri")
         q = abilities["Q"]
         assert [part.damage_type for part in q["parts"]] == ["magic", "true"]
-        assert q["total_raw"] == pytest.approx(
-            _resolve("Ahri", "Q", "Damage Per Pass", 5) * 2
-        )
+        assert q["total_raw"] == pytest.approx(_resolve("Ahri", "Q", "Damage Per Pass", 5) * 2)
 
 
 # ---------------------------------------------------------------------------
@@ -214,32 +185,18 @@ class TestIllaoiTentacleHeal:
         data = _fight(
             "Illaoi",
             options={"p_tentacles": 3},
-            enemies=[
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [],
-                    "role": "mid",
-                    "ability_ranks": _ENEMY_RANKS,
-                }
-            ],
+            enemies=[{"champion": "Ahri", "level": 18, "items": [], "role": "mid", "ability_ranks": _ENEMY_RANKS}],
         )
         heals = _main_heals(data, "Prophet of an Elder God")
         assert len(heals) == 3
-        max_health = next(
-            p["survival"]["max_health"]
-            for p in data["combat"]["participants"]
-            if p["participant_id"] == "main"
-        )
+        max_health = next(p["survival"]["max_health"] for p in data["combat"]["participants"] if p["participant_id"] == "main")
         incoming = [
             float(event["damage"])
             for event in data["combat"]["events"]
             if event.get("attacker") != "main" and event.get("target") == "main"
         ]
         incoming_times = [
-            float(event["time"])
-            for event in data["combat"]["events"]
-            if event.get("attacker") != "main" and event.get("target") == "main"
+            float(event["time"]) for event in data["combat"]["events"] if event.get("attacker") != "main" and event.get("target") == "main"
         ]
         assert all(heal["raw_amount"] > 0.0 for heal in heals)
         assert all(heal["raw_amount"] <= 0.05 * max_health + 0.06 for heal in heals)
@@ -247,14 +204,8 @@ class TestIllaoiTentacleHeal:
         # heal's raw amount is 5% of the missing health at that instant.
         for index, heal in enumerate(heals):
             heal_time = float(heal["time"])
-            damage_up_to = sum(
-                amount
-                for time, amount in zip(incoming_times, incoming, strict=False)
-                if time <= heal_time + 1e-9
-            )
-            heals_before = sum(
-                float(h.get("raw_amount", h.get("amount", 0.0))) for h in heals[:index]
-            )
+            damage_up_to = sum(amount for time, amount in zip(incoming_times, incoming, strict=False) if time <= heal_time + 1e-9)
+            heals_before = sum(float(h.get("raw_amount", h.get("amount", 0.0))) for h in heals[:index])
             missing = max_health - (max_health - damage_up_to + heals_before)
             assert heal["raw_amount"] == pytest.approx(0.05 * missing, abs=0.3)
 
@@ -262,9 +213,7 @@ class TestIllaoiTentacleHeal:
         """P damage stays the sourced Bonus Physical Damage row x count."""
         data = _fight("Illaoi", target_health=2000)
         sources = _main_sources(data)
-        per_strike = extract_named(
-            _ability("Illaoi", "P"), "Bonus Physical Damage", 18, _fight_stats(data), {}
-        )
+        per_strike = extract_named(_ability("Illaoi", "P"), "Bonus Physical Damage", 18, _fight_stats(data), {})
         q_increase = extract_value(_ability("Illaoi", "Q"), "Damage Increase", 5)
         expected = per_strike * (1.0 + q_increase / 100.0)
         assert sources["Prophet of an Elder God"] == pytest.approx(expected, abs=0.11)
@@ -287,29 +236,11 @@ class TestKledGrievousWounds:
 
     def test_q_hit_does_not_wound_enemy_self_healer(self):
         """A Q hit must not reduce Aatrox's healing (no wound to apply)."""
-        data = _fight(
-            "Kled",
-            enemies=[
-                {
-                    "champion": "Aatrox",
-                    "level": 18,
-                    "items": [],
-                    "role": "top",
-                    "ability_ranks": _RANKS,
-                }
-            ],
-        )
-        enemy = next(
-            p
-            for p in data["combat"]["participants"]
-            if p["participant_id"].startswith("enemy")
-        )
+        data = _fight("Kled", enemies=[{"champion": "Aatrox", "level": 18, "items": [], "role": "top", "ability_ranks": _RANKS}])
+        enemy = next(p for p in data["combat"]["participants"] if p["participant_id"].startswith("enemy"))
         survival = enemy["survival"]
         assert survival["healing_reduced"] == 0.0
-        assert not any(
-            "Kled" in event.get("sources", [])
-            for event in survival["healing_reduction_events"]
-        )
+        assert not any("Kled" in event.get("sources", []) for event in survival["healing_reduction_events"])
 
 
 # ---------------------------------------------------------------------------
@@ -323,16 +254,8 @@ class TestLeeSinQRecast:
         abilities = _parse("Lee Sin")
         q = abilities["Q"]
         assert len(q["parts"]) == 2
-        sonic = extract_named(
-            _ability("Lee Sin", "Q"), "Physical Damage", 5, dict(_PARSE_STATS), {}
-        )
-        recast_min = extract_named(
-            _DATA_BY_NAME["Lee Sin"]["abilities"]["Q"][1],
-            "Minimum Physical Damage",
-            5,
-            dict(_PARSE_STATS),
-            {},
-        )
+        sonic = extract_named(_ability("Lee Sin", "Q"), "Physical Damage", 5, dict(_PARSE_STATS), {})
+        recast_min = extract_named(_DATA_BY_NAME["Lee Sin"]["abilities"]["Q"][1], "Minimum Physical Damage", 5, dict(_PARSE_STATS), {})
         assert q["parts"][0].amount == pytest.approx(sonic)
         assert q["parts"][1].hp_scaled_damage is not None
         assert q["total_raw"] == pytest.approx(sonic + recast_min)
@@ -342,39 +265,19 @@ class TestLeeSinQRecast:
         data = _fight("Lee Sin")
         row = data["breakdown"]["Q"]
         casts = int(row["casts"])
-        sonic = extract_named(
-            _ability("Lee Sin", "Q"), "Physical Damage", 5, _fight_stats(data), {}
-        )
-        recast_min = extract_named(
-            _DATA_BY_NAME["Lee Sin"]["abilities"]["Q"][1],
-            "Minimum Physical Damage",
-            5,
-            _fight_stats(data),
-            {},
-        )
-        recast_max = extract_named(
-            _DATA_BY_NAME["Lee Sin"]["abilities"]["Q"][1],
-            "Maximum Physical Damage",
-            5,
-            _fight_stats(data),
-            {},
-        )
+        sonic = extract_named(_ability("Lee Sin", "Q"), "Physical Damage", 5, _fight_stats(data), {})
+        recast_min = extract_named(_DATA_BY_NAME["Lee Sin"]["abilities"]["Q"][1], "Minimum Physical Damage", 5, _fight_stats(data), {})
+        recast_max = extract_named(_DATA_BY_NAME["Lee Sin"]["abilities"]["Q"][1], "Maximum Physical Damage", 5, _fight_stats(data), {})
         assert row["total_damage"] >= (sonic + recast_min) * casts - 1e-6
         assert row["total_damage"] <= (sonic + recast_max) * casts + 1e-6
-        events = [
-            e
-            for e in data["damage_events"]
-            if e.get("source", e.get("source_key")) == "Q" and e.get("damage", 0.0) > 0
-        ]
+        events = [e for e in data["damage_events"] if e.get("source", e.get("source_key")) == "Q" and e.get("damage", 0.0) > 0]
         assert len(events) == 2 * casts
 
     def test_q_without_recast_prices_sonic_wave_only(self):
         data = _fight("Lee Sin", options={"q_recast": False})
         row = data["breakdown"]["Q"]
         casts = int(row["casts"])
-        sonic = extract_named(
-            _ability("Lee Sin", "Q"), "Physical Damage", 5, _fight_stats(data), {}
-        )
+        sonic = extract_named(_ability("Lee Sin", "Q"), "Physical Damage", 5, _fight_stats(data), {})
         assert row["total_damage"] == pytest.approx(sonic * casts)
 
 
@@ -406,27 +309,9 @@ class TestNaafiriQRecastAndE:
         q = abilities["Q"]
         assert len(q["parts"]) == 3
         hunt_stats = _naafiri_hunt_stats(abilities)
-        initial = extract_named(
-            _ability("Naafiri", "Q"),
-            "Initial Physical Damage",
-            5,
-            dict(hunt_stats),
-            {},
-        )
-        per_tick = extract_named(
-            _ability("Naafiri", "Q"),
-            "Bleed Physical Damage per Tick",
-            5,
-            dict(hunt_stats),
-            {},
-        )
-        recast_min = extract_named(
-            _ability("Naafiri", "Q"),
-            "Minimum Bonus Physical Damage",
-            5,
-            dict(hunt_stats),
-            {},
-        )
+        initial = extract_named(_ability("Naafiri", "Q"), "Initial Physical Damage", 5, dict(hunt_stats), {})
+        per_tick = extract_named(_ability("Naafiri", "Q"), "Bleed Physical Damage per Tick", 5, dict(hunt_stats), {})
+        recast_min = extract_named(_ability("Naafiri", "Q"), "Minimum Bonus Physical Damage", 5, dict(hunt_stats), {})
         assert q["total_raw"] == pytest.approx(initial + per_tick * 10 + recast_min)
 
     def test_q_heals_once_per_cast(self):
@@ -435,57 +320,31 @@ class TestNaafiriQRecastAndE:
         heals = _main_heals(data, "Darkin Daggers")
         casts = int(data["breakdown"]["Q"]["casts"])
         assert len(heals) == casts
-        expected = extract_named(
-            _ability("Naafiri", "Q"), "Heal", 5, _fight_stats(data), {}
-        )
-        assert all(
-            heal["amount"] == pytest.approx(expected, abs=0.06) for heal in heals
-        )
+        expected = extract_named(_ability("Naafiri", "Q"), "Heal", 5, _fight_stats(data), {})
+        assert all(heal["amount"] == pytest.approx(expected, abs=0.06) for heal in heals)
 
     def test_e_prices_dash_plus_flurry(self):
         abilities = _parse("Naafiri")
         e = abilities["E"]
         hunt_stats = _naafiri_hunt_stats(abilities)
-        dash = extract_named(
-            _ability("Naafiri", "E"), "Dash Physical Damage", 5, dict(hunt_stats), {}
-        )
-        flurry = extract_named(
-            _ability("Naafiri", "E"),
-            "Flurry Physical Damage",
-            5,
-            dict(hunt_stats),
-            {},
-        )
+        dash = extract_named(_ability("Naafiri", "E"), "Dash Physical Damage", 5, dict(hunt_stats), {})
+        flurry = extract_named(_ability("Naafiri", "E"), "Flurry Physical Damage", 5, dict(hunt_stats), {})
         assert e["total_raw"] == pytest.approx(dash + flurry)
         # The fight's reported champion_stats already carry the hunt
         # steroid, so the fight rows are re-derived from them (the
         # Lee Sin / Urgot idiom above) rather than from the parse stats.
         data = _fight("Naafiri")
         fight_stats = _fight_stats(data)
-        fight_dash = extract_named(
-            _ability("Naafiri", "E"), "Dash Physical Damage", 5, fight_stats, {}
-        )
-        fight_flurry = extract_named(
-            _ability("Naafiri", "E"), "Flurry Physical Damage", 5, fight_stats, {}
-        )
+        fight_dash = extract_named(_ability("Naafiri", "E"), "Dash Physical Damage", 5, fight_stats, {})
+        fight_flurry = extract_named(_ability("Naafiri", "E"), "Flurry Physical Damage", 5, fight_stats, {})
         casts = int(data["breakdown"]["E"]["casts"])
-        fight_dash = extract_named(
-            _ability("Naafiri", "E"), "Dash Physical Damage", 5, _fight_stats(data), {}
-        )
-        fight_flurry = extract_named(
-            _ability("Naafiri", "E"),
-            "Flurry Physical Damage",
-            5,
-            _fight_stats(data),
-            {},
-        )
+        fight_dash = extract_named(_ability("Naafiri", "E"), "Dash Physical Damage", 5, _fight_stats(data), {})
+        fight_flurry = extract_named(_ability("Naafiri", "E"), "Flurry Physical Damage", 5, _fight_stats(data), {})
         # abs=0.06: the engine total is exactly (dash + flurry) x casts,
         # but the /api/calculate payload rounds damage to one decimal
         # (472.72 -> 472.7), the same transport rounding the sibling
         # heal assertion above absorbs.
-        assert data["breakdown"]["E"]["total_damage"] == pytest.approx(
-            (fight_dash + fight_flurry) * casts, abs=0.06
-        )
+        assert data["breakdown"]["E"]["total_damage"] == pytest.approx((fight_dash + fight_flurry) * casts, abs=0.06)
 
 
 # ---------------------------------------------------------------------------
@@ -496,21 +355,13 @@ class TestNaafiriQRecastAndE:
 class TestPantheonRows:
     def test_q_prices_hurl_plus_mortal_will(self):
         abilities = _parse("Pantheon")
-        hurl = extract_named(
-            _ability("Pantheon", "Q"), "Hurl Physical Damage", 5, dict(_PARSE_STATS), {}
-        )
+        hurl = extract_named(_ability("Pantheon", "Q"), "Hurl Physical Damage", 5, dict(_PARSE_STATS), {})
         mortal_will = extract_value(_ability("Pantheon", "Q"), "Per-Level Scaling", 18)
         assert abilities["Q"]["total_raw"] == pytest.approx(hurl + mortal_will)
 
     def test_q_execute_uses_increased_hurl_row(self):
         abilities = _parse("Pantheon", options={"q_execute": True})
-        increased = extract_named(
-            _ability("Pantheon", "Q"),
-            "Increased Hurl Damage",
-            5,
-            dict(_PARSE_STATS),
-            {},
-        )
+        increased = extract_named(_ability("Pantheon", "Q"), "Increased Hurl Damage", 5, dict(_PARSE_STATS), {})
         mortal_will = extract_value(_ability("Pantheon", "Q"), "Per-Level Scaling", 18)
         assert abilities["Q"]["total_raw"] == pytest.approx(increased + mortal_will)
 
@@ -523,20 +374,14 @@ class TestPantheonRows:
         assert abilities["W"]["parts"][0].cc_duration == pytest.approx(1.0)
         data = _fight("Pantheon", target_health=2000)
         casts = int(data["breakdown"]["W"]["casts"])
-        assert data["breakdown"]["W"]["total_damage"] == pytest.approx(
-            percent / 100.0 * 2000.0 * casts
-        )
+        assert data["breakdown"]["W"]["total_damage"] == pytest.approx(percent / 100.0 * 2000.0 * casts)
 
     def test_r_edge_row_exposed(self):
         abilities = _parse("Pantheon", options={"r_edge": True})
-        reduced = extract_named(
-            _ability("Pantheon", "R"), "Reduced Damage", 3, dict(_PARSE_STATS), {}
-        )
+        reduced = extract_named(_ability("Pantheon", "R"), "Reduced Damage", 3, dict(_PARSE_STATS), {})
         assert abilities["R"]["total_raw"] == pytest.approx(reduced)
         assert _parse("Pantheon")["R"]["total_raw"] == pytest.approx(
-            extract_named(
-                _ability("Pantheon", "R"), "Magic Damage", 3, dict(_PARSE_STATS), {}
-            )
+            extract_named(_ability("Pantheon", "R"), "Magic Damage", 3, dict(_PARSE_STATS), {})
         )
 
 
@@ -549,9 +394,7 @@ class TestRenataLeverageAndShield:
     def test_leverage_on_hit_procs_max_hp_magic_damage(self):
         abilities = _parse("Renata Glasc")
         passive = abilities["passive"]
-        percent = extract_value(
-            _ability("Renata Glasc", "P"), "Per-Level Scaling", 18, 0
-        )
+        percent = extract_value(_ability("Renata Glasc", "P"), "Per-Level Scaling", 18, 0)
         per_proc = percent / 100.0 * 2000.0
         assert passive["proc_count"] == 1
         assert passive["total_raw"] == pytest.approx(per_proc)
@@ -561,32 +404,15 @@ class TestRenataLeverageAndShield:
     def test_e_grants_self_shield_with_sourced_strength(self):
         """'Renata and allies struck are granted a shield' — self included."""
         data = _fight(
-            "Renata Glasc",
-            enemies=[
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [],
-                    "role": "mid",
-                    "ability_ranks": _ENEMY_RANKS,
-                }
-            ],
+            "Renata Glasc", enemies=[{"champion": "Ahri", "level": 18, "items": [], "role": "mid", "ability_ranks": _ENEMY_RANKS}]
         )
         shields = [
             e
             for e in data["combat"]["support_events"]
-            if e.get("kind") == "shield"
-            and e.get("attacker") == "main"
-            and e.get("recipient") == "main"
+            if e.get("kind") == "shield" and e.get("attacker") == "main" and e.get("recipient") == "main"
         ]
         assert shields, "Loyalty Program self-shield missing"
-        expected = extract_named(
-            _ability("Renata Glasc", "E"),
-            "Shield Strength",
-            5,
-            _fight_stats(data),
-            {},
-        )
+        expected = extract_named(_ability("Renata Glasc", "E"), "Shield Strength", 5, _fight_stats(data), {})
         assert shields[0]["amount"] == pytest.approx(expected)
         assert shields[0]["applied_amount"] == pytest.approx(expected)
         assert shields[0]["source"] == "Loyalty Program"
@@ -600,10 +426,7 @@ class TestRenataLeverageAndShield:
 class TestSionArmorReduction:
     def test_e_carries_25_percent_armor_reduction_for_four_seconds(self):
         abilities = _parse("Sion")
-        assert abilities["E"]["target_debuff"] == {
-            "armor_reduction_percent": 25.0,
-            "duration": 4.0,
-        }
+        assert abilities["E"]["target_debuff"] == {"armor_reduction_percent": 25.0, "duration": 4.0}
 
     def test_post_e_physical_damage_benefits_from_the_shred(self):
         """F3 shred-first: E opens the rotation, so Q and R both mitigate
@@ -613,14 +436,10 @@ class TestSionArmorReduction:
         # E (Roar of the Slayer) now opens the burst — its 25% armor
         # reduction shred lands BEFORE Q, so Q mitigates at 75 armor.
         q_raw = 350.0 + 2.4 * float(data["champion_stats"]["attack_damage"])
-        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            q_raw * 100.0 / 175.0, abs=0.11
-        )
+        assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(q_raw * 100.0 / 175.0, abs=0.11)
         # R resolves after the shred: 1200 + 120% bonus AD at 75 armor.
         r_raw = 1200.0 + 1.2 * float(data["champion_stats"]["bonus_attack_damage"])
-        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(
-            r_raw * 100.0 / 175.0, abs=0.11
-        )
+        assert data["breakdown"]["R"]["total_damage"] == pytest.approx(r_raw * 100.0 / 175.0, abs=0.11)
 
 
 # ---------------------------------------------------------------------------
@@ -646,9 +465,7 @@ class TestSmolderCritAndBurn:
             champion_stats=crit_stats,
             target_stats=dict(_PARSE_TARGET),
         )
-        assert abilities15["Q"]["parts"][0].amount == pytest.approx(
-            base * (1.0 + 0.975 * 0.15)
-        )
+        assert abilities15["Q"]["parts"][0].amount == pytest.approx(base * (1.0 + 0.975 * 0.15))
 
     def test_tier3_burn_rides_q_as_true_damage(self):
         """225 stacks: 2.5% per 100 bAD + 0.5% per 100 stacks of max HP."""
@@ -682,26 +499,12 @@ class TestUrgotPurge:
         w = abilities["W"]
         assert w["parts"][0].count == 12
         data = _fight("Urgot")
-        per_shot = extract_named(
-            _ability("Urgot", "W"),
-            "Modified Physical Damage",
-            5,
-            _fight_stats(data),
-            {},
-        )
+        per_shot = extract_named(_ability("Urgot", "W"), "Modified Physical Damage", 5, _fight_stats(data), {})
         assert w["parts"][0].amount == pytest.approx(
-            extract_named(
-                _ability("Urgot", "W"),
-                "Modified Physical Damage",
-                5,
-                dict(_PARSE_STATS),
-                {},
-            )
+            extract_named(_ability("Urgot", "W"), "Modified Physical Damage", 5, dict(_PARSE_STATS), {})
         )
         casts = int(data["breakdown"]["W"]["casts"])
-        assert data["breakdown"]["W"]["total_damage"] == pytest.approx(
-            per_shot * 12 * casts, abs=0.11
-        )
+        assert data["breakdown"]["W"]["total_damage"] == pytest.approx(per_shot * 12 * casts, abs=0.11)
 
     def test_p_legs_deal_per_level_ad_plus_max_hp(self):
         abilities = _parse("Urgot")
@@ -712,19 +515,12 @@ class TestUrgotPurge:
         assert passive["proc_count"] == 1
         assert passive["total_raw"] == pytest.approx(per_proc)
         data = _fight("Urgot")
-        per_proc_fight = (
-            ad_percent / 100.0 * float(data["champion_stats"]["attack_damage"])
-            + hp_percent / 100.0 * 2000.0
-        )
-        assert data["breakdown"]["passive"]["total_damage"] == pytest.approx(
-            per_proc_fight
-        )
+        per_proc_fight = ad_percent / 100.0 * float(data["champion_stats"]["attack_damage"]) + hp_percent / 100.0 * 2000.0
+        assert data["breakdown"]["passive"]["total_damage"] == pytest.approx(per_proc_fight)
 
     def test_r_documents_execution_boundary(self):
         abilities = _parse("Urgot")
         assert "execution" in abilities["R"]["detail"].lower()
         assert abilities["R"]["total_raw"] == pytest.approx(
-            extract_named(
-                _ability("Urgot", "R"), "Physical Damage", 3, dict(_PARSE_STATS), {}
-            )
+            extract_named(_ability("Urgot", "R"), "Physical Damage", 3, dict(_PARSE_STATS), {})
         )

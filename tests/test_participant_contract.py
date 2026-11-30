@@ -1,10 +1,7 @@
 """Public contract and regression tests for the shared participant ledger."""
 
 from src import app as app_module
-from src.calculator.capabilities import (
-    PARTICIPANT_LEDGER_CONTRACT,
-    SUPPORT_TARGET_RESOLUTION_SCOPES,
-)
+from src.calculator.capabilities import PARTICIPANT_LEDGER_CONTRACT, SUPPORT_TARGET_RESOLUTION_SCOPES
 
 
 def test_capability_contract_publishes_one_ordered_participant_ledger():
@@ -27,19 +24,14 @@ def test_capability_contract_publishes_one_ordered_participant_ledger():
 
 
 def test_participant_controls_share_the_same_target_policy_receipt():
-    contract = (
-        app_module.app.test_client().get("/api/config").get_json()["capabilities"]
-    )
+    contract = app_module.app.test_client().get("/api/config").get_json()["capabilities"]
     policies = contract["participant_ledger"]["target_policy"]
     assert policies["self_and_one_teammate"] == "self_and_first_selected_teammate"
     assert policies["one_teammate"] == "first_selected_teammate"
     assert policies["none_selected"] == "no_selected_teammate"
     for kind in ("main", "enemy", "ally"):
         assert contract["participants"][kind]["supported"] is True
-        assert (
-            contract["participants"][kind]["fields"]["role_quest_complete"]["supported"]
-            is True
-        )
+        assert contract["participants"][kind]["fields"]["role_quest_complete"]["supported"] is True
 
 
 def test_target_policy_contract_is_the_closed_resolution_vocabulary():

@@ -4,20 +4,33 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..item_behavior import (
-    STAT_DERIVATION_OPTIONAL_REFERENCES, STAT_DERIVATION_PAYLOADS, STAT_DERIVATION_REQUIRED_REFERENCES,
-    STAT_DERIVATION_UNGRANTED_PAYLOADS, BehaviorRule, BuildContext, CompiledSlot, DerivedStat, EngineLane, KernelField,
-    MeleeRangedSplit, PenetrationChannelRule, RuleFamily, StatAvailability, sole_declared,
+    STAT_DERIVATION_OPTIONAL_REFERENCES,
+    STAT_DERIVATION_PAYLOADS,
+    STAT_DERIVATION_REQUIRED_REFERENCES,
+    STAT_DERIVATION_UNGRANTED_PAYLOADS,
+    BehaviorRule,
+    BuildContext,
+    CompiledSlot,
+    DerivedStat,
+    EngineLane,
+    KernelField,
+    MeleeRangedSplit,
+    PenetrationChannelRule,
+    RuleFamily,
+    StatAvailability,
+    sole_declared,
 )
 from ..reference_vocabulary import ValueRefError
 from ..value_ref import resolve, resolve_flat
 from .interpretation_error import InterpretationError
 from .rule_selection import rules_of
 
+
 def reference_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
     if not isinstance(payload, STAT_DERIVATION_PAYLOADS):
         raise InterpretationError(f"{rule.mechanic_id} is not a stat-derivation rule")
-    names = (STAT_DERIVATION_REQUIRED_REFERENCES[type(payload)] + STAT_DERIVATION_OPTIONAL_REFERENCES[type(payload)])
+    names = STAT_DERIVATION_REQUIRED_REFERENCES[type(payload)] + STAT_DERIVATION_OPTIONAL_REFERENCES[type(payload)]
     fields: list[KernelField] = []
     for name in names:
         reference = getattr(payload, name)
@@ -25,8 +38,9 @@ def reference_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) ->
             continue
         if isinstance(reference, MeleeRangedSplit):
             reference = reference.melee if ctx.holder_is_melee else reference.ranged
-        fields.append(KernelField(name=name, value=resolve(reference, ctx.level), lane=lane, rule_id=rule.mechanic_id,))
+        fields.append(KernelField(name=name, value=resolve(reference, ctx.level), lane=lane, rule_id=rule.mechanic_id))
     return tuple(fields)
+
 
 def granted_stat(payload: object) -> DerivedStat | None:
     if isinstance(payload, STAT_DERIVATION_UNGRANTED_PAYLOADS):
@@ -35,12 +49,13 @@ def granted_stat(payload: object) -> DerivedStat | None:
         raise InterpretationError(f"{type(payload).__name__} is not a stat-derivation payload")
     return payload.granted
 
+
 @dataclass(frozen=True, slots=True)
 class StatSlot(CompiledSlot):
     rule: BehaviorRule
     fields: tuple[KernelField, ...]
     stop = InterpretationError
-    missing = ("{mechanic_id} declares no {name!r} value; a stat derivation reads " "the numbers its declaration names and no others")
+    missing = "{mechanic_id} declares no {name!r} value; a stat derivation reads " "the numbers its declaration names and no others"
 
     @property
     def owner(self) -> str:
@@ -54,8 +69,10 @@ class StatSlot(CompiledSlot):
     def availability(self) -> StatAvailability:
         return self.rule.payload.availability
 
+
 def sole_declared_derivation(owners: Sequence[str], payload_type: type) -> StatSlot | None:
-    return sole_declared(declared_stat_derivations, owners, payload_type, InterpretationError,)
+    return sole_declared(declared_stat_derivations, owners, payload_type, InterpretationError)
+
 
 def declared_stat_derivations(owners: Sequence[str], payload_type: type) -> tuple[StatSlot, ...]:
     slots: list[StatSlot] = []
@@ -78,12 +95,13 @@ def declared_stat_derivations(owners: Sequence[str], payload_type: type) -> tupl
             StatSlot(
                 rule=rule,
                 fields=tuple(
-                    KernelField(name=name, value=value, lane=EngineLane.STAT_RESOLVER, rule_id=rule.mechanic_id,)
+                    KernelField(name=name, value=value, lane=EngineLane.STAT_RESOLVER, rule_id=rule.mechanic_id)
                     for name, value in zip(names, values, strict=False)
                 ),
             )
         )
     return tuple(slots)
+
 
 def armor_penetration_split(owner: str, percent: float) -> tuple[float, float]:
     if not percent:
@@ -98,12 +116,12 @@ def armor_penetration_split(owner: str, percent: float) -> tuple[float, float]:
         )
     if len(slots) > 1:
         raise InterpretationError(
-            f"{owner} declares {len(slots)} armour-penetration channels and "
-            "nothing declares which of them one percentage lands in"
+            f"{owner} declares {len(slots)} armour-penetration channels and " "nothing declares which of them one percentage lands in"
         )
     granted = slots[0].granted
     if granted is DerivedStat.ARMOR_PENETRATION_BONUS_PERCENT:
         return 0.0, percent
     return percent, 0.0
+
 
 __all__ = ["StatSlot", "armor_penetration_split", "declared_stat_derivations", "reference_fields", "sole_declared_derivation"]

@@ -4,10 +4,11 @@ from collections.abc import Collection, Iterable, Sequence
 from typing import Any
 
 from . import build_evaluation
-from .economy import (PurchasePlan, _item_by_id, apply_purchase_plan, combine_candidates, is_stackable, item_total, recipe_demand,)
+from .economy import PurchasePlan, _item_by_id, apply_purchase_plan, combine_candidates, is_stackable, item_total, recipe_demand
 from .fight_params import FightParams
 from .loadout_rules import validate_resolved_loadout
 from .work_counters import WorkCounterSink
+
 
 class PurchaseSearch:
     def __init__(
@@ -58,10 +59,7 @@ class PurchaseSearch:
         return time.perf_counter() > self.deadline
 
     def price(
-        self,
-        sell: dict[str, Any] | None,
-        buys: list[dict[str, Any]],
-        combines: list[dict[str, Any]] | None = None,
+        self, sell: dict[str, Any] | None, buys: list[dict[str, Any]], combines: list[dict[str, Any]] | None = None
     ) -> PurchasePlan | None:
         non_boots = [item for item in buys if "BOOTS" not in item["rank"]]
         if len(non_boots) > self.max_buys:
@@ -78,14 +76,11 @@ class PurchaseSearch:
                 flag_incomplete_combine=False,
             )
             validate_resolved_loadout(
-                plan.final_items,
-                boots=plan.final_boots,
-                role=self.role,
-                role_quest_complete=self.role_quest_complete,
+                plan.final_items, boots=plan.final_boots, role=self.role, role_quest_complete=self.role_quest_complete
             )
         except (KeyError, ValueError, LookupError):
             return None
-        if (self.reserve_boot_slot and plan.final_boots is None and len(plan.final_items) > self.capacity - 1):
+        if self.reserve_boot_slot and plan.final_boots is None and len(plan.final_items) > self.capacity - 1:
             return None
         return plan
 
@@ -115,14 +110,11 @@ class PurchaseSearch:
             return
         key = _plan_key(plan)
         previous = self.candidates.get(key)
-        if (previous is None or score > previous[0] or (score == previous[0] and plan.spend < previous[2])):
+        if previous is None or score > previous[0] or (score == previous[0] and plan.spend < previous[2]):
             self.candidates[key] = (score, plan, plan.spend)
 
     def evaluate(
-        self,
-        sell: dict[str, Any] | None,
-        buys: list[dict[str, Any]],
-        combines: list[dict[str, Any]] | None = None,
+        self, sell: dict[str, Any] | None, buys: list[dict[str, Any]], combines: list[dict[str, Any]] | None = None
     ) -> float | None:
         plan = self.price(sell, buys, combines)
         if plan is None:
@@ -132,15 +124,11 @@ class PurchaseSearch:
         return score
 
     def ranked(self) -> list[tuple[float, PurchasePlan, int]]:
-        return sorted(self.candidates.values(), key=lambda row: (-row[0], row[2], _plan_key(row[1])),)
+        return sorted(self.candidates.values(), key=lambda row: (-row[0], row[2], _plan_key(row[1])))
+
 
 def enumerate_affordable_shapes(
-    search: PurchaseSearch,
-    sell: dict[str, Any] | None,
-    buyables: Sequence[dict[str, Any]],
-    cap: int,
-    *,
-    counted: int,
+    search: PurchaseSearch, sell: dict[str, Any] | None, buyables: Sequence[dict[str, Any]], cap: int, *, counted: int
 ) -> tuple[list[list[dict[str, Any]]], bool]:
     shapes: list[list[dict[str, Any]]] = [[]]
     complete = True
@@ -157,7 +145,7 @@ def enumerate_affordable_shapes(
         credit_start -= item_total(sell)
     base_plan = search.price(sell, [])
 
-    def walk(start: int, prefix: list[dict[str, Any]], remaining: int, credit_pool: int,) -> None:
+    def walk(start: int, prefix: list[dict[str, Any]], remaining: int, credit_pool: int) -> None:
         nonlocal complete
         for index in range(start, len(buyables)):
             if not complete:
@@ -177,10 +165,11 @@ def enumerate_affordable_shapes(
                 return
             shapes.append(trial)
             grown_pool = credit_pool + (totals[index] if component_ranks.intersection(candidate["rank"]) else 0)
-            walk(index if is_stackable(candidate) else index + 1, trial, plan.remaining, grown_pool,)
+            walk(index if is_stackable(candidate) else index + 1, trial, plan.remaining, grown_pool)
 
-    walk(0, [], base_plan.remaining if base_plan is not None else search.available_gold, credit_start,)
+    walk(0, [], base_plan.remaining if base_plan is not None else search.available_gold, credit_start)
     return shapes, complete
+
 
 def _greedy_purchase_chain(
     search: PurchaseSearch,
@@ -226,6 +215,7 @@ def _greedy_purchase_chain(
         best_score, best_spend = step_score, step_spend
     return chain, best_score
 
+
 def _improve_purchase_chain(
     search: PurchaseSearch,
     sell: dict[str, Any] | None,
@@ -261,10 +251,9 @@ def _improve_purchase_chain(
             break
     return chain, best_score
 
+
 def score_exhaustive_purchase_plans(
-    search: PurchaseSearch,
-    shape_rows: Iterable[tuple[dict[str, Any] | None, list[dict[str, Any]]]],
-    pool_names: Collection[str],
+    search: PurchaseSearch, shape_rows: Iterable[tuple[dict[str, Any] | None, list[dict[str, Any]]]], pool_names: Collection[str]
 ) -> bool:
     raw_plans: list[tuple[dict[str, Any] | None, list[dict[str, Any]], dict[str, Any] | None]] = []
     by_id = _item_by_id()
@@ -293,10 +282,9 @@ def score_exhaustive_purchase_plans(
             progressed = True
     return False
 
+
 def run_purchase_local_search(
-    search: PurchaseSearch,
-    sell_options: Iterable[dict[str, Any] | None],
-    buyables: list[dict[str, Any]],
+    search: PurchaseSearch, sell_options: Iterable[dict[str, Any] | None], buyables: list[dict[str, Any]]
 ) -> bool:
     best_sell: dict[str, Any] | None = None
     best_chain: list[dict[str, Any]] | None = None
@@ -313,9 +301,11 @@ def run_purchase_local_search(
         _improve_purchase_chain(search, best_sell, buyables, best_chain, best_score)
     return search.expired()
 
+
 def _plan_key(plan: Any) -> tuple[tuple[str, ...], str | None]:
     names = tuple(sorted(item["name"] for item in plan.final_items))
     return (names, plan.final_boots["name"] if plan.final_boots else None)
+
 
 def plan_type(plan: PurchasePlan) -> str:
     if plan.sell_items:

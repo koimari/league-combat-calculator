@@ -19,16 +19,9 @@ from src.calculator.program.views.survival import survival as _survival_view
 def simulate_survival(combatants, *args, **kwargs):
     """The survival view over one walk of *combatants*."""
     combatant_list = list(combatants)
-    return _survival_view(
-        roster_program(combatant_list),
-        _walk(combatant_list, *args, **kwargs),
-    )
+    return _survival_view(roster_program(combatant_list), _walk(combatant_list, *args, **kwargs))
 
 
 def survival_of(result, participant_id="main"):
     """One participant's survival block out of a fight result."""
-    return next(
-        row["survival"]
-        for row in result["participants"]
-        if row["participant_id"] == participant_id
-    )
+    return next(row["survival"] for row in result["participants"] if row["participant_id"] == participant_id)

@@ -25,12 +25,7 @@ from src.calculator.survival.event_slots import EVENT_SLOTS, NO_SLOT, EventSlots
 from src.calculator.survival.phases import TransitionRank
 from src.calculator.survival.typed_action import SurvivalAction
 
-SLOT_FIELDS = (
-    "trigger_slot",
-    "deferred_batch_slot",
-    "event_slot",
-    "defy_trigger_slot",
-)
+SLOT_FIELDS = ("trigger_slot", "deferred_batch_slot", "event_slot", "defy_trigger_slot")
 
 
 class TestTheRegistryIsABijection:
@@ -86,8 +81,7 @@ class TestThereIsOneRegistry:
         """
         constructions = single_owner_lint.event_slot_constructions()
         assert constructions == [single_owner_lint.EVENT_SLOT_OWNER], (
-            "the one construction is the module singleton EVENT_SLOTS -- "
-            f"found {constructions}"
+            "the one construction is the module singleton EVENT_SLOTS -- " f"found {constructions}"
         )
 
 
@@ -102,11 +96,7 @@ class TestTheActionHoldsNoReferenceStrings:
     def test_no_field_is_annotated_str_or_none(self) -> None:
         """The type, not the names: a fifth reference cannot arrive as text."""
         annotations = SurvivalAction.__annotations__
-        assert [
-            name
-            for name, annotation in annotations.items()
-            if str(annotation).replace(" ", "") == "str|None"
-        ] == []
+        assert [name for name, annotation in annotations.items() if str(annotation).replace(" ", "") == "str|None"] == []
 
 
 class TestTheBuilderInternsWhatThePacketDeclares:
@@ -114,15 +104,7 @@ class TestTheBuilderInternsWhatThePacketDeclares:
 
     def test_the_packet_id_and_its_trigger_resolve_to_slots(self) -> None:
         action = action_from_event(
-            {
-                "kind": "damage",
-                "_event_id": "main:enemy:0",
-                "_trigger_event_id": "main:enemy:0",
-                "time": 0.0,
-            },
-            TransitionRank.DAMAGE,
-            0,
-            {},
+            {"kind": "damage", "_event_id": "main:enemy:0", "_trigger_event_id": "main:enemy:0", "time": 0.0}, TransitionRank.DAMAGE, 0, {}
         )
         assert action.event_slot == EVENT_SLOTS.slot("main:enemy:0")
         assert action.trigger_slot == action.event_slot
@@ -135,12 +117,7 @@ class TestTheBuilderInternsWhatThePacketDeclares:
     def test_the_deferral_batch_resolves_to_its_parent_packet(self) -> None:
         """The batch id *is* the parent packet's id, so it is that slot."""
         action = action_from_event(
-            {
-                "kind": "damage",
-                "_deferred": True,
-                "_deferred_batch_id": "main:enemy:4",
-                "_event_id": "main:enemy:4:deferred:1",
-            },
+            {"kind": "damage", "_deferred": True, "_deferred_batch_id": "main:enemy:4", "_event_id": "main:enemy:4:deferred:1"},
             TransitionRank.DAMAGE,
             0,
             {},
@@ -156,10 +133,5 @@ class TestTheBuilderInternsWhatThePacketDeclares:
         is a real slot, which is why the builder tests it against ``None``
         rather than for truth.
         """
-        action = action_from_event(
-            {"kind": "heal", "_defy_trigger_slot": 0},
-            TransitionRank.RECOVERY,
-            0,
-            {},
-        )
+        action = action_from_event({"kind": "heal", "_defy_trigger_slot": 0}, TransitionRank.RECOVERY, 0, {})
         assert action.defy_trigger_slot == 0

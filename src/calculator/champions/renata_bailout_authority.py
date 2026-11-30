@@ -9,7 +9,7 @@ BAILOUT_AUTHORITY = {
     "gamefile_record": "Characters/Renata/Spells/RenataWAbility/RenataW",
     "gamefile_patch": "16.15.8024387",
     "gamefile_sha256": ("d05e6d6eabc614f8821be6ec4c01e09018f6606c6b94eee1712ca04f00e4211e"),
-    "denied_survival_components": ("lethal_damage_restore", "maximum_health_burn", "resurrection_precedence",),
+    "denied_survival_components": ("lethal_damage_restore", "maximum_health_burn", "resurrection_precedence"),
     "adjudication": {
         "precedent": "TRAPS.md, Champions, Gnar Mega-form game-file authority",
         "rule": "gamefile_wins_over_wiki",
@@ -73,28 +73,22 @@ BAILOUT_AUTHORITY = {
                     "assets": (
                         (
                             "game/data/characters/renata/renata.bin.json",
-                            "d05e6d6eabc614f8821be6ec4c01e09018f6606c6b94ee"
-                            "e1712ca04f00e4211e",
-                            "byte-identical to the tracked local evidence; "
-                            "no burn effect object, no damage-class field",
+                            "d05e6d6eabc614f8821be6ec4c01e09018f6606c6b94ee" "e1712ca04f00e4211e",
+                            "byte-identical to the tracked local evidence; " "no burn effect object, no damage-class field",
                         ),
                         (
                             "game/data/characters/renata/skins/root.bin.json",
-                            "e8e6fa554d10762b7508772e33a26c2f5cff540cf85847"
-                            "0663a0591c5d5c5e89",
-                            "skin/audio metadata only — RenataW appears as "
-                            "sfx event names, zero 'damage' substrings",
+                            "e8e6fa554d10762b7508772e33a26c2f5cff540cf85847" "0663a0591c5d5c5e89",
+                            "skin/audio metadata only — RenataW appears as " "sfx event names, zero 'damage' substrings",
                         ),
                         (
                             "game/data/characters/renata/skins/skin0.bin.json",
-                            "6600c7d42a6e6007275969098af072dc48ace98c27a865"
-                            "8cd896e7bc512e552c",
-                            "vfx bin — zero 'damage' substrings; excluded by "
-                            "the evidence bar in any case",
+                            "6600c7d42a6e6007275969098af072dc48ace98c27a865" "8cd896e7bc512e552c",
+                            "vfx bin — zero 'damage' substrings; excluded by " "the evidence bar in any case",
                         ),
                     ),
-                    "directories": ("game/data/characters/renata/", "game/data/spells/", "game/data/shared/spells/",),
-                    "keys_absent_everywhere": ("mDamageType", "mDamageDisplayTypes", "DamageResultType", "mPhysicalDamageRatio",),
+                    "directories": ("game/data/characters/renata/", "game/data/spells/", "game/data/shared/spells/"),
+                    "keys_absent_everywhere": ("mDamageType", "mDamageDisplayTypes", "DamageResultType", "mPhysicalDamageRatio"),
                     "rejected_field": "BotData.DamageTag (RenataW = 1)",
                     "conclusion": "not_machine_decidable_from_shipped_data",
                 },

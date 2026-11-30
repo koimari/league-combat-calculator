@@ -9,12 +9,7 @@ from pathlib import Path
 import pytest
 
 from scripts import acceptance_matrix, champion_optimizer_matrix
-from scripts.gate_receipt import (
-    SCHEMA_VERSION,
-    build_receipt,
-    emit_receipt,
-    validate_receipt,
-)
+from scripts.gate_receipt import SCHEMA_VERSION, build_receipt, emit_receipt, validate_receipt
 from tests.app_config import app_config
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -24,12 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 # needs no server: one certified answer and one withheld answer exercise both
 # branches of every count the envelope carries.
 
-_CERTIFIED_OPTIMIZE = {
-    "items": ["Kraken Slayer"],
-    "boots": None,
-    "is_certified_best": True,
-    "search_timeline_coverage": {"complete": True},
-}
+_CERTIFIED_OPTIMIZE = {"items": ["Kraken Slayer"], "boots": None, "is_certified_best": True, "search_timeline_coverage": {"complete": True}}
 _WITHHELD_OPTIMIZE = {
     "items": None,
     "boots": None,
@@ -45,13 +35,7 @@ def _canned_acceptance_results(post, *, origin="local:test_client"):
     scenarios = list(acceptance_matrix.SCENARIOS.items())[:2]
     optimize_bodies = (_CERTIFIED_OPTIMIZE, _WITHHELD_OPTIMIZE)
     return [
-        acceptance_matrix._summarize(
-            name,
-            payload,
-            (200, _CALCULATE_OK),
-            (200, body),
-            origin=origin,
-        )
+        acceptance_matrix._summarize(name, payload, (200, _CALCULATE_OK), (200, body), origin=origin)
         for (name, payload), body in zip(scenarios, optimize_bodies, strict=False)
     ]
 
@@ -62,26 +46,18 @@ def _canned_optimize_post(_path, _payload):
 
 def test_build_receipt_requires_real_bool():
     with pytest.raises(TypeError):
-        build_receipt(
-            matrix="m", passed=3, passed_count=3, failed_count=0, total_count=3
-        )
+        build_receipt(matrix="m", passed=3, passed_count=3, failed_count=0, total_count=3)
 
 
 def test_build_receipt_enforces_count_invariants():
     # consistent: failed=1 with passed=False
-    build_receipt(
-        matrix="m", passed=False, passed_count=2, failed_count=1, total_count=3
-    )
+    build_receipt(matrix="m", passed=False, passed_count=2, failed_count=1, total_count=3)
     # inconsistent: failed=1 claims passed=True
     with pytest.raises(ValueError, match="passed"):
-        build_receipt(
-            matrix="m", passed=True, passed_count=2, failed_count=1, total_count=3
-        )
+        build_receipt(matrix="m", passed=True, passed_count=2, failed_count=1, total_count=3)
     # inconsistent: sums do not match total
     with pytest.raises(ValueError, match="total"):
-        build_receipt(
-            matrix="m", passed=True, passed_count=2, failed_count=2, total_count=3
-        )
+        build_receipt(matrix="m", passed=True, passed_count=2, failed_count=2, total_count=3)
 
 
 def test_acceptance_matrix_emits_boolean_passed(capsys, monkeypatch):
@@ -112,9 +88,7 @@ def test_acceptance_matrix_emits_boolean_passed(capsys, monkeypatch):
 
 def test_validate_rejects_int_passed():
     with pytest.raises(ValueError, match="boolean"):
-        validate_receipt(
-            {"schema_version": 1, "passed": 5, "counts": {}, "failures": []}
-        )
+        validate_receipt({"schema_version": 1, "passed": 5, "counts": {}, "failures": []})
 
 
 def test_validate_rejects_string_and_falsy_int_passed():
@@ -123,24 +97,14 @@ def test_validate_rejects_string_and_falsy_int_passed():
     for bad in ("true", 0, 1):
         with pytest.raises(ValueError, match="boolean"):
             validate_receipt(
-                {
-                    "schema_version": 1,
-                    "passed": bad,
-                    "counts": {"passed": 0, "failed": 0, "total": 0, "withheld": 0},
-                    "failures": [],
-                }
+                {"schema_version": 1, "passed": bad, "counts": {"passed": 0, "failed": 0, "total": 0, "withheld": 0}, "failures": []}
             )
 
 
 def test_validate_rejects_count_invariant_violations():
     base = {"schema_version": 1, "passed": False, "failures": []}
     with pytest.raises(ValueError, match=r"passed \+ failed"):
-        validate_receipt(
-            {
-                **base,
-                "counts": {"passed": 7, "failed": 3, "total": 9, "withheld": 0},
-            }
-        )
+        validate_receipt({**base, "counts": {"passed": 7, "failed": 3, "total": 9, "withheld": 0}})
     with pytest.raises(ValueError, match="passed must equal"):
         validate_receipt(
             {
@@ -150,12 +114,7 @@ def test_validate_rejects_count_invariant_violations():
             }
         )
     with pytest.raises(ValueError, match=re.escape("counts.failed")):
-        validate_receipt(
-            {
-                **base,
-                "counts": {"passed": 7, "failed": "3", "total": 10, "withheld": 0},
-            }
-        )
+        validate_receipt({**base, "counts": {"passed": 7, "failed": "3", "total": 10, "withheld": 0}})
     with pytest.raises(ValueError, match="failures"):
         validate_receipt(
             {
@@ -169,21 +128,14 @@ def test_validate_rejects_count_invariant_violations():
 
 def test_zero_result_envelope_is_valid():
     """total=0 with passed=True preserves the acceptance matrix's all([]) semantics."""
-    receipt = build_receipt(
-        matrix="m", passed=True, passed_count=0, failed_count=0, total_count=0
-    )
+    receipt = build_receipt(matrix="m", passed=True, passed_count=0, failed_count=0, total_count=0)
     validate_receipt(receipt)
     assert receipt["counts"]["total"] == 0
 
 
 def test_partial_envelope_is_valid_with_failed_count():
     receipt = build_receipt(
-        matrix="m",
-        passed=False,
-        passed_count=7,
-        failed_count=3,
-        total_count=10,
-        failures=[{"name": "x", "reason": "r"}],
+        matrix="m", passed=False, passed_count=7, failed_count=3, total_count=10, failures=[{"name": "x", "reason": "r"}]
     )
     validate_receipt(receipt)
     assert receipt["passed"] is False
@@ -193,31 +145,13 @@ def test_partial_envelope_is_valid_with_failed_count():
 def test_validate_receipt_cli(tmp_path):
     """The CI validator exits 0 on valid receipts and 1 on malformed ones."""
     good = tmp_path / "good.json"
-    good.write_text(
-        json.dumps(
-            build_receipt(
-                matrix="m", passed=True, passed_count=1, failed_count=0, total_count=1
-            )
-        )
-    )
+    good.write_text(json.dumps(build_receipt(matrix="m", passed=True, passed_count=1, failed_count=0, total_count=1)))
     bad = tmp_path / "bad.json"
     bad.write_text(json.dumps({"passed": 3, "counts": {}}))
-    ok = subprocess.run(
-        [sys.executable, "scripts/validate_receipt.py", str(good)],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-        check=False,
-    )
+    ok = subprocess.run([sys.executable, "scripts/validate_receipt.py", str(good)], capture_output=True, text=True, cwd=ROOT, check=False)
     assert ok.returncode == 0
     assert "ok" in ok.stdout
-    fail = subprocess.run(
-        [sys.executable, "scripts/validate_receipt.py", str(bad)],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-        check=False,
-    )
+    fail = subprocess.run([sys.executable, "scripts/validate_receipt.py", str(bad)], capture_output=True, text=True, cwd=ROOT, check=False)
     assert fail.returncode == 1
     assert "FAIL" in fail.stdout
 
@@ -248,12 +182,7 @@ def test_ci_validates_every_receipt_it_emits():
     written = set(re.findall(r">\s*\\?\"\$BACKEND/(\S+?\.json)", script))
     # status.json carries the two exit codes, not a gate receipt envelope.
     written.discard("status.json")
-    validated = set(
-        re.findall(
-            r"\$BACKEND/(\S+?\.json)",
-            next(line for line in script.splitlines() if "validate_receipt.py" in line),
-        )
-    )
+    validated = set(re.findall(r"\$BACKEND/(\S+?\.json)", next(line for line in script.splitlines() if "validate_receipt.py" in line)))
     assert written
     assert written == validated
 
@@ -275,11 +204,7 @@ def test_item_umbrella_audit_emits_boolean_envelope():
     import json as _json
 
     result = subprocess.run(
-        [sys.executable, "scripts/item_umbrella_audit.py", "--json"],
-        capture_output=True,
-        text=True,
-        cwd=ROOT,
-        check=False,
+        [sys.executable, "scripts/item_umbrella_audit.py", "--json"], capture_output=True, text=True, cwd=ROOT, check=False
     )
     receipt = _json.loads(result.stdout)
     assert receipt["schema_version"] == SCHEMA_VERSION
@@ -310,9 +235,7 @@ class TestEmitReceipt:
 
     def test_a_failing_receipt_scores_one(self, capsys):
         """The shell status is the gate's verdict, not the write's."""
-        assert (
-            emit_receipt(self._receipt(passed=False), output=None, as_json=False) == 1
-        )
+        assert emit_receipt(self._receipt(passed=False), output=None, as_json=False) == 1
         capsys.readouterr()
 
     def test_the_json_flag_prints_the_whole_envelope(self, capsys):
@@ -321,9 +244,7 @@ class TestEmitReceipt:
         validate_receipt(printed)
         assert printed["matrix"] == "probe"
 
-    def test_the_written_file_is_the_sorted_envelope_with_one_trailing_newline(
-        self, tmp_path, capsys
-    ):
+    def test_the_written_file_is_the_sorted_envelope_with_one_trailing_newline(self, tmp_path, capsys):
         target = tmp_path / "receipt.json"
         emit_receipt(self._receipt(), output=target, as_json=False)
         capsys.readouterr()

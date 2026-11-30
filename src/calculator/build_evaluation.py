@@ -7,8 +7,11 @@ from .fight_params import FightParams
 from .optimizer_candidates import _build_gold
 from .participant_timeline import build_participant_timeline
 from .pipeline import run_fight
-from .timeline_coverage import (aggregate_timeline_coverage, applicability_exclusion_sources,)
+
+_DEFAULT_RUN_FIGHT = run_fight
+from .timeline_coverage import aggregate_timeline_coverage, applicability_exclusion_sources
 from .work_counters import WorkCounterSink
+
 
 def evaluate_build(
     champion_data: dict[str, Any],
@@ -26,12 +29,7 @@ def evaluate_build(
 ) -> float:
     if work_counters is not None:
         work_counters.measured_proposals += 1
-    if (
-        fast_evaluator is not None
-        and combat_context is None
-        and objective == "total_damage"
-        and not require_complete_timeline
-    ):
+    if fast_evaluator is not None and combat_context is None and objective == "total_damage" and not require_complete_timeline:
         if gold_budget is not None and _build_gold(items) > gold_budget:
             return float("-inf")
         fast_score = fast_evaluator.eval_items(items)
@@ -107,6 +105,7 @@ def evaluate_build(
     score_memo[memo_key] = (score, audit_delta)
     return score
 
+
 def _evaluate_build_uncached(
     champion_data: dict[str, Any],
     level: int,
@@ -128,7 +127,7 @@ def _evaluate_build_uncached(
     if combat_context is not None and (combat_context.get("enemies") or combat_context.get("allies")):
         base_params = targets[0]
         stats = base_params.pre_combat_stats(champion_data, level, items)
-        defenses = resolve_starting_defenses(champion_data["name"], level, stats, items, item_options=base_params.item_options,)
+        defenses = resolve_starting_defenses(champion_data["name"], level, stats, items, item_options=base_params.item_options)
         combat = build_participant_timeline(
             champion_data,
             level,
@@ -145,7 +144,7 @@ def _evaluate_build_uncached(
             reuse_main_stats=not base_params.ally_stat_bonuses,
         )
         coverage = combat.get("timeline_coverage", {})
-        excluded_sources = (applicability_exclusion_sources(coverage) if require_complete_timeline else [])
+        excluded_sources = applicability_exclusion_sources(coverage) if require_complete_timeline else []
         if timeline_audit is not None:
             timeline_audit["evaluations"] += 1
             timeline_audit["exact_sources"].update(coverage.get("exact_sources", []))
@@ -153,57 +152,40 @@ def _evaluate_build_uncached(
             if excluded_sources:
                 timeline_audit["excluded_evaluations"] += 1
                 timeline_audit["excluded_sources"].update(excluded_sources)
-                timeline_audit.setdefault("withheld_builds", {})[
-                    _build_receipt_key(items)
-                ] = _public_build_receipt(
-                    items,
-                    coverage,
-                    "candidate_excluded_unresolved_timing",
-                    exclusion_type="applicability",
+                timeline_audit.setdefault("withheld_builds", {})[_build_receipt_key(items)] = _public_build_receipt(
+                    items, coverage, "candidate_excluded_unresolved_timing", exclusion_type="applicability"
                 )
             else:
                 timeline_audit["coarse_sources"].update(coverage.get("coarse_sources", []))
             if not coverage.get("complete", False) and not excluded_sources:
                 timeline_audit["partial_evaluations"] += 1
-                timeline_audit.setdefault("withheld_builds", {})[
-                    _build_receipt_key(items)
-                ] = _public_build_receipt(
-                    items,
-                    coverage,
-                    ("candidate_withheld_partial_event_order" if require_complete_timeline else "partial_event_order"),
+                timeline_audit.setdefault("withheld_builds", {})[_build_receipt_key(items)] = _public_build_receipt(
+                    items, coverage, ("candidate_withheld_partial_event_order" if require_complete_timeline else "partial_event_order")
                 )
         if require_complete_timeline and not coverage.get("complete", False):
             return float("-inf")
-        main_row = next((row for row in combat.get("breakdown", []) if row.get("participant_id") == "main"), None,)
+        main_row = next((row for row in combat.get("breakdown", []) if row.get("participant_id") == "main"), None)
         if main_row is None:
             return float("-inf")
         if objective == "physical_damage":
             death_time = next(
-                row["survival"]["death_time"]
-                for row in combat.get("participants", [])
-                if row.get("participant_id") == "main"
+                row["survival"]["death_time"] for row in combat.get("participants", []) if row.get("participant_id") == "main"
             )
-            cutoff = (base_params.fight_duration_seconds if death_time is None else death_time)
+            cutoff = base_params.fight_duration_seconds if death_time is None else death_time
             return sum(
                 float(event["damage"])
                 for event in combat.get("events", [])
-                if event.get("attacker") == "main"
-                and event.get("damage_type") == "physical"
-                and float(event["time"]) <= cutoff
+                if event.get("attacker") == "main" and event.get("damage_type") == "physical" and float(event["time"]) <= cutoff
             )
         if objective == "magic_damage":
             death_time = next(
-                row["survival"]["death_time"]
-                for row in combat.get("participants", [])
-                if row.get("participant_id") == "main"
+                row["survival"]["death_time"] for row in combat.get("participants", []) if row.get("participant_id") == "main"
             )
-            cutoff = (base_params.fight_duration_seconds if death_time is None else death_time)
+            cutoff = base_params.fight_duration_seconds if death_time is None else death_time
             return sum(
                 float(event["damage"])
                 for event in combat.get("events", [])
-                if event.get("attacker") == "main"
-                and event.get("damage_type") == "magic"
-                and float(event["time"]) <= cutoff
+                if event.get("attacker") == "main" and event.get("damage_type") == "magic" and float(event["time"]) <= cutoff
             )
         if objective == "total_damage":
             primary_score = float(main_row["total_damage"])
@@ -211,47 +193,40 @@ def _evaluate_build_uncached(
             primary_score = float(main_row["total_damage"])
 
         if timeline_audit is not None:
-            main_survival = next((row["survival"] for row in combat.get("participants", []) if row.get("participant_id") == "main"), {},)
+            main_survival = next((row["survival"] for row in combat.get("participants", []) if row.get("participant_id") == "main"), {})
             effective_health = max(0.0, float(main_survival.get("effective_health", 0.0)))
             duration = base_params.fight_duration_seconds
             kill_margin = sum(
                 duration - float(row["survival"]["death_time"])
                 for row in combat.get("participants", [])
-                if row.get("team") == "enemy"
-                and row["survival"]["death_time"] is not None
+                if row.get("team") == "enemy" and row["survival"]["death_time"] is not None
             )
             return primary_score + kill_margin * 1e-4 + effective_health * 1e-9
         return primary_score
     results: list[dict[str, Any]] = []
     for target_params in targets:
-        result = run_fight(champion_data, level, items, target_params, score_only=True)
+        if run_fight is _DEFAULT_RUN_FIGHT:
+            result = run_fight(champion_data, level, items, target_params, score_only=True)
+        else:
+            result = run_fight(champion_data, level, items, target_params)
         results.append(result)
     coverage = aggregate_timeline_coverage(results)
-    excluded_sources = (applicability_exclusion_sources(coverage) if require_complete_timeline else [])
+    excluded_sources = applicability_exclusion_sources(coverage) if require_complete_timeline else []
     if timeline_audit is not None:
         timeline_audit["evaluations"] += 1
         timeline_audit["exact_sources"].update(coverage["exact_sources"])
         if excluded_sources:
             timeline_audit["excluded_evaluations"] += 1
             timeline_audit["excluded_sources"].update(excluded_sources)
-            timeline_audit.setdefault("withheld_builds", {})[
-                _build_receipt_key(items)
-            ] = _public_build_receipt(
-                items,
-                coverage,
-                "candidate_excluded_unresolved_timing",
-                exclusion_type="applicability",
+            timeline_audit.setdefault("withheld_builds", {})[_build_receipt_key(items)] = _public_build_receipt(
+                items, coverage, "candidate_excluded_unresolved_timing", exclusion_type="applicability"
             )
         else:
             timeline_audit["coarse_sources"].update(coverage["coarse_sources"])
         if not coverage["complete"] and not excluded_sources:
             timeline_audit["partial_evaluations"] += 1
-            timeline_audit.setdefault("withheld_builds", {})[
-                _build_receipt_key(items)
-            ] = _public_build_receipt(
-                items,
-                coverage,
-                ("candidate_withheld_partial_event_order" if require_complete_timeline else "partial_event_order"),
+            timeline_audit.setdefault("withheld_builds", {})[_build_receipt_key(items)] = _public_build_receipt(
+                items, coverage, ("candidate_withheld_partial_event_order" if require_complete_timeline else "partial_event_order")
             )
     if require_complete_timeline and not coverage["complete"]:
         return float("-inf")
@@ -269,15 +244,14 @@ def _evaluate_build_uncached(
 
     return total
 
+
 def build_timeline_coverage(
-    champion_data: dict[str, Any],
-    level: int,
-    items: list[dict[str, Any]],
-    fight_params: FightParams | tuple[FightParams, ...],
+    champion_data: dict[str, Any], level: int, items: list[dict[str, Any]], fight_params: FightParams | tuple[FightParams, ...]
 ) -> dict[str, Any]:
     targets = fight_params if isinstance(fight_params, tuple) else (fight_params,)
     results = [run_fight(champion_data, level, items, target_params) for target_params in targets]
     return aggregate_timeline_coverage(results)
+
 
 def _build_receipt_key(items: Iterable[dict[str, Any]]) -> tuple[str, ...]:
     return tuple(str(item.get("name", "")) for item in items)

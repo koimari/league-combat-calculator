@@ -10,7 +10,7 @@ from ..cast_dependency import CastDependency, validate_cast_dependencies
 from .charge_cadence import ChargeRule
 from .engine import SlotCtx, SlotParser, build_parser
 from .module_helpers import no_damage_parser, ranked_slot
-from .packet_parsers import (SlotOverrides, _packet_parser, _packet_specs, _single_hit_row, _ticked_wiki_attribute_parser, _variant_slot,)
+from .packet_parsers import SlotOverrides, _packet_parser, _packet_specs, _single_hit_row, _ticked_wiki_attribute_parser, _variant_slot
 from .slot_entries import damage_entry
 from .slot_extract import extract_cooldown, extract_named
 from .slotlib import simple_damage
@@ -18,26 +18,26 @@ from .source_receipts import load_champion_sources
 
 _FULL_ENTRY_ASSUMPTIONS = (
     "The complete parent Wiki entry was read before certifying this module.",
-    "Passive plus Q/W/E/R entries are represented by explicit packet or "
-    "no-damage slot declarations.",
-    "Rank arrays, typed target-health terms and packet variants remain "
-    "sourced from the local reviewed-packet asset.",
+    "Passive plus Q/W/E/R entries are represented by explicit packet or " "no-damage slot declarations.",
+    "Rank arrays, typed target-health terms and packet variants remain " "sourced from the local reviewed-packet asset.",
     "Each cast's cooldown is read from the champion cache at the rank being cast.",
-    "Non-damaging shields, buffs, movement and utility branches remain "
-    "explicit state/out-of-scope rows.",
+    "Non-damaging shields, buffs, movement and utility branches remain " "explicit state/out-of-scope rows.",
     "No branch of them is priced as invented damage.",
 )
+
 
 def packet_spec_sha256(packet_spec: dict[str, Any]) -> str:
     payload = json.dumps(packet_spec, ensure_ascii=False, sort_keys=True, separators=(",", ":")).encode("utf-8")
     return hashlib.sha256(payload).hexdigest()
 
+
 class PacketSlotMap(dict[str, Any]):
-    def __init__(self, packet_spec: dict[str, Any], packet_sha256: str, *, cast_dependencies: tuple[CastDependency, ...] = (),):
+    def __init__(self, packet_spec: dict[str, Any], packet_sha256: str, *, cast_dependencies: tuple[CastDependency, ...] = ()):
         super().__init__()
         self.packet_spec = packet_spec
         self.packet_sha256 = packet_sha256
         self.cast_dependencies = cast_dependencies
+
 
 def repeat_damage_parser(
     *,
@@ -60,7 +60,7 @@ def repeat_damage_parser(
             per_tick * count,
             dmg_type,
         )
-        entry["parts"] = (DamagePart(dmg_type, amount=per_tick, count=count, time_offset=time_offset, hit_interval=hit_interval,),)
+        entry["parts"] = (DamagePart(dmg_type, amount=per_tick, count=count, time_offset=time_offset, hit_interval=hit_interval),)
         if dot_duration is not None:
             entry["dot_duration"] = dot_duration
         return entry
@@ -68,14 +68,9 @@ def repeat_damage_parser(
     parse.phase = "damage"
     return parse
 
+
 def first_plus_repeats_parser(
-    *,
-    first_attr: str,
-    repeat_attr: str,
-    repeats: int,
-    time_offset: float,
-    hit_interval: float,
-    dot_duration: float | None = None,
+    *, first_attr: str, repeat_attr: str, repeats: int, time_offset: float, hit_interval: float, dot_duration: float | None = None
 ) -> SlotParser:
 
     @ranked_slot
@@ -91,7 +86,7 @@ def first_plus_repeats_parser(
         )
         entry["parts"] = (
             DamagePart("magic", amount=first, time_offset=0.0),
-            DamagePart("magic", amount=repeat, count=repeats, time_offset=time_offset, hit_interval=hit_interval,),
+            DamagePart("magic", amount=repeat, count=repeats, time_offset=time_offset, hit_interval=hit_interval),
         )
         if dot_duration is not None:
             entry["dot_duration"] = dot_duration
@@ -99,6 +94,7 @@ def first_plus_repeats_parser(
 
     parse.phase = "damage"
     return parse
+
 
 def _apply_slot_overrides(
     champion_name: str,
@@ -128,6 +124,7 @@ def _apply_slot_overrides(
         slots.clear()
         slots.update(ordered)
 
+
 def build_packet_module(
     champion_name: str,
     packet_sha256: str,
@@ -144,21 +141,14 @@ def build_packet_module(
     cast_dependencies: tuple[CastDependency, ...] = (),
     cc_kinds: dict[str, str] | None = None,
     charge_rules: dict[str, ChargeRule] | None = None,
-) -> tuple[
-    Callable[..., dict[str, dict[str, Any]]],
-    PacketSlotMap,
-    list[str],
-    list[dict[str, Any]],
-    list[dict[str, Any]],
-]:
+) -> tuple[Callable[..., dict[str, dict[str, Any]]], PacketSlotMap, list[str], list[dict[str, Any]], list[dict[str, Any]]]:
     champion = _packet_specs().get(champion_name)
     if champion is None:
         raise KeyError(f"No reviewed packet specification for {champion_name!r}")
     actual_sha256 = packet_spec_sha256(champion)
     if actual_sha256 != packet_sha256:
         raise RuntimeError(
-            f"{champion_name} packet evidence drifted: named module pins "
-            f"{packet_sha256}, manifest provides {actual_sha256}"
+            f"{champion_name} packet evidence drifted: named module pins " f"{packet_sha256}, manifest provides {actual_sha256}"
         )
     overrides = SlotOverrides(
         single_hit_slots=single_hit_slots,
@@ -170,7 +160,7 @@ def build_packet_module(
     uncertifiable = sorted(
         slot
         for slot in single_hit_slots
-        if not _single_hit_row(champion.get("slots", {}).get(slot), ticked=slot in overrides.wiki_attribute_tick_fixes,)
+        if not _single_hit_row(champion.get("slots", {}).get(slot), ticked=slot in overrides.wiki_attribute_tick_fixes)
     )
     if uncertifiable:
         raise KeyError(
@@ -218,6 +208,7 @@ def build_packet_module(
         parse_abilities.cc_kinds = parser.cc_kinds
     return parse_abilities, slots, assumptions, sources, options
 
+
 def _compiled_slot(spec: dict[str, Any], slot: str, overrides: SlotOverrides) -> tuple[Any, dict[str, Any] | None]:
     if spec.get("kind") == "named_module":
         raise ValueError(f"{spec['name']} requires its named module: {spec['owner']}")
@@ -250,5 +241,5 @@ def _compiled_slot(spec: dict[str, Any], slot: str, overrides: SlotOverrides) ->
             None,
         )
     if spec.get("kind") == "no_damage":
-        return (no_damage_parser(slot, reason=str(spec.get("reason", "No enemy damage is listed for this ability.")),), None,)
+        return (no_damage_parser(slot, reason=str(spec.get("reason", "No enemy damage is listed for this ability."))), None)
     return no_damage_parser(slot), None

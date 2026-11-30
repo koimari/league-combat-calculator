@@ -11,6 +11,7 @@ from ..results import CastPlan, FerocityTimeline, RotationResult
 from ..state import FightState
 from .account import walks_for
 
+
 def _build_ferocity_timeline(state: FightState, plan: CastPlan) -> FerocityTimeline | None:
     if not any("ferocity_parts" in info for info in state.ability_damages.values() if isinstance(info, dict)):
         return None
@@ -62,7 +63,7 @@ def _build_ferocity_timeline(state: FightState, plan: CastPlan) -> FerocityTimel
         )
         if denied:
             consume_before = stack.stacks
-            stack.consume(EventStamp(cast_time, sequence), meta={"source": f"{ability_key} cast"},)
+            stack.consume(EventStamp(cast_time, sequence), meta={"source": f"{ability_key} cast"})
             sequence += 1
             receipts.append(
                 {
@@ -85,10 +86,12 @@ def _build_ferocity_timeline(state: FightState, plan: CastPlan) -> FerocityTimel
     for swing_time in swings[swing_index:]:
         stack.note_activity(EventStamp(swing_time, sequence), kind="auto_attack")
         sequence += 1
-    return FerocityTimeline(stack=stack, starting_stacks=seeded, _empowered_by_cast=empowered, receipts=receipts,)
+    return FerocityTimeline(stack=stack, starting_stacks=seeded, _empowered_by_cast=empowered, receipts=receipts)
+
 
 def _slot_ordinals(rotation: RotationResult, slot: str) -> list[int]:
     return [int(event["ordinal"]) - 1 for event in rotation.cast_events if str(event["slot"]) == slot]
+
 
 def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
     if not walks_for(state, "Rengar"):
@@ -162,7 +165,7 @@ def _add_rengar_ferocity(state: FightState, rotation: RotationResult) -> None:
         if not detail or not empowered_any or not base_any:
             continue
         if "consuming all 4 stacks" in detail and "later casts" not in detail:
-            note = ("  (Live: only the first basic-ability cast at the cap is " "empowered; later casts price the base values.)")
+            note = "  (Live: only the first basic-ability cast at the cap is " "empowered; later casts price the base values.)"
             if isinstance(row, dict):
                 row["detail"] = detail + note
             elif info is not None:

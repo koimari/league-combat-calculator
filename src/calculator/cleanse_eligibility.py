@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .cleanse_declarations import CleanseActivation
-from .control_intervals import (_interval_bounds, _interval_kind, interval_active, merged_interval_duration, truncate_intervals,)
+from .control_intervals import _interval_bounds, _interval_kind, interval_active, merged_interval_duration, truncate_intervals
 from .control_spec import DISPLACEMENT_CC_KINDS
 from .crowd_control_eligibility import KNOWN_CONTROL_KINDS
 from .delivery_facts import stable_event_key
@@ -17,11 +17,13 @@ NEVER_CLEANSABLE_CONTROL_KINDS: frozenset[str] = frozenset({"stasis"})
 
 TOOLTIP_ONLY_CONTROL_KINDS: frozenset[str] = frozenset({"disarm", "nearsight"})
 
+
 def resolve_excluded_kinds(declared: Iterable[str]) -> frozenset[str]:
     kinds = frozenset(str(kind) for kind in declared)
     if kinds & DISPLACEMENT_CC_KINDS:
         kinds |= DISPLACEMENT_CC_KINDS
     return kinds | NEVER_CLEANSABLE_CONTROL_KINDS
+
 
 def _control_entries(interval: Mapping[str, Any]) -> dict[str, Any]:
     start, end = _interval_bounds(interval)
@@ -31,6 +33,7 @@ def _control_entries(interval: Mapping[str, Any]) -> dict[str, Any]:
         "start": round(start, 9),
         "end": round(end, 9),
     }
+
 
 @dataclass(frozen=True, slots=True)
 class CleanseEligibility:
@@ -57,7 +60,7 @@ class CleanseEligibility:
             "source": self.source.public() if self.source is not None else None,
         }
 
-    def decide(self, action: CleanseActivation, *, holder: Mapping[str, Any] | None = None,) -> CleanseDecision:
+    def decide(self, action: CleanseActivation, *, holder: Mapping[str, Any] | None = None) -> CleanseDecision:
         activation = float(getattr(action, "time", 0.0) or 0.0)
         event_key = stable_event_key(action)
         target = str(getattr(action, "target", "") or "")
@@ -210,7 +213,7 @@ class CleanseEligibility:
             rejected_reason = "caster_control_blocks_cleanse"
         else:
             rejected = [i for i in active if _interval_kind(i) not in KNOWN_CONTROL_KINDS or _interval_kind(i) in excluded]
-            rejected_reason = ("excluded_control_kind" if reason != "unknown_control" else "unknown_control")
+            rejected_reason = "excluded_control_kind" if reason != "unknown_control" else "unknown_control"
         return CleanseDecision(
             eligible=eligible,
             reason=reason,
@@ -227,6 +230,7 @@ class CleanseEligibility:
             use_consumed=use_consumed,
             declaration=self.declaration,
         )
+
 
 @dataclass(frozen=True, slots=True)
 class CleanseDecision:
@@ -260,5 +264,6 @@ class CleanseDecision:
             "downtime_after": round(self.downtime_after, 6),
             "use_consumed": self.use_consumed,
         }
+
 
 __all__ = ["CAST_BLOCKING_CONTROL_KINDS", "CleanseDecision", "CleanseEligibility", "resolve_excluded_kinds"]

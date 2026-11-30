@@ -14,6 +14,7 @@ except ImportError:
 
 _MEASURED_ENTRY_BY_TAG: dict[ViewTag, dict[str, object]] = {tag: {"disposition": "MEASURED", "view_tag": tag.value} for tag in ViewTag}
 
+
 @dataclass(frozen=True, slots=True)
 class LeafOut:
     path: str
@@ -21,9 +22,10 @@ class LeafOut:
     entry: dict[str, object]
     present: bool
 
+
 def serialize_leaf(path: str, quantity: Quantity, tag: ViewTag) -> LeafOut:
     if type(quantity) is Measured:
-        return LeafOut(path=path, value=quantity.amount, entry=_MEASURED_ENTRY_BY_TAG[tag], present=True,)
+        return LeafOut(path=path, value=quantity.amount, entry=_MEASURED_ENTRY_BY_TAG[tag], present=True)
     entry: dict[str, object] = {"disposition": quantity.disposition.value, "view_tag": tag.value}
     if isinstance(quantity, Withheld):
         entry["receipts"] = list(quantity.receipts)
@@ -32,7 +34,8 @@ def serialize_leaf(path: str, quantity: Quantity, tag: ViewTag) -> LeafOut:
         entry["reason"] = quantity.reason
     return LeafOut(path=path, value=quantity.read(), entry=entry, present=True)
 
-def _walk_stamp(value: Any, path: str, entries: dict[str, dict[str, object]], measured_entry: dict[str, object],) -> None:
+
+def _walk_stamp(value: Any, path: str, entries: dict[str, dict[str, object]], measured_entry: dict[str, object]) -> None:
     if _c_stamp_dispositions is not None:
         t = type(value)
         if t is float or t is dict or t is list or t is tuple:
@@ -61,10 +64,11 @@ def _walk_stamp(value: Any, path: str, entries: dict[str, dict[str, object]], me
         for k, v in value.items():
             _walk_stamp(v, f"{prefix}{k}", entries, measured_entry)
 
+
 class LeafBlock:
     __slots__ = ("_dot", "_entries", "_measured_entry", "_records", "_set", "_tag", "_target", "_writer")
 
-    def __init__(self, writer: LeafWriter, target: MutableMapping[str, object], prefix: str, tag: ViewTag,) -> None:
+    def __init__(self, writer: LeafWriter, target: MutableMapping[str, object], prefix: str, tag: ViewTag) -> None:
         self._writer = writer
         self._target = target
         self._dot = f"{prefix}." if prefix else ""
@@ -125,6 +129,7 @@ class LeafBlock:
             self._entries[f"{self._dot}{key}"] = self._measured_entry
         self._set(key, float(value))
 
+
 class LeafWriter:
     __slots__ = ("_entries",)
     records = True
@@ -132,7 +137,7 @@ class LeafWriter:
     def __init__(self) -> None:
         self._entries: dict[str, dict[str, object]] = {}
 
-    def block(self, target: MutableMapping[str, object], prefix: str, tag: ViewTag = ViewTag.APPLIED,) -> LeafBlock:
+    def block(self, target: MutableMapping[str, object], prefix: str, tag: ViewTag = ViewTag.APPLIED) -> LeafBlock:
         return LeafBlock(self, target, prefix, tag)
 
     def _record(self, out: LeafOut) -> None:
@@ -144,13 +149,15 @@ class LeafWriter:
     def paths(self) -> frozenset[str]:
         return frozenset(self._entries)
 
+
 class RankingWriter(LeafWriter):
     __slots__ = ()
 
-    def block(self, target: MutableMapping[str, object], prefix: str, tag: ViewTag = ViewTag.APPLIED,) -> LeafBlock:
+    def block(self, target: MutableMapping[str, object], prefix: str, tag: ViewTag = ViewTag.APPLIED) -> LeafBlock:
         if tag is not ViewTag.APPLIED:
-            raise UnrankableNumber("a payload that picks a winner", f"a {tag.value} block", [prefix or "<payload root>"],)
+            raise UnrankableNumber("a payload that picks a winner", f"a {tag.value} block", [prefix or "<payload root>"])
         return super().block(target, prefix, tag)
+
 
 class _DiscardingWriter(RankingWriter):
     __slots__ = ()
@@ -162,13 +169,12 @@ class _DiscardingWriter(RankingWriter):
     def entries(self) -> dict[str, dict[str, object]]:
         return {}
 
+
 DISCARD = _DiscardingWriter()
 
+
 def name_every_number(
-    payload: MutableMapping[str, object],
-    writer: LeafWriter,
-    *,
-    skip: Container[str] = (),
+    payload: MutableMapping[str, object], writer: LeafWriter, *, skip: Container[str] = ()
 ) -> dict[str, dict[str, object]]:
     if not writer.records:
         return {}

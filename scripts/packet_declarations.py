@@ -53,13 +53,7 @@ def block_modules() -> tuple[ModuleType, ...]:
     Read off the tables rather than listed, so a sixth block module is walked
     the day it is registered.
     """
-    return tuple(
-        dict.fromkeys(
-            sys.modules[build.__module__]
-            for table in item_support_effects.PRODUCER_TABLES
-            for build in table.values()
-        )
-    )
+    return tuple(dict.fromkeys(sys.modules[build.__module__] for table in item_support_effects.PRODUCER_TABLES for build in table.values()))
 
 
 def _names_kind(node: ast.expr | None, kind: str) -> bool:
@@ -80,11 +74,7 @@ def sites(kind: str = PACKET_KIND) -> list[Site]:
     for module in block_modules():
         source = Path(module.__file__).read_text(encoding="utf-8")
         for node in ast.walk(ast.parse(source)):
-            if not (
-                isinstance(node, ast.Call)
-                and isinstance(node.func, ast.Name)
-                and node.func.id == "_packet"
-            ):
+            if not (isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == "_packet"):
                 continue
             keywords = {k.arg: k.value for k in node.keywords if k.arg}
             if _names_kind(keywords.get("kind"), kind):
@@ -123,22 +113,14 @@ def authorities() -> dict[str, str]:
 
 def declared(*names: str) -> dict[str, dict[str, Any]]:
     """Each site's declared keywords, evaluated in the module's namespace."""
-    return {
-        _literal_source(site): {
-            name: _evaluate(site.keyword(name), site.module) for name in names
-        }
-        for site in sites()
-    }
+    return {_literal_source(site): {name: _evaluate(site.keyword(name), site.module) for name in names} for site in sites()}
 
 
 def _evaluate(expression: ast.expr | None, module: ModuleType) -> Any:
     """One declared keyword's value, or ``None`` when the site omits it."""
     if expression is None:
         return None
-    return eval(
-        compile(ast.Expression(expression), "<declaration>", "eval"),
-        vars(module),
-    )
+    return eval(compile(ast.Expression(expression), "<declaration>", "eval"), vars(module))
 
 
 def check() -> list[str]:
@@ -147,10 +129,7 @@ def check() -> list[str]:
     for site in sites():
         where = f"{site.module.__name__.rsplit('.', 1)[-1]} line {site.line}"
         if _literal_source(site) is None:
-            findings.append(
-                f"{where} names no literal source; the registry "
-                "cannot be checked against an expression"
-            )
+            findings.append(f"{where} names no literal source; the registry " "cannot be checked against an expression")
         elif _literal_authority(site) is None:
             findings.append(
                 f"{_literal_source(site)} declares no literal Authority member "

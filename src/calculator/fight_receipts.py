@@ -11,6 +11,7 @@ from .heal_event_row import healed_category
 from .healing_reduction import amplifies_recovery, heal_and_shield_power_factor
 from .rune_sustain_events import _saturated_omnivamp_percent
 
+
 def _attach_engine_receipts(
     result: dict[str, Any],
     params: "FightParams",
@@ -45,24 +46,21 @@ def _attach_engine_receipts(
     }
     if auto_attack_policy.get("status") == "unknown":
         result.setdefault("notes", []).append(
-            "Auto attacks withheld: calculated uptime is unavailable for one or "
-            "more cast-time sources."
+            "Auto attacks withheld: calculated uptime is unavailable for one or " "more cast-time sources."
         )
     saturated_omnivamp = _saturated_omnivamp_percent(
-        items,
-        params.fight_duration_seconds,
-        is_melee=bool(_fight_stat(fight_stats, "is_melee")),
+        items, params.fight_duration_seconds, is_melee=bool(_fight_stat(fight_stats, "is_melee"))
     )
     if saturated_omnivamp:
         republished = dict(fight_stats)
-        republished["omnivamp_percent"] = (_fight_stat(republished, "omnivamp_percent") + saturated_omnivamp)
+        republished["omnivamp_percent"] = _fight_stat(republished, "omnivamp_percent") + saturated_omnivamp
         result["champion_stats"] = republished
+
 
 def _attach_display_splits(result: dict[str, Any]) -> None:
     heal_power = heal_and_shield_power_factor(result.get("champion_stats"))
     result["self_healing"] = sum(
-        float(event["amount"])
-        * (heal_power if amplifies_recovery(str(event["kind"]), healed_category(event) or "") else 1.0)
+        float(event["amount"]) * (heal_power if amplifies_recovery(str(event["kind"]), healed_category(event) or "") else 1.0)
         for event in result["self_healing_events"]
     )
     auto_damage, ability_damage = split_auto_vs_ability(result["breakdown"])
@@ -70,7 +68,8 @@ def _attach_display_splits(result: dict[str, Any]) -> None:
     result["ability_damage"] = ability_damage
     result["damage_by_type"] = split_by_damage_type(result["breakdown"])
 
-def _annotate_deathfire_categories(ability_damages: Mapping[str, dict[str, Any]], champion_data: Mapping[str, Any],) -> None:
+
+def _annotate_deathfire_categories(ability_damages: Mapping[str, dict[str, Any]], champion_data: Mapping[str, Any]) -> None:
     for slot, info in ability_damages.items():
         if not isinstance(info, dict) or not info.get("parts"):
             continue

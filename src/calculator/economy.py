@@ -22,6 +22,7 @@ _ITEM_BY_ID_SOURCE: dict[str, Any] | None = None
 _ITEM_BY_ID_VERSION: int = -1
 _ITEM_BY_ID_MEMO: dict[int, dict[str, Any]] = {}
 
+
 def _item_by_id() -> dict[int, dict[str, Any]]:
     global _ITEM_BY_ID_SOURCE, _ITEM_BY_ID_MEMO
     global _ITEM_BY_ID_VERSION
@@ -33,6 +34,7 @@ def _item_by_id() -> dict[int, dict[str, Any]]:
         _ITEM_BY_ID_MEMO = {int(item_id): item for item_id, item in source.items()}
     return _ITEM_BY_ID_MEMO
 
+
 def item_total(item: dict[str, Any]) -> int:
     name = str(item["name"])
     total = sourced_total(item)
@@ -41,6 +43,7 @@ def item_total(item: dict[str, Any]) -> int:
     if total <= 0:
         raise ValueError(f"{name}: economics-sourced total must be positive")
     return total
+
 
 def combine_cost(item: dict[str, Any]) -> int:
     name = str(item["name"])
@@ -58,14 +61,17 @@ def combine_cost(item: dict[str, Any]) -> int:
         raise ValueError(f"{name}: combine cost {combined} is negative")
     return combined
 
+
 def recipe_demand(item: Mapping[str, Any]) -> dict[int, int]:
     demand: dict[int, int] = collections.Counter()
     for component_id in item["buildsFrom"]:
         demand[int(component_id)] += 1
     return dict(demand)
 
+
 def is_transformation_item(item: Mapping[str, Any]) -> bool:
     return bool(int(item["specialRecipe"]))
+
 
 def is_purchasable(item: dict[str, Any], include_starters: bool = False) -> bool:
     if is_transformation_item(item):
@@ -74,6 +80,7 @@ def is_purchasable(item: dict[str, Any], include_starters: bool = False) -> bool
     if not ranks & _PURCHASABLE_RANKS:
         return False
     return not (STARTER in ranks and not include_starters)
+
 
 def _stackable_epics() -> frozenset[str]:
     counts: collections.Counter[int] = collections.Counter()
@@ -87,6 +94,7 @@ def _stackable_epics() -> frozenset[str]:
         if count >= 2 and EPIC in {str(r).upper() for r in by_id[component_id]["rank"]}
     )
 
+
 def is_stackable(item: Mapping[str, Any]) -> bool:
     ranks = {str(rank).upper() for rank in item["rank"]}
     if ranks & _STACKABLE_RANKS:
@@ -95,6 +103,7 @@ def is_stackable(item: Mapping[str, Any]) -> bool:
         return False
     name = str(item["name"])
     return name in _stackable_epics()
+
 
 @dataclass
 class PriceRow:
@@ -110,13 +119,13 @@ class PriceRow:
             "item": self.item,
             "list_price": self.list_price,
             "components_consumed": [
-                {"name": row["name"], "count": row["count"], "value": row["value"]}
-                for row in self.components_consumed
+                {"name": row["name"], "count": row["count"], "value": row["value"]} for row in self.components_consumed
             ],
             "combined_charged": self.combined_charged,
             "sell_refund": self.sell_refund,
             "net": self.net,
         }
+
 
 @dataclass
 class PurchasePlan:
@@ -130,10 +139,12 @@ class PurchasePlan:
     remaining: int = 0
     incomplete_combine: bool = False
 
+
 _COMBINABLE_ROWS_SOURCE: dict[int, dict[str, Any]] | None = None
 _COMBINABLE_ROWS: list[tuple[int, dict[int, int]]] = []
 
-def _combinable_recipe_rows(by_id: dict[int, dict[str, Any]],) -> list[tuple[int, dict[int, int]]]:
+
+def _combinable_recipe_rows(by_id: dict[int, dict[str, Any]]) -> list[tuple[int, dict[int, int]]]:
     global _COMBINABLE_ROWS_SOURCE, _COMBINABLE_ROWS
     if by_id is not _COMBINABLE_ROWS_SOURCE:
         rows = []
@@ -147,7 +158,8 @@ def _combinable_recipe_rows(by_id: dict[int, dict[str, Any]],) -> list[tuple[int
         _COMBINABLE_ROWS = rows
     return _COMBINABLE_ROWS
 
-def combine_candidates(inventory: Mapping[int, int], by_id: dict[int, dict[str, Any]],) -> list[tuple[int, dict[int, int], int]]:
+
+def combine_candidates(inventory: Mapping[int, int], by_id: dict[int, dict[str, Any]]) -> list[tuple[int, dict[int, int], int]]:
     candidates: list[tuple[int, dict[int, int], int]] = [
         (item_id, demand, combine_cost(by_id[item_id]))
         for item_id, demand in _combinable_recipe_rows(by_id)
@@ -155,6 +167,7 @@ def combine_candidates(inventory: Mapping[int, int], by_id: dict[int, dict[str, 
     ]
     candidates.sort(key=lambda row: (-row[2], row[0]))
     return candidates
+
 
 def apply_purchase_plan(
     owned_items: Iterable[dict[str, Any]],
@@ -181,7 +194,7 @@ def apply_purchase_plan(
     for item in combine_items or ():
         registry[int(item["id"])] = item
 
-    plan = PurchasePlan(sell_items=[item["name"] for item in (sell_items or ())], purchases=[item["name"] for item in buys],)
+    plan = PurchasePlan(sell_items=[item["name"] for item in (sell_items or ())], purchases=[item["name"] for item in buys])
     remaining = gold_on_hand
     for sold in sell_items or ():
         refund = sourced_sell_value(sold)
@@ -231,7 +244,7 @@ def apply_purchase_plan(
         remaining -= cost
         plan.spend += cost
         inventory[int(buy["id"])] += 1
-        plan.price_rows.append(PriceRow(item=name, list_price=item_total(buy), components_consumed=consumed, combined_charged=0, net=cost,))
+        plan.price_rows.append(PriceRow(item=name, list_price=item_total(buy), components_consumed=consumed, combined_charged=0, net=cost))
 
     for combine in combine_items or ():
         name = str(combine["name"])
@@ -257,15 +270,16 @@ def apply_purchase_plan(
         remaining -= fee
         plan.spend += fee
         plan.price_rows.append(
-            PriceRow(item=name, list_price=item_total(combine), components_consumed=consumed, combined_charged=fee, net=fee,)
+            PriceRow(item=name, list_price=item_total(combine), components_consumed=consumed, combined_charged=fee, net=fee)
         )
 
-    if (flag_incomplete_combine and combine_policy == "shop_combine" and combine_candidates(inventory, by_id)):
+    if flag_incomplete_combine and combine_policy == "shop_combine" and combine_candidates(inventory, by_id):
         plan.incomplete_combine = True
     plan.final_items = [registry[item_id] for item_id in sorted(inventory) for _ in range(inventory[item_id])]
     plan.final_boots = boots
     plan.remaining = remaining
     return plan
+
 
 def plan_incomplete_combine(plan: PurchasePlan) -> bool:
     inventory = collections.Counter(int(item["id"]) for item in plan.final_items)

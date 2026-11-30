@@ -18,22 +18,17 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     single_hit_slots=frozenset({"Q", "W", "R"}),
     cc_kinds=MODULE_CC,
     assumption_overrides=(
-        "W (Ebb and Flow) emits two ally heal packets per cast on the selected "
-        "teammate.",
+        "W (Ebb and Flow) emits two ally heal packets per cast on the selected " "teammate.",
         "The first is the sourced 55 to 155 + 40% AP Heal row.",
-        "The bounce is 60% + 30% per 100 AP of the original, never below Minimum "
-        "Heal (93 + 24% AP at rank 5).",
-        "Cached prose cuts each bounce by 20% + 15% per 100 AP, and Minimum is 60% of "
-        "Heal at every rank.",
-        "The enemy bounce keeps the full Magic Damage row: the first-bounce cut is "
-        "not separately priced.",
-        "P (Surging Tides) grants nearby allies bonus movement speed after an ability "
-        "cast.",
-        "It is ally-utility state with no enemy damage, emits the zero-damage row, "
-        "and is not a cast slot.",
+        "The bounce is 60% + 30% per 100 AP of the original, never below Minimum " "Heal (93 + 24% AP at rank 5).",
+        "Cached prose cuts each bounce by 20% + 15% per 100 AP, and Minimum is 60% of " "Heal at every rank.",
+        "The enemy bounce keeps the full Magic Damage row: the first-bounce cut is " "not separately priced.",
+        "P (Surging Tides) grants nearby allies bonus movement speed after an ability " "cast.",
+        "It is ally-utility state with no enemy damage, emits the zero-damage row, " "and is not a cast slot.",
     ),
 )
 MODULE_COVERAGE = coverage(no_damage="P")
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -47,5 +42,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         event = payment.event
         _healing.heal_from_damage(healing, event, amount, "Ebb and Flow", link_to_damage=False)
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Nami")(derive_self_healing)

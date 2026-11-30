@@ -8,6 +8,7 @@ from .control_spec import IMMOBILIZING_CC_KINDS
 
 _EPS = 1e-9
 
+
 @dataclass(frozen=True, slots=True)
 class SourceReceipt:
     label: str
@@ -36,6 +37,7 @@ class SourceReceipt:
         if self.key is not None:
             row["key"] = self.key
         return row
+
 
 TIER_EXPIRE = -2.0
 
@@ -66,9 +68,11 @@ TransitionKind = Literal[
     "combat_freeze",
 ]
 
+
 class EventStamp(NamedTuple):
     time: float
     sequence: int = 0
+
 
 @dataclass(frozen=True, slots=True)
 class Transition:
@@ -81,19 +85,15 @@ class Transition:
     def public(self) -> dict[str, Any]:
         return {"time": self.time, "kind": self.kind, "sequence": self.sequence, "tier": self.tier, "detail": dict(self.detail)}
 
+
 class StateTimeline:
     def __init__(self) -> None:
         self._transitions: list[Transition] = []
 
     def record(
-        self,
-        stamp: EventStamp,
-        kind: TransitionKind,
-        *,
-        tier: float = TIER_GAIN,
-        detail: Mapping[str, Any] | None = None,
+        self, stamp: EventStamp, kind: TransitionKind, *, tier: float = TIER_GAIN, detail: Mapping[str, Any] | None = None
     ) -> Transition:
-        transition = Transition(time=stamp.time, kind=kind, sequence=stamp.sequence, tier=tier, detail=dict(detail or {}),)
+        transition = Transition(time=stamp.time, kind=kind, sequence=stamp.sequence, tier=tier, detail=dict(detail or {}))
         self._transitions.append(transition)
         return transition
 
@@ -105,6 +105,7 @@ class StateTimeline:
 
     def __len__(self) -> int:
         return len(self._transitions)
+
 
 @dataclass(frozen=True, slots=True)
 class CcTriggerRule:
@@ -119,11 +120,7 @@ class CcTriggerRule:
         if kind in self.immobilize_kinds or kind == self.slow_kind:
             return True
         return bool(
-            event.get("immobilized")
-            or event.get("hard_cc")
-            or event.get("crowd_control")
-            or event.get("slowed")
-            or event.get("slow")
+            event.get("immobilized") or event.get("hard_cc") or event.get("crowd_control") or event.get("slowed") or event.get("slow")
         )
 
     def match(self, event: Mapping[str, Any], *, is_melee: bool) -> str:
@@ -144,11 +141,7 @@ class CcTriggerRule:
         kind = str(event.get("cc_kind", "")).lower().strip()
         has_kind = bool(kind)
         has_flag = bool(
-            event.get("immobilized")
-            or event.get("hard_cc")
-            or event.get("crowd_control")
-            or event.get("slowed")
-            or event.get("slow")
+            event.get("immobilized") or event.get("hard_cc") or event.get("crowd_control") or event.get("slowed") or event.get("slow")
         )
         if not has_kind and not has_flag:
             return None

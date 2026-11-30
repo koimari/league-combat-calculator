@@ -14,11 +14,7 @@ import pytest
 
 from src.calculator.ability_spec import AttackClass, DamageClass
 from src.calculator.champion_loadout import load_public_champion
-from src.calculator.champions import (
-    get_champion_module_contract,
-    shared_mechanics,
-    warwick,
-)
+from src.calculator.champions import get_champion_module_contract, shared_mechanics, warwick
 from tests import cc_review, rider_probe, row_review
 
 
@@ -40,13 +36,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Warwick")
-        assert warwick.MODULE_CC == {
-            "Q": "none",
-            "R": "suppression",
-            "P": "none",
-            "W": "none",
-            "E": "per_part",
-        }
+        assert warwick.MODULE_CC == {"Q": "none", "R": "suppression", "P": "none", "W": "none", "E": "per_part"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         r_text = cc_review.slot_text(data, "R")
         assert "channels for up to 1.5 seconds to suppress" in r_text
@@ -94,22 +84,14 @@ class TestEternalHunger:
         assert rider_probe.healing_from(result, "Eternal Hunger") == 0.0
 
     def test_below_half_health_it_heals_its_whole_post_mitigation_damage(self):
-        result = rider_probe.fight(
-            "Warwick", champion_options={"p_self_health_percent": 40}
-        )
+        result = rider_probe.fight("Warwick", champion_options={"p_self_health_percent": 40})
         row = result["breakdown"][rider_probe.RIDER_ROW]
-        assert rider_probe.healing_from(result, "Eternal Hunger") == pytest.approx(
-            row["total_damage"], abs=0.05
-        )
+        assert rider_probe.healing_from(result, "Eternal Hunger") == pytest.approx(row["total_damage"], abs=0.05)
 
     def test_below_a_quarter_health_the_heal_is_two_and_a_half_times_it(self):
-        result = rider_probe.fight(
-            "Warwick", champion_options={"p_self_health_percent": 20}
-        )
+        result = rider_probe.fight("Warwick", champion_options={"p_self_health_percent": 20})
         row = result["breakdown"][rider_probe.RIDER_ROW]
-        assert rider_probe.healing_from(result, "Eternal Hunger") == pytest.approx(
-            2.5 * row["total_damage"], abs=0.5
-        )
+        assert rider_probe.healing_from(result, "Eternal Hunger") == pytest.approx(2.5 * row["total_damage"], abs=0.5)
 
 
 class TestBloodHunt:
@@ -123,22 +105,14 @@ class TestBloodHunt:
 
     def test_a_target_below_a_quarter_health_doubles_it(self):
         """More than 75% missing is below 25% maximum health."""
-        assert _cached_leveling("W", "Increased Attack Speed") == [
-            140,
-            160,
-            180,
-            200,
-            220,
-        ]
+        assert _cached_leveling("W", "Increased Attack Speed") == [140, 160, 180, 200, 220]
         entry = row_review.entry("Warwick", "W", target_missing_hp_pct=80)
         assert entry["stat_buff"] == {"bonus_attack_speed": 220.0}
 
     def test_the_steroid_buys_autos_in_the_fight(self):
         """10 autos at the base tier, 15 at the doubled one."""
         base = rider_probe.fight("Warwick")
-        doubled = rider_probe.fight(
-            "Warwick", champion_options={"target_missing_hp_pct": 80}
-        )
+        doubled = rider_probe.fight("Warwick", champion_options={"target_missing_hp_pct": 80})
         assert base["breakdown"]["auto_attacks"]["count"] == 10
         assert doubled["breakdown"]["auto_attacks"]["count"] == 15
         assert doubled["total_damage"] > base["total_damage"]
@@ -212,21 +186,10 @@ class TestPrimalHowl:
         """
         real = copy.deepcopy(
             shared_mechanics.required_ranked_attribute_atom(
-                "Warwick",
-                {
-                    "name": "Warwick",
-                    "abilities": load_public_champion("Warwick")["abilities"],
-                },
-                "E",
-                "Damage Reduction",
-                5,
+                "Warwick", {"name": "Warwick", "abilities": load_public_champion("Warwick")["abilities"]}, "E", "Damage Reduction", 5
             )[1]
         )
         real["units"] = ["s"] * 5
-        monkeypatch.setattr(
-            shared_mechanics,
-            "required_ranked_attribute_atom",
-            lambda *a, **k: (55.0, real),
-        )
+        monkeypatch.setattr(shared_mechanics, "required_ranked_attribute_atom", lambda *a, **k: (55.0, real))
         with pytest.raises(ValueError, match="must use percent"):
             row_review.entry("Warwick", "E")

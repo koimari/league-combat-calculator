@@ -27,13 +27,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Volibear")
-        assert volibear.MODULE_CC == {
-            "Q": "stun",
-            "W": "none",
-            "E": "slow",
-            "R": "slow",
-            "P": "none",
-        }
+        assert volibear.MODULE_CC == {"Q": "stun", "W": "none", "E": "slow", "R": "slow", "P": "none"}
         assert "stunning them for 1 second" in cc_review.slot_text(data, "Q")
         assert "slows them by 40% for 2 seconds" in cc_review.slot_text(data, "E")
 
@@ -43,9 +37,7 @@ class TestReviewedCrowdControl:
         r_text = cc_review.slot_text(data, "R")
         assert "impacts after 1 second, slowing nearby enemies by 50%" in r_text
         assert "enemies within the epicenter are also dealt physical damage" in r_text
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (part,) = parsed["R"]["parts"]
         assert part.time_offset == 1.0
         assert part.cc_kind == "slow"
@@ -62,9 +54,7 @@ class TestReviewedCrowdControl:
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         assert "after the cast time" in data["abilities"]["W"][0]["notes"]
         assert data["abilities"]["W"][0]["castTime"] == "0.25"
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         base, bonus = parsed["W"]["parts"]
         assert base.time_offset == bonus.time_offset == _cached_bite_time()
         assert base.cc_kind == bonus.cc_kind == "none"
@@ -90,17 +80,12 @@ class TestReviewedCrowdControl:
         )
         casts = [row for row in payload["cast_timeline"] if row["slot"] == "W"]
         events = [row for row in payload["damage_events"] if row["source"] == "W"]
-        heals = [
-            row
-            for row in payload["self_healing_events"]
-            if row["source"] == "Frenzied Maul"
-        ]
+        heals = [row for row in payload["self_healing_events"] if row["source"] == "Frenzied Maul"]
         assert len(casts) == 3
         assert len(events) == 6  # two parts per bite
         assert len(heals) == len(casts) - 1
         assert [round(float(row["time"]), 3) for row in heals] == [
-            pytest.approx(float(cast["time"]) + _cached_bite_time(), abs=5e-4)
-            for cast in casts[1:]
+            pytest.approx(float(cast["time"]) + _cached_bite_time(), abs=5e-4) for cast in casts[1:]
         ]
 
     def test_the_kit_clears_the_control_armed_scan(self):

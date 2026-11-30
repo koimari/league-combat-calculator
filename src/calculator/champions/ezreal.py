@@ -21,19 +21,23 @@ W_MARK_REFUND_FLAT = data_value(_EZ_W_SPELL, "ManaReturn")
 
 W_MARK_WINDOW_SECONDS = data_value(_EZ_W_SPELL, "DetonationTimeout")
 
+
 def _haste_factor(ctx: SlotCtx) -> float:
     return 1.0 + ctx.stat("ability_haste") / 100.0
+
 
 @ranked_at("Q")
 def _q_hasted_period(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> float | None:
     hasted = extract_cooldown(ability, rank) / _haste_factor(ctx)
     return max(Q_MIN_PERIOD, hasted - Q_REFUND_SECONDS)
 
+
 def _refund_rate_factor(ctx: SlotCtx) -> float:
     period = _q_hasted_period(ctx)
     if period is None:
         return 1.0
     return 1.0 + Q_REFUND_SECONDS / period
+
 
 def _with_q_refund(parser: SlotParser) -> SlotParser:
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -44,6 +48,7 @@ def _with_q_refund(parser: SlotParser) -> SlotParser:
 
     parse.phase = parser.phase
     return parse
+
 
 @ability_slot()
 def _rising_spell_force(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -69,19 +74,22 @@ def _rising_spell_force(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]
     entry["detail"] = f"+{bonus_as:.0f}% bonus attack speed ({stacks} stacks)"
     return entry
 
+
 _rising_spell_force.phase = BUFF
+
 
 @ranked_slot
 def _mystic_shot(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     total = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     period = _q_hasted_period(ctx)
-    entry = damage_entry(ability_name(ability), rank, (period if period is not None else 0.0) * _haste_factor(ctx), total, "physical",)
+    entry = damage_entry(ability_name(ability), rank, (period if period is not None else 0.0) * _haste_factor(ctx), total, "physical")
     entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")}
     entry["event_order_certified"] = "single_hit"
     return entry
 
+
 def _essence_flux(ctx: SlotCtx) -> dict[str, Any] | None:
-    entry = _with_q_refund(simple_damage(attr="Bonus Magic Damage", dmg_type="magic", event_order_certified="single_hit",))(ctx)
+    entry = _with_q_refund(simple_damage(attr="Bonus Magic Damage", dmg_type="magic", event_order_certified="single_hit"))(ctx)
     if entry is None:
         return None
     detonation = str(ctx.option("w_mark_detonation"))
@@ -95,6 +103,7 @@ def _essence_flux(ctx: SlotCtx) -> dict[str, Any] | None:
         "detonation": detonation,
     }
     return entry
+
 
 SLOTS = {
     "P": _rising_spell_force,

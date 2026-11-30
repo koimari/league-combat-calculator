@@ -5,13 +5,7 @@ import pytest
 from src.calculator import trigger_stream
 from src.calculator.calculate import calculate_payload
 from src.calculator.fight import authorship
-from src.calculator.fight.ledger.trace import (
-    NO_RAW_PUBLISHED,
-    NO_STEP_MEASURED,
-    UNACCOUNTED_ROW_TOTAL,
-    TraceLine,
-    fight_trace,
-)
+from src.calculator.fight.ledger.trace import NO_RAW_PUBLISHED, NO_STEP_MEASURED, UNACCOUNTED_ROW_TOTAL, TraceLine, fight_trace
 from src.calculator.fight.results import CHAMPION_PRODUCER_PREFIX
 from src.calculator.pipeline import run_fight
 from src.calculator.scenario import parse_scenario_request, resolve_scenario
@@ -34,29 +28,14 @@ CORPUS_BUILDS = (
     ("Kog'Maw", ("Dusk and Dawn",)),
     ("Kog'Maw", ("Nashor's Tooth", "Wit's End", "Guinsoo's Rageblade", "Terminus")),
     ("Kog'Maw", ("Kraken Slayer", "Statikk Shiv", "Rapid Firecannon", "Stormrazor")),
-    (
-        "Kog'Maw",
-        ("Trinity Force", "Muramana", "Yun Tal Wildarrows", "Runaan's Hurricane"),
-    ),
-    (
-        "Kog'Maw",
-        ("Essence Reaver", "Blade of the Ruined King", "Recurve Bow", "Axiom Arc"),
-    ),
+    ("Kog'Maw", ("Trinity Force", "Muramana", "Yun Tal Wildarrows", "Runaan's Hurricane")),
+    ("Kog'Maw", ("Essence Reaver", "Blade of the Ruined King", "Recurve Bow", "Axiom Arc")),
     ("Darius", ("Titanic Hydra", "Black Cleaver", "Hullbreaker", "Heartsteel")),
-    (
-        "Darius",
-        ("Ravenous Hydra", "Dead Man's Plate", "Bastionbreaker", "Sunfire Aegis"),
-    ),
-    (
-        "Darius",
-        ("Profane Hydra", "Unending Despair", "Voltaic Cyclosword", "Umbral Glaive"),
-    ),
+    ("Darius", ("Ravenous Hydra", "Dead Man's Plate", "Bastionbreaker", "Sunfire Aegis")),
+    ("Darius", ("Profane Hydra", "Unending Despair", "Voltaic Cyclosword", "Umbral Glaive")),
     ("Ahri", ("Liandry's Torment", "Blackfire Torch", "Shadowflame", "Malignance")),
     ("Ahri", ("Luden's Echo", "Stormsurge", "Horizon Focus", "Hextech Rocketbelt")),
-    (
-        "Ahri",
-        ("Hollow Radiance", "Abyssal Mask", "Hextech Gunblade", "Iceborn Gauntlet"),
-    ),
+    ("Ahri", ("Hollow Radiance", "Abyssal Mask", "Hextech Gunblade", "Iceborn Gauntlet")),
     ("Ahri", ("Lich Bane", "Fated Ashes", "Eclipse", "Hextech Alternator")),
 )
 
@@ -71,27 +50,15 @@ RESTATING_BUILDS = (
 
 def traced(champion: str, items: tuple[str, ...]) -> dict:
     """One build's trace block, through the same boundary the API serves."""
-    return calculate_payload(
-        {**FIXTURE_REQUEST, "champion": champion, "items": list(items)},
-        deterministic=True,
-        trace=True,
-    )["trace"]
+    return calculate_payload({**FIXTURE_REQUEST, "champion": champion, "items": list(items)}, deterministic=True, trace=True)["trace"]
 
 
 def recorded(champion: str, items: tuple[str, ...]) -> dict:
     """One build's engine result, with the authorship table recorded."""
-    request = parse_scenario_request(
-        {**FIXTURE_REQUEST, "champion": champion, "items": list(items)},
-        deterministic=True,
-    )
+    request = parse_scenario_request({**FIXTURE_REQUEST, "champion": champion, "items": list(items)}, deterministic=True)
     resolved = resolve_scenario(request)
     with authorship.recording():
-        return run_fight(
-            resolved.champion_data,
-            request.level,
-            list(resolved.items),
-            resolved.fight_params,
-        )
+        return run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)
 
 
 def pair_half(mechanic: str) -> trigger_stream.MechanicCapability | None:
@@ -151,22 +118,14 @@ class TestThePinnedFight:
     def test_the_spellblade_measures_its_declared_pricing_home(self, fixture_result):
         declared = pair_half("dusk_and_dawn.spellblade")
         assert declared is not None
-        measured = {
-            line.step
-            for line in fight_trace(fixture_result).lines
-            if line.source == "spellblade_Dusk and Dawn"
-        }
+        measured = {line.step for line in fight_trace(fixture_result).lines if line.source == "spellblade_Dusk and Dawn"}
         assert measured == {declared.impl}
         assert declared.impl == "fight.autos.spellblade._add_spellblade_damage"
 
     def test_the_pinned_fight_refuses_nothing(self, fixture_result):
         """Every row states the raw its step priced from and the resistance
         that step mitigated against, so the whole table is numbers."""
-        refused = [
-            (line.source, line.refusals)
-            for line in fight_trace(fixture_result).lines
-            if line.refusals
-        ]
+        refused = [(line.source, line.refusals) for line in fight_trace(fixture_result).lines if line.refusals]
         assert refused == []
 
     def test_the_shred_lands_after_the_cast_that_applies_it(self, fixture_result):
@@ -182,22 +141,16 @@ class TestThePinnedFight:
         q_hits = [line.time for line in lines if line.source == "Q"]
         assert q_hits == pytest.approx([0.0, 5.8333], abs=1e-4)
         for line in lines:
-            inside = line.source != "Q" and any(
-                hit <= line.time <= hit + 4.0 for hit in q_hits
-            )
+            inside = line.source != "Q" and any(hit <= line.time <= hit + 4.0 for hit in q_hits)
             expected = 68.0 if inside else 100.0
             assert line.resistance_met == pytest.approx(expected), line
         met = {line.resistance_met for line in lines}
         assert fixture_result["effective_mr"] not in met
 
-    def test_a_stated_raw_is_the_events_own_and_never_the_rows_total(
-        self, fixture_result
-    ):
+    def test_a_stated_raw_is_the_events_own_and_never_the_rows_total(self, fixture_result):
         """Kog'Maw R publishes ``total_raw`` 0.0 while its event states 260.5."""
         assert fixture_result["breakdown"]["R"]["total_raw"] == 0.0
-        ultimate = next(
-            line for line in fight_trace(fixture_result).lines if line.source == "R"
-        )
+        ultimate = next(line for line in fight_trace(fixture_result).lines if line.source == "R")
         assert round(ultimate.raw, 4) == 260.5478
 
 
@@ -207,9 +160,7 @@ class TestABlankColumn:
     @pytest.fixture(name="titanic", scope="class")
     def _titanic(self) -> dict:
         """A build holding both: rows that refuse, and a true-damage row."""
-        champion, items = next(
-            build for build in CORPUS_BUILDS if build[1][0] == "Titanic Hydra"
-        )
+        champion, items = next(build for build in CORPUS_BUILDS if build[1][0] == "Titanic Hydra")
         return recorded(champion, items)
 
     @pytest.fixture(name="refusing", scope="class")
@@ -235,18 +186,14 @@ class TestABlankColumn:
     def test_the_corpus_names_every_source_that_still_refuses_a_raw(self, refusing):
         """Four families, each a row whose step aggregates its packets before
         authoring them, so no per-instance magnitude is ever in hand."""
-        assert {
-            line.source for line in refusing if NO_RAW_PUBLISHED in line.refusals
-        } == {
+        assert {line.source for line in refusing if NO_RAW_PUBLISHED in line.refusals} == {
             "active_Titanic Hydra",
             "muramana_ability",
             "shadowflame_Shadowflame",
             "stacking_dot_passive",
         }
 
-    def test_the_corpus_names_every_source_that_still_refuses_a_resistance(
-        self, refusing
-    ):
+    def test_the_corpus_names_every_source_that_still_refuses_a_resistance(self, refusing):
         """Two shapes, and neither is a mitigation site that forgot to stamp.
 
         Ahri W and R publish no per-hit events, so the packet the ledger
@@ -255,15 +202,11 @@ class TestABlankColumn:
         mitigated packet and meets nothing of its own, the way an amplifier
         does.
         """
-        assert {
-            line.source for line in refusing if NO_RESISTANCE_PUBLISHED in line.refusals
-        } == {"R", "W", "shadowflame_Shadowflame"}
+        assert {line.source for line in refusing if NO_RESISTANCE_PUBLISHED in line.refusals} == {"R", "W", "shadowflame_Shadowflame"}
 
     def test_true_damage_states_no_resistance_and_refuses_nothing(self, titanic):
         """It met none, so the blank is the fact rather than a withheld one."""
-        true_lines = [
-            line for line in fight_trace(titanic).lines if line.damage_class == "true"
-        ]
+        true_lines = [line for line in fight_trace(titanic).lines if line.damage_class == "true"]
         assert {line.source for line in true_lines} == {"R"}
         for line in true_lines:
             assert line.resistance_met is None
@@ -273,21 +216,13 @@ class TestABlankColumn:
 class TestTheLinesSumToTheFight:
     """Every build's lines add up to its total, or name what they cannot place."""
 
-    @pytest.mark.parametrize(
-        ("champion", "items"), CORPUS_BUILDS, ids=lambda value: str(value[0])
-    )
+    @pytest.mark.parametrize(("champion", "items"), CORPUS_BUILDS, ids=lambda value: str(value[0]))
     def test_a_corpus_build_accounts_for_its_whole_total(self, champion, items):
         result = recorded(champion, items)
         lines = fight_trace(result).lines
-        assert round(sum(line.mitigated for line in lines), 4) == round(
-            result["total_damage"], 4
-        )
+        assert round(sum(line.mitigated for line in lines), 4) == round(result["total_damage"], 4)
 
-    @pytest.mark.parametrize(
-        ("champion", "items", "row"),
-        RESTATING_BUILDS,
-        ids=[build[1][0] for build in RESTATING_BUILDS],
-    )
+    @pytest.mark.parametrize(("champion", "items", "row"), RESTATING_BUILDS, ids=[build[1][0] for build in RESTATING_BUILDS])
     def test_an_informational_row_is_no_line(self, champion, items, row):
         """Its total is a share of packets already on their own lines."""
         result = recorded(champion, items)
@@ -295,9 +230,7 @@ class TestTheLinesSumToTheFight:
         assert result["breakdown"][row]["total_damage"] > 0
         lines = fight_trace(result).lines
         assert row not in {line.source for line in lines}
-        assert round(sum(line.mitigated for line in lines), 4) == round(
-            result["total_damage"], 4
-        )
+        assert round(sum(line.mitigated for line in lines), 4) == round(result["total_damage"], 4)
 
     def test_a_row_the_ledger_under_states_keeps_its_residue(self):
         """A row its packets do not reach keeps the difference on one line.
@@ -305,28 +238,15 @@ class TestTheLinesSumToTheFight:
         Darius W's claimed swings now ride W's own events, so no corpus row
         under-states its ledger; the check makes one do so.
         """
-        champion, items = next(
-            build for build in CORPUS_BUILDS if build[1][0] == "Titanic Hydra"
-        )
+        champion, items = next(build for build in CORPUS_BUILDS if build[1][0] == "Titanic Hydra")
         result = recorded(champion, items)
-        assert not [
-            line
-            for line in fight_trace(result).lines
-            if UNACCOUNTED_ROW_TOTAL in line.refusals
-        ]
+        assert not [line for line in fight_trace(result).lines if UNACCOUNTED_ROW_TOTAL in line.refusals]
         result["breakdown"]["W"]["total_damage"] += 100.0
-        residues = [
-            line
-            for line in fight_trace(result).lines
-            if UNACCOUNTED_ROW_TOTAL in line.refusals
-        ]
+        residues = [line for line in fight_trace(result).lines if UNACCOUNTED_ROW_TOTAL in line.refusals]
         assert [line.source for line in residues] == ["W"]
         assert round(residues[0].mitigated, 4) == 100.0
         assert residues[0].raw is None
-        assert (
-            residues[0].step
-            == "fight.rotation.ability_rotation._compute_ability_rotation"
-        )
+        assert residues[0].step == "fight.rotation.ability_rotation._compute_ability_rotation"
 
 
 class TestTheMeasuredStep:
@@ -335,12 +255,7 @@ class TestTheMeasuredStep:
     def test_recording_is_off_by_default(self):
         request = parse_scenario_request(FIXTURE_REQUEST, deterministic=True)
         resolved = resolve_scenario(request)
-        result = run_fight(
-            resolved.champion_data,
-            request.level,
-            list(resolved.items),
-            resolved.fight_params,
-        )
+        result = run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)
         assert type(result["breakdown"]) is dict
         assert authorship.steps_of(result["breakdown"]) == {}
 
@@ -374,9 +289,7 @@ class TestTheAmplifier:
         assert amps["damage_amp_Horizon Focus"]["amp"] == "x1.1 over 37 packets"
 
     def test_an_amplifier_states_its_bonus_and_no_packet_facts(self, amped):
-        line = next(
-            row for row in amped["lines"] if row["source"].startswith("damage_amp_")
-        )
+        line = next(row for row in amped["lines"] if row["source"].startswith("damage_amp_"))
         assert line["raw"] is None
         assert line["resistance_met"] is None
         assert line["refusals"] == []
@@ -403,15 +316,9 @@ class TestTheDeclaredPricingHome:
 
     def test_a_champion_rider_names_its_slot_and_declares_no_rule(self, measured):
         """The other vocabulary a mechanic column carries, and its whole extent."""
-        riders = {
-            mechanic
-            for mechanic in measured
-            if mechanic.startswith(CHAMPION_PRODUCER_PREFIX)
-        }
+        riders = {mechanic for mechanic in measured if mechanic.startswith(CHAMPION_PRODUCER_PREFIX)}
         assert riders
-        assert riders == set(measured) - {
-            mechanic for mechanic in measured if declared_item(mechanic)
-        }
+        assert riders == set(measured) - {mechanic for mechanic in measured if declared_item(mechanic)}
         assert not riders & set(trigger_stream.CAPABILITIES)
 
     def test_the_corpus_reaches_the_item_families(self, measured):
@@ -438,8 +345,7 @@ class TestTheDeclaredPricingHome:
         item_pair = [
             capability
             for capability in trigger_stream.CAPABILITIES.values()
-            if capability.engine is trigger_stream.Engine.PAIR
-            and isinstance(capability.owner, trigger_stream.ItemOwner)
+            if capability.engine is trigger_stream.Engine.PAIR and isinstance(capability.owner, trigger_stream.ItemOwner)
         ]
         assert len(item_pair) == 58
         assert len({capability.impl for capability in item_pair}) == 22
@@ -453,9 +359,7 @@ class TestTheTraceBoundary:
         assert "trace" not in payload
 
     def test_asking_for_it_publishes_json_safe_leaves(self):
-        trace = calculate_payload(FIXTURE_REQUEST, deterministic=True, trace=True)[
-            "trace"
-        ]
+        trace = calculate_payload(FIXTURE_REQUEST, deterministic=True, trace=True)["trace"]
         assert len(trace["lines"]) == 30
         first = trace["lines"][0]
         assert first["source"] == "Q"
@@ -464,11 +368,7 @@ class TestTheTraceBoundary:
         assert first["refusals"] == []
 
     def test_each_roster_target_carries_its_own_trace(self):
-        payload = calculate_payload(
-            {**FIXTURE_REQUEST, "enemies": [{"champion": "Garen", "level": 18}]},
-            deterministic=True,
-            trace=True,
-        )
+        payload = calculate_payload({**FIXTURE_REQUEST, "enemies": [{"champion": "Garen", "level": 18}]}, deterministic=True, trace=True)
         assert "trace" not in payload
         for row in payload["targets"]:
             assert row["trace"]["lines"]

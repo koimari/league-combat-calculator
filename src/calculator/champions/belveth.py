@@ -10,7 +10,7 @@ from .ranked_slots import ranked_at
 from .shared_option_keys import TARGET_MISSING_HP_OPTION
 from .slot_control import with_control
 from .slot_entries import ability_on_hit_entry, damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 _BELVETH_P_SPELL = spell_object("Bel'Veth", "BelvethPassive")
@@ -26,6 +26,7 @@ E_ON_HIT_MIN_EFFECTIVENESS = 0.12
 E_ON_HIT_MAX_EFFECTIVENESS = 0.24
 R_ONHIT_CADENCE = 1
 
+
 def _per_level_scaling(ability: Mapping[str, Any], occurrence: int, level: int) -> float:
     seen = 0
     for effect in ability.get("effects", []):
@@ -35,6 +36,7 @@ def _per_level_scaling(ability: Mapping[str, Any], occurrence: int, level: int) 
                     return sum_modifiers(leveling, level)
                 seen += 1
     return 0.0
+
 
 @ability_slot()
 def _death_in_lavender(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -50,12 +52,13 @@ def _death_in_lavender(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     entry["auto_attack_override"] = {"damage_ratio": PASSIVE_BASIC_ATTACK_RATIO, "on_hit_effectiveness": PASSIVE_ON_HIT_RATIO}
     entry["detail"] = (
-        f"+{bonus_as:.1f}% bonus attack speed; basic attacks deal full "
-        f"damage and on-hit riders deal {PASSIVE_ON_HIT_RATIO:.0%}"
+        f"+{bonus_as:.1f}% bonus attack speed; basic attacks deal full " f"damage and on-hit riders deal {PASSIVE_ON_HIT_RATIO:.0%}"
     )
     return entry
 
+
 _death_in_lavender.phase = BUFF
+
 
 @ranked_slot
 def _void_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -69,10 +72,11 @@ def _void_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         "cooldown": cooldown,
         "damage_type": "physical",
         "total_raw": per_dash * casts,
-        "parts": (DamagePart("physical", per_dash, count=casts, crit_effectiveness=1.0,),),
+        "parts": (DamagePart("physical", per_dash, count=casts, crit_effectiveness=1.0),),
         "cast_instances": casts,
         "applies_item_on_hits": {"effectiveness": Q_ON_HIT_EFFECTIVENESS, "hits": casts, "triggers": ("on_hit",)},
     }
+
 
 @ranked_slot
 def _royal_maelstrom(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -92,22 +96,17 @@ def _royal_maelstrom(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
         "total_raw": per_slash * slashes,
         "parts": (
             DamagePart(
-                "physical",
-                per_slash,
-                count=slashes,
-                crit_effectiveness=1.0,
-                time_offset=0.0,
-                hit_interval=E_DURATION_SECONDS / slashes,
+                "physical", per_slash, count=slashes, crit_effectiveness=1.0, time_offset=0.0, hit_interval=E_DURATION_SECONDS / slashes
             ),
         ),
         "applies_item_on_hits": {
-            "effectiveness": E_ON_HIT_MIN_EFFECTIVENESS
-            + (E_ON_HIT_MAX_EFFECTIVENESS - E_ON_HIT_MIN_EFFECTIVENESS) * missing,
+            "effectiveness": E_ON_HIT_MIN_EFFECTIVENESS + (E_ON_HIT_MAX_EFFECTIVENESS - E_ON_HIT_MIN_EFFECTIVENESS) * missing,
             "hits": slashes,
             "triggers": ("on_hit", "on_attack"),
         },
         "detail": (f"{slashes} slashes at {per_slash:.0f} each " f"({missing:.0%} target missing health)"),
     }
+
 
 @ranked_slot
 def _endless_banquet(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -120,15 +119,16 @@ def _endless_banquet(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
         return None
 
     leveling = find_named_leveling(ability, "True Damage")
-    total = (sum_modifiers(leveling, rank, ctx.stats, ctx.target, missing_health_override) if leveling else 0.0)
+    total = sum_modifiers(leveling, rank, ctx.stats, ctx.target, missing_health_override) if leveling else 0.0
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "true", event_order_certified="single_hit",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "true", event_order_certified="single_hit")
     if bool(ctx.option("true_form")):
         bonus_health = extract_named(ability, "Bonus Health", rank, ctx.stats)
         total_as = extract_value(ability, "Increased Total Attack Speed", rank)
         entry["stat_buff"] = {"health": bonus_health, "total_attack_speed_percent": total_as}
-        entry["detail"] = (f"True Form: +{bonus_health:.0f} health, " f"+{total_as:.0f}% total attack speed")
+        entry["detail"] = f"True Form: +{bonus_health:.0f} health, " f"+{total_as:.0f}% total attack speed"
     return entry
+
 
 @ranked_at("R")
 def _endless_banquet_onhit(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -148,14 +148,14 @@ def _endless_banquet_onhit(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> 
         },
     )
 
+
 _endless_banquet_onhit.phase = ONHIT
 
 SLOTS = {
     "P": _death_in_lavender,
     "Q": _void_surge,
     "W": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Knock Up Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Knock Up Duration"
     ),
     "E": _royal_maelstrom,
     "R": _endless_banquet,

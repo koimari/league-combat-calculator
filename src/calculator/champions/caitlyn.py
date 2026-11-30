@@ -16,11 +16,13 @@ _HEADSHOT_CADENCE = 6
 _HEADSHOT_LEVEL_RATIOS = ((13, 1.00), (7, 0.80), (1, 0.60))
 _R_CRIT_EFFECTIVENESS = data_value(spell_object("Caitlyn", "CaitlynR"), "CriticalStrikeModifier")
 
+
 def _trap_headshot_increase(ctx: SlotCtx) -> float | None:
     ability = ctx.ability("W")
     if ability is None or ctx.rank_for("W") < 1:
         return None
     return extract_named(ability, "Headshot Damage Increase", ctx.rank_for("W"), ctx.stats, ctx.target)
+
 
 def _trap_grants(ctx: SlotCtx) -> int:
     ability = ctx.ability("W")
@@ -32,6 +34,7 @@ def _trap_grants(ctx: SlotCtx) -> int:
     cap = max(1, int(extract_value(ability, "Maximum Number of Traps", rank) or 5))
     return min(max(int(ctx.option("w_traps")), 0), cap)
 
+
 def _e_cast_count(ctx: SlotCtx, duration: float) -> int:
     ability = ctx.ability("E")
     rank = ctx.rank_for("E")
@@ -40,6 +43,7 @@ def _e_cast_count(ctx: SlotCtx, duration: float) -> int:
     haste = ctx.stat("ability_haste") + ctx.stat("basic_ability_haste")
     cd = effective_cooldown(extract_cooldown(ability, rank), haste)
     return 1 + int(duration / cd) if cd > 0 else 1
+
 
 def _headshot_counts(ctx: SlotCtx, trap_grants: int) -> tuple[int, int, int, int, str]:
     pre_stacks = min(max(int(ctx.option("p_pre_stacks")), 0), 5)
@@ -72,8 +76,9 @@ def _headshot_counts(ctx: SlotCtx, trap_grants: int) -> tuple[int, int, int, int
     trap_used = trap_grants
     e_used = 1 if ctx.rank_for("E") >= 1 else 0
     swings = trap_used + e_used
-    detail = (f"{swings} forced headshot attack(s): {e_used} E-granted + " f"{trap_used} trap; each row includes the base swing")
+    detail = f"{swings} forced headshot attack(s): {e_used} E-granted + " f"{trap_used} trap; each row includes the base swing"
     return trap_used, e_used, 0, swings, detail
+
 
 @ability_slot()
 def _headshot(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -91,7 +96,7 @@ def _headshot(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     swing = total_ad * (1.0 + crit_chance * (1.0 + bonus_crit_damage))
     parts = tuple(
         DamagePart("physical", amount, count=count, basic_damage=True)
-        for amount, count in ((swing, swings), (bonus, e_used + cadence_used), (bonus + (trap_increase or 0.0), trap_used),)
+        for amount, count in ((swing, swings), (bonus, e_used + cadence_used), (bonus + (trap_increase or 0.0), trap_used))
         if count > 0
     )
     return {
@@ -102,6 +107,7 @@ def _headshot(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         "proc_count": 1,
         "detail": detail,
     }
+
 
 @ranked_slot
 def _piltover_peacemaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -118,14 +124,17 @@ def _piltover_peacemaker(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> di
         noun="secondary target(s)",
     )
 
+
 _ace_base = simple_damage(attr="Physical damage", dmg_type="physical")
+
 
 def _ace_in_the_hole(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _ace_base(ctx)
     if entry is not None:
-        entry["parts"] = (DamagePart("physical", entry["total_raw"], crit_effectiveness=_R_CRIT_EFFECTIVENESS,),)
+        entry["parts"] = (DamagePart("physical", entry["total_raw"], crit_effectiveness=_R_CRIT_EFFECTIVENESS),)
         entry["event_order_certified"] = "single_hit"
     return entry
+
 
 def _yordle_snap_trap(ctx: SlotCtx) -> dict[str, Any] | None:
     ability = ctx.ability("W")
@@ -148,6 +157,7 @@ def _yordle_snap_trap(ctx: SlotCtx) -> dict[str, Any] | None:
             "priced by the passive row (the trap deals no direct damage)."
         ),
     )
+
 
 SLOTS = {
     "Q": _piltover_peacemaker,

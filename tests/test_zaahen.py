@@ -6,11 +6,7 @@ recast, so that kind is authored per part.
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-    zaahen,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities, zaahen
 from src.calculator.champions.slot_cc import CC_PER_PART
 from tests import cc_review, row_review
 
@@ -19,9 +15,7 @@ _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 def _q_kinds(**options):
     """The kinds The Darkin Glaive's parts carry for one option state."""
-    parsed = parse_champion_abilities(
-        cc_review.kit("Zaahen"), 18, 100.0, _RANKS, champion_options=options or None
-    )
+    parsed = parse_champion_abilities(cc_review.kit("Zaahen"), 18, 100.0, _RANKS, champion_options=options or None)
     return sorted({part.cc_kind for part in parsed["Q"]["parts"]})
 
 
@@ -33,13 +27,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Zaahen")
-        assert zaahen.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "W": "stun",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert zaahen.MODULE_CC == {"Q": CC_PER_PART, "W": "stun", "E": "none", "R": "none", "P": "none"}
         w_text = cc_review.slot_text(data, "W")
         assert "stunned for 0.25 seconds, and pulled 225 units" in w_text
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
@@ -49,9 +37,7 @@ class TestReviewedCrowdControl:
 
     def test_grim_deliverance_damage_rides_the_slam(self):
         assert zaahen._R_SLAM_DELAY_SECONDS == 0.6
-        assert "slams his glaive down after a 0.6-second delay" in (
-            cc_review.slot_text(cc_review.kit("Zaahen"), "R")
-        )
+        assert "slams his glaive down after a 0.6-second delay" in (cc_review.slot_text(cc_review.kit("Zaahen"), "R"))
 
     def test_the_darkin_glaive_carries_the_variant_it_prices(self):
         """Only the recast row knocks up."""
@@ -80,9 +66,7 @@ class TestPricedRows:
         # Read against the unstacked passive: P's Determination buff is a
         # BUFF-phase bonus-AD grant and W's row carries an 80% bonus-AD
         # ratio, so a stacked parse is deliberately larger than the row.
-        assert row_review.priced(
-            "Zaahen", "W", p_determination_stacks=0
-        ) == pytest.approx(total)
+        assert row_review.priced("Zaahen", "W", p_determination_stacks=0) == pytest.approx(total)
         assert row_review.packet_row("Zaahen", "W", zaahen)[4] == 120.0
 
 
@@ -97,12 +81,8 @@ class TestDetermination:
         # One stack short of the cap reads the per-stack row instead:
         # 11 x 2.8% of 200 AD.
         near = row_review.entry("Zaahen", "passive", p_determination_stacks=11)
-        assert near["stat_buff"]["bonus_attack_damage"] == pytest.approx(
-            11 * 0.028 * 200.0
-        )
-        assert row_review.entry("Zaahen", "passive", p_determination_stacks=0)[
-            "stat_buff"
-        ] == {"bonus_attack_damage": 0.0}
+        assert near["stat_buff"]["bonus_attack_damage"] == pytest.approx(11 * 0.028 * 200.0)
+        assert row_review.entry("Zaahen", "passive", p_determination_stacks=0)["stat_buff"] == {"bonus_attack_damage": 0.0}
 
     def test_the_buff_reaches_the_bonus_ad_ratios_of_the_later_slots(self):
         unstacked = row_review.priced("Zaahen", "W", p_determination_stacks=0)
@@ -119,13 +99,8 @@ class TestQVariants:
     """
 
     def test_each_variant_selects_the_matching_sourced_damage_row(self):
-        assert [
-            option["key"] for option in get_champion_options_meta("Zaahen")["options"]
-        ] == ["q_variant", "p_determination_stacks"]
-        entries = [
-            row_review.entry("Zaahen", "Q", q_variant=v, p_determination_stacks=0)
-            for v in range(3)
-        ]
+        assert [option["key"] for option in get_champion_options_meta("Zaahen")["options"]] == ["q_variant", "p_determination_stacks"]
+        entries = [row_review.entry("Zaahen", "Q", q_variant=v, p_determination_stacks=0) for v in range(3)]
         assert [entry["detail"] for entry in entries] == [
             "Q variant: Total Physical Damage.",
             "Q variant: Physical Damage per Hit.",

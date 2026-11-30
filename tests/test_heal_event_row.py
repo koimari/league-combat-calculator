@@ -11,12 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from src.calculator.heal_event_row import (
-    HEAL_REQUIRED_FIELDS,
-    healed_amount,
-    healed_source,
-    healed_time,
-)
+from src.calculator.heal_event_row import HEAL_REQUIRED_FIELDS, healed_amount, healed_source, healed_time
 
 BASELINE = Path("scripts/golden_coupled_baseline.json")
 
@@ -43,10 +38,7 @@ class TestTheRequiredSetIsMeasured:
         rows = _baseline_rows()
         for field in HEAL_REQUIRED_FIELDS:
             absent = [row for row in rows if field not in row]
-            assert absent == [], (
-                f"{field} is declared required and is missing from "
-                f"{len(absent)} of {len(rows)} rows"
-            )
+            assert absent == [], f"{field} is declared required and is missing from " f"{len(absent)} of {len(rows)} rows"
 
     def test_no_other_key_is_universal(self):
         """A key that HAS become universal belongs in the declared set."""
@@ -64,14 +56,7 @@ class TestTheRequiredSetIsMeasured:
 
 
 class TestTheReadersRefuseAnAbsentRequiredKey:
-    @pytest.mark.parametrize(
-        ("field", "reader"),
-        [
-            ("time", healed_time),
-            ("amount", healed_amount),
-            ("source", healed_source),
-        ],
-    )
+    @pytest.mark.parametrize(("field", "reader"), [("time", healed_time), ("amount", healed_amount), ("source", healed_source)])
     def test_each_reader_raises_and_names_its_field(self, field, reader):
         row = {key: value for key, value in ROW.items() if key != field}
         with pytest.raises(ValueError, match=field):
@@ -102,6 +87,5 @@ def test_the_accessors_do_not_collide_with_the_local_names_they_join():
         source = module.read_text(encoding="utf-8")
         for name in names:
             assert not re.search(rf"^\s*{name}\s*=", source, re.M), (
-                f"{module} binds {name} as a local, which an import of the "
-                "accessor would shadow"
+                f"{module} binds {name} as a local, which an import of the " "accessor would shadow"
             )

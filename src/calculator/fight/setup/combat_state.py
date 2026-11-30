@@ -4,25 +4,29 @@ from typing import Any
 from ... import attack_cadence, item_effects, rune_effects
 from ...ability_spec import AttackClass
 from ...interpreters import (
-    active_cast, cast_proc, charged_strike, on_hit_strike, part_amp, periodic, rearmed_swings, resistance_shred, secondary_target,
+    active_cast,
+    cast_proc,
+    charged_strike,
+    on_hit_strike,
+    part_amp,
+    periodic,
+    rearmed_swings,
+    resistance_shred,
+    secondary_target,
     stat_derivation,
 )
 from ...interpreters.spellblade import resolve_slot as resolve_spellblade_slot
 from ...interpreters.sustain import saturating_stat_percent
-from ...item_behavior import (ActiveWindowCastEconomyRule, FightFacts, Resistance, SustainStat,)
+from ...item_behavior import ActiveWindowCastEconomyRule, FightFacts, Resistance, SustainStat
 from ..cast_slots import DEFAULT_CAST_ORDER
 from ..config import FightConfig
 from ..declarations import BuildDeclarations
 from ..resists import Resists
 from ..state import FightState
 
+
 def _shred_slot(
-    items: Sequence[Mapping[str, Any]],
-    resistance: Resistance,
-    config: FightConfig,
-    *,
-    level: int,
-    is_melee: bool,
+    items: Sequence[Mapping[str, Any]], resistance: Resistance, config: FightConfig, *, level: int, is_melee: bool
 ) -> "resistance_shred.ShredSlot | None":
     return resistance_shred.resolve_slot(
         [item_effects.resolved_item_name(item) for item in items],
@@ -35,20 +39,17 @@ def _shred_slot(
         ),
     )
 
+
 def _part_amp(
-    owners: Sequence[str],
-    attack_class: AttackClass,
-    *,
-    armed: bool,
-    facts: FightFacts,
-    holder_stats: Mapping[str, float],
+    owners: Sequence[str], attack_class: AttackClass, *, armed: bool, facts: FightFacts, holder_stats: Mapping[str, float]
 ) -> tuple[float, str]:
     if not armed:
         return 1.0, ""
-    amp = part_amp.resolve_part_amp(owners, attack_class, facts=facts,)
+    amp = part_amp.resolve_part_amp(owners, attack_class, facts=facts)
     if amp is None:
         return 1.0, ""
     return amp.multiplier(holder_stats), amp.owner
+
 
 _DEDICATED_KEYSTONE_MODELS: "tuple[type, ...]" = (
     rune_effects.KeystoneAeryEffect,
@@ -65,17 +66,21 @@ _DEDICATED_KEYSTONE_MODELS: "tuple[type, ...]" = (
     rune_effects.KeystoneStormraiderEffect,
 )
 
+
 def _dedicated_keystone(name: str) -> "rune_effects.RuneEffect | None":
     effect = rune_effects.resolve_keystone(name)
     return effect if isinstance(effect, _DEDICATED_KEYSTONE_MODELS) else None
 
+
 def _page_walk_runes(page: "rune_effects.RunePage", claimed: bool) -> "rune_effects.RunePage":
     if not claimed:
         return page
-    return rune_effects.RunePage(keystone="", minor_runes=page.minor_runes, stat_shards=page.stat_shards, options=page.options,)
+    return rune_effects.RunePage(keystone="", minor_runes=page.minor_runes, stat_shards=page.stat_shards, options=page.options)
+
 
 def _impact_phase(config: FightConfig, attack_speed: float) -> float:
     return 0.0 if config.windup is None else config.windup.phase(attack_speed)
+
 
 def _resolve_combat_state(
     champion_stats: dict[str, float],
@@ -97,7 +102,7 @@ def _resolve_combat_state(
     )
     if saturated_omnivamp > 0.0:
         champion_stats = dict(champion_stats)
-        champion_stats["omnivamp_percent"] = (champion_stats["omnivamp_percent"] + saturated_omnivamp)
+        champion_stats["omnivamp_percent"] = champion_stats["omnivamp_percent"] + saturated_omnivamp
     level = int(champion_stats["level"])
     damage_effects = item_effects.resolve_damage_effects(items)
     owners = [item_effects.resolved_item_name(item) for item in items]
@@ -107,10 +112,10 @@ def _resolve_combat_state(
         target_bonus_health=max(0.0, config.target_bonus_health),
         holder_is_melee=bool(is_melee),
     )
-    item_cast_procs = cast_proc.resolve_slots(owners, facts=facts,)
-    item_charged_strikes = charged_strike.resolve_slots(owners, facts=facts,)
+    item_cast_procs = cast_proc.resolve_slots(owners, facts=facts)
+    item_charged_strikes = charged_strike.resolve_slots(owners, facts=facts)
     actualizer_active_until = (
-        item_effects.actualizer_active_seconds(items, item_options, fight_duration_seconds=fight_duration_seconds,)
+        item_effects.actualizer_active_seconds(items, item_options, fight_duration_seconds=fight_duration_seconds)
         if config.include_actives
         else 0.0
     )
@@ -121,19 +126,11 @@ def _resolve_combat_state(
         else 1.0
     )
     actualizer_resource_cost_multiplier = (
-        cast_economy.value("resource_cost_multiplier")
-        if actualizer_active_until > 0.0 and cast_economy is not None
-        else 1.0
+        cast_economy.value("resource_cost_multiplier") if actualizer_active_until > 0.0 and cast_economy is not None else 1.0
     )
 
-    ability_part_amp = _part_amp(
-        owners,
-        AttackClass.ABILITY,
-        armed=actualizer_active_until > 0.0,
-        facts=facts,
-        holder_stats=champion_stats,
-    )
-    basic_part_amp = _part_amp(owners, AttackClass.BASIC_ATTACK, armed=True, facts=facts, holder_stats=champion_stats,)
+    ability_part_amp = _part_amp(owners, AttackClass.ABILITY, armed=actualizer_active_until > 0.0, facts=facts, holder_stats=champion_stats)
+    basic_part_amp = _part_amp(owners, AttackClass.BASIC_ATTACK, armed=True, facts=facts, holder_stats=champion_stats)
 
     magic_pen_flat = champion_stats["magic_penetration_flat"]
     magic_pen_percent = champion_stats["magic_penetration_percent"] / 100.0
@@ -161,7 +158,7 @@ def _resolve_combat_state(
     swing_schedule = item_charged_strikes.swing_schedule
     if swing_schedule is not None and swing_schedule.window is not None:
         champion_stats = dict(champion_stats)
-        attack_speed = max(0.0, attack_speed - as_ratio * swing_schedule.opening_rate_bonus_percent / 100.0,)
+        attack_speed = max(0.0, attack_speed - as_ratio * swing_schedule.opening_rate_bonus_percent / 100.0)
         champion_stats["attack_speed"] = attack_speed
 
     ultimate_auto_buff = item_charged_strikes.empowered_auto_buff
@@ -173,16 +170,12 @@ def _resolve_combat_state(
         buff_dur = min(ultimate_auto_buff.duration, fight_duration_seconds)
         phase = _impact_phase(config, buffed_as)
         empowered_autos = min(
-            ultimate_auto_buff.empowered_auto_count,
-            attack_cadence.impact_count(buffed_as * auto_attack_uptime, buff_dur, phase),
+            ultimate_auto_buff.empowered_auto_count, attack_cadence.impact_count(buffed_as * auto_attack_uptime, buff_dur, phase)
         )
         num_auto_attacks = len(
             attack_cadence.impact_times(
                 attack_cadence.opener_spans(
-                    buffed_as * auto_attack_uptime,
-                    empowered_autos,
-                    attack_speed * auto_attack_uptime,
-                    fight_duration_seconds,
+                    buffed_as * auto_attack_uptime, empowered_autos, attack_speed * auto_attack_uptime, fight_duration_seconds
                 ),
                 phase,
             )
@@ -201,9 +194,7 @@ def _resolve_combat_state(
         )
     else:
         num_auto_attacks = attack_cadence.impact_count(
-            attack_speed * auto_attack_uptime,
-            fight_duration_seconds,
-            _impact_phase(config, attack_speed),
+            attack_speed * auto_attack_uptime, fight_duration_seconds, _impact_phase(config, attack_speed)
         )
 
     stacking_pen = damage_effects.stacking_pen
@@ -215,7 +206,7 @@ def _resolve_combat_state(
         terminus_stat_pen = stacking_pen.max_pen
 
     armor_shred = _shred_slot(items, Resistance.ARMOR, config, level=level, is_melee=bool(is_melee))
-    bc_reduction = (armor_shred.average_reduction(num_auto_attacks) if armor_shred is not None else 0.0)
+    bc_reduction = armor_shred.average_reduction(num_auto_attacks) if armor_shred is not None else 0.0
 
     resists = Resists(
         magic_pen_flat=magic_pen_flat,
@@ -251,17 +242,17 @@ def _resolve_combat_state(
         ability_damages=ability_damages,
         items=items,
         damage_effects=damage_effects,
-        per_hit_strikes=on_hit_strike.per_hit_effects(owners, facts=facts,),
+        per_hit_strikes=on_hit_strike.per_hit_effects(owners, facts=facts),
         class_restricted_strikes=on_hit_strike.class_restricted_per_hit_effects(owners, target_class=config.target_class),
-        item_actives=active_cast.active_sources(owners, facts=facts,),
+        item_actives=active_cast.active_sources(owners, facts=facts),
         declared=BuildDeclarations(
-            periodics=periodic.resolve_slots(owners, facts=facts,),
+            periodics=periodic.resolve_slots(owners, facts=facts),
             cast_procs=item_cast_procs,
             charged_strikes=item_charged_strikes,
             armor_shred=armor_shred,
-            secondary_target_bolts=secondary_target.resolve_slot(owners, facts=facts,),
+            secondary_target_bolts=secondary_target.resolve_slot(owners, facts=facts),
         ),
-        item_spellblade=resolve_spellblade_slot(owners, facts=facts,),
+        item_spellblade=resolve_spellblade_slot(owners, facts=facts),
         cast_order=(config.cast_order if config.cast_order is not None else list(DEFAULT_CAST_ORDER)),
         target_health=config.target_health,
         target_bonus_health=config.target_bonus_health,

@@ -45,15 +45,7 @@ def test_catalog_edges_reproduce_cached_fields():
 def test_unknown_recipe_reference_has_no_invented_name_or_price():
     result = app_module._item_shop_fields({"buildsFrom": [999999999]}, {}, set())
     assert result["rank"] is None
-    assert result["builds_from"] == [
-        {
-            "id": 999999999,
-            "name": None,
-            "icon": None,
-            "price": None,
-            "catalog_available": False,
-        }
-    ]
+    assert result["builds_from"] == [{"id": 999999999, "name": None, "icon": None, "price": None, "catalog_available": False}]
 
 
 def test_every_effect_retains_all_source_branches_and_its_kind():
@@ -62,39 +54,24 @@ def test_every_effect_retains_all_source_branches_and_its_kind():
         for item in _catalog(path).values():
             source = sources[str(item["id"])]
             expected = [
-                {
-                    "kind": kind,
-                    "name": entry.get("name"),
-                    "text": effect_text(entry),
-                    "text_format": "wikitext",
-                }
+                {"kind": kind, "name": entry.get("name"), "text": effect_text(entry), "text_format": "wikitext"}
                 for kind, entry in effect_entries(source)
             ]
             assert item["effects"] == expected
             assert item["shop_tags"] == source["shop"]["tags"]
     titanic = _catalog("/api/items")["Titanic Hydra"]
-    crescent = next(
-        effect for effect in titanic["effects"] if effect["kind"] == "active"
-    )
+    crescent = next(effect for effect in titanic["effects"] if effect["kind"] == "active")
     assert "resets" in crescent["text"]
     assert "\n" in crescent["text"]
 
 
 def test_effects_keep_raw_source_text_without_executing_or_dropping_markup():
     source = {
-        "passives": [
-            {
-                "name": "Example",
-                "branches": ["First source branch.", "<em>Second</em> source branch."],
-            }
-        ],
+        "passives": [{"name": "Example", "branches": ["First source branch.", "<em>Second</em> source branch."]}],
         "active": [{"name": None, "branches": ["Third source branch."]}],
     }
     fields = app_module._item_shop_fields(source, {}, set())
-    assert (
-        fields["effects"][0]["text"]
-        == "First source branch.\n<em>Second</em> source branch."
-    )
+    assert fields["effects"][0]["text"] == "First source branch.\n<em>Second</em> source branch."
     assert fields["effects"][1]["name"] is None
     assert fields["effects"][1]["kind"] == "active"
     assert fields["shop_tags"] == []

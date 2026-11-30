@@ -19,10 +19,7 @@ def test_cached_catalog_contains_all_five_slots_for_all_champions():
     assert catalog["champion_count"] == len(catalog["champions"])
     assert all(
         [ability["slot"] for ability in champion["abilities"]] == list(BASE_CAST_SLOTS)
-        and all(
-            ability["ingestion_status"] == "metadata_ingested"
-            for ability in champion["abilities"]
-        )
+        and all(ability["ingestion_status"] == "metadata_ingested" for ability in champion["abilities"])
         for champion in catalog["champions"]
     )
 
@@ -36,9 +33,7 @@ def test_checked_in_catalog_is_not_stale():
     catalog was in fact identical. app.js fetches this file at runtime, so
     the content it serves is what matters.
     """
-    checked_in = json.loads(
-        (ROOT / "static" / "ability-catalog.json").read_text(encoding="utf-8")
-    )
+    checked_in = json.loads((ROOT / "static" / "ability-catalog.json").read_text(encoding="utf-8"))
     fresh = build_catalog(ROOT / "data" / "champions.json", PATCH)
 
     assert checked_in["champion_count"] == fresh["champion_count"]
@@ -55,22 +50,16 @@ def test_checked_in_catalog_records_the_data_it_was_built_from():
     macOS/Linux alike: git rewrites line endings on checkout, so the same
     tracked file has two different raw digests depending on the platform.
     """
-    checked_in = json.loads(
-        (ROOT / "static" / "ability-catalog.json").read_text(encoding="utf-8")
-    )
+    checked_in = json.loads((ROOT / "static" / "ability-catalog.json").read_text(encoding="utf-8"))
     source = ROOT / "data" / "champions.json"
 
     assert checked_in["source"]["path"] == "data/champions.json"
-    assert checked_in["source"]["sha256"] == source_sha256(
-        source
-    ), f"provenance hash does not match data/champions.json — {REBUILD}"
+    assert checked_in["source"]["sha256"] == source_sha256(source), f"provenance hash does not match data/champions.json — {REBUILD}"
 
 
 def test_the_published_roster_is_the_engine_registry():
     """The picker may only offer champions the engine will accept as attackers."""
-    checked_in = json.loads(
-        (ROOT / "static" / "ability-catalog.json").read_text(encoding="utf-8")
-    )
+    checked_in = json.loads((ROOT / "static" / "ability-catalog.json").read_text(encoding="utf-8"))
     names = [champion["name"] for champion in checked_in["champions"]]
 
     assert names == sorted(registered_champion_names())

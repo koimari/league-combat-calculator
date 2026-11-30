@@ -3,7 +3,11 @@ from typing import Any
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .aurelion_sol_stardust import (
-    _E_EXECUTE_BASE_PCT, _E_EXECUTE_PCT_PER_100_STARDUST, _E_SPELL, _Q_BURST_MAXHP_PCT_PER_STARDUST, _Q_BURSTS_PER_CHANNEL,
+    _E_EXECUTE_BASE_PCT,
+    _E_EXECUTE_PCT_PER_100_STARDUST,
+    _E_SPELL,
+    _Q_BURST_MAXHP_PCT_PER_STARDUST,
+    _Q_BURSTS_PER_CHANNEL,
     AURELION_SOL_STARDUST_RULE,
 )
 from .contract_vocabulary import coverage
@@ -23,6 +27,7 @@ _RANK5_CHANNEL_CAP = 160.0
 _R_FALLING_STAR_SECONDS = 1.25
 _R_SKIES_DESCEND_SECONDS = 2.0
 
+
 def _w_beam_modifier(ctx: SlotCtx) -> float:
     if not ctx.option("w_active"):
         return 1.0
@@ -33,13 +38,14 @@ def _w_beam_modifier(ctx: SlotCtx) -> float:
     modifier = extract_value(w_ability, "Breath of Light Flat Damage Modifier", w_rank, 0)
     if modifier <= 0:
         raise ValueError(
-            "Aurelion Sol W: 'Breath of Light Flat Damage Modifier' is "
-            "missing from the ability JSON — cannot scale Q's beam damage"
+            "Aurelion Sol W: 'Breath of Light Flat Damage Modifier' is " "missing from the ability JSON — cannot scale Q's beam damage"
         )
     return modifier / 100.0
 
+
 _Q_TICKS_PER_SECOND = 8
 _Q_TICK_INTERVAL = 1.0 / _Q_TICKS_PER_SECOND
+
 
 @ranked_slot
 def _breath_of_light(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -53,8 +59,8 @@ def _breath_of_light(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
     per_tick = beam_per_second * _Q_TICK_INTERVAL
     total = per_tick * ticks + per_burst * bursts
     parts = [
-        DamagePart("magic", per_tick, count=ticks, time_offset=_Q_TICK_INTERVAL, hit_interval=_Q_TICK_INTERVAL,),
-        DamagePart("magic", per_burst, count=bursts, time_offset=1.0, hit_interval=1.0,),
+        DamagePart("magic", per_tick, count=ticks, time_offset=_Q_TICK_INTERVAL, hit_interval=_Q_TICK_INTERVAL),
+        DamagePart("magic", per_burst, count=bursts, time_offset=1.0, hit_interval=1.0),
     ]
 
     secondary_part = _secondary_beam_part(ctx, ability, rank, ap, ticks=ticks)
@@ -64,7 +70,7 @@ def _breath_of_light(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
 
     entry = damage_entry(ability_name(ability), rank, cooldown, total, "magic")
     entry["parts"] = tuple(parts)
-    entry["detail"] = (f"{ticks} sourced beam tick(s) at 0.125s intervals; {bursts} burst(s) " f"at each full second.")
+    entry["detail"] = f"{ticks} sourced beam tick(s) at 0.125s intervals; {bursts} burst(s) " f"at each full second."
     if secondary_part is not None:
         entry["detail"] += (
             " secondary target(s) take the sourced 50%-strength beam "
@@ -72,6 +78,7 @@ def _breath_of_light(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
             "W-modified)"
         )
     return entry
+
 
 def _channel_window(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> tuple[float, int, float]:
     fight_seconds = ctx.options.get("fight_duration_seconds")
@@ -84,12 +91,13 @@ def _channel_window(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> tuple[f
         return seconds, int(seconds), 999.0
     return _Q_CHANNEL_SECONDS, _Q_BURSTS_PER_CHANNEL, extract_cooldown(ability, rank)
 
+
 def _beam_per_second(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -> float:
     return (
-        extract_value(ability, "Magic Damage per Second", rank, 0)
-        * _w_beam_modifier(ctx)
+        extract_value(ability, "Magic Damage per Second", rank, 0) * _w_beam_modifier(ctx)
         + ap * extract_value(ability, "Magic Damage per Second", rank, 1) / 100.0
     )
+
 
 def _burst_damage(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -> float:
     stacks = float(ctx.option(AURELION_SOL_STARDUST_STACKS))
@@ -100,34 +108,35 @@ def _burst_damage(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -
         + (_Q_BURST_MAXHP_PCT_PER_STARDUST * stacks / 100.0) * max_hp
     )
 
+
 def _secondary_beam_part(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float, *, ticks: int) -> DamagePart | None:
     per_second = _secondary_beam_per_second(ctx, ability, rank, ap)
     if per_second <= 0.0:
         return None
-    return DamagePart("magic", per_second * _Q_TICK_INTERVAL, count=ticks, time_offset=_Q_TICK_INTERVAL, hit_interval=_Q_TICK_INTERVAL,)
+    return DamagePart("magic", per_second * _Q_TICK_INTERVAL, count=ticks, time_offset=_Q_TICK_INTERVAL, hit_interval=_Q_TICK_INTERVAL)
+
 
 def _secondary_beam_per_second(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -> float:
     secondary_targets = min(max(int(ctx.option("q_secondary_targets")), 0), 5)
     if not secondary_targets:
         return 0.0
     return (
-        extract_value(ability, "Secondary Magic Damage per Second", rank, 0)
-        * _w_beam_modifier(ctx)
-        + ap
-        * extract_value(ability, "Secondary Magic Damage per Second", rank, 1)
-        / 100.0
+        extract_value(ability, "Secondary Magic Damage per Second", rank, 0) * _w_beam_modifier(ctx)
+        + ap * extract_value(ability, "Secondary Magic Damage per Second", rank, 1) / 100.0
     ) * secondary_targets
+
 
 _E_TICKS = 20
 _E_DURATION = data_value(_E_SPELL, "Duration")
 _E_TICK_INTERVAL = _E_DURATION / _E_TICKS
 
+
 @ranked_slot
 def _singularity(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     total = extract_named(ability, "Total Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
-    entry["parts"] = (DamagePart("magic", total / _E_TICKS, count=_E_TICKS, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL,),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
+    entry["parts"] = (DamagePart("magic", total / _E_TICKS, count=_E_TICKS, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL),)
     entry["dot_duration"] = _E_DURATION
 
     stacks = float(ctx.option(AURELION_SOL_STARDUST_STACKS))
@@ -138,6 +147,7 @@ def _singularity(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         detail += f" ({threshold_pct / 100.0 * max_hp:.0f} HP)"
     entry["detail"] = detail
     return entry
+
 
 _cosmic_creator = no_damage_slot(
     "Cosmic Creator grants Aurelion Sol permanent Stardust stacks "
@@ -169,7 +179,7 @@ SLOTS = {
     "R": by_option(
         "r_empowered",
         {
-            False: delayed_damage(delay=_R_FALLING_STAR_SECONDS, attr="Magic Damage", dmg_type="magic", cc_kind="stun",),
+            False: delayed_damage(delay=_R_FALLING_STAR_SECONDS, attr="Magic Damage", dmg_type="magic", cc_kind="stun"),
             True: delayed_damage(
                 delay=_R_SKIES_DESCEND_SECONDS,
                 attr="Empowered Magic Damage",

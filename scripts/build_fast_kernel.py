@@ -1,4 +1,5 @@
 """Compile src/calculator/_fast_kernel.c into a native CPython extension."""
+
 from __future__ import annotations
 
 import subprocess

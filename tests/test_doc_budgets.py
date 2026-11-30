@@ -21,12 +21,7 @@ BUDGETS = {"CLAUDE.md": 1_600, "TRAPS.md": 6_300, "architecture.md": 7_400}
 #: Where a citation of a root doc must resolve, each root named so no walk can
 #: reach ``.claude/worktrees``. ``docs/`` is left out while the docs unit
 #: retires files there.
-CITING = (
-    ("src", "*.py"),
-    ("tests", "*.py"),
-    ("scripts", "*.py"),
-    (".claude/skills", "*.md"),
-)
+CITING = (("src", "*.py"), ("tests", "*.py"), ("scripts", "*.py"), (".claude/skills", "*.md"))
 
 #: The two shapes the tree writes a section citation in. What each captures is
 #: read as text that must *begin* with a heading, so a section name holding a
@@ -49,11 +44,7 @@ def _read(name: str) -> str:
 
 
 def _headings(name: str) -> set[str]:
-    return {
-        line.lstrip("#").strip()
-        for line in _read(name).splitlines()
-        if line.startswith("#")
-    }
+    return {line.lstrip("#").strip() for line in _read(name).splitlines() if line.startswith("#")}
 
 
 def _resolves(cited: str, headings: set[str]) -> bool:

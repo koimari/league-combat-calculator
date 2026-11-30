@@ -16,6 +16,7 @@ from ..work_counters import WorkCounterSink, record_walk
 from .precision import round_field
 from .rung import CompiledFast, Rung
 
+
 @dataclass(frozen=True, slots=True)
 class AttackerOutcome:
     participant_id: str
@@ -36,6 +37,7 @@ class AttackerOutcome:
     sources: tuple[Mapping[str, Any], ...] = ()
     utility_outcomes: Mapping[str, Any] | None = None
 
+
 def _crowd_control_immunity(state: Mapping[str, Any]) -> dict[str, Any] | None:
     grants = state.get("crowd_control_immunity_grants") or ()
     if not grants:
@@ -52,6 +54,7 @@ def _crowd_control_immunity(state: Mapping[str, Any]) -> dict[str, Any] | None:
         "blocked": [dict(entry) for entry in state.get("crowd_control_immunity_blocked", [])],
         "decisions": [dict(entry) for entry in state.get("crowd_control_immunity_decisions", [])],
     }
+
 
 def _spell_shield(state: Mapping[str, Any]) -> dict[str, Any] | None:
     eligibility = state.get("spell_shield_eligibility")
@@ -74,9 +77,9 @@ def _spell_shield(state: Mapping[str, Any]) -> dict[str, Any] | None:
         "decisions": [dict(entry) for entry in state.get("spell_shield_decisions", [])],
         "triggered_heal": (
             {
-                "time": round_field("spell_shield.triggered_heal.time", float(state["spell_shield_heal_time"]),),
-                "amount": round_field("spell_shield.triggered_heal.amount", float(state["spell_shield_heal_amount"]),),
-                "delay": round_field("spell_shield.triggered_heal.delay", float(state["spell_shield_heal_delay"]),),
+                "time": round_field("spell_shield.triggered_heal.time", float(state["spell_shield_heal_time"])),
+                "amount": round_field("spell_shield.triggered_heal.amount", float(state["spell_shield_heal_amount"])),
+                "delay": round_field("spell_shield.triggered_heal.delay", float(state["spell_shield_heal_delay"])),
                 "source": state["spell_shield_heal_source"],
             }
             if state.get("spell_shield_heal_time") is not None
@@ -87,6 +90,7 @@ def _spell_shield(state: Mapping[str, Any]) -> dict[str, Any] | None:
         "rearm": (state["spell_shield_rearm"].public_receipt() if state.get("spell_shield_rearm") is not None else None),
         "rearms": [dict(entry) for entry in state.get("spell_shield_rearm_events", [])],
     }
+
 
 def _projectile_defense(state: Mapping[str, Any]) -> dict[str, Any] | None:
     base = public_defense(state["projectile_defense"])
@@ -100,6 +104,7 @@ def _projectile_defense(state: Mapping[str, Any]) -> dict[str, Any] | None:
         base["blocked_event_ids_unmatched"] = [event_id for event_id in eligibility.selection.blocked_event_ids if event_id not in matched]
     return base
 
+
 @dataclass(frozen=True, slots=True)
 class SurvivalFold:
     remaining_shield: float
@@ -110,6 +115,7 @@ class SurvivalFold:
     crowd_control_immunity: Mapping[str, Any] | None
     spell_shield: Mapping[str, Any] | None
     projectile_defense: Mapping[str, Any] | None
+
 
 def survival_folds(states: Sequence[Mapping[str, Any]]) -> tuple[SurvivalFold, ...]:
     folds: list[SurvivalFold] = []
@@ -135,6 +141,7 @@ def survival_folds(states: Sequence[Mapping[str, Any]]) -> tuple[SurvivalFold, .
         )
     return tuple(folds)
 
+
 @dataclass(frozen=True, slots=True)
 class ObjectiveFold:
     main_team_damage_before_death: float
@@ -148,11 +155,14 @@ class ObjectiveFold:
     total_support_value: float
     total_healing_reduced: float
 
+
 _WALK_SEQUENCE = itertools.count(1)
+
 
 @dataclass(frozen=True, slots=True, eq=False)
 class WalkOrigin:
     sequence: int = field(default_factory=lambda: next(_WALK_SEQUENCE))
+
 
 @dataclass(frozen=True, slots=True)
 class WalkResult:
@@ -178,7 +188,8 @@ class WalkResult:
         unknown = sorted(set(folds) - _FOLD_FIELDS)
         if unknown:
             raise TypeError("the walk result declares no fold named " + ", ".join(unknown))
-        return replace(self, **{name: tuple(value) if name in _SEQUENCE_FOLDS else value for name, value in folds.items()},)
+        return replace(self, **{name: tuple(value) if name in _SEQUENCE_FOLDS else value for name, value in folds.items()})
+
 
 def walk(
     actions: list[SurvivalAction],
@@ -200,11 +211,11 @@ def walk(
         survival=survival_folds(ctx.states),
     )
 
+
 _FOLD_FIELDS = frozenset(
     record_field.name
     for record_field in fields(WalkResult)
-    if record_field.name
-    not in {"actions", "states", "coverage", "rung", "origin", "duration", "survival"}
+    if record_field.name not in {"actions", "states", "coverage", "rung", "origin", "duration", "survival"}
 )
 
 _SEQUENCE_FOLDS = frozenset({"outcomes", "damage_events", "healing_events", "support_events", "item_denial_receipts"})

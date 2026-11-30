@@ -9,6 +9,7 @@ from ...ability_atoms import declared_payload, required_declaration
 from ..cast_slots import _base_slot
 from ..state import FightState
 
+
 @dataclass(frozen=True)
 class LockoutRule:
     slots: frozenset[str]
@@ -23,6 +24,7 @@ class LockoutRule:
 
     def generates(self, ability_key: str) -> bool:
         return _base_slot(ability_key) in self.slots
+
 
 def declared_rule(ability_damages: Mapping[str, Any]) -> LockoutRule | None:
     declared = declared_payload(ability_damages, "cast_resource_lockout", one="one set of hands has one bar")
@@ -42,6 +44,7 @@ def declared_rule(ability_damages: Mapping[str, Any]) -> LockoutRule | None:
         name=owner,
     )
 
+
 class LockoutWalk:
     def __init__(self, rule: LockoutRule) -> None:
         self.rule = rule
@@ -53,7 +56,7 @@ class LockoutWalk:
     def _decayed(self, now: float) -> float:
         if self.level <= 0.0 or self.rule.decay_per_second <= 0.0:
             return max(0.0, self.level)
-        starts = max(self.last_generating + self.rule.decay_delay_seconds, self.last_ultimate + self.rule.ultimate_delay_seconds,)
+        starts = max(self.last_generating + self.rule.decay_delay_seconds, self.last_ultimate + self.rule.ultimate_delay_seconds)
         if now <= starts:
             return self.level
         return max(0.0, self.level - (now - starts) * self.rule.decay_per_second)
@@ -78,6 +81,7 @@ class LockoutWalk:
         self.windows.append(window)
         return window[1]
 
+
 def lockout_seconds_within(windows: tuple[tuple[float, float], ...], duration: float) -> float:
     if duration <= 0.0:
         return 0.0
@@ -85,6 +89,7 @@ def lockout_seconds_within(windows: tuple[tuple[float, float], ...], duration: f
     for start, end in windows:
         covered += max(0.0, min(end, duration) - min(start, duration))
     return covered
+
 
 def declared_grant(ability_damages: Mapping[str, Any]) -> tuple[str, float] | None:
     for key, info in ability_damages.items():
@@ -103,6 +108,7 @@ def declared_grant(ability_damages: Mapping[str, Any]) -> tuple[str, float] | No
         return key, float(granted)
     return None
 
+
 def _covered_share(state: FightState) -> float:
     duration = float(state.fight_duration_seconds)
     if duration <= 0.0:
@@ -110,7 +116,8 @@ def _covered_share(state: FightState) -> float:
     covered = lockout_seconds_within(tuple(state.lockout_windows), duration)
     return min(1.0, covered / duration)
 
-def apply_lockout_attack_speed(state: FightState, rate_grant: Callable[[FightState, str, float, float | None], None],) -> None:
+
+def apply_lockout_attack_speed(state: FightState, rate_grant: Callable[[FightState, str, float, float | None], None]) -> None:
     grant = declared_grant(state.ability_damages)
     if grant is None:
         return
@@ -119,9 +126,10 @@ def apply_lockout_attack_speed(state: FightState, rate_grant: Callable[[FightSta
     if share <= 0.0 or granted <= 0.0:
         return
     bonus = granted * share
-    state.champion_stats["bonus_attack_speed"] = (float(state.champion_stats["bonus_attack_speed"]) + bonus)
+    state.champion_stats["bonus_attack_speed"] = float(state.champion_stats["bonus_attack_speed"]) + bonus
     rate_grant(state, key, bonus, None)
     state.champion_stats["attack_speed"] = state.attack_speed
+
 
 def lockout_empowered_swings(state: FightState, swing_times: tuple[float, ...]) -> int:
     windows = tuple(state.lockout_windows)

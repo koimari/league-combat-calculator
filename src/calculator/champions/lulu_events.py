@@ -5,6 +5,7 @@ from ..binary_roots import calculation_coefficient, data_value, spell_object
 from .skill_orders import get_ability_rank
 from .slotlib import extract_named, extract_value
 
+
 def derive_lulu_support_events(
     champion_data: Mapping[str, Any],
     level: int,
@@ -20,7 +21,7 @@ def derive_lulu_support_events(
         slot = str(cast["slot"])
         if slot not in {"W", "R"}:
             continue
-        rank = (ability_ranks[slot] if ability_ranks is not None and slot in ability_ranks else get_ability_rank(slot, level, "Lulu"))
+        rank = ability_ranks[slot] if ability_ranks is not None and slot in ability_ranks else get_ability_rank(slot, level, "Lulu")
         if rank <= 0:
             continue
         ability = champion_data["abilities"][slot][0]

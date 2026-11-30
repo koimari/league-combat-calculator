@@ -21,12 +21,7 @@ import pytest
 from src.calculator import item_behavior_catalog as catalog
 from src.calculator import item_effects
 from src.calculator.defensive_effects import resolve_starting_defenses
-from src.calculator.interpreters import (
-    INTERPRETERS,
-    RESOLVERS,
-    compilability_for,
-    sustain,
-)
+from src.calculator.interpreters import INTERPRETERS, RESOLVERS, compilability_for, sustain
 from src.calculator.interpreters.defense_state import compiled_shape
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.interpreters.sustain import (
@@ -86,25 +81,14 @@ def test_all_three_lanes_are_registered() -> None:
     """The pair engine prices the holder's own shapes, the resolver builds the
     received-healing multiplier, and the walk compiles what it pays out itself."""
     assert INTERPRETERS[(RuleFamily.SUSTAIN, EngineLane.PAIR_ENGINE)] is sustain_fields
-    assert (
-        INTERPRETERS[(RuleFamily.SUSTAIN, EngineLane.DEFENSE_RESOLVER)]
-        is compiled_shape
-    )
+    assert INTERPRETERS[(RuleFamily.SUSTAIN, EngineLane.DEFENSE_RESOLVER)] is compiled_shape
     assert INTERPRETERS[(RuleFamily.SUSTAIN, EngineLane.RECEIPT_WALK)] is walk_fields
     assert RESOLVERS[RuleFamily.SUSTAIN] is resolve_received_healing
 
 
 def test_every_sustain_entry_declares_a_rule() -> None:
     """Every owner the family covers reaches a declaration."""
-    for owner in (
-        DRAIN_HOLDER,
-        HEAL_HOLDER,
-        MANA_HOLDER,
-        REGEN_HOLDER,
-        ON_HIT_HOLDER,
-        LIFESTEAL_HOLDER,
-        MULTIPLIER_HOLDER,
-    ):
+    for owner in (DRAIN_HOLDER, HEAL_HOLDER, MANA_HOLDER, REGEN_HOLDER, ON_HIT_HOLDER, LIFESTEAL_HOLDER, MULTIPLIER_HOLDER):
         families = [rule.family for rule in catalog.behavior_rules(owner)]
         assert RuleFamily.SUSTAIN in families
         assert owner not in catalog.undeclared_owners()
@@ -116,10 +100,7 @@ def test_every_sustain_entry_declares_a_rule() -> None:
         (
             HEAL_HOLDER,
             PostMitigationHealRule,
-            {
-                "ratio": "direct_heal_post_mitigation_ratio",
-                "area_effectiveness": "direct_heal_aoe_effectiveness",
-            },
+            {"ratio": "direct_heal_post_mitigation_ratio", "area_effectiveness": "direct_heal_aoe_effectiveness"},
         ),
         (
             DRAIN_HOLDER,
@@ -156,17 +137,13 @@ def test_every_sustain_entry_declares_a_rule() -> None:
         (ON_HIT_HOLDER, OnHitHealRule, {"amount": "health_per_on_hit"}),
     ],
 )
-def test_each_shape_resolves_the_registry_keys_the_branch_read(
-    owner, payload_type, fields
-) -> None:
+def test_each_shape_resolves_the_registry_keys_the_branch_read(owner, payload_type, fields) -> None:
     """Every declared field is the registry number, read rather than carried."""
     slot = _slot(owner, payload_type)
     assert slot is not None
     assert slot.owner == owner
     for name, key in fields.items():
-        assert slot.value(name) == pytest.approx(
-            item_effects.required_effect_value(owner, key)
-        )
+        assert slot.value(name) == pytest.approx(item_effects.required_effect_value(owner, key))
 
 
 def test_a_field_the_declaration_does_not_carry_is_a_stop() -> None:
@@ -194,9 +171,7 @@ def test_a_stat_grant_says_which_stat_and_whether_it_corrects() -> None:
 
 def test_stat_grants_sum_across_holders() -> None:
     """Two life-steal items really do stack, so grants fold rather than refuse."""
-    grants = stat_grants(
-        [LIFESTEAL_HOLDER, "Mercurial Scimitar"], SustainStat.LIFESTEAL_PERCENT
-    )
+    grants = stat_grants([LIFESTEAL_HOLDER, "Mercurial Scimitar"], SustainStat.LIFESTEAL_PERCENT)
     assert {rule.owner for rule in grants} == {LIFESTEAL_HOLDER, "Mercurial Scimitar"}
 
 
@@ -223,53 +198,26 @@ def test_the_received_multiplier_is_read_off_its_declaration() -> None:
     """Spirit Visage's number comes from the rule, not from a name lookup."""
     rule = _rule(MULTIPLIER_HOLDER, ReceivedHealingRule)
     assert received_healing_multiplier(rule) == pytest.approx(
-        item_effects.required_effect_value(
-            MULTIPLIER_HOLDER, "shield_received_multiplier"
-        )
+        item_effects.required_effect_value(MULTIPLIER_HOLDER, "shield_received_multiplier")
     )
 
 
 def test_the_multiplier_reaches_the_resolved_defensive_state() -> None:
     """The fold still happens where the ledger lives, from the declaration."""
-    stats = {
-        "health": 2000.0,
-        "bonus_health": 500.0,
-        "armor": 100.0,
-        "magic_resistance": 60.0,
-        "is_melee": True,
-    }
-    defenses = resolve_starting_defenses(
-        "Garen", 13, stats, [{"name": MULTIPLIER_HOLDER}]
-    )
-    multiplier = item_effects.required_effect_value(
-        MULTIPLIER_HOLDER, "shield_received_multiplier"
-    )
+    stats = {"health": 2000.0, "bonus_health": 500.0, "armor": 100.0, "magic_resistance": 60.0, "is_melee": True}
+    defenses = resolve_starting_defenses("Garen", 13, stats, [{"name": MULTIPLIER_HOLDER}])
+    multiplier = item_effects.required_effect_value(MULTIPLIER_HOLDER, "shield_received_multiplier")
     assert defenses.healing_received_multiplier == pytest.approx(multiplier)
     assert any(
-        citation.mechanic is DefenseMechanic.BOUNDLESS_VITALITY
-        and citation.owner == MULTIPLIER_HOLDER
-        for citation in defenses.sources
+        citation.mechanic is DefenseMechanic.BOUNDLESS_VITALITY and citation.owner == MULTIPLIER_HOLDER for citation in defenses.sources
     )
 
 
 def test_the_published_share_is_interpolated_from_the_declared_number() -> None:
     """The note's percentage is derived, so prose cannot outrun the registry."""
-    stats = {
-        "health": 2000.0,
-        "bonus_health": 500.0,
-        "armor": 100.0,
-        "magic_resistance": 60.0,
-        "is_melee": True,
-    }
-    defenses = resolve_starting_defenses(
-        "Garen", 13, stats, [{"name": MULTIPLIER_HOLDER}]
-    )
-    share = (
-        item_effects.required_effect_value(
-            MULTIPLIER_HOLDER, "shield_received_multiplier"
-        )
-        - 1.0
-    )
+    stats = {"health": 2000.0, "bonus_health": 500.0, "armor": 100.0, "magic_resistance": 60.0, "is_melee": True}
+    defenses = resolve_starting_defenses("Garen", 13, stats, [{"name": MULTIPLIER_HOLDER}])
+    share = item_effects.required_effect_value(MULTIPLIER_HOLDER, "shield_received_multiplier") - 1.0
     assert any(f"{share:.0%}" in note for note in defenses.assumptions)
 
 
@@ -280,13 +228,7 @@ def test_the_pair_interpreter_refuses_the_received_multiplier() -> None:
         sustain_fields(
             rule,
             catalog.build_context(
-                rule.owner,
-                FightFacts(
-                    level=13,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=True,
-                ),
+                rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
             ),
             EngineLane.PAIR_ENGINE,
         )
@@ -304,24 +246,9 @@ def test_a_flat_shape_resolves_without_inventing_a_fight() -> None:
     registry rather than against a copy of itself.
     """
     for payload_type, owner, field, key in (
-        (
-            PostMitigationHealRule,
-            "Doran's Blade",
-            "ratio",
-            "direct_heal_post_mitigation_ratio",
-        ),
-        (
-            ResourceDrainRule,
-            "Doran's Ring",
-            "health_conversion",
-            "drain_health_conversion",
-        ),
-        (
-            ManaSpentHealRule,
-            "Catalyst of Aeons",
-            "damage_taken_to_mana_ratio",
-            "damage_taken_to_mana_ratio",
-        ),
+        (PostMitigationHealRule, "Doran's Blade", "ratio", "direct_heal_post_mitigation_ratio"),
+        (ResourceDrainRule, "Doran's Ring", "health_conversion", "drain_health_conversion"),
+        (ManaSpentHealRule, "Catalyst of Aeons", "damage_taken_to_mana_ratio", "damage_taken_to_mana_ratio"),
     ):
         slot = declared_sustain([owner], payload_type)
         assert slot is not None
@@ -334,9 +261,7 @@ def test_a_build_declaring_none_answers_none_rather_than_zero() -> None:
     assert declared_sustain(["Boots"], ManaSpentHealRule) is None
 
 
-def test_a_context_dependent_shape_is_refused_rather_than_guessed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_context_dependent_shape_is_refused_rather_than_guessed(monkeypatch: pytest.MonkeyPatch) -> None:
     """The red: the accessor cannot answer for a shape it cannot resolve.
 
     A level ramp needs a level and this accessor has none.  Returning the
@@ -352,17 +277,11 @@ def test_a_context_dependent_shape_is_refused_rather_than_guessed(
         payload=replace(
             rule.payload,
             ratio=LevelValueRef(
-                "ITEM_EFFECTS",
-                rule.owner,
-                "direct_heal_post_mitigation_ratio",
-                "direct_heal_post_mitigation_ratio",
-                "linear_1_18",
+                "ITEM_EFFECTS", rule.owner, "direct_heal_post_mitigation_ratio", "direct_heal_post_mitigation_ratio", "linear_1_18"
             ),
         ),
     )
-    monkeypatch.setattr(
-        sustain, "rules_of", lambda owners, family, kind=None: (ramped,)
-    )
+    monkeypatch.setattr(sustain, "rules_of", lambda owners, family, kind=None: (ramped,))
     with pytest.raises(InterpretationError, match="fight fact"):
         declared_sustain([rule.owner], PostMitigationHealRule)
 
@@ -377,9 +296,7 @@ def test_the_below_half_bonus_is_the_registry_number_the_walk_used_to_read() -> 
     slot = walk_slot([BELOW_HALF_HOLDER], BelowHalfHealingRule)
     assert slot is not None
     assert slot.owner == BELOW_HALF_HOLDER
-    assert slot.value("bonus") == item_effects.numeric_effect_value(
-        BELOW_HALF_HOLDER, "health_state_healing_multiplier_below_half"
-    )
+    assert slot.value("bonus") == item_effects.numeric_effect_value(BELOW_HALF_HOLDER, "health_state_healing_multiplier_below_half")
 
 
 def test_the_walk_accessor_and_the_walk_interpreter_are_one_answer() -> None:
@@ -394,15 +311,7 @@ def test_the_walk_accessor_and_the_walk_interpreter_are_one_answer() -> None:
     assert slot is not None
     assert slot.fields == walk_fields(
         rule,
-        catalog.build_context(
-            rule.owner,
-            FightFacts(
-                level=13,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
-        ),
+        catalog.build_context(rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)),
         EngineLane.RECEIPT_WALK,
     )
     assert {field.lane for field in slot.fields} == {EngineLane.RECEIPT_WALK}
@@ -424,10 +333,7 @@ def test_the_below_half_rule_is_receipt_only_in_the_ledger_scope() -> None:
     rule = _rule(BELOW_HALF_HOLDER, BelowHalfHealingRule)
     assert isinstance(rule.compilability, ReceiptOnly)
     assert rule.compilability.scope is ReceiptScope.SURVIVAL_LEDGER_TRANSITION
-    assert isinstance(
-        compilability_for(BELOW_HALF_HOLDER, ReceiptScope.SURVIVAL_LEDGER_TRANSITION),
-        ReceiptOnly,
-    )
+    assert isinstance(compilability_for(BELOW_HALF_HOLDER, ReceiptScope.SURVIVAL_LEDGER_TRANSITION), ReceiptOnly)
 
 
 # ── the grant a ramp arms ─────────────────────────────────────────────────
@@ -444,11 +350,7 @@ SATURATING_HOLDER = "Riftmaker"
 
 def _saturating_rule():
     """Riftmaker's ramp-armed omnivamp declaration."""
-    (rule,) = [
-        rule
-        for rule in catalog.behavior_rules(SATURATING_HOLDER)
-        if isinstance(rule.payload, SustainStatRule)
-    ]
+    (rule,) = [rule for rule in catalog.behavior_rules(SATURATING_HOLDER) if isinstance(rule.payload, SustainStatRule)]
     return rule
 
 
@@ -457,12 +359,8 @@ def test_the_ramp_armed_grant_is_declared_with_the_ramp_that_arms_it() -> None:
     payload = _saturating_rule().payload
     assert payload.stat is SustainStat.OMNIVAMP_PERCENT
     assert payload.overrides_cached_stat is False
-    assert payload.arms_at.per_second == ValueRef(
-        "ITEM_EFFECTS", SATURATING_HOLDER, "amp_per_second"
-    )
-    assert payload.arms_at.maximum == ValueRef(
-        "ITEM_EFFECTS", SATURATING_HOLDER, "amp_max"
-    )
+    assert payload.arms_at.per_second == ValueRef("ITEM_EFFECTS", SATURATING_HOLDER, "amp_per_second")
+    assert payload.arms_at.maximum == ValueRef("ITEM_EFFECTS", SATURATING_HOLDER, "amp_max")
     assert payload.percent == MeleeRangedSplit(
         melee=ValueRef("ITEM_EFFECTS", SATURATING_HOLDER, "max_stack_omnivamp"),
         ranged=ValueRef("ITEM_EFFECTS", SATURATING_HOLDER, "max_stack_omnivamp_ranged"),
@@ -484,24 +382,15 @@ def test_an_ordinary_grant_declares_no_ramp_rather_than_an_instant_one() -> None
 def test_the_grant_pays_only_a_fight_long_enough_to_saturate_the_ramp() -> None:
     """2% per second to an 8% ceiling is four seconds, melee and ranged."""
     entry = item_effects.ITEM_EFFECTS[SATURATING_HOLDER]
-    for is_melee, key in (
-        (True, "max_stack_omnivamp"),
-        (False, "max_stack_omnivamp_ranged"),
-    ):
+    for is_melee, key in ((True, "max_stack_omnivamp"), (False, "max_stack_omnivamp_ranged")):
         assert (
             sustain.saturating_stat_percent(
-                [SATURATING_HOLDER],
-                SustainStat.OMNIVAMP_PERCENT,
-                fight_duration_seconds=3.99,
-                holder_is_melee=is_melee,
+                [SATURATING_HOLDER], SustainStat.OMNIVAMP_PERCENT, fight_duration_seconds=3.99, holder_is_melee=is_melee
             )
             == 0.0
         )
         assert sustain.saturating_stat_percent(
-            [SATURATING_HOLDER],
-            SustainStat.OMNIVAMP_PERCENT,
-            fight_duration_seconds=4.0,
-            holder_is_melee=is_melee,
+            [SATURATING_HOLDER], SustainStat.OMNIVAMP_PERCENT, fight_duration_seconds=4.0, holder_is_melee=is_melee
         ) == pytest.approx(entry[key])
 
 
@@ -509,48 +398,31 @@ def test_the_grants_the_stat_block_already_holds_are_not_summed_again() -> None:
     """Filtering on the declared axis is what stops the fold double-counting."""
     assert (
         sustain.saturating_stat_percent(
-            ["Vampiric Scepter", "Doran's Blade"],
-            SustainStat.OMNIVAMP_PERCENT,
-            fight_duration_seconds=30.0,
-            holder_is_melee=True,
+            ["Vampiric Scepter", "Doran's Blade"], SustainStat.OMNIVAMP_PERCENT, fight_duration_seconds=30.0, holder_is_melee=True
         )
         == 0.0
     )
     assert (
         sustain.saturating_stat_percent(
-            [SATURATING_HOLDER],
-            SustainStat.LIFESTEAL_PERCENT,
-            fight_duration_seconds=30.0,
-            holder_is_melee=True,
+            [SATURATING_HOLDER], SustainStat.LIFESTEAL_PERCENT, fight_duration_seconds=30.0, holder_is_melee=True
         )
         == 0.0
     )
 
 
-def test_a_moved_ramp_number_moves_the_moment_the_grant_arms(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_moved_ramp_number_moves_the_moment_the_grant_arms(monkeypatch: pytest.MonkeyPatch) -> None:
     """The refresh proof's shape: the declaration holds references, not floats."""
     patched = dict(item_effects.ITEM_EFFECTS[SATURATING_HOLDER])
     patched["amp_max"] = 0.02
     monkeypatch.setitem(item_effects.ITEM_EFFECTS, SATURATING_HOLDER, patched)
     assert sustain.saturating_stat_percent(
-        [SATURATING_HOLDER],
-        SustainStat.OMNIVAMP_PERCENT,
-        fight_duration_seconds=1.0,
-        holder_is_melee=True,
+        [SATURATING_HOLDER], SustainStat.OMNIVAMP_PERCENT, fight_duration_seconds=1.0, holder_is_melee=True
     ) == pytest.approx(patched["max_stack_omnivamp"])
 
 
-def test_a_grant_missing_the_ramp_that_arms_it_raises(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_grant_missing_the_ramp_that_arms_it_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     """The grant and its ramp are claimed together or the parse dropped one."""
-    patched = {
-        key: value
-        for key, value in item_effects.ITEM_EFFECTS[SATURATING_HOLDER].items()
-        if key != "amp_max"
-    }
+    patched = {key: value for key, value in item_effects.ITEM_EFFECTS[SATURATING_HOLDER].items() if key != "amp_max"}
     monkeypatch.setitem(item_effects.ITEM_EFFECTS, SATURATING_HOLDER, patched)
     monkeypatch.setattr(catalog, "_schema_keys", lambda source, entry: frozenset(entry))
     with pytest.raises(RuntimeError, match="amp_max"):

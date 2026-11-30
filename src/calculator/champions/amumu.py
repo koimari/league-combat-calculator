@@ -14,6 +14,7 @@ _AMUMU_P_SPELL = spell_object("Amumu", "AmumuP")
 _CURSE_BONUS_FRACTION = data_value(_AMUMU_P_SPELL, "DamageAmp")
 _W_TICK_SECONDS = 0.5
 
+
 def _apply_curse(result: dict[str, Any]) -> None:
     parts = result.get("parts", ())
     magic_parts = [part for part in parts if part.damage_type == "magic"]
@@ -24,21 +25,20 @@ def _apply_curse(result: dict[str, Any]) -> None:
     result["damage_type"] = "mixed"
     result["parts"] = parts + tuple(
         DamagePart(
-            "true",
-            part.amount * _CURSE_BONUS_FRACTION,
-            count=part.count,
-            time_offset=part.time_offset,
-            hit_interval=part.hit_interval,
+            "true", part.amount * _CURSE_BONUS_FRACTION, count=part.count, time_offset=part.time_offset, hit_interval=part.hit_interval
         )
         for part in magic_parts
     )
 
+
 _cursed_touch_amp = amp_slot("target_cursed", _apply_curse)
+
 
 def _cursed_touch_display(ctx: SlotCtx) -> None:
     ability = ctx.ability()
     if ability is not None:
         ctx.results["P"] = damage_entry(ability_name(ability), 1, 0.0, 0.0, "true")
+
 
 @ranked_slot
 def _despair(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -58,17 +58,17 @@ def _despair(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
         "total_raw": total,
     }
 
+
 SLOTS = {
     "P": _cursed_touch_display,
     "Q": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", cooldown="recharge", event_order_certified="single_hit",),
+        simple_damage(attr="Magic Damage", dmg_type="magic", cooldown="recharge", event_order_certified="single_hit"),
         duration_attr="Stun Duration",
     ),
     "W": _despair,
     "E": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Stun Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Stun Duration"
     ),
     "curse": _cursed_touch_amp,
 }
@@ -82,7 +82,7 @@ CHARGE_RULES = {
             "(12s at rank 5), which this slot already prices, and its "
             "cached stock is 2. The 3s cached cooldown is only the gap "
             "between two banked tosses."
-        ),
+        )
     )
 }
 parse_abilities = build_parser(SLOTS, "Amumu", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES)

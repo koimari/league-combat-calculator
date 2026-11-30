@@ -8,6 +8,7 @@ from ..resists import _mitigate, _resistance_met_fields
 from ..results import RotationResult, SwingStream
 from ..state import FightState, _damage_inputs
 
+
 def _add_item_active_damage(state: FightState, rotation: RotationResult) -> None:
     if not state.include_actives:
         return
@@ -23,7 +24,7 @@ def _add_item_active_damage(state: FightState, rotation: RotationResult) -> None
                 "time": active_time,
                 "damage": active_mitigated,
                 "damage_type": source.damage_type,
-                "declared": tuple(AuthoredDeclaration(source.previewed_mechanic(), raw_active, AttackClass.OTHER.value,)),
+                "declared": tuple(AuthoredDeclaration(source.previewed_mechanic(), raw_active, AttackClass.OTHER.value)),
                 **_resistance_met_fields(source.damage_type, resists),
             }
         ]
@@ -53,9 +54,7 @@ def _add_item_active_damage(state: FightState, rotation: RotationResult) -> None
             and 1 <= state.roster_target_index <= secondary_target_count
         ):
             raw_secondary = item_effects.hydra_cleave_secondary_ad_damage(
-                total_attack_damage=state.champion_stats["attack_damage"],
-                is_melee=state.is_melee,
-                item_name=source.item_name,
+                total_attack_damage=state.champion_stats["attack_damage"], is_melee=state.is_melee, item_name=source.item_name
             )
             secondary_mitigated = _mitigate(raw_secondary, source.damage_type, resists, state.magic_amp)
             secondary_key = f"secondary_{source.item_name}"
@@ -93,6 +92,7 @@ def _add_item_active_damage(state: FightState, rotation: RotationResult) -> None
             state.total_damage += secondary_mitigated
         state.total_damage += active_mitigated
 
+
 def _add_auto_cooldown_strikes(state: FightState, *, swings: SwingStream) -> tuple[int, ...]:
     num_auto_attacks = state.num_auto_attacks
     if num_auto_attacks <= 0:
@@ -117,13 +117,13 @@ def _add_auto_cooldown_strikes(state: FightState, *, swings: SwingStream) -> tup
         if swing_times:
             procs = len(proc_indices)
         else:
-            procs = (1 + int(state.fight_duration_seconds / cooldown) if cooldown > 0 else 1)
+            procs = 1 + int(state.fight_duration_seconds / cooldown) if cooldown > 0 else 1
             procs = min(procs, num_auto_attacks)
             proc_indices = list(range(procs))
         if procs <= 0:
             continue
         raw_per_proc = source.raw_damage(inputs)
-        base_effect = next((per_hit for per_hit in state.per_hit_strikes if per_hit.source.item_name == source.item_name), None,)
+        base_effect = next((per_hit for per_hit in state.per_hit_strikes if per_hit.source.item_name == source.item_name), None)
         if base_effect is not None:
             raw_per_proc -= base_effect.source.raw_damage(inputs)
             if source.item_name == secondary_item_name:

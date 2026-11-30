@@ -95,24 +95,14 @@ import pytest
 from src import app as app_module
 from src.calculator.atomizer_abilities import atomize_abilities
 from src.calculator.champions import darius as darius_module
-from src.calculator.champions import (
-    get_champion_option_rotation,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_option_rotation, get_champion_options_meta, parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.config import FightConfig
 from src.calculator.fight.empower_declaration import _empower_hits
 from src.calculator.fight_params import FightParams
 from src.calculator.pipeline import run_fight
-from src.calculator.resource_events import (
-    OP_REFUND,
-    OP_SPEND,
-    TIER_CAST,
-    TIER_RESTORE,
-    ResourceEvent,
-)
+from src.calculator.resource_events import OP_REFUND, OP_SPEND, TIER_CAST, TIER_RESTORE, ResourceEvent
 from src.calculator.resource_ledger import ResourceAccount
 
 _ROOT = Path(__file__).resolve().parents[1]
@@ -132,11 +122,7 @@ OPTION_KEY = "w_kill_assertion"
 
 # The four cached W atoms (data/atoms/abilities.json + live atomization).
 W_ATOMS = {
-    "bonus_physical_damage": (
-        "ability.bonus _physical _damage",
-        "a94382ffe99ee8a9",
-        [40.0, 45.0, 50.0, 55.0, 60.0],
-    ),
+    "bonus_physical_damage": ("ability.bonus _physical _damage", "a94382ffe99ee8a9", [40.0, 45.0, 50.0, 55.0, 60.0]),
     "active_duration": ("timing.active_duration", "dfb11fc26eebb59d", [4.0]),
     "control_duration": ("timing.control_duration", "d968c3ec9a1d13d9", [1.0]),
     "cooldown": ("timing.cooldown", "b920fb10837a441c", [5.0] * 5),
@@ -218,22 +204,11 @@ def _fight(
     base.update(params)
     if cast_order is not None:
         base["cast_order"] = cast_order
-    return run_fight(
-        copy.deepcopy(get_champion(W_DATA_KEY)),
-        _LEVEL,
-        [],
-        FightParams(**base),
-        score_only=score_only,
-    )
+    return run_fight(copy.deepcopy(get_champion(W_DATA_KEY)), _LEVEL, [], FightParams(**base), score_only=score_only)
 
 
 def _direct_fight(
-    stats: dict,
-    options: dict | None = None,
-    *,
-    cast_order: list[str] | None = None,
-    duration: float = 5.0,
-    one_rotation: bool = False,
+    stats: dict, options: dict | None = None, *, cast_order: list[str] | None = None, duration: float = 5.0, one_rotation: bool = False
 ) -> dict:
     """Direct-engine fight (explicit stats, no items) for low-mana cases."""
     abilities = parse_champion_abilities(
@@ -265,20 +240,12 @@ def _direct_fight(
 
 def _refunds(result: dict) -> list[dict]:
     """Kill-rule refund gain receipts, identified by the exact source."""
-    return [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "gain" and r["source"] == REFUND_SOURCE
-    ]
+    return [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain" and r["source"] == REFUND_SOURCE]
 
 
 def _w_spends(result: dict) -> list[dict]:
     """Accepted W cast spend receipts in ledger order."""
-    return [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r.get("detail", {}).get("slot") == "W"
-    ]
+    return [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend" and r.get("detail", {}).get("slot") == "W"]
 
 
 def _json(result: dict) -> str:
@@ -302,12 +269,8 @@ def _assert_accounting_identity(result: dict) -> None:
         if receipt["accepted"]:
             current_delta += receipt["current_after"] - receipt["current_before"]
             maximum_delta += receipt["maximum_after"] - receipt["maximum_before"]
-    assert ledger["closing_current"] == pytest.approx(
-        opening_current + current_delta, abs=1e-6
-    )
-    assert ledger["closing_maximum"] == pytest.approx(
-        opening_maximum + maximum_delta, abs=1e-6
-    )
+    assert ledger["closing_current"] == pytest.approx(opening_current + current_delta, abs=1e-6)
+    assert ledger["closing_maximum"] == pytest.approx(opening_maximum + maximum_delta, abs=1e-6)
 
 
 # ---------------------------------------------------------------------------
@@ -330,13 +293,10 @@ class TestSourceEvidence:
         )
         assert effects[0]["leveling"][0]["attribute"] == "Bonus Physical Damage"
         assert effects[1]["description"] == (
-            "If this attack kills the target, half of Crippling Strike's "
-            "cooldown is reduced and its mana cost is refunded."
+            "If this attack kills the target, half of Crippling Strike's " "cooldown is reduced and its mana cost is refunded."
         )
         assert effects[1]["leveling"] == []  # no leveling -> no atom (S1)
-        assert effects[2]["description"] == (
-            "Crippling Strike resets Darius' basic attack timer."
-        )
+        assert effects[2]["description"] == ("Crippling Strike resets Darius' basic attack timer.")
         assert effects[2]["leveling"] == []
 
     def test_w_cost_and_cooldown_are_flat(self) -> None:
@@ -363,11 +323,7 @@ class TestSourceEvidence:
         (reset prose) — the kill rule is a typed rule declaration, like
         Ezreal's mark refund."""
         catalog = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
-        catalog_w = [
-            r
-            for r in catalog["objects"][W_DATA_KEY]
-            if r["source"].startswith(f"{W_DATA_KEY}.W[")
-        ]
+        catalog_w = [r for r in catalog["objects"][W_DATA_KEY] if r["source"].startswith(f"{W_DATA_KEY}.W[")]
         live_w = list(atomize_abilities(W_DATA_KEY, get_champion(W_DATA_KEY))["W"])
         assert len(catalog_w) == len(live_w) == len(W_ATOMS) == 4
         for row in catalog_w + live_w:
@@ -375,22 +331,12 @@ class TestSourceEvidence:
             assert "effects[1]" not in row["source"], row["source"]
             assert "effects[2]" not in row["source"], row["source"]
         by_id = {row["atom_id"]: row for row in catalog_w}
-        assert (
-            by_id["ability.bonus _physical _damage"]["hash"]
-            == W_ATOMS["bonus_physical_damage"][1]
-        )
+        assert by_id["ability.bonus _physical _damage"]["hash"] == W_ATOMS["bonus_physical_damage"][1]
         assert by_id["timing.active_duration"]["hash"] == W_ATOMS["active_duration"][1]
-        assert (
-            by_id["timing.control_duration"]["hash"] == W_ATOMS["control_duration"][1]
-        )
+        assert by_id["timing.control_duration"]["hash"] == W_ATOMS["control_duration"][1]
         assert by_id["timing.cooldown"]["hash"] == W_ATOMS["cooldown"][1]
-        assert (
-            by_id["ability.bonus _physical _damage"]["values"]
-            == W_ATOMS["bonus_physical_damage"][2]
-        )
-        assert (
-            by_id["timing.active_duration"]["values"] == W_ATOMS["active_duration"][2]
-        )
+        assert by_id["ability.bonus _physical _damage"]["values"] == W_ATOMS["bonus_physical_damage"][2]
+        assert by_id["timing.active_duration"]["values"] == W_ATOMS["active_duration"][2]
         # Live atomization values agree with the catalog rows.
         live_by_id = {row["atom_id"]: row for row in live_w}
         for atom_id in by_id:
@@ -408,21 +354,10 @@ class TestSourceEvidence:
         assertion contract with the jungle-plant exclusion (the S5
         receipt) in place of any not-modeled line."""
         meta = get_champion_options_meta(CHAMPION)
-        assert [option["key"] for option in meta["options"]] == [
-            "r_execute_recast",
-            "starting_hemorrhage_stacks",
-            "w_kill_assertion",
-        ]
+        assert [option["key"] for option in meta["options"]] == ["r_execute_recast", "starting_hemorrhage_stacks", "w_kill_assertion"]
         assumptions = meta["assumptions"]
-        assert any(
-            "w_kill_assertion" in text and "jungle plants" in text
-            for text in assumptions
-        )
-        assert not any(
-            "W's kill-triggered cooldown reduction and mana refund are not "
-            "modeled" in text
-            for text in assumptions
-        )
+        assert any("w_kill_assertion" in text and "jungle plants" in text for text in assumptions)
+        assert not any("W's kill-triggered cooldown reduction and mana refund are not " "modeled" in text for text in assumptions)
 
 
 # ---------------------------------------------------------------------------
@@ -444,11 +379,7 @@ class TestEmpoweredAutoBaseline:
         assert w["parts"][0].amount == pytest.approx(0.6 * 262.325)
         assert w["parts"][0].bonus_ad_ratio == pytest.approx(0.6)
         assert w["resource_cost"] == pytest.approx(W_COST)
-        one_rotation = _fight(
-            duration=5.0,
-            one_rotation=True,
-            champion_options={"starting_hemorrhage_stacks": 0},
-        )
+        one_rotation = _fight(duration=5.0, one_rotation=True, champion_options={"starting_hemorrhage_stacks": 0})
         # Opened unstacked so no Noxian Might window distorts the swing:
         # the row carries the consumed basic attack at the fight's own AD.
         attack_damage = one_rotation["champion_stats"]["attack_damage"]
@@ -465,12 +396,7 @@ class TestEmpoweredAutoBaseline:
         assert w["parts"][0].crit_effectiveness == 1.0
         assert _empower_hits(True) == 1  # one empowered attack per cast
         assert w["applies_dot_stack"] is True
-        assert (
-            "within 4 seconds"
-            in get_champion(W_DATA_KEY)["abilities"]["W"][0]["effects"][0][
-                "description"
-            ]
-        )
+        assert "within 4 seconds" in get_champion(W_DATA_KEY)["abilities"]["W"][0]["effects"][0]["description"]
 
     def test_kill_contract_leaves_the_damage_surface_unchanged(self) -> None:
         """With the kill assertion on, the damage surface is bit-for-bit
@@ -478,16 +404,7 @@ class TestEmpoweredAutoBaseline:
         stack — only the cooldown and the refund rule may change (S3)."""
         _, off = _parse(None)
         _, on = _parse({OPTION_KEY: True})
-        for key in (
-            "name",
-            "rank",
-            "damage_type",
-            "total_raw",
-            "parts",
-            "empowers_next_auto",
-            "applies_dot_stack",
-            "resource_cost",
-        ):
+        for key in ("name", "rank", "damage_type", "total_raw", "parts", "empowers_next_auto", "applies_dot_stack", "resource_cost"):
             assert on["W"][key] == off["W"][key], key
 
 
@@ -538,24 +455,12 @@ class TestKillPath:
         w_on = [c["time"] for c in on["cast_timeline"] if c["slot"] == "W"]
         w_off = [c["time"] for c in off["cast_timeline"] if c["slot"] == "W"]
         assert w_off == [pytest.approx(1.4), pytest.approx(7.15)]
-        assert w_on == [
-            pytest.approx(1.4),
-            pytest.approx(3.9),
-            pytest.approx(7.15),
-            pytest.approx(9.65),
-        ]
+        assert w_on == [pytest.approx(1.4), pytest.approx(3.9), pytest.approx(7.15), pytest.approx(9.65)]
         assert on["breakdown"]["W"]["casts"] == 4
         assert off["breakdown"]["W"]["casts"] == 2
-        assert [c["time"] for c in on["cast_timeline"] if c["slot"] == "Q"] == [
-            pytest.approx(0.65),
-            pytest.approx(6.4),
-        ]
-        assert [c["time"] for c in on["cast_timeline"] if c["slot"] == "E"] == [
-            pytest.approx(0.0)
-        ]
-        assert [c["time"] for c in on["cast_timeline"] if c["slot"] == "R"] == [
-            pytest.approx(1.4)
-        ]
+        assert [c["time"] for c in on["cast_timeline"] if c["slot"] == "Q"] == [pytest.approx(0.65), pytest.approx(6.4)]
+        assert [c["time"] for c in on["cast_timeline"] if c["slot"] == "E"] == [pytest.approx(0.0)]
+        assert [c["time"] for c in on["cast_timeline"] if c["slot"] == "R"] == [pytest.approx(1.4)]
 
     def test_refund_receipts_follow_each_w_spend(self) -> None:
         """One refund per ACCEPTED W cast at the W cast time: amount 40
@@ -619,9 +524,7 @@ class TestNoKillDefault:
     def test_default_ledger_has_no_refund_receipts(self) -> None:
         result = _fight(None, duration=10.0)
         assert _refunds(result) == []
-        gains = [
-            r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"
-        ]
+        gains = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain"]
         assert gains == []  # no items, no restores, no refunds
         _assert_accounting_identity(result)
 
@@ -639,10 +542,7 @@ class TestExcludedTargets:
         Structures") but the notes never exclude them from the kill rule —
         there is no structure exclusion in the source."""
         notes = get_champion(W_DATA_KEY)["abilities"]["W"][0]["notes"]
-        assert (
-            "The cooldown reduction and mana refund will not trigger when "
-            "killing jungle plants."
-        ) in notes
+        assert ("The cooldown reduction and mana refund will not trigger when " "killing jungle plants.") in notes
         assert "jungle plants" in notes
         assert "structure" not in notes.lower()
 
@@ -653,15 +553,8 @@ class TestExcludedTargets:
         and the jungle-plant exclusion documented together."""
         meta = get_champion_options_meta(CHAMPION)
         assumptions = meta["assumptions"]
-        assert not any(
-            "W's kill-triggered cooldown reduction and mana refund are not "
-            "modeled" in text
-            for text in assumptions
-        )
-        assert any(
-            "kill" in text.lower() and "jungle plant" in text.lower()
-            for text in assumptions
-        )
+        assert not any("W's kill-triggered cooldown reduction and mana refund are not " "modeled" in text for text in assumptions)
+        assert any("kill" in text.lower() and "jungle plant" in text.lower() for text in assumptions)
 
 
 # ---------------------------------------------------------------------------
@@ -679,11 +572,7 @@ class TestDeniedAndWithheldCasts:
         result = _direct_fight(stats, {OPTION_KEY: True}, cast_order=["W"])
         assert result["breakdown"]["W"]["casts"] == 0
         assert _refunds(result) == []
-        denied = [
-            r
-            for r in result["resource_ledger"]["receipts"]
-            if r["operation"] == "spend" and not r["accepted"]
-        ]
+        denied = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend" and not r["accepted"]]
         assert denied
         assert all(r["reason"] == "insufficient_resource" for r in denied)
 
@@ -726,48 +615,16 @@ class TestLedgerOrderingAndCap:
         equals the paid cost — S3 — flagged for the coordinator:
         Actualizer's discounted spend is the one fight-level path)."""
         account = ResourceAccount("main", maximum=100.0, current=100.0)
-        spend = account.apply(
-            ResourceEvent(
-                owner="main",
-                operation=OP_SPEND,
-                amount=20.0,
-                time=1.0,
-                tier=TIER_CAST,
-            )
-        )
-        capped = account.apply(
-            ResourceEvent(
-                owner="main",
-                operation=OP_REFUND,
-                amount=40.0,
-                time=1.0,
-                tier=TIER_RESTORE,
-            )
-        )
+        spend = account.apply(ResourceEvent(owner="main", operation=OP_SPEND, amount=20.0, time=1.0, tier=TIER_CAST))
+        capped = account.apply(ResourceEvent(owner="main", operation=OP_REFUND, amount=40.0, time=1.0, tier=TIER_RESTORE))
         assert spend.accepted is True
         assert capped.accepted is True
         assert capped.reason == "CAPPED"
         assert capped.current_after == pytest.approx(capped.maximum_after)
         # Equal amounts restore the pool exactly (accepted, not capped).
         account2 = ResourceAccount("main", maximum=100.0, current=100.0)
-        account2.apply(
-            ResourceEvent(
-                owner="main",
-                operation=OP_SPEND,
-                amount=40.0,
-                time=1.0,
-                tier=TIER_CAST,
-            )
-        )
-        exact = account2.apply(
-            ResourceEvent(
-                owner="main",
-                operation=OP_REFUND,
-                amount=40.0,
-                time=1.0,
-                tier=TIER_RESTORE,
-            )
-        )
+        account2.apply(ResourceEvent(owner="main", operation=OP_SPEND, amount=40.0, time=1.0, tier=TIER_CAST))
+        exact = account2.apply(ResourceEvent(owner="main", operation=OP_REFUND, amount=40.0, time=1.0, tier=TIER_RESTORE))
         assert exact.reason == "accepted"
         assert exact.current_after == pytest.approx(100.0)
 
@@ -782,15 +639,9 @@ class TestLedgerOrderingAndCap:
         assert refunds
         for refund in refunds:
             assert refund["tier"] == pytest.approx(TIER_RESTORE)
-            same_time_spends = [
-                r
-                for r in receipts
-                if r["operation"] == "spend" and abs(r["time"] - refund["time"]) <= 1e-9
-            ]
+            same_time_spends = [r for r in receipts if r["operation"] == "spend" and abs(r["time"] - refund["time"]) <= 1e-9]
             assert same_time_spends
-            w_spend = next(
-                r for r in same_time_spends if r.get("detail", {}).get("slot") == "W"
-            )
+            w_spend = next(r for r in same_time_spends if r.get("detail", {}).get("slot") == "W")
             assert receipts.index(refund) > receipts.index(w_spend)
 
 
@@ -811,15 +662,10 @@ class TestFailClosedDeclarations:
             ({"flat": -1.0, "source": "x", "atoms": ()}, "kill_refund.flat"),
             ({"flat": float("nan"), "source": "x", "atoms": ()}, "kill_refund.flat"),
             ({"flat": 40.0, "source": "", "atoms": ()}, "kill_refund.source"),
-            (
-                {"flat": 40.0, "source": "x", "atoms": (("only-one-part",),)},
-                "kill_refund.atoms",
-            ),
+            ({"flat": 40.0, "source": "x", "atoms": (("only-one-part",),)}, "kill_refund.atoms"),
         ):
             _, abilities = _parse()
-            abilities["W"][KILL_REFUND_KEY] = (
-                "not a mapping" if malformed == "not a mapping" else malformed
-            )
+            abilities["W"][KILL_REFUND_KEY] = "not a mapping" if malformed == "not a mapping" else malformed
             with pytest.raises(ValueError, match=match):
                 calculate_fight_damage(
                     dict(stats),
@@ -917,9 +763,7 @@ class TestFailClosedDeclarations:
 
 
 class TestScoreReceiptParity:
-    def test_existing_ledger_surface_is_byte_identical_under_score_only(
-        self,
-    ) -> None:
+    def test_existing_ledger_surface_is_byte_identical_under_score_only(self) -> None:
         """The current resource ledger, resource_spent and
         resource_remaining are byte-identical full vs score_only."""
         full = _fight(None, duration=10.0)
@@ -972,9 +816,7 @@ class TestUnchangedBoundaries:
         assert len(r["parts"]) == 4
         # Rank 3 with +100 bonus AD: base 375 + 0.75 x 100 and per-stack
         # 75 + 0.15 x 100, at the default 5 Hemorrhage stacks, doubled.
-        assert r["total_raw"] == pytest.approx(
-            2 * (375.0 + 0.75 * _BONUS_AD + 5 * (75.0 + 0.15 * _BONUS_AD))
-        )
+        assert r["total_raw"] == pytest.approx(2 * (375.0 + 0.75 * _BONUS_AD + 5 * (75.0 + 0.15 * _BONUS_AD)))
         assert r["parts"][2].time_offset == pytest.approx(0.6167 + 0.15 + 0.6167)
         assert "execute recast" in r.get("detail", "")
 
@@ -991,12 +833,7 @@ class TestUnchangedBoundaries:
         _, abilities = _parse({OPTION_KEY: True})
         w = abilities["W"]
         assert not any("reset" in key for key in w)
-        assert (
-            "resets Darius' basic attack timer"
-            in get_champion(W_DATA_KEY)["abilities"]["W"][0]["effects"][2][
-                "description"
-            ]
-        )
+        assert "resets Darius' basic attack timer" in get_champion(W_DATA_KEY)["abilities"]["W"][0]["effects"][2]["description"]
 
     def test_other_champions_do_not_declare_the_option(self) -> None:
         """The kill assertion is Darius-scoped: no other registered

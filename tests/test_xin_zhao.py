@@ -10,11 +10,7 @@ stays coarse.
 import pytest
 
 from src.calculator.champion_loadout import load_public_champion
-from src.calculator.champions import (
-    get_champion_module_contract,
-    parse_champion_abilities,
-    xin_zhao,
-)
+from src.calculator.champions import get_champion_module_contract, parse_champion_abilities, xin_zhao
 from tests import cc_review, rider_probe, row_review
 
 
@@ -25,10 +21,7 @@ def _row_at_crit(slot, crit_chance_percent):
         18,
         row_review.STATS["ability_power"],
         row_review.RANKS,
-        champion_stats={
-            **row_review.STATS,
-            "critical_strike_chance": crit_chance_percent,
-        },
+        champion_stats={**row_review.STATS, "critical_strike_chance": crit_chance_percent},
         target_stats=dict(row_review.TARGET),
     )[slot]
 
@@ -41,24 +34,12 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Xin Zhao")
-        assert xin_zhao.MODULE_CC == {
-            "W": "slow",
-            "E": "slow",
-            "R": "none",
-            "P": "none",
-            "Q": "per_part",
-        }
+        assert xin_zhao.MODULE_CC == {"W": "slow", "E": "slow", "R": "none", "P": "none", "Q": "per_part"}
         assert "slowing all targets hit by 30%" in cc_review.slot_text(data, "E")
         # W's slow is the thrust's, and the module now prices the whole
         # cast — the four slashes plus that thrust.
         assert "slowing them by 50%" in cc_review.slot_text(data, "W")
-        assert xin_zhao.SLOTS.packet_spec["slots"]["W"]["base"] == [
-            7.5,
-            10.0,
-            12.5,
-            15.0,
-            17.5,
-        ]
+        assert xin_zhao.SLOTS.packet_spec["slots"]["W"]["base"] == [7.5, 10.0, 12.5, 15.0, 17.5]
 
     def test_crescent_guard_never_displaces_a_challenged_duel_target(self):
         data = cc_review.kit("Xin Zhao")
@@ -73,13 +54,7 @@ class TestReviewedCrowdControl:
         assert "the third attack knocks up the target" in cc_review.slot_text(data, "Q")
         # The row covers all three empowered attacks, but only one of them
         # knocks up, so no slot-wide kind answers for it.
-        assert xin_zhao.SLOTS.packet_spec["slots"]["Q"]["base"] == [
-            15.0,
-            30.0,
-            45.0,
-            60.0,
-            75.0,
-        ]
+        assert xin_zhao.SLOTS.packet_spec["slots"]["Q"]["base"] == [15.0, 30.0, 45.0, 60.0, 75.0]
 
     def test_the_unreviewable_slot_keeps_the_fight_coarse(self):
         assert cc_review.unreviewed_ability_slots("Xin Zhao") == ["Q"]
@@ -145,12 +120,8 @@ class TestCritVocabulary:
         # At 0% crit the row is exactly the cached Total; at 100% it is
         # that total plus a third of the thrust, and nothing else moves.
         assert _row_at_crit("W", 0.0)["total_raw"] == pytest.approx(total)
-        assert _row_at_crit("W", 100.0)["total_raw"] == pytest.approx(
-            total + thrust * xin_zhao._W_THRUST_CRIT_CHANCE_AMP
-        )
-        assert _row_at_crit("W", 50.0)["total_raw"] == pytest.approx(
-            total + thrust * xin_zhao._W_THRUST_CRIT_CHANCE_AMP * 0.5
-        )
+        assert _row_at_crit("W", 100.0)["total_raw"] == pytest.approx(total + thrust * xin_zhao._W_THRUST_CRIT_CHANCE_AMP)
+        assert _row_at_crit("W", 50.0)["total_raw"] == pytest.approx(total + thrust * xin_zhao._W_THRUST_CRIT_CHANCE_AMP * 0.5)
         # The key stays off the part: a crit roll would move with the
         # build's crit multiplier, and this rider does not.
         for crit in (0.0, 100.0):
@@ -164,28 +135,15 @@ class TestCritVocabulary:
         so every difference below is the crit clause and nothing else.
         """
         plain = rider_probe.fight("Xin Zhao", deterministic=True)
-        crit = rider_probe.fight(
-            "Xin Zhao", items=["Cloak of Agility"], deterministic=True
-        )
+        crit = rider_probe.fight("Xin Zhao", items=["Cloak of Agility"], deterministic=True)
         assert crit["champion_stats"]["critical_strike_chance"] == pytest.approx(15.0)
-        assert crit["champion_stats"]["attack_damage"] == pytest.approx(
-            plain["champion_stats"]["attack_damage"]
-        )
+        assert crit["champion_stats"]["attack_damage"] == pytest.approx(plain["champion_stats"]["attack_damage"])
         # Q's whole row crits: 1 - 0.15 + 0.15 x 2.0 == 1.15.
-        assert crit["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            1.15 * plain["breakdown"]["Q"]["total_damage"], abs=0.1
-        )
+        assert crit["breakdown"]["Q"]["total_damage"] == pytest.approx(1.15 * plain["breakdown"]["Q"]["total_damage"], abs=0.1)
         # W's thrust rider is a flat 0.333 x 0.15 of the thrust term, and
         # the four slashes are untouched — so W grows by strictly less
         # than the crit multiplier would have grown it.
-        assert (
-            1.0
-            < (
-                crit["breakdown"]["W"]["total_damage"]
-                / plain["breakdown"]["W"]["total_damage"]
-            )
-            < 1.15
-        )
+        assert 1.0 < (crit["breakdown"]["W"]["total_damage"] / plain["breakdown"]["W"]["total_damage"]) < 1.15
         assert "adds 0.00 at 0% crit chance" in plain["breakdown"]["W"]["detail"]
         assert "amplifier adds" in crit["breakdown"]["W"]["detail"]
 
@@ -196,9 +154,7 @@ class TestDetermination:
     def test_the_cached_entry_carries_no_number_at_all(self):
         """Why every band is a module constant rather than a cached read."""
         assert [
-            leveling
-            for effect in cc_review.kit("Xin Zhao")["abilities"]["P"][0]["effects"]
-            for leveling in effect.get("leveling") or []
+            leveling for effect in cc_review.kit("Xin Zhao")["abilities"]["P"][0]["effects"] for leveling in effect.get("leveling") or []
         ] == []
         text = cc_review.slot_text(cc_review.kit("Xin Zhao"), "P")
         assert "stacking up to 3 times" in text
@@ -220,16 +176,10 @@ class TestDetermination:
             "hit and thrust on at least one enemy hit each generate a stack"
         ) in text
         assert xin_zhao.W_DETERMINATION_STACKS == {"W": 2}
-        assert (
-            row_review.entry("Xin Zhao", "passive")["on_hit"]["ability_stack_slots"]
-            == xin_zhao.W_DETERMINATION_STACKS
-        )
+        assert row_review.entry("Xin Zhao", "passive")["on_hit"]["ability_stack_slots"] == xin_zhao.W_DETERMINATION_STACKS
         # The kit-wide counter is exactly what this row must NOT use: E and
         # R land damaging ability hits and generate no Determination.
-        assert (
-            "count_ability_hits"
-            not in row_review.entry("Xin Zhao", "passive")["on_hit"]
-        )
+        assert "count_ability_hits" not in row_review.entry("Xin Zhao", "passive")["on_hit"]
 
     def test_the_procs_reach_the_fight_total(self):
         """9 autos (E's window inside) plus W's two stacks are 11: three whole
@@ -248,16 +198,9 @@ class TestDetermination:
         """5% maximum health per proc at level 18, on the same cadence."""
         result = rider_probe.fight("Xin Zhao")
         health = result["champion_stats"]["health"]
-        stacks = (
-            result["breakdown"]["auto_attacks"]["count"]
-            + result["breakdown"]["W"]["casts"] * xin_zhao.W_DETERMINATION_STACKS["W"]
-        )
+        stacks = result["breakdown"]["auto_attacks"]["count"] + result["breakdown"]["W"]["casts"] * xin_zhao.W_DETERMINATION_STACKS["W"]
         expected = stacks * (0.05 * health) / xin_zhao.DETERMINATION_STACKS
-        assert rider_probe.healing_from(result, "Determination") == pytest.approx(
-            expected, abs=0.5
-        )
+        assert rider_probe.healing_from(result, "Determination") == pytest.approx(expected, abs=0.5)
 
     def test_every_slot_now_prices_something(self):
-        assert get_champion_module_contract("Xin Zhao").coverage == dict.fromkeys(
-            "PQWER", "modeled"
-        )
+        assert get_champion_module_contract("Xin Zhao").coverage == dict.fromkeys("PQWER", "modeled")

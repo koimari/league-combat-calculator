@@ -2,7 +2,7 @@ import math
 from typing import Any
 
 from ...ability_atoms import ability_field
-from ...champions.armed_procs import (armed_swing_times, counted_hit_times, declared_rule,)
+from ...champions.armed_procs import armed_swing_times, counted_hit_times, declared_rule
 from ..autos.swing_schedule import _auto_attack_timestamps
 from ..ledger.event_ledger import _ordered_damage_events
 from ..ledger.event_rows import _row_time
@@ -11,6 +11,7 @@ from ..resists import _mitigate, _resistance_met_fields
 from ..results import RotationResult
 from ..state import FightState
 
+
 def _owning_cast_time(cast_events: Any, hit: dict[str, Any]) -> float:
     hit_time = float(hit["time"])
     slot = hit["source_key"]
@@ -18,6 +19,7 @@ def _owning_cast_time(cast_events: Any, hit: dict[str, Any]) -> float:
     if not casts:
         raise KeyError(f"no cast of {slot} at or before its hit at {hit_time}")
     return min(max(casts), hit_time)
+
 
 def _ability_hit_times(state: "FightState", rotation: Any) -> tuple[float, ...]:
     return tuple(
@@ -29,9 +31,9 @@ def _ability_hit_times(state: "FightState", rotation: Any) -> tuple[float, ...]:
             cast_events=rotation.cast_events,
             roster_target_index=state.ledger_target_index,
         )
-        if event.get("phase") == "ability"
-        and event.get("source_key") in state.ability_damages
+        if event.get("phase") == "ability" and event.get("source_key") in state.ability_damages
     )
+
 
 def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | None = None) -> None:
     resists = state.resists
@@ -41,7 +43,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
         proc_count = ability_field(info, "proc_count")
         authored_proc_times: list[float] | None = None
         armed = declared_rule({key: info})
-        walkable = (armed is not None and "parts" in info and rotation is not None and state.num_auto_attacks > 0)
+        walkable = armed is not None and "parts" in info and rotation is not None and state.num_auto_attacks > 0
         if (
             armed is not None
             and "parts" in info
@@ -58,17 +60,11 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
                 times = tuple(_auto_attack_timestamps(state)[: int(proc_count)])
             elif rule.hits_required > 0:
                 times = counted_hit_times(
-                    rule,
-                    _auto_attack_timestamps(state),
-                    _ability_hit_times(state, rotation),
-                    state.ability_cast_times,
+                    rule, _auto_attack_timestamps(state), _ability_hit_times(state, rotation), state.ability_cast_times
                 )
             else:
                 times = armed_swing_times(
-                    rule,
-                    state.ability_cast_times,
-                    _auto_attack_timestamps(state),
-                    _ability_hit_times(state, rotation),
+                    rule, state.ability_cast_times, _auto_attack_timestamps(state), _ability_hit_times(state, rotation)
                 )
             if rule.requested or state.one_rotation:
                 times = times[: int(proc_count)]
@@ -77,7 +73,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
             authored_proc_times = list(times)
         if proc_count <= 0:
             continue
-        if (info.get("event_order_certified") == "auto_stack_proc" and not state.one_rotation):
+        if info.get("event_order_certified") == "auto_stack_proc" and not state.one_rotation:
             every = max(1, int(ability_field(info, "auto_stack_every")))
             proc_count = min(int(proc_count), int(state.num_auto_attacks) // every)
             if proc_count <= 0:
@@ -100,10 +96,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
         per_proc = 0.0
         for part in parts:
             mitigated_part = _apply_basic_amp(
-                state,
-                part,
-                _mitigate(part.amount, part.damage_type, resists, state.magic_amp),
-                procs=part.count * proc_count,
+                state, part, _mitigate(part.amount, part.damage_type, resists, state.magic_amp), procs=part.count * proc_count
             )
             per_proc += mitigated_part * part.count
             priced_part_instances.extend((part.damage_type, mitigated_part) for _ in range(part.count))
@@ -120,7 +113,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
         }
         if info.get("self_shield_events") is not None:
             state.breakdown[key]["self_shield_events"] = info["self_shield_events"]
-        if (rotation is not None and info.get("timeline_event_model") == "brand_blaze" and int(proc_count) == 1):
+        if rotation is not None and info.get("timeline_event_model") == "brand_blaze" and int(proc_count) == 1:
             stack_count = int(ability_field(info, "dot_stack_count"))
             tick_interval = float(ability_field(info, "dot_tick_interval"))
             ability_events = _ordered_damage_events(
@@ -131,16 +124,13 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
                 roster_target_index=state.ledger_target_index,
             )
             stacking_hits = [
-                event
-                for event in ability_events
-                if event.get("phase") == "ability"
-                and event.get("source_key") in state.ability_damages
+                event for event in ability_events if event.get("phase") == "ability" and event.get("source_key") in state.ability_damages
             ][:stack_count]
             stack_times = [float(event["time"]) for event in stacking_hits]
             stack_casts = [_owning_cast_time(rotation.cast_events, event) for event in stacking_hits]
-            dot_damage = (priced_part_instances[0][1] if stack_count > 0 and priced_part_instances else 0.0)
-            detonation_damage = (priced_part_instances[stack_count][1] if len(priced_part_instances) > stack_count else 0.0)
-            if (stack_count > 0 and tick_interval > 0 and len(stack_times) == stack_count):
+            dot_damage = priced_part_instances[0][1] if stack_count > 0 and priced_part_instances else 0.0
+            detonation_damage = priced_part_instances[stack_count][1] if len(priced_part_instances) > stack_count else 0.0
+            if stack_count > 0 and tick_interval > 0 and len(stack_times) == stack_count:
                 authored: list[dict[str, Any]] = []
                 ticks = round(float(ability_field(info, "dot_duration")) / tick_interval)
                 for stack_time, stack_cast in zip(stack_times, stack_casts, strict=True):
@@ -164,7 +154,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
                             "_stack_cast_time": stack_casts[-1],
                         }
                     )
-                if authored and math.isclose(sum(event["damage"] for event in authored), proc_total, rel_tol=1e-9, abs_tol=1e-6,):
+                if authored and math.isclose(sum(event["damage"] for event in authored), proc_total, rel_tol=1e-9, abs_tol=1e-6):
                     state.breakdown[key]["damage_events"] = authored
                     state.breakdown[key]["event_phase"] = "effect"
         declared_events = info.get("damage_events")
@@ -180,8 +170,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
                 state.breakdown[key]["event_phase"] = "effect"
         elif authored_proc_times is not None and len(authored_proc_times) == proc_count:
             state.breakdown[key]["damage_events"] = [
-                {"time": time, "damage_type": dtype, "damage": per_proc, "event_precision": "exact"}
-                for time in authored_proc_times
+                {"time": time, "damage_type": dtype, "damage": per_proc, "event_precision": "exact"} for time in authored_proc_times
             ]
             state.breakdown[key]["event_phase"] = "auto"
         elif isinstance(declared_events, list) and len(declared_events) == proc_count:
@@ -191,7 +180,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
                 if isinstance(event, dict)
             ]
             state.breakdown[key]["event_phase"] = str(ability_field(info, "event_phase"))
-        elif (info.get("event_order_certified") == "auto_stack_proc" and state.num_auto_attacks > 0):
+        elif info.get("event_order_certified") == "auto_stack_proc" and state.num_auto_attacks > 0:
             every = max(1, int(ability_field(info, "auto_stack_every")))
             required_swings = proc_count * every
             auto_times = _auto_attack_timestamps(state)
@@ -201,7 +190,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
                     for index in range(proc_count)
                 ]
                 state.breakdown[key]["event_phase"] = "auto"
-        elif (key == "passive" and info.get("name") == "Headshot" and priced_part_instances):
+        elif key == "passive" and info.get("name") == "Headshot" and priced_part_instances:
             if state.num_auto_attacks > 0 and state.auto_attack_uptime > 0:
                 auto_times = _auto_attack_timestamps(state)
                 if len(priced_part_instances) > 1:
@@ -245,6 +234,7 @@ def _add_precomputed_proc_damage(state: FightState, rotation: RotationResult | N
         if isinstance(row_events, list) and state.clip_to_window:
             proc_total = _clip_row_to_window(state, state.breakdown[key], proc_count)
         state.total_damage += proc_total
+
 
 def _clip_row_to_window(state: FightState, row: dict[str, Any], procs: int) -> float:
     events = row["damage_events"]

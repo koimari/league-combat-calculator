@@ -4,10 +4,15 @@ from copy import deepcopy
 from dataclasses import replace
 from typing import Any
 
-from .bis_candidates import (bis_candidate_pool, bis_main_request, bis_replaced_loadout, roster_target_coverage,)
+from .bis_candidates import bis_candidate_pool, bis_main_request, bis_replaced_loadout, roster_target_coverage
 from .bis_objective import (
-    BIS_UNMODELED_DEFENSIVE_EFFECTS, _bis_coverage_receipt, _bis_dispositions, _withheld_candidate, bis_defensive_effect_receipt,
-    bis_objective_meta, bis_objective_score,
+    BIS_UNMODELED_DEFENSIVE_EFFECTS,
+    _bis_coverage_receipt,
+    _bis_dispositions,
+    _withheld_candidate,
+    bis_defensive_effect_receipt,
+    bis_objective_meta,
+    bis_objective_score,
 )
 from .champion_loadout import MAX_LOADOUT_ITEMS
 from .interpreters import survival_ledger_certifications
@@ -20,11 +25,9 @@ from .role_quests import required_boots_tier
 from .scenario import parse_scenario_request, resolve_scenario
 from .timeline_coverage import applicability_exclusion_sources
 
+
 def bis_payload(
-    data: Mapping[str, object],
-    *,
-    pair_result_cache: dict | None = None,
-    search_context: CoupledSearchContext | None = None,
+    data: Mapping[str, object], *, pair_result_cache: dict | None = None, search_context: CoupledSearchContext | None = None
 ) -> dict[str, Any]:
     request = parse_scenario_request(data, deterministic=True, parse_crossover=False)
     subject_team = request_string(data, "subject_team", "main")
@@ -38,9 +41,7 @@ def bis_payload(
     objective_meta = bis_objective_meta(request_string(data, "objective", "overall"))
     objective_key = objective_meta["key"]
     max_item_gold = (
-        request_int(data, "max_item_gold", 0, minimum=0, maximum=30_000)
-        if data.get("max_item_gold") not in (None, "")
-        else None
+        request_int(data, "max_item_gold", 0, minimum=0, maximum=30_000) if data.get("max_item_gold") not in (None, "") else None
     )
     if subject_team == "ally" and subject_index >= len(request.allies):
         raise ValueError("subject_index is outside the selected ally roster")
@@ -60,7 +61,7 @@ def bis_payload(
     )
     if subject_team != "main" and not subject_base.role:
         raise ValueError(f"{subject_team} role is required before roster BIS can be scored")
-    subject_id = ("main" if subject_team == "main" else f"{subject_team}:{subject_base.champion}")
+    subject_id = "main" if subject_team == "main" else f"{subject_team}:{subject_base.champion}"
     role = subject_base.role
     candidates = bis_candidate_pool(
         slot_kind,
@@ -69,9 +70,7 @@ def bis_payload(
         role_quest_complete=subject_base.role_quest_complete,
     )
     equipped_slot_item = (
-        subject_base.boots
-        if slot_kind == "boots"
-        else (subject_base.items[slot_index] if slot_index < len(subject_base.items) else "")
+        subject_base.boots if slot_kind == "boots" else (subject_base.items[slot_index] if slot_index < len(subject_base.items) else "")
     )
     if equipped_slot_item:
         candidates = [candidate for candidate in candidates if candidate.get("name") != equipped_slot_item]
@@ -96,8 +95,7 @@ def bis_payload(
             candidate_options = candidate_item_options.get(candidate["name"])
             if candidate_options:
                 candidate_params = replace(
-                    fight_params,
-                    item_options={**(fight_params.item_options or {}), candidate["name"]: candidate_options},
+                    fight_params, item_options={**(fight_params.item_options or {}), candidate["name"]: candidate_options}
                 )
             candidate_request = bis_replaced_loadout(
                 subject_base,
@@ -107,7 +105,7 @@ def bis_payload(
                 candidate_item_options=candidate_options,
             )
             resolved_subject = candidate_request.resolve()
-            candidate_main = (resolved_subject if subject_team == "main" else main_loadout)
+            candidate_main = resolved_subject if subject_team == "main" else main_loadout
             candidate_enemies = list(enemies)
             candidate_allies = list(allies)
             if subject_team == "enemy":
@@ -159,8 +157,7 @@ def bis_payload(
                         exclusion_type="applicability",
                         excluded_sources=timing_exclusions,
                         detail=(
-                            "Candidate was excluded before BIS ranking because "
-                            f"{names} has no sourced hit boundary for this rotation."
+                            "Candidate was excluded before BIS ranking because " f"{names} has no sourced hit boundary for this rotation."
                         ),
                         timeline_coverage=coverage,
                     )
@@ -169,12 +166,7 @@ def bis_payload(
             objective = combat["objective"]
             focus = next(row for row in combat["participants"] if row["participant_id"] == focus_id)
             score, metric, components, rank_key = bis_objective_score(
-                objective_key,
-                subject_team=subject_team,
-                focus_id=focus_id,
-                combat=combat,
-                objective=objective,
-                focus=focus,
+                objective_key, subject_team=subject_team, focus_id=focus_id, combat=combat, objective=objective, focus=focus
             )
             ranked.append(
                 {
@@ -212,7 +204,7 @@ def bis_payload(
     if objective_key == "overall" and subject_team == "enemy":
         ranked.sort(key=lambda row: row["_rank_key"], reverse=True)
     else:
-        ranked.sort(key=lambda row: row["_sort_score"], reverse=objective_meta["direction"] == "higher",)
+        ranked.sort(key=lambda row: row["_sort_score"], reverse=objective_meta["direction"] == "higher")
     for row in ranked:
         row.pop("_rank_key", None)
         row.pop("_sort_score", None)
@@ -245,13 +237,9 @@ def bis_payload(
     payload["dispositions"] = _bis_dispositions(payload)
     return payload
 
+
 def _batch_replace_subject_slot(
-    data: dict[str, object],
-    *,
-    subject_team: str,
-    subject_index: int,
-    slot: Mapping[str, object],
-    candidate_name: str,
+    data: dict[str, object], *, subject_team: str, subject_index: int, slot: Mapping[str, object], candidate_name: str
 ) -> None:
     slot_index = int(slot["slot_index"])
     slot_kind = str(slot["slot_kind"])
@@ -277,6 +265,7 @@ def _batch_replace_subject_slot(
         items[slot_index] = candidate_name
     loadout["items"] = items
 
+
 def _bis_batch_result(result: Mapping[str, object]) -> dict[str, object]:
     return {
         key: result.get(key)
@@ -289,9 +278,8 @@ def _bis_batch_result(result: Mapping[str, object]) -> dict[str, object]:
             "target_coverage_filtered",
             "timing_excluded_candidate_count",
         )
-    } | {
-        "candidates": list(result.get("candidates", []))[:1],
-    }
+    } | {"candidates": list(result.get("candidates", []))[:1]}
+
 
 def bis_batch_payload(data: Mapping[str, object]) -> dict[str, Any]:
     raw_slots = data.get("slots")
@@ -319,10 +307,10 @@ def bis_batch_payload(data: Mapping[str, object]) -> dict[str, Any]:
         current = deepcopy(scenario)
         current["slot_kind"] = slot_kind
         current["slot_index"] = slot_index
-        result = bis_payload(current, pair_result_cache=pair_result_cache, search_context=batch_search_context,)
+        result = bis_payload(current, pair_result_cache=pair_result_cache, search_context=batch_search_context)
         results.append(_bis_batch_result(result))
         tested += int(result.get("candidate_count", 0) or 0)
-        winner = (result.get("candidates", [{}])[0] if result.get("coverage", {}).get("complete") and result.get("candidates") else None)
+        winner = result.get("candidates", [{}])[0] if result.get("coverage", {}).get("complete") and result.get("candidates") else None
         if not isinstance(winner, Mapping):
             continue
         winner_name = str(winner.get("name", ""))

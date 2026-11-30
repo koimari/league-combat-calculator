@@ -10,6 +10,7 @@ from .slotlib import simple_damage
 
 _RECAST_TIME_OFFSET = 0.5
 
+
 @ranked_slot
 def _sonic_wave_and_resonating_strike(ctx: SlotCtx, wave: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -25,10 +26,10 @@ def _sonic_wave_and_resonating_strike(ctx: SlotCtx, wave: dict[str, Any], rank: 
         def recast_damage(missing_ratio: float) -> float:
             return minimum + (maximum - minimum) * missing_ratio
 
-        parts.append(DamagePart("physical", hp_scaled_damage=recast_damage, time_offset=_RECAST_TIME_OFFSET,))
+        parts.append(DamagePart("physical", hp_scaled_damage=recast_damage, time_offset=_RECAST_TIME_OFFSET))
         total += minimum
 
-    entry = damage_entry(ability_name(wave), rank, extract_cooldown(wave, rank), total, "physical",)
+    entry = damage_entry(ability_name(wave), rank, extract_cooldown(wave, rank), total, "physical")
     entry["parts"] = tuple(parts)
     entry["detail"] = (
         "Two-stage Q: Sonic Wave + Resonating Strike recast (Minimum/Maximum "
@@ -37,10 +38,11 @@ def _sonic_wave_and_resonating_strike(ctx: SlotCtx, wave: dict[str, Any], rank: 
     )
     return entry
 
+
 SLOTS = {
-    "P": lambda ctx: no_damage(ctx, name="Flurry", reason="Two-attack haste and energy restoration are attack-timeline state.",),
+    "P": lambda ctx: no_damage(ctx, name="Flurry", reason="Two-attack haste and energy restoration are attack-timeline state."),
     "Q": _sonic_wave_and_resonating_strike,
-    "W": lambda ctx: no_damage(ctx, name="Safeguard", reason="Ally dash and shield are defensive/team state.",),
+    "W": lambda ctx: no_damage(ctx, name="Safeguard", reason="Ally dash and shield are defensive/team state."),
     "E": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
 }

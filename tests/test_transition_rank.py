@@ -31,15 +31,8 @@ import single_owner_lint
 
 from src.calculator.survival import classify, phases
 from src.calculator.survival.action_families import FAMILIES, DamageAction
-from src.calculator.survival.actions import (
-    action_key,
-    event_timestamp,
-)
-from src.calculator.survival.classify import (
-    SUPPORT_RANK_KEY,
-    classify_event_kind,
-    support_transition_rank,
-)
+from src.calculator.survival.actions import action_key, event_timestamp
+from src.calculator.survival.classify import SUPPORT_RANK_KEY, classify_event_kind, support_transition_rank
 from src.calculator.survival.phases import TransitionRank, ordering_slot
 from src.calculator.survival.typed_action import ActionKind, SurvivalAction
 
@@ -47,15 +40,11 @@ ROOT = Path(__file__).parents[1]
 SURVIVAL = ROOT / "src" / "calculator" / "survival"
 PROGRAM = ROOT / "src" / "calculator" / "program"
 # The composition and the steps it reads through, which author packets too.
-TIMELINE = (
-    ROOT / "src" / "calculator" / "participant_timeline.py",
-    *sorted((ROOT / "src" / "calculator" / "timeline").glob("*.py")),
-)
+TIMELINE = (ROOT / "src" / "calculator" / "participant_timeline.py", *sorted((ROOT / "src" / "calculator" / "timeline").glob("*.py")))
 # The ally-packet blocks that name a rank, one file each since the dispatch
 # split: the quest receipts, Fimbulwinter's shield and the shred modifiers.
 ITEM_SUPPORT = tuple(
-    ROOT / "src" / "calculator" / f"item_support_{name}.py"
-    for name in ("quests", "everlasting", "shred", "triggered", "actives")
+    ROOT / "src" / "calculator" / f"item_support_{name}.py" for name in ("quests", "everlasting", "shred", "triggered", "actives")
 )
 
 
@@ -98,11 +87,7 @@ def test_one_collapsed_pair_survives_and_the_other_group_is_split() -> None:
     assert len(producing) == 9
     assert len({ordering_slot(rank) for rank in producing}) == 8
     assert ordering_slot(TransitionRank.REACTIVE) is TransitionRank.LATE_BARRIER
-    for rank in (
-        TransitionRank.DEBUFF_ARM,
-        TransitionRank.RECOVERY,
-        TransitionRank.UTILITY_ARM,
-    ):
+    for rank in (TransitionRank.DEBUFF_ARM, TransitionRank.RECOVERY, TransitionRank.UTILITY_ARM):
         assert ordering_slot(rank) is rank
     alone = set(producing) - {TransitionRank.REACTIVE}
     assert all(ordering_slot(rank) is rank for rank in alone)
@@ -145,12 +130,8 @@ def test_the_sort_key_carries_the_slot_and_not_the_rank() -> None:
     assert debuff[1] is TransitionRank.DEBUFF_ARM
     assert utility[1] is TransitionRank.UTILITY_ARM
     assert debuff < heal < utility
-    assert action_key(1.0, TransitionRank.DAMAGE, "main", event)[1] is (
-        TransitionRank.DAMAGE
-    )
-    assert action_key(1.0, TransitionRank.REACTIVE, "main", event) == action_key(
-        1.0, TransitionRank.LATE_BARRIER, "main", event
-    )
+    assert action_key(1.0, TransitionRank.DAMAGE, "main", event)[1] is (TransitionRank.DAMAGE)
+    assert action_key(1.0, TransitionRank.REACTIVE, "main", event) == action_key(1.0, TransitionRank.LATE_BARRIER, "main", event)
 
 
 # --- The phase slot: every way a float can still reach one ------------------
@@ -220,11 +201,7 @@ def _positional_names(node: ast.AST) -> list[str]:
         names = [arg.arg for arg in node.args.posonlyargs + node.args.args]
         return names[1:] if names and names[0] in ("self", "cls") else names
     if isinstance(node, ast.ClassDef):
-        return [
-            stmt.target.id
-            for stmt in node.body
-            if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name)
-        ]
+        return [stmt.target.id for stmt in node.body if isinstance(stmt, ast.AnnAssign) and isinstance(stmt.target, ast.Name)]
     return []
 
 
@@ -259,12 +236,7 @@ def _callee_name(node: ast.expr) -> str:
 def _positional_args(call: ast.Call, rules: _SlotRules) -> tuple[str, list[ast.expr]]:
     """A call's callee and the positional arguments before any starred one."""
     callee, args = _callee_name(call.func), call.args
-    if (
-        isinstance(call.func, ast.Attribute)
-        and callee == "_make"
-        and args
-        and isinstance(args[0], ast.Tuple)
-    ):
+    if isinstance(call.func, ast.Attribute) and callee == "_make" and args and isinstance(args[0], ast.Tuple):
         receiver = _callee_name(call.func.value)
         callee = receiver if receiver in rules.phase_arg else callee
         args = args[0].elts
@@ -308,11 +280,7 @@ def _sort_key_tuples(tree: ast.AST, rules: _SlotRules) -> list[tuple[ast.Tuple, 
             for keyword in node.keywords:
                 if keyword.arg == "sort_key" and isinstance(keyword.value, ast.Tuple):
                     found.append((keyword.value, "sort_key[1]"))
-                if (
-                    keyword.arg == "key"
-                    and isinstance(keyword.value, ast.Lambda)
-                    and isinstance(keyword.value.body, ast.Tuple)
-                ):
+                if keyword.arg == "key" and isinstance(keyword.value, ast.Lambda) and isinstance(keyword.value.body, ast.Tuple):
                     found.append((keyword.value.body, "sort_key[1]"))
             callee, args = _positional_args(node, rules)
             index = rules.sort_key_arg.get(callee, -1)
@@ -322,9 +290,7 @@ def _sort_key_tuples(tree: ast.AST, rules: _SlotRules) -> list[tuple[ast.Tuple, 
             found.extend(
                 (node.value, "sort_key[1]")
                 for target in node.targets
-                if isinstance(target, ast.Name)
-                and target.id.endswith("sort_key")
-                and isinstance(node.value, ast.Tuple)
+                if isinstance(target, ast.Name) and target.id.endswith("sort_key") and isinstance(node.value, ast.Tuple)
             )
     return found
 
@@ -338,9 +304,7 @@ def _is_phase_operand(node: ast.expr) -> bool:
     return False
 
 
-def phase_literals(
-    path: Path, rules: _SlotRules | None = None
-) -> list[tuple[str, int, str]]:
+def phase_literals(path: Path, rules: _SlotRules | None = None) -> list[tuple[str, int, str]]:
     """Every numeric literal still reaching a phase slot in one file.
 
     ``rules`` carries the positions and name bindings derived from the whole
@@ -364,9 +328,7 @@ def phase_literals(
                 offenders.append((path.name, args[index].lineno, f"{callee}(,{index})"))
         elif isinstance(node, ast.Compare):
             operands = [node.left, *node.comparators]
-            if any(_is_phase_operand(side) for side in operands) and any(
-                _holds_number(side) for side in operands
-            ):
+            if any(_is_phase_operand(side) for side in operands) and any(_holds_number(side) for side in operands):
                 offenders.append((path.name, node.lineno, "phase comparison"))
         elif isinstance(node, ast.ClassDef):
             offenders.extend(
@@ -394,14 +356,9 @@ def _folds_to_slot(node: ast.expr, bound: Mapping[str, list[ast.expr]]) -> bool:
 def _population_rules(paths: Iterable[Path]) -> _SlotRules:
     """The slot positions and name bindings the population declares, records included."""
     rules = _slot_rules([ast.parse(path.read_text(encoding="utf-8")) for path in paths])
-    records = [
-        cls for cls in SurvivalAction.__subclasses__() if hasattr(cls, "_fields")
-    ]
+    records = [cls for cls in SurvivalAction.__subclasses__() if hasattr(cls, "_fields")]
     positions = []
-    for slot, declared in (
-        ("phase", rules.phase_arg),
-        ("sort_key", rules.sort_key_arg),
-    ):
+    for slot, declared in (("phase", rules.phase_arg), ("sort_key", rules.sort_key_arg)):
         by_record = {cls.__name__: cls._fields.index(slot) for cls in records}
         (shared,) = set(by_record.values())
         positions.append({**declared, **by_record, "_make": shared})
@@ -583,15 +540,9 @@ def test_an_arming_rank_still_classifies_as_a_recovery() -> None:
     fixture and no prediction.  Pinned here so that stays a decision.
     """
     event = {"kind": "champion_ability", "amount": 10.0}
-    for rank in (
-        TransitionRank.DEBUFF_ARM,
-        TransitionRank.RECOVERY,
-        TransitionRank.UTILITY_ARM,
-    ):
+    for rank in (TransitionRank.DEBUFF_ARM, TransitionRank.RECOVERY, TransitionRank.UTILITY_ARM):
         assert classify_event_kind(event, rank) is ActionKind.HEAL
-    assert classify_event_kind(event, TransitionRank.LATE_BARRIER) is (
-        ActionKind.PLAIN_DAMAGE
-    )
+    assert classify_event_kind(event, TransitionRank.LATE_BARRIER) is (ActionKind.PLAIN_DAMAGE)
 
 
 def test_the_classified_ladder_reproduces_the_slots_it_replaced() -> None:
@@ -629,9 +580,7 @@ def test_a_packet_may_declare_a_rank_but_not_an_ordering() -> None:
 
 def _rank_name(node: ast.expr) -> str:
     """``TransitionRank.X`` as ``"X"``, anything else as ``""``."""
-    if isinstance(node, ast.Attribute) and getattr(node.value, "id", "") == (
-        "TransitionRank"
-    ):
+    if isinstance(node, ast.Attribute) and getattr(node.value, "id", "") == ("TransitionRank"):
         return node.attr
     return ""
 
@@ -647,9 +596,7 @@ def _declared_ranks(path: Path) -> list[tuple[str, str]]:
     for node in ast.walk(tree):
         if isinstance(node, ast.Call):
             found.extend(
-                (path.name, _rank_name(keyword.value))
-                for keyword in node.keywords
-                if keyword.arg == "rank" and _rank_name(keyword.value)
+                (path.name, _rank_name(keyword.value)) for keyword in node.keywords if keyword.arg == "rank" and _rank_name(keyword.value)
             )
         elif isinstance(node, ast.Dict):
             for key, value in zip(node.keys, node.values, strict=False):
@@ -670,9 +617,7 @@ def test_every_packet_author_declares_a_named_rank() -> None:
     reordering somebody must argue for, and a rank that appears here without
     one is the argument going missing.
     """
-    declared = [
-        row for path in (*ITEM_SUPPORT, *TIMELINE) for row in _declared_ranks(path)
-    ]
+    declared = [row for path in (*ITEM_SUPPORT, *TIMELINE) for row in _declared_ranks(path)]
     assert sorted(declared) == [
         # Thick Skin's grey-health press, a barrier the damage it banked pays
         # for, so it arms after that damage.
@@ -716,12 +661,7 @@ def _armed_at(rank: TransitionRank, source: str, time: float = 0.0):
     *source*, which is exactly the position a collapsed slot pushes the
     decision down to.
     """
-    event = {
-        "sequence": 0,
-        "attacker": "main",
-        "_event_id": f"{source}:{rank.name}",
-        "source": source,
-    }
+    event = {"sequence": 0, "attacker": "main", "_event_id": f"{source}:{rank.name}", "source": source}
     return action_key(time, rank, "main", event)
 
 
@@ -755,10 +695,7 @@ def test_s6_reorders_a_debuff_ahead_of_a_same_timestamp_recovery() -> None:
     """
     debuff = _armed_at(TransitionRank.DEBUFF_ARM, "Bloodletter's Curse — Vile Decay")
     heal = _armed_at(TransitionRank.RECOVERY, "Bloodletter's Curse — Vile Decay")
-    assert (
-        support_transition_rank({"kind": "damage_modifier"})
-        is TransitionRank.DEBUFF_ARM
-    )
+    assert support_transition_rank({"kind": "damage_modifier"}) is TransitionRank.DEBUFF_ARM
     assert support_transition_rank({"kind": "heal"}) is TransitionRank.RECOVERY
     assert debuff < heal
 
@@ -772,9 +709,7 @@ def test_s6_reorders_a_recovery_ahead_of_a_same_timestamp_on_hit_magic() -> None
     """
     heal = _armed_at(TransitionRank.RECOVERY, "Nashor's Tooth")
     on_hit = _armed_at(TransitionRank.UTILITY_ARM, "Nashor's Tooth")
-    assert support_transition_rank({"kind": "on_hit_magic"}) is (
-        TransitionRank.UTILITY_ARM
-    )
+    assert support_transition_rank({"kind": "on_hit_magic"}) is (TransitionRank.UTILITY_ARM)
     assert heal < on_hit
 
 
@@ -784,9 +719,7 @@ def test_s6_leaves_the_aura_and_the_late_barrier_exactly_where_c4_put_them() -> 
     ``AURA_ARM`` resolves before the damage at its timestamp (C4's
     correction) and ``LATE_BARRIER``/``REACTIVE`` still share a slot.
     """
-    assert _armed_at(TransitionRank.AURA_ARM, "Abyssal Mask — Unmake") < _armed_at(
-        TransitionRank.DAMAGE, "Abyssal Mask — Unmake"
-    )
+    assert _armed_at(TransitionRank.AURA_ARM, "Abyssal Mask — Unmake") < _armed_at(TransitionRank.DAMAGE, "Abyssal Mask — Unmake")
     assert (
         _armed_at(TransitionRank.REACTIVE, "Thornmail")[1]
         is _armed_at(TransitionRank.LATE_BARRIER, "Thornmail")[1]
@@ -831,22 +764,11 @@ def test_s6_moved_the_ordering_and_not_the_classification() -> None:
     questions now have two answers.
     """
     assert (
-        frozenset(
-            {
-                TransitionRank.DEBUFF_ARM,
-                TransitionRank.RECOVERY,
-                TransitionRank.UTILITY_ARM,
-            }
-        )
-        == classify._RECOVERY_CLASSIFIED_RANKS
+        frozenset({TransitionRank.DEBUFF_ARM, TransitionRank.RECOVERY, TransitionRank.UTILITY_ARM}) == classify._RECOVERY_CLASSIFIED_RANKS
     )
     # ...and it is not expressible as the fold's output, which is what
     # makes naming it load-bearing rather than stylistic.
-    assert {
-        rank
-        for rank in TransitionRank
-        if ordering_slot(rank) is TransitionRank.DEBUFF_ARM
-    } == {TransitionRank.DEBUFF_ARM}
+    assert {rank for rank in TransitionRank if ordering_slot(rank) is TransitionRank.DEBUFF_ARM} == {TransitionRank.DEBUFF_ARM}
 
 
 class TestOneRawRowsTimestamp:

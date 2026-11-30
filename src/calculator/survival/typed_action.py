@@ -9,6 +9,7 @@ from .event_slots import EVENT_SLOTS, NO_SLOT
 from .phases import TransitionRank
 from .pricing import DeclaredPacket
 
+
 class ActionKind(Enum):
     PLAIN_DAMAGE = "plain_damage"
     DAMAGE = "damage"
@@ -32,14 +33,17 @@ class ActionKind(Enum):
     ON_HIT_MAGIC = "on_hit_magic"
     UTILITY = "utility"
 
+
 class LiveProbe(Enum):
     HEALTH_BELOW_RATIO = "health_below_ratio"
+
 
 class LiveAmp(NamedTuple):
     probe: LiveProbe
     threshold: float
     fraction: float
     mechanic: str
+
 
 class SurvivalAction:
     __slots__ = ()
@@ -145,7 +149,9 @@ class SurvivalAction:
     def event_id(self) -> str:
         return EVENT_SLOTS.text(self.event_slot)
 
+
 ACTION_FIELDS: tuple[str, ...] = tuple(inspect.get_annotations(SurvivalAction))
+
 
 class TriggerLinkage:
     __slots__ = ()

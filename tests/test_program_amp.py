@@ -18,17 +18,13 @@ class TestArmingDedupeIsDeclaredInBothDirections:
 
     def test_two_holders_of_an_aura_collide_on_one_key(self) -> None:
         first = amp.arm_key(4, "abyssal_mask.unmake", 0, HolderStacking.IDEMPOTENT_AURA)
-        second = amp.arm_key(
-            4, "abyssal_mask.unmake", 1, HolderStacking.IDEMPOTENT_AURA
-        )
+        second = amp.arm_key(4, "abyssal_mask.unmake", 1, HolderStacking.IDEMPOTENT_AURA)
         assert first == second == (4, "abyssal_mask.unmake")
 
     def test_two_holders_of_a_per_holder_mechanic_do_not_collide(self) -> None:
         """The incident's own shape, refused: a second Mandate holder is priced."""
         first = amp.arm_key(4, "imperial_mandate.command", 0, HolderStacking.PER_HOLDER)
-        second = amp.arm_key(
-            4, "imperial_mandate.command", 1, HolderStacking.PER_HOLDER
-        )
+        second = amp.arm_key(4, "imperial_mandate.command", 1, HolderStacking.PER_HOLDER)
         assert first != second
         assert first == (4, "imperial_mandate.command", 0)
 
@@ -49,7 +45,4 @@ class TestTheStackingEnumLivesBesideTheRegistryItDeclares:
         from src.calculator import trigger_stream
 
         assert trigger_stream.HolderStacking is HolderStacking
-        assert {member.value for member in HolderStacking} == {
-            "idempotent_aura",
-            "per_holder",
-        }
+        assert {member.value for member in HolderStacking} == {"idempotent_aura", "per_holder"}

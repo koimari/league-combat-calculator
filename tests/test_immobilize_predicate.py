@@ -34,14 +34,10 @@ from src.calculator.survival.phases import TransitionRank
 # immobilizing.  Pinned here, not read from the tree, because it is the
 # thing the tree does not hold — and because the widening's size is what
 # makes these tests green over something.
-RETIRED_WALK_LITERAL = frozenset(
-    {"immobilize", "stun", "root", "knockup", "suppression"}
-)
+RETIRED_WALK_LITERAL = frozenset({"immobilize", "stun", "root", "knockup", "suppression"})
 
 # Steadfast's own numbers, read from the sourced accessors (repo rule 5).
-FORCE_IMMOBILIZE_STACKS = int(
-    required_effect_value("Force of Nature", "steadfast_immobilize_stacks")
-)
+FORCE_IMMOBILIZE_STACKS = int(required_effect_value("Force of Nature", "steadfast_immobilize_stacks"))
 FORCE_MAX_STACKS = int(required_effect_value("Force of Nature", "steadfast_max_stacks"))
 
 SURVIVAL_MODULES = tuple(sorted(Path(survival.__file__).parent.rglob("*.py")))
@@ -55,10 +51,7 @@ def _simulated_rows(combatants, *args, **kwargs):
     published rows, so they project it through the survival view exactly as
     the composition does.
     """
-    return _survival_view(
-        _roster_program(combatants),
-        _simulate_survival(combatants, *args, **kwargs),
-    )
+    return _survival_view(_roster_program(combatants), _simulate_survival(combatants, *args, **kwargs))
 
 
 def _force_of_nature_target() -> Combatant:
@@ -78,9 +71,7 @@ def _force_of_nature_target() -> Combatant:
         level=18,
         items=(get_item_by_name("Force of Nature"),),
         stats=stats,
-        defenses=resolve_starting_defenses(
-            "Ahri", 18, stats, [{"name": "Force of Nature"}]
-        ),
+        defenses=resolve_starting_defenses("Ahri", 18, stats, [{"name": "Force of Nature"}]),
     )
 
 
@@ -93,12 +84,7 @@ def _attacker() -> Combatant:
         level=1,
         items=(),
         stats={"health": 100.0},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
@@ -121,13 +107,7 @@ def _one_magic_cast(**markers) -> dict:
 
 def _stacks_after_one_cast(**markers) -> tuple[int, dict]:
     """Steadfast's stack count and its receipt row after one marked cast."""
-    result = _simulated_rows(
-        [_attacker(), _force_of_nature_target()],
-        {"target": [_one_magic_cast(**markers)]},
-        {},
-        {},
-        10.0,
-    )
+    result = _simulated_rows([_attacker(), _force_of_nature_target()], {"target": [_one_magic_cast(**markers)]}, {}, {}, 10.0)
     force = result["target"]["force_of_nature"]
     return int(force["stacks"]), force["events"][-1]
 
@@ -138,11 +118,7 @@ def _string_collection_literals(tree: ast.AST) -> list[tuple[int, frozenset[str]
     for node in ast.walk(tree):
         if not isinstance(node, (ast.Set, ast.List, ast.Tuple)):
             continue
-        members = {
-            element.value
-            for element in node.elts
-            if isinstance(element, ast.Constant) and isinstance(element.value, str)
-        }
+        members = {element.value for element in node.elts if isinstance(element, ast.Constant) and isinstance(element.value, str)}
         if members:
             literals.append((node.lineno, frozenset(members)))
     return literals
@@ -156,8 +132,7 @@ class TestTheWidenedPredicateReachesSteadfast:
         """All fifteen, not the retired walk literal's five."""
         stacks, row = _stacks_after_one_cast(cc_kind=cc_kind)
         assert stacks == FORCE_IMMOBILIZE_STACKS, (
-            f"D-08: cc_kind {cc_kind!r} is in IMMOBILIZING_CC_KINDS, so "
-            "Steadfast counts it as an immobilize like every other consumer"
+            f"D-08: cc_kind {cc_kind!r} is in IMMOBILIZING_CC_KINDS, so " "Steadfast counts it as an immobilize like every other consumer"
         )
         assert row["immobilized"] is True
 
@@ -192,12 +167,7 @@ class TestTheTypedActionCarriesTheAnswer:
 
     @pytest.mark.parametrize("cc_kind", sorted(CC_KIND_VOCABULARY))
     def test_the_action_marks_exactly_the_immobilizing_vocabulary(self, cc_kind):
-        action = action_from_event(
-            {"time": 0.0, "damage": 10.0, "damage_type": "magic", "cc_kind": cc_kind},
-            TransitionRank.DAMAGE,
-            0,
-            {},
-        )
+        action = action_from_event({"time": 0.0, "damage": 10.0, "damage_type": "magic", "cc_kind": cc_kind}, TransitionRank.DAMAGE, 0, {})
         assert action.immobilized is (cc_kind in IMMOBILIZING_CC_KINDS)
 
     def test_a_padded_kind_reads_like_the_shared_home_reads_it(self):
@@ -207,12 +177,7 @@ class TestTheTypedActionCarriesTheAnswer:
         test, so a module authoring ``" stun"`` armed Command and left
         Steadfast blind — the same divergence one character wide.
         """
-        action = action_from_event(
-            {"time": 0.0, "damage": 10.0, "damage_type": "magic", "cc_kind": " Stun "},
-            TransitionRank.DAMAGE,
-            0,
-            {},
-        )
+        action = action_from_event({"time": 0.0, "damage": 10.0, "damage_type": "magic", "cc_kind": " Stun "}, TransitionRank.DAMAGE, 0, {})
         assert action.immobilized is True
 
 
@@ -228,8 +193,7 @@ class TestOneHome:
                 if len(members & IMMOBILIZING_CC_KINDS) >= 2:
                     offenders.append(f"{module.name}:{lineno} {sorted(members)}")
         assert offenders == [], (
-            "D-08: survival/ decides what an immobilize is again.  The one "
-            "home is ability_spec.IMMOBILIZING_CC_KINDS"
+            "D-08: survival/ decides what an immobilize is again.  The one " "home is ability_spec.IMMOBILIZING_CC_KINDS"
         )
 
     def test_no_survival_module_tests_a_cc_kind_against_a_literal(self):
@@ -247,15 +211,15 @@ class TestOneHome:
                 offenders.extend(
                     f"{module.name}:{node.lineno}"
                     for comparator in node.comparators
-                    if not isinstance(comparator, ast.Name)
-                    or comparator.id != "IMMOBILIZING_CC_KINDS"
+                    if not isinstance(comparator, ast.Name) or comparator.id != "IMMOBILIZING_CC_KINDS"
                 )
         assert offenders == [], (
-            "D-08: a cc_kind membership test in survival/ names something "
-            "other than ability_spec.IMMOBILIZING_CC_KINDS"
+            "D-08: a cc_kind membership test in survival/ names something " "other than ability_spec.IMMOBILIZING_CC_KINDS"
         )
 
     def test_the_typed_action_imports_the_shared_vocabulary(self):
         """The import is the handshake the two assertions above police."""
-        body = Path(survival.typed_action.__file__).read_text(encoding="utf-8")
+        from src.calculator import trigger_stream
+
+        body = Path(trigger_stream.__file__).read_text(encoding="utf-8")
         assert "IMMOBILIZING_CC_KINDS" in body

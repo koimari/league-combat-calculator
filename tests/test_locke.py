@@ -18,10 +18,7 @@ from tests import cc_review
 from tests import champion_closure as closure
 
 # The phrase each declared kind was read from, in that slot's cached text.
-QUOTED = {
-    "Q": "slows them by 25% for 1 second",
-    "R": "slowing them by 99% decaying over 2 seconds",
-}
+QUOTED = {"Q": "slows them by 25% for 1 second", "R": "slowing them by 99% decaying over 2 seconds"}
 
 # E's only control word is about Locke himself: he "cannot perform the
 # dash while immobilized or grounded".
@@ -35,13 +32,7 @@ def cached():
 
 class TestReviewedCrowdControl:
     def test_declared_kinds_quote_the_cached_text(self, cached):
-        assert locke.MODULE_CC == {
-            "Q": "slow",
-            "E": "none",
-            "R": "slow",
-            "P": "none",
-            "W": "none",
-        }
+        assert locke.MODULE_CC == {"Q": "slow", "E": "none", "R": "slow", "P": "none", "W": "none"}
         for slot, phrase in QUOTED.items():
             assert phrase in cc_review.slot_text(cached, slot), slot
 
@@ -64,13 +55,7 @@ def test_the_soul_nail_casts_price():
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 
@@ -101,9 +86,7 @@ def test_locke_w_rank1_caps_the_pool_lower():
     w = data["abilities"]["W"][0]
     cap = extract_named(w, "Damage taken grey health cap", 1, stats, {})
     assert cap == pytest.approx(40.0)
-    combat = _closure_fight(
-        "Locke", duration=10, ranks={"Q": 5, "W": 1, "E": 5, "R": 3}
-    )
+    combat = _closure_fight("Locke", duration=10, ranks={"Q": 5, "W": 1, "E": 5, "R": 3})
     survival = closure.main_survival(combat)
     assert survival["grey_health_stored"] == pytest.approx(40.0)
     heals = list(closure.main_heals(combat, "Soul Ignition (grey health)"))

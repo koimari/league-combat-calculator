@@ -17,23 +17,12 @@ from src.calculator.defensive_effects import option_reader
 from src.calculator.interpreters import INTERPRETERS, RESOLVERS, resolve_defense
 from src.calculator.interpreters.combat_state import resolve_combat_state
 from src.calculator.interpreters.defense_state import compiled_shape, declared_defenses
-from src.calculator.item_behavior import (
-    BehaviorRule,
-    DefenseMechanic,
-    DefenseSubject,
-    EngineLane,
-    RuleFamily,
-)
+from src.calculator.item_behavior import BehaviorRule, DefenseMechanic, DefenseSubject, EngineLane, RuleFamily
 
 
 def _subject(options: dict | None = None) -> DefenseSubject:
     """A level-18 subject, with whatever scenario inputs a case supplies."""
-    return DefenseSubject(
-        level=18,
-        stats={"health": 2000.0},
-        options=options or {},
-        option_value=option_reader(options or {}),
-    )
+    return DefenseSubject(level=18, stats={"health": 2000.0}, options=options or {}, option_value=option_reader(options or {}))
 
 
 def _rule(owner: str, mechanic: DefenseMechanic) -> BehaviorRule:
@@ -51,18 +40,13 @@ def _granted(outcome) -> dict[str, object]:
 
 def test_the_family_is_registered_on_the_lane_that_builds_it() -> None:
     """A combat state's metadata is built before any walk."""
-    assert (
-        INTERPRETERS[(RuleFamily.COMBAT_STATE, EngineLane.DEFENSE_RESOLVER)]
-        is compiled_shape
-    )
+    assert INTERPRETERS[(RuleFamily.COMBAT_STATE, EngineLane.DEFENSE_RESOLVER)] is compiled_shape
     assert RESOLVERS[RuleFamily.COMBAT_STATE] is resolve_combat_state
 
 
 def test_steadfast_publishes_a_schedule_and_pays_nothing_yet() -> None:
     """Eight stacks of magic resistance the holder has not earned."""
-    outcome = resolve_defense(
-        _rule("Force of Nature", DefenseMechanic.STEADFAST), _subject()
-    )
+    outcome = resolve_defense(_rule("Force of Nature", DefenseMechanic.STEADFAST), _subject())
 
     granted = _granted(outcome)
     assert granted["force_max_stacks"] == 8
@@ -74,9 +58,7 @@ def test_steadfast_publishes_a_schedule_and_pays_nothing_yet() -> None:
 
 def test_voidborn_publishes_its_multiplier_and_its_own_wording() -> None:
     """The one note the wiki writes with the item's short name."""
-    outcome = resolve_defense(
-        _rule("Jak'Sho, The Protean", DefenseMechanic.VOIDBORN_RESILIENCE), _subject()
-    )
+    outcome = resolve_defense(_rule("Jak'Sho, The Protean", DefenseMechanic.VOIDBORN_RESILIENCE), _subject())
 
     granted = _granted(outcome)
     assert granted["jaksho_max_stacks"] == 5
@@ -84,17 +66,12 @@ def test_voidborn_publishes_its_multiplier_and_its_own_wording() -> None:
     assert outcome.notes[0].startswith("Jak'Sho Voidborn Resilience")
 
 
-@pytest.mark.parametrize(
-    "owner", ["Banshee's Veil", "Edge of Night", "Verdant Barrier"]
-)
+@pytest.mark.parametrize("owner", ["Banshee's Veil", "Edge of Night", "Verdant Barrier"])
 def test_every_annul_publishes_the_item_that_granted_it(owner: str) -> None:
     """One mechanic, three items, three citations and three state sources."""
     outcome = resolve_defense(_rule(owner, DefenseMechanic.ANNUL), _subject())
 
-    assert _granted(outcome) == {
-        "spell_shield_ready": True,
-        "spell_shield_source": f"{owner} — Annul",
-    }
+    assert _granted(outcome) == {"spell_shield_ready": True, "spell_shield_source": f"{owner} — Annul"}
 
 
 def test_two_annuls_resolve_to_the_registrys_own_first() -> None:
@@ -105,9 +82,7 @@ def test_two_annuls_resolve_to_the_registrys_own_first() -> None:
     assert rule.owner == "Banshee's Veil"
 
 
-def test_a_spell_shield_the_registry_says_is_not_ready_declares_nothing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_spell_shield_the_registry_says_is_not_ready_declares_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """The fail-closed reading, moved from a ``.get(..., False)`` to a compiler."""
     from src.calculator import item_effects
 
@@ -122,16 +97,12 @@ def test_stasis_is_never_assumed_active_by_item_presence() -> None:
     """An hourglass says the holder could stop time, not that they did."""
     rule = _rule("Zhonya's Hourglass", DefenseMechanic.TIME_STOP)
     idle = resolve_defense(rule, _subject())
-    active = resolve_defense(
-        rule, _subject({"Zhonya's Hourglass": {"stasis_active_seconds": 1.5}})
-    )
+    active = resolve_defense(rule, _subject({"Zhonya's Hourglass": {"stasis_active_seconds": 1.5}}))
 
     assert idle.fields == ()
     assert idle.notes == ()
     assert _granted(active)["starting_stasis_duration"] == pytest.approx(1.5)
-    assert (
-        _granted(active)["starting_stasis_source"] == "Zhonya's Hourglass — Time Stop"
-    )
+    assert _granted(active)["starting_stasis_source"] == "Zhonya's Hourglass — Time Stop"
 
 
 def test_a_stasis_window_longer_than_the_sourced_duration_is_refused() -> None:
@@ -144,22 +115,14 @@ def test_a_stasis_window_longer_than_the_sourced_duration_is_refused() -> None:
     rule = _rule("Zhonya's Hourglass", DefenseMechanic.TIME_STOP)
 
     with pytest.raises(ValueError, match=r"stasis_active_seconds must be between 0"):
-        resolve_defense(
-            rule, _subject({"Zhonya's Hourglass": {"stasis_active_seconds": 9.0}})
-        )
+        resolve_defense(rule, _subject({"Zhonya's Hourglass": {"stasis_active_seconds": 9.0}}))
 
 
-def test_deleting_the_interpreter_withholds_rather_than_granting_nothing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_deleting_the_interpreter_withholds_rather_than_granting_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 11 for this family."""
     from src.calculator import interpreters
 
-    remaining = {
-        family: resolver
-        for family, resolver in RESOLVERS.items()
-        if family is not RuleFamily.COMBAT_STATE
-    }
+    remaining = {family: resolver for family, resolver in RESOLVERS.items() if family is not RuleFamily.COMBAT_STATE}
     monkeypatch.setattr(interpreters, "RESOLVERS", remaining)
     with pytest.raises(RuntimeError, match="withheld"):
         resolve_defense(_rule("Force of Nature", DefenseMechanic.STEADFAST), _subject())

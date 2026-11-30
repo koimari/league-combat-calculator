@@ -73,9 +73,7 @@ def _main_heals(combat: dict) -> list[dict]:
 
 
 def _main_stats(combat: dict) -> dict:
-    return next(p for p in combat["participants"] if p["participant_id"] == "main")[
-        "stats"
-    ]
+    return next(p for p in combat["participants"] if p["participant_id"] == "main")["stats"]
 
 
 # A zero-rank enemy with no auto attacks deals no damage, so the attacker
@@ -84,12 +82,7 @@ _NO_DAMAGE_RANKS = {"Q": 0, "W": 0, "E": 0, "R": 0}
 
 
 def test_tahm_kench_tongue_lash_heals_sourced_flat_value_at_full_health():
-    combat = _fight(
-        "TahmKench",
-        ranks={"Q": 1, "W": 5, "E": 5, "R": 3},
-        enemy_ranks=_NO_DAMAGE_RANKS,
-        auto_attacks=False,
-    )
+    combat = _fight("TahmKench", ranks={"Q": 1, "W": 5, "E": 5, "R": 3}, enemy_ranks=_NO_DAMAGE_RANKS, auto_attacks=False)
     heals = _main_heals(combat)
     assert heals, "Tongue Lash heal missing"
     assert {h["source"] for h in heals} == {"Tongue Lash"}
@@ -111,12 +104,7 @@ def test_tahm_kench_tongue_lash_scales_with_missing_health():
 
 
 def test_volibear_frenzied_maul_heals_only_the_wounded_bite():
-    combat = _fight(
-        "Volibear",
-        ranks={"Q": 5, "W": 1, "E": 5, "R": 3},
-        enemy_ranks=_NO_DAMAGE_RANKS,
-        auto_attacks=False,
-    )
+    combat = _fight("Volibear", ranks={"Q": 5, "W": 1, "E": 5, "R": 3}, enemy_ranks=_NO_DAMAGE_RANKS, auto_attacks=False)
     heals = _main_heals(combat)
     # The first W applies the Wound; only the second W (the bite) heals.
     assert len(heals) == 1
@@ -142,11 +130,7 @@ def test_volibear_frenzied_maul_scales_with_missing_health():
 
 
 def test_tryndamere_bloodlust_heals_minimum_scaled_by_ap():
-    combat = _fight(
-        "Tryndamere",
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        ap_item="Rabadon's Deathcap",
-    )
+    combat = _fight("Tryndamere", ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, ap_item="Rabadon's Deathcap")
     heals = [h for h in _main_heals(combat) if h["source"] == "Bloodlust"]
     assert heals, "Bloodlust heal missing"
     ap = float(_main_stats(combat)["ability_power"])
@@ -161,11 +145,7 @@ def test_zac_cell_division_heals_percent_max_health_per_ability_hit():
     combat = _fight("Zac", ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
     heals = [h for h in _main_heals(combat) if h["source"] == "Cell Division"]
     assert heals, "Cell Division heal missing"
-    ability_events = [
-        e
-        for e in combat.get("events", [])
-        if e.get("attacker") == "main" and e.get("source") in {"Q", "W", "E", "R"}
-    ]
+    ability_events = [e for e in combat.get("events", []) if e.get("attacker") == "main" and e.get("source") in {"Q", "W", "E", "R"}]
     assert len(heals) == len(ability_events)
     max_health = float(_main_stats(combat)["health"])
     # level 18 passive value = 8.0 (% of max health per chunk).

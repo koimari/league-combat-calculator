@@ -44,14 +44,7 @@ def test_flask_entry_imports_one_calculator_tree():
         "assert p is sys.modules['src.calculator.pipeline']\n"
         "print('single-namespace ok')\n"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=HANG_GUARD_SECONDS,
-    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=False, timeout=HANG_GUARD_SECONDS)
     assert result.returncode == 0, result.stderr
     assert "single-namespace ok" in result.stdout
 
@@ -68,14 +61,7 @@ def test_direct_entrypoint_runs_without_second_namespace():
         "assert not bare, f'second calculator tree loaded: {bare}'\n"
         "print('direct-entry ok')\n"
     )
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-        timeout=HANG_GUARD_SECONDS,
-    )
+    result = subprocess.run([sys.executable, "-c", code], cwd=ROOT, capture_output=True, text=True, check=False, timeout=HANG_GUARD_SECONDS)
     assert result.returncode == 0, result.stderr
     assert "direct-entry ok" in result.stdout
 
@@ -109,8 +95,6 @@ def test_the_tree_scans_find_nothing() -> None:
 
 def test_a_planted_bare_import_is_still_found(tmp_path) -> None:
     """The gate is driven by a real scan, not by an empty one."""
-    (tmp_path / "planted.py").write_text(
-        "from calculator import stats" + chr(10), encoding="utf-8"
-    )
+    (tmp_path / "planted.py").write_text("from calculator import stats" + chr(10), encoding="utf-8")
     (found,) = import_namespace.bare_calculator_imports(tmp_path)
     assert found.endswith("planted.py:1: from calculator import stats")

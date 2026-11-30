@@ -6,7 +6,7 @@ from .. import healing_helpers as _healing
 from ..ability_atoms import ability_field, ability_payload
 from ..ability_prose import CachedSentence
 from ..ability_spec import DamagePart
-from ..binary_roots import (calculation_coefficient, calculation_constant, calculation_interpolation, data_value, spell_object,)
+from ..binary_roots import calculation_coefficient, calculation_constant, calculation_interpolation, data_value, spell_object
 from .engine import ONHIT, SlotCtx
 from .healing_contract import SelfHealCtx, self_healing_rule
 from .module_helpers import ability_cast_times, ability_slot
@@ -28,12 +28,13 @@ _P_AURA_TICK_SECONDS = 1.0
 _E_CLAW_SECONDS = data_value(spell_object("Mordekaiser", "MordekaiserE"), "DelayBeforeMovement")
 
 _R_DRAIN = CachedSentence(
-    re.compile(r"healing himself for\s+(?P<value>\d+(?:\.\d+)?)%\s+of their maximum health", re.IGNORECASE,),
+    re.compile(r"healing himself for\s+(?P<value>\d+(?:\.\d+)?)%\s+of their maximum health", re.IGNORECASE),
     missing=(
         "Mordekaiser R (Realm of Death): the cached active no longer states "
         "the soul drain ('healing himself for N% of their maximum health')"
     ),
 )
+
 
 @ability_slot("P")
 def _darkness_rise_on_hit(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -45,12 +46,15 @@ def _darkness_rise_on_hit(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, An
     )
     return entry
 
+
 _darkness_rise_on_hit.phase = ONHIT
+
 
 def _stacking_hit_times(ctx: SlotCtx, duration: float) -> list[float]:
     hits = list(ctx.ambient_swings(duration))
     hits.extend(time + (_E_CLAW_SECONDS if slot == "E" else 0.0) for time, slot in ability_cast_times(ctx, duration, ("Q", "E")))
     return sorted(hits)
+
 
 def _darkness_rise_aura(ctx: SlotCtx) -> dict[str, Any] | None:
     ability = ctx.ability("P")
@@ -64,7 +68,7 @@ def _darkness_rise_aura(ctx: SlotCtx) -> dict[str, Any] | None:
     ticks = math.floor((duration - rise_at) / _P_AURA_TICK_SECONDS)
     if ticks <= 0:
         return None
-    health_percent = (_P_AURA_HEALTH_LEVEL_1 + (_P_AURA_HEALTH_LEVEL_18 - _P_AURA_HEALTH_LEVEL_1) * (ctx.level - 1) / 17.0)
+    health_percent = _P_AURA_HEALTH_LEVEL_1 + (_P_AURA_HEALTH_LEVEL_18 - _P_AURA_HEALTH_LEVEL_1) * (ctx.level - 1) / 17.0
     per_tick = (
         _P_AURA_BASE
         + _P_AURA_AP_RATIO * float(ctx.stat("ability_power"))
@@ -87,6 +91,7 @@ def _darkness_rise_aura(ctx: SlotCtx) -> dict[str, Any] | None:
     )
     return entry
 
+
 def _realm_of_death(compiled):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = compiled(ctx)
@@ -100,12 +105,12 @@ def _realm_of_death(compiled):
             return entry
         entry["self_heal_state"] = {"percent": percent, "amount": amount}
         entry["detail"] = (
-            f"{str(entry.get('detail', '')).strip()} Soul drain: {percent:g}% "
-            f"of the target's maximum health ({amount:.1f})."
+            f"{str(entry.get('detail', '')).strip()} Soul drain: {percent:g}% " f"of the target's maximum health ({amount:.1f})."
         ).strip()
         return entry
 
     return parse
+
 
 MODULE_CC = {"Q": "none", "E": "pull", "P": "none", "passive_darkness_rise": "none", "W": "none", "R": "slow"}
 
@@ -114,13 +119,14 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     PACKET_SHA256,
     packet_part_timings={"E": {"time_offset": _E_CLAW_SECONDS}},
     slot_parsers={
-        "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit",),
+        "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
         "P": _darkness_rise_on_hit,
         "passive_darkness_rise": _darkness_rise_aura,
     },
     slot_wrappers={"R": _realm_of_death},
     cc_kinds=MODULE_CC,
 )
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing: list[dict[str, Any]] = []
@@ -132,5 +138,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             for cast_time in _healing.cast_slot_times(ctx.cast_timeline, "R")
         )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Mordekaiser")(derive_self_healing)

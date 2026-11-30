@@ -14,11 +14,7 @@ from tests import cc_review, row_review
 def _r_kinds(variant):
     data = cc_review.kit("LeBlanc")
     parsed = parse_champion_abilities(
-        data,
-        18,
-        100.0,
-        champion_stats=calculate_total_stats(data, 18, []),
-        champion_options={"r_mimic": variant},
+        data, 18, 100.0, champion_stats=calculate_total_stats(data, 18, []), champion_options={"r_mimic": variant}
     )
     return [part.cc_kind for part in parsed["R"]["parts"]]
 
@@ -27,13 +23,7 @@ class TestReviewedCrowdControl:
     """Mimic answers as the ability it copies, so its kind rides the part."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert leblanc.MODULE_CC == {
-            "W": "none",
-            "E": CC_PER_PART,
-            "R": CC_PER_PART,
-            "P": "none",
-            "Q": "none",
-        }
+        assert leblanc.MODULE_CC == {"W": "none", "E": CC_PER_PART, "R": CC_PER_PART, "P": "none", "Q": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("LeBlanc")
@@ -63,15 +53,9 @@ class TestReviewedCrowdControl:
         chain, fracture = row_review.parts("LeBlanc", "E")
         assert (chain.time_offset, chain.cc_kind) == (0.0, "none")
         assert (fracture.time_offset, fracture.cc_kind) == (1.5, "root")
-        assert chain.amount == pytest.approx(
-            row_review.cached_row("LeBlanc", "E", "Magic Damage")
-        )
-        assert fracture.amount == pytest.approx(
-            row_review.cached_row("LeBlanc", "E", "Fracture Magic Damage")
-        )
-        assert row_review.priced("LeBlanc", "E") == pytest.approx(
-            row_review.cached_row("LeBlanc", "E", "Total Damage")
-        )
+        assert chain.amount == pytest.approx(row_review.cached_row("LeBlanc", "E", "Magic Damage"))
+        assert fracture.amount == pytest.approx(row_review.cached_row("LeBlanc", "E", "Fracture Magic Damage"))
+        assert row_review.priced("LeBlanc", "E") == pytest.approx(row_review.cached_row("LeBlanc", "E", "Total Damage"))
         # A tether the target breaks prices the application alone.
         (only_chain,) = row_review.parts("LeBlanc", "E", e_chain_complete=False)
         assert (only_chain.time_offset, only_chain.cc_kind) == (0.0, "none")

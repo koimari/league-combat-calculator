@@ -9,15 +9,13 @@ from ..autos.on_hit_stream import _ability_applied_on_hit_damage
 from ..cast_control_marker import _declared_cc_kind
 from ..empower_declaration import _empower_authored_timing, _empower_hits
 from ..ledger.event_rows import _damage_type_fields
-from ..results import (AbilityItemApplication, CastPlan, RotationResult, ShredDeclaration,)
+from ..results import AbilityItemApplication, CastPlan, RotationResult, ShredDeclaration
 from ..setup.target_debuffs import _apply_target_shred, _debuff_coverage
 from ..state import FightState
 
+
 def _forced_swing_parts(
-    state: FightState,
-    result: RotationResult,
-    ability_info: Mapping[str, Any],
-    num_casts: int,
+    state: FightState, result: RotationResult, ability_info: Mapping[str, Any], num_casts: int
 ) -> tuple[Sequence[DamagePart], int]:
     parts = ability_info["parts"]
     empower = ability_info.get("empowers_next_auto")
@@ -32,7 +30,7 @@ def _forced_swing_parts(
         first_delay, attack_interval = authored_timing
         parts = tuple(
             (
-                replace(part, time_offset=first_delay, hit_interval=(attack_interval if part.count > 1 else None),)
+                replace(part, time_offset=first_delay, hit_interval=(attack_interval if part.count > 1 else None))
                 if part.count == hits and part.time_offset is None
                 else part
             )
@@ -48,7 +46,7 @@ def _forced_swing_parts(
             first_delay, attack_interval = authored_timing
             swing_parts = tuple(
                 (
-                    replace(part, time_offset=first_delay, hit_interval=(attack_interval if part.count > 1 else None),)
+                    replace(part, time_offset=first_delay, hit_interval=(attack_interval if part.count > 1 else None))
                     if part.count == hits and part.time_offset is None
                     else part
                 )
@@ -73,6 +71,7 @@ def _forced_swing_parts(
         )
         parts = (*parts, swing)
     return parts, forced_swings
+
 
 def _author_control_events(
     state: FightState,
@@ -101,11 +100,11 @@ def _author_control_events(
         for control in control_specs
     )
     for cast_index, cast_time in enumerate(cast_times):
-        ordinal = (plan.times[ability_key].index(cast_time) + 1 if state.combat_events is not None else cast_index + 1)
+        ordinal = plan.times[ability_key].index(cast_time) + 1 if state.combat_events is not None else cast_index + 1
         cast_id = f"{ability_key}:{ordinal}"
         target_id = f"target:{state.roster_target_index}"
         for control in control_specs:
-            offset = (float(control.time_offset) if control.time_offset is not None else 0.0)
+            offset = float(control.time_offset) if control.time_offset is not None else 0.0
             interval = float(control.hit_interval or 0.0)
             reviewed = cc_kind_reviewed(control.kind)
             for control_index in range(control.count):
@@ -136,6 +135,7 @@ def _author_control_events(
                     }
                 )
     return serialized_controls
+
 
 def _apply_ability_item_on_hits(
     state: FightState,
@@ -171,20 +171,15 @@ def _apply_ability_item_on_hits(
         hp_now = max(0.0, target_health - running_damage)
         authored_time = (
             application_times[application_index]
-            if application_index < len(application_times)
-            and len(application_times) >= applications
+            if application_index < len(application_times) and len(application_times) >= applications
             else None
         )
         result.ability_item_applications.append(
             AbilityItemApplication(
-                effectiveness=effectiveness,
-                target_hp=hp_now,
-                on_hit=is_on_hit,
-                on_attack="on_attack" in triggers,
-                time=authored_time,
+                effectiveness=effectiveness, target_hp=hp_now, on_hit=is_on_hit, on_attack="on_attack" in triggers, time=authored_time
             )
         )
-        applied = (_ability_applied_on_hit_damage(state, effectiveness, hp_now) if is_on_hit else {})
+        applied = _ability_applied_on_hit_damage(state, effectiveness, hp_now) if is_on_hit else {}
         applied_sum = sum(applied.values())
         for dtype, amount in applied.items():
             applied_by_type[dtype] = applied_by_type.get(dtype, 0.0) + amount
@@ -193,9 +188,7 @@ def _apply_ability_item_on_hits(
                 application_events = None
             else:
                 application_events.extend(
-                    {"time": authored_time, "damage": amount, "damage_type": dtype}
-                    for dtype, amount in applied.items()
-                    if amount > 0
+                    {"time": authored_time, "damage": amount, "damage_type": dtype} for dtype, amount in applied.items() if amount > 0
                 )
         applied_total += applied_sum
         running_damage += applied_sum
@@ -212,14 +205,9 @@ def _apply_ability_item_on_hits(
         state.total_damage += applied_total
     return running_damage
 
+
 def _apply_slot_target_debuff(
-    state: FightState,
-    ability_key: str,
-    ability_info: Mapping[str, Any],
-    num_casts: int,
-    *,
-    plan: CastPlan,
-    shred_ramp: Any,
+    state: FightState, ability_key: str, ability_info: Mapping[str, Any], num_casts: int, *, plan: CastPlan, shred_ramp: Any
 ) -> None:
     resists = state.resists
     target_debuff = ability_info.get("target_debuff")
@@ -230,7 +218,7 @@ def _apply_slot_target_debuff(
     coverage = (
         1.0
         if state.one_rotation
-        else _debuff_coverage(debuff_times, ability_field(target_debuff, "duration", form="target_debuff"), state.fight_duration_seconds,)
+        else _debuff_coverage(debuff_times, ability_field(target_debuff, "duration", form="target_debuff"), state.fight_duration_seconds)
     )
     if shred_ramp is not None:
         shred_ramp.apply_remainder(coverage)

@@ -18,6 +18,7 @@ _FIRED_UP_PROCS_PER_CAST = 1
 
 _FIRED_UP_AP_RATIO = 0.20
 
+
 def _fired_up_detail(burn: float, procs: int) -> str:
     return (
         f"{procs} enchanted hit(s) applying the sourced burn {burn:.2f} "
@@ -26,13 +27,15 @@ def _fired_up_detail(burn: float, procs: int) -> str:
         "same hit has no cached row and no sourced level breakpoints"
     )
 
+
 _ENCHANTMENT = CachedSentence(
     re.compile(r"grant an enchantment for (?P<value>\d+(?:\.\d+)?) seconds"),
     missing=("Milio P: the cached innate no longer states the enchantment's life " "('grant an enchantment for N seconds')"),
 )
 
+
 def _fired_up(ctx: SlotCtx) -> dict[str, Any] | None:
-    entry = per_level_on_hit(ctx, ap_ratio=_FIRED_UP_AP_RATIO, count_option="p_procs", detail=_fired_up_detail,)
+    entry = per_level_on_hit(ctx, ap_ratio=_FIRED_UP_AP_RATIO, count_option="p_procs", detail=_fired_up_detail)
     ability = ctx.ability("P")
     if entry is None or ability is None:
         return entry
@@ -47,12 +50,12 @@ def _fired_up(ctx: SlotCtx) -> dict[str, Any] | None:
     }
     return entry
 
+
 _fired_up.phase = ONHIT
 
 _RANK_GATED_R = rank_gated_no_damage_parser(
     "R",
-    reason="The pinned Wiki packet contains no enemy-damage formula for "
-    "this slot; it is modeled as a non-damaging/state-only ability.",
+    reason="The pinned Wiki packet contains no enemy-damage formula for " "this slot; it is modeled as a non-damaging/state-only ability.",
 )
 
 MODULE_CC = {"Q": "stun", "P": "none", "W": "none", "E": "none", "R": "none"}
@@ -63,7 +66,7 @@ CHARGE_RULES = {
             "E (Warm Hugs) banks casts on its cached rechargeRate (13s "
             "at rank 5); the cached cooldown is the gap between two "
             "banked casts, and the cached stock is 2."
-        ),
+        )
     )
 }
 
@@ -76,10 +79,11 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     charge_rules=CHARGE_RULES,
 )
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     r_rank = _healing.parsed_rank(ctx.ability_damages, "R")
-    heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Heal", r_rank, ctx.champion_stats,)
+    heal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Heal", r_rank, ctx.champion_stats)
     if heal > 0.0:
         for cast_index, cast in enumerate(ctx.cast_timeline or []):
             if cast.get("slot") != "R":
@@ -99,7 +103,7 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     w_ability = _healing.ability_json(ctx.champion_data, "W")
     w_per_tick = extract_named(w_ability, "Heal per Tick", w_rank, ctx.champion_stats)
     w_total = extract_named(w_ability, "Total Heal", w_rank, ctx.champion_stats)
-    w_tick_count = (max(1, min(100, round(w_total / w_per_tick))) if w_per_tick > 0.0 and w_total > 0.0 else 25)
+    w_tick_count = max(1, min(100, round(w_total / w_per_tick))) if w_per_tick > 0.0 and w_total > 0.0 else 25
     if w_per_tick > 0.0:
         for cast in ctx.cast_timeline or []:
             if cast.get("slot") != "W":
@@ -116,5 +120,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 for index in range(1, w_tick_count + 1)
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Milio")(derive_self_healing)

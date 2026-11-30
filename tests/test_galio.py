@@ -34,11 +34,7 @@ def _parse(galio_data, *, options=None, ranks=None, target_health=2000.0):
         200.0,
         ability_ranks=ranks or {"Q": 3, "W": 3, "E": 3, "R": 2},
         champion_stats=stats,
-        target_stats={
-            "target_max_health": target_health,
-            "target_current_health": target_health,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": target_health, "target_current_health": target_health, "target_missing_health": 0.0},
         champion_options=options,
     )
     return stats, abilities
@@ -57,14 +53,7 @@ def test_reference_damage_formulas(galio_data):
 
 
 def test_charge_and_travel_options_author_hit_times(galio_data):
-    _, abilities = _parse(
-        galio_data,
-        options={
-            "passive_procs": 0,
-            "w_charge_seconds": 0.32,
-            "e_dash_distance": 250.0,
-        },
-    )
+    _, abilities = _parse(galio_data, options={"passive_procs": 0, "w_charge_seconds": 0.32, "e_dash_distance": 250.0})
 
     assert abilities["W"]["total_raw"] == pytest.approx(150.0)
     assert abilities["W"]["parts"][0].time_offset == pytest.approx(0.32)
@@ -74,13 +63,7 @@ def test_charge_and_travel_options_author_hit_times(galio_data):
 
 def test_q_emits_five_ordered_damage_events(galio_data):
     stats, abilities = _parse(
-        galio_data,
-        options={
-            "passive_procs": 0,
-            "w_charge_seconds": 1.25,
-            "e_dash_distance": 650.0,
-        },
-        ranks={"Q": 3, "W": 0, "E": 0, "R": 0},
+        galio_data, options={"passive_procs": 0, "w_charge_seconds": 1.25, "e_dash_distance": 650.0}, ranks={"Q": 3, "W": 0, "E": 0, "R": 0}
     )
     result = calculate_fight_damage(
         stats,
@@ -97,9 +80,7 @@ def test_q_emits_five_ordered_damage_events(galio_data):
     )
 
     events = result["breakdown"]["Q"]["damage_events"]
-    assert [event["time"] for event in events] == pytest.approx(
-        [0.25, 0.75, 1.25, 1.75, 2.25]
-    )
+    assert [event["time"] for event in events] == pytest.approx([0.25, 0.75, 1.25, 1.75, 2.25])
     assert sum(event["damage"] for event in events) == pytest.approx(600.0)
     assert result["timeline_coverage"]["complete"] is True
 
@@ -112,11 +93,7 @@ def test_public_pipeline_passes_q_target_max_health(galio_data):
         fight_duration_seconds=5.0,
         one_rotation=True,
         ability_ranks={"Q": 3, "W": 0, "E": 0, "R": 0},
-        champion_options={
-            "passive_procs": 0,
-            "w_charge_seconds": 1.25,
-            "e_dash_distance": 650.0,
-        },
+        champion_options={"passive_procs": 0, "w_charge_seconds": 1.25, "e_dash_distance": 650.0},
     )
 
     result = run_fight(galio_data, 11, [], params)
@@ -127,13 +104,7 @@ def test_public_pipeline_passes_q_target_max_health(galio_data):
 
 def test_colossal_smash_replaces_the_complete_auto_swing(galio_data):
     stats, abilities = _parse(
-        galio_data,
-        options={
-            "passive_procs": 1,
-            "w_charge_seconds": 1.25,
-            "e_dash_distance": 650.0,
-        },
-        ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
+        galio_data, options={"passive_procs": 1, "w_charge_seconds": 1.25, "e_dash_distance": 650.0}, ranks={"Q": 0, "W": 0, "E": 0, "R": 0}
     )
     result = calculate_fight_damage(
         stats,
@@ -159,13 +130,7 @@ def test_colossal_smash_replaces_the_complete_auto_swing(galio_data):
 
 def test_colossal_smash_does_not_replace_later_ordinary_swings(galio_data):
     stats, abilities = _parse(
-        galio_data,
-        options={
-            "passive_procs": 1,
-            "w_charge_seconds": 1.25,
-            "e_dash_distance": 650.0,
-        },
-        ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
+        galio_data, options={"passive_procs": 1, "w_charge_seconds": 1.25, "e_dash_distance": 650.0}, ranks={"Q": 0, "W": 0, "E": 0, "R": 0}
     )
     result = calculate_fight_damage(
         stats,
@@ -184,9 +149,7 @@ def test_colossal_smash_does_not_replace_later_ordinary_swings(galio_data):
 
     assert result["breakdown"]["on_hit_ability_passive"]["count"] == 1
     assert result["breakdown"]["auto_attacks"]["count"] == 1
-    assert result["breakdown"]["on_hit_ability_passive"][
-        "total_damage"
-    ] == pytest.approx(283.82, abs=0.02)
+    assert result["breakdown"]["on_hit_ability_passive"]["total_damage"] == pytest.approx(283.82, abs=0.02)
     assert result["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(50.0)
     assert result["total_damage"] == pytest.approx(333.82, abs=0.02)
     assert result["timeline_coverage"]["complete"] is True
@@ -200,11 +163,7 @@ def test_target_max_health_change_is_repriced(galio_data):
         fight_duration_seconds=5.0,
         one_rotation=True,
         ability_ranks={"Q": 3, "W": 0, "E": 0, "R": 0},
-        champion_options={
-            "passive_procs": 0,
-            "w_charge_seconds": 1.25,
-            "e_dash_distance": 650.0,
-        },
+        champion_options={"passive_procs": 0, "w_charge_seconds": 1.25, "e_dash_distance": 650.0},
         target_threshold_health_bonus=200.0,
         target_threshold_health_heal=300.0,
         target_threshold_health_ratio=0.8,
@@ -219,9 +178,7 @@ def test_target_max_health_change_is_repriced(galio_data):
     # The target-side heal authors its cadence now, so the fight stays
     # certified; the reprice above is what the lifeline is measured by.
     assert result["timeline_coverage"]["complete"] is True
-    assert (
-        "target_Protoplasm Harness" not in result["timeline_coverage"]["coarse_sources"]
-    )
+    assert "target_Protoplasm Harness" not in result["timeline_coverage"]["coarse_sources"]
 
 
 # ---------------------------------------------------------------------------
@@ -245,13 +202,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import galio
 
-        assert galio.MODULE_CC == {
-            "Q": "none",
-            "W": "taunt",
-            "E": "knockup",
-            "R": "knockback",
-            "P": "none",
-        }
+        assert galio.MODULE_CC == {"Q": "none", "W": "taunt", "E": "knockup", "R": "knockback", "P": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["W", "taunt"], ["E", "knock"], ["R", "knock"]]:
@@ -262,9 +213,4 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "Q": ["none"],
-            "W": ["taunt"],
-            "E": ["knockup"],
-            "R": ["knockback"],
-        }
+        assert _CC.kinds() == {"Q": ["none"], "W": ["taunt"], "E": ["knockup"], "R": ["knockback"]}

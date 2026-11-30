@@ -12,10 +12,9 @@ AUTO_ATTACK_UPTIME_MODE_CALCULATED = "calculated"
 AUTO_ATTACK_UPTIME_MODES = frozenset({AUTO_ATTACK_UPTIME_MODE_LEGACY, AUTO_ATTACK_UPTIME_MODE_EXPLICIT, AUTO_ATTACK_UPTIME_MODE_CALCULATED})
 AUTO_ATTACK_UPTIME_POLICY_WINDOW_SECONDS = 5.0
 
+
 def _source_cast_time(
-    champion_data: Mapping[str, Any],
-    ability_damages: Mapping[str, Mapping[str, Any]],
-    slot: str,
+    champion_data: Mapping[str, Any], ability_damages: Mapping[str, Mapping[str, Any]], slot: str
 ) -> tuple[float | None, str]:
     entry = ability_damages.get(slot)
     if isinstance(entry, Mapping) and "cast_time" in entry:
@@ -28,7 +27,7 @@ def _source_cast_time(
 
     raw_abilities = champion_data.get("abilities", {})
     raw_slot = raw_abilities.get(slot) if isinstance(raw_abilities, Mapping) else None
-    if (not isinstance(raw_slot, list) or not raw_slot or not isinstance(raw_slot[0], Mapping)):
+    if not isinstance(raw_slot, list) or not raw_slot or not isinstance(raw_slot[0], Mapping):
         return None, "cached ability castTime unavailable"
     try:
         value = float(extract_cast_time(dict(raw_slot[0])))
@@ -37,6 +36,7 @@ def _source_cast_time(
     if not math.isfinite(value) or value < 0.0:
         return None, "cached ability castTime unavailable"
     return value, "cached ability castTime"
+
 
 def resolve_auto_attack_policy(
     champion_data: Mapping[str, Any],

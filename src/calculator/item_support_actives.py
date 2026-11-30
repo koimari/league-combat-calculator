@@ -11,6 +11,7 @@ from .item_behavior import AllyProducer, PacketKind
 from .support_context import SupportCtx
 from .survival.phases import TransitionRank
 
+
 def _cleanse_active_packet(attacker: Any, target: Any, time: float, item: str) -> dict[str, Any]:
     declaration = item_declaration(item)
     return _packet(
@@ -26,12 +27,15 @@ def _cleanse_active_packet(attacker: Any, target: Any, time: float, item: str) -
         utility_kind="cleanse",
     )
 
+
 def _cleanse_movement_entry(item: str) -> dict[str, Any] | None:
     return movement_entry(item_declaration(item))
+
 
 def _self_cleanse_items(names: Iterable[str]) -> tuple[str, ...]:
     held = frozenset(names)
     return tuple(item for item, declaration in ITEM_CLEANSE_DECLARATIONS.items() if declaration["target_scope"] == "self" and item in held)
+
 
 def _devotion_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     devotion = ctx.producer(AllyProducer.DEVOTION)
@@ -47,12 +51,13 @@ def _devotion_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             time=active_time,
             kind="shield",
             source="Locket of the Iron Solari — Devotion",
-            **_recipient_amount(devotion, "shield_min", holder=attacker, recipient=target, scope="all_selected_teammates",),
+            **_recipient_amount(devotion, "shield_min", holder=attacker, recipient=target, scope="all_selected_teammates"),
             duration=devotion.value("shield_duration"),
             target_scope="all_selected_teammates",
         )
         for target in (attacker, *ctx.allies)
     ]
+
 
 def _purify_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     purify = ctx.producer(AllyProducer.PURIFY)
@@ -71,13 +76,14 @@ def _purify_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             time=active_time,
             kind="heal",
             source="Mikael's Blessing — Purify",
-            **_recipient_amount(purify, "heal_min", holder=attacker, recipient=target, scope="explicit_selected_ally",),
+            **_recipient_amount(purify, "heal_min", holder=attacker, recipient=target, scope="explicit_selected_ally"),
             target_scope="explicit_selected_ally",
             cleanse=True,
             cleanse_item="Mikael's Blessing",
         )
     )
     return packets
+
 
 def _self_cleanse_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     attacker = ctx.attacker
@@ -109,6 +115,7 @@ def _self_cleanse_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         )
     return packets
 
+
 def _intervention_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     intervention = ctx.producer(AllyProducer.INTERVENTION)
     active_time = _active_seconds(ctx.attacker, intervention)
@@ -128,7 +135,7 @@ def _intervention_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             time=active_time + beam_delay,
             kind="heal",
             source="Redemption — Intervention",
-            **_recipient_amount(intervention, "heal_min", holder=attacker, recipient=target, scope="redemption_allies_in_radius",),
+            **_recipient_amount(intervention, "heal_min", holder=attacker, recipient=target, scope="redemption_allies_in_radius"),
             target_scope="redemption_allies_in_radius",
             beam_delay=beam_delay,
             range_assumption=f"within_{range_units:g}_units",
@@ -175,6 +182,7 @@ def _intervention_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     )
     return packets
 
+
 def _inspiring_speech_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     inspiring_speech = ctx.producer(AllyProducer.INSPIRING_SPEECH)
     active_time = _active_seconds(ctx.attacker, inspiring_speech)
@@ -196,6 +204,7 @@ def _inspiring_speech_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         )
         for target in (attacker, *ctx.allies)
     ]
+
 
 def _shockwave_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     shockwave = ctx.producer(AllyProducer.BREAKING_SHOCKWAVE)

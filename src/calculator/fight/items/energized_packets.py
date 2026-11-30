@@ -11,6 +11,7 @@ from ..results import RotationResult
 from ..rotation.shaped_charge import _strike_declaration
 from ..state import FightState, _damage_inputs
 
+
 def _first_damaging_ability_event(state: FightState, rotation: RotationResult) -> tuple[float, str] | None:
     for cast_event in rotation.cast_events:
         if not isinstance(cast_event, Mapping):
@@ -28,11 +29,10 @@ def _first_damaging_ability_event(state: FightState, rotation: RotationResult) -
                 positive = [
                     event
                     for event in events
-                    if isinstance(event, Mapping)
-                    and _finite_numeric_receipt(event.get("damage")) not in (None, 0.0)
+                    if isinstance(event, Mapping) and _finite_numeric_receipt(event.get("damage")) not in (None, 0.0)
                 ]
                 if positive:
-                    first = min(positive, key=_row_time,)
+                    first = min(positive, key=_row_time)
                     event_time = _finite_numeric_receipt(first.get("time"))
                     if event_time is not None:
                         return event_time, event_precision(first) or "cast_boundary"
@@ -41,11 +41,9 @@ def _first_damaging_ability_event(state: FightState, rotation: RotationResult) -
                 return cast_time, "ability_cast_instance"
     return None
 
+
 def _author_energized_ability_proc(
-    state: FightState,
-    rotation: RotationResult,
-    effect: item_effects.FirstAutoEffect,
-    effectiveness: float,
+    state: FightState, rotation: RotationResult, effect: item_effects.FirstAutoEffect, effectiveness: float
 ) -> bool:
     if not effect.energized_ability_trigger or effect.energized_max_stacks <= 0:
         return False
@@ -82,7 +80,7 @@ def _author_energized_ability_proc(
         ],
     }
     ability_row["energized_schedule"] = effect.schedule_receipt()
-    temporary_lethality = (effect.temporary_lethality_melee if state.is_melee else effect.temporary_lethality_ranged)
+    temporary_lethality = effect.temporary_lethality_melee if state.is_melee else effect.temporary_lethality_ranged
     if temporary_lethality > 0 and effect.temporary_lethality_duration > 0:
         ability_row["temporary_lethality"] = {
             "amount": temporary_lethality,
@@ -96,13 +94,9 @@ def _author_energized_ability_proc(
     state.total_damage += ability_mitigated
     return True
 
+
 def _first_auto_damage_by_auto_for_health_walk(
-    state: FightState,
-    rotation: RotationResult,
-    num_auto_attacks: int,
-    swing_times: Sequence[float],
-    *,
-    effectiveness: float,
+    state: FightState, rotation: RotationResult, num_auto_attacks: int, swing_times: Sequence[float], *, effectiveness: float
 ) -> list[float]:
     if num_auto_attacks <= 0:
         return []
@@ -134,7 +128,7 @@ def _first_auto_damage_by_auto_for_health_walk(
                 target_current_health = DecayingTarget.ledger_health(state, float(swing_times[proc_index]))
             else:
                 target_current_health = float(state.target_health)
-            raw = (source.raw_damage(_damage_inputs(state, target_current_health=target_current_health)) * effectiveness)
+            raw = source.raw_damage(_damage_inputs(state, target_current_health=target_current_health)) * effectiveness
             mitigated = _mitigate(raw, source.damage_type, state.resists, state.magic_amp)
             if source.basic_damage and source.damage_type != "true":
                 mitigated *= state.target_basic_damage_multiplier

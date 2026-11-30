@@ -32,11 +32,7 @@ from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.item_behavior import PacketKind
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    _WalkCompiler,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, _WalkCompiler, build_participant_timeline
 from src.calculator.stats import calculate_total_stats
 from src.calculator.survival import compile as survival_compile
 from src.calculator.survival.classify import UTILITY_KINDS
@@ -111,12 +107,7 @@ def _fight(
         params,
         main_stats=main_stats,
         main_defenses=resolve_starting_defenses(champion, 18, main_stats, item_data),
-        enemies=[
-            ChampionLoadout(
-                champion=name, level=18, items=(), ability_ranks=ranks
-            ).resolve()
-            for name, ranks in enemies
-        ],
+        enemies=[ChampionLoadout(champion=name, level=18, items=(), ability_ranks=ranks).resolve() for name, ranks in enemies],
         allies=[
             ChampionLoadout(
                 champion=name,
@@ -146,11 +137,7 @@ def _assert_compiled_parity(**case):
 
 
 def _survival(result, participant_id: str) -> dict:
-    (row,) = [
-        participant
-        for participant in result["participants"]
-        if participant["participant_id"] == participant_id
-    ]
+    (row,) = [participant for participant in result["participants"] if participant["participant_id"] == participant_id]
     return row["survival"]
 
 
@@ -158,10 +145,7 @@ def _survival(result, participant_id: str) -> dict:
 #: with Quicksilver at 0.5s and Purifies the second ally at 1.0s, mid-stun.
 PURIFY_ON_PARTICIPANT_TWO = {
     "items": (MIKAELS, QUICKSILVER),
-    "item_options": {
-        MIKAELS: {"active_seconds": 1.0},
-        QUICKSILVER: {"active_seconds": 0.5},
-    },
+    "item_options": {MIKAELS: {"active_seconds": 1.0}, QUICKSILVER: {"active_seconds": 0.5}},
     "selections": {PURIFY_SELECTION: 1},
 }
 
@@ -181,9 +165,7 @@ def test_mikaels_purify_on_participant_two_compiles_and_matches_the_walk():
     # allies' casts their own stuns held land once they are free and kill
     # him at 2.5s, before the second Bandage Toss.
     assert recipient["action_downtime"] == pytest.approx(1.0)
-    assert [
-        row["control_kind"] for row in recipient["cleanse"]["removed_controls"]
-    ] == ["stun"]
+    assert [row["control_kind"] for row in recipient["cleanse"]["removed_controls"]] == ["stun"]
     unselected = _survival(compiled, "ally:Jinx")
     assert unselected["healing_received"] == pytest.approx(0.0)
     assert "cleanse" not in unselected
@@ -198,12 +180,7 @@ def test_a_self_cast_cleanse_held_by_participant_two_compiles():
     """Quicksilver Sash on the second ally: the holder IS participant[2], so
     the packet is staged by the base panel's ally pass rather than by the
     candidate's own fresh compile."""
-    compiled = _assert_compiled_parity(
-        allies=(
-            ("Jinx", (), {}),
-            ("Ashe", (QUICKSILVER,), {QUICKSILVER: {"active_seconds": 1.0}}),
-        ),
-    )
+    compiled = _assert_compiled_parity(allies=(("Jinx", (), {}), ("Ashe", (QUICKSILVER,), {QUICKSILVER: {"active_seconds": 1.0}})))
     holder = _survival(compiled, "ally:Ashe")
     assert holder["cleanse"]["item"] == QUICKSILVER
     # Amumu's Q banks two casts, so a second stun follows the cleanse.
@@ -232,9 +209,7 @@ def test_remove_scurvy_heals_on_the_compiled_path_while_its_caster_is_stunned():
     caster = _survival(compiled, "main")
     assert caster["healing_received"] > 0.0
     assert caster["cleanse"]["item"] == "Gangplank W"
-    assert [row["control_kind"] for row in caster["cleanse"]["removed_controls"]] == [
-        "stun"
-    ]
+    assert [row["control_kind"] for row in caster["cleanse"]["removed_controls"]] == ["stun"]
 
 
 def test_the_canister_receipt_reaches_participant_two_on_the_compiled_path():
@@ -255,12 +230,7 @@ def test_the_canister_receipt_reaches_participant_two_on_the_compiled_path():
     """
     compiled = _assert_compiled_parity(allies=MUNDO_SECOND)
     holder = _survival(compiled, "ally:Dr. Mundo")
-    assert holder["passive_cost"] == {
-        "percent": 4.0,
-        "amount": 95.64,
-        "health_before": 2391.0,
-        "health_after": 2295.36,
-    }
+    assert holder["passive_cost"] == {"percent": 4.0, "amount": 95.64, "health_before": 2391.0, "health_after": 2295.36}
     assert holder["canister"]["distance"] == pytest.approx(525.0)
     assert holder["canister"]["lifetime"] == pytest.approx(7.0)
     assert holder["pickup"]["supported"] is False
@@ -270,14 +240,10 @@ def test_the_canister_receipt_reaches_participant_two_on_the_compiled_path():
     assert holder["healing_received"] == pytest.approx(836.1)
     # The passive actually fired: the holder eats less control than the ally
     # beside him, who has no immunity to spend.
-    assert (
-        holder["action_downtime"] < _survival(compiled, "ally:Jinx")["action_downtime"]
-    )
+    assert holder["action_downtime"] < _survival(compiled, "ally:Jinx")["action_downtime"]
 
 
-def test_the_canister_packet_kind_stays_refused_because_it_is_not_a_packet(
-    monkeypatch,
-):
+def test_the_canister_packet_kind_stays_refused_because_it_is_not_a_packet(monkeypatch):
     """``support_kind=canister`` must keep refusing, and this is why.
 
     No producer in ``src/`` emits a canister-kind packet — ``PacketKind`` is
@@ -303,11 +269,7 @@ def test_the_canister_packet_kind_stays_refused_because_it_is_not_a_packet(
     assert "canister" not in UTILITY_KINDS
     assert unrepresentable_template_receipt(packet) == "support_kind=canister"
 
-    monkeypatch.setattr(
-        survival_compile,
-        "_STAGED_SUPPORT_KINDS",
-        frozenset({*survival_compile._STAGED_SUPPORT_KINDS, "canister"}),
-    )
+    monkeypatch.setattr(survival_compile, "_STAGED_SUPPORT_KINDS", frozenset({*survival_compile._STAGED_SUPPORT_KINDS, "canister"}))
     compiler = _WalkCompiler()
     compiler.add_support_templates([packet], 0, {"main": 0})
     (phantom,) = compiler.actions
@@ -321,10 +283,7 @@ def test_one_search_context_replays_a_staged_cleanse_across_candidates():
     every later evaluation, so the case a single-evaluation test cannot see
     is the second candidate reading the first one's actions."""
     context = CoupledSearchContext(work_counters=_Sink())
-    allies = (
-        ("Jinx", (), {}),
-        ("Ashe", (QUICKSILVER,), {QUICKSILVER: {"active_seconds": 1.0}}),
-    )
+    allies = (("Jinx", (), {}), ("Ashe", (QUICKSILVER,), {QUICKSILVER: {"active_seconds": 1.0}}))
     for items in ((), ("Infinity Edge",), ("Rabadon's Deathcap", "Sorcerer's Shoes")):
         receipt, _ = _fight(compiled=False, items=items, allies=allies)
         compiled, _ = _fight(compiled=True, items=items, allies=allies, context=context)
@@ -351,10 +310,7 @@ def test_one_search_context_replays_a_staged_cleanse_across_candidates():
         pytest.param(PURIFY_ON_PARTICIPANT_TWO, id="purify_second_ally"),
         pytest.param({"items": ("Redemption",)}, id="redemption_fanout"),
         pytest.param(
-            {
-                "items": ("Locket of the Iron Solari",),
-                "item_options": {"Locket of the Iron Solari": {"active_seconds": 1.0}},
-            },
+            {"items": ("Locket of the Iron Solari",), "item_options": {"Locket of the Iron Solari": {"active_seconds": 1.0}}},
             id="locket_fanout",
         ),
         pytest.param({"champion": "Milio"}, id="milio_fanout_cleanse"),

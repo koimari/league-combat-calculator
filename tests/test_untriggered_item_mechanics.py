@@ -17,15 +17,7 @@ _BASE = {"champion": "Ahri", "level": 18, "target_mr": 60.0}
 
 
 def _fight(items, fight_mode, **extra):
-    return calculate_payload(
-        {
-            **_BASE,
-            "items": items,
-            "fight_mode": fight_mode,
-            "include_auto_attacks": True,
-            **extra,
-        }
-    )
+    return calculate_payload({**_BASE, "items": items, "fight_mode": fight_mode, "include_auto_attacks": True, **extra})
 
 
 @pytest.mark.parametrize(
@@ -79,9 +71,7 @@ def test_a_mana_refused_r_never_opens_hatefog():
     annie = get_champion("Annie")
     malignance = get_item_by_name("Malignance")
     stats = calculate_total_stats(annie, 18, [malignance])
-    abilities = parse_champion_abilities(
-        annie, 18, stats["ability_power"], champion_stats=stats
-    )
+    abilities = parse_champion_abilities(annie, 18, stats["ability_power"], champion_stats=stats)
 
     def fight(items, max_mana):
         return calculate_fight_damage(
@@ -153,14 +143,11 @@ def test_a_burn_needs_an_ability_hit_to_light_it(item, row, was):
     # Liandry's Suffering is an in-combat time ramp, not an ability trigger,
     # so its amp row survives the autos-only window and its burn does not.
     assert held["total_damage"] == pytest.approx(
-        bare["total_damage"]
-        + held["breakdown"].get(f"damage_amp_{item}", {}).get("total_damage", 0.0)
+        bare["total_damage"] + held["breakdown"].get(f"damage_amp_{item}", {}).get("total_damage", 0.0)
     )
 
 
-@pytest.mark.parametrize(
-    "item", ["Fated Ashes", "Liandry's Torment", "Blackfire Torch"]
-)
+@pytest.mark.parametrize("item", ["Fated Ashes", "Liandry's Torment", "Blackfire Torch"])
 def test_the_same_burn_lights_once_an_ability_lands(item):
     """Control: a casting window arms every burn, exactly on the ledger."""
     held = _fight([item], "timed")
@@ -178,23 +165,16 @@ def test_the_hatefog_burn_tail_keys_off_the_accepted_r_cast():
     presence of an ``R`` in the priced kit, which is the R's own tail with no
     R cast.  The full order casts R and the tail is real.
     """
-    q_only = _fight(
-        ["Liandry's Torment", "Malignance"], "one_rotation", cast_order=["Q"]
-    )
+    q_only = _fight(["Liandry's Torment", "Malignance"], "one_rotation", cast_order=["Q"])
     q_only_bare = _fight(["Liandry's Torment"], "one_rotation", cast_order=["Q"])
     full = _fight(["Liandry's Torment", "Malignance"], "one_rotation")
     full_bare = _fight(["Liandry's Torment"], "one_rotation")
 
     burn = "burn_Liandry's Torment"
     assert q_only["breakdown"][burn]["total_damage"] == pytest.approx(37.5)
-    assert q_only["breakdown"][burn]["total_damage"] == pytest.approx(
-        q_only_bare["breakdown"][burn]["total_damage"]
-    )
+    assert q_only["breakdown"][burn]["total_damage"] == pytest.approx(q_only_bare["breakdown"][burn]["total_damage"])
     assert full["breakdown"][burn]["total_damage"] == pytest.approx(100.0)
-    assert (
-        full["breakdown"][burn]["total_damage"]
-        > full_bare["breakdown"][burn]["total_damage"]
-    )
+    assert full["breakdown"][burn]["total_damage"] > full_bare["breakdown"][burn]["total_damage"]
 
 
 def _vayne(fight_mode):

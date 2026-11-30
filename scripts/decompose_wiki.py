@@ -35,10 +35,7 @@ def _anchored_out_root() -> Path:
     """Resolve --out-root, refusing any path outside the repository."""
     root = Path(OUT_ROOT) if OUT_ROOT else _REPO_ROOT / "data"
     resolved = root.resolve()
-    if (
-        _REPO_ROOT.resolve() not in resolved.parents
-        and resolved != _REPO_ROOT.resolve()
-    ):
+    if _REPO_ROOT.resolve() not in resolved.parents and resolved != _REPO_ROOT.resolve():
         raise SystemExit(f"--out-root {root} is outside the repository ({_REPO_ROOT})")
     return resolved
 
@@ -53,9 +50,7 @@ UA = "Scryglass-wiki-decompose/0.1 (research)"
 
 def _client(timeout: int) -> httpx.Client:
     """One wiki session: the research User-Agent, redirects followed."""
-    return httpx.Client(
-        timeout=timeout, headers={"User-Agent": UA}, follow_redirects=True
-    )
+    return httpx.Client(timeout=timeout, headers={"User-Agent": UA}, follow_redirects=True)
 
 
 def api(client: httpx.Client, params: Mapping[str, str]) -> dict[str, Any]:
@@ -88,10 +83,7 @@ def build_index(out: Path) -> int:
                 pages[p["title"]] = {
                     "pageid": pid,
                     "len": p.get("length", 0),
-                    "cats": [
-                        x["title"].replace("Category:", "")
-                        for x in p.get("categories", [])
-                    ],
+                    "cats": [x["title"].replace("Category:", "") for x in p.get("categories", [])],
                 }
             cont = d.get("continue")
             if not cont:
@@ -141,13 +133,7 @@ def revision_rows(client: httpx.Client) -> Iterator[tuple[int, int, str, int, st
             revisions = page.get("revisions") or []
             if not revisions:
                 continue
-            yield (
-                int(page["pageid"]),
-                int(page["ns"]),
-                str(page["title"]),
-                int(revisions[0]["revid"]),
-                str(revisions[0]["timestamp"]),
-            )
+            yield (int(page["pageid"]), int(page["ns"]), str(page["title"]), int(revisions[0]["revid"]), str(revisions[0]["timestamp"]))
         cont = payload.get("continue")
         if not cont:
             return
@@ -177,15 +163,7 @@ def build_wiki_db(out: Path, client: httpx.Client | None = None) -> int:
 def fetch_wikitext(title: str, out: Path) -> Path | None:
     with _client(timeout=120) as c:
         d = api(
-            c,
-            {
-                "action": "query",
-                "titles": title,
-                "prop": "revisions",
-                "rvprop": "content|ids",
-                "rvslots": "main",
-                "formatversion": "2",
-            },
+            c, {"action": "query", "titles": title, "prop": "revisions", "rvprop": "content|ids", "rvslots": "main", "formatversion": "2"}
         )
         for page in d.get("query", {}).get("pages", []):
             if "missing" in page:
@@ -205,11 +183,7 @@ def fetch_wikitext(title: str, out: Path) -> Path | None:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--index", action="store_true")
-    ap.add_argument(
-        "--wiki-db",
-        action="store_true",
-        help="rebuild the revision index the reviewed-packet gate reads",
-    )
+    ap.add_argument("--wiki-db", action="store_true", help="rebuild the revision index the reviewed-packet gate reads")
     ap.add_argument("--fetch", metavar="TITLE")
     ap.add_argument("--fetch-family", metavar="FAMILY")
     ap.add_argument("--limit", type=int, default=10)
@@ -236,9 +210,7 @@ def main():
         return
     if args.fetch_family:
         index = json.loads(INDEX_PATH.read_text())
-        members = [t for t in index if args.fetch_family.lower() in t.lower()][
-            : args.limit
-        ]
+        members = [t for t in index if args.fetch_family.lower() in t.lower()][: args.limit]
         for t in members:
             dest = fetch_wikitext(t, RAW_DIR)
             print(f"  {t} -> {dest}")

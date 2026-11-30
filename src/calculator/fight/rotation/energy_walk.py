@@ -9,6 +9,7 @@ from ..state import FightState
 from .cast_plan import _cast_admission_events, _CastAdmission, _resource_timeline
 from .cast_schedule import _CAST_SCHEDULE_EPS
 
+
 def _apply_energy_resource_limits(state: FightState, plan: CastPlan) -> CastPlan:
     base_maximum = float(state.champion_stats["max_mana"])
     remaining = base_maximum
@@ -22,10 +23,10 @@ def _apply_energy_resource_limits(state: FightState, plan: CastPlan) -> CastPlan
 
     schedule_owners = sorted({item_effects.resolved_item_name(item) for item in state.items})
     restore_slot = declared_sustain(schedule_owners, ManaSpentHealRule)
-    timeline = _resource_timeline(state, events, restore_producer="" if restore_slot is None else restore_slot.owner,)
+    timeline = _resource_timeline(state, events, restore_producer="" if restore_slot is None else restore_slot.owner)
     heapq.heapify(timeline)
     while timeline:
-        (cast_time, _phase, _order_index, ordinal, kind, key, restore_amount,) = heapq.heappop(timeline)
+        cast_time, _phase, _order_index, ordinal, kind, key, restore_amount = heapq.heappop(timeline)
         maximum = base_maximum + (maximum_bonus if cast_time < maximum_bonus_until else 0.0)
         remaining = min(maximum, remaining + max(0.0, cast_time - previous_time) * regen)
         previous_time = cast_time
@@ -39,7 +40,7 @@ def _apply_energy_resource_limits(state: FightState, plan: CastPlan) -> CastPlan
             admission.omit(key)
             continue
         cost = float(ability_field(info, "resource_cost"))
-        if (cost > 0.0 and state.actualizer_active_until > cast_time + _CAST_SCHEDULE_EPS):
+        if cost > 0.0 and state.actualizer_active_until > cast_time + _CAST_SCHEDULE_EPS:
             cost *= state.actualizer_resource_cost_multiplier
         if cost > remaining + _CAST_SCHEDULE_EPS:
             admission.omit(key)
@@ -50,13 +51,13 @@ def _apply_energy_resource_limits(state: FightState, plan: CastPlan) -> CastPlan
         cast_maximum_bonus = float(ability_field(info, "resource_maximum_bonus"))
         if cast_maximum_bonus > 0:
             maximum_bonus = max(maximum_bonus, cast_maximum_bonus)
-            maximum_bonus_until = max(maximum_bonus_until, cast_time + float(ability_field(info, "resource_maximum_bonus_duration")),)
+            maximum_bonus_until = max(maximum_bonus_until, cast_time + float(ability_field(info, "resource_maximum_bonus_duration")))
             maximum = base_maximum + maximum_bonus
             if maximum_bonus_until <= state.fight_duration_seconds + _CAST_SCHEDULE_EPS:
-                heapq.heappush(timeline, (maximum_bonus_until, 0, -3, ordinal, "maximum_expiry", key, 0.0),)
+                heapq.heappush(timeline, (maximum_bonus_until, 0, -3, ordinal, "maximum_expiry", key, 0.0))
 
         restored = admission.restore_for(info)
         remaining = min(maximum, remaining + restored)
-        admission.accept(key, ordinal, cast_time, resource_before=before, resource_restored=restored, resource_after=remaining,)
+        admission.accept(key, ordinal, cast_time, resource_before=before, resource_restored=restored, resource_after=remaining)
 
     return admission.cast_plan(resource_remaining=remaining)

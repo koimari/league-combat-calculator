@@ -7,16 +7,18 @@ from types import MappingProxyType
 from typing import Any
 
 from ..item_behavior import Compilability, Compilable, EngineLane
-from ..trigger_stream import (CAPABILITIES, SELF_SCOPED_DELIVERIES, Engine, HolderPacket, HolderStacking, packet_source_literal,)
+from ..trigger_stream import CAPABILITIES, SELF_SCOPED_DELIVERIES, Engine, HolderPacket, HolderStacking, packet_source_literal
 from .identity import MechanicId
 from .tagged import tag_for
 from .views.view_tag import ViewTag
+
 
 @dataclass(frozen=True, slots=True)
 class MechanicView:
     compilability: Compilability
     view_tags: Mapping[EngineLane, ViewTag]
     holder_stacking: HolderStacking | None
+
 
 @dataclass(frozen=True, slots=True)
 class CapabilityView:
@@ -38,9 +40,11 @@ class CapabilityView:
             if not isinstance(view.compilability, Compilable)
         )
 
+
 _LANES_OF: Mapping[Engine, tuple[EngineLane, ...]] = MappingProxyType(
     {Engine.PAIR: (EngineLane.PAIR_ENGINE,), Engine.WALK: (EngineLane.RECEIPT_WALK, EngineLane.COMPILED_SCORE_WALK)}
 )
+
 
 @cache
 def declared_view_tags() -> Mapping[MechanicId, Mapping[EngineLane, ViewTag]]:
@@ -58,6 +62,7 @@ def declared_view_tags() -> Mapping[MechanicId, Mapping[EngineLane, ViewTag]]:
                     )
     return MappingProxyType({mechanic: MappingProxyType(declared) for mechanic, declared in tags.items()})
 
+
 @cache
 def pair_preview_mechanics() -> frozenset[str]:
     previewed: set[str] = set()
@@ -70,17 +75,18 @@ def pair_preview_mechanics() -> frozenset[str]:
         previewed.update(walk.mechanic for walk in CAPABILITIES.values() if walk.pair_of == mechanic)
     return frozenset(previewed)
 
+
 def _rows_previewing(result_breakdown: Mapping[str, Any], mechanics: frozenset[str]) -> frozenset[str]:
     if not mechanics:
         return frozenset()
     return frozenset(
-        source
-        for source, entry in result_breakdown.items()
-        if isinstance(entry, Mapping) and entry.get("pair_preview_of") in mechanics
+        source for source, entry in result_breakdown.items() if isinstance(entry, Mapping) and entry.get("pair_preview_of") in mechanics
     )
+
 
 def pair_preview_sources(result_breakdown: Mapping[str, Any]) -> frozenset[str]:
     return _rows_previewing(result_breakdown, pair_preview_mechanics())
+
 
 @cache
 def walk_repriced_mechanics() -> frozenset[str]:
@@ -98,18 +104,21 @@ def walk_repriced_mechanics() -> frozenset[str]:
             repriced.add(capability.pair_of)
     return frozenset(repriced) & previews
 
+
 @cache
 def dropped_preview_mechanics() -> frozenset[str]:
     return pair_preview_mechanics() - walk_repriced_mechanics()
 
+
 def dropped_pair_previews(result_breakdown: Mapping[str, Any]) -> frozenset[str]:
     return _rows_previewing(result_breakdown, dropped_preview_mechanics())
+
 
 @cache
 def arming_stacking() -> Mapping[str, tuple[MechanicId, HolderStacking]]:
     return MappingProxyType(
         {
-            source: (MechanicId(capability.mechanic), capability.holder_stacking,)
+            source: (MechanicId(capability.mechanic), capability.holder_stacking)
             for capability in CAPABILITIES.values()
             if capability.holder_stacking is not None
             and not isinstance(capability.packet_source, SELF_SCOPED_DELIVERIES)

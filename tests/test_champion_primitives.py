@@ -10,11 +10,7 @@ import pytest
 
 from src.calculator.ability_spec import DamageClass
 from src.calculator.champions import parse_champion_abilities
-from src.calculator.champions.module_helpers import (
-    innate_on_hit,
-    named_damage,
-    no_damage,
-)
+from src.calculator.champions.module_helpers import innate_on_hit, named_damage, no_damage
 from src.calculator.champions.shared_mechanics import (
     capped_option,
     damage_reduction_window,
@@ -112,18 +108,12 @@ class TestExtractCastTime:
 
     def test_scaling_text_takes_base_value(self) -> None:
         """Level/AS-scaled cast times read the first (slowest) value."""
-        assert extract_cast_time(
-            {"castTime": "0.25 / 0.225 / 0.2 / 0.175 (based on level)"}
-        ) == pytest.approx(0.25)
-        assert extract_cast_time(
-            {"castTime": "0.25 : 0.1 (based on bonus attack speed)"}
-        ) == pytest.approx(0.25)
+        assert extract_cast_time({"castTime": "0.25 / 0.225 / 0.2 / 0.175 (based on level)"}) == pytest.approx(0.25)
+        assert extract_cast_time({"castTime": "0.25 : 0.1 (based on bonus attack speed)"}) == pytest.approx(0.25)
 
     def test_windup_percentage_reads_at_base_seconds(self) -> None:
         """'80% of X's windup time (0.4 at base...)': 80 is not seconds."""
-        assert extract_cast_time(
-            {"castTime": "80% of Senna's windup time (0.4 at base attack speed)"}
-        ) == pytest.approx(0.4)
+        assert extract_cast_time({"castTime": "80% of Senna's windup time (0.4 at base attack speed)"}) == pytest.approx(0.4)
 
     def test_pure_windup_text_is_instant(self) -> None:
         assert extract_cast_time({"castTime": "Attack Windup Time"}) == 0.0
@@ -151,9 +141,7 @@ class TestTargetDebuffDurations:
 
     @pytest.mark.parametrize(("champion", "slot", "level", "duration"), _SHREDS)
     def test_shred_declares_its_duration(self, champion, slot, level, duration) -> None:
-        abilities = parse_champion_abilities(
-            get_champion(champion), level, 100.0, champion_stats={}
-        )
+        abilities = parse_champion_abilities(get_champion(champion), level, 100.0, champion_stats={})
         debuff = abilities[slot]["target_debuff"]
         assert debuff["duration"] == pytest.approx(duration)
 
@@ -165,27 +153,14 @@ class TestTargetDebuffDurations:
 
 def _row(attribute: str, values: list, units: list | None = None) -> dict:
     """One effects[].leveling[] entry with a single modifier."""
-    return {
-        "attribute": attribute,
-        "modifiers": [{"values": values, "units": units or [""] * len(values)}],
-    }
+    return {"attribute": attribute, "modifiers": [{"values": values, "units": units or [""] * len(values)}]}
 
 
-def _json(
-    name: str = "Test Ability",
-    rows: list | None = None,
-    description: str = "",
-    cooldowns: list | None = None,
-) -> dict:
+def _json(name: str = "Test Ability", rows: list | None = None, description: str = "", cooldowns: list | None = None) -> dict:
     """One ability JSON entry: a name, one effect and its leveling rows."""
-    ability: dict = {
-        "name": name,
-        "effects": [{"description": description, "leveling": rows or []}],
-    }
+    ability: dict = {"name": name, "effects": [{"description": description, "leveling": rows or []}]}
     if cooldowns is not None:
-        ability["cooldown"] = {
-            "modifiers": [{"values": cooldowns, "units": [""] * len(cooldowns)}]
-        }
+        ability["cooldown"] = {"modifiers": [{"values": cooldowns, "units": [""] * len(cooldowns)}]}
     return ability
 
 
@@ -211,10 +186,7 @@ class TestCappedOption:
     def test_it_clamps_between_zero_and_the_cap(self) -> None:
         ctx = _ctx(options={"n": 9}, option_defaults={"n": 0})
         assert capped_option(ctx, "n", 5) == 5
-        assert (
-            capped_option(_ctx(options={"n": -3}, option_defaults={"n": 0}), "n", 5)
-            == 0
-        )
+        assert capped_option(_ctx(options={"n": -3}, option_defaults={"n": 0}), "n", 5) == 0
 
     def test_it_reads_the_declared_default_when_unset(self) -> None:
         assert capped_option(_ctx(option_defaults={"n": 2}), "n", 5) == 2
@@ -229,9 +201,7 @@ class TestPerLevelRow:
     """A base stated once per champion level, read at the level."""
 
     def test_it_reads_the_long_row_at_the_champion_level(self) -> None:
-        ctx = _ctx(
-            "W", abilities={"W": [_json(rows=[_row("Shield", list(range(1, 21)))])]}
-        )
+        ctx = _ctx("W", abilities={"W": [_json(rows=[_row("Shield", list(range(1, 21)))])]})
         assert per_level_row(ctx, "Shield", champion="TestChamp") == 9.0
 
     def test_an_absent_entry_prices_nothing(self) -> None:
@@ -245,12 +215,7 @@ class TestPerLevelRow:
     def test_a_module_may_keep_its_own_refusal_text(self) -> None:
         ctx = _ctx("W", abilities={"W": [_json()]})
         with pytest.raises(ValueError, match="Viktor Q shield leveling row"):
-            per_level_row(
-                ctx,
-                "Shield",
-                champion="Viktor",
-                stop="Viktor Q shield leveling row is unavailable",
-            )
+            per_level_row(ctx, "Shield", champion="Viktor", stop="Viktor Q shield leveling row is unavailable")
 
 
 class TestReducedSecondaryHits:
@@ -258,13 +223,7 @@ class TestReducedSecondaryHits:
 
     @staticmethod
     def _ability() -> dict:
-        return _json(
-            "Bolt",
-            rows=[
-                _row("Physical Damage", [100, 100, 100, 100, 100]),
-                _row("Reduced Damage", [60, 60, 60, 60, 60]),
-            ],
-        )
+        return _json("Bolt", rows=[_row("Physical Damage", [100, 100, 100, 100, 100]), _row("Reduced Damage", [60, 60, 60, 60, 60])])
 
     def _entry(self, targets: int, **kwargs) -> dict:
         ctx = _ctx(options={"n": targets}, option_defaults={"n": 0})
@@ -286,10 +245,7 @@ class TestReducedSecondaryHits:
         assert entry["total_raw"] == pytest.approx(220.0)
         assert [part.count for part in entry["parts"]] == [1, 2]
         assert all(part.time_offset == 0.0 for part in entry["parts"])
-        assert entry["detail"] == (
-            "primary hit + 2 secondary target(s) at the sourced 60% Reduced Damage "
-            "row each"
-        )
+        assert entry["detail"] == ("primary hit + 2 secondary target(s) at the sourced 60% Reduced Damage " "row each")
 
     def test_one_target_certifies_the_single_hit_instead(self) -> None:
         entry = self._entry(0)
@@ -364,26 +320,15 @@ class TestTickedChannel:
 class TestMultiPassDamage:
     """One cast delivered as several sourced rows."""
 
-    _ABILITY = _json(
-        "Grenade",
-        rows=[
-            _row("Initial Magic Damage", [50, 60, 70]),
-            _row("Return Magic Damage", [30, 40, 50]),
-        ],
-    )
+    _ABILITY = _json("Grenade", rows=[_row("Initial Magic Damage", [50, 60, 70]), _row("Return Magic Damage", [30, 40, 50])])
 
     def _entry(self, *passes, rank: int = 2) -> dict:
         slot = multi_pass_damage("magic", passes=passes, detail="two passes")
-        return slot(
-            _ctx("W", abilities={"W": [self._ABILITY]}, ability_ranks={"W": rank})
-        )
+        return slot(_ctx("W", abilities={"W": [self._ABILITY]}, ability_ranks={"W": rank}))
 
     def test_each_pass_lands_at_its_authored_offset(self) -> None:
         entry = self._entry(("Initial Magic Damage", 0.25), ("Return Magic Damage", 2))
-        assert [(part.amount, part.time_offset) for part in entry["parts"]] == [
-            (60.0, 0.25),
-            (40.0, 2),
-        ]
+        assert [(part.amount, part.time_offset) for part in entry["parts"]] == [(60.0, 0.25), (40.0, 2)]
         assert entry["total_raw"] == pytest.approx(100.0)
         assert entry["detail"] == "two passes"
 
@@ -401,15 +346,9 @@ class TestEmpoweredAutoEntry:
     _PROC = {"name": "Starfire", "damage_per_hit": 40.0, "damage_type": "magic"}
 
     def test_the_rider_is_the_rows_one_untimed_basic_damage_part(self) -> None:
-        entry = empowered_auto_entry(
-            _json("Empower"), 3, "magic", 125.0, cooldown=7.0, detail="one"
-        )
+        entry = empowered_auto_entry(_json("Empower"), 3, "magic", 125.0, cooldown=7.0, detail="one")
         (part,) = entry["parts"]
-        assert (part.amount, part.basic_damage, part.time_offset) == (
-            125.0,
-            True,
-            None,
-        )
+        assert (part.amount, part.basic_damage, part.time_offset) == (125.0, True, None)
         assert entry["total_raw"] == 125.0
         assert "on_hit" not in entry
         assert entry["empowers_next_auto"] is True
@@ -433,9 +372,7 @@ class TestEmpoweredAutoEntry:
 
     def test_a_row_with_no_cached_name_is_refused(self) -> None:
         with pytest.raises(KeyError, match="carries no 'name'"):
-            empowered_auto_entry(
-                {"effects": []}, 3, "magic", 125.0, cooldown=0.0, detail="x"
-            )
+            empowered_auto_entry({"effects": []}, 3, "magic", 125.0, cooldown=0.0, detail="x")
 
 
 class TestAttackSpeedSteroid:
@@ -445,22 +382,15 @@ class TestAttackSpeedSteroid:
 
     def _entry(self, window: float) -> dict:
         ctx = _ctx("W", option_defaults={"fight_duration_seconds": window})
-        return attack_speed_steroid(
-            ctx, self._ABILITY, 2, duration=4.0, aside="and nothing else"
-        )
+        return attack_speed_steroid(ctx, self._ABILITY, 2, duration=4.0, aside="and nothing else")
 
     def test_a_window_shorter_than_the_fight_is_time_weighted(self) -> None:
         entry = self._entry(8.0)
         assert entry["stat_buff"]["bonus_attack_speed"] == pytest.approx(25.0)
-        assert entry["detail"] == (
-            "+50% bonus attack speed for 4s (25% over the fight window); "
-            "and nothing else"
-        )
+        assert entry["detail"] == ("+50% bonus attack speed for 4s (25% over the fight window); " "and nothing else")
 
     def test_a_fight_with_no_window_takes_the_whole_grant(self) -> None:
-        assert self._entry(0.0)["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-            50.0
-        )
+        assert self._entry(0.0)["stat_buff"]["bonus_attack_speed"] == pytest.approx(50.0)
 
     def test_a_missing_row_grants_nothing_rather_than_a_literal(self) -> None:
         ctx = _ctx("W", option_defaults={"fight_duration_seconds": 0.0})
@@ -486,9 +416,7 @@ class TestMoveSpeedGrant:
     def test_a_zero_grant_still_publishes_its_row(self) -> None:
         """A row that says nothing is granted must not vanish."""
         ctx = _ctx("W", option_defaults={"fight_duration_seconds": 0.0})
-        entry = move_speed_grant(
-            ctx, {}, granted=0.0, duration=5.0, detail=lambda published: "none"
-        )
+        entry = move_speed_grant(ctx, {}, granted=0.0, duration=5.0, detail=lambda published: "none")
         assert entry["stat_buff"] == {"move_speed_percent": 0.0}
 
 
@@ -499,38 +427,18 @@ class TestPerLevelOnHit:
 
     def test_the_row_is_the_per_level_number_plus_the_ap_share(self) -> None:
         ctx = _ctx("P", abilities={"P": [self._P]}, option_defaults={"n": 3})
-        entry = per_level_on_hit(
-            ctx,
-            ap_ratio=0.20,
-            count_option="n",
-            detail=lambda per_hit, count: f"{count} x {per_hit:g}",
-        )
+        entry = per_level_on_hit(ctx, ap_ratio=0.20, count_option="n", detail=lambda per_hit, count: f"{count} x {per_hit:g}")
         assert entry["on_hit"]["damage_per_hit"] == pytest.approx(38.0)
         assert entry["on_hit"]["max_procs"] == 3
         assert entry["detail"] == "3 x 38"
 
     def test_a_row_worth_nothing_emits_nothing(self) -> None:
-        ctx = _ctx(
-            "P",
-            abilities={"P": [_json("Fired Up!")]},
-            stats={"ability_power": 0.0},
-            option_defaults={"n": 3},
-        )
-        assert (
-            per_level_on_hit(
-                ctx, ap_ratio=0.20, count_option="n", detail=lambda per_hit, count: ""
-            )
-            is None
-        )
+        ctx = _ctx("P", abilities={"P": [_json("Fired Up!")]}, stats={"ability_power": 0.0}, option_defaults={"n": 3})
+        assert per_level_on_hit(ctx, ap_ratio=0.20, count_option="n", detail=lambda per_hit, count: "") is None
 
     def test_an_absent_innate_emits_nothing(self) -> None:
         ctx = _ctx("P", abilities={}, option_defaults={"n": 3})
-        assert (
-            per_level_on_hit(
-                ctx, ap_ratio=0.20, count_option="n", detail=lambda per_hit, count: ""
-            )
-            is None
-        )
+        assert per_level_on_hit(ctx, ap_ratio=0.20, count_option="n", detail=lambda per_hit, count: "") is None
 
 
 class TestInnateZeroRows:
@@ -538,9 +446,7 @@ class TestInnateZeroRows:
 
     def test_an_innate_authored_elsewhere_keeps_a_named_zero_row(self) -> None:
         ctx = _ctx("P", abilities={"P": [_json("Soul Eater", cooldowns=[9, 9, 9])]})
-        entry = innate_zero_row(
-            ctx, detail="the heal rule authors it", dmg_type="physical"
-        )
+        entry = innate_zero_row(ctx, detail="the heal rule authors it", dmg_type="physical")
         assert entry["name"] == "Soul Eater"
         assert (entry["rank"], entry["cooldown"], entry["total_raw"]) == (9, 0.0, 0.0)
         assert entry["damage_type"] == "physical"
@@ -548,15 +454,10 @@ class TestInnateZeroRows:
         assert entry["detail"] == "the heal rule authors it"
 
     def test_an_unreachable_trigger_quotes_its_sourced_magnitude(self) -> None:
-        innate = _json(
-            "Surprise", rows=[_row("Bonus True Damage", list(range(100, 120)))]
-        )
+        innate = _json("Surprise", rows=[_row("Bonus True Damage", list(range(100, 120)))])
         ctx = _ctx("P", abilities={"P": [innate]})
         entry = unreachable_innate(
-            ctx,
-            row="Bonus True Damage",
-            dmg_type="true",
-            detail=lambda context, would_be: f"{would_be:g} at level {context.level}",
+            ctx, row="Bonus True Damage", dmg_type="true", detail=lambda context, would_be: f"{would_be:g} at level {context.level}"
         )
         assert entry["total_raw"] == 0.0
         assert entry["damage_type"] == "true"
@@ -565,12 +466,7 @@ class TestInnateZeroRows:
     def test_both_answer_none_when_the_innate_is_absent(self) -> None:
         ctx = _ctx("P", abilities={})
         assert innate_zero_row(ctx, detail="x") is None
-        assert (
-            unreachable_innate(
-                ctx, row="Bonus True Damage", dmg_type="true", detail=lambda c, w: ""
-            )
-            is None
-        )
+        assert unreachable_innate(ctx, row="Bonus True Damage", dmg_type="true", detail=lambda c, w: "") is None
 
 
 class TestDamageReductionWindow:
@@ -579,13 +475,7 @@ class TestDamageReductionWindow:
     @staticmethod
     def _alistar_ctx() -> SlotCtx:
         champion = get_champion("Alistar")
-        return _ctx(
-            "R",
-            champion_name="Alistar",
-            abilities=champion["abilities"],
-            level=18,
-            ability_ranks={"R": 3},
-        )
+        return _ctx("R", champion_name="Alistar", abilities=champion["abilities"], level=18, ability_ranks={"R": 3})
 
     def _window(self, ctx: SlotCtx) -> dict:
         return damage_reduction_window(
@@ -605,26 +495,19 @@ class TestDamageReductionWindow:
         assert state["kind"] == "damage_modifier"
         assert 0.0 < state["multiplier"] < 1.0
         assert state["duration"] > 0.0
-        assert state["damage_classes"] == frozenset(
-            {DamageClass.PHYSICAL, DamageClass.MAGIC}
-        )
+        assert state["damage_classes"] == frozenset({DamageClass.PHYSICAL, DamageClass.MAGIC})
         assert entry["detail"].endswith("s")
         assert len(state["source_atoms"]) == 2
 
     def test_a_percentage_atom_in_other_units_is_refused(self, monkeypatch) -> None:
         module = "src.calculator.champions.shared_mechanics"
-        monkeypatch.setattr(
-            f"{module}.required_ranked_attribute_atom",
-            lambda *args, **kwargs: (55.0, {"units": ["s"]}),
-        )
+        monkeypatch.setattr(f"{module}.required_ranked_attribute_atom", lambda *args, **kwargs: (55.0, {"units": ["s"]}))
         with pytest.raises(ValueError, match="Alistar R damage-reduction atom"):
             self._window(self._alistar_ctx())
 
     def test_a_duration_atom_in_other_units_is_refused(self, monkeypatch) -> None:
         module = "src.calculator.champions.shared_mechanics"
-        monkeypatch.setattr(
-            f"{module}.required_ability_atom", lambda *args, **kwargs: {"units": ["%"]}
-        )
+        monkeypatch.setattr(f"{module}.required_ability_atom", lambda *args, **kwargs: {"units": ["%"]})
         with pytest.raises(ValueError, match="Alistar R active-duration atom"):
             self._window(self._alistar_ctx())
 
@@ -657,9 +540,7 @@ class TestSlotWrappers:
             raise AssertionError("the body must not run for an unlearned slot")
 
         ctx = _ctx("W", abilities={"W": [_json()]}, ability_ranks={"W": 0})
-        assert ranked_packet_slot(self._packet({"detail": "stub"}), body)(ctx) == {
-            "detail": "stub"
-        }
+        assert ranked_packet_slot(self._packet({"detail": "stub"}), body)(ctx) == {"detail": "stub"}
         assert ranked_packet_slot(self._packet(None), body)(_ctx("W")) is None
 
     def test_a_self_shield_rides_the_slots_first_damage_event(self) -> None:
@@ -679,21 +560,13 @@ class TestSlotWrappers:
 
     def test_an_unlearned_slot_grants_no_shield(self) -> None:
         wrapped = with_self_shield(
-            self._packet({"rank": 0}),
-            shield=lambda ctx: 1.0,
-            window=2.0,
-            source="Mana Barrier",
-            detail=lambda ctx, shield: "never",
+            self._packet({"rank": 0}), shield=lambda ctx: 1.0, window=2.0, source="Mana Barrier", detail=lambda ctx, shield: "never"
         )
         assert wrapped(_ctx()) == {"rank": 0}
 
     def test_an_absent_row_grants_no_shield(self) -> None:
         wrapped = with_self_shield(
-            self._packet(None),
-            shield=lambda ctx: 1.0,
-            window=2.0,
-            source="Mana Barrier",
-            detail=lambda ctx, shield: "never",
+            self._packet(None), shield=lambda ctx: 1.0, window=2.0, source="Mana Barrier", detail=lambda ctx, shield: "never"
         )
         assert wrapped(_ctx()) is None
 
@@ -705,9 +578,7 @@ class TestAdditiveModuleHelpers:
         ctx = _ctx("W", abilities={"W": [_json("Meditate", cooldowns=[20, 19, 18])]})
         entry = no_damage(ctx, name="Meditate", reason="channel", dmg_type="physical")
         assert (entry["damage_type"], entry["cooldown"]) == ("physical", 19)
-        stated = no_damage(
-            ctx, name="Meditate", reason="channel", dmg_type="physical", cooldown=0.0
-        )
+        stated = no_damage(ctx, name="Meditate", reason="channel", dmg_type="physical", cooldown=0.0)
         assert stated["cooldown"] == 0.0
 
     def test_no_damage_still_answers_none_for_an_unlearned_slot(self) -> None:
@@ -716,9 +587,7 @@ class TestAdditiveModuleHelpers:
 
     def test_innate_on_hit_takes_the_kits_own_name_and_detail(self) -> None:
         ctx = _ctx("P", abilities={"P": [_json("P", rows=[_row("Bonus", [1, 2, 3])])]})
-        entry = innate_on_hit(
-            "Bonus", "magic", name="An Acquired Taste", detail="one stack"
-        )(ctx)
+        entry = innate_on_hit("Bonus", "magic", name="An Acquired Taste", detail="one stack")(ctx)
         assert entry["name"] == "An Acquired Taste"
         assert entry["detail"] == "one stack"
 
@@ -729,19 +598,8 @@ class TestAdditiveModuleHelpers:
         assert "detail" not in entry
 
     def test_named_damage_picks_its_row_from_the_fights_options(self) -> None:
-        ability = _json(
-            "Eep",
-            rows=[
-                _row("Magic Damage", [10, 20, 30, 40, 50]),
-                _row("Increased Damage", [15, 25, 35, 45, 55]),
-            ],
-        )
-        slot = named_damage(
-            lambda ctx: (
-                "Increased Damage" if ctx.option("epicenter") else "Magic Damage"
-            ),
-            "magic",
-        )
+        ability = _json("Eep", rows=[_row("Magic Damage", [10, 20, 30, 40, 50]), _row("Increased Damage", [15, 25, 35, 45, 55])])
+        slot = named_damage(lambda ctx: ("Increased Damage" if ctx.option("epicenter") else "Magic Damage"), "magic")
         ctx = _ctx(abilities={"Q": [ability]}, option_defaults={"epicenter": True})
         assert slot(ctx)["total_raw"] == 35.0
         plain = _ctx(abilities={"Q": [ability]}, option_defaults={"epicenter": False})
@@ -750,11 +608,7 @@ class TestAdditiveModuleHelpers:
     def test_named_damage_resolves_a_callable_entry_key_with_the_context(self) -> None:
         ability = _json("Shiv", rows=[_row("Magic Damage", [10, 20, 30, 40, 50])])
         ctx = _ctx(abilities={"Q": [ability]}, option_defaults={"execute": True})
-        entry = named_damage(
-            "Magic Damage",
-            "magic",
-            detail=lambda context: f"execute={context.option('execute')}",
-        )(ctx)
+        entry = named_damage("Magic Damage", "magic", detail=lambda context: f"execute={context.option('execute')}")(ctx)
         assert entry["detail"] == "execute=True"
 
     def test_named_damage_leaves_a_plain_entry_key_alone(self) -> None:

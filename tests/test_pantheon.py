@@ -11,13 +11,7 @@ class TestReviewedCrowdControl:
     """Shield Vault stuns, Grand Starfall slows, the rest control nothing."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert pantheon.MODULE_CC == {
-            "W": "stun",
-            "Q": "none",
-            "E": "none",
-            "R": "slow",
-            "P": "none",
-        }
+        assert pantheon.MODULE_CC == {"W": "stun", "Q": "none", "E": "none", "R": "slow", "P": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Pantheon")

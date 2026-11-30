@@ -44,10 +44,7 @@ sys.path.insert(0, str(REPO_ROOT))
 from src.calculator import item_coverage, item_source
 from src.calculator.bis import bis_payload
 from src.calculator.calculate import calculate_payload
-from src.calculator.role_quests import (
-    SUPPORT_QUEST_UPGRADED_STAGE,
-    support_quest_item_stage,
-)
+from src.calculator.role_quests import SUPPORT_QUEST_UPGRADED_STAGE, support_quest_item_stage
 from src.calculator.rune_effects import resolve_rune, rune_catalog
 
 LEVEL = 18
@@ -55,30 +52,11 @@ MODES = ("one_rotation", "time_based", "timed", "auto_only")
 #: The windows the item axis crosses.  ``auto_only`` is covered by the
 #: autos-off pair below rather than twice: with the flag set it casts
 #: nothing, so its item surface is the auto stream's.
-ITEM_WINDOWS = (
-    ("timed", True),
-    ("timed", False),
-    ("one_rotation", True),
-    ("time_based", True),
-    ("auto_only", True),
-)
+ITEM_WINDOWS = (("timed", True), ("timed", False), ("one_rotation", True), ("time_based", True), ("auto_only", True))
 #: The BIS axis is a named sample, not the full roster: one BIS request scores
 #: the whole candidate pool, so the axis exists to catch endpoint-level crashes
 #: and withhold notes, and a spread of archetypes reaches every scoring path.
-BIS_SAMPLE = (
-    "Vi",
-    "Kai'Sa",
-    "Karthus",
-    "Taliyah",
-    "Ahri",
-    "Ashe",
-    "Ziggs",
-    "Vayne",
-    "Darius",
-    "Shen",
-    "Yuumi",
-    "Braum",
-)
+BIS_SAMPLE = ("Vi", "Kai'Sa", "Karthus", "Taliyah", "Ahri", "Ashe", "Ziggs", "Vayne", "Darius", "Shen", "Yuumi", "Braum")
 #: Fight long enough to outlive every Lifeline window after a mid-fight trigger.
 EXPIRY_DURATION = 30.0
 
@@ -105,21 +83,14 @@ def _coarse(result):
     return {str(s) for s in _coverage(result["resp"]).get("coarse_sources", [])}
 
 
-def _slot_payload(
-    record: Mapping[str, Any], role_default: str = ""
-) -> dict[str, Any] | None:
+def _slot_payload(record: Mapping[str, Any], role_default: str = "") -> dict[str, Any] | None:
     """Route one item into its legal slot and role state."""
     name = str(record.get("name", ""))
     payload = {"items": [name], "role": role_default}
     if "BOOTS" in record.get("rank", []):
         tier = int(record.get("tier", 0))
         if tier == 3:
-            payload = {
-                "boots": name,
-                "items": [],
-                "role": "mid",
-                "role_quest_complete": True,
-            }
+            payload = {"boots": name, "items": [], "role": "mid", "role_quest_complete": True}
         else:
             payload = {"boots": name, "items": [], "role": role_default}
         if tier not in (2, 3):
@@ -149,32 +120,17 @@ GLOBAL_BUCKETS = ("keystone_unmodeled", "expiry_refusals", "enemy_item_entries")
 
 
 def _timed_payload(champ: str, **extra):
-    return {
-        "champion": champ,
-        "level": LEVEL,
-        "items": [],
-        "fight_mode": "timed",
-        "include_auto_attacks": True,
-        **extra,
-    }
+    return {"champion": champ, "level": LEVEL, "items": [], "fight_mode": "timed", "include_auto_attacks": True, **extra}
 
 
 @functools.cache
 def _catalog():
     """The populations every axis sweeps, read once per process."""
     champions = sorted(
-        str(entry.get("name"))
-        for entry in json.loads(
-            (REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8")
-        ).values()
+        str(entry.get("name")) for entry in json.loads((REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8")).values()
     )
-    raw_items = json.loads(
-        (REPO_ROOT / "data" / "items.json").read_text(encoding="utf-8")
-    )
-    records = sorted(
-        (item for item in raw_items.values() if item_source.is_ordinary_sr_item(item)),
-        key=lambda item: str(item.get("name")),
-    )
+    raw_items = json.loads((REPO_ROOT / "data" / "items.json").read_text(encoding="utf-8"))
+    records = sorted((item for item in raw_items.values() if item_source.is_ordinary_sr_item(item)), key=lambda item: str(item.get("name")))
     # The rune axis: every rune the catalog offers must compile (minor runes
     # and keystones alike are refused at the request boundary otherwise),
     # and every keystone is additionally swept through a fight per champion.
@@ -192,16 +148,10 @@ def _catalog():
     return {
         "champions": champions,
         "records": records,
-        "keystones": [
-            k["name"] for k in roster if k["row"] == 0 and k["name"] in compiled
-        ],
+        "keystones": [k["name"] for k in roster if k["row"] == 0 and k["name"] in compiled],
         "compiled": sorted(compiled),
         "unmodeled": sorted(unmodeled),
-        "certified_items": sorted(
-            str(r.get("name"))
-            for r in records
-            if item_coverage.certified_target_mechanics(str(r.get("name")))
-        ),
+        "certified_items": sorted(str(r.get("name")) for r in records if item_coverage.certified_target_mechanics(str(r.get("name")))),
     }
 
 
@@ -235,9 +185,7 @@ def _item_cells(sweep: CensusSweep) -> None:
     Each cell is compared against that champion's bare kit IN THE SAME
     WINDOW, so the entry is the item's contribution."""
     for mode, autos in ITEM_WINDOWS:
-        window = _timed_payload(
-            sweep.champion, fight_mode=mode, include_auto_attacks=autos
-        )
+        window = _timed_payload(sweep.champion, fight_mode=mode, include_auto_attacks=autos)
         base = _coarse(_probe(calculate_payload, window))
         for record in sweep.catalog["records"]:
             slotted = _slot_payload(record)
@@ -269,13 +217,7 @@ def _keystone_cells(sweep: CensusSweep, baseline: set) -> None:
 def _enemy_cells(sweep: CensusSweep) -> None:
     """Every certified-timeline item on this champion as the enemy."""
     for item in sweep.catalog["certified_items"]:
-        r = _probe(
-            calculate_payload,
-            _timed_payload(
-                "Ziggs",
-                enemies=[{"champion": sweep.champion, "level": LEVEL, "items": [item]}],
-            ),
-        )
+        r = _probe(calculate_payload, _timed_payload("Ziggs", enemies=[{"champion": sweep.champion, "level": LEVEL, "items": [item]}]))
         key = f"{sweep.champion}|{item}"
         if not r["ok"]:
             sweep.cells["certified_enemy_withholds"][key] = r["error"]
@@ -284,18 +226,13 @@ def _enemy_cells(sweep: CensusSweep) -> None:
 def _crossover_cells(sweep: CensusSweep) -> None:
     """The comparison curve."""
     champion = sweep.champion
-    r = _probe(
-        calculate_payload,
-        {"champion": champion, "level": LEVEL, "items": [], "include_crossover": True},
-    )
+    r = _probe(calculate_payload, {"champion": champion, "level": LEVEL, "items": [], "include_crossover": True})
     if not r["ok"]:
         sweep.cells["crossover_unavailable"][champion] = r["error"]
     else:
         status = r["resp"].get("comparison_curve_status") or {}
         if not r["resp"].get("comparison_curve") and not status.get("available", True):
-            sweep.cells["crossover_unavailable"][champion] = str(
-                status.get("reason", "curve absent")
-            )
+            sweep.cells["crossover_unavailable"][champion] = str(status.get("reason", "curve absent"))
 
 
 def _bis_cells(sweep: CensusSweep) -> None:
@@ -303,12 +240,7 @@ def _bis_cells(sweep: CensusSweep) -> None:
     if sweep.champion not in BIS_SAMPLE:
         return
     for mode in ("one_rotation", "timed"):
-        r = _probe(
-            bis_payload,
-            _timed_payload(
-                sweep.champion, fight_mode=mode, include_auto_attacks=mode == "timed"
-            ),
-        )
+        r = _probe(bis_payload, _timed_payload(sweep.champion, fight_mode=mode, include_auto_attacks=mode == "timed"))
         if not r["ok"]:
             sweep.cells["bis_errors"][f"{sweep.champion}|{mode}"] = r["error"]
 
@@ -335,19 +267,13 @@ def _global_cells():
     for item in cat["certified_items"]:
         r = _probe(
             calculate_payload,
-            _timed_payload(
-                "Ziggs",
-                fight_duration=EXPIRY_DURATION,
-                enemies=[{"champion": "Shen", "level": LEVEL, "items": [item]}],
-            ),
+            _timed_payload("Ziggs", fight_duration=EXPIRY_DURATION, enemies=[{"champion": "Shen", "level": LEVEL, "items": [item]}]),
         )
         if not r["ok"]:
             cells["expiry_refusals"][item] = r["error"]
 
     # 5. every item on an enemy, legally slotted.
-    bare = _coarse(_probe(calculate_payload, _timed_payload("Ziggs"))) | _coarse(
-        _probe(calculate_payload, _timed_payload("Shen"))
-    )
+    bare = _coarse(_probe(calculate_payload, _timed_payload("Ziggs"))) | _coarse(_probe(calculate_payload, _timed_payload("Shen")))
     for record in cat["records"]:
         slotted = _slot_payload(record)
         if slotted is None:
@@ -385,9 +311,7 @@ def _receipt(frontier):
     }
 
 
-def run_census(
-    shard: tuple[int, int] = (0, 1), workers: int | None = None
-) -> dict[str, Any]:
+def run_census(shard: tuple[int, int] = (0, 1), workers: int | None = None) -> dict[str, Any]:
     """Sweep every axis (or one shard of the champions) and return the receipt.
 
     Champions are swept one per worker process; the global buckets are swept
@@ -412,11 +336,7 @@ def restrict(receipt: Mapping[str, Any], shard: tuple[int, int]) -> dict[str, An
     """The part of a full receipt that ``run_census(shard)`` reproduces."""
     mine = set(_shard_champions(shard))
     frontier = {
-        bucket: {
-            key: value
-            for key, value in receipt["frontier"][bucket].items()
-            if key.split("|", 1)[0] in mine
-        }
+        bucket: {key: value for key, value in receipt["frontier"][bucket].items() if key.split("|", 1)[0] in mine}
         for bucket in CHAMPION_BUCKETS
     }
     for bucket in GLOBAL_BUCKETS:
@@ -445,9 +365,7 @@ def _frontier_pairs(frontier):
     return pairs
 
 
-def reconcile_residue(
-    receipt: Mapping[str, Any], champions: Collection[str] | None = None
-) -> dict[str, int | list[str]]:
+def reconcile_residue(receipt: Mapping[str, Any], champions: Collection[str] | None = None) -> dict[str, int | list[str]]:
     """Split the frontier into acknowledged rows and unacknowledged entries.
 
     Two failures, not one. An entry nothing acknowledges is the frontier
@@ -477,9 +395,7 @@ def _shard(text):
 
 def main(argv: list[str]) -> int:
     """CLI: ``run [--output PATH]`` or ``check PATH``; exit 1 on any frontier."""
-    parser = argparse.ArgumentParser(
-        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
-    )
+    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("command", choices=("run", "check"))
     parser.add_argument("path", nargs="?", type=Path, help="receipt to check")
     parser.add_argument("--output", type=Path, help="write the receipt here")
@@ -500,9 +416,7 @@ def main(argv: list[str]) -> int:
     total = receipt["counts"]["total"]
     if args.command == "run":
         if args.output:
-            args.output.write_text(
-                json.dumps(receipt, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-            )
+            args.output.write_text(json.dumps(receipt, indent=1, sort_keys=True) + "\n", encoding="utf-8")
             print(f"receipt -> {args.output}")
     else:
         pinned = json.loads(args.path.read_text(encoding="utf-8"))
@@ -524,9 +438,7 @@ def main(argv: list[str]) -> int:
         print(f"STALE ACKNOWLEDGEMENT (no longer reproduces): {entry}")
     if residue["unacknowledged"] or residue["stale_acknowledgements"]:
         return 1
-    other = total - sum(
-        len(sources) for sources in receipt["frontier"]["item_pair_coarse"].values()
-    )
+    other = total - sum(len(sources) for sources in receipt["frontier"]["item_pair_coarse"].values())
     return 0 if other == 0 else 1
 
 

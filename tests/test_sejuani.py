@@ -14,18 +14,10 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Sejuani")
-        assert sejuani.MODULE_CC == {
-            "Q": "knockup",
-            "W": CC_PER_PART,
-            "E": "immobilize",
-            "R": "stun",
-            "P": "none",
-        }
+        assert sejuani.MODULE_CC == {"Q": "knockup", "W": CC_PER_PART, "E": "immobilize", "R": "stun", "P": "none"}
         assert "knocking them up for 0.5 seconds" in cc_review.slot_text(data, "Q")
         # E applies two immobilize kinds in one cast.
-        assert "displaces slightly, and stuns them for 1 second" in cc_review.slot_text(
-            data, "E"
-        )
+        assert "displaces slightly, and stuns them for 1 second" in cc_review.slot_text(data, "E")
         # R's frost storm slows the enemies around the detonation, but the
         # cached text says the bola's own target is exempt.
         r_text = cc_review.slot_text(data, "R")
@@ -40,7 +32,5 @@ class TestReviewedCrowdControl:
         assert "knocks back minions and monsters hit" in w_text
         assert "slowing them by 75% for 0.25 seconds" in w_text
         assert sejuani.MODULE_CC["W"] == CC_PER_PART
-        abilities = parse_champion_abilities(
-            get_champion("Sejuani"), 18, 0.0, ability_ranks={"W": 5}
-        )
+        abilities = parse_champion_abilities(get_champion("Sejuani"), 18, 0.0, ability_ranks={"W": 5})
         assert [part.cc_kind for part in abilities["W"]["parts"]] == ["none", "slow"]

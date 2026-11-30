@@ -4,6 +4,7 @@ from collections.abc import Mapping, Sequence
 from itertools import chain
 from typing import Any
 
+
 def accumulate_support_values(
     applied: Sequence[float],
     fresh_entries: Sequence[tuple[str, int, int, bool]],
@@ -24,6 +25,7 @@ def accumulate_support_values(
             if is_heal:
                 healing_output[attacker_i] += amount
     return support_value, healing_output
+
 
 def accumulate_damage_totals(
     survival_rows: Sequence[Mapping[str, Any]],
@@ -58,5 +60,6 @@ def accumulate_damage_totals(
                         running += applied[aidx]
         totals.append(round(running, 1))
     return totals
+
 
 __all__ = ["accumulate_damage_totals", "accumulate_support_values"]

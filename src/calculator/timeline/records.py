@@ -23,11 +23,13 @@ SECONDARY_TARGETING_KINDS = frozenset(
     }
 )
 
+
 class TimelineScene(NamedTuple):
     all_actors: list[Combatant]
     incoming: MutableMapping[str, list[dict[str, Any]]]
     outgoing: MutableMapping[str, list[dict[str, Any]]]
     support_effects: MutableMapping[str, list[dict[str, Any]]]
+
 
 class Roster(NamedTuple):
     main: Combatant
@@ -35,6 +37,7 @@ class Roster(NamedTuple):
     enemy_actors: list[Combatant]
     enemy_attackers: list[Combatant]
     all_actors: list[Combatant]
+
 
 class Ledgers(NamedTuple):
     outgoing: defaultdict[str, list[dict[str, Any]]]
@@ -62,6 +65,7 @@ class Ledgers(NamedTuple):
     def scene(self, all_actors: list[Combatant]) -> TimelineScene:
         return TimelineScene(all_actors, self.incoming, self.outgoing, self.support_effects)
 
+
 class GreySubject(NamedTuple):
     name: str
     champion_data: Mapping[str, Any]
@@ -70,15 +74,18 @@ class GreySubject(NamedTuple):
     params: FightParams
     enemy_count: int
 
+
 class GreyDamage(NamedTuple):
     time: float
     post_mitigation: float
     pre_mitigation: float
 
+
 class GreyHeal(NamedTuple):
     time: float
     source: str
     amount: float
+
 
 class GreyShield(NamedTuple):
     time: float
@@ -86,10 +93,12 @@ class GreyShield(NamedTuple):
     amount: float
     window: float
 
+
 class GreyReceipts(NamedTuple):
     heals: list[GreyHeal]
     shields: list[GreyShield]
     summary: dict[str, float | str]
+
 
 class Walked(NamedTuple):
     program: Program

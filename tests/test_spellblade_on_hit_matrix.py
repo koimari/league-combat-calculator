@@ -30,10 +30,7 @@ DATA = json.loads((ROOT / "data" / "champions.json").read_text(encoding="utf-8")
 #   "generic"     — champion has no reviewed module (generic path)
 # effectiveness is the wiki reading; module_eff overrides for "override".
 REVIEWED = {
-    "Akshan": {
-        "P": {"status": "auto_stream", "eff": 1.0, "on_attack": True},
-        "E": {"status": "declared", "eff": 0.25},
-    },
+    "Akshan": {"P": {"status": "auto_stream", "eff": 1.0, "on_attack": True}, "E": {"status": "declared", "eff": 0.25}},
     "Aphelios": {
         "Q": {
             "status": "declared",
@@ -41,27 +38,14 @@ REVIEWED = {
             "parse_options": {"aphelios_main_weapon": "severum"},
             "note": "Onslaught (severum) 0.25; Duskwave (calibrum) 1.0 via module wrap",
         },
-        "R": {
-            "status": "out_of_scope",
-            "eff": 1.0,
-            "note": "Moonlight Vigil follow-up attacks unmodeled",
-        },
+        "R": {"status": "out_of_scope", "eff": 1.0, "note": "Moonlight Vigil follow-up attacks unmodeled"},
     },
-    "Ashe": {
-        "Q": {
-            "status": "auto_stream",
-            "eff": 1.0,
-            "note": "flurry autos; on-hit once per flurry",
-        }
-    },
+    "Ashe": {"Q": {"status": "auto_stream", "eff": 1.0, "note": "flurry autos; on-hit once per flurry"}},
     "Belveth": {
         "Q": {
             "status": "declared",
             "eff": 1.0,
-            "note": (
-                "26.15 removed the 75% on-hit rider reduction (patch notes: "
-                "Undocumented/Removed)"
-            ),
+            "note": ("26.15 removed the 75% on-hit rider reduction (patch notes: " "Undocumented/Removed)"),
         }
     },
     "Briar": {"Q": {"status": "declared", "eff": 1.0, "on_attack": True}},
@@ -71,31 +55,13 @@ REVIEWED = {
     "Fiora": {"Q": {"status": "declared", "eff": 1.0}},
     "Fizz": {"Q": {"status": "declared", "eff": 1.0}},
     "Gangplank": {"Q": {"status": "declared", "eff": 1.0, "on_attack": True}},
-    "Graves": {
-        "P": {
-            "status": "auto_stream",
-            "eff": 1.0,
-            "note": "pellet autos; first pellet applies on-hit",
-        }
-    },
+    "Graves": {"P": {"status": "auto_stream", "eff": 1.0, "note": "pellet autos; first pellet applies on-hit"}},
     "Irelia": {"Q": {"status": "declared", "eff": 1.0}},
-    "Katarina": {
-        "P": {"status": "declared", "eff": 1.0},
-        "E": {"status": "declared", "eff": 1.0},
-    },
+    "Katarina": {"P": {"status": "declared", "eff": 1.0}, "E": {"status": "declared", "eff": 1.0}},
     "Kayle": {"E": {"status": "declared", "eff": 1.0}},
     "Locke": {"E": {"status": "declared", "eff": 1.0}},
-    "Lucian": {
-        "P": {
-            "status": "out_of_scope",
-            "eff": 1.0,
-            "note": "Lightslinger second shot unmodeled",
-        }
-    },
-    "MasterYi": {
-        "P": {"status": "generic", "eff": 1.0},
-        "Q": {"status": "generic", "eff": 0.75},
-    },
+    "Lucian": {"P": {"status": "out_of_scope", "eff": 1.0, "note": "Lightslinger second shot unmodeled"}},
+    "MasterYi": {"P": {"status": "generic", "eff": 1.0}, "Q": {"status": "generic", "eff": 0.75}},
     "MissFortune": {"Q": {"status": "generic", "eff": 1.0}},
     "Nocturne": {"P": {"status": "declared", "eff": 1.0}},
     "Pantheon": {"W": {"status": "out_of_scope", "eff": 1.0}},
@@ -106,18 +72,11 @@ REVIEWED = {
     "Senna": {"Q": {"status": "declared", "eff": 1.0, "on_attack": True}},
     "Smolder": {"Q": {"status": "declared", "eff": 1.0, "on_attack": True}},
     "Twitch": {"R": {"status": "auto_stream", "eff": 1.0, "note": "bolts ride autos"}},
-    "Viego": {
-        "Q": {"status": "declared", "eff": 1.0},
-        "R": {"status": "declared", "eff": 1.0},
-    },
+    "Viego": {"Q": {"status": "declared", "eff": 1.0}, "R": {"status": "declared", "eff": 1.0}},
     "Volibear": {"W": {"status": "out_of_scope", "eff": 1.0}},
     "Warwick": {
         "Q": {"status": "declared", "eff": 1.0, "on_attack": True},
-        "R": {
-            "status": "out_of_scope",
-            "eff": 1.0,
-            "note": "Infinite Duress unmodeled",
-        },
+        "R": {"status": "out_of_scope", "eff": 1.0, "note": "Infinite Duress unmodeled"},
     },
     "Yunara": {
         "Q": {
@@ -128,13 +87,7 @@ REVIEWED = {
         }
     },
     "Zaahen": {"Q": {"status": "declared", "eff": 1.0}},
-    "Zeri": {
-        "E": {
-            "status": "auto_stream",
-            "eff": 1.0,
-            "note": "zaps ride autos; first target on-hit",
-        }
-    },
+    "Zeri": {"E": {"status": "auto_stream", "eff": 1.0, "note": "zaps ride autos; first target on-hit"}},
 }
 
 
@@ -152,9 +105,7 @@ def test_every_wiki_on_hit_ability_is_reviewed(champion):
     reviewed = REVIEWED.get(champion)
     assert reviewed is not None, f"{champion} has wiki on-hit abilities but no review"
     reviewed_slots = set(reviewed)
-    assert (
-        matrix_slots == reviewed_slots
-    ), f"{champion}: matrix slots {sorted(matrix_slots)} vs reviewed {sorted(reviewed_slots)}"
+    assert matrix_slots == reviewed_slots, f"{champion}: matrix slots {sorted(matrix_slots)} vs reviewed {sorted(reviewed_slots)}"
 
 
 @pytest.mark.parametrize("champion", sorted(REVIEWED))
@@ -166,22 +117,12 @@ def test_declared_on_hit_application_reaches_the_entry(champion, slot):
     champion_data = DATA[_data_name(champion)]
     stats = calculate_total_stats(champion_data, 9, [])
     options = spec.get("parse_options") or {}
-    abilities = parse_champion_abilities(
-        champion_data,
-        9,
-        stats.get("ability_power", 0.0),
-        champion_stats=stats,
-        champion_options=options,
-    )
+    abilities = parse_champion_abilities(champion_data, 9, stats.get("ability_power", 0.0), champion_stats=stats, champion_options=options)
     entry = abilities.get(slot) or (abilities.get("passive") if slot == "P" else None)
     assert entry is not None, f"{champion} {slot} produced no entry"
     declared = entry.get("applies_item_on_hits")
     assert declared is not None, f"{champion} {slot} lacks applies_item_on_hits"
     expected = spec.get("module_eff", spec["eff"])
-    assert (
-        abs(declared["effectiveness"] - expected) < 1e-9
-    ), f"{champion} {slot}: declared {declared['effectiveness']} != {expected}"
+    assert abs(declared["effectiveness"] - expected) < 1e-9, f"{champion} {slot}: declared {declared['effectiveness']} != {expected}"
     if spec.get("on_attack"):
-        assert "on_attack" in declared.get(
-            "triggers", ()
-        ), f"{champion} {slot}: missing on_attack trigger"
+        assert "on_attack" in declared.get("triggers", ()), f"{champion} {slot}: missing on_attack trigger"

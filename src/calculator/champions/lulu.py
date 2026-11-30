@@ -21,6 +21,7 @@ _ENEMY_CAST = "enemy"
 
 PACKET_SHA256 = "415ac434abcaefd90a9a1ccf061d7d9b31cde1a7179b7ad7de8e6e83b6b46eef"
 
+
 @ability_slot("P")
 def _pix_bolts(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     bolts = min(max(int(ctx.options.get("lulu_pix_bolts", _PIX_BOLTS_DEFAULT)), 0), 3)
@@ -29,9 +30,11 @@ def _pix_bolts(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     per_bolt_flat = extract_named(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target)
     ap = float(ctx.stat("ability_power"))
     per_bolt = per_bolt_flat + _PIX_BOLT_AP_RATIO * ap
-    return on_hit_entry(ability_name(ability), per_bolt * bolts, "magic",)
+    return on_hit_entry(ability_name(ability), per_bolt * bolts, "magic")
+
 
 _pix_bolts.phase = ONHIT
+
 
 @ranked_slot
 def _whimsy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -57,21 +60,19 @@ def _whimsy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] 
                 "this slot"
             ),
             enemy_text=(
-                "cast on an enemy: the sourced Disable Duration polymorph "
-                "(1.2-2s) and its disarm; the branch grants no attack speed"
+                "cast on an enemy: the sourced Disable Duration polymorph " "(1.2-2s) and its disarm; the branch grants no attack speed"
             ),
         ),
     )
     if target == _ENEMY_CAST:
         entry = with_control_event(
-            lambda _ctx, built=entry: built,
-            kind="polymorph",
-            duration_attr="Disable Duration",
-            scope=ControlScope.ONE_TARGET,
+            lambda _ctx, built=entry: built, kind="polymorph", duration_attr="Disable Duration", scope=ControlScope.ONE_TARGET
         )(ctx)
     return entry
 
+
 _whimsy.phase = BUFF
+
 
 @ranked_slot
 def _wild_growth(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -83,7 +84,7 @@ def _wild_growth(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     if on_self:
         ctx.stats["bonus_health"] = ctx.stat("bonus_health") + bonus_health
         ctx.stats["health"] = ctx.stat("health") + bonus_health
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_health": bonus_health}
     entry["detail"] = _cast_detail(
         target,
@@ -97,7 +98,9 @@ def _wild_growth(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     )
     return entry
 
+
 _wild_growth.phase = BUFF
+
 
 def _cast_detail(target: str, *, self_text: str, ally_text: str, enemy_text: str) -> str:
     if target == _SELF_CAST:
@@ -105,6 +108,7 @@ def _cast_detail(target: str, *, self_text: str, ally_text: str, enemy_text: str
     if target == _ENEMY_CAST and enemy_text:
         return enemy_text
     return ally_text
+
 
 MODULE_CC = {"Q": "slow", "E": "none", "P": "none", "W": CC_PER_PART, "R": "knockup"}
 

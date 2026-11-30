@@ -24,12 +24,7 @@ EVERLASTING = "Fimbulwinter — Everlasting"
 
 
 def _fight(
-    champion_name: str,
-    slot: str,
-    *,
-    ability_ranks: dict[str, int],
-    champion_options: dict | None = None,
-    score_only: bool = False,
+    champion_name: str, slot: str, *, ability_ranks: dict[str, int], champion_options: dict | None = None, score_only: bool = False
 ) -> dict:
     """Run one selected ability through the Fimbulwinter coverage gate."""
     champion = get_champion(champion_name)
@@ -41,11 +36,7 @@ def _fight(
         stats["ability_power"],
         ability_ranks=ability_ranks,
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 5_000.0,
-            "target_current_health": 5_000.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 5_000.0, "target_current_health": 5_000.0, "target_missing_health": 0.0},
         champion_options=champion_options or {},
     )
     return calculate_fight_damage(
@@ -66,18 +57,10 @@ def _fight(
 
 
 def _ability_events(result: dict, slot: str) -> list[dict]:
-    return [
-        event
-        for event in result["damage_events"]
-        if isinstance(event, dict) and event.get("source_key") == slot
-    ]
+    return [event for event in result["damage_events"] if isinstance(event, dict) and event.get("source_key") == slot]
 
 
-def _actor(
-    participant_id: str,
-    team: str,
-    items: tuple[str, ...] = (),
-) -> SimpleNamespace:
+def _actor(participant_id: str, team: str, items: tuple[str, ...] = ()) -> SimpleNamespace:
     return SimpleNamespace(
         participant_id=participant_id,
         team=team,
@@ -103,7 +86,9 @@ class TestModuleReviewDeclaration:
         assert not hasattr(karma, "CC_REVIEW_STATUS")
 
     def test_ezreal_has_local_source_authority_for_no_cc_review(self):
-        assert ezreal.SOURCES == [
+        from src.calculator.champions import get_champion_module_meta
+
+        assert get_champion_module_meta("Ezreal")["sources"] == [
             {
                 "label": "Local League Wiki cache",
                 "url": "https://wiki.leagueoflegends.com/en-us/Ezreal",
@@ -117,11 +102,7 @@ class TestModuleReviewDeclaration:
         assert set(ezreal.MODULE_CC.values()) == {"none"}
 
     def test_ezreal_no_cc_event_is_reviewed_and_certified(self):
-        result = _fight(
-            "Ezreal",
-            "Q",
-            ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-        )
+        result = _fight("Ezreal", "Q", ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0})
         events = _ability_events(result, "Q")
         assert events
         assert all(event.get("cc_reviewed") is True for event in events)
@@ -129,21 +110,14 @@ class TestModuleReviewDeclaration:
         # and is never a live control kind.
         assert all(event.get("cc_kind") == "none" for event in events)
         assert result["timeline_coverage"]["complete"] is True
-        assert (
-            "fimbulwinter_everlasting"
-            not in result["timeline_coverage"]["coarse_sources"]
-        )
+        assert "fimbulwinter_everlasting" not in result["timeline_coverage"]["coarse_sources"]
 
 
 class TestMixedAbilityReviewStamps:
     """Typed control and reviewed-no-control entries share one ability."""
 
     def test_morgana_r_stamps_initial_hit_and_keeps_tether_stun(self):
-        result = _fight(
-            "Morgana",
-            "R",
-            ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
-        )
+        result = _fight("Morgana", "R", ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3})
         events = _ability_events(result, "R")
         assert len(events) == 2
         assert events[0].get("cc_reviewed") is True
@@ -153,22 +127,13 @@ class TestMixedAbilityReviewStamps:
         assert result["timeline_coverage"]["complete"] is True
 
     @pytest.mark.parametrize(
-        ("champion", "slot", "kind"),
-        [
-            ("Teemo", "Q", "blind"),
-            ("Malphite", "E", "cripple"),
-            ("Malzahar", "Q", "silence"),
-        ],
+        ("champion", "slot", "kind"), [("Teemo", "Q", "blind"), ("Malphite", "E", "cripple"), ("Malzahar", "Q", "silence")]
     )
     def test_a_soft_control_row_is_certified_like_any_other(self, champion, slot, kind):
         """The certification asks whether a module reviewed the row, so it
         is decided by vocabulary membership and not by whether the kind
         happens to block actions or slow."""
-        result = _fight(
-            champion,
-            slot,
-            ability_ranks={key: 5 if key == slot else 0 for key in "QWER"},
-        )
+        result = _fight(champion, slot, ability_ranks={key: 5 if key == slot else 0 for key in "QWER"})
         events = _ability_events(result, slot)
         assert events
         assert all(event.get("cc_kind") == kind for event in events)
@@ -179,11 +144,7 @@ class TestMixedAbilityReviewStamps:
             "Karma",
             "W",
             ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-            champion_options={
-                "q_mantra": False,
-                "w_renewal": False,
-                "w_tether_holds": True,
-            },
+            champion_options={"q_mantra": False, "w_renewal": False, "w_tether_holds": True},
         )
         events = _ability_events(result, "W")
         assert len(events) == 2
@@ -198,11 +159,7 @@ class TestMixedAbilityReviewStamps:
             "Karma",
             "W",
             ability_ranks={"Q": 0, "W": 5, "E": 0, "R": 0},
-            champion_options={
-                "q_mantra": False,
-                "w_renewal": False,
-                "w_tether_holds": False,
-            },
+            champion_options={"q_mantra": False, "w_renewal": False, "w_tether_holds": False},
         )
         events = _ability_events(result, "W")
         assert len(events) == 1
@@ -216,21 +173,10 @@ class TestFailClosedReviewState:
 
     @pytest.mark.parametrize(
         "event",
-        [
-            {"is_ability": True, "source_key": "Q", "time": 0.0},
-            {
-                "is_ability": True,
-                "source_key": "Q",
-                "time": 0.0,
-                "cc_reviewed": False,
-            },
-        ],
+        [{"is_ability": True, "source_key": "Q", "time": 0.0}, {"is_ability": True, "source_key": "Q", "time": 0.0, "cc_reviewed": False}],
     )
     def test_unknown_or_degraded_ability_event_stays_coarse(self, event):
-        arming = _control_armed_event_coverage(
-            [get_item_by_name(FIMBULWINTER)],
-            [event],
-        )
+        arming = _control_armed_event_coverage([get_item_by_name(FIMBULWINTER)], [event])
         assert arming.complete is False
         assert arming.source == "fimbulwinter_everlasting"
         assert "Fimbulwinter" in arming.note
@@ -288,11 +234,7 @@ class TestFailClosedReviewState:
             },
             [holder, enemy],
         )
-        shields = [
-            packet
-            for packet in packets
-            if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"
-        ]
+        shields = [packet for packet in packets if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"]
         assert shields == []
 
 
@@ -323,11 +265,7 @@ class TestControlOnlyEvents:
             },
             [holder, enemy],
         )
-        shields = [
-            packet
-            for packet in packets
-            if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"
-        ]
+        shields = [packet for packet in packets if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"]
         assert len(shields) == 1
         assert shields[0]["trigger_kind"] == "immobilize"
 
@@ -339,38 +277,12 @@ class TestOptimizerAndReceiptParity:
         ("champion_name", "slot", "ranks", "options"),
         [
             ("Morgana", "R", {"Q": 0, "W": 0, "E": 0, "R": 3}, {}),
-            (
-                "Karma",
-                "W",
-                {"Q": 0, "W": 5, "E": 0, "R": 0},
-                {
-                    "q_mantra": False,
-                    "w_renewal": False,
-                    "w_tether_holds": True,
-                },
-            ),
+            ("Karma", "W", {"Q": 0, "W": 5, "E": 0, "R": 0}, {"q_mantra": False, "w_renewal": False, "w_tether_holds": True}),
         ],
     )
-    def test_score_and_receipt_paths_match(
-        self,
-        champion_name,
-        slot,
-        ranks,
-        options,
-    ):
-        full = _fight(
-            champion_name,
-            slot,
-            ability_ranks=ranks,
-            champion_options=options,
-        )
-        score = _fight(
-            champion_name,
-            slot,
-            ability_ranks=ranks,
-            champion_options=options,
-            score_only=True,
-        )
+    def test_score_and_receipt_paths_match(self, champion_name, slot, ranks, options):
+        full = _fight(champion_name, slot, ability_ranks=ranks, champion_options=options)
+        score = _fight(champion_name, slot, ability_ranks=ranks, champion_options=options, score_only=True)
         assert score["total_damage"] == pytest.approx(full["total_damage"])
         for key in ("complete", "exact_sources", "coarse_sources"):
             assert score["timeline_coverage"][key] == full["timeline_coverage"][key]
@@ -379,34 +291,10 @@ class TestOptimizerAndReceiptParity:
         ("champion_name", "slot", "ranks", "options"),
         [
             ("Morgana", "R", {"Q": 0, "W": 0, "E": 0, "R": 3}, {}),
-            (
-                "Karma",
-                "W",
-                {"Q": 0, "W": 5, "E": 0, "R": 0},
-                {
-                    "q_mantra": False,
-                    "w_renewal": False,
-                    "w_tether_holds": True,
-                },
-            ),
+            ("Karma", "W", {"Q": 0, "W": 5, "E": 0, "R": 0}, {"q_mantra": False, "w_renewal": False, "w_tether_holds": True}),
         ],
     )
-    def test_optimizer_path_certifies_reviewed_mixed_ability(
-        self,
-        champion_name,
-        slot,
-        ranks,
-        options,
-    ):
-        score = _fight(
-            champion_name,
-            slot,
-            ability_ranks=ranks,
-            champion_options=options,
-            score_only=True,
-        )
+    def test_optimizer_path_certifies_reviewed_mixed_ability(self, champion_name, slot, ranks, options):
+        score = _fight(champion_name, slot, ability_ranks=ranks, champion_options=options, score_only=True)
         assert score["timeline_coverage"]["complete"] is True
-        assert (
-            "fimbulwinter_everlasting"
-            not in score["timeline_coverage"]["coarse_sources"]
-        )
+        assert "fimbulwinter_everlasting" not in score["timeline_coverage"]["coarse_sources"]

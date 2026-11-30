@@ -7,11 +7,7 @@ from functools import partial
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_module_contract,
-    mel,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_module_contract, mel, parse_champion_abilities
 from src.calculator.champions.slot_cc import CC_PER_PART
 from src.calculator.champions.slot_extract import extract_named, extract_value
 from src.calculator.stats import calculate_total_stats
@@ -23,13 +19,7 @@ class TestReviewedCrowdControl:
     """Solar Snare's orb roots and its field slows, so E answers per part."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert mel.MODULE_CC == {
-            "P": "none",
-            "Q": "none",
-            "E": CC_PER_PART,
-            "R": "none",
-            "W": "none",
-        }
+        assert mel.MODULE_CC == {"P": "none", "Q": "none", "E": CC_PER_PART, "R": "none", "W": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Mel")
@@ -41,9 +31,7 @@ class TestReviewedCrowdControl:
         assert "rooted for 1.5 seconds" in text
         assert "slowed by 30% every 0.125 seconds" in text
         data = cc_review.kit("Mel")
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, champion_stats=calculate_total_stats(data, 18, [])
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, champion_stats=calculate_total_stats(data, 18, []))
         assert [part.cc_kind for part in parsed["E"]["parts"]] == ["root", "slow"]
 
 
@@ -80,9 +68,7 @@ class TestCoverageMap:
             for level in effect["leveling"] or []
         }
         assert "Replicated Projectile Magic Damage Modifier" in rows
-        assert "retain a ratio of the damage that the original ones would deal" in (
-            cc_review.slot_text(cc_review.kit("Mel"), "W")
-        )
+        assert "retain a ratio of the damage that the original ones would deal" in (cc_review.slot_text(cc_review.kit("Mel"), "W"))
         assert row_review.entry("Mel", "W")["total_raw"] == 0.0
 
 
@@ -106,37 +92,23 @@ class TestMel:
         data = _closure_fight("Mel")
         stats = closure.fight_stats(data)
         target = closure.target_stats(data)
-        total = extract_named(
-            closure.ability_row("Mel", "Q"), "Total Magic Damage", 5, stats, target
-        )
+        total = extract_named(closure.ability_row("Mel", "Q"), "Total Magic Damage", 5, stats, target)
         assert total == pytest.approx(277.0)
-        assert closure.slot_total(data, "Q") == pytest.approx(
-            total, abs=closure.ROUNDING
-        )
+        assert closure.slot_total(data, "Q") == pytest.approx(total, abs=closure.ROUNDING)
 
     def test_e_prices_orb_plus_four_field_ticks(self):
         """E: orb + 4 field ticks (game-file DoTDuration 0.5s x 8/s)."""
         data = _closure_fight("Mel")
         stats = closure.fight_stats(data)
         target = closure.target_stats(data)
-        orb = extract_named(
-            closure.ability_row("Mel", "E"), "Orb Magic Damage", 5, stats, target
-        )
-        per_tick = extract_named(
-            closure.ability_row("Mel", "E"),
-            "Field Magic Damage per Tick",
-            5,
-            stats,
-            target,
-        )
+        orb = extract_named(closure.ability_row("Mel", "E"), "Orb Magic Damage", 5, stats, target)
+        per_tick = extract_named(closure.ability_row("Mel", "E"), "Field Magic Damage per Tick", 5, stats, target)
         assert closure.slot_total(data, "E") == pytest.approx(orb + 4 * per_tick)
 
     def test_r_overwhelm_stacks_option_probe(self):
         """r_overwhelm_stacks scales the R per-stack term (probe)."""
         data = _closure_fight("Mel", options={"r_overwhelm_stacks": 5})
         stats = closure.fight_stats(data)
-        flat = extract_named(
-            closure.ability_row("Mel", "R"), "Magic Damage", 3, stats, {}
-        )
+        flat = extract_named(closure.ability_row("Mel", "R"), "Magic Damage", 3, stats, {})
         per_stack = extract_value(closure.ability_row("Mel", "R"), "Magic Damage", 3, 2)
         assert closure.slot_total(data, "R") == pytest.approx(flat + per_stack * 5)

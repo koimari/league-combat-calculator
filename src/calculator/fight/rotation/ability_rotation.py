@@ -9,7 +9,7 @@ from ...champions.armed_procs import declared_rule, stack_levels_for_casts
 from ...champions.cast_echo import echoed_casts
 from ...control_spec import IMMOBILIZING_CC_KINDS, ControlEvent
 from ...trigger_stream import is_immobilizing_event
-from ..autos.swing_schedule import (_auto_attack_timestamps, _prepare_hail_attack_schedule, _prepare_lethal_tempo_attack_schedule,)
+from ..autos.swing_schedule import _auto_attack_timestamps, _prepare_hail_attack_schedule, _prepare_lethal_tempo_attack_schedule
 from ..cast_control_marker import _entry_control_scope
 from ..results import CastPlan, CastPricing, RotationResult
 from ..setup.target_debuffs import _ability_mr, _make_shred_ramp
@@ -19,26 +19,29 @@ from .burst_autos import _apply_empowered_burst_autos, _resolve_scheduled_auto_r
 from .cast_parts import _apply_post_hit_proc, _evaluate_cast_parts
 from .cast_plan import _resolve_cast_plan
 from .cast_schedule import (
-    _CAST_SCHEDULE_EPS, CooldownRefunds, _disclose_ultimate_cast_rule, _schedule_shared_casts, declares_swing_cooldown_refund,
+    _CAST_SCHEDULE_EPS,
+    CooldownRefunds,
+    _disclose_ultimate_cast_rule,
+    _schedule_shared_casts,
+    declares_swing_cooldown_refund,
 )
-from .cast_slot import (_apply_ability_item_on_hits, _apply_slot_target_debuff, _author_control_events, _forced_swing_parts,)
+from .cast_slot import _apply_ability_item_on_hits, _apply_slot_target_debuff, _author_control_events, _forced_swing_parts
 from .resource_admission import _apply_resource_limits
 from .stack_timeline import _build_stack_timeline
 
+
 def _graded_parts(
-    parts: tuple[DamagePart, ...],
-    grades_at: Callable[[float], Mapping[str, str]],
-    cast_time: float,
-    delay_seconds: float = 0.0,
+    parts: tuple[DamagePart, ...], grades_at: Callable[[float], Mapping[str, str]], cast_time: float, delay_seconds: float = 0.0
 ) -> tuple[DamagePart, ...]:
     graded = []
     for part in parts:
         offset = (part.time_offset or 0.0) + delay_seconds
         grades = grades_at(cast_time + offset)
-        graded.append(replace(part, time_offset=offset, cc_kind=grades.get(part.cc_kind, part.cc_kind),))
+        graded.append(replace(part, time_offset=offset, cc_kind=grades.get(part.cc_kind, part.cc_kind)))
     return tuple(graded)
 
-def _immobilized_windows(state: FightState, ability_damages: Mapping[str, Any], plan: CastPlan,) -> tuple[tuple[float, float], ...]:
+
+def _immobilized_windows(state: FightState, ability_damages: Mapping[str, Any], plan: CastPlan) -> tuple[tuple[float, float], ...]:
     windows = []
     for slot, info in ability_damages.items():
         for control in ability_field(info, "control_events"):
@@ -60,13 +63,9 @@ def _immobilized_windows(state: FightState, ability_damages: Mapping[str, Any], 
                 windows.append((start, start + part.cc_duration))
     return tuple(windows)
 
+
 def _with_stack_levels(
-    state: FightState,
-    *,
-    ability_info: Mapping[str, Any],
-    plan: CastPlan,
-    ability_key: str,
-    pricing: tuple[CastPricing, ...] | None,
+    state: FightState, *, ability_info: Mapping[str, Any], plan: CastPlan, ability_key: str, pricing: tuple[CastPricing, ...] | None
 ) -> tuple[CastPricing, ...] | None:
     payload = ability_info.get("stack_window")
     if not payload:
@@ -79,16 +78,11 @@ def _with_stack_levels(
         rule[1],
         cast_times,
         _auto_attack_timestamps(state),
-        _stacking_ability_hit_times(
-            state,
-            rule[1].arming_slots,
-            state.ability_cast_times,
-            own_slot=ability_key,
-            own_cast_times=cast_times,
-        ),
+        _stacking_ability_hit_times(state, rule[1].arming_slots, state.ability_cast_times, own_slot=ability_key, own_cast_times=cast_times),
     )
     base = pricing if pricing is not None else (CastPricing(),) * len(cast_times)
     return tuple(replace(price, stack_level=level) for price, level in zip(base, levels))
+
 
 def _stacking_ability_hit_times(
     state: FightState,
@@ -122,6 +116,7 @@ def _stacking_ability_hit_times(
         times += [time for cast_key, time in cast_times if cast_key == key]
     return tuple(sorted(times))
 
+
 def _compute_ability_rotation(state: FightState) -> RotationResult:
     resists = state.resists
     breakdown = state.breakdown
@@ -141,15 +136,13 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
     result.navori_refund = refund.fraction if refund is not None else 0.0
     result.has_navori = result.navori_refund > 0
     result.autos_per_second = (
-        state.attack_speed * state.auto_attack_uptime
-        if result.navori_refund > 0 or declares_swing_cooldown_refund(state)
-        else 0.0
+        state.attack_speed * state.auto_attack_uptime if result.navori_refund > 0 or declares_swing_cooldown_refund(state) else 0.0
     )
 
     basic_ability_haste = state.champion_stats["basic_ability_haste"]
 
     timed_mode = state.combat_events is not None or not (state.one_rotation or state.auto_attacks_only)
-    schedule = (_schedule_shared_casts(state, CooldownRefunds.of(result), basic_ability_haste) if timed_mode else {})
+    schedule = _schedule_shared_casts(state, CooldownRefunds.of(result), basic_ability_haste) if timed_mode else {}
     _disclose_ultimate_cast_rule(state, timed_mode)
 
     requested_plan = _resolve_cast_plan(state, schedule)
@@ -176,7 +169,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
             for ability_key, times in plan.times.items()
             for ordinal, cast_time in enumerate(times)
         ),
-        key=lambda event: (event["time"], cast_event_order.get(event["slot"], len(cast_event_order)), event["ordinal"],),
+        key=lambda event: (event["time"], cast_event_order.get(event["slot"], len(cast_event_order)), event["ordinal"]),
     )
     if plan.omitted_for_resource:
         omitted_counts = {key: plan.omitted_for_resource.count(key) for key in dict.fromkeys(plan.omitted_for_resource)}
@@ -212,8 +205,8 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
             "state_transitions": stack.public_receipt()["transitions"],
         }
 
-    cast_echo = (get_champion_cast_echo(state.champion_name) if state.champion_name is not None else None)
-    echo_flags = (echoed_casts(cast_echo, plan.times, state.cast_order) if cast_echo is not None else {})
+    cast_echo = get_champion_cast_echo(state.champion_name) if state.champion_name is not None else None
+    echo_flags = echoed_casts(cast_echo, plan.times, state.cast_order) if cast_echo is not None else {}
 
     for ability_key in state.cast_order:
         if ability_key not in ability_damages:
@@ -226,7 +219,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
             if timeline is not None
             else None
         )
-        pricing = _with_stack_levels(state, ability_info=ability_info, plan=plan, ability_key=ability_key, pricing=pricing,)
+        pricing = _with_stack_levels(state, ability_info=ability_info, plan=plan, ability_key=ability_key, pricing=pricing)
         ferocity_timeline = state.ferocity_timeline
         ferocity_empowered = (
             tuple(ferocity_timeline.cast_empowered(ability_key, ordinal) for ordinal in range(num_casts))
@@ -262,15 +255,13 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
 
         result.total_ability_casts += num_casts
         result.total_ability_hits += num_casts * sum(
-            part.count
-            for part in ability_info["parts"]
-            if part.amount > 0 or part.hp_scaled_damage is not None
+            part.count for part in ability_info["parts"] if part.amount > 0 or part.hp_scaled_damage is not None
         )
         damage_type = ability_info["damage_type"]
 
         ability_stacks = 0
         if resists.mr_shred is not None and resists.mr_shred.accrues_on(damage_type):
-            vile_decay_stacks = min(vile_decay_stacks + 1, resists.mr_shred.max_stacks,)
+            vile_decay_stacks = min(vile_decay_stacks + 1, resists.mr_shred.max_stacks)
             ability_stacks = vile_decay_stacks
         ability_mr = _ability_mr(resists, ability_stacks)
 
@@ -292,19 +283,10 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
             if not isinstance(control, ControlEvent):
                 raise TypeError(f"{ability_key} control_events must contain ControlEvent")
         control_specs = tuple(
-            control
-            for control in authored_controls
-            if state.combat_events is not None
-            or control.scope.reaches(state.roster_target_index)
+            control for control in authored_controls if state.combat_events is not None or control.scope.reaches(state.roster_target_index)
         )
         serialized_controls = _author_control_events(
-            state,
-            result,
-            ability_key,
-            ability_info,
-            control_specs=control_specs,
-            cast_times=cast_times,
-            plan=plan,
+            state, result, ability_key, ability_info, control_specs=control_specs, cast_times=cast_times, plan=plan
         )
         priced = _evaluate_cast_parts(
             state,
@@ -340,8 +322,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
                 active_event_damage = sum(
                     float(event["damage"])
                     for event in ability_events
-                    if float(event["time"])
-                    < state.actualizer_active_until - _CAST_SCHEDULE_EPS
+                    if float(event["time"]) < state.actualizer_active_until - _CAST_SCHEDULE_EPS
                 )
                 if event_base_damage > 0.0:
                     ability_total += active_event_damage * (ability_amp - 1.0)
@@ -378,9 +359,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
         if ability_info.get("self_shield_events") is not None:
             breakdown[ability_key]["self_shield_events"] = ability_info["self_shield_events"]
         timing_is_authored = bool(parts) and all(
-            part.time_offset is not None
-            and (part.count <= 1 or part.hit_interval is not None)
-            for part in parts
+            part.time_offset is not None and (part.count <= 1 or part.hit_interval is not None) for part in parts
         )
         has_dynamic_part = any(part.hp_scaled_damage is not None for part in parts)
         single_hit_certified = ability_info.get("event_order_certified") == "single_hit"
@@ -391,9 +370,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
                     "damage": event["damage"]
                     * (
                         ability_amp
-                        if state.actualizer_active_until <= 0.0
-                        or float(event["time"])
-                        < state.actualizer_active_until - _CAST_SCHEDULE_EPS
+                        if state.actualizer_active_until <= 0.0 or float(event["time"]) < state.actualizer_active_until - _CAST_SCHEDULE_EPS
                         else 1.0
                     ),
                 }
@@ -410,7 +387,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
         active_damage_types = {dtype for dtype, amount in ability_by_type.items() if amount > 0}
         if damage_type == "mixed" or len(active_damage_types) > 1:
             base_type_sum = sum(amount for amount in ability_by_type.values() if amount > 0)
-            eff_amp = (ability_total / base_type_sum if base_type_sum > 0.0 else state.ability_amp)
+            eff_amp = ability_total / base_type_sum if base_type_sum > 0.0 else state.ability_amp
             breakdown[ability_key]["damage_by_type"] = {dtype: amount * eff_amp for dtype, amount in ability_by_type.items() if amount > 0}
         if "detail" in ability_info:
             breakdown[ability_key]["detail"] = ability_info["detail"]
@@ -427,8 +404,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
                         ability_amp
                         if (
                             state.actualizer_active_until <= 0.0
-                            or float(event["time"])
-                            < state.actualizer_active_until - _CAST_SCHEDULE_EPS
+                            or float(event["time"]) < state.actualizer_active_until - _CAST_SCHEDULE_EPS
                         )
                         else 1.0
                     ),
@@ -460,7 +436,7 @@ def _compute_ability_rotation(state: FightState) -> RotationResult:
         )
         mitigated_damage_dealt += post_hit_total
 
-        _apply_slot_target_debuff(state, ability_key, ability_info, num_casts, plan=plan, shred_ramp=shred_ramp,)
+        _apply_slot_target_debuff(state, ability_key, ability_info, num_casts, plan=plan, shred_ramp=shred_ramp)
 
     resists.apply_shred_stacks(vile_decay_stacks)
 

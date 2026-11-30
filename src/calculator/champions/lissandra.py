@@ -8,6 +8,7 @@ from .slot_cc import CC_PER_PART
 from .slot_control import with_control
 from .slotlib import simple_damage
 
+
 def _iceborn_subjugation_detail(ctx: SlotCtx, would_be: float) -> str:
     return (
         "Kill-only trigger: whenever a nearby enemy champion dies, "
@@ -20,15 +21,16 @@ def _iceborn_subjugation_detail(ctx: SlotCtx, would_be: float) -> str:
         "documented boundary."
     )
 
+
 def _iceborn_subjugation(ctx: SlotCtx) -> dict[str, Any] | None:
-    return unreachable_innate(ctx, row="Per-Level Scaling", dmg_type="magic", detail=_iceborn_subjugation_detail,)
+    return unreachable_innate(ctx, row="Per-Level Scaling", dmg_type="magic", detail=_iceborn_subjugation_detail)
+
 
 SLOTS = {
     "P": _iceborn_subjugation,
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "W": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Root Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Root Duration"
     ),
     "E": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
@@ -37,6 +39,7 @@ SLOTS = {
 MODULE_CC = {"Q": "slow", "W": "root", "E": "none", "R": "slow", "P": CC_PER_PART}
 
 parse_abilities = build_parser(SLOTS, "Lissandra", cc_kinds=MODULE_CC)
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -55,5 +58,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             for index in range(1, 11)
         )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Lissandra")(derive_self_healing)

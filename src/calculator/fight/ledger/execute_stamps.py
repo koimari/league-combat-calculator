@@ -5,6 +5,7 @@ from ...ability_atoms import ability_field, ability_payload
 from ...interpreters import damage_routing
 from ..state import FightState, _held_owners
 
+
 def _stamp_execute_thresholds(state: FightState, damage_events: Iterable[Any]) -> None:
     item_execute = damage_routing.declared_execution(_held_owners(state))
     for event in damage_events:

@@ -51,12 +51,7 @@ class TestEveryDecisionHasExactlyOneLabel:
 
     def test_the_four_published_labels_are_all_reachable(self) -> None:
         """A label no decision produces would be a histogram key nobody fills."""
-        decisions = [
-            rung.CompiledFast(),
-            rung.ReceiptWalk("x"),
-            rung.gate_rung("y"),
-            rung.SearchPoisoned("z"),
-        ]
+        decisions = [rung.CompiledFast(), rung.ReceiptWalk("x"), rung.gate_rung("y"), rung.SearchPoisoned("z")]
         assert {rung.counter_label(d) for d in decisions} == set(CounterRung)
 
     def test_a_value_outside_the_union_raises(self) -> None:
@@ -68,15 +63,10 @@ class TestTheTwoFailureRungsAreNotInterchangeable:
     """A declared roster mechanic is a representation choice, never poison."""
 
     def test_a_gate_fallback_and_a_candidate_fallback_report_differently(self) -> None:
-        assert rung.counter_label(rung.gate_rung("r")) is not rung.counter_label(
-            rung.ReceiptWalk("r")
-        )
+        assert rung.counter_label(rung.gate_rung("r")) is not rung.counter_label(rung.ReceiptWalk("r"))
 
     def test_a_scope_is_required_of_every_fallback(self) -> None:
-        assert set(rung.FallbackScope) == {
-            rung.FallbackScope.REQUEST_GATE,
-            rung.FallbackScope.CANDIDATE,
-        }
+        assert set(rung.FallbackScope) == {rung.FallbackScope.REQUEST_GATE, rung.FallbackScope.CANDIDATE}
 
 
 class TestTheHistogramAccountsForEverything:
@@ -128,9 +118,7 @@ class TestTheLadderIsReachableFromProduction:
         return [
             node
             for node in ast.walk(ast.parse(source))
-            if isinstance(node, ast.Call)
-            and isinstance(node.func, ast.Name)
-            and node.func.id == name
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) and node.func.id == name
         ]
 
     def test_the_histogram_key_is_never_recorded_directly(self) -> None:
@@ -189,10 +177,7 @@ class TestTheLadderIsReachableFromProduction:
         from src.calculator.data_fetcher import get_champion, get_item_by_name
         from src.calculator.defensive_effects import resolve_starting_defenses
         from src.calculator.fight_params import FightParams
-        from src.calculator.participant_timeline import (
-            CoupledSearchContext,
-            build_participant_timeline,
-        )
+        from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
         from src.calculator.stats import calculate_total_stats
         from src.calculator.work_counters import Rung as Label
 
@@ -204,15 +189,10 @@ class TestTheLadderIsReachableFromProduction:
             champion,
             18,
             items,
-            FightParams.from_request(
-                {"fight_mode": "time_based", "fight_duration": 8, "role": "mid"},
-                deterministic=True,
-            ),
+            FightParams.from_request({"fight_mode": "time_based", "fight_duration": 8, "role": "mid"}, deterministic=True),
             main_stats=stats,
             main_defenses=resolve_starting_defenses("Ahri", 18, stats, items),
-            enemies=[
-                ChampionLoadout(champion="Aatrox", level=18, role="top").resolve()
-            ],
+            enemies=[ChampionLoadout(champion="Aatrox", level=18, role="top").resolve()],
             allies=[],
             include_receipt=False,
             pair_result_cache={},
@@ -221,9 +201,7 @@ class TestTheLadderIsReachableFromProduction:
         assert sink.rungs[str(Label.SEARCH_POISONED)] == 0
         assert sum(sink.rungs.values()) == 1
 
-    def test_the_fourth_state_is_reached_by_a_real_evaluation(
-        self, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_the_fourth_state_is_reached_by_a_real_evaluation(self, monkeypatch: pytest.MonkeyPatch) -> None:
         """The source guard above, confirmed against a running search.
 
         Two evaluations through one :class:`CoupledSearchContext`: the first
@@ -250,10 +228,7 @@ class TestTheLadderIsReachableFromProduction:
         monkeypatch.setattr(timeline, "walk", observing_walk)
 
         champion = get_champion("Ahri")
-        params = FightParams.from_request(
-            {"fight_mode": "time_based", "fight_duration": 8, "role": "mid"},
-            deterministic=True,
-        )
+        params = FightParams.from_request({"fight_mode": "time_based", "fight_duration": 8, "role": "mid"}, deterministic=True)
         enemies = [ChampionLoadout(champion="Aatrox", level=18, role="top").resolve()]
         context = timeline.CoupledSearchContext(work_counters=WorkCounters())
         cache: dict = {}
@@ -281,7 +256,4 @@ class TestTheLadderIsReachableFromProduction:
 
         reason = participant_timeline._GATE_REFUSAL_RECEIPT
         assert reason.strip()
-        assert (
-            rung.reason_of(rung.ReceiptWalk(reason, rung.FallbackScope.REQUEST_GATE))
-            == reason
-        )
+        assert rung.reason_of(rung.ReceiptWalk(reason, rung.FallbackScope.REQUEST_GATE)) == reason

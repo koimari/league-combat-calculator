@@ -6,11 +6,13 @@ from ..resists import _mitigate, _resistance_met_fields
 from ..state import FightState
 from .swing_schedule import _auto_attack_timestamps
 
-def _find_auto_attack_override(ability_damages: Mapping[str, dict[str, Any]],) -> dict[str, Any] | None:
+
+def _find_auto_attack_override(ability_damages: Mapping[str, dict[str, Any]]) -> dict[str, Any] | None:
     for info in ability_damages.values():
         if "auto_attack_override" in info:
             return info["auto_attack_override"]
     return None
+
 
 def _basic_attack_rider(ability_damages: Mapping[str, dict[str, Any]], key: str) -> tuple[float, str]:
     for info in ability_damages.values():
@@ -19,10 +21,12 @@ def _basic_attack_rider(ability_damages: Mapping[str, dict[str, Any]], key: str)
             return ratio, ability_field(info, "name")
     return 0.0, ""
 
-def _critical_share(outcomes: Sequence[tuple[float, float, bool]] | None, raw_phys: float, *, rolled_crit: bool,) -> float:
+
+def _critical_share(outcomes: Sequence[tuple[float, float, bool]] | None, raw_phys: float, *, rolled_crit: bool) -> float:
     if outcomes is not None:
         return sum(weight * raw for weight, raw, critical in outcomes if critical)
     return raw_phys if rolled_crit else 0.0
+
 
 class _CriticalStrikeRider:
     def __init__(self, ability_damages: Mapping[str, dict[str, Any]]) -> None:
@@ -51,11 +55,13 @@ class _CriticalStrikeRider:
             "event_phase": "auto",
         }
 
+
 def _on_hit_effectiveness(state: FightState) -> float:
     override = _find_auto_attack_override(state.ability_damages)
-    return (ability_field(override, "on_hit_effectiveness", form="auto_attack_override") if override else 1.0)
+    return ability_field(override, "on_hit_effectiveness", form="auto_attack_override") if override else 1.0
 
-def _auto_swing_bonus_ad(state: FightState, damage_ratio: float,) -> Callable[[int], float]:
+
+def _auto_swing_bonus_ad(state: FightState, damage_ratio: float) -> Callable[[int], float]:
     timeline = state.stack_timeline
     if timeline is None or not timeline.buff_windows:
         return lambda auto_index: 0.0

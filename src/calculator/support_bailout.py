@@ -4,9 +4,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from .ability_atoms import (
-    AbilityAtomQuery, atom_receipt, ranked_ability_atom_value, required_ability_atom, required_ranked_attribute_atom,
-)
+from .ability_atoms import AbilityAtomQuery, atom_receipt, ranked_ability_atom_value, required_ability_atom, required_ranked_attribute_atom
 from .champions import renata_bailout_authority, renata_glasc
 from .event_row_field import build_stat_field
 from .item_behavior import PacketKind
@@ -19,19 +17,16 @@ _BAILOUT_RAMP_ATTRIBUTES = (
 )
 
 _BAILOUT_DURATION_QUERY = AbilityAtomQuery(
-    source="Renata.W[0].effects[0].description",
-    behavior="timing",
-    evidence_prefix="active duration@",
+    source="Renata.W[0].effects[0].description", behavior="timing", evidence_prefix="active duration@"
 )
 
 _BAILOUT_TAKEDOWN_WINDOW_PATTERN = re.compile(
-    r"takedown against an enemy champion within "
-    r"(?P<seconds>\d+(?:\.\d+)?) seconds of damaging them"
+    r"takedown against an enemy champion within " r"(?P<seconds>\d+(?:\.\d+)?) seconds of damaging them"
 )
 
 _BAILOUT_TAKEDOWN_HEALTH_PATTERN = re.compile(r"setting their current health to (?P<percent>\d+(?:\.\d+)?)% " r"of their maximum health")
 
-_BAILOUT_BURN_STOP_MARKER = ("burn will stop once the target scores a takedown against an enemy champion")
+_BAILOUT_BURN_STOP_MARKER = "burn will stop once the target scores a takedown against an enemy champion"
 
 _BAILOUT_RESTORE_PATTERN = re.compile(r"restored to (?P<percent>\d+(?:\.\d+)?)% of their maximum health")
 
@@ -49,17 +44,19 @@ _BAILOUT_DENIAL_SOURCE = "Bailout · Lethal-Damage Restore"
 
 _BAILOUT_W_SOURCE_LABEL = "Renata Glasc W ability entry"
 
+
 def _bailout_authority() -> Mapping[str, Any]:
     return renata_bailout_authority.BAILOUT_AUTHORITY
+
 
 def _bailout_denied_components() -> tuple[str, ...]:
     components = tuple(str(component) for component in _bailout_authority().get("denied_survival_components", ()))
     if not components:
         raise ValueError(
-            "renata_glasc.BAILOUT_AUTHORITY must name at least one "
-            "denied_survival_components entry while W is runtime-unavailable"
+            "renata_glasc.BAILOUT_AUTHORITY must name at least one " "denied_survival_components entry while W is runtime-unavailable"
         )
     return components
+
 
 def _bailout_w_source() -> Mapping[str, Any]:
     for entry in renata_glasc.SOURCES:
@@ -71,12 +68,8 @@ def _bailout_w_source() -> Mapping[str, Any]:
         f"{sorted(str(entry.get('label', '')) for entry in renata_glasc.SOURCES)}"
     )
 
-def _bailout_ramp_metadata(
-    champion_data: dict[str, Any],
-    ability: dict[str, Any],
-    rank: int,
-    stats: Mapping[str, float],
-) -> dict[str, Any]:
+
+def _bailout_ramp_metadata(champion_data: dict[str, Any], ability: dict[str, Any], rank: int, stats: Mapping[str, float]) -> dict[str, Any]:
     atom_key = str(champion_data.get("key") or champion_data.get("name", ""))
     champion_label = str(champion_data.get("name", ""))
     ability_power = float(build_stat_field(stats, "ability_power"))
@@ -125,6 +118,7 @@ def _bailout_ramp_metadata(
         "source_atoms": atoms,
     }
 
+
 def _bailout_withheld_lethal_shape(champion_label: str, ability: Mapping[str, Any], lethal: str) -> dict[str, Any]:
     restore_match = _BAILOUT_RESTORE_PATTERN.search(lethal)
     if restore_match is None:
@@ -148,13 +142,9 @@ def _bailout_withheld_lethal_shape(champion_label: str, ability: Mapping[str, An
         "denied_survival_components": list(_bailout_denied_components()),
     }
 
+
 def _bailout_denial_rows(
-    ramp: Mapping[str, Any],
-    *,
-    time: float,
-    target_self: bool,
-    target_scope: str,
-    target_selection_key: str,
+    ramp: Mapping[str, Any], *, time: float, target_self: bool, target_scope: str, target_selection_key: str
 ) -> list[dict[str, Any]]:
     source_entry = _bailout_w_source()
     reason = str(ramp.get("lethal_restore_denial", ""))

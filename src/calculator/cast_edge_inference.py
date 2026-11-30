@@ -6,20 +6,43 @@ from functools import partial
 from typing import Any, NamedTuple
 
 from .cast_edge_markers import (
-    _ATTR_DETONATION, _ATTR_ENHANCED_DMG, _ATTR_MARK_DMG, _ATTR_MISSING, _ATTR_PER_STACK, _ATTR_STORED_DMG, _CAST_SLOTS,
-    _CONDITIONS, _DAMAGE_AMP_STAT_KEYS, _DIRECT_EDGE_KIND, _P_ABILITY_CONSUMES_MARK, _P_APPLIES_STACK, _P_COND_PHRASE,
-    _P_MARKS_TARGET, _P_NAMED_APPLIER_COND, _P_NAMED_APPLIER_STACK, _P_NAMED_CONSUMER, _P_PASSIVE_ABILITIES_APPLY,
-    _P_PASSIVE_ABILITIES_MARK, _P_SELF_RESOURCE, _P_TARGET_MISSING, _castable, _cc_orders_the_burst, _corpus_attrs, _corpus_text,
-    _Edge, _EdgeScan, _is_damage_row, _recast_parent, _slot_corpus,
+    _ATTR_DETONATION,
+    _ATTR_ENHANCED_DMG,
+    _ATTR_MARK_DMG,
+    _ATTR_MISSING,
+    _ATTR_PER_STACK,
+    _ATTR_STORED_DMG,
+    _CAST_SLOTS,
+    _CONDITIONS,
+    _DAMAGE_AMP_STAT_KEYS,
+    _DIRECT_EDGE_KIND,
+    _P_ABILITY_CONSUMES_MARK,
+    _P_APPLIES_STACK,
+    _P_COND_PHRASE,
+    _P_MARKS_TARGET,
+    _P_NAMED_APPLIER_COND,
+    _P_NAMED_APPLIER_STACK,
+    _P_NAMED_CONSUMER,
+    _P_PASSIVE_ABILITIES_APPLY,
+    _P_PASSIVE_ABILITIES_MARK,
+    _P_SELF_RESOURCE,
+    _P_TARGET_MISSING,
+    _castable,
+    _cc_orders_the_burst,
+    _corpus_attrs,
+    _corpus_text,
+    _Edge,
+    _EdgeScan,
+    _is_damage_row,
+    _recast_parent,
+    _slot_corpus,
 )
 from .champions import get_champion_option_rotation
 from .control_spec import NO_CONTROL_KIND
 
+
 def detect_setup_consume_edges(
-    champion_name: str,
-    ability_damages: Mapping[str, Any],
-    champion_data: Mapping[str, Any],
-    option_keys: Mapping[str, list[str]],
+    champion_name: str, ability_damages: Mapping[str, Any], champion_data: Mapping[str, Any], option_keys: Mapping[str, list[str]]
 ) -> list[_Edge]:
     scan = _scan_slots(ability_damages, champion_data)
     if scan is None:
@@ -31,6 +54,7 @@ def detect_setup_consume_edges(
     _self_declared_mark_applier_edges(scan)
     _fan_out_edges(scan, champion_name)
     return _first_citation_of_each(scan.edges)
+
 
 def _scan_slots(ability_damages: Mapping[str, Any], champion_data: Mapping[str, Any]) -> _EdgeScan | None:
     slots = [s for s in _CAST_SLOTS if isinstance(ability_damages.get(s), Mapping)]
@@ -52,11 +76,13 @@ def _scan_slots(ability_damages: Mapping[str, Any], champion_data: Mapping[str, 
         slot_by_name=slot_by_name,
     )
 
+
 def _recast_edges(scan: _EdgeScan) -> None:
     for s in scan.slots:
         parent = scan.infos.get(s, {}).get("recast_of")
         if parent and parent in scan.corpora:
             scan.add(parent, s, "recast", f"{s} is {parent}'s recast (recast_of atom)")
+
 
 def _slot_apply_atoms(info: Mapping[str, Any], text: str) -> list[str]:
     atoms: list[str] = []
@@ -86,6 +112,7 @@ def _slot_apply_atoms(info: Mapping[str, Any], text: str) -> list[str]:
         atoms.append("phrase:marks-target")
     return atoms
 
+
 def _read_apply_atoms(scan: _EdgeScan, champion_data: Mapping[str, Any]) -> None:
     for s in scan.corpora:
         scan.apply_atoms[s] = _slot_apply_atoms(scan.infos[s], scan.texts[s])
@@ -97,6 +124,7 @@ def _read_apply_atoms(scan: _EdgeScan, champion_data: Mapping[str, Any]) -> None
         scan.passive_applies.extend(m.group(2).strip().lower() for m in _P_PASSIVE_ABILITIES_APPLY.finditer(t))
         if _P_PASSIVE_ABILITIES_MARK.search(t):
             scan.passive_applies.append("__mark__")
+
 
 def applies_condition(scan: _EdgeScan, slot: str, cond_token: str) -> bool:
     atoms = scan.apply_atoms[slot]
@@ -114,6 +142,7 @@ def applies_condition(scan: _EdgeScan, slot: str, cond_token: str) -> bool:
     if cond_token == "mark":
         return "phrase:marks-target" in atoms or "target_debuff" in " ".join(atoms)
     return any(cond_token in a for a in atoms)
+
 
 def _declared_consume_atoms(scan: _EdgeScan, slot: str, rotations: Mapping[str, Any], keys: Iterable[str]) -> list[tuple[str, str, str]]:
     info = scan.infos[slot]
@@ -137,10 +166,12 @@ def _declared_consume_atoms(scan: _EdgeScan, slot: str, rotations: Mapping[str, 
         cons.append((kind, cond, f"option {key}"))
     return cons
 
+
 def _declared_setup_edge(scan: _EdgeScan, slot: str, setup_slot: Any, *, kind: str, key: str) -> None:
     if setup_slot not in scan.corpora or setup_slot == slot:
         return
-    scan.add(setup_slot, slot, kind, f"{slot} consumes {setup_slot}'s setup via option {key} ({kind})",)
+    scan.add(setup_slot, slot, kind, f"{slot} consumes {setup_slot}'s setup via option {key} ({kind})")
+
 
 def _attribute_consume_atoms(scan: _EdgeScan, slot: str) -> list[tuple[str, str, str]]:
     info = scan.infos[slot]
@@ -166,7 +197,7 @@ def _attribute_consume_atoms(scan: _EdgeScan, slot: str) -> list[tuple[str, str,
     if detonation:
         cite = f"attribute {detonation.group(0)!r}"
         cons.append(("detonation_consume", "stacks", cite))
-    if (_ATTR_MISSING.search(at) and _P_TARGET_MISSING.search(scan.texts[slot]) and _is_damage_row(info)):
+    if _ATTR_MISSING.search(at) and _P_TARGET_MISSING.search(scan.texts[slot]) and _is_damage_row(info):
         cons.append(("execute", "execute", "attribute Missing Health + target-missing-health"))
     if _ATTR_MARK_DMG.search(at) or _P_ABILITY_CONSUMES_MARK.search(scan.texts[slot]):
         cons.append(("mark_consume", "mark", "mark consumption"))
@@ -175,20 +206,24 @@ def _attribute_consume_atoms(scan: _EdgeScan, slot: str) -> list[tuple[str, str,
         cons.append(("stored_consume", "stored", f"attribute {stored.group(0)!r}"))
     return cons
 
+
 def _read_consume_atoms(scan: _EdgeScan, champion_name: str, option_keys: Mapping[str, list[str]]) -> None:
     rotations = get_champion_option_rotation(champion_name)
     for b in scan.corpora:
         keys = option_keys.get(b, []) + option_keys.get("__all__", [])
         scan.consume_atoms[b] = _declared_consume_atoms(scan, b, rotations, keys) + _attribute_consume_atoms(scan, b)
 
+
 def _dot_consume_edges(scan: _EdgeScan, b: str, cite: str) -> None:
     for a in scan.corpora:
         atoms = scan.apply_atoms[a]
-        if (a != b and any(x.startswith("dot_duration") for x in atoms) and "passive-row(cd=0)" not in " ".join(atoms)):
-            scan.add(a, b, "dot_consume", f"{b} {cite} consumes the champion's poison; {a} " f"{', '.join(atoms)} applies it",)
+        if a != b and any(x.startswith("dot_duration") for x in atoms) and "passive-row(cd=0)" not in " ".join(atoms):
+            scan.add(a, b, "dot_consume", f"{b} {cite} consumes the champion's poison; {a} " f"{', '.join(atoms)} applies it")
+
 
 def _condition_appliers(scan: _EdgeScan, b: str, cond_token: str) -> Iterator[str]:
     return (a for a in scan.corpora if a != b and applies_condition(scan, a, cond_token))
+
 
 class _ConditionFan(NamedTuple):
     cond_token: str
@@ -196,21 +231,26 @@ class _ConditionFan(NamedTuple):
     verb: str
     what: str
 
+
 def _condition_consume_edges(scan: _EdgeScan, b: str, cite: str, *, fan: _ConditionFan) -> None:
     for a in _condition_appliers(scan, b, fan.cond_token):
         atoms = ", ".join(scan.apply_atoms[a])
         sentence = f"{b} {cite} {fan.verb}; {a} {atoms} applies {fan.what}"
         scan.add(a, b, fan.edge_kind, sentence)
 
+
 def _damaging_slots(scan: _EdgeScan, setup: str) -> Iterator[str]:
     return (d for d in scan.corpora if d != setup and _is_damage_row(scan.infos[d]) and _castable(scan.infos[d], d))
+
 
 def _mark_applier_edges(scan: _EdgeScan, b: str, cite: str) -> None:
     sentence = f"{b} {cite} applies a mark consumed by any next damaging ability"
     for d in _damaging_slots(scan, b):
         scan.add(b, d, "mark_applier", sentence)
 
-_ENHANCED_APPLY_ATOMS = ("dot_duration", "cc_kind", "phrase:applies-stack", "applies_dot_stack", "target_debuff",)
+
+_ENHANCED_APPLY_ATOMS = ("dot_duration", "cc_kind", "phrase:applies-stack", "applies_dot_stack", "target_debuff")
+
 
 def _enhanced_consume_edges(scan: _EdgeScan, b: str, cite: str) -> None:
     bt = scan.texts[b]
@@ -221,22 +261,24 @@ def _enhanced_consume_edges(scan: _EdgeScan, b: str, cite: str) -> None:
             continue
         for a in scan.corpora:
             atoms = scan.apply_atoms[a]
-            if (a != b and re.search(pattern, scan.texts[a]) and any(x.startswith(_ENHANCED_APPLY_ATOMS) for x in atoms)):
-                scan.add(a, b, "enhanced_consume", f"{b} {cite} enhanced vs {condtok}; {a} applies " f"{condtok} ({', '.join(atoms)})",)
+            if a != b and re.search(pattern, scan.texts[a]) and any(x.startswith(_ENHANCED_APPLY_ATOMS) for x in atoms):
+                scan.add(a, b, "enhanced_consume", f"{b} {cite} enhanced vs {condtok}; {a} applies " f"{condtok} ({', '.join(atoms)})")
         break
+
 
 _CONSUME_FANS: dict[str, Callable[[_EdgeScan, str, str], None]] = {
     "dot_consume": _dot_consume_edges,
-    "stack_consume": partial(_condition_consume_edges, fan=_ConditionFan("stack", "stack_consume", "consumes stacks", "them"),),
-    "mark_consume": partial(_condition_consume_edges, fan=_ConditionFan("mark", "mark_consume", "consumes the mark", "it"),),
+    "stack_consume": partial(_condition_consume_edges, fan=_ConditionFan("stack", "stack_consume", "consumes stacks", "them")),
+    "mark_consume": partial(_condition_consume_edges, fan=_ConditionFan("mark", "mark_consume", "consumes the mark", "it")),
     "mark_applier": _mark_applier_edges,
-    "detonation_consume": partial(_condition_consume_edges, fan=_ConditionFan("stack", "detonate", "detonates stacks", "them"),),
+    "detonation_consume": partial(_condition_consume_edges, fan=_ConditionFan("stack", "detonate", "detonates stacks", "them")),
     "enhanced_consume": _enhanced_consume_edges,
 }
 
 _NAMED_APPLIER_ROLES = ("stack_consume", "detonation_consume", "mark_consume")
 
-_EXECUTE_EXEMPT_ROLES = ("stack_consume", "detonation_consume", "mark_consume", "enhanced_consume",)
+_EXECUTE_EXEMPT_ROLES = ("stack_consume", "detonation_consume", "mark_consume", "enhanced_consume")
+
 
 def _named_applier_edges(scan: _EdgeScan, b: str, cons: list[tuple[str, str, str]]) -> None:
     if not scan.has_consume_role(b, _NAMED_APPLIER_ROLES):
@@ -260,11 +302,13 @@ def _named_applier_edges(scan: _EdgeScan, b: str, cons: list[tuple[str, str, str
             cite = f"{b} names {m.group(1)} as the stack consumer"
             scan.add(b, a, "mark_applier", cite)
 
+
 def _named_condition_edges(scan: _EdgeScan, b: str, match: re.Match[str]) -> None:
     for g in (match.group(1), match.group(2)):
         a = scan.slot_from_name(g)
         if a and a != b:
             scan.add(a, b, "enhanced_consume", f"{b} names {g} as the condition applier")
+
 
 def _execute_edges(scan: _EdgeScan, b: str, cons: Iterable[tuple[str, str, str]]) -> None:
     if not any(kind in ("execute", "stored_consume") for kind, _, _ in cons):
@@ -272,7 +316,8 @@ def _execute_edges(scan: _EdgeScan, b: str, cons: Iterable[tuple[str, str, str]]
     if scan.has_consume_role(b, _EXECUTE_EXEMPT_ROLES):
         return
     for a in _damaging_slots(scan, b):
-        scan.add(a, b, "execute", f"{b} is a missing-health/stored execute — after {a}'s damage",)
+        scan.add(a, b, "execute", f"{b} is a missing-health/stored execute — after {a}'s damage")
+
 
 def _pairwise_edges(scan: _EdgeScan) -> None:
     for b, cons in scan.consume_atoms.items():
@@ -283,12 +328,14 @@ def _pairwise_edges(scan: _EdgeScan) -> None:
         _named_applier_edges(scan, b, cons)
         _execute_edges(scan, b, cons)
 
+
 def _self_declared_mark_applier_edges(scan: _EdgeScan) -> None:
     for b in scan.corpora:
-        if (_P_ABILITY_CONSUMES_MARK.search(scan.texts[b]) and "phrase:marks-target" in scan.apply_atoms[b]):
+        if _P_ABILITY_CONSUMES_MARK.search(scan.texts[b]) and "phrase:marks-target" in scan.apply_atoms[b]:
             for d in _damaging_slots(scan, b):
                 cite = f"{b}'s mark is consumed by abilities"
                 scan.add(b, d, "mark_applier", cite)
+
 
 def _shred_fan_out(scan: _EdgeScan, s: str) -> None:
     if not scan.infos[s].get("target_debuff"):
@@ -296,6 +343,7 @@ def _shred_fan_out(scan: _EdgeScan, s: str) -> None:
     for d in _damaging_slots(scan, s):
         cite = f"{s} applies target_debuff resistance shred — before {d}"
         scan.add(s, d, "shred", cite)
+
 
 def _buff_fan_out(scan: _EdgeScan, s: str) -> None:
     if scan.infos[s].get("innate_grant") and scan.infos[s].get("total_raw"):
@@ -307,6 +355,7 @@ def _buff_fan_out(scan: _EdgeScan, s: str) -> None:
         cite = f"{s} {amp_keys[0]} amplifies ability damage — before {d}"
         scan.add(s, d, "buff", cite)
 
+
 def _cc_fan_out(scan: _EdgeScan, s: str, champion_name: str) -> None:
     atoms = scan.apply_atoms[s]
     if not any(a.startswith("cc_kind=") for a in atoms):
@@ -317,12 +366,14 @@ def _cc_fan_out(scan: _EdgeScan, s: str, champion_name: str) -> None:
         cite = f"{s} applies cc_kind crowd control — setup before {d}"
         scan.add(s, d, "cc_setup", cite)
 
+
 def _amp_fan_out(scan: _EdgeScan, s: str) -> None:
     if not scan.has_consume_role(s, ("amp",)):
         return
     for d in _damaging_slots(scan, s):
         cite = f"{s} amplifies damage taken ({s}'s AMP atom) — before {d}"
         scan.add(s, d, "amp", cite)
+
 
 def _fan_out_edges(scan: _EdgeScan, champion_name: str) -> None:
     for s in scan.corpora:
@@ -332,6 +383,7 @@ def _fan_out_edges(scan: _EdgeScan, champion_name: str) -> None:
         _buff_fan_out(scan, s)
         _cc_fan_out(scan, s, champion_name)
         _amp_fan_out(scan, s)
+
 
 def _first_citation_of_each(edges: Iterable[_Edge]) -> list[_Edge]:
     seen: set[tuple[str, str, str]] = set()

@@ -5,12 +5,21 @@ from dataclasses import dataclass
 from functools import partial
 
 from ..item_behavior import (
-    BehaviorRule, BuildContext, DamageDeferralRule, EngineLane, ExecuteRule, FightFacts, KernelField, RuleFamily,
-    ShieldBypassRule, compiled_value, flat_fields,
+    BehaviorRule,
+    BuildContext,
+    DamageDeferralRule,
+    EngineLane,
+    ExecuteRule,
+    FightFacts,
+    KernelField,
+    RuleFamily,
+    ShieldBypassRule,
+    compiled_value,
+    flat_fields,
 )
 from ..item_behavior_catalog import build_context
 from ..value_ref import AnyValueRef, resolve
-from .damage_deferral import (DEFER_DURATION_FIELD, DEFER_FRACTION_FIELD, DEFER_TICKS_FIELD, Deferral,)
+from .damage_deferral import DEFER_DURATION_FIELD, DEFER_FRACTION_FIELD, DEFER_TICKS_FIELD, Deferral
 from .defense_state import DefenseSlot
 from .interpretation_error import InterpretationError
 from .rule_selection import rules_of
@@ -27,6 +36,7 @@ FLAT_ROUTING_REFERENCES: Mapping[type, tuple[tuple[str, str], ...]] = {
     ShieldBypassRule: (),
     DamageDeferralRule: (),
 }
+
 
 def pair_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     field = partial(KernelField, lane=lane, rule_id=rule.mechanic_id)
@@ -46,6 +56,7 @@ def pair_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tupl
         field(SHIELD_BYPASS_DURATION_FIELD, resolve(payload.duration, ctx.level)),
     )
 
+
 def walk_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     field = partial(KernelField, lane=lane, rule_id=rule.mechanic_id)
 
@@ -53,11 +64,8 @@ def walk_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tupl
     if isinstance(payload, ExecuteRule):
         return (field(EXECUTE_THRESHOLD_FIELD, resolve(payload.threshold, ctx.level)),)
     if isinstance(payload, ShieldBypassRule):
-        share = (payload.fraction.melee if ctx.holder_is_melee else payload.fraction.ranged)
-        return (
-            field(VENOM_KEEP_FIELD, 1.0 - resolve(share, ctx.level)),
-            field(VENOM_DURATION_FIELD, resolve(payload.duration, ctx.level)),
-        )
+        share = payload.fraction.melee if ctx.holder_is_melee else payload.fraction.ranged
+        return (field(VENOM_KEEP_FIELD, 1.0 - resolve(share, ctx.level)), field(VENOM_DURATION_FIELD, resolve(payload.duration, ctx.level)))
     if not isinstance(payload, DamageDeferralRule):
         raise InterpretationError(
             f"{rule.mechanic_id} declares damage_routing and this family has "
@@ -65,17 +73,19 @@ def walk_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tupl
             "silently do nothing"
         )
     slot = DefenseSlot(rule)
-    deferred_key = ("damage_deferral_melee" if ctx.holder_is_melee else "damage_deferral_ranged")
+    deferred_key = "damage_deferral_melee" if ctx.holder_is_melee else "damage_deferral_ranged"
     return (
         field(DEFER_FRACTION_FIELD, slot.value(deferred_key)),
         field(DEFER_DURATION_FIELD, slot.value("damage_deferral_duration")),
         field(DEFER_TICKS_FIELD, slot.value("damage_deferral_ticks")),
     )
 
+
 @dataclass(frozen=True, slots=True)
 class Execution:
     owner: str
     threshold: float
+
 
 @dataclass(frozen=True, slots=True)
 class ShieldBypass:
@@ -83,14 +93,15 @@ class ShieldBypass:
     fraction: float
     duration: float
 
+
 def _field(fields: tuple[KernelField, ...], name: str) -> float:
     return compiled_value(
         fields,
         name,
         InterpretationError,
-        f"no routing field named {name!r} was compiled; the engine asked "
-        "a declaration a question it does not answer",
+        f"no routing field named {name!r} was compiled; the engine asked " "a declaration a question it does not answer",
     )
+
 
 def _sole_rule(owners: Sequence[str], payload_type: type) -> BehaviorRule | None:
     found = list(rules_of(owners, RuleFamily.DAMAGE_ROUTING, payload_type))
@@ -103,6 +114,7 @@ def _sole_rule(owners: Sequence[str], payload_type: type) -> BehaviorRule | None
             "compose; the slice that declares a second one owns the fold"
         )
     return found[0]
+
 
 def _flat_references(rule: BehaviorRule) -> tuple[tuple[str, AnyValueRef], ...]:
     payload = rule.payload
@@ -117,8 +129,10 @@ def _flat_references(rule: BehaviorRule) -> tuple[tuple[str, AnyValueRef], ...]:
         )
     return tuple((name, getattr(payload, attribute)) for name, attribute in names)
 
+
 def _flat_fields(rule: BehaviorRule, lane: EngineLane) -> tuple[KernelField, ...]:
-    return flat_fields(rule, _flat_references(rule), lane, InterpretationError, reader="declared_execution",)
+    return flat_fields(rule, _flat_references(rule), lane, InterpretationError, reader="declared_execution")
+
 
 def declared_execution(owners: Sequence[str]) -> Execution | None:
     rule = _sole_rule(owners, ExecuteRule)
@@ -127,16 +141,16 @@ def declared_execution(owners: Sequence[str]) -> Execution | None:
     fields = _flat_fields(rule, EngineLane.PAIR_ENGINE)
     return Execution(owner=rule.owner, threshold=_field(fields, EXECUTE_THRESHOLD_FIELD))
 
-def resolve_shield_bypass(owners: Sequence[str], *, facts: FightFacts,) -> ShieldBypass | None:
+
+def resolve_shield_bypass(owners: Sequence[str], *, facts: FightFacts) -> ShieldBypass | None:
     rule = _sole_rule(owners, ShieldBypassRule)
     if rule is None:
         return None
-    fields = pair_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE,)
+    fields = pair_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE)
     return ShieldBypass(
-        owner=rule.owner,
-        fraction=_field(fields, SHIELD_BYPASS_FRACTION_FIELD),
-        duration=_field(fields, SHIELD_BYPASS_DURATION_FIELD),
+        owner=rule.owner, fraction=_field(fields, SHIELD_BYPASS_FRACTION_FIELD), duration=_field(fields, SHIELD_BYPASS_DURATION_FIELD)
     )
+
 
 @dataclass(frozen=True, slots=True)
 class Venom:
@@ -144,31 +158,35 @@ class Venom:
     keep: float
     duration: float
 
-def _walk_fields(owners: Sequence[str], payload_type: type, *, facts: FightFacts,) -> tuple[BehaviorRule, tuple[KernelField, ...]] | None:
+
+def _walk_fields(owners: Sequence[str], payload_type: type, *, facts: FightFacts) -> tuple[BehaviorRule, tuple[KernelField, ...]] | None:
     rule = _sole_rule(owners, payload_type)
     if rule is None:
         return None
-    return rule, walk_fields(rule, build_context(rule.owner, facts), EngineLane.RECEIPT_WALK,)
+    return rule, walk_fields(rule, build_context(rule.owner, facts), EngineLane.RECEIPT_WALK)
 
-def walk_execution(owners: Sequence[str], *, facts: FightFacts,) -> Execution | None:
-    compiled = _walk_fields(owners, ExecuteRule, facts=facts,)
+
+def walk_execution(owners: Sequence[str], *, facts: FightFacts) -> Execution | None:
+    compiled = _walk_fields(owners, ExecuteRule, facts=facts)
     if compiled is None:
         return None
     rule, fields = compiled
     return Execution(owner=rule.owner, threshold=_field(fields, EXECUTE_THRESHOLD_FIELD))
 
-def walk_venom(owners: Sequence[str], *, facts: FightFacts,) -> Venom | None:
-    compiled = _walk_fields(owners, ShieldBypassRule, facts=facts,)
+
+def walk_venom(owners: Sequence[str], *, facts: FightFacts) -> Venom | None:
+    compiled = _walk_fields(owners, ShieldBypassRule, facts=facts)
     if compiled is None:
         return None
     rule, fields = compiled
     keep = _field(fields, VENOM_KEEP_FIELD)
     if keep >= 1.0:
         return None
-    return Venom(owner=rule.owner, keep=max(0.0, keep), duration=max(0.0, _field(fields, VENOM_DURATION_FIELD)),)
+    return Venom(owner=rule.owner, keep=max(0.0, keep), duration=max(0.0, _field(fields, VENOM_DURATION_FIELD)))
 
-def walk_deferral(owners: Sequence[str], *, facts: FightFacts,) -> Deferral | None:
-    compiled = _walk_fields(owners, DamageDeferralRule, facts=facts,)
+
+def walk_deferral(owners: Sequence[str], *, facts: FightFacts) -> Deferral | None:
+    compiled = _walk_fields(owners, DamageDeferralRule, facts=facts)
     if compiled is None:
         return None
     rule, fields = compiled
@@ -179,8 +197,22 @@ def walk_deferral(owners: Sequence[str], *, facts: FightFacts,) -> Deferral | No
         ticks=int(_field(fields, DEFER_TICKS_FIELD)),
     )
 
+
 __all__ = [
-    'EXECUTE_THRESHOLD_FIELD', 'FLAT_ROUTING_REFERENCES', 'SHIELD_BYPASS_DURATION_FIELD', 'SHIELD_BYPASS_FRACTION_FIELD',
-    'VENOM_DURATION_FIELD', 'VENOM_KEEP_FIELD', 'Execution', 'ShieldBypass', 'Venom', 'declared_execution', 'pair_fields',
-    'resolve_shield_bypass', 'walk_deferral', 'walk_execution', 'walk_fields', 'walk_venom',
+    "EXECUTE_THRESHOLD_FIELD",
+    "FLAT_ROUTING_REFERENCES",
+    "SHIELD_BYPASS_DURATION_FIELD",
+    "SHIELD_BYPASS_FRACTION_FIELD",
+    "VENOM_DURATION_FIELD",
+    "VENOM_KEEP_FIELD",
+    "Execution",
+    "ShieldBypass",
+    "Venom",
+    "declared_execution",
+    "pair_fields",
+    "resolve_shield_bypass",
+    "walk_deferral",
+    "walk_execution",
+    "walk_fields",
+    "walk_venom",
 ]

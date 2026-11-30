@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
-from ..interpreters import (cast_proc, charged_strike, periodic, resistance_shred, secondary_target,)
+from ..interpreters import cast_proc, charged_strike, periodic, resistance_shred, secondary_target
+
 
 @dataclass(frozen=True)
 class BuildDeclarations:

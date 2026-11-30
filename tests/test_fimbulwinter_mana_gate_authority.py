@@ -21,11 +21,7 @@ from src.calculator.champions import parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.fight.config import FightConfig
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    item_state_receipts,
-    required_effect_value,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, item_state_receipts, required_effect_value
 from src.calculator.item_support_effects import derive_item_support_effects
 from src.calculator.stats import calculate_total_stats
 
@@ -64,12 +60,7 @@ def _desourced_gate():
 
 
 def _actor(
-    participant_id: str,
-    team: str,
-    item_names: tuple[str, ...] = (),
-    *,
-    maximum_mana: object = 1_000.0,
-    include_current_mana: bool = True,
+    participant_id: str, team: str, item_names: tuple[str, ...] = (), *, maximum_mana: object = 1_000.0, include_current_mana: bool = True
 ) -> SimpleNamespace:
     stats: dict[str, object] = {"is_melee": True}
     if maximum_mana is not MISSING:
@@ -100,19 +91,9 @@ def _event() -> dict:
 
 
 def _run(
-    *,
-    maximum_mana: object = 1_000.0,
-    resource_after: object = 900.0,
-    include_cast_timeline: bool = True,
-    include_current_mana: bool = True,
+    *, maximum_mana: object = 1_000.0, resource_after: object = 900.0, include_cast_timeline: bool = True, include_current_mana: bool = True
 ) -> list[dict]:
-    holder = _actor(
-        "main:Ahri",
-        "main",
-        (FIMBULWINTER,),
-        maximum_mana=maximum_mana,
-        include_current_mana=include_current_mana,
-    )
+    holder = _actor("main:Ahri", "main", (FIMBULWINTER,), maximum_mana=maximum_mana, include_current_mana=include_current_mana)
     enemy = _actor("enemy:Aatrox", "enemy")
     result: dict[str, object] = {"damage_events": [_event()]}
     if include_cast_timeline:
@@ -121,29 +102,15 @@ def _run(
 
 
 def _shields(packets: list[dict]) -> list[dict]:
-    return [
-        packet
-        for packet in packets
-        if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"
-    ]
+    return [packet for packet in packets if packet.get("source") == EVERLASTING and packet.get("kind") == "shield"]
 
 
 def _denials(packets: list[dict]) -> list[dict]:
-    return [
-        packet
-        for packet in packets
-        if packet.get("source") == EVERLASTING and packet.get("kind") == "item_denial"
-    ]
+    return [packet for packet in packets if packet.get("source") == EVERLASTING and packet.get("kind") == "item_denial"]
 
 
 def _gate_state_receipt() -> dict:
-    rows = item_state_receipts(
-        [get_item_by_name(FIMBULWINTER)],
-        {},
-        fight_duration_seconds=5.0,
-        is_melee=True,
-        max_mana=1_000.0,
-    )
+    rows = item_state_receipts([get_item_by_name(FIMBULWINTER)], {}, fight_duration_seconds=5.0, is_melee=True, max_mana=1_000.0)
     return next(row for row in rows if row["item"] == FIMBULWINTER)
 
 
@@ -193,9 +160,7 @@ class TestWithheldAuthorityContract:
         assert receipt["mana_comparison"] is None
 
     @pytest.mark.parametrize("resource_after", [900.0, 200.0, 150.0])
-    def test_all_threshold_positions_emit_the_same_withheld_receipt(
-        self, resource_after: float
-    ) -> None:
+    def test_all_threshold_positions_emit_the_same_withheld_receipt(self, resource_after: float) -> None:
         with _desourced_gate():
             row = _assert_withheld(_run(resource_after=resource_after))
 
@@ -212,28 +177,20 @@ class TestManaInputValidation:
         assert [row["reason"] for row in _denials(packets)] == ["missing_maximum_mana"]
 
     def test_missing_current_mana_has_a_named_denial(self) -> None:
-        packets = _run(
-            resource_after=MISSING,
-            include_cast_timeline=False,
-            include_current_mana=False,
-        )
+        packets = _run(resource_after=MISSING, include_cast_timeline=False, include_current_mana=False)
 
         assert _shields(packets) == []
         assert [row["reason"] for row in _denials(packets)] == ["missing_current_mana"]
 
     @pytest.mark.parametrize("maximum_mana", [None, "bad", float("nan")])
-    def test_malformed_maximum_mana_has_a_named_denial(
-        self, maximum_mana: object
-    ) -> None:
+    def test_malformed_maximum_mana_has_a_named_denial(self, maximum_mana: object) -> None:
         packets = _run(maximum_mana=maximum_mana, resource_after=900.0)
 
         assert _shields(packets) == []
         assert [row["reason"] for row in _denials(packets)] == ["invalid_maximum_mana"]
 
     @pytest.mark.parametrize("resource_after", [None, "bad", float("nan")])
-    def test_malformed_current_mana_has_a_named_denial(
-        self, resource_after: object
-    ) -> None:
+    def test_malformed_current_mana_has_a_named_denial(self, resource_after: object) -> None:
         packets = _run(resource_after=resource_after)
 
         assert _shields(packets) == []
@@ -254,25 +211,17 @@ class TestTwentyPercentBoundaryIsAuthored:
         packets = _run(resource_after=200.01)
 
         assert _shields(packets)
-        assert [
-            row["reason"]
-            for row in _denials(packets)
-            if row["reason"] != SPATIAL_RECEIPT
-        ] == []
+        assert [row["reason"] for row in _denials(packets) if row["reason"] != SPATIAL_RECEIPT] == []
 
     @pytest.mark.parametrize("resource_after", [200.0, 199.99])
-    def test_at_or_below_the_boundary_denies_by_the_sourced_gate(
-        self, resource_after: float
-    ) -> None:
+    def test_at_or_below_the_boundary_denies_by_the_sourced_gate(self, resource_after: float) -> None:
         row = _assert_gate_denied(_run(resource_after=resource_after))
 
         assert row["current_mana"] == pytest.approx(resource_after)
         assert row["maximum_mana"] == pytest.approx(1_000.0)
 
     @pytest.mark.parametrize("resource_after", [200.01, 200.0, 199.99])
-    def test_a_desourced_gate_denies_every_position_identically(
-        self, resource_after: float
-    ) -> None:
+    def test_a_desourced_gate_denies_every_position_identically(self, resource_after: float) -> None:
         with _desourced_gate():
             row = _assert_withheld(_run(resource_after=resource_after))
 
@@ -284,9 +233,7 @@ class TestTwentyPercentBoundaryIsAuthored:
     def test_the_threshold_ratio_is_read_through_the_typed_accessor(self) -> None:
         """Rule 5: the ratio is a registry value with no literal fallback,
         and a de-sourced entry makes reading it raise, naming item and key."""
-        assert required_effect_value(
-            FIMBULWINTER, "everlasting_mana_threshold_ratio"
-        ) == pytest.approx(THRESHOLD_RATIO)
+        assert required_effect_value(FIMBULWINTER, "everlasting_mana_threshold_ratio") == pytest.approx(THRESHOLD_RATIO)
         with _desourced_gate(), pytest.raises(KeyError) as excinfo:
             required_effect_value(FIMBULWINTER, "everlasting_mana_threshold_ratio")
         message = excinfo.value.args[0]
@@ -309,15 +256,9 @@ class TestCurrentVersusMaximumManaTermsRideTheSourcedRatio:
         packets = _run(maximum_mana=500.0, resource_after=150.0)
 
         assert _shields(packets)
-        assert [
-            row["reason"]
-            for row in _denials(packets)
-            if row["reason"] != SPATIAL_RECEIPT
-        ] == []
+        assert [row["reason"] for row in _denials(packets) if row["reason"] != SPATIAL_RECEIPT] == []
 
-    def test_no_current_or_maximum_term_key_is_authored_in_the_typed_registry(
-        self,
-    ) -> None:
+    def test_no_current_or_maximum_term_key_is_authored_in_the_typed_registry(self) -> None:
         """The terms are the gate authority's own contract fields, not
         registry keys; asking for them by key still fails loud."""
         for key in ("everlasting_mana_current_term", "everlasting_mana_maximum_term"):
@@ -353,11 +294,7 @@ class TestReceiptScoreParity:
             stats["ability_power"],
             ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
             champion_stats=stats,
-            target_stats={
-                "target_max_health": 5_000.0,
-                "target_current_health": 5_000.0,
-                "target_missing_health": 0.0,
-            },
+            target_stats={"target_max_health": 5_000.0, "target_current_health": 5_000.0, "target_missing_health": 0.0},
         )
         return calculate_fight_damage(
             stats,
@@ -388,12 +325,7 @@ class TestReceiptScoreParity:
         item = get_item_by_name(FIMBULWINTER)
         champion = get_champion("Morgana")
         stats = calculate_total_stats(champion, 18, [item])
-        holder = _actor(
-            "main:Morgana",
-            "main",
-            (FIMBULWINTER,),
-            maximum_mana=stats["max_mana"],
-        )
+        holder = _actor("main:Morgana", "main", (FIMBULWINTER,), maximum_mana=stats["max_mana"])
         enemy = _actor("enemy:Aatrox", "enemy")
 
         full_packets = derive_item_support_effects(holder, full, [holder, enemy])
@@ -402,15 +334,9 @@ class TestReceiptScoreParity:
         # Parity is the claim, and it holds whichever way the gate answered:
         # the two paths stage the same shields and the same named receipts.
         fields = ("kind", "reason", "time", "event_id", "mana_gate_status")
-        assert [
-            tuple(row.get(field) for field in fields) for row in _denials(score_packets)
-        ] == [
+        assert [tuple(row.get(field) for field in fields) for row in _denials(score_packets)] == [
             tuple(row.get(field) for field in fields) for row in _denials(full_packets)
         ]
-        assert [row["amount"] for row in _shields(score_packets)] == [
-            row["amount"] for row in _shields(full_packets)
-        ]
-        assert {row["mana_gate_status"] for row in _denials(full_packets)} <= {
-            SOURCE_AUTHORIZED
-        }
+        assert [row["amount"] for row in _shields(score_packets)] == [row["amount"] for row in _shields(full_packets)]
+        assert {row["mana_gate_status"] for row in _denials(full_packets)} <= {SOURCE_AUTHORIZED}
         assert score["total_damage"] == pytest.approx(full["total_damage"])

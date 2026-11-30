@@ -22,20 +22,21 @@ REVIVE_COOLDOWN_SECONDS = data_value(_ZAC_P_SPELL, "ReviveCooldown")
 _REVIVE_MAX_HEALTH_RATIO = 0.50
 _REVIVE_DELAY_BRACKETS = ((17, 4.0), (13, 5.0), (10, 6.0), (6, 7.0), (1, 8.0))
 
+
 def starting_revive_defense(level: int, stats: dict[str, float]) -> dict[str, float]:
     delay = next(d for threshold, d in _REVIVE_DELAY_BRACKETS if level >= threshold)
     return {
-        "revive_health_amount": float(champion_stat(stats, "health"))
-        * _REVIVE_MAX_HEALTH_RATIO,
+        "revive_health_amount": float(champion_stat(stats, "health")) * _REVIVE_MAX_HEALTH_RATIO,
         "revive_delay": delay,
         "revive_cooldown": REVIVE_COOLDOWN_SECONDS,
     }
 
+
 @ranked_slot
 def _stretching_strikes(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_hit = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_hit * 2, "magic",)
-    entry["parts"] = (DamagePart("magic", amount=per_hit, time_offset=0.0), DamagePart("magic", amount=per_hit, time_offset=0.25),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_hit * 2, "magic")
+    entry["parts"] = (DamagePart("magic", amount=per_hit, time_offset=0.0), DamagePart("magic", amount=per_hit, time_offset=0.25))
     entry["detail"] = (
         f"both arm strikes: 2 x {per_hit:g} (per-hit 'Magic Damage' x 2 "
         "== the wiki's 'Total Magic Damage' row); the second strike is "
@@ -43,18 +44,19 @@ def _stretching_strikes(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
     )
     return entry
 
+
 def _lets_bounce(packet_r: SlotParser) -> SlotParser:
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = packet_r(ctx)
         if entry is None:
             return None
         entry["parts"] = tuple(
-            replace(part, cc_kind="knockback" if index == 0 else "slow")
-            for index, part in enumerate(entry.get("parts") or ())
+            replace(part, cc_kind="knockback" if index == 0 else "slow") for index, part in enumerate(entry.get("parts") or ())
         )
         return entry
 
     return parse
+
 
 MODULE_CC = {"Q": "slow", "W": "none", "E": "knockup", "R": CC_PER_PART, "P": "none"}
 
@@ -76,7 +78,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     ),
     single_hit_slots=frozenset({"E"}),
     slot_parsers={
-        "W": simple_damage(attr="Magic Damage", source=("W", 0), event_order_certified="single_hit",),
+        "W": simple_damage(attr="Magic Damage", source=("W", 0), event_order_certified="single_hit"),
         "R": first_plus_repeats_parser(
             first_attr="Magic Damage Per Hit",
             repeat_attr="Reduced Damage Per Hit",
@@ -93,6 +95,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 )
 
 COVERAGE_CHANNELS = {"P": ("starting_revive_defense", "self_healing_rule")}
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -112,5 +115,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         for event in _healing.attributed_events(ctx.damage_events, lambda source, _event: source in {"Q", "W", "E", "R"})
     )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Zac")(derive_self_healing)

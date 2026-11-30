@@ -17,10 +17,11 @@ PACKET_SHA256 = "25b414368fa8e3421c2471eff320f299ef82d9d07ce34f3a7af74a5db21b8d2
 
 _Q_CRIT_INCREASE_PER_CRIT = 0.975
 _SMOLDER_Q_SPELL = spell_object("Smolder", "SmolderQ")
-_BURN_BONUS_AD_PER_100 = (calculation_coefficient(_SMOLDER_Q_SPELL, "Tier3_Burn") * 10000.0)
+_BURN_BONUS_AD_PER_100 = calculation_coefficient(_SMOLDER_Q_SPELL, "Tier3_Burn") * 10000.0
 _BURN_STACKS_PER_100 = data_value(_SMOLDER_Q_SPELL, "Tier3_Burn_Stack_Mult") * 10000.0
 _TIER3_STACKS = int(data_value(_SMOLDER_Q_SPELL, "StackTier3"))
 _BURN_DURATION = data_value(_SMOLDER_Q_SPELL, "Tier3_DotLength")
+
 
 @ability_slot("P")
 def _dragon_practice(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -43,13 +44,14 @@ def _dragon_practice(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | 
         ),
     )
 
+
 def _super_scorcher_breath(packet_q):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = packet_q(ctx)
         if entry is None:
             return None
 
-        crit_chance = min(1.0, max(0.0, float(ctx.stat("critical_strike_chance") or 0.0) / 100.0),)
+        crit_chance = min(1.0, max(0.0, float(ctx.stat("critical_strike_chance") or 0.0) / 100.0))
         factor = 1.0 + _Q_CRIT_INCREASE_PER_CRIT * crit_chance
         if abs(factor - 1.0) > 1e-12:
             entry["parts"] = tuple(replace(part, amount=part.amount * factor) for part in entry["parts"])
@@ -78,11 +80,14 @@ def _super_scorcher_breath(packet_q):
 
     return with_item_on_hits(parse, effectiveness=1.0, hits=1, triggers=("on_hit", "on_attack"))
 
+
 def _achooo(ctx: SlotCtx) -> dict[str, Any] | None:
     return typed_damage(ctx, "Total Physical Damage On Champion Hit", "physical", time_offset=0.0)
 
+
 def _flap_flap_flap(ctx: SlotCtx) -> dict[str, Any] | None:
     return typed_damage(ctx, "Minimum Total Physical Damage", "physical", time_offset=0.0)
+
 
 MODULE_CC = {"Q": "none", "W": "slow", "E": "none", "R": "none", "P": "none"}
 
@@ -97,6 +102,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 
 MODULE_COVERAGE = coverage(no_damage="P")
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     r = _healing.ability_json(ctx.champion_data, "R")
@@ -105,5 +111,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     for payment in ctx.payments(_healing.HealAnchor.CAST, "R"):
         _healing.heal_from_damage(healing, payment.event, r_heal, "MMOOOMMMM!", link_to_damage=False)
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Smolder")(derive_self_healing)

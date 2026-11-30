@@ -12,16 +12,8 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Poppy")
-        assert poppy.MODULE_CC == {
-            "Q": "slow",
-            "W": "knockup",
-            "E": "immobilize",
-            "R": "knockup",
-            "P": "none",
-        }
-        assert "a field for 1 second that slows enemies within" in cc_review.slot_text(
-            data, "Q"
-        )
+        assert poppy.MODULE_CC == {"Q": "slow", "W": "knockup", "E": "immobilize", "R": "knockup", "P": "none"}
+        assert "a field for 1 second that slows enemies within" in cc_review.slot_text(data, "Q")
         assert "knocked up for 0.5 seconds" in cc_review.slot_text(data, "W")
         # E applies a forced displacement, and a stun on terrain: two
         # immobilize kinds from one cast, which the un-narrowed kind states.

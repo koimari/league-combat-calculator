@@ -8,10 +8,7 @@ Harpoons in a ten-second fight. See ``champions/charge_cadence.py``.
 import pytest
 
 from src.calculator.calculate import calculate_payload
-from src.calculator.champions import (
-    _CHAMPION_MODULES,
-    parse_champion_abilities,
-)
+from src.calculator.champions import _CHAMPION_MODULES, parse_champion_abilities
 from src.calculator.champions.charge_cadence import ChargeRule, _cached_stock
 from src.calculator.data_fetcher import get_champion
 
@@ -33,14 +30,7 @@ _TARGET = {"health": 2000.0, "max_health": 2000.0, "armor": 100.0, "mr": 60.0}
 
 
 def _entries(name: str, ranks: dict[str, int] = _RANKS, level: int = 18) -> dict:
-    return parse_champion_abilities(
-        get_champion(name),
-        level,
-        100.0,
-        dict(ranks),
-        champion_stats=dict(_STATS),
-        target_stats=dict(_TARGET),
-    )
+    return parse_champion_abilities(get_champion(name), level, 100.0, dict(ranks), champion_stats=dict(_STATS), target_stats=dict(_TARGET))
 
 
 def _charge_slots() -> list[tuple[str, str]]:
@@ -131,9 +121,7 @@ class TestTheScheduleSpendsTheStockThenRecharges:
         assert [row["target"]["champion"] for row in payload["targets"]] == ["Malphite"]
         return int(payload["breakdown"][slot]["casts"])
 
-    def test_a_ten_second_fight_spends_two_banked_harpoons_and_one_recharge(
-        self,
-    ) -> None:
+    def test_a_ten_second_fight_spends_two_banked_harpoons_and_one_recharge(self) -> None:
         """Rumble E: 2 stocked + 1 banked at 6s. Eleven before this."""
         assert self._casts("Rumble", 10.0, "E") == 3
 

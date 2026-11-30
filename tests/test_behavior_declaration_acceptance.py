@@ -40,22 +40,11 @@ from src.calculator.ability_spec import AttackClass, Authority, DamageClass, Dam
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
 from src.calculator.interpreters import delta_amp
-from src.calculator.item_behavior import (
-    AmpChainSlot,
-    Compilable,
-    EngineLane,
-    FightFacts,
-    ReceiptOnly,
-    ReceiptScope,
-    RuleFamily,
-    Subject,
-)
+from src.calculator.item_behavior import AmpChainSlot, Compilable, EngineLane, FightFacts, ReceiptOnly, ReceiptScope, RuleFamily, Subject
 from src.calculator.item_support_effects import derive_item_support_effects
 from src.calculator.program.views.view_tag import ViewTag
 from src.calculator.roster_composition import ActorRequest
-from src.calculator.support_event_view import (
-    require_event_view,
-)
+from src.calculator.support_event_view import require_event_view
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -110,15 +99,7 @@ _STATS = {
     "level": 18,
 }
 
-_ABILITY = {
-    "Q": {
-        "name": "Test Q",
-        "parts": (DamagePart("magic", 300.0),),
-        "total_raw": 300.0,
-        "damage_type": "magic",
-        "cooldown": 6.0,
-    }
-}
+_ABILITY = {"Q": {"name": "Test Q", "parts": (DamagePart("magic", 300.0),), "total_raw": 300.0, "damage_type": "magic", "cooldown": 6.0}}
 
 
 @pytest.fixture(name="declared")
@@ -189,12 +170,7 @@ def test_the_pair_engine_prices_a_declaration_only_amp(declared) -> None:
     slot = delta_amp.resolve_slot(
         (amp,),
         AmpChainSlot.WHOLE_TOTAL,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=FIGHT_DURATION,
-            target_bonus_health=0.0,
-            holder_is_melee=False,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=FIGHT_DURATION, target_bonus_health=0.0, holder_is_melee=False),
     )
     assert slot is not None, "the declared whole-total slot resolved to nothing"
     (fraction,) = slot.fractions
@@ -202,16 +178,12 @@ def test_the_pair_engine_prices_a_declaration_only_amp(declared) -> None:
 
     control = _fight(())
     priced = _fight((amp,))
-    assert priced["total_damage"] == pytest.approx(
-        control["total_damage"] * (1.0 + fraction)
-    )
+    assert priced["total_damage"] == pytest.approx(control["total_damage"] * (1.0 + fraction))
     assert f"damage_amp_{amp}" in priced["breakdown"]
     assert f"damage_amp_{amp}" not in control["breakdown"]
 
 
-def test_the_receipt_walk_applies_the_aura_to_others_and_not_the_holder(
-    declared,
-) -> None:
+def test_the_receipt_walk_applies_the_aura_to_others_and_not_the_holder(declared) -> None:
     """Clause 2, and the incident's own handshake.
 
     One packet per enemy, none for the holder or his ally, and every packet
@@ -230,10 +202,7 @@ def test_the_receipt_walk_applies_the_aura_to_others_and_not_the_holder(
     curse = [packet for packet in packets if packet["kind"] == "damage_modifier"]
     declared_rate = float(AURA_ENTRY["magic_damage_amp"])
 
-    assert {packet["target"] for packet in curse} == {
-        enemy.participant_id,
-        other_enemy.participant_id,
-    }
+    assert {packet["target"] for packet in curse} == {enemy.participant_id, other_enemy.participant_id}
     assert holder.participant_id not in {packet["target"] for packet in curse}
     assert ally.participant_id not in {packet["target"] for packet in curse}
     for packet in curse:
@@ -262,15 +231,11 @@ def test_the_compiled_walk_matches_or_receipts_every_declaration(declared) -> No
     for scope in ReceiptScope:
         assert isinstance(interpreters.compilability_for(lifeline, scope), Compilable)
 
-    amp_verdict = interpreters.compilability_for(
-        amp, ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER
-    )
+    amp_verdict = interpreters.compilability_for(amp, ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER)
     assert isinstance(amp_verdict, Compilable)
     assert isinstance(catalog.AMP_COMPILABILITY, Compilable)
 
-    aura_verdict = interpreters.compilability_for(
-        aura, ReceiptScope.SUPPORT_TEMPLATE_SHAPE
-    )
+    aura_verdict = interpreters.compilability_for(aura, ReceiptScope.SUPPORT_TEMPLATE_SHAPE)
     assert isinstance(aura_verdict, ReceiptOnly)
     assert "compiled score kernel" in aura_verdict.reason
     assert "damage_modifier" in aura_verdict.reason
@@ -308,9 +273,7 @@ def test_the_light_tuple_path_raises_rather_than_pricing_a_declaration_at_zero(
         view_tags=MappingProxyType({trigger_stream.Engine.WALK: ViewTag.APPLIED}),
         holder_stacking=None,
     )
-    grown = MappingProxyType(
-        {**trigger_stream.CAPABILITIES, capability.mechanic: capability}
-    )
+    grown = MappingProxyType({**trigger_stream.CAPABILITIES, capability.mechanic: capability})
     monkeypatch.setattr(trigger_stream, "CAPABILITIES", grown)
     cold_memo(trigger_stream, "tuple_incapable_items")
     cold_memo(trigger_stream, "streams_for")
@@ -323,9 +286,7 @@ def test_the_light_tuple_path_raises_rather_than_pricing_a_declaration_at_zero(
     assert "STARVED" in str(raised.value)
 
 
-def test_deleting_an_interpreter_withholds_the_synthetic_item_too(
-    declared, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_deleting_an_interpreter_withholds_the_synthetic_item_too(declared, monkeypatch: pytest.MonkeyPatch) -> None:
     """The refusal is not a property of being a real item.
 
     Criterion 11 is asserted per family over the cached registries; here it is
@@ -343,13 +304,7 @@ def test_deleting_an_interpreter_withholds_the_synthetic_item_too(
         needed = frozenset({lane})
         assert item_coverage.item_model_coverage(owner, needed).status != "withheld"
         monkeypatch.setattr(
-            item_coverage,
-            "INTERPRETERS",
-            {
-                key: value
-                for key, value in interpreters.INTERPRETERS.items()
-                if key != (family, lane)
-            },
+            item_coverage, "INTERPRETERS", {key: value for key, value in interpreters.INTERPRETERS.items() if key != (family, lane)}
         )
         coverage = item_coverage.item_model_coverage(owner, needed)
         assert coverage.status == "withheld"
@@ -373,17 +328,11 @@ def test_no_file_outside_this_fixture_names_a_synthetic_owner() -> None:
             if path.resolve() == Path(__file__).resolve():
                 continue
             text = path.read_text(encoding="utf-8")
-            offenders.extend(
-                f"{path.relative_to(REPO_ROOT).as_posix()}: {name}"
-                for name in synthetic
-                if name in text
-            )
+            offenders.extend(f"{path.relative_to(REPO_ROOT).as_posix()}: {name}" for name in synthetic if name in text)
     assert offenders == []
 
 
-def test_the_synthetic_entries_are_gone_once_the_fixture_is(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_synthetic_entries_are_gone_once_the_fixture_is(monkeypatch: pytest.MonkeyPatch) -> None:
     """And they leave nothing behind: the registries are as they were.
 
     Written as its own case rather than trusted to ``monkeypatch``, because a
@@ -400,11 +349,5 @@ def test_the_synthetic_entries_are_gone_once_the_fixture_is(
 def test_this_file_is_the_declared_front_door_for_the_property() -> None:
     """The fixture's own shape: three owners, declared once, in one place."""
     tree = ast.parse(Path(__file__).read_text(encoding="utf-8"))
-    assigned = {
-        target.id
-        for node in tree.body
-        if isinstance(node, ast.Assign)
-        for target in node.targets
-        if isinstance(target, ast.Name)
-    }
+    assigned = {target.id for node in tree.body if isinstance(node, ast.Assign) for target in node.targets if isinstance(target, ast.Name)}
     assert {"AMP", "AURA", "LIFELINE"} <= assigned

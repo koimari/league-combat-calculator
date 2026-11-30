@@ -14,6 +14,7 @@ from .cast_resource_lockout import LockoutWalk, declared_rule
 from ..results import RotationResult
 from ..state import FightState
 
+
 @dataclass(frozen=True, slots=True)
 class CooldownRefunds:
     navori_refund: float = 0.0
@@ -21,9 +22,11 @@ class CooldownRefunds:
 
     @classmethod
     def of(cls, result: "RotationResult") -> "CooldownRefunds":
-        return cls(navori_refund=result.navori_refund, autos_per_second=result.autos_per_second,)
+        return cls(navori_refund=result.navori_refund, autos_per_second=result.autos_per_second)
+
 
 NO_REFUNDS = CooldownRefunds()
+
 
 def _attack_paid_cooldown(
     base_cd: float,
@@ -59,11 +62,13 @@ def _attack_paid_cooldown(
 
     return elapsed
 
+
 def _inside(window: tuple[float, float] | None, moment: float) -> bool:
     if window is None:
         return False
     start, end = window
     return start - _CAST_SCHEDULE_EPS <= moment < end + _CAST_SCHEDULE_EPS
+
 
 @dataclass(frozen=True, slots=True)
 class _SwingRefund:
@@ -73,8 +78,10 @@ class _SwingRefund:
     start: float
     end: float
 
+
 def declares_swing_cooldown_refund(state: "FightState") -> bool:
     return any(isinstance(info, Mapping) and info.get("swing_cooldown_refund") for info in state.ability_damages.values())
+
 
 def _kit_swing_refund(state: "FightState") -> "_SwingRefund | None":
     declared = [
@@ -100,15 +107,17 @@ def _kit_swing_refund(state: "FightState") -> "_SwingRefund | None":
             f"(seconds_per_attack={seconds!r}, window_seconds={window!r}, "
             f"slots={sorted(slots)!r}); every number of the rule is sourced"
         )
-    if not _slot_is_cast(key, state.ability_damages[key], list(state.cast_order), casts_nothing=state.auto_attacks_only,):
+    if not _slot_is_cast(key, state.ability_damages[key], list(state.cast_order), casts_nothing=state.auto_attacks_only):
         return None
     start = slot_cast_start(state, key)
     return _SwingRefund(key, seconds, slots, start, start + window)
+
 
 def _immobilize_ability_haste(state: "FightState", ability_info: Mapping[str, Any]) -> float:
     if not is_immobilizing_event(_declared_cc_marker(ability_info)):
         return 0.0
     return item_effects.immobilize_ability_haste(state.items)
+
 
 def _effective_timed_cooldown(
     state: "FightState",
@@ -136,7 +145,7 @@ def _effective_timed_cooldown(
     cd = effective_cooldown(base_cd, total_haste)
     navori = refunds.navori_refund if slot in ("Q", "W", "E") else 0.0
     kit = _kit_swing_refund(state) if cooldown_start is not None else None
-    flat = (kit.seconds_per_attack if kit is not None and (ability_key in kit.slots or slot in kit.slots) else 0.0)
+    flat = kit.seconds_per_attack if kit is not None and (ability_key in kit.slots or slot in kit.slots) else 0.0
     if cd > 0 and (navori > 0 or flat > 0):
         cd = _attack_paid_cooldown(
             cd,
@@ -148,7 +157,8 @@ def _effective_timed_cooldown(
         )
     return cd
 
-def _stack_shortened(ability_info: Mapping[str, Any], cooldown: float, own_casts: Sequence[float], now: float,) -> float:
+
+def _stack_shortened(ability_info: Mapping[str, Any], cooldown: float, own_casts: Sequence[float], now: float) -> float:
     payload = ability_info.get("stack_scaled_cooldown")
     if not payload:
         return cooldown
@@ -166,6 +176,7 @@ def _stack_shortened(ability_info: Mapping[str, Any], cooldown: float, own_casts
     level = min(live, len(by_stacks) - 1)
     return cooldown * by_stacks[level] / by_stacks[0]
 
+
 def _cooldown_ready_at(state: "FightState", cooldown_start: float, cooldown: float) -> float:
     if (
         cooldown <= 0.0
@@ -180,7 +191,9 @@ def _cooldown_ready_at(state: "FightState", cooldown_start: float, cooldown: flo
         return cooldown_start + cooldown / progress_rate
     return state.actualizer_active_until + (cooldown - active_progress)
 
+
 _CAST_SCHEDULE_EPS = 1e-9
+
 
 def _ridden_parent_slot(info: Mapping[str, Any]) -> str | None:
     parent = info.get("recast_of")
@@ -188,11 +201,13 @@ def _ridden_parent_slot(info: Mapping[str, Any]) -> str | None:
         return None
     return parent if float(ability_field(info, "cooldown")) > 0 else None
 
+
 def _lockout_walk(state: "FightState") -> LockoutWalk | None:
     if state.one_rotation or state.auto_attacks_only:
         return None
     rule = declared_rule(state.ability_damages)
     return LockoutWalk(rule) if rule is not None else None
+
 
 def _schedule_authored_casts(state: "FightState", refunds: "CooldownRefunds", basic_ability_haste: float) -> dict[str, list[float]]:
     times: dict[str, list[float]] = {key: [] for key in state.cast_order}
@@ -225,8 +240,7 @@ def _schedule_authored_casts(state: "FightState", refunds: "CooldownRefunds", ba
             key,
             info,
             basic_ability_haste=basic_ability_haste,
-            control_applies=event.caster_id.startswith("enemy:")
-            != event.recipient_id.startswith("enemy:"),
+            control_applies=event.caster_id.startswith("enemy:") != event.recipient_id.startswith("enemy:"),
             own_casts=[*times[key], event.time],
             now=event.time,
             cooldown_start=cooldown_start,
@@ -237,7 +251,8 @@ def _schedule_authored_casts(state: "FightState", refunds: "CooldownRefunds", ba
         times[key].append(event.time)
     return times
 
-def _schedule_shared_casts(state: "FightState", refunds: "CooldownRefunds", basic_ability_haste: float,) -> dict[str, list[float]]:
+
+def _schedule_shared_casts(state: "FightState", refunds: "CooldownRefunds", basic_ability_haste: float) -> dict[str, list[float]]:
     if state.combat_events is not None:
         return _schedule_authored_casts(state, refunds, basic_ability_haste)
     duration = state.fight_duration_seconds
@@ -253,7 +268,7 @@ def _schedule_shared_casts(state: "FightState", refunds: "CooldownRefunds", basi
             keys.append(key)
         seen.add(key)
     cooldowns = {
-        key: _effective_timed_cooldown(state, refunds, key, state.ability_damages[key], basic_ability_haste=basic_ability_haste,)
+        key: _effective_timed_cooldown(state, refunds, key, state.ability_damages[key], basic_ability_haste=basic_ability_haste)
         for key in keys
     }
     cast_times = {key: ability_field(state.ability_damages[key], "cast_time") for key in keys}
@@ -270,7 +285,7 @@ def _schedule_shared_casts(state: "FightState", refunds: "CooldownRefunds", basi
     next_ready = dict.fromkeys(keys, 0.0)
     for key, rule in declared_rules(state.ability_damages).items():
         if key in next_ready:
-            armed = ready_at(rule, state.ambient_impacts(),)
+            armed = ready_at(rule, state.ambient_impacts())
             next_ready[key] = min(armed, duration + 1.0)
     pending = set(keys)
     now = 0.0
@@ -321,6 +336,7 @@ def _schedule_shared_casts(state: "FightState", refunds: "CooldownRefunds", basi
         state.lockout_windows = tuple(walk.windows)
     return times
 
+
 def _charge_ready_at(
     state: "FightState",
     stock: dict[str, float],
@@ -343,10 +359,12 @@ def _charge_ready_at(
     ready = _cooldown_ready_at(state, cooldown_start, recharge * (1.0 - banked))
     return max(ready, now + gap)
 
+
 def _accrued(start: float, end: float, recharge: float) -> float:
     if recharge <= 0.0 or end <= start:
         return 0.0
     return (end - start) / recharge
+
 
 def _disclose_ultimate_cast_rule(state: "FightState", timed_mode: bool) -> None:
     if timed_mode is False or state.ultimate_recasts:
@@ -354,7 +372,7 @@ def _disclose_ultimate_cast_rule(state: "FightState", timed_mode: bool) -> None:
     for key, info in state.ability_damages.items():
         if _base_slot(key) != "R" or not _slot_is_cast(key, info, state.cast_order):
             continue
-        cooldown = effective_cooldown(ability_field(info, "cooldown"), state.ability_haste + float(state.champion_stats["ultimate_haste"]),)
+        cooldown = effective_cooldown(ability_field(info, "cooldown"), state.ability_haste + float(state.champion_stats["ultimate_haste"]))
         if 0.0 < cooldown <= state.fight_duration_seconds:
             state.notes.append(
                 f"{info.get('name', key)} is cast once: the timed scheduler "

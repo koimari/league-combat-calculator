@@ -3,28 +3,37 @@ from typing import Any
 
 from ..ability_spec import Disposition
 from ..rune_effects import (
-    RuneEffect, RuneMultiStatGrantEffect, RuneOption, RuneOptionKind, RuneStat, RuneStatContext, RuneStatGrantEffect, RuneValues,
-    cached_effects, no_damage_compiler, threshold_gates,
+    RuneEffect,
+    RuneMultiStatGrantEffect,
+    RuneOption,
+    RuneOptionKind,
+    RuneStat,
+    RuneStatContext,
+    RuneStatGrantEffect,
+    RuneValues,
+    cached_effects,
+    no_damage_compiler,
+    threshold_gates,
 )
 
 _BISCUITS_CONSUMED = "biscuits_consumed"
 
+
 def _biscuit_count() -> float:
     return cached_effects("Biscuit Delivery").number("consumable_deliveries")
+
 
 _NEAR_IMPAIRED = "near_impaired_enemy"
 
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     "Hextech Flashtraption": (
         Disposition.STRUCTURAL_ZERO,
-        "it replaces Flash with a charged blink while Flash is on cooldown, "
-        "and no source states a combat number for it",
+        "it replaces Flash with a charged blink while Flash is on cooldown, " "and no source states a combat number for it",
         (),
     ),
     "Cash Back": (
         Disposition.STRUCTURAL_ZERO,
-        "it refunds a share of every legendary item's gold cost, and gold "
-        "never joins the fight's damage total",
+        "it refunds a share of every legendary item's gold cost, and gold " "never joins the fight's damage total",
         (),
     ),
     "Time Warp Tonic": (
@@ -41,6 +50,7 @@ _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
         (),
     ),
 }
+
 
 def _compile_approach_velocity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Approach Velocity"
@@ -67,6 +77,7 @@ def _compile_approach_velocity(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 def _compile_magical_footwear(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Magical Footwear"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -91,6 +102,7 @@ def _compile_magical_footwear(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
             "movement speed itself.",
         ),
     )
+
 
 def _compile_cosmic_insight(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Cosmic Insight"
@@ -122,6 +134,7 @@ def _compile_cosmic_insight(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 def _compile_biscuit_delivery(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Biscuit Delivery"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -148,6 +161,7 @@ def _compile_biscuit_delivery(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
             "model carries no clock to place either on.",
         ),
     )
+
 
 def _compile_jack_of_all_trades(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
     name = "Jack Of All Trades"
@@ -177,6 +191,7 @@ def _compile_jack_of_all_trades(entry: Mapping[str, Any]) -> RuneMultiStatGrantE
             "opens, so the stack count is a floor.",
         ),
     )
+
 
 COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     "Approach Velocity": _compile_approach_velocity,

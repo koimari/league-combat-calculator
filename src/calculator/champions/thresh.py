@@ -16,6 +16,7 @@ _ARMOR_PER_SOUL = data_value(_THRESH_PASSIVE_SOULS, "StatValuePerSoul")
 _DEFAULT_SOULS = 40
 _MAX_SOULS = 500
 
+
 @ability_slot()
 def _damnation(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     souls = int(ctx.options.get("souls", _DEFAULT_SOULS))
@@ -35,7 +36,9 @@ def _damnation(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         "detail": (f"{souls} Soul stack(s): +{bonus_ap:g} ability power, " f"+{bonus_armor:g} bonus armor"),
     }
 
+
 _damnation.phase = BUFF
+
 
 @ranked_at("E")
 def _flay_rows(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> tuple[dict[str, Any], int, float] | None:
@@ -43,16 +46,14 @@ def _flay_rows(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> tuple[dict[s
     souls = min(max(int(ctx.options.get("souls", _DEFAULT_SOULS)), 0), _MAX_SOULS)
     return ability, rank, per_soul * souls
 
+
 def _flay_passive(ctx: SlotCtx) -> dict[str, Any] | None:
     rows = _flay_rows(ctx)
     if rows is None:
         return None
     ability, rank, per_hit = rows
     entry = ability_on_hit_entry(
-        f"{ability_name(ability)} (passive)",
-        rank,
-        "magic",
-        {"name": "Flay (on-hit)", "damage_per_hit": per_hit, "damage_type": "magic"},
+        f"{ability_name(ability)} (passive)", rank, "magic", {"name": "Flay (on-hit)", "damage_per_hit": per_hit, "damage_type": "magic"}
     )
     entry["innate_grant"] = True
     entry["detail"] = (
@@ -60,6 +61,7 @@ def _flay_passive(ctx: SlotCtx) -> dict[str, Any] | None:
         "Minimum Bonus Magic Damage row: 1.7 per Soul, 0% AD while attacking)"
     )
     return entry
+
 
 def _flay_opener(ctx: SlotCtx) -> dict[str, Any] | None:
     rows = _flay_rows(ctx)
@@ -81,6 +83,7 @@ def _flay_opener(ctx: SlotCtx) -> dict[str, Any] | None:
         "seconds without basic attacking"
     )
     return entry
+
 
 _flay_passive.phase = ONHIT
 _flay_opener.phase = ONHIT

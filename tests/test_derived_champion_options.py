@@ -22,11 +22,7 @@ from src.calculator.champions import champion_options_meta_map, shared_option_ke
 
 #: A key more than one module declares is imported by name, so the scan
 #: resolves those names as well as the literals.
-SHARED_KEYS = {
-    name: value
-    for name, value in vars(shared_option_keys).items()
-    if isinstance(value, str) and not name.startswith("_")
-}
+SHARED_KEYS = {name: value for name, value in vars(shared_option_keys).items() if isinstance(value, str) and not name.startswith("_")}
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 MODULES = REPO_ROOT / "src" / "calculator" / "champions"
@@ -58,10 +54,7 @@ def _keys_tested_against_none(tree: ast.AST) -> set[str]:
             continue
         if not any(isinstance(op, (ast.Is, ast.IsNot)) for op in node.ops):
             continue
-        if not any(
-            isinstance(other, ast.Constant) and other.value is None
-            for other in node.comparators
-        ):
+        if not any(isinstance(other, ast.Constant) and other.value is None for other in node.comparators):
             continue
         direct = _option_get_key(node.left)
         if direct is not None:
@@ -101,9 +94,7 @@ def _declared_option_rows() -> dict[str, list[dict]]:
 
 
 def _module_paths() -> list[Path]:
-    return sorted(
-        path for path in MODULES.glob("*.py") if not path.name.startswith("_")
-    )
+    return sorted(path for path in MODULES.glob("*.py") if not path.name.startswith("_"))
 
 
 def test_a_module_that_derives_an_option_declares_it_on_the_row():
@@ -130,15 +121,8 @@ def test_a_declared_derives_flag_has_a_module_branch_behind_it():
     tested: set[str] = set()
     for path in _module_paths():
         tested |= _keys_tested_against_none(ast.parse(path.read_text(encoding="utf-8")))
-    unread = sorted(
-        key
-        for key, rows in _declared_option_rows().items()
-        if any(row.get("derives") for row in rows) and key not in tested
-    )
-    assert unread == [], (
-        "these options declare derives=True and no module branches on the "
-        "key being absent: " + ", ".join(unread)
-    )
+    unread = sorted(key for key, rows in _declared_option_rows().items() if any(row.get("derives") for row in rows) and key not in tested)
+    assert unread == [], "these options declare derives=True and no module branches on the " "key being absent: " + ", ".join(unread)
 
 
 def test_the_campaign_s_derived_options_are_all_flagged():
@@ -147,11 +131,7 @@ def test_the_campaign_s_derived_options_are_all_flagged():
     A vacuous scan would pass both rows above, so this pins that the flag is
     actually carried by the derived roster.
     """
-    flagged = {
-        key
-        for key, rows in _declared_option_rows().items()
-        if any(row.get("derives") for row in rows)
-    }
+    flagged = {key for key, rows in _declared_option_rows().items() if any(row.get("derives") for row in rows)}
     for key in ("p_stacks", "jinx_rev_up_stacks", "q_stacks", "blight_stacks"):
         assert key in flagged, f"{key} is a derived option and is not flagged"
     assert len(flagged) >= 20
@@ -178,9 +158,7 @@ class TestThePageLeavesADerivedKeyOut:
     def test_serializing_omits_a_derived_option_with_no_stored_value(self):
         source = self._source()
         assert re.search(
-            r"\.filter\(\(option\) => !\(option\.derives "
-            r"&& state\.attacker\.championOptions\[option\.key\] == null\)\)",
-            source,
+            r"\.filter\(\(option\) => !\(option\.derives " r"&& state\.attacker\.championOptions\[option\.key\] == null\)\)", source
         ), "engineChampionOptions no longer omits an unset derived key"
 
     def test_the_control_offers_an_auto_state_to_return_to(self):
@@ -188,12 +166,6 @@ class TestThePageLeavesADerivedKeyOut:
         assert 'data-champion-option-auto="${key}"' in source
         assert "delete state.attacker.championOptions[" in source
 
-    @pytest.mark.parametrize(
-        "clause",
-        [
-            "function isAutoOption(option)",
-            'option.derives && isAutoOption(option)\n    ? "Auto"',
-        ],
-    )
+    @pytest.mark.parametrize("clause", ["function isAutoOption(option)", 'option.derives && isAutoOption(option)\n    ? "Auto"'])
     def test_the_control_reads_auto_while_it_is_unset(self, clause):
         assert clause in self._source()

@@ -18,20 +18,20 @@ _ILLUMINATION_MARK = CachedSentence(
     missing=("Lux P: the cached innate no longer states the Illumination mark's " "life ('apply a mark to enemies hit for N seconds')"),
 )
 
+
 @ability_slot()
 def _illumination(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     level = ctx.level
     leveling = find_named_leveling(ability, "Per-Level Scaling")
     if leveling is None:
         raise ValueError(
-            "Lux P: 'Per-Level Scaling' leveling entry missing from the "
-            "ability JSON — cannot compute the Illumination proc"
+            "Lux P: 'Per-Level Scaling' leveling entry missing from the " "ability JSON — cannot compute the Illumination proc"
         )
     per_proc = sum_modifiers(leveling, level, ctx.stats, ctx.target)
     count = max(0, int(ctx.options.get("p_illumination_procs", _P_ILLUMINATION_DEFAULT_PROCS)))
     if count <= 0:
         return None
-    entry = damage_entry(ability_name(ability), level, 0.0, per_proc * count, "magic",)
+    entry = damage_entry(ability_name(ability), level, 0.0, per_proc * count, "magic")
     entry["parts"] = (DamagePart("magic", per_proc),)
     entry["proc_count"] = count
     entry["armed_procs"] = {
@@ -51,12 +51,9 @@ def _illumination(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
     )
     return entry
 
+
 MODULE_CC = {"Q": "root", "E": "slow", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
-    "Lux",
-    PACKET_SHA256,
-    single_hit_slots=frozenset({"Q", "E", "R"}),
-    slot_parsers={"P": _illumination},
-    cc_kinds=MODULE_CC,
+    "Lux", PACKET_SHA256, single_hit_slots=frozenset({"Q", "E", "R"}), slot_parsers={"P": _illumination}, cc_kinds=MODULE_CC
 )

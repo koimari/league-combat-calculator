@@ -13,9 +13,7 @@ def test_the_receipt_records_a_portable_tool_path(tmp_path, monkeypatch):
     would fail ``tracked_data_lint`` on the next patch day.
     """
     vendored = audit.ROOT / "vendor/league-wiki-query/scripts/query_league_wiki.py"
-    assert audit.portable_tool_path(vendored) == (
-        "vendor/league-wiki-query/scripts/query_league_wiki.py"
-    )
+    assert audit.portable_tool_path(vendored) == ("vendor/league-wiki-query/scripts/query_league_wiki.py")
     outside = tmp_path / "query_league_wiki.py"
     outside.write_text("", encoding="utf-8")
     monkeypatch.setattr(audit, "QUERY_TOOL", None)
@@ -44,11 +42,7 @@ def test_champion_audit_requires_parent_and_all_namespace_10_templates(monkeypat
                 "content_sha256": "content",
                 "document_sha256": "document",
                 "has_text": 1,
-                "wikitext": (
-                    "== Abilities ==\n"
-                    "{{Data Fixture/I|Ability}}\n"
-                    "{{Data Fixture/Q|Ability}}\n"
-                ),
+                "wikitext": ("== Abilities ==\n" "{{Data Fixture/I|Ability}}\n" "{{Data Fixture/Q|Ability}}\n"),
             }
         return {
             "title": title,
@@ -67,13 +61,7 @@ def test_champion_audit_requires_parent_and_all_namespace_10_templates(monkeypat
     receipt = audit.audit_entry("champion", "Fixture")
     assert receipt["status"] == "ready"
     assert receipt["missing_ability_slots"] == []
-    assert {row["slot"] for row in receipt["ability_templates"]} == {
-        "P",
-        "Q",
-        "W",
-        "E",
-        "R",
-    }
+    assert {row["slot"] for row in receipt["ability_templates"]} == {"P", "Q", "W", "E", "R"}
     assert any(args[:2] == ["page", "--title"] for args in calls)
 
 
@@ -82,24 +70,9 @@ def test_item_scope_includes_transformed_and_non_purchasable_records(monkeypatch
         audit,
         "_load",
         lambda _path: {
-            "one": {
-                "name": "One",
-                "modes": {"classic sr 5v5": True},
-                "removed": False,
-                "shop": {"purchasable": True},
-            },
-            "two": {
-                "name": "Two",
-                "modes": {"classic sr 5v5": True},
-                "removed": True,
-                "shop": {"purchasable": True},
-            },
-            "three": {
-                "name": "Three",
-                "modes": {"classic sr 5v5": True},
-                "removed": False,
-                "shop": {"purchasable": False},
-            },
+            "one": {"name": "One", "modes": {"classic sr 5v5": True}, "removed": False, "shop": {"purchasable": True}},
+            "two": {"name": "Two", "modes": {"classic sr 5v5": True}, "removed": True, "shop": {"purchasable": True}},
+            "three": {"name": "Three", "modes": {"classic sr 5v5": True}, "removed": False, "shop": {"purchasable": False}},
         },
     )
     assert audit.audit_item_names() == ["One", "Three"]
@@ -116,13 +89,9 @@ def test_champion_module_receipts_cover_every_cached_champion():
     assert sum(receipt["status"] == "review_pending" for receipt in receipts) == 0
     assert all(receipt["status"] == "ready" for receipt in receipts)
     assert all(
-        receipt["registration"] == "reviewed_module" and receipt["slot_coverage"]
-        for receipt in receipts
-        if receipt["status"] == "ready"
+        receipt["registration"] == "reviewed_module" and receipt["slot_coverage"] for receipt in receipts if receipt["status"] == "ready"
     )
-    assert all(
-        set(receipt["slots"]) == {"P", "Q", "W", "E", "R"} for receipt in receipts
-    )
+    assert all(set(receipt["slots"]) == {"P", "Q", "W", "E", "R"} for receipt in receipts)
 
 
 def test_jayce_audit_receipt_comes_from_his_named_module_contract():
@@ -185,10 +154,7 @@ def test_hand_authored_module_stale_sources_are_advisory(monkeypatch):
     receipt = audit._champion_module_receipt("Aatrox")
 
     assert receipt["status"] == "ready"
-    assert receipt["stale_review_sources"] == {
-        "module_revision_id": reviewed_revision,
-        "manifest_revision_id": reviewed_revision + 1,
-    }
+    assert receipt["stale_review_sources"] == {"module_revision_id": reviewed_revision, "manifest_revision_id": reviewed_revision + 1}
 
 
 def test_full_item_scope_includes_transformed_records():
@@ -203,12 +169,8 @@ def test_expected_effects_names_every_item_branch_and_champion_slot():
     item = audit._expected_effects(
         "item",
         {
-            "passives": [
-                {"name": "Passive", "branches": ["Deals damage."], "stats": {}}
-            ],
-            "active": [
-                {"name": "Active", "branches": ["Grants a shield."], "stats": {}}
-            ],
+            "passives": [{"name": "Passive", "branches": ["Deals damage."], "stats": {}}],
+            "active": [{"name": "Active", "branches": ["Grants a shield."], "stats": {}}],
         },
     )
     assert item["effect_count"] == 2
@@ -218,16 +180,11 @@ def test_expected_effects_names_every_item_branch_and_champion_slot():
         "champion",
         {
             "abilities": {
-                slot: [
-                    {"name": f"{slot} ability", "effects": [{"description": "text"}]}
-                ]
-                for slot in audit.REQUIRED_CHAMPION_SLOTS
+                slot: [{"name": f"{slot} ability", "effects": [{"description": "text"}]}] for slot in audit.REQUIRED_CHAMPION_SLOTS
             }
         },
     )
-    assert [row["slot"] for row in champion["effects"]] == list(
-        audit.REQUIRED_CHAMPION_SLOTS
-    )
+    assert [row["slot"] for row in champion["effects"]] == list(audit.REQUIRED_CHAMPION_SLOTS)
     assert all(row["variant_count"] == 1 for row in champion["effects"])
 
 
@@ -248,19 +205,7 @@ def test_full_entry_audit_emits_the_gate_receipt_envelope():
 
 def test_item_effect_receipt_keeps_each_branch_and_runtime_path_visible():
     expected = audit._expected_effects(
-        "item",
-        {
-            "passives": [
-                {
-                    "name": "Cleave",
-                    "branches": [
-                        "Primary: hits nearby enemies.",
-                        "Secondary: also slows.",
-                    ],
-                    "stats": {},
-                }
-            ]
-        },
+        "item", {"passives": [{"name": "Cleave", "branches": ["Primary: hits nearby enemies.", "Secondary: also slows."], "stats": {}}]}
     )
     runtime = {
         "status": "withheld",

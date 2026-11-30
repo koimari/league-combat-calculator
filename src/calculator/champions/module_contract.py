@@ -10,11 +10,13 @@ from .contract_vocabulary import ChampionModuleContract, default_coverage
 
 _METADATA_PATH = Path(__file__).resolve().parents[3] / "data" / "champion_metadata.json"
 
+
 @cache
 def external_champion_metadata() -> dict[str, dict[str, list]]:
     if not _METADATA_PATH.exists():
         return {}
     return json.loads(_METADATA_PATH.read_text(encoding="utf-8"))
+
 
 def _first_attr(objs: tuple[Any, ...], attr: str) -> Any:
     for obj in objs:
@@ -22,6 +24,7 @@ def _first_attr(objs: tuple[Any, ...], attr: str) -> Any:
         if val:
             return val
     return None
+
 
 def contract_from_module(name: str, module_name: str, module: ModuleType) -> ChampionModuleContract:
     parser = getattr(module, "parse_abilities", None)

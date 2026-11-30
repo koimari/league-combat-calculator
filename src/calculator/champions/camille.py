@@ -14,7 +14,8 @@ from .slot_control import with_control
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 
-def _true_split_parts(amount: float, true_ratio: float, basic_damage: bool = False,) -> tuple[DamagePart, ...]:
+
+def _true_split_parts(amount: float, true_ratio: float, basic_damage: bool = False) -> tuple[DamagePart, ...]:
     parts = []
     if true_ratio > 0:
         parts.append(DamagePart("true", amount * true_ratio, basic_damage=basic_damage))
@@ -22,8 +23,10 @@ def _true_split_parts(amount: float, true_ratio: float, basic_damage: bool = Fal
         parts.append(DamagePart("physical", amount * (1.0 - true_ratio), basic_damage=basic_damage))
     return tuple(parts)
 
+
 def _q_true_ratio(ability: dict[str, Any], level: int) -> float:
     return min(extract_value(ability, "Bonus True Damage", level), 100.0) / 100.0
+
 
 @ranked_slot
 def _precision_protocol(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -39,6 +42,7 @@ def _precision_protocol(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         "event_order_certified": "single_hit",
         "empowers_next_auto": {"swing_parts": (DamagePart("physical", total_ad, basic_damage=True),)},
     }
+
 
 @ranked_at("Q")
 def _precision_protocol_recast(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -58,15 +62,17 @@ def _precision_protocol_recast(ctx: SlotCtx, ability: dict[str, Any], rank: int)
         "spellblade_true_ratio": ratio,
     }
 
+
 @ranked_slot
 def _tactical_sweep(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     total = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     if ctx.option("w_outer_cone"):
         percent = extract_value(ability, "Outer Cone Additional Damage", rank, 0)
-        percent += (extract_value(ability, "Outer Cone Additional Damage", rank, 1) * ctx.stat("bonus_attack_damage") / 100.0)
+        percent += extract_value(ability, "Outer Cone Additional Damage", rank, 1) * ctx.stat("bonus_attack_damage") / 100.0
         total += percent / 100.0 * ctx.target_stat("target_max_health")
 
-    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
+
 
 def _hookshot(ctx: SlotCtx) -> dict[str, Any] | None:
     ranked = ctx.ranked_sub("E")
@@ -76,19 +82,16 @@ def _hookshot(ctx: SlotCtx) -> dict[str, Any] | None:
 
     damage = extract_named(wall_dive, "Physical Damage", rank, ctx.stats, ctx.target)
     entry = damage_entry(
-        ability_name(hookshot),
-        rank,
-        extract_cooldown(hookshot, rank),
-        damage,
-        "physical",
-        event_order_certified="single_hit",
+        ability_name(hookshot), rank, extract_cooldown(hookshot, rank), damage, "physical", event_order_certified="single_hit"
     )
     bonus_as = extract_value(wall_dive, "Bonus Attack Speed", rank)
     if bonus_as > 0:
         entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     return entry
 
+
 _hookshot.phase = BUFF
+
 
 @ranked_slot
 def _hextech_ultimatum(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -110,11 +113,14 @@ def _hextech_ultimatum(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         "on_hit": {"name": f"{name} (rider)", "damage_type": "magic", "current_health_percent": percent, "proc_window": window},
     }
 
+
 _CAMILLE_P_SPELL = spell_object("Camille", "CamillePassive")
 ADAPTIVE_DEFENSES_DURATION_SECONDS = data_value(_CAMILLE_P_SPELL, "ShieldDuration")
 
+
 def adaptive_defenses_ratio(level: int) -> float:
     return calculation_breakpoint_value(_CAMILLE_P_SPELL, "ShieldAmount", level)
+
 
 SLOTS = {
     "E": _hookshot,
@@ -135,13 +141,14 @@ SLOTS = {
     "R": _hextech_ultimatum,
 }
 
-SLOTS["E"] = with_control(SLOTS["E"], duration_attr="Stun Duration", source=("E", 1), effect_index=1,)
+SLOTS["E"] = with_control(SLOTS["E"], duration_attr="Stun Duration", source=("E", 1), effect_index=1)
 MODULE_CC = {"Q": "none", "Q2": "none", "W": "slow", "E": "immobilize", "R": "knockback"}
 
 parse_abilities = build_parser(SLOTS, "Camille", cc_kinds=MODULE_CC)
 
 MODULE_COVERAGE = coverage()
 COVERAGE_CHANNELS = {"P": ("self_shield_events",)}
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -156,5 +163,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         amount = outer_raw * (post / raw) if raw > 0.0 else 0.0
         _healing.heal_from_damage(healing, event, amount, "Tactical Sweep")
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Camille")(derive_self_healing)

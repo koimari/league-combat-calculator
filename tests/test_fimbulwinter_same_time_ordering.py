@@ -42,18 +42,10 @@ def _combatants(holder_id: str) -> list[Combatant]:
             level=18,
             items=items,
             stats={"health": 100.0, "is_melee": True},
-            defenses=StartingDefenses(
-                magic_shield=0.0,
-                physical_shield=0.0,
-                general_shield=0.0,
-                healing_received_multiplier=1.0,
-            ),
+            defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
         )
 
-    return [
-        actor(holder_id, (get_item_by_name("Fimbulwinter"),)),
-        actor(source_id, ()),
-    ]
+    return [actor(holder_id, (get_item_by_name("Fimbulwinter"),)), actor(source_id, ())]
 
 
 def _events(holder_id: str, shield_time: object, reactive_time: object) -> list[dict]:
@@ -92,66 +84,34 @@ def _events(holder_id: str, shield_time: object, reactive_time: object) -> list[
 
 def _actions(holder_id: str, shield_time: object, reactive_time: object):
     events = _events(holder_id, shield_time, reactive_time)
-    index_of = {
-        combatant.participant_id: index
-        for index, combatant in enumerate(_combatants(holder_id))
-    }
+    index_of = {combatant.participant_id: index for index, combatant in enumerate(_combatants(holder_id))}
     actions = []
     for aidx, event in enumerate(events):
         # The reactive packet rode the same 0.5 float as the barrier above;
         # ``REACTIVE`` and ``LATE_BARRIER`` still share one ordering slot, so
         # the same-time tie this matrix is about is unchanged.
         phase = event.get(SUPPORT_RANK_KEY, TransitionRank.REACTIVE)
-        action = action_from_event(
-            event,
-            phase,
-            index_of[holder_id],
-            index_of,
-            subject_id=holder_id,
-            aidx=aidx,
-        )
+        action = action_from_event(event, phase, index_of[holder_id], index_of, subject_id=holder_id, aidx=aidx)
         actions.append(action)
     return sorted(actions, key=lambda action: action.sort_key), events
 
 
-def _walk(
-    holder_id: str,
-    shield_time: object,
-    reactive_time: object,
-    ledger_type,
-    *,
-    reverse_input: bool = False,
-):
+def _walk(holder_id: str, shield_time: object, reactive_time: object, ledger_type, *, reverse_input: bool = False):
     combatants = _combatants(holder_id)
     actions, events = _actions(holder_id, shield_time, reactive_time)
     if reverse_input:
         actions = sorted(actions, key=lambda action: action.sort_key)
     states = build_states(combatants, (0.0,) * len(combatants))
-    index_of = {
-        combatant.participant_id: index for index, combatant in enumerate(combatants)
-    }
+    index_of = {combatant.participant_id: index for index, combatant in enumerate(combatants)}
     if ledger_type is ReceiptLedger:
         event_by_id = {event["_event_id"]: event for event in events}
-        walk_actions = [
-            action._replace(event=event_by_id[EVENT_SLOTS.text(action.event_slot)])
-            for action in actions
-        ]
-        ledger = ReceiptLedger(
-            actions=walk_actions,
-            index_of=index_of,
-            compile_event=action_from_event,
-            annotating=True,
-        )
+        walk_actions = [action._replace(event=event_by_id[EVENT_SLOTS.text(action.event_slot)]) for action in actions]
+        ledger = ReceiptLedger(actions=walk_actions, index_of=index_of, compile_event=action_from_event, annotating=True)
     else:
         walk_actions = [action._replace(event=None) for action in actions]
         ledger = ScoreLedger(len(walk_actions))
     context = TransitionContext(
-        duration=5.0,
-        states=states,
-        combatants=combatants,
-        index_of=index_of,
-        ledger=ledger,
-        regeneration_windows=(None,) * len(combatants),
+        duration=5.0, states=states, combatants=combatants, index_of=index_of, ledger=ledger, regeneration_windows=(None,) * len(combatants)
     )
     result = run_one_walk(walk_actions, context)
     return survival(roster_program(combatants), result)[holder_id], events
@@ -178,13 +138,8 @@ def test_reactive_damage_before_shield_when_timestamp_is_earlier(holder_id):
 
 
 @pytest.mark.parametrize("holder_id", ["main", "enemy:Ahri"])
-@pytest.mark.parametrize(
-    ("shield_time", "reactive_time"),
-    [(1.0, 1.0 - EPSILON), (1.0, 1.0), (1.0, 1.0 + EPSILON)],
-)
-def test_receipt_and_score_walks_keep_identical_survival(
-    holder_id, shield_time, reactive_time
-):
+@pytest.mark.parametrize(("shield_time", "reactive_time"), [(1.0, 1.0 - EPSILON), (1.0, 1.0), (1.0, 1.0 + EPSILON)])
+def test_receipt_and_score_walks_keep_identical_survival(holder_id, shield_time, reactive_time):
     """Adapter parity is independent from source certification of the order."""
     receipt, _ = _walk(holder_id, shield_time, reactive_time, ReceiptLedger)
     score, _ = _walk(holder_id, shield_time, reactive_time, ScoreLedger)
@@ -195,20 +150,12 @@ def test_receipt_and_score_walks_keep_identical_survival(
 @pytest.mark.parametrize("holder_id", ["main", "enemy:Ahri"])
 def test_same_time_receipt_is_stable_when_construction_order_changes(holder_id):
     """Payload list order does not select the current deterministic result."""
-    forward, forward_events = _walk(
-        holder_id, 1.0, 1.0, ReceiptLedger, reverse_input=False
-    )
-    reversed_result, reversed_events = _walk(
-        holder_id, 1.0, 1.0, ReceiptLedger, reverse_input=True
-    )
+    forward, forward_events = _walk(holder_id, 1.0, 1.0, ReceiptLedger, reverse_input=False)
+    reversed_result, reversed_events = _walk(holder_id, 1.0, 1.0, ReceiptLedger, reverse_input=True)
 
     assert reversed_result == forward
-    assert [
-        (event["_event_id"], event.get("applied_amount"), event.get("damage"))
-        for event in reversed_events
-    ] == [
-        (event["_event_id"], event.get("applied_amount"), event.get("damage"))
-        for event in forward_events
+    assert [(event["_event_id"], event.get("applied_amount"), event.get("damage")) for event in reversed_events] == [
+        (event["_event_id"], event.get("applied_amount"), event.get("damage")) for event in forward_events
     ]
 
 
@@ -228,9 +175,7 @@ def test_same_time_receipt_is_stable_when_construction_order_changes(holder_id):
         ("enemy:Ahri", 40.0, 0.0),
     ],
 )
-def test_same_time_pair_resolves_by_the_stable_side_sensitive_action_key(
-    holder_id, ending_health, shield_absorbed
-):
+def test_same_time_pair_resolves_by_the_stable_side_sensitive_action_key(holder_id, ending_health, shield_absorbed):
     """No local source certifies a same-time Everlasting-vs-reactive-damage
     ORDERING POLICY, but the kernel does not leave the tie ambiguous today:
     ``action_key`` (see ``test_same_time_action_key_exposes_side_sensitive_
@@ -260,13 +205,7 @@ def test_non_numeric_event_time_fails_closed(bad_time):
     event = _events("main", bad_time, 1.0)[0]
 
     with pytest.raises((TypeError, ValueError)):
-        action_from_event(
-            event,
-            TransitionRank.LATE_BARRIER,
-            0,
-            {"main": 0, "enemy:Aatrox": 1},
-            subject_id="main",
-        )
+        action_from_event(event, TransitionRank.LATE_BARRIER, 0, {"main": 0, "enemy:Aatrox": 1}, subject_id="main")
 
 
 def test_non_finite_event_time_fails_closed():
@@ -285,22 +224,11 @@ def test_non_finite_event_time_fails_closed():
     event = _events("main", float("nan"), 1.0)[0]
 
     with pytest.raises(ValueError):
-        action_from_event(
-            event,
-            TransitionRank.LATE_BARRIER,
-            0,
-            {"main": 0, "enemy:Aatrox": 1},
-            subject_id="main",
-        )
+        action_from_event(event, TransitionRank.LATE_BARRIER, 0, {"main": 0, "enemy:Aatrox": 1}, subject_id="main")
 
 
-@pytest.mark.parametrize(
-    ("holder_id", "first_kind"),
-    [("main", "shield"), ("enemy:Ahri", "reactive")],
-)
-def test_same_time_action_key_exposes_side_sensitive_source_order(
-    holder_id, first_kind
-):
+@pytest.mark.parametrize(("holder_id", "first_kind"), [("main", "shield"), ("enemy:Ahri", "reactive")])
+def test_same_time_action_key_exposes_side_sensitive_source_order(holder_id, first_kind):
     """Equal phases fall through to source-side order in the stable key."""
     shield, reactive = _events(holder_id, 1.0, 1.0)
 

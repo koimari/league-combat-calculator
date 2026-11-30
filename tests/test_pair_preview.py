@@ -26,11 +26,7 @@ from src.calculator.champions import parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.fight.config import FightConfig
-from src.calculator.program.capability import (
-    dropped_preview_mechanics,
-    pair_preview_mechanics,
-    walk_repriced_mechanics,
-)
+from src.calculator.program.capability import dropped_preview_mechanics, pair_preview_mechanics, walk_repriced_mechanics
 from src.calculator.program.compile import PairFight, WalkCompiler, WalkSlots
 from src.calculator.program.views.view_tag import ViewTag
 from src.calculator.stats import calculate_total_stats
@@ -59,14 +55,7 @@ def _roster(items):
         "include_auto_attacks": True,
         "auto_attack_uptime": 1.0,
         "enemies": [{"champion": ENEMY, "level": 18, "items": []}],
-        "allies": [
-            {
-                "champion": ALLY,
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": [{"champion": ALLY, "level": 18, "items": [], "ally_effects_enabled": True}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
@@ -75,11 +64,7 @@ def _roster(items):
 
 def _outgoing(body, participant_id):
     """One participant's coupled outgoing total."""
-    row = next(
-        row
-        for row in body["combat"]["breakdown"]
-        if row["participant_id"] == participant_id
-    )
+    row = next(row for row in body["combat"]["breakdown"] if row["participant_id"] == participant_id)
     return row["total_damage"]
 
 
@@ -88,8 +73,7 @@ def _amped(body, attacker):
     return [
         event
         for event in body["combat"]["events"]
-        if event.get("attacker") == attacker
-        and (event.get("support_damage_multiplier") or {}).get("source") == EXPOSE
+        if event.get("attacker") == attacker and (event.get("support_damage_multiplier") or {}).get("source") == EXPOSE
     ]
 
 
@@ -137,9 +121,7 @@ def test_the_holder_is_amplified_by_the_walk_like_every_other_attacker():
     body = _roster(("Bloodsong",))
     holder = _amped(body, "main")
     assert holder, "the holder's own packets are amplified by the walk"
-    assert {
-        round(event["support_damage_multiplier"]["multiplier"], 4) for event in holder
-    } == {1.08}
+    assert {round(event["support_damage_multiplier"]["multiplier"], 4) for event in holder} == {1.08}
 
 
 def test_the_pair_preview_is_absent_from_every_roster_total():
@@ -151,11 +133,7 @@ def test_the_pair_preview_is_absent_from_every_roster_total():
     body = _roster(("Bloodsong",))
     sources = {str(event.get("source", "")) for event in body["combat"]["events"]}
     assert not any(source.startswith(PREVIEW_ROW_PREFIX) for source in sources)
-    rows = {
-        str(source.get("name", ""))
-        for row in body["combat"]["breakdown"]
-        for source in row.get("sources", ())
-    }
+    rows = {str(source.get("name", "")) for row in body["combat"]["breakdown"] for source in row.get("sources", ())}
     assert "Bloodsong (Expose Weakness)" not in rows
 
 
@@ -170,11 +148,7 @@ def test_the_amplification_is_the_walk_s_alone_and_not_the_preview_s():
     """
     body = _roster(("Bloodsong",))
     amped = _amped(body, "main")
-    bonus = sum(
-        event["damage"]
-        - event["damage"] / event["support_damage_multiplier"]["multiplier"]
-        for event in amped
-    )
+    bonus = sum(event["damage"] - event["damage"] / event["support_damage_multiplier"]["multiplier"] for event in amped)
     assert bonus > 0.0
     control = _outgoing(_roster(()), "main")
     assert _outgoing(body, "main") > control
@@ -215,34 +189,13 @@ def _engine_result_with_a_preview_row():
     return fight_result(
         breakdown={
             "Q": {"total_damage": 100.0},
-            "preview_row": {
-                "total_damage": 40.0,
-                "pair_preview_of": _one_dropped_preview_mechanic(),
-            },
+            "preview_row": {"total_damage": 40.0, "pair_preview_of": _one_dropped_preview_mechanic()},
             "W": {"total_damage": 60.0},
         },
         damage_events=[
-            {
-                "time": 0.0,
-                "sequence": 0,
-                "source_key": "Q",
-                "damage_type": "magic",
-                "damage": 100.0,
-            },
-            {
-                "time": 1.0,
-                "sequence": 1,
-                "source_key": "preview_row",
-                "damage_type": "magic",
-                "damage": 40.0,
-            },
-            {
-                "time": 2.0,
-                "sequence": 2,
-                "source_key": "W",
-                "damage_type": "magic",
-                "damage": 60.0,
-            },
+            {"time": 0.0, "sequence": 0, "source_key": "Q", "damage_type": "magic", "damage": 100.0},
+            {"time": 1.0, "sequence": 1, "source_key": "preview_row", "damage_type": "magic", "damage": 40.0},
+            {"time": 2.0, "sequence": 2, "source_key": "W", "damage_type": "magic", "damage": 60.0},
         ],
     )
 
@@ -250,10 +203,7 @@ def _engine_result_with_a_preview_row():
 def _compile_engine_result():
     """The score path's composition of that fight, as typed actions."""
     compiler = WalkCompiler(0)
-    compiler.add_engine_result(
-        PairFight(_engine_result_with_a_preview_row(), "main", "enemy:Aatrox"),
-        WalkSlots(0, 1, {}, 8.0, {}, []),
-    )
+    compiler.add_engine_result(PairFight(_engine_result_with_a_preview_row(), "main", "enemy:Aatrox"), WalkSlots(0, 1, {}, 8.0, {}, []))
     return compiler.actions
 
 
@@ -301,9 +251,7 @@ def _engine_fight(*, roster_composed: bool):
     champion = get_champion("Ahri")
     items = [get_item_by_name("Shadowflame"), get_item_by_name("Liandry's Torment")]
     stats = calculate_total_stats(champion, 18, items)
-    abilities = parse_champion_abilities(
-        champion, 18, stats["ability_power"], champion_stats=stats
-    )
+    abilities = parse_champion_abilities(champion, 18, stats["ability_power"], champion_stats=stats)
     return calculate_fight_damage(
         dict(stats),
         abilities,
@@ -337,10 +285,7 @@ def test_a_composed_fight_runs_the_reprice_half_of_the_walk_alone():
 
     assert solo["breakdown"][SHADOWFLAME_ROW]["total_damage"] > 0.0
     assert SHADOWFLAME_ROW not in composed["breakdown"]
-    assert (
-        composed["breakdown"][BURN_ROW]["total_damage"]
-        == solo["breakdown"][BURN_ROW]["total_damage"]
-    )
+    assert composed["breakdown"][BURN_ROW]["total_damage"] == solo["breakdown"][BURN_ROW]["total_damage"]
     # More than the row leaves: the holder's own whole-total amp levies no
     # share on a number the composition throws away.
     dropped = solo["breakdown"][SHADOWFLAME_ROW]["total_damage"]

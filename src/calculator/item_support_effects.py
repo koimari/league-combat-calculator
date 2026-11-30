@@ -11,15 +11,27 @@ from .interpreters.ally_packet import resolve_slots
 from .item_behavior import AllyProducer
 
 from .item_support_actives import (
-    _devotion_packets, _inspiring_speech_packets, _intervention_packets, _purify_packets, _self_cleanse_packets,
+    _devotion_packets,
+    _inspiring_speech_packets,
+    _intervention_packets,
+    _purify_packets,
+    _self_cleanse_packets,
     _shockwave_packets,
 )
 from .item_support_everlasting import _everlasting_packets
-from .item_support_quests import (_manaflow_packets, _nightstalker_packets, _quest_packets, _rage_packets, _reap_packets,)
-from .item_support_shred import (_expose_weakness_packets, _resistance_shred_packets, _unmake_packets,)
+from .item_support_quests import _manaflow_packets, _nightstalker_packets, _quest_packets, _rage_packets, _reap_packets
+from .item_support_shred import _expose_weakness_packets, _resistance_shred_packets, _unmake_packets
 from .item_support_triggered import (
-    _command_packets, _consonance_packets, _dream_bubble_packets, _fanfare_packets, _going_sledding_packets,
-    _life_from_death_packets, _rapids_packets, _sanctify_packets, _soul_siphon_packets, _starlit_grace_packets,
+    _command_packets,
+    _consonance_packets,
+    _dream_bubble_packets,
+    _fanfare_packets,
+    _going_sledding_packets,
+    _life_from_death_packets,
+    _rapids_packets,
+    _sanctify_packets,
+    _soul_siphon_packets,
+    _starlit_grace_packets,
 )
 from .roster_composition import Combatant
 from .support_context import SupportCtx, _context, _ControlMoment, _TriggerMoment
@@ -27,9 +39,11 @@ from .support_event_view import _target_by_id, resolve_knights_vow_tether
 
 from .survival.actions import event_timestamp
 
+
 class _Projection(Enum):
     MANAFLOW = "manaflow"
     SELF_CLEANSE = "self_cleanse"
+
 
 _FightBuild = Callable[[SupportCtx], list[dict[str, Any]]]
 _TriggerBuild = Callable[[_TriggerMoment], list[dict[str, Any]]]
@@ -75,32 +89,34 @@ _ACTIVE_PACKETS: Mapping[AllyProducer | _Projection, _FightBuild] = {
     AllyProducer.BREAKING_SHOCKWAVE: _shockwave_packets,
 }
 
-PRODUCER_TABLES = (_FIGHT_PACKETS, _TRIGGER_PACKETS, _CONTROL_PACKETS, _ACTIVE_PACKETS,)
+PRODUCER_TABLES = (_FIGHT_PACKETS, _TRIGGER_PACKETS, _CONTROL_PACKETS, _ACTIVE_PACKETS)
 
 _SCHEDULED_ELSEWHERE = frozenset({AllyProducer.SACRIFICE})
 
 _POOL_CONSUMING_BLOCKS = frozenset({_soul_siphon_packets})
 
-def _validate_producer_tables(tables: Iterable[Mapping[AllyProducer | _Projection, Any]],) -> None:
+
+def _validate_producer_tables(tables: Iterable[Mapping[AllyProducer | _Projection, Any]]) -> None:
     keyed = Counter(key for table in tables for key in table if isinstance(key, AllyProducer))
     wrong = {
-        mechanic.value: keyed[mechanic]
-        for mechanic in AllyProducer
-        if keyed[mechanic] != (0 if mechanic in _SCHEDULED_ELSEWHERE else 1)
+        mechanic.value: keyed[mechanic] for mechanic in AllyProducer if keyed[mechanic] != (0 if mechanic in _SCHEDULED_ELSEWHERE else 1)
     }
     if wrong:
         raise ValueError(
-            "every declared ally producer takes exactly one block in the "
-            f"tables above, and these take another count: {wrong}"
+            "every declared ally producer takes exactly one block in the " f"tables above, and these take another count: {wrong}"
         )
 
+
 _validate_producer_tables(PRODUCER_TABLES)
+
 
 def _blocks[T](table: Mapping[Any, T]) -> tuple[T, ...]:
     return tuple(dict.fromkeys(table.values()))
 
+
 def _emit(ctx: SupportCtx, table: Mapping[AllyProducer | _Projection, _FightBuild]) -> list[dict[str, Any]]:
     return [packet for build in _blocks(table) for packet in build(ctx)]
+
 
 def _trigger_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
@@ -117,6 +133,7 @@ def _trigger_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
                 return packets
     return packets
 
+
 def _control_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
     builds = _blocks(_CONTROL_PACKETS)
@@ -126,16 +143,15 @@ def _control_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             packets.extend(build(moment))
     return packets
 
+
 def derive_item_support_effects(
-    attacker: Combatant,
-    result: Mapping[str, Any],
-    all_actors: list[Combatant],
-    trigger_effects: Iterable[Mapping[str, Any]] = (),
+    attacker: Combatant, result: Mapping[str, Any], all_actors: list[Combatant], trigger_effects: Iterable[Mapping[str, Any]] = ()
 ) -> list[dict[str, Any]]:
     if attacker.team == "ally" and not getattr(getattr(attacker, "request", None), "ally_effects_enabled", False):
         return []
     ctx = _context(attacker, result, all_actors, trigger_effects)
     return [*_emit(ctx, _FIGHT_PACKETS), *_trigger_packets(ctx), *_control_packets(ctx), *_emit(ctx, _ACTIVE_PACKETS)]
+
 
 def schedule_knights_vow(
     all_actors: list[Combatant],
@@ -144,7 +160,7 @@ def schedule_knights_vow(
     support_effects: Mapping[str, list[dict[str, Any]]],
 ) -> None:
     for holder in all_actors:
-        if (_producer(resolve_slots(_item_names(holder)), AllyProducer.SACRIFICE) is None):
+        if _producer(resolve_slots(_item_names(holder)), AllyProducer.SACRIFICE) is None:
             continue
         tether = resolve_knights_vow_tether(holder, all_actors)
         if tether is None:
@@ -155,7 +171,7 @@ def schedule_knights_vow(
         within_range = tether["within_range"]
         holder_health_ready = tether["holder_health_ready"]
         if within_range <= 0.0 or holder_health_ready <= 0.0:
-            reason = ("worthy_out_of_range" if within_range <= 0.0 else "holder_health_gate_disabled")
+            reason = "worthy_out_of_range" if within_range <= 0.0 else "holder_health_gate_disabled"
             for event in incoming.get(target.participant_id, []):
                 if str(event.get("damage_type", "")) in {"physical", "magic"}:
                     event["redirect_skipped_reason"] = reason
@@ -197,5 +213,6 @@ def schedule_knights_vow(
                     source_revision_id=tether["source_revision_id"],
                 )
             )
+
 
 __all__ = ["derive_item_support_effects", "schedule_knights_vow"]

@@ -21,14 +21,15 @@ _RAMMUS_P_SPELL = spell_object("Rammus", "RammusP")
 _SPIKED_SHELL_ARMOR_RATIO = data_value(_RAMMUS_P_SPELL, "ArmorRatio")
 _SPIKED_SHELL_MAGIC_RESISTANCE_RATIO = data_value(_RAMMUS_P_SPELL, "MagicResistRatio")
 
+
 @ability_slot("P")
 def _spiked_shell(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     armor = ctx.stat("armor")
     magic_resistance = ctx.stat("magic_resistance")
-    bonus_ad = (_SPIKED_SHELL_ARMOR_RATIO * armor + _SPIKED_SHELL_MAGIC_RESISTANCE_RATIO * magic_resistance)
+    bonus_ad = _SPIKED_SHELL_ARMOR_RATIO * armor + _SPIKED_SHELL_MAGIC_RESISTANCE_RATIO * magic_resistance
     ctx.stats["bonus_attack_damage"] = ctx.stat("bonus_attack_damage") + bonus_ad
     ctx.stats["attack_damage"] = ctx.stat("attack_damage") + bonus_ad
-    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_attack_damage": bonus_ad}
     entry["detail"] = (
         f"+{bonus_ad:.2f} bonus attack damage = "
@@ -41,16 +42,18 @@ def _spiked_shell(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
     )
     return entry
 
+
 _spiked_shell.phase = BUFF
 
 PACKET_SHA256 = "e48aa5766d5565b485a6d7fa34421f25d11f56fdcfdec5bb0c0823acc991e0f0"
+
 
 @ranked_slot
 def _defensive_ball_curl(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     autos = min(max(int(ctx.option("w_thorns_autos")), 0), 30)
     armor = float(ctx.stat("armor") or 0.0)
     magic_resistance = float(ctx.stat("magic_resistance") or 0.0)
-    per_auto = (_THORNS_BASE + _THORNS_ARMOR_RATIO * armor + _THORNS_MAGIC_RESISTANCE_RATIO * magic_resistance)
+    per_auto = _THORNS_BASE + _THORNS_ARMOR_RATIO * armor + _THORNS_MAGIC_RESISTANCE_RATIO * magic_resistance
     total = per_auto * autos
     certified = autos <= 1
     entry = damage_entry(
@@ -73,6 +76,7 @@ def _defensive_ball_curl(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> di
     )
     return entry
 
+
 MODULE_CC = {"Q": "immobilize", "W": CC_PER_PART, "E": "taunt", "R": "slow", "P": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -80,7 +84,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     PACKET_SHA256,
     single_hit_slots=frozenset({"Q", "R"}),
     slot_parsers={"W": _defensive_ball_curl, "P": _spiked_shell},
-    slot_wrappers={"E": lambda parser: with_control_event(parser, duration_attr="Taunt Duration", scope=ControlScope.ONE_TARGET,)},
+    slot_wrappers={"E": lambda parser: with_control_event(parser, duration_attr="Taunt Duration", scope=ControlScope.ONE_TARGET)},
     cc_kinds=MODULE_CC,
 )
 

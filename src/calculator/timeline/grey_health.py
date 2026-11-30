@@ -10,16 +10,37 @@ from ..champions.skill_orders import get_ability_rank
 from ..champions.slot_extract import extract_named
 from ..composed_event_row import row_damage, row_raw_damage, row_time
 from ..healing import GREY_HEALTH_RULE_CHAMPIONS
-from ..survival import (SUPPORT_RANK_KEY, ActionKind, SurvivalAction, TransitionRank, action_key,)
+from ..survival import SUPPORT_RANK_KEY, ActionKind, SurvivalAction, TransitionRank, action_key
 from .grey_rates import (
-    _LOCKE_W_AUTO_RECAST_SECONDS, _LOCKE_W_CONSUME_HEAL_RATIO, _LOCKE_W_STORE_RATIO, _LOCKE_W_STORE_WINDOW_SECONDS,
-    _MORDE_W_RECAST_AVAILABLE_SECONDS, _MORDE_W_SHIELD_TO_HEALING_RANK, _MORDE_W_STORE_CAP_RATIO, _MORDE_W_STORE_DEALT_RATIO,
-    _MORDE_W_STORE_TAKEN_PRE_RATIO, _PYKE_P_STORE_BONUS_AD_CAP_RATIO, _PYKE_P_STORE_FLAT_CAP, _PYKE_P_STORE_MAX_HEALTH_CAP_RATIO,
-    _RENGAR_W_CONSUME_HEAL_RATIO, _RENGAR_W_STORE_RATIO, _RENGAR_W_STORE_WINDOW_SECONDS, _TAHM_E_OUT_OF_COMBAT_SECONDS,
-    _TAHM_E_STORE_CAP_RATIO, _TAHM_E_STORE_MULTI_RANK, _TAHM_E_STORE_RANK, _declared_option, _grey_ability, _grey_cooldown,
-    _grey_health_event_receipt, _grey_level_ratio, _press_thick_skin, _pyke_store_ratio,
+    _LOCKE_W_AUTO_RECAST_SECONDS,
+    _LOCKE_W_CONSUME_HEAL_RATIO,
+    _LOCKE_W_STORE_RATIO,
+    _LOCKE_W_STORE_WINDOW_SECONDS,
+    _MORDE_W_RECAST_AVAILABLE_SECONDS,
+    _MORDE_W_SHIELD_TO_HEALING_RANK,
+    _MORDE_W_STORE_CAP_RATIO,
+    _MORDE_W_STORE_DEALT_RATIO,
+    _MORDE_W_STORE_TAKEN_PRE_RATIO,
+    _PYKE_P_STORE_BONUS_AD_CAP_RATIO,
+    _PYKE_P_STORE_FLAT_CAP,
+    _PYKE_P_STORE_MAX_HEALTH_CAP_RATIO,
+    _RENGAR_W_CONSUME_HEAL_RATIO,
+    _RENGAR_W_STORE_RATIO,
+    _RENGAR_W_STORE_WINDOW_SECONDS,
+    _TAHM_E_OUT_OF_COMBAT_SECONDS,
+    _TAHM_E_STORE_CAP_RATIO,
+    _TAHM_E_STORE_MULTI_RANK,
+    _TAHM_E_STORE_RANK,
+    _declared_option,
+    _grey_ability,
+    _grey_cooldown,
+    _grey_health_event_receipt,
+    _grey_level_ratio,
+    _press_thick_skin,
+    _pyke_store_ratio,
 )
-from .records import (GreyDamage, GreyHeal, GreyReceipts, GreyShield, GreySubject, Ledgers,)
+from .records import GreyDamage, GreyHeal, GreyReceipts, GreyShield, GreySubject, Ledgers
+
 
 def _grey_health_receipts(
     champion_name: str,
@@ -48,7 +69,7 @@ def _grey_health_receipts(
         ratio = _pyke_store_ratio(stats, enemy_count)
         max_health = max(0.0, float(stats.get("health", 0.0) or 0.0))
         bonus_ad = max(0.0, float(stats.get("bonus_attack_damage", 0.0) or 0.0))
-        cap = min(_PYKE_P_STORE_FLAT_CAP + _PYKE_P_STORE_BONUS_AD_CAP_RATIO * bonus_ad, _PYKE_P_STORE_MAX_HEALTH_CAP_RATIO * max_health,)
+        cap = min(_PYKE_P_STORE_FLAT_CAP + _PYKE_P_STORE_BONUS_AD_CAP_RATIO * bonus_ad, _PYKE_P_STORE_MAX_HEALTH_CAP_RATIO * max_health)
         pool = min(cap, ratio * sum(row.post_mitigation for row in incoming))
         return GreyReceipts(
             heals,
@@ -92,7 +113,7 @@ def _grey_health_receipts(
         ratio = rank_row[min(e_rank, len(rank_row)) - 1]
         max_health = max(0.0, float(stats.get("health", 0.0) or 0.0))
         ability = _grey_ability(champion_data, "E")
-        pool = min(_TAHM_E_STORE_CAP_RATIO * max_health, ratio * sum(row.post_mitigation for row in incoming),)
+        pool = min(_TAHM_E_STORE_CAP_RATIO * max_health, ratio * sum(row.post_mitigation for row in incoming))
         consumed = 0.0
         residual, last_press = pool, None
         cooldown = _grey_cooldown(ability, e_rank, stats)
@@ -102,7 +123,7 @@ def _grey_health_receipts(
                 if press_time is not None and row.time >= press_time:
                     banked = _press_thick_skin(shields, press_time, banked, duration)
                     last_press, press_time = press_time, press_time + cooldown
-                banked = min(_TAHM_E_STORE_CAP_RATIO * max_health, banked + ratio * row.post_mitigation,)
+                banked = min(_TAHM_E_STORE_CAP_RATIO * max_health, banked + ratio * row.post_mitigation)
                 if press_time is None:
                     press_time = row.time
             if press_time is not None:
@@ -173,17 +194,13 @@ def _grey_health_receipts(
         )
     if name == "Locke":
         w_rank = max(1, _slot_rank("W"))
-        cap = extract_named(_grey_ability(champion_data, "W"), "Damage taken grey health cap", w_rank, stats, {},)
+        cap = extract_named(_grey_ability(champion_data, "W"), "Damage taken grey health cap", w_rank, stats, {})
         w_casts = sorted(float(_row_cast_time(cast)) for cast in cast_timeline if str(_row_cast_slot(cast)) == "W")
         consumed = 0.0
         for cast_time in w_casts:
             window_start = cast_time
             window_end = cast_time + _LOCKE_W_STORE_WINDOW_SECONDS
-            stored = min(
-                cap,
-                _LOCKE_W_STORE_RATIO
-                * sum(row.post_mitigation for row in incoming if window_start <= row.time <= window_end),
-            )
+            stored = min(cap, _LOCKE_W_STORE_RATIO * sum(row.post_mitigation for row in incoming if window_start <= row.time <= window_end))
             consume_time = cast_time + _LOCKE_W_AUTO_RECAST_SECONDS
             amount = _LOCKE_W_CONSUME_HEAL_RATIO * stored
             if amount > 0.0 and consume_time <= duration:
@@ -193,7 +210,7 @@ def _grey_health_receipts(
             heals,
             shields,
             {
-                "grey_health_stored": min(cap, _LOCKE_W_STORE_RATIO * sum(row.post_mitigation for row in incoming),),
+                "grey_health_stored": min(cap, _LOCKE_W_STORE_RATIO * sum(row.post_mitigation for row in incoming)),
                 "grey_health_consumed": consumed,
                 "source": (
                     "Soul Ignition (100% of post-mitigation damage taken from "
@@ -219,25 +236,26 @@ def _grey_health_receipts(
                 ),
             },
         )
-    return GreyReceipts(heals, shields, {"grey_health_stored": 0.0, "grey_health_consumed": 0.0, "source": ""},)
+    return GreyReceipts(heals, shields, {"grey_health_stored": 0.0, "grey_health_consumed": 0.0, "source": ""})
+
 
 def _grey_damage_record(event: Mapping[str, Any]) -> GreyDamage:
     damage = row_damage(event)
     raw = row_raw_damage(event)
     return GreyDamage(row_time(event), damage, damage if raw is None else raw)
 
+
 def _grey_action_records(actions: Iterable[SurvivalAction], duration: float, *, taken: bool) -> list[GreyDamage]:
     return [
         GreyDamage(
-            float(action.time),
-            float(action.amount),
-            (float(action.raw_damage) if float(action.raw_damage) > 0.0 else float(action.amount)),
+            float(action.time), float(action.amount), (float(action.raw_damage) if float(action.raw_damage) > 0.0 else float(action.amount))
         )
         for action in actions
         if action.kind in (ActionKind.PLAIN_DAMAGE, ActionKind.DAMAGE)
         and (action.subject if taken else action.attacker) == 0
         and float(action.time) <= duration
     ]
+
 
 def _apply_grey_health(subject: GreySubject, ledgers: Ledgers) -> dict[str, float | str]:
     main_name = subject.name
@@ -271,7 +289,7 @@ def _apply_grey_health(subject: GreySubject, ledgers: Ledgers) -> dict[str, floa
             "_event_id": f"main:grey:{source}:{index}",
             "_grey_health": True,
         }
-        heal_event["_sk"] = action_key(float(heal.time), TransitionRank.RECOVERY, "main", heal_event,)
+        heal_event["_sk"] = action_key(float(heal.time), TransitionRank.RECOVERY, "main", heal_event)
         ledgers.healing["main"].append(heal_event)
     ledgers.support_effects["main"].extend(
         {
@@ -293,13 +311,7 @@ def _apply_grey_health(subject: GreySubject, ledgers: Ledgers) -> dict[str, floa
     for taken, events in ((True, main_incoming), (False, main_outgoing)):
         for event in events:
             receipt = _grey_health_event_receipt(
-                main_name,
-                subject.level,
-                subject.stats,
-                subject.enemy_count,
-                event,
-                incoming=taken,
-                ability_ranks=params.ability_ranks,
+                main_name, subject.level, subject.stats, subject.enemy_count, event, incoming=taken, ability_ranks=params.ability_ranks
             )
             if receipt is not None and receipt > 0.0:
                 event["grey_health_stored"] = round(receipt, 6)

@@ -4,10 +4,17 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .delivery_classes import (
-    DELIVERY_AREA, DELIVERY_BASIC_ATTACK, DELIVERY_CLASSES, DELIVERY_PROJECTILE, DeliveryProfile, action_flag, classify_delivery,
+    DELIVERY_AREA,
+    DELIVERY_BASIC_ATTACK,
+    DELIVERY_CLASSES,
+    DELIVERY_PROJECTILE,
+    DeliveryProfile,
+    action_flag,
+    classify_delivery,
 )
-from .delivery_facts import (CombatantFacts, DefenseWindow, PacketFacts, _attacker_name, stable_event_key,)
+from .delivery_facts import CombatantFacts, DefenseWindow, PacketFacts, _attacker_name, stable_event_key
 from .state_timeline import SourceReceipt
+
 
 @dataclass(frozen=True, slots=True)
 class SourceSelection:
@@ -36,6 +43,7 @@ class SourceSelection:
     def public_receipt(self) -> dict[str, Any]:
         return {"blocked_sources": list(self.blocked_sources), "blocked_event_ids": list(self.blocked_event_ids)}
 
+
 @dataclass(frozen=True, slots=True)
 class DeliveryAcceptance:
     requires_skillshot: bool = True
@@ -53,12 +61,12 @@ class DeliveryAcceptance:
         matches_area = self.area_damage_reduction > 0.0 and area_damage
         if (self.blocks_basic_attacks or self.area_damage_reduction > 0.0) and not (matches_basic or matches_area):
             return False, "delivery_not_accepted"
-        if (not matches_basic and not matches_area and self.requires_skillshot and not skillshot):
+        if not matches_basic and not matches_area and self.requires_skillshot and not skillshot:
             return False, "delivery_not_accepted"
         return True, ""
 
     def accepts_deliveries(self) -> tuple[str, ...]:
-        if (not self.requires_skillshot and not self.blocks_basic_attacks and self.area_damage_reduction <= 0.0):
+        if not self.requires_skillshot and not self.blocks_basic_attacks and self.area_damage_reduction <= 0.0:
             return DELIVERY_CLASSES
         accepted: list[str] = []
         if self.blocks_basic_attacks:
@@ -78,6 +86,7 @@ class DeliveryAcceptance:
             "accepts_deliveries": list(self.accepts_deliveries()),
         }
 
+
 @dataclass(frozen=True, slots=True)
 class DefenseEligibility:
     name: str
@@ -90,14 +99,14 @@ class DefenseEligibility:
         profile = classify_delivery(action)
         event_time = float(action.time)
         if not self.window.active_at(event_time):
-            return EligibilityDecision(eligible=False, reason="outside_window", delivery=profile, event_key=stable_event_key(action),)
+            return EligibilityDecision(eligible=False, reason="outside_window", delivery=profile, event_key=stable_event_key(action))
         selected, selection_reason = self.selection.selects(action, attacker)
         if not selected:
-            return EligibilityDecision(eligible=False, reason=selection_reason, delivery=profile, event_key=stable_event_key(action),)
+            return EligibilityDecision(eligible=False, reason=selection_reason, delivery=profile, event_key=stable_event_key(action))
         accepted, delivery_reason = self.acceptance.accepts(action, profile)
         if not accepted:
-            return EligibilityDecision(eligible=False, reason=delivery_reason, delivery=profile, event_key=stable_event_key(action),)
-        return EligibilityDecision(eligible=True, reason="", delivery=profile, event_key=stable_event_key(action),)
+            return EligibilityDecision(eligible=False, reason=delivery_reason, delivery=profile, event_key=stable_event_key(action))
+        return EligibilityDecision(eligible=True, reason="", delivery=profile, event_key=stable_event_key(action))
 
     def public_receipt(self) -> dict[str, Any]:
         return {
@@ -108,6 +117,7 @@ class DefenseEligibility:
             "source": self.source.public() if self.source is not None else None,
         }
 
+
 @dataclass(frozen=True, slots=True)
 class EligibilityDecision:
     eligible: bool
@@ -117,5 +127,6 @@ class EligibilityDecision:
 
     def public_receipt(self) -> dict[str, Any]:
         return {"eligible": self.eligible, "reason": self.reason, "delivery": self.delivery.public_receipt(), "event_key": self.event_key}
+
 
 __all__ = ["DefenseEligibility", "DeliveryAcceptance", "EligibilityDecision", "SourceSelection"]

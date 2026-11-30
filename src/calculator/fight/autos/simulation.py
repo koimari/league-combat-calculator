@@ -11,10 +11,11 @@ from ..results import AutoAttackResult
 from ..rotation.shaped_charge import _strike_declaration
 from ..state import FightState, _crit_profile
 from .double_shot import _add_double_shot
-from .swing_profile import (_auto_swing_bonus_ad, _basic_attack_rider, _critical_share, _CriticalStrikeRider, _find_auto_attack_override,)
+from .swing_profile import _auto_swing_bonus_ad, _basic_attack_rider, _critical_share, _CriticalStrikeRider, _find_auto_attack_override
 from ...champions.armed_procs import armed_swing_count, declared_rule
 from .empower_windows import _uniform_swing_schedule
 from .swing_schedule import _auto_attack_timestamps
+
 
 def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
     resists = state.resists
@@ -42,19 +43,16 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
         if "auto_attack_conversion" in _conversion_entry:
             conversion_info = _conversion_entry["auto_attack_conversion"]
             break
-    declared_count = (max(0, int(ability_field(conversion_info, "count", form="conversion"))) if conversion_info else 0)
+    declared_count = max(0, int(ability_field(conversion_info, "count", form="conversion"))) if conversion_info else 0
     armed = declared_rule(state.ability_damages)
     if armed is not None and conversion_info is not None:
         rule = armed[1]
         if not rule.requested:
             declared_count = armed_swing_count(
-                rule,
-                state.ability_cast_times,
-                _auto_attack_timestamps(state)
-                or _uniform_swing_schedule(state, num_auto_attacks),
+                rule, state.ability_cast_times, _auto_attack_timestamps(state) or _uniform_swing_schedule(state, num_auto_attacks)
             )
     converted_auto_limit = min(num_auto_attacks, declared_count)
-    converted_damage_type = (str(ability_field(conversion_info, "damage_type", form="conversion")) if conversion_info else "")
+    converted_damage_type = str(ability_field(conversion_info, "damage_type", form="conversion")) if conversion_info else ""
 
     fiendhunter_true_total = 0.0
     passive_true_total = 0.0
@@ -62,11 +60,11 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
     crit_damage_per_hit = 0.0
     non_crit_damage_per_hit = 0.0
 
-    fh_reduced_crit = (ultimate_auto_buff.reduced_crit_ratio if ultimate_auto_buff is not None else 0.0)
-    fh_true_ratio = (ultimate_auto_buff.natural_crit_true_damage_ratio if ultimate_auto_buff is not None else 0.0)
+    fh_reduced_crit = ultimate_auto_buff.reduced_crit_ratio if ultimate_auto_buff is not None else 0.0
+    fh_true_ratio = ultimate_auto_buff.natural_crit_true_damage_ratio if ultimate_auto_buff is not None else 0.0
 
     first_auto_crit = _crit_profile(state).forced_crit
-    ss_reduced_crit = (first_auto_crit.reduced_ratio if first_auto_crit is not None else 0.0)
+    ss_reduced_crit = first_auto_crit.reduced_ratio if first_auto_crit is not None else 0.0
 
     sundered_sky_damage_diff = 0.0
 
@@ -99,17 +97,17 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
         adjusted_ad = raw_ad
         if critical:
             adjusted_ad *= state.target_critical_strike_damage_multiplier
-        return (float(ability_field(conversion_info, "bonus_raw", form="conversion")) + adjusted_ad)
+        return float(ability_field(conversion_info, "bonus_raw", form="conversion")) + adjusted_ad
 
     def converted_swing_damage(raw_ad: float, *, critical: bool) -> float:
-        return _mitigate_basic_attack_swing(state, converted_swing_raw(raw_ad, critical=critical), converted_damage_type,)
+        return _mitigate_basic_attack_swing(state, converted_swing_raw(raw_ad, critical=critical), converted_damage_type)
 
     def ordinary_swing_damage(raw_ad: float, *, critical: bool) -> float:
         return _mitigate_basic_attack_swing(state, raw_ad, critical_strike=critical)
 
     for i in range(num_auto_attacks):
         attack_time = auto_times[i] if i < len(auto_times) else 0.0
-        swing_window_ratio = (override_ad_ratio if window_end <= 0.0 or (state.as_window_start <= attack_time < window_end) else 1.0)
+        swing_window_ratio = override_ad_ratio if window_end <= 0.0 or (state.as_window_start <= attack_time < window_end) else 1.0
         swing_ad = (attack_damage + swing_bonus_ad(i)) * swing_window_ratio
         if override_replace_raw is not None:
             mitigated = _mitigate(override_replace_raw, override_damage_type, resists, state.magic_amp)
@@ -178,13 +176,11 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
         converted_raw: float | None = None
         if deterministic_outcomes is not None:
             mitigated = sum(
-                weight * swing_damage(outcome_raw, critical=critical)
-                for weight, outcome_raw, critical in deterministic_outcomes
+                weight * swing_damage(outcome_raw, critical=critical) for weight, outcome_raw, critical in deterministic_outcomes
             )
             if is_converted:
                 converted_raw = sum(
-                    weight * converted_swing_raw(outcome_raw, critical=critical)
-                    for weight, outcome_raw, critical in deterministic_outcomes
+                    weight * converted_swing_raw(outcome_raw, critical=critical) for weight, outcome_raw, critical in deterministic_outcomes
                 )
         else:
             converted_critical = not override_crit_as_bonus and (natural_crit or is_empowered or is_sundered)
@@ -194,9 +190,9 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
 
         if sundered_normal_raw is not None:
             if deterministic:
-                normal_mitigated = crit_chance * swing_damage(
-                    swing_ad * crit_multiplier, critical=True
-                ) + (1.0 - crit_chance) * swing_damage(swing_ad, critical=False)
+                normal_mitigated = crit_chance * swing_damage(swing_ad * crit_multiplier, critical=True) + (
+                    1.0 - crit_chance
+                ) * swing_damage(swing_ad, critical=False)
             else:
                 normal_mitigated = swing_damage(sundered_normal_raw, critical=natural_crit)
             sundered_sky_damage_diff = mitigated - normal_mitigated
@@ -231,9 +227,7 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
                     "damage_type": "true",
                     "damage": raw_true * basic_amp,
                     "declared": _strike_declaration(
-                        charged_strike.strike_mechanic_id(ultimate_auto_buff.item_name),
-                        raw_true,
-                        AttackClass.BASIC_ATTACK,
+                        charged_strike.strike_mechanic_id(ultimate_auto_buff.item_name), raw_true, AttackClass.BASIC_ATTACK
                     ),
                 }
             )
@@ -242,10 +236,7 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
             passive_true_events.append({"time": attack_time, "damage_type": "true", "damage": raw_phys * passive_true_ratio * basic_amp})
         crit_magic.pay(
             _critical_share(
-                deterministic_outcomes,
-                raw_phys,
-                rolled_crit=not override_crit_as_bonus
-                and (natural_crit or is_empowered or is_sundered),
+                deterministic_outcomes, raw_phys, rolled_crit=not override_crit_as_bonus and (natural_crit or is_empowered or is_sundered)
             ),
             attack_time,
             state,
@@ -302,12 +293,12 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
     if ultimate_auto_buff is not None and empowered_autos > 0:
         breakdown["auto_attacks"]["empowered_count"] = empowered_autos
 
-    if (first_auto_crit is not None and num_auto_attacks > 0 and override_replace_raw is None):
+    if first_auto_crit is not None and num_auto_attacks > 0 and override_replace_raw is None:
         mitigated_diff = abs(sundered_sky_damage_diff)
         if sundered_sky_damage_diff > 0:
-            ss_note = (f"+{mitigated_diff:.0f} bonus damage (non-crit turned into " f"{ss_reduced_crit * 100:.0f}% crit)")
+            ss_note = f"+{mitigated_diff:.0f} bonus damage (non-crit turned into " f"{ss_reduced_crit * 100:.0f}% crit)"
         elif sundered_sky_damage_diff < 0:
-            ss_note = (f"-{mitigated_diff:.0f} lost damage (normal crit overridden to " f"{ss_reduced_crit * 100:.0f}% crit)")
+            ss_note = f"-{mitigated_diff:.0f} lost damage (normal crit overridden to " f"{ss_reduced_crit * 100:.0f}% crit)"
         else:
             ss_note = "No damage change"
         breakdown["sundered_sky"] = {
@@ -350,9 +341,7 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
     if basic_amp > 1.0:
         amp_name = state.basic_amp_owner
         basic_amp_bonus = (
-            (auto_total + fiendhunter_true_total + passive_true_total)
-            * (basic_amp - 1.0)
-            / basic_amp
+            (auto_total + fiendhunter_true_total + passive_true_total) * (basic_amp - 1.0) / basic_amp
         ) + state.basic_amp_ability_bonus
         breakdown[f"basic_amp_{amp_name}"] = {
             "name": f"Damage Amplification ({amp_name})",
@@ -363,11 +352,9 @@ def _simulate_auto_attacks(state: FightState) -> AutoAttackResult:
         }
 
     double_shot_total = (
-        _add_double_shot(state, double_shot_info, attack_damage, auto_times)
-        if double_shot_info and num_auto_attacks > 0
-        else 0.0
+        _add_double_shot(state, double_shot_info, attack_damage, auto_times) if double_shot_info and num_auto_attacks > 0 else 0.0
     )
 
-    state.total_damage += (auto_total + fiendhunter_true_total + passive_true_total + crit_magic.total + double_shot_total)
+    state.total_damage += auto_total + fiendhunter_true_total + passive_true_total + crit_magic.total + double_shot_total
 
-    return AutoAttackResult(auto_damage_per_hit=auto_damage_per_hit, double_shot_info=double_shot_info,)
+    return AutoAttackResult(auto_damage_per_hit=auto_damage_per_hit, double_shot_info=double_shot_info)

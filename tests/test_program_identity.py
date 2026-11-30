@@ -72,9 +72,7 @@ class TestTheFourLegacyFormats:
         parent = identity.EventId(identity.PairOrigin("main", "enemy:0"), 1)
         redirect = identity.EventId(identity.DerivedOrigin(parent, "redirect"))
         omnivamp = identity.EventId(identity.DerivedOrigin(redirect, "maw-omnivamp"))
-        assert (
-            identity.event_id_text(omnivamp) == "main:enemy:0:1:redirect:maw-omnivamp"
-        )
+        assert identity.event_id_text(omnivamp) == "main:enemy:0:1:redirect:maw-omnivamp"
 
 
 class TestTheLegacyFormatsAreStillSpelledThatWay:
@@ -121,9 +119,7 @@ class TestTheGrammarIsClosed:
         could silently answer a pair packet's trigger lookup.
         """
         assert identity.PairOrigin("a", "b") != identity.SupportOrigin("a", "b")
-        assert identity.EventId(identity.PairOrigin("a", "b"), 0) != identity.EventId(
-            identity.SupportOrigin("a", "b"), 0
-        )
+        assert identity.EventId(identity.PairOrigin("a", "b"), 0) != identity.EventId(identity.SupportOrigin("a", "b"), 0)
 
     def test_an_origin_outside_the_union_raises(self) -> None:
         """Fail closed: a fifth origin never renders as a stringified object."""
@@ -146,6 +142,4 @@ class TestTheGrammarIsClosed:
         parent = identity.EventId(identity.PairOrigin("main", "enemy:0"), 2)
         derived = identity.DerivedOrigin(parent, "shield")
         assert derived.parent is parent
-        assert identity.event_id_text(identity.EventId(derived)) == (
-            "main:enemy:0:2:shield"
-        )
+        assert identity.event_id_text(identity.EventId(derived)) == ("main:enemy:0:2:shield")

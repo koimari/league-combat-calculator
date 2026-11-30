@@ -11,11 +11,13 @@ from ..results import CastPricing, ShredDeclaration
 from ..setup.target_debuffs import _apply_target_shred, _debuff_coverage
 from ..state import FightState
 
+
 class PricedParts(NamedTuple):
     total: float
     first_part_first_cast: float
     by_type: dict[str, float]
     damage_events: list[dict[str, Any]]
+
 
 def _evaluate_cast_parts(
     state: "FightState",
@@ -48,8 +50,7 @@ def _evaluate_cast_parts(
         rock_solid_consumed = False
         empowered = (
             empowered_parts_by_cast[cast_index]
-            if empowered_parts_by_cast is not None
-            and cast_index < len(empowered_parts_by_cast)
+            if empowered_parts_by_cast is not None and cast_index < len(empowered_parts_by_cast)
             else empowered_parts
         )
         cast_parts = (
@@ -64,11 +65,11 @@ def _evaluate_cast_parts(
             if part.hp_scaled_damage is not None:
                 prior_damage = running_damage
                 if landed_by is not None and cast_times is not None:
-                    cast_time_for_part = (cast_times[cast_index] if cast_index < len(cast_times) else cast_times[-1] if cast_times else 0.0)
+                    cast_time_for_part = cast_times[cast_index] if cast_index < len(cast_times) else cast_times[-1] if cast_times else 0.0
                     landing = cast_time_for_part + (part.time_offset if part.time_offset is not None else 0.0)
                     prior_damage = landed_by(landing) + (running_damage - entry_running_damage)
                 hp_now = max(0.0, target_health - prior_damage)
-                missing_ratio = (1.0 - hp_now / target_health if target_health > 0 else 1.0)
+                missing_ratio = 1.0 - hp_now / target_health if target_health > 0 else 1.0
                 raw = part.hp_scaled_damage(missing_ratio)
             elif part.stack_scaled_damage is not None:
                 raw = part.stack_scaled_damage(price.stack_level)
@@ -78,20 +79,13 @@ def _evaluate_cast_parts(
             hits = price.dot_stacks if part.dot_stack_scaled else part.count
             raw = _crit_scaled_raw(state, raw, part.crit_effectiveness, part.damage_type)
             rock_solid_instances = int(
-                part.basic_damage
-                and part.damage_type != "true"
-                and hits > 0
-                and raw > 0
-                and not rock_solid_consumed
+                part.basic_damage and part.damage_type != "true" and hits > 0 and raw > 0 and not rock_solid_consumed
             )
             repeat_pure = (
-                on_hit is None
-                and not has_dynamic_part
-                and part.time_offset is None
-                and not (part.basic_damage and state.basic_amp > 1.0)
+                on_hit is None and not has_dynamic_part and part.time_offset is None and not (part.basic_damage and state.basic_amp > 1.0)
             )
             repeat_damage = (
-                _mitigate_hits(state, part, raw, ability_mr, hits=1, damage_over_time=damage_over_time,)
+                _mitigate_hits(state, part, raw, ability_mr, hits=1, damage_over_time=damage_over_time)
                 if repeat_pure and hits > 1
                 else None
             )
@@ -103,7 +97,7 @@ def _evaluate_cast_parts(
                 or part.skillshot
             )
             if emit_events:
-                cast_time = (cast_times[cast_index] if cast_times is not None and cast_index < len(cast_times) else 0.0)
+                cast_time = cast_times[cast_index] if cast_times is not None and cast_index < len(cast_times) else 0.0
                 event_base_time = cast_time + (part.time_offset if part.time_offset is not None else 0.0)
                 event_interval = part.hit_interval or 0.0
                 event_precision = (
@@ -111,18 +105,15 @@ def _evaluate_cast_parts(
                     if single_hit_event_certified and hits == 1 and len(parts) == 1
                     else (
                         "exact"
-                        if part.time_offset is not None
-                        and part.hit_interval is not None
+                        if part.time_offset is not None and part.hit_interval is not None
                         else ("hit" if part.time_offset is not None else "cast_boundary")
                     )
                 )
-                event_missing_ratio = (missing_ratio if part.hp_scaled_damage is not None else None)
+                event_missing_ratio = missing_ratio if part.hp_scaled_damage is not None else None
             landing_base = None
             if part.time_offset is not None and state.clip_to_window:
                 landing_base = (
-                    cast_times[cast_index]
-                    if cast_times is not None and cast_index < len(cast_times)
-                    else 0.0
+                    cast_times[cast_index] if cast_times is not None and cast_index < len(cast_times) else 0.0
                 ) + part.time_offset
             mitigated = 0.0
             for hit_index in range(hits):
@@ -153,7 +144,7 @@ def _evaluate_cast_parts(
                             "raw_formula": part.hp_scaled_damage,
                             "source_missing_ratio": event_missing_ratio,
                             "event_precision": event_precision,
-                            **_resistance_met_fields(part.damage_type, state.resists, ability_mr=ability_mr,),
+                            **_resistance_met_fields(part.damage_type, state.resists, ability_mr=ability_mr),
                             **({"damage_over_time": True} if damage_over_time else {}),
                             **({"cc_kind": str(part.cc_kind)} if part.cc_kind is not None and cc_reaches_target else {}),
                             **({"cc_reviewed": True} if cc_reviewed or cc_kind_reviewed(part.cc_kind) else {}),
@@ -177,6 +168,7 @@ def _evaluate_cast_parts(
             running_damage += mitigated
     return PricedParts(total, first_part_first_cast, by_type, damage_events)
 
+
 def _apply_post_hit_proc(
     state: "FightState",
     trigger_key: str,
@@ -195,13 +187,7 @@ def _apply_post_hit_proc(
     if not parts:
         return 0.0
     priced = _evaluate_cast_parts(
-        state,
-        parts,
-        num_casts,
-        state.resists.effective_mr,
-        running_damage,
-        cast_times=cast_times,
-        pricing=pricing,
+        state, parts, num_casts, state.resists.effective_mr, running_damage, cast_times=cast_times, pricing=pricing
     )
     total = priced.total
     if total <= 0:
@@ -231,9 +217,10 @@ def _apply_post_hit_proc(
         coverage = (
             1.0
             if state.one_rotation
-            else _debuff_coverage(cast_times, ability_field(debuff, "duration", form="target_debuff"), state.fight_duration_seconds,)
+            else _debuff_coverage(cast_times, ability_field(debuff, "duration", form="target_debuff"), state.fight_duration_seconds)
         )
         _apply_target_shred(state.resists, debuff, coverage)
     return total
+
 
 _NO_PRICING = CastPricing()

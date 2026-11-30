@@ -4,6 +4,7 @@ from collections import Counter
 from enum import StrEnum
 from typing import Protocol
 
+
 class Rung(StrEnum):
     COMPILED = "compiled"
     """The compiled panel walk produced the score."""
@@ -20,6 +21,7 @@ class Rung(StrEnum):
     """A search-invariant compilation failure — the roster or a defensive
     signature panel — so no later evaluation in this search can compile."""
 
+
 class WorkCounterSink(Protocol):
     measured_proposals: int
     score_memo_misses: int
@@ -28,11 +30,13 @@ class WorkCounterSink(Protocol):
     rungs: Counter[str]
     rung_receipts: Counter[str]
 
+
 def record_rung(sink: WorkCounterSink | None, rung: Rung, receipt: str = "") -> None:
     if sink is not None:
         sink.rungs[str(rung)] += 1
         if receipt:
             sink.rung_receipts[receipt] += 1
+
 
 def record_walk(sink: WorkCounterSink | None) -> None:
     if sink is not None:

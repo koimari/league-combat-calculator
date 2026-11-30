@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 from typing import Any
 
+
 def _restore(obj: Any) -> Any:
     if isinstance(obj, dict):
         if "__tuple__" in obj and len(obj) == 1:
@@ -12,6 +13,7 @@ def _restore(obj: Any) -> Any:
     if isinstance(obj, list):
         return [_restore(x) for x in obj]
     return obj
+
 
 _DATA: dict[str, Any] = _restore(
     json.loads((Path(__file__).resolve().parents[2] / "data" / "cleanse_declarations.json").read_text(encoding="utf-8"))

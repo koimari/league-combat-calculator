@@ -11,29 +11,18 @@ class TestReviewedCrowdControl:
     """Lunge controls nothing, Riposte's shock slows, Bladework withholds."""
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert fiora.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "slow",
-            "P": "none",
-            "R": "none",
-        }
+        assert fiora.MODULE_CC == {"Q": "none", "W": "slow", "E": "slow", "P": "none", "R": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Fiora")
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
-        assert (
-            "the enemy champion struck is also slowed and crippled by 25% "
-            "for 2 seconds" in cc_review.slot_text(data, "W")
-        )
+        assert "the enemy champion struck is also slowed and crippled by 25% " "for 2 seconds" in cc_review.slot_text(data, "W")
 
     def test_bladework_slows_through_the_swings_it_forces(self):
         """The row's damage is the engine's reattributed empowered swings,
         so the engine builds the zero-damage carrier the slow rides."""
         data = cc_review.kit("Fiora")
-        assert "the first attack slows the target by 30% for 1 second" in (
-            cc_review.slot_text(data, "E")
-        )
+        assert "the first attack slows the target by 30% for 1 second" in (cc_review.slot_text(data, "E"))
         entry = parse_champion_abilities(data, 18, 100.0)["E"]
         assert entry["empowers_next_auto"] == {"hits": 2}
         (marker,) = entry["parts"]

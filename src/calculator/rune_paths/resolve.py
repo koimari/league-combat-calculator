@@ -5,18 +5,38 @@ from ..ability_spec import Disposition
 from ..champions.inputs import champion_stat
 from ..item_effects import DamageInputs
 from ..rune_effects import (
-    RuneEffect, RuneHealEffect, RuneHealTrigger, RuneOption, RunePlatingEffect, RuneProcEffect, RuneRegenerationEffect, RuneStat,
-    RuneMultiStatGrantEffect, RuneOptionKind, RuneStatContext, RuneStatGrantEffect, RuneTrigger, RuneValues, at_level,
-    breakdown_key, display_name, no_damage_compiler, pure_adaptive_type, required_leveling, stack_count_option,
+    RuneEffect,
+    RuneHealEffect,
+    RuneHealTrigger,
+    RuneOption,
+    RunePlatingEffect,
+    RuneProcEffect,
+    RuneRegenerationEffect,
+    RuneStat,
+    RuneMultiStatGrantEffect,
+    RuneOptionKind,
+    RuneStatContext,
+    RuneStatGrantEffect,
+    RuneTrigger,
+    RuneValues,
+    at_level,
+    breakdown_key,
+    display_name,
+    no_damage_compiler,
+    pure_adaptive_type,
+    required_leveling,
+    stack_count_option,
 )
 
 _STACKS = "stacks"
+
 
 def _stack_threshold(name: str, effects: RuneValues) -> int:
     threshold = int(effects.number("stack_threshold"))
     if threshold < 1:
         raise KeyError(f"RUNE_EFFECTS[{name!r}] stack_threshold is {threshold} and " "bounds nothing — wiki parse degraded")
     return threshold
+
 
 def _compile_overgrowth(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Overgrowth"
@@ -45,6 +65,7 @@ def _compile_overgrowth(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 def _compile_font_of_life(entry: Mapping[str, Any]) -> RuneHealEffect:
     name = "Font of Life"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -67,10 +88,10 @@ def _compile_font_of_life(entry: Mapping[str, Any]) -> RuneHealEffect:
             f"({at_level(ranged, 1):g} to {at_level(ranged, 18):g} ranged), "
             f"once per {top.number('cooldown'):g}s, on the casts whose own "
             "reviewed parts slow or immobilize the target.",
-            f"{name}'s ally half is withheld twice over: the pair engine "
-            "prices one attacker and has no ally to heal.",
+            f"{name}'s ally half is withheld twice over: the pair engine " "prices one attacker and has no ally to heal.",
         ),
     )
+
 
 def _compile_shield_bash(entry: Mapping[str, Any]) -> RuneProcEffect:
     name = "Shield Bash"
@@ -106,9 +127,11 @@ def _compile_shield_bash(entry: Mapping[str, Any]) -> RuneProcEffect:
         ),
     )
 
+
 _GAME_MINUTE = "game_minute"
 _CONDITIONING_MINUTE = 12.0
 _MINUTE_BOUNDS = (0.0, 60.0)
+
 
 def _compile_conditioning(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Conditioning"
@@ -145,7 +168,9 @@ def _compile_conditioning(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 _CROWD_CONTROLLED = "crowd_controlled"
+
 
 def _compile_unflinching(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
     name = "Unflinching"
@@ -179,13 +204,12 @@ def _compile_unflinching(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
         ),
     )
 
+
 def _compile_revitalize(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
     name = "Revitalize"
     effects = RuneValues(name, entry.get("effects", {}))
     power, low_amp, low_gate = effects.numbers(
-        "heal_and_shield_power_percent",
-        "low_health_recovery_amp_ratio",
-        "low_health_recovery_gate_ratio",
+        "heal_and_shield_power_percent", "low_health_recovery_amp_ratio", "low_health_recovery_gate_ratio"
     )
 
     def amount(context: RuneStatContext) -> float:
@@ -208,6 +232,7 @@ def _compile_revitalize(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
+
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     "Demolish": (
         Disposition.WITHHELD,
@@ -219,8 +244,9 @@ _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
             "withheld with it; the cache carries its melee and ranged split "
             "unclassified, so no number of it is priced either way.",
         ),
-    ),
+    )
 }
+
 
 def _compile_bone_plating(entry: Mapping[str, Any]) -> RunePlatingEffect:
     name = "Bone Plating"
@@ -261,6 +287,7 @@ def _compile_bone_plating(entry: Mapping[str, Any]) -> RunePlatingEffect:
         ),
     )
 
+
 def _compile_second_wind(entry: Mapping[str, Any]) -> RuneRegenerationEffect:
     name = "Second Wind"
     effects = RuneValues(name, entry.get("effects", {}))
@@ -292,6 +319,7 @@ def _compile_second_wind(entry: Mapping[str, Any]) -> RuneRegenerationEffect:
         ),
     )
 
+
 COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     "Conditioning": _compile_conditioning,
     "Revitalize": _compile_revitalize,
@@ -313,9 +341,7 @@ OPTIONS: dict[str, tuple[RuneOption, ...]] = {
             default=_MINUTE_BOUNDS[0],
             bounds=_MINUTE_BOUNDS,
             disclosure=(
-                "Which minute of the game the fight happens in; "
-                "Conditioning arms at minute 12 and grants nothing "
-                "before it."
+                "Which minute of the game the fight happens in; " "Conditioning arms at minute 12 and grants nothing " "before it."
             ),
         ),
     ),
@@ -338,8 +364,7 @@ OPTIONS: dict[str, tuple[RuneOption, ...]] = {
             "Overgrowth",
             _STACKS,
             "Overgrowth stacks",
-            "How many Overgrowth stacks the holder has earned; each is worth "
-            "its share of maximum health.",
+            "How many Overgrowth stacks the holder has earned; each is worth " "its share of maximum health.",
             ceiling_key="stack_threshold",
         ),
     ),

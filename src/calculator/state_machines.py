@@ -8,26 +8,31 @@ TraceSink = Callable[[str | None, dict[str, Any]], None]
 
 _EPS = 1e-9
 
+
 class LifePhase(str, Enum):
     ALIVE = "Alive"
     REVIVE_STASIS = "ReviveStasis"
     REVIVED = "Revived"
     DEAD = "Dead"
 
+
 class CelestialPhase(str, Enum):
     READY = "Ready"
     LINGERING = "Lingering"
     COOLDOWN = "Cooldown"
+
 
 class BonePlatingPhase(str, Enum):
     READY = "Ready"
     ARMED = "Armed"
     COOLDOWN = "Cooldown"
 
+
 class SpellShieldPhase(str, Enum):
     UNARMED = "Unarmed"
     ARMED = "Armed"
     CONSUMED = "Consumed"
+
 
 @dataclass(slots=True)
 class LifeStateMachine:
@@ -41,7 +46,7 @@ class LifeStateMachine:
 
     def _emit(self, action: str | None) -> None:
         if self._trace is not None:
-            self._trace(action, {"lifePhase": self.phase.value, "reviveAvailable": self.revive_available},)
+            self._trace(action, {"lifePhase": self.phase.value, "reviveAvailable": self.revive_available})
 
     @property
     def is_alive(self) -> bool:
@@ -71,6 +76,7 @@ class LifeStateMachine:
         self._emit("CompleteRevive")
         return True
 
+
 @dataclass(slots=True)
 class CelestialOppositionFSM:
     multiplier: float = 1.0
@@ -99,6 +105,7 @@ class CelestialOppositionFSM:
         if self.phase is CelestialPhase.LINGERING:
             return self.multiplier
         return 1.0
+
 
 @dataclass(slots=True)
 class BonePlatingFSM:
@@ -132,6 +139,7 @@ class BonePlatingFSM:
             return True, self.flat_reduction
         return False, 0.0
 
+
 @dataclass(slots=True)
 class RegenWindowFSM:
     active_until: float = -1.0
@@ -156,6 +164,7 @@ class RegenWindowFSM:
             t += interval
         return ticks
 
+
 @dataclass(slots=True)
 class VenomWindowFSM:
     active_until: float = -1.0
@@ -177,6 +186,7 @@ class VenomWindowFSM:
             self.keep_factor = keep_factor
             return True, self.keep_factor
         return False, self.keep_factor
+
 
 @dataclass(slots=True)
 class ManaflowChargeFSM:
@@ -206,8 +216,10 @@ class ManaflowChargeFSM:
                 self.next_refill_at += gained * self.charge_interval
 
     def available_at(self, now: float) -> int:
-        self._refill_to(now)
-        return self.charges
+        if self.charge_interval <= 0.0 or self.charges >= self.max_charges or now < self.next_refill_at - _EPS:
+            return self.charges
+        gained = 1 + int((now - self.next_refill_at + _EPS) // self.charge_interval)
+        return min(self.max_charges, self.charges + gained)
 
     def spend(self, now: float) -> bool:
         self._refill_to(now)
@@ -219,5 +231,5 @@ class ManaflowChargeFSM:
         if was_full:
             self.next_refill_at = now + self.charge_interval
         if self._trace is not None:
-            self._trace("SpendCharge", {"charges": self.charges, "used": self.used},)
+            self._trace("SpendCharge", {"charges": self.charges, "used": self.used})
         return True

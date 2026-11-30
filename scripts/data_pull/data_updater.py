@@ -11,12 +11,7 @@ from collections.abc import Generator
 from dataclasses import dataclass, field
 from typing import Any
 
-from .vendor_path import (
-    LOLSTATICDATA_ROOT,
-    download_json,
-    get_latest_patch_version,
-    lsd_utils,
-)
+from .vendor_path import LOLSTATICDATA_ROOT, download_json, get_latest_patch_version, lsd_utils
 
 # Monkey-patch download_soup on Windows: the original builds cache filenames
 # via url.replace("/", "@") but never strips colons, which are illegal in
@@ -25,18 +20,12 @@ from .vendor_path import (
 if sys.platform == "win32":
     _orig_download_soup = lsd_utils.download_soup
 
-    def _win_download_soup(
-        url: str,
-        use_cache: bool = True,
-        dir: str = "__cache__",
-    ) -> str:
+    def _win_download_soup(url: str, use_cache: bool = True, dir: str = "__cache__") -> str:
         import os
 
         from bs4 import BeautifulSoup
 
-        directory = os.path.abspath(
-            os.path.join(os.path.dirname(os.path.realpath(lsd_utils.__file__)), "../..")
-        )
+        directory = os.path.abspath(os.path.join(os.path.dirname(os.path.realpath(lsd_utils.__file__)), "../.."))
         directory = os.path.join(directory, dir)
         if not os.path.exists(directory):
             os.mkdir(directory)
@@ -89,32 +78,17 @@ from .wiki_fetch import download_page
 _update_lock = threading.Lock()
 
 
-ABILITY_KEY_TO_IDENTIFIER = {
-    "P": "passive",
-    "Q": "q",
-    "Q2": "q",
-    "W": "w",
-    "E": "e",
-    "R": "r",
-}
+ABILITY_KEY_TO_IDENTIFIER = {"P": "passive", "Q": "q", "Q2": "q", "W": "w", "E": "e", "R": "r"}
 
 
-def _build_champion_payload(
-    champion: Any,
-    latest_version: str,
-    ddragon_champion: dict[str, Any],
-) -> dict[str, Any]:
+def _build_champion_payload(champion: Any, latest_version: str, ddragon_champion: dict[str, Any]) -> dict[str, Any]:
     """Process a single champion object into a JSON-serializable payload."""
-    champion.icon = (
-        f"http://ddragon.leagueoflegends.com/cdn/{latest_version}"
-        f"/img/champion/{ddragon_champion['image']['full']}"
-    )
+    champion.icon = f"http://ddragon.leagueoflegends.com/cdn/{latest_version}" f"/img/champion/{ddragon_champion['image']['full']}"
 
     if champion.abilities:
         try:
             icon_filenames = get_ability_filenames(
-                "http://raw.communitydragon.org/latest/game/assets"
-                f"/characters/{champion.key.lower()}/hud/icons2d/"
+                "http://raw.communitydragon.org/latest/game/assets" f"/characters/{champion.key.lower()}/hud/icons2d/"
             )
             for ability_key, abilities_list in champion.abilities.items():
                 for ability_index, ability in enumerate(abilities_list, start=1):
@@ -152,21 +126,14 @@ class _ChampionPass:
 
     def event(self, status: str, champion: str | None = None) -> dict[str, Any]:
         """One progress event over the running count."""
-        event: dict[str, Any] = {
-            "phase": "champions",
-            "status": status,
-            "current": self.processed,
-            "total": len(self.ddragon),
-        }
+        event: dict[str, Any] = {"phase": "champions", "status": status, "current": self.processed, "total": len(self.ddragon)}
         if champion is not None:
             event["champion"] = champion
         return event
 
     def add(self, champion: Any, key: str) -> dict[str, Any]:
         """Build one champion's payload and report it processed."""
-        self.champions.append(
-            _build_champion_payload(champion, self.latest_version, self.ddragon[key])
-        )
+        self.champions.append(_build_champion_payload(champion, self.latest_version, self.ddragon[key]))
         self.processed += 1
         return self.event(f"Processed {champion.name}", champion.name)
 
@@ -174,12 +141,7 @@ class _ChampionPass:
 def _bulk_pass(state: _ChampionPass) -> Generator[dict[str, Any], None, bool]:
     """Every champion from one wiki download; True when the generator itself
     crashed, in which case everything yielded so far stands."""
-    handler = LolWikiDataHandler(
-        use_cache=False,
-        process_stats=True,
-        process_abilities=True,
-        process_skins=False,
-    )
+    handler = LolWikiDataHandler(use_cache=False, process_stats=True, process_abilities=True, process_skins=False)
     try:
         for champion in handler.get_champions():
             try:
@@ -209,11 +171,7 @@ def _single_pass(state: _ChampionPass) -> Generator[dict[str, Any], None, None]:
     for champion_key in remaining:
         try:
             handler = LolWikiDataHandler(
-                use_cache=True,
-                target_champion=champion_key,
-                process_stats=True,
-                process_abilities=True,
-                process_skins=False,
+                use_cache=True, target_champion=champion_key, process_stats=True, process_abilities=True, process_skins=False
             )
             found = False
             for champion in handler.get_champions():
@@ -229,19 +187,14 @@ def _single_pass(state: _ChampionPass) -> Generator[dict[str, Any], None, None]:
             yield state.event(f"Skipped {champion_key}: {exc}", champion_key)
 
 
-def _process_champions(
-    latest_version: str,
-) -> Generator[dict[str, Any], None, tuple[list[dict[str, Any]], list[str]]]:
+def _process_champions(latest_version: str) -> Generator[dict[str, Any], None, tuple[list[dict[str, Any]], list[str]]]:
     """Fetch and process all champion data from the League Wiki.
 
     One bulk wiki download first; if that generator crashes on a champion
     with unparseable wiki data, the remaining champions are pulled one page
     each.  Yields progress events and returns (champions, skipped).
     """
-    ddragon = download_json(
-        f"http://ddragon.leagueoflegends.com/cdn/{latest_version}"
-        f"/data/en_US/championFull.json"
-    )["data"]
+    ddragon = download_json(f"http://ddragon.leagueoflegends.com/cdn/{latest_version}" f"/data/en_US/championFull.json")["data"]
     state = _ChampionPass(latest_version, ddragon)
     yield state.event("Processing champions...")
     if (yield from _bulk_pass(state)):
@@ -266,11 +219,7 @@ def _riot_item_descriptions() -> dict[int, str]:
     """
     from lolstaticdata.items.pull_items_dragon import DragonItem
 
-    return {
-        int(entry["id"]): str(entry.get("description") or "")
-        for entry in DragonItem.get_cdragon()
-        if entry.get("id") is not None
-    }
+    return {int(entry["id"]): str(entry.get("description") or "") for entry in DragonItem.get_cdragon() if entry.get("id") is not None}
 
 
 def _process_items() -> dict[str, Any] | None:
@@ -289,9 +238,7 @@ def _process_items() -> dict[str, Any] | None:
     if items_path.exists():
         with items_path.open(encoding="utf-8") as items_file:
             generated = json.load(items_file)
-        return merge_item_sources(
-            generated, _wiki_item_table(), _riot_item_descriptions()
-        )
+        return merge_item_sources(generated, _wiki_item_table(), _riot_item_descriptions())
     return None
 
 
@@ -308,12 +255,7 @@ def _update_champions(latest_version: str) -> Generator[dict[str, Any], None, in
     status = f"Saved {len(champions)} champions"
     if skipped:
         status += f" (skipped {len(skipped)}: {', '.join(skipped)})"
-    yield {
-        "phase": "champions",
-        "status": status,
-        "current": len(champions),
-        "total": len(champions),
-    }
+    yield {"phase": "champions", "status": status, "current": len(champions), "total": len(champions)}
     return len(champions)
 
 
@@ -325,11 +267,7 @@ def _update_items(latest_version: str) -> Generator[dict[str, Any], None, None]:
         yield {"phase": "items", "status": "Warning: no items data generated"}
         return
     write_runtime_cache(
-        DEFAULT_DATA_DIR,
-        "items.json",
-        items_data,
-        source_version=latest_version,
-        source_url="https://wiki.leagueoflegends.com/en-us/Item",
+        DEFAULT_DATA_DIR, "items.json", items_data, source_version=latest_version, source_url="https://wiki.leagueoflegends.com/en-us/Item"
     )
     yield {"phase": "items", "status": f"Saved {len(items_data)} items"}
 

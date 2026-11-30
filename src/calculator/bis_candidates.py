@@ -7,6 +7,7 @@ from .loadout_rules import role_quest_legal_items, role_scoped_shop_items
 from .optimizer_candidates import get_eligible_boots, get_eligible_legendaries
 from .scenario import ScenarioRequest
 
+
 def bis_main_request(request: ScenarioRequest, data: Mapping[str, object]) -> ChampionLoadout:
     ally_effects_enabled = data.get("ally_effects_enabled", True)
     if not isinstance(ally_effects_enabled, bool):
@@ -25,6 +26,7 @@ def bis_main_request(request: ScenarioRequest, data: Mapping[str, object]) -> Ch
         cast_order=request.fight_params.cast_order,
         rune_page=request.fight_params.rune_page,
     )
+
 
 def bis_replaced_loadout(
     loadout: ChampionLoadout,
@@ -48,15 +50,17 @@ def bis_replaced_loadout(
         items[slot_index] = candidate_name
     return replace(loadout, items=tuple(items), item_options=item_options)
 
-def bis_candidate_pool(slot_kind: str, *, boots_tier: int, role: str = "", role_quest_complete: bool = False,) -> list[dict]:
-    legal = (get_eligible_boots(tier=boots_tier) if slot_kind == "boots" else get_eligible_legendaries())
+
+def bis_candidate_pool(slot_kind: str, *, boots_tier: int, role: str = "", role_quest_complete: bool = False) -> list[dict]:
+    legal = get_eligible_boots(tier=boots_tier) if slot_kind == "boots" else get_eligible_legendaries()
     supported = optimizer_supported_items(legal)
-    scoped = (supported if slot_kind == "boots" else role_scoped_shop_items(supported, role))
+    scoped = supported if slot_kind == "boots" else role_scoped_shop_items(supported, role)
     if slot_kind != "boots":
         scoped = role_quest_legal_items(scoped, role=role, role_quest_complete=role_quest_complete)
     return sorted(scoped, key=lambda item: item.get("name", ""))
 
-def roster_target_coverage(loadouts: Iterable[ChampionLoadout],) -> list[dict[str, object]]:
+
+def roster_target_coverage(loadouts: Iterable[ChampionLoadout]) -> list[dict[str, object]]:
     blocked: list[dict[str, object]] = []
     for loadout in loadouts:
         coverage = target_build_coverage(list(loadout.item_data))
@@ -70,7 +74,8 @@ def roster_target_coverage(loadouts: Iterable[ChampionLoadout],) -> list[dict[st
         )
     return blocked
 
-def enemy_bis_rank_key(objective: Mapping[str, object], survival: Mapping[str, object], *, duration: float,) -> tuple[float, ...]:
+
+def enemy_bis_rank_key(objective: Mapping[str, object], survival: Mapping[str, object], *, duration: float) -> tuple[float, ...]:
     death_time = survival.get("death_time")
     survival_time = float(duration if death_time is None else death_time)
     threat = float(objective.get("focus_damage_before_death", 0.0))
@@ -79,4 +84,4 @@ def enemy_bis_rank_key(objective: Mapping[str, object], survival: Mapping[str, o
     support_shield = float(survival.get("support_shield_received", 0.0))
     shield_absorbed = float(survival.get("shield_absorbed", 0.0))
     survived_window = 1.0 if death_time is None else 0.0
-    return (survived_window, survival_time, threat, effective_health, healing, support_shield, shield_absorbed,)
+    return (survived_window, survival_time, threat, effective_health, healing, support_shield, shield_absorbed)

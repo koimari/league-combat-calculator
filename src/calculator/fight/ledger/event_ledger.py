@@ -6,11 +6,17 @@ from ...ability_atoms import ability_field, ability_payload
 from ...cast_event_row import cast_slot
 from ...cast_event_row import cast_time as cast_event_time
 from ..cast_control_marker import _declared_cc_marker, _entry_control_scope
-from .breakdown import (source_casts, source_hit_count, source_total_damage, source_total_raw,)
+from .breakdown import source_casts, source_hit_count, source_total_damage, source_total_raw
 from .event_rows import (
-    _AUTO_EVENT_FIELDS, _EVENT_PHASE_ORDER, _NO_EVENT_FIELDS, _VAMP_SOURCE_PREFIXES, _damage_event_row, _row_damage_parts,
+    _AUTO_EVENT_FIELDS,
+    _EVENT_PHASE_ORDER,
+    _NO_EVENT_FIELDS,
+    _VAMP_SOURCE_PREFIXES,
+    _damage_event_row,
+    _row_damage_parts,
     _row_declaration_share,
 )
+
 
 def _ordered_damage_events(
     breakdown: Mapping[str, Any],
@@ -60,7 +66,7 @@ def _ordered_damage_events(
         )
         sequence += 1
 
-    def add_declared_events(source_key: str, entry: Mapping[str, Any], *, default_phase: str,) -> bool:
+    def add_declared_events(source_key: str, entry: Mapping[str, Any], *, default_phase: str) -> bool:
         nonlocal sequence
         declared_events = entry.get("damage_events")
         if not isinstance(declared_events, list):
@@ -131,8 +137,7 @@ def _ordered_damage_events(
             (
                 part
                 for part in authored_parts
-                if part.cc_kind is not None
-                and (cc_scope is None or roster_target_index is None or cc_scope.reaches(roster_target_index))
+                if part.cc_kind is not None and (cc_scope is None or roster_target_index is None or cc_scope.reaches(roster_target_index))
             ),
             None,
         )
@@ -156,7 +161,7 @@ def _ordered_damage_events(
             "raw_damage": (raw_total / (casts * instances) if raw_total is not None and raw_total > 0.0 else None),
         }
         for cast_index in range(casts):
-            cast_time = (cast_event_time(slot_timeline[cast_index]) if cast_index < len(slot_timeline) else 0.0)
+            cast_time = cast_event_time(slot_timeline[cast_index]) if cast_index < len(slot_timeline) else 0.0
             last_ability_time = max(last_ability_time, cast_time)
             for dtype, amount in _row_damage_parts(entry):
                 per_instance = amount / (casts * instances)
@@ -172,7 +177,7 @@ def _ordered_damage_events(
                     )
 
     auto = breakdown.get("auto_attacks")
-    if (auto and not auto.get("informational") and not add_declared_events("auto_attacks", auto, default_phase="auto")):
+    if auto and not auto.get("informational") and not add_declared_events("auto_attacks", auto, default_phase="auto"):
         counted = source_hit_count(auto)
         hits = 1 if counted is None else max(1, counted)
         for dtype, amount in _row_damage_parts(auto):
@@ -218,12 +223,12 @@ def _ordered_damage_events(
                 untyped.append((key, damage))
 
     distribution_totals = tuple(typed_totals.items())
-    typed_total = (typed_totals["physical"] + typed_totals["magic"] + typed_totals["true"])
+    typed_total = typed_totals["physical"] + typed_totals["magic"] + typed_totals["true"]
     if typed_total > 0:
         for key, damage in untyped:
             for dtype, typed_damage in distribution_totals:
                 if typed_damage > 0:
-                    add(key, dtype, damage * typed_damage / typed_total, time=last_ability_time, ordinal=1, phase="amplifier",)
+                    add(key, dtype, damage * typed_damage / typed_total, time=last_ability_time, ordinal=1, phase="amplifier")
 
     events.sort(key=itemgetter(0) if light else itemgetter("_lk"))
     return events

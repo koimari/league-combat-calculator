@@ -37,39 +37,21 @@ _ATTR_STORED_DMG = re.compile(r"stored damage")
 
 _P_APPLIES_STACK = re.compile(r"appl(y|ies|ied|ying).{0,40}\bstack")
 
-_P_MARKS_TARGET = re.compile(
-    r"mark(s|ed) (the target|them|enemies|the first enemy|with)"
-)
+_P_MARKS_TARGET = re.compile(r"mark(s|ed) (the target|them|enemies|the first enemy|with)")
 
-_P_ABILITY_CONSUMES_MARK = re.compile(
-    r"abilit(y|ies).{0,80}(consume|detonat).{0,40}mark", re.IGNORECASE
-)
+_P_ABILITY_CONSUMES_MARK = re.compile(r"abilit(y|ies).{0,80}(consume|detonat).{0,40}mark", re.IGNORECASE)
 
-_P_TARGET_MISSING = re.compile(
-    r"target's? missing|target’s? missing|missing health of the target|missing hp",
-    re.IGNORECASE,
-)
+_P_TARGET_MISSING = re.compile(r"target's? missing|target’s? missing|missing health of the target|missing hp", re.IGNORECASE)
 
-_P_NAMED_APPLIER_STACK = re.compile(
-    r"([\w' ]+?) apply a stack of ([A-Za-z']+)", re.IGNORECASE
-)
+_P_NAMED_APPLIER_STACK = re.compile(r"([\w' ]+?) apply a stack of ([A-Za-z']+)", re.IGNORECASE)
 
-_P_NAMED_APPLIER_COND = re.compile(
-    r"enemies? hit by ([\w' ]+?) (?:or ([\w' ]+?))?.{0,40}?become (chilled|poisoned|marked)",
-    re.IGNORECASE,
-)
+_P_NAMED_APPLIER_COND = re.compile(r"enemies? hit by ([\w' ]+?) (?:or ([\w' ]+?))?.{0,40}?become (chilled|poisoned|marked)", re.IGNORECASE)
 
-_P_NAMED_CONSUMER = re.compile(
-    r"([\w' ]+?) against an enemy with ([A-Za-z']+) stacks? consumes", re.IGNORECASE
-)
+_P_NAMED_CONSUMER = re.compile(r"([\w' ]+?) against an enemy with ([A-Za-z']+) stacks? consumes", re.IGNORECASE)
 
-_P_PASSIVE_ABILITIES_APPLY = re.compile(
-    r"abilit(y|ies).{0,80}apply a stack of ([A-Za-z']+)", re.IGNORECASE
-)
+_P_PASSIVE_ABILITIES_APPLY = re.compile(r"abilit(y|ies).{0,80}apply a stack of ([A-Za-z']+)", re.IGNORECASE)
 
-_P_PASSIVE_ABILITIES_MARK = re.compile(
-    r"abilit(y|ies).{0,80}(apply a mark|become marked|are marked)", re.IGNORECASE
-)
+_P_PASSIVE_ABILITIES_MARK = re.compile(r"abilit(y|ies).{0,80}(apply a mark|become marked|are marked)", re.IGNORECASE)
 
 _P_COND_PHRASE = re.compile(
     r"(if|when|while|against|on|vs\.?|versus|doubled|increased|bonus).{0,50}"
@@ -79,9 +61,7 @@ _P_COND_PHRASE = re.compile(
 )
 
 _P_SELF_RESOURCE = re.compile(
-    r"\b(heat|fury|rage|mana|energy|reign of anger|has at least|gains? a stack|"
-    r"generates? a stack|at max stacks)\b",
-    re.IGNORECASE,
+    r"\b(heat|fury|rage|mana|energy|reign of anger|has at least|gains? a stack|" r"generates? a stack|at max stacks)\b", re.IGNORECASE
 )
 
 _CONDITIONS = (
@@ -101,6 +81,7 @@ _CONDITIONS = (
 
 _CAST_SLOTS = ("Q", "Q2", "W", "E", "R")
 
+
 @dataclass(frozen=True)
 class _Edge:
 
@@ -114,6 +95,7 @@ class _Edge:
         if self.kind == "recast":
             return f"{self.consume} is the recast of {self.setup} — {self.cite}"
         return self.cite
+
 
 @dataclass(slots=True)
 class _EdgeScan:
@@ -145,32 +127,17 @@ class _EdgeScan:
     def has_consume_role(self, slot: str, roles: tuple[str, ...]) -> bool:
         return any(role in roles for role, _, _ in self.consume_atoms[slot])
 
-def _slot_corpus(
-    champion_data: Mapping[str, Any],
-    slot: str,
-    *,
-    recast_of: str | None = None,
-) -> dict[str, list[str]] | None:
+
+def _slot_corpus(champion_data: Mapping[str, Any], slot: str, *, recast_of: str | None = None) -> dict[str, list[str]] | None:
     abilities = champion_data.get("abilities", {})
-    rows = abilities.get(slot, []) or (
-        abilities.get(recast_of, []) if recast_of else []
-    )
+    rows = abilities.get(slot, []) or (abilities.get(recast_of, []) if recast_of else [])
     if not rows:
         return None
-    out: dict[str, list[str]] = {
-        "names": [],
-        "attrs": [],
-        "descs": [],
-        "notes": [],
-        "blurb": [],
-        "fields": [],
-    }
+    out: dict[str, list[str]] = {"names": [], "attrs": [], "descs": [], "notes": [], "blurb": [], "fields": []}
     for row in rows:
         out["names"].append(str(row.get("name") or ""))
         for eff in row.get("effects") or []:
-            out["attrs"].extend(
-                str(lvl.get("attribute") or "") for lvl in eff.get("leveling") or []
-            )
+            out["attrs"].extend(str(lvl.get("attribute") or "") for lvl in eff.get("leveling") or [])
             out["descs"].append(str(eff.get("description") or ""))
         out["notes"].append(str(row.get("notes") or ""))
         out["blurb"].append(str(row.get("blurb") or ""))
@@ -180,17 +147,14 @@ def _slot_corpus(
                 out["fields"].append(str(v))
     return out
 
+
 def _corpus_text(corpus: Mapping[str, list[str]]) -> str:
-    return " ".join(
-        corpus["names"]
-        + corpus["attrs"]
-        + corpus["descs"]
-        + corpus["notes"]
-        + corpus["blurb"]
-    ).lower()
+    return " ".join(corpus["names"] + corpus["attrs"] + corpus["descs"] + corpus["notes"] + corpus["blurb"]).lower()
+
 
 def _corpus_attrs(corpus: Mapping[str, list[str]]) -> str:
     return " ".join(corpus["attrs"]).lower()
+
 
 def _recast_parent(entry: Any) -> str | None:
     if not isinstance(entry, Mapping):
@@ -198,23 +162,21 @@ def _recast_parent(entry: Any) -> str | None:
     parent = entry.get("recast_of")
     return parent if isinstance(parent, str) and parent else None
 
+
 def _is_damage_row(info: Mapping[str, Any]) -> bool:
     if float(info.get("total_raw", 0.0) or 0.0) > 0:
         return True
-    return any(
-        float(getattr(p, "amount", 0.0) or 0.0) > 0 for p in info.get("parts", ())
-    )
+    return any(float(getattr(p, "amount", 0.0) or 0.0) > 0 for p in info.get("parts", ()))
+
 
 def _castable(info: Mapping[str, Any], slot: str) -> bool:
     if slot == "R":
         return True
     return float(info.get("cooldown", 0.0) or 0.0) > 0
 
-_PRE_CAMPAIGN_CC_ORDERING: dict[str, frozenset[str]] = {
-    "Ahri": frozenset({"E"}),
-    "Pantheon": frozenset({"W"}),
-    "Syndra": frozenset({"E"}),
-}
+
+_PRE_CAMPAIGN_CC_ORDERING: dict[str, frozenset[str]] = {"Ahri": frozenset({"E"}), "Pantheon": frozenset({"W"}), "Syndra": frozenset({"E"})}
+
 
 def _has_champion_module(champion_name: str) -> bool:
     try:
@@ -223,20 +185,18 @@ def _has_champion_module(champion_name: str) -> bool:
         return False
     return True
 
+
 def _cc_orders_the_burst(champion_name: str, slot: str) -> bool:
     if slot in _PRE_CAMPAIGN_CC_ORDERING.get(champion_name, frozenset()):
         return True
     return not _has_champion_module(champion_name)
 
-def detect_aoe_cap(
-    champion_data: Mapping[str, Any], slot: str, *, recast_of: str | None = None
-) -> int:
+
+def detect_aoe_cap(champion_data: Mapping[str, Any], slot: str, *, recast_of: str | None = None) -> int:
     corpus = _slot_corpus(champion_data, slot, recast_of=recast_of)
     if not corpus:
         return 1
     fields = " ".join(corpus["fields"]).lower()
-    if any(t in fields for t in ("aoe", "area of effect")) or "Location" in " ".join(
-        corpus["fields"]
-    ):
+    if any(t in fields for t in ("aoe", "area of effect")) or "Location" in " ".join(corpus["fields"]):
         return 5
     return 1

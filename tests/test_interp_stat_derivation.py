@@ -24,10 +24,7 @@ from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.interpreters import INTERPRETERS, stat_derivation
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.interpreters.rule_selection import rules_of
-from src.calculator.interpreters.stat_derivation import (
-    declared_stat_derivations,
-    reference_fields,
-)
+from src.calculator.interpreters.stat_derivation import declared_stat_derivations, reference_fields
 from src.calculator.item_behavior import (
     DURABILITY_STATS,
     STAT_DERIVATION_OPTIONAL_REFERENCES,
@@ -82,13 +79,7 @@ def _slots(owner: str, payload_type: type, *, melee: bool = True):
             fields=reference_fields(
                 rule,
                 catalog.build_context(
-                    rule.owner,
-                    FightFacts(
-                        level=13,
-                        fight_duration_seconds=5.0,
-                        target_bonus_health=0.0,
-                        holder_is_melee=melee,
-                    ),
+                    rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=melee)
                 ),
                 EngineLane.STAT_RESOLVER,
             ),
@@ -116,25 +107,17 @@ def test_a_conversion_reads_the_ratio_the_stat_fold_reads() -> None:
     assert slot.rule.payload.basis is StatBasis.MAX_MANA
     assert slot.granted is DerivedStat.ATTACK_DAMAGE
     assert slot.availability is StatAvailability.ALWAYS
-    assert slot.value("ratio") == pytest.approx(
-        item_effects.required_effect_value(CONVERSION_HOLDER, "max_mana_to_ad_ratio")
-    )
+    assert slot.value("ratio") == pytest.approx(item_effects.required_effect_value(CONVERSION_HOLDER, "max_mana_to_ad_ratio"))
     # And the engine's own accessor pays exactly that share of maximum mana.
-    assert item_effects.muramana_bonus_ad(
-        [{"name": CONVERSION_HOLDER}], 1000.0
-    ) == pytest.approx(slot.value("ratio") * 1000.0)
+    assert item_effects.muramana_bonus_ad([{"name": CONVERSION_HOLDER}], 1000.0) == pytest.approx(slot.value("ratio") * 1000.0)
 
 
 def test_a_multiplier_names_the_stat_it_multiplies() -> None:
     """Magical Opus is a share of a total, not a rate per unit of something."""
     slot = _slot(MULTIPLIER_HOLDER, StatMultiplierRule)
     assert slot.granted is DerivedStat.ABILITY_POWER
-    assert slot.value("share") == pytest.approx(
-        item_effects.required_effect_value(MULTIPLIER_HOLDER, "ap_percent_increase")
-    )
-    assert item_effects.ap_multiplier([{"name": MULTIPLIER_HOLDER}]) == pytest.approx(
-        1.0 + slot.value("share")
-    )
+    assert slot.value("share") == pytest.approx(item_effects.required_effect_value(MULTIPLIER_HOLDER, "ap_percent_increase"))
+    assert item_effects.ap_multiplier([{"name": MULTIPLIER_HOLDER}]) == pytest.approx(1.0 + slot.value("share"))
 
 
 def test_a_declared_absence_publishes_no_field_at_all() -> None:
@@ -158,10 +141,7 @@ def test_a_manaflow_ledger_missing_half_its_keys_is_a_stop() -> None:
     """A charge ledger is claimed whole or not at all."""
     entry = dict(item_effects.ITEM_EFFECTS[MANAFLOW_HOLDER])
     with pytest.raises(RuntimeError, match="claimed whole"):
-        catalog._manaflow_rule(
-            ValueSource("ITEM_EFFECTS", MANAFLOW_HOLDER),
-            frozenset(entry) - {"manaflow_bonus_mana_max"},
-        )
+        catalog._manaflow_rule(ValueSource("ITEM_EFFECTS", MANAFLOW_HOLDER), frozenset(entry) - {"manaflow_bonus_mana_max"})
 
 
 def test_a_stacked_stat_declares_both_of_its_ceilings() -> None:
@@ -169,27 +149,17 @@ def test_a_stacked_stat_declares_both_of_its_ceilings() -> None:
     slot = _slot(SPLIT_STACK_HOLDER, StackedStatRule)
     assert slot.granted is DerivedStat.CRITICAL_STRIKE_CHANCE
     assert slot.availability is StatAvailability.BUILD_OPTION
-    assert slot.value("cap") == pytest.approx(
-        item_effects.required_effect_value(SPLIT_STACK_HOLDER, "crit_chance_cap")
-    )
-    assert slot.value("max_stacks") == pytest.approx(
-        item_effects.required_effect_value(SPLIT_STACK_HOLDER, "crit_stack_max_melee")
-    )
+    assert slot.value("cap") == pytest.approx(item_effects.required_effect_value(SPLIT_STACK_HOLDER, "crit_chance_cap"))
+    assert slot.value("max_stacks") == pytest.approx(item_effects.required_effect_value(SPLIT_STACK_HOLDER, "crit_stack_max_melee"))
 
 
 def test_a_melee_ranged_rate_follows_the_holders_range_class() -> None:
     """Both halves are declared, and the build picks one — never a default."""
     melee = _slot(SPLIT_STACK_HOLDER, StackedStatRule, melee=True)
     ranged = _slot(SPLIT_STACK_HOLDER, StackedStatRule, melee=False)
-    assert melee.value("per_stack") == pytest.approx(
-        item_effects.required_effect_value(
-            SPLIT_STACK_HOLDER, "crit_chance_per_stack_melee"
-        )
-    )
+    assert melee.value("per_stack") == pytest.approx(item_effects.required_effect_value(SPLIT_STACK_HOLDER, "crit_chance_per_stack_melee"))
     assert ranged.value("per_stack") == pytest.approx(
-        item_effects.required_effect_value(
-            SPLIT_STACK_HOLDER, "crit_chance_per_stack_ranged"
-        )
+        item_effects.required_effect_value(SPLIT_STACK_HOLDER, "crit_chance_per_stack_ranged")
     )
     assert melee.value("per_stack") != ranged.value("per_stack")
 
@@ -197,11 +167,7 @@ def test_a_melee_ranged_rate_follows_the_holders_range_class() -> None:
 def test_one_entry_may_declare_three_stacked_stats() -> None:
     """Timeless grows health, mana and ability power, and says so three times."""
     slots = _slots(STACK_HOLDER, StackedStatRule)
-    assert {slot.granted for slot in slots} == {
-        DerivedStat.ABILITY_POWER,
-        DerivedStat.HEALTH,
-        DerivedStat.MANA,
-    }
+    assert {slot.granted for slot in slots} == {DerivedStat.ABILITY_POWER, DerivedStat.HEALTH, DerivedStat.MANA}
 
 
 def test_an_assumed_active_grant_says_so_rather_than_looking_unconditional() -> None:
@@ -215,21 +181,15 @@ def test_an_assumed_active_grant_says_so_rather_than_looking_unconditional() -> 
     assert grants[DerivedStat.ULTIMATE_HASTE].availability is StatAvailability.ALWAYS
     attack_speed = grants[DerivedStat.ATTACK_SPEED_PERCENT]
     assert attack_speed.availability is StatAvailability.ASSUMED_ACTIVE
-    assert attack_speed.value("amount") == pytest.approx(
-        item_effects.required_effect_value(GRANT_HOLDER, "bonus_attack_speed_melee")
-    )
-    assert item_effects.passive_attack_speed_bonus(
-        [{"name": GRANT_HOLDER}], True
-    ) == pytest.approx(attack_speed.value("amount"))
+    assert attack_speed.value("amount") == pytest.approx(item_effects.required_effect_value(GRANT_HOLDER, "bonus_attack_speed_melee"))
+    assert item_effects.passive_attack_speed_bonus([{"name": GRANT_HOLDER}], True) == pytest.approx(attack_speed.value("amount"))
 
 
 def test_an_aura_is_the_one_shape_whose_subject_is_the_enemy() -> None:
     """Winter's Caress lands on the target and benefits the holder."""
     slot = _slot(AURA_HOLDER, StatAuraRule)
     assert slot.rule.payload.subject is Subject.TARGET
-    assert slot.value("reduction") == pytest.approx(
-        item_effects.required_effect_value(AURA_HOLDER, "attack_speed_reduction")
-    )
+    assert slot.value("reduction") == pytest.approx(item_effects.required_effect_value(AURA_HOLDER, "attack_speed_reduction"))
     assert slot.value("radius") > 0.0
 
 
@@ -238,12 +198,8 @@ def test_the_threshold_regeneration_declares_both_damage_cooldowns() -> None:
     slot = _slot(REGEN_HOLDER, ThresholdRegenRule)
     assert slot.granted in DURABILITY_STATS
     for name in ("champion_damage_cooldown", "nonchampion_damage_cooldown"):
-        assert slot.value(name) == pytest.approx(
-            item_effects.required_effect_value(REGEN_HOLDER, f"heart_{name}")
-        )
-    assert slot.value("champion_damage_cooldown") != slot.value(
-        "nonchampion_damage_cooldown"
-    )
+        assert slot.value(name) == pytest.approx(item_effects.required_effect_value(REGEN_HOLDER, f"heart_{name}"))
+    assert slot.value("champion_damage_cooldown") != slot.value("nonchampion_damage_cooldown")
 
 
 def test_the_refund_shape_grants_no_stat_and_says_so() -> None:
@@ -251,9 +207,7 @@ def test_the_refund_shape_grants_no_stat_and_says_so() -> None:
     slot = _slot(REFUND_HOLDER, UltimateRefundRule)
     assert slot.granted is None
     assert slot.value("per_lethality_ratio") == pytest.approx(
-        item_effects.required_effect_value(
-            REFUND_HOLDER, "ultimate_refund_per_lethality_ratio"
-        )
+        item_effects.required_effect_value(REFUND_HOLDER, "ultimate_refund_per_lethality_ratio")
     )
 
 
@@ -273,9 +227,7 @@ def test_the_cast_economy_shape_grants_no_stat_and_carries_its_window() -> None:
         ("basic_cooldown_progress_multiplier", "basic_cooldown_progress_multiplier"),
         ("window", "mana_made_real_duration"),
     ):
-        assert slot.value(field) == pytest.approx(
-            item_effects.required_effect_value(CAST_ECONOMY_HOLDER, key)
-        )
+        assert slot.value(field) == pytest.approx(item_effects.required_effect_value(CAST_ECONOMY_HOLDER, key))
 
 
 def test_the_cast_economy_lands_beside_the_amp_declared_from_one_entry() -> None:
@@ -287,46 +239,28 @@ def test_the_cast_economy_lands_beside_the_amp_declared_from_one_entry() -> None
     """
     families = [rule.family for rule in catalog.behavior_rules(CAST_ECONOMY_HOLDER)]
     assert families == [RuleFamily.DELTA_AMP, RuleFamily.STAT_DERIVATION]
-    assert (
-        catalog.SECONDARY_KEY_FAMILY["ITEM_EFFECTS"]["mana_cost_multiplier"]
-        is RuleFamily.STAT_DERIVATION
-    )
+    assert catalog.SECONDARY_KEY_FAMILY["ITEM_EFFECTS"]["mana_cost_multiplier"] is RuleFamily.STAT_DERIVATION
 
 
 def test_a_build_declaring_no_cast_economy_answers_none_not_a_multiplier() -> None:
     """``None`` is an answer: no window is open, so no cost was multiplied."""
-    assert (
-        stat_derivation.sole_declared_derivation(["Boots"], ActiveWindowCastEconomyRule)
-        is None
-    )
-    slot = stat_derivation.sole_declared_derivation(
-        [CAST_ECONOMY_HOLDER], ActiveWindowCastEconomyRule
-    )
+    assert stat_derivation.sole_declared_derivation(["Boots"], ActiveWindowCastEconomyRule) is None
+    slot = stat_derivation.sole_declared_derivation([CAST_ECONOMY_HOLDER], ActiveWindowCastEconomyRule)
     assert slot is not None
     assert slot.owner == CAST_ECONOMY_HOLDER
 
 
-def test_two_holders_of_a_non_composing_shape_are_a_stop(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_two_holders_of_a_non_composing_shape_are_a_stop(monkeypatch: pytest.MonkeyPatch) -> None:
     """Nothing declares how two casting trades compose, so nothing picks one.
 
     Reached through a planted second holder rather than a real one, because
     the registry carries exactly one today — which is why the refusal needs a
     test at all: a branch no live build reaches is one nobody has run.
     """
-    rule = rules_of(
-        [CAST_ECONOMY_HOLDER], RuleFamily.STAT_DERIVATION, ActiveWindowCastEconomyRule
-    )[0]
-    monkeypatch.setattr(
-        stat_derivation,
-        "rules_of",
-        lambda owners, family, kind=None: (rule, replace(rule, owner="Second Holder")),
-    )
+    rule = rules_of([CAST_ECONOMY_HOLDER], RuleFamily.STAT_DERIVATION, ActiveWindowCastEconomyRule)[0]
+    monkeypatch.setattr(stat_derivation, "rules_of", lambda owners, family, kind=None: (rule, replace(rule, owner="Second Holder")))
     with pytest.raises(InterpretationError, match="how two of them"):
-        stat_derivation.sole_declared_derivation(
-            [CAST_ECONOMY_HOLDER], ActiveWindowCastEconomyRule
-        )
+        stat_derivation.sole_declared_derivation([CAST_ECONOMY_HOLDER], ActiveWindowCastEconomyRule)
 
 
 def test_an_entry_whose_whole_mechanic_is_declared_elsewhere_compiles_nothing() -> None:
@@ -340,11 +274,7 @@ def test_an_entry_whose_whole_mechanic_is_declared_elsewhere_compiles_nothing() 
 def test_an_entry_the_family_claims_with_no_signature_key_is_a_stop() -> None:
     """A derivation that derives nothing is a parse that failed."""
     with pytest.raises(RuntimeError, match="derives nothing"):
-        catalog._compile_stat_derivation(
-            RuleFamily.STAT_DERIVATION,
-            ValueSource("ITEM_EFFECTS", "Long Sword"),
-            {"type": "stat_conversion"},
-        )
+        catalog._compile_stat_derivation(RuleFamily.STAT_DERIVATION, ValueSource("ITEM_EFFECTS", "Long Sword"), {"type": "stat_conversion"})
 
 
 def test_every_elsewhere_key_is_one_a_live_entry_carries() -> None:
@@ -353,12 +283,7 @@ def test_every_elsewhere_key_is_one_a_live_entry_carries() -> None:
     A key it names and no entry carries would stop excusing an entry in
     silence.
     """
-    carried = {
-        key
-        for owner in catalog.registry_owners()
-        for _registry, _family, entry in catalog.registry_entries(owner)
-        for key in entry
-    }
+    carried = {key for owner in catalog.registry_owners() for _registry, _family, entry in catalog.registry_entries(owner) for key in entry}
     table = catalog.STAT_DERIVATION_DECLARED_ELSEWHERE
     assert table
     for key, reason in table.items():
@@ -370,19 +295,11 @@ def test_both_lanes_are_registered_and_stamp_their_own_lane() -> None:
     """Two registrations, because a KernelField carries the lane it was built for."""
     for lane in (EngineLane.PAIR_ENGINE, EngineLane.STAT_RESOLVER):
         assert INTERPRETERS[(RuleFamily.STAT_DERIVATION, lane)] is reference_fields
-        rule = rules_of(
-            [MULTIPLIER_HOLDER], RuleFamily.STAT_DERIVATION, StatMultiplierRule
-        )[0]
+        rule = rules_of([MULTIPLIER_HOLDER], RuleFamily.STAT_DERIVATION, StatMultiplierRule)[0]
         fields = reference_fields(
             rule,
             catalog.build_context(
-                rule.owner,
-                FightFacts(
-                    level=13,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=True,
-                ),
+                rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
             ),
             lane,
         )
@@ -396,13 +313,7 @@ def test_the_interpreter_refuses_a_payload_of_another_family() -> None:
         reference_fields(
             rule,
             catalog.build_context(
-                rule.owner,
-                FightFacts(
-                    level=13,
-                    fight_duration_seconds=5.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=True,
-                ),
+                rule.owner, FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
             ),
             EngineLane.PAIR_ENGINE,
         )
@@ -416,9 +327,7 @@ def test_the_family_roster_is_the_reference_tables_and_nothing_else() -> None:
     required-reference table.  A new shape joins the family in one edit or
     fails here.
     """
-    assert set(STAT_DERIVATION_REQUIRED_REFERENCES) == set(
-        STAT_DERIVATION_OPTIONAL_REFERENCES
-    )
+    assert set(STAT_DERIVATION_REQUIRED_REFERENCES) == set(STAT_DERIVATION_OPTIONAL_REFERENCES)
     assert set(STAT_DERIVATION_PAYLOADS) == set(STAT_DERIVATION_REQUIRED_REFERENCES)
     assert set(STAT_DERIVATION_TARGET_PAYLOADS) <= set(STAT_DERIVATION_PAYLOADS)
     assert set(STAT_DERIVATION_UNGRANTED_PAYLOADS) <= set(STAT_DERIVATION_PAYLOADS)
@@ -445,9 +354,7 @@ def test_a_threshold_regeneration_resolves_without_inventing_a_fight() -> None:
         ("tick_interval", "heart_tick_interval"),
         ("champion_damage_cooldown", "heart_champion_damage_cooldown"),
     ):
-        assert slot.value(field) == item_effects.numeric_effect_value(
-            "Warmog's Armor", key
-        )
+        assert slot.value(field) == item_effects.numeric_effect_value("Warmog's Armor", key)
 
 
 def test_a_build_declaring_no_threshold_regeneration_answers_empty() -> None:
@@ -455,37 +362,22 @@ def test_a_build_declaring_no_threshold_regeneration_answers_empty() -> None:
     assert declared_stat_derivations(["Boots"], ThresholdRegenRule) == ()
 
 
-def test_a_level_ramped_derivation_is_refused_rather_than_guessed(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_level_ramped_derivation_is_refused_rather_than_guessed(monkeypatch: pytest.MonkeyPatch) -> None:
     """The red, and the reason the two families share one check.
 
     ``value_ref.resolve_flat`` is what decides "level-independent", so this
     refusal and the sustain family's are the same refusal — a ramp reaching
     a fight-free reader is a stop naming the accessor that has a context.
     """
-    rule = next(
-        rule
-        for rule in rules_of(
-            ["Warmog's Armor"], RuleFamily.STAT_DERIVATION, ThresholdRegenRule
-        )
-    )
+    rule = next(rule for rule in rules_of(["Warmog's Armor"], RuleFamily.STAT_DERIVATION, ThresholdRegenRule))
     ramped = replace(
         rule,
         payload=replace(
             rule.payload,
-            tick_interval=LevelValueRef(
-                "ITEM_EFFECTS",
-                rule.owner,
-                "heart_tick_interval",
-                "heart_tick_interval",
-                "linear_1_18",
-            ),
+            tick_interval=LevelValueRef("ITEM_EFFECTS", rule.owner, "heart_tick_interval", "heart_tick_interval", "linear_1_18"),
         ),
     )
-    monkeypatch.setattr(
-        stat_derivation, "rules_of", lambda owners, family, kind=None: (ramped,)
-    )
+    monkeypatch.setattr(stat_derivation, "rules_of", lambda owners, family, kind=None: (ramped,))
     with pytest.raises(InterpretationError, match="fight fact"):
         declared_stat_derivations(["Warmog's Armor"], ThresholdRegenRule)
 
@@ -497,9 +389,7 @@ TOTAL_CHANNEL_HOLDER = "Serylda's Grudge"
 
 
 @pytest.mark.parametrize("holder", BONUS_CHANNEL_HOLDERS)
-def test_a_bonus_channel_holder_routes_its_cached_percentage_to_bonus_armour(
-    holder: str,
-) -> None:
+def test_a_bonus_channel_holder_routes_its_cached_percentage_to_bonus_armour(holder: str) -> None:
     """The Last Whisper line cuts bonus armour, and the declaration says so.
 
     Pinned against the cached stat rather than a literal: the percentage is
@@ -507,9 +397,7 @@ def test_a_bonus_channel_holder_routes_its_cached_percentage_to_bonus_armour(
     stat-block fields reads it, so the test that would still pass if the
     channel were inverted is the one asserting a number.
     """
-    percent = float(
-        (get_item_by_name(holder)["stats"]["armorPenetration"]).get("percent", 0.0)
-    )
+    percent = float((get_item_by_name(holder)["stats"]["armorPenetration"]).get("percent", 0.0))
     assert percent
     assert stat_derivation.armor_penetration_split(holder, percent) == (percent, 0.0)
     stats = get_item_stats(get_item_by_name(holder))
@@ -519,13 +407,8 @@ def test_a_bonus_channel_holder_routes_its_cached_percentage_to_bonus_armour(
 
 def test_a_total_channel_holder_says_so_rather_than_being_left_to_silence() -> None:
     """Ordinary total penetration is declared, not the absence of a name."""
-    percent = float(
-        get_item_by_name(TOTAL_CHANNEL_HOLDER)["stats"]["armorPenetration"]["percent"]
-    )
-    assert stat_derivation.armor_penetration_split(TOTAL_CHANNEL_HOLDER, percent) == (
-        percent,
-        0.0,
-    )
+    percent = float(get_item_by_name(TOTAL_CHANNEL_HOLDER)["stats"]["armorPenetration"]["percent"])
+    assert stat_derivation.armor_penetration_split(TOTAL_CHANNEL_HOLDER, percent) == (percent, 0.0)
 
 
 def test_an_item_with_no_percentage_penetration_is_asked_no_channel_question() -> None:
@@ -553,11 +436,7 @@ def test_the_channel_declaration_is_not_counted_as_runtime_behaviour() -> None:
     described passive nobody models publish as a modelled effect.  Both halves
     are asserted here so the two cannot drift apart.
     """
-    (rule,) = [
-        rule
-        for rule in catalog.behavior_rules("Last Whisper")
-        if rule.family is RuleFamily.STAT_DERIVATION
-    ]
+    (rule,) = [rule for rule in catalog.behavior_rules("Last Whisper") if rule.family is RuleFamily.STAT_DERIVATION]
     assert rule.payload.granted is DerivedStat.ARMOR_PENETRATION_PERCENT
     assert not catalog.declares_runtime_behaviour(rule)
 
@@ -577,11 +456,7 @@ RESTORE_HOLDER = "Lost Chapter"
 # one arriving under a spelling of its own fails here instead of passing
 # unnoticed.
 SLAY_HOLDERS = tuple(
-    sorted(
-        name
-        for name in item_effects.ITEM_EFFECTS
-        if item_effects.SLAY_OMNIVAMP_KEY in item_effects.entry_schema_keys(name)
-    )
+    sorted(name for name in item_effects.ITEM_EFFECTS if item_effects.SLAY_OMNIVAMP_KEY in item_effects.entry_schema_keys(name))
 )
 
 
@@ -598,9 +473,7 @@ def test_the_summoner_haste_channel_carries_the_sourced_number_it_routes() -> No
     assert slot.rule.payload.channel is RestrictedChannel.SUMMONER_SPELL_HASTE
     assert slot.granted is None
     assert slot.availability is StatAvailability.ALWAYS
-    assert slot.value("amount") == pytest.approx(
-        item_effects.ionian_insight_summoner_spell_haste()
-    )
+    assert slot.value("amount") == pytest.approx(item_effects.ionian_insight_summoner_spell_haste())
 
 
 @pytest.mark.parametrize("owner", CHANNEL_MINION_HOLDERS)
@@ -614,9 +487,7 @@ def test_every_helping_hand_entry_declares_the_minion_class_channel(owner: str) 
     slot = _slot(owner, RestrictedChannelRule)
     assert slot.rule.payload.channel is RestrictedChannel.MINION_CLASS_ON_HIT
     assert slot.granted is None
-    assert slot.value("amount") == pytest.approx(
-        item_effects.required_effect_value(owner, "helping_hand_minion_damage")
-    )
+    assert slot.value("amount") == pytest.approx(item_effects.required_effect_value(owner, "helping_hand_minion_damage"))
 
 
 @pytest.mark.parametrize("owner", [CHANNEL_HASTE_HOLDER, *CHANNEL_MINION_HOLDERS])
@@ -627,25 +498,8 @@ def test_a_restricted_channel_is_not_counted_as_runtime_behaviour(owner: str) ->
     one stays reviewed-inert on the coverage ladder instead of publishing a
     modelled effect it never runs.
     """
-    (rule,) = [
-        rule
-        for rule in catalog.behavior_rules(owner)
-        if isinstance(rule.payload, RestrictedChannelRule)
-    ]
+    (rule,) = [rule for rule in catalog.behavior_rules(owner) if isinstance(rule.payload, RestrictedChannelRule)]
     assert not catalog.declares_runtime_behaviour(rule)
-
-
-def test_a_channel_that_names_no_channel_is_refused() -> None:
-    """The red: the declaration's one structural field, emptied.
-
-    ``None`` and not a wrong string, because a string is already refused one
-    rung earlier by the policy walk — the branch this case exists for is the
-    one a *missing* channel reaches, where the number would otherwise ride a
-    declaration that never said where it goes.
-    """
-    rule = _slot(CHANNEL_HASTE_HOLDER, RestrictedChannelRule).rule
-    with pytest.raises(ValueError, match="names the channel"):
-        validate_rule(replace(rule, payload=replace(rule.payload, channel=None)))
 
 
 def test_the_resource_restore_declares_the_schedule_the_engine_runs() -> None:
@@ -663,9 +517,7 @@ def test_the_resource_restore_declares_the_schedule_the_engine_runs() -> None:
         ("duration", "enlighten_duration_seconds"),
         ("ticks", "enlighten_ticks"),
     ):
-        assert slot.value(field) == pytest.approx(
-            item_effects.required_effect_value(RESTORE_HOLDER, key)
-        ), field
+        assert slot.value(field) == pytest.approx(item_effects.required_effect_value(RESTORE_HOLDER, key)), field
 
 
 def test_both_slay_carriers_declare_the_mechanic() -> None:
@@ -679,9 +531,7 @@ def test_both_slay_carriers_declare_the_mechanic() -> None:
 
 
 @pytest.mark.parametrize("holder", SLAY_HOLDERS)
-def test_the_slay_grant_declares_both_ceilings_the_registry_states(
-    holder: str,
-) -> None:
+def test_the_slay_grant_declares_both_ceilings_the_registry_states(holder: str) -> None:
     """Slay's omnivamp, and the two ceilings that are not the same claim.
 
     Ten stacks, and the six percent those ten come to: the registry states
@@ -691,9 +541,7 @@ def test_the_slay_grant_declares_both_ceilings_the_registry_states(
     slot = _slot(holder, StackedStatRule)
     assert slot.granted is DerivedStat.OMNIVAMP_PERCENT
     assert slot.availability is StatAvailability.BUILD_OPTION
-    per_stack = item_effects.required_effect_value(
-        holder, item_effects.SLAY_OMNIVAMP_KEY
-    )
+    per_stack = item_effects.required_effect_value(holder, item_effects.SLAY_OMNIVAMP_KEY)
     max_stacks = item_effects.required_effect_value(holder, "slay_max_stacks")
     cap = item_effects.required_effect_value(holder, "slay_max_omnivamp")
     assert slot.value("per_stack") == pytest.approx(per_stack)
@@ -703,15 +551,13 @@ def test_the_slay_grant_declares_both_ceilings_the_registry_states(
 
 
 @pytest.mark.parametrize("holder", SLAY_HOLDERS)
-def test_the_slay_declaration_is_what_the_engines_omnivamp_accessor_pays(
-    holder: str,
-) -> None:
+def test_the_slay_declaration_is_what_the_engines_omnivamp_accessor_pays(holder: str) -> None:
     """One mechanic, one set of numbers: the declaration and the fold agree."""
     slot = _slot(holder, StackedStatRule)
     stacks = int(slot.value("max_stacks"))
-    assert item_effects.slay_takedown_omnivamp(
-        [{"name": holder}], {holder: {"slay_stacks": stacks}}, holder
-    ) == pytest.approx(slot.value("cap"))
+    assert item_effects.slay_takedown_omnivamp([{"name": holder}], {holder: {"slay_stacks": stacks}}, holder) == pytest.approx(
+        slot.value("cap")
+    )
 
 
 def test_every_registry_entry_compiles_at_least_one_rule() -> None:

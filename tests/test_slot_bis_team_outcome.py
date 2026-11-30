@@ -24,60 +24,29 @@ def _scenario(subject):
         "subject_team": subject,
         "subject_index": 0,
         "slot_index": 0,
-        "allies": [
-            {
-                "champion": "Lulu",
-                "level": 18,
-                "role": "support",
-                "items": ["Moonstone Renewer"],
-            }
-        ],
-        "enemies": [
-            {
-                "champion": "Garen",
-                "level": 18,
-                "role": "top",
-                "items": ["Black Cleaver"],
-            }
-        ],
+        "allies": [{"champion": "Lulu", "level": 18, "role": "support", "items": ["Moonstone Renewer"]}],
+        "enemies": [{"champion": "Garen", "level": 18, "role": "top", "items": ["Black Cleaver"]}],
     }
 
 
 def _combat():
     payload = {
         "duration": 3.0,
-        "objective": {
-            "focus_damage_before_death": 20.0,
-            "main_team_damage_before_death": 700.0,
-            "enemy_team_damage_before_death": 450.0,
-        },
-        "participants": [
-            {"participant_id": "main", "survival": {"effective_health": 1000.0}}
-        ],
+        "objective": {"focus_damage_before_death": 20.0, "main_team_damage_before_death": 700.0, "enemy_team_damage_before_death": 450.0},
+        "participants": [{"participant_id": "main", "survival": {"effective_health": 1000.0}}],
     }
     payload["dispositions"] = name_every_number(payload, LeafWriter())
     return payload
 
 
-@pytest.mark.parametrize(
-    ("subject", "expected"), [("main", 250), ("ally", 250), ("enemy", -250)]
-)
+@pytest.mark.parametrize(("subject", "expected"), [("main", 250), ("ally", 250), ("enemy", -250)])
 def test_team_advantage_uses_selected_side_and_published_damage(subject, expected):
     combat = _combat()
     score, metric, components, rank_key = bis.bis_objective_score(
-        "team_outcome",
-        subject_team=subject,
-        focus_id="main",
-        combat=combat,
-        objective=combat["objective"],
-        focus=combat["participants"][0],
+        "team_outcome", subject_team=subject, focus_id="main", combat=combat, objective=combat["objective"], focus=combat["participants"][0]
     )
     assert score == expected
-    assert (
-        score
-        == components["selected_side_damage_before_death"]
-        - components["opposing_side_damage_before_death"]
-    )
+    assert score == components["selected_side_damage_before_death"] - components["opposing_side_damage_before_death"]
     assert "minus opposing-side" in metric
     assert rank_key is None
 
@@ -111,13 +80,9 @@ def test_team_advantage_refuses_an_unnamed_opponent_value():
 
 
 @pytest.mark.parametrize("subject", ["main", "ally", "enemy"])
-def test_one_slot_changes_only_selected_participant_with_real_timeline(
-    monkeypatch, subject
-):
+def test_one_slot_changes_only_selected_participant_with_real_timeline(monkeypatch, subject):
     candidate = get_item_by_name("Warmog's Armor")
-    monkeypatch.setattr(
-        bis, "bis_candidate_pool", lambda *_args, **_kwargs: [candidate]
-    )
+    monkeypatch.setattr(bis, "bis_candidate_pool", lambda *_args, **_kwargs: [candidate])
     original = bis.build_participant_timeline
     observed = []
 
@@ -151,9 +116,7 @@ def test_one_slot_changes_only_selected_participant_with_real_timeline(
     row = rows[0]
     assert row["price"] == item_gold(candidate)
     assert row["objective_value"] == pytest.approx(
-        row["components"]["selected_side_damage_before_death"]
-        - row["components"]["opposing_side_damage_before_death"],
-        abs=0.11,
+        row["components"]["selected_side_damage_before_death"] - row["components"]["opposing_side_damage_before_death"], abs=0.11
     )
 
 

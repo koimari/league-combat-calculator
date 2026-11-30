@@ -12,13 +12,7 @@ from src import app as app_module
 _ENEMY_NAMES = ["Ahri", "Annie", "Orianna"]
 
 
-def _vladimir_fight(
-    *,
-    level: int = 18,
-    ranks: dict | None = None,
-    ap_item: str | None = None,
-    enemies: int = 1
-) -> dict:
+def _vladimir_fight(*, level: int = 18, ranks: dict | None = None, ap_item: str | None = None, enemies: int = 1) -> dict:
     payload = {
         "champion": "Vladimir",
         "level": level,
@@ -57,9 +51,7 @@ def test_vladimir_transfusion_heals_rank_scaled_flat_value():
 
 
 def test_vladimir_transfusion_heal_scales_with_ap():
-    combat = _vladimir_fight(
-        ranks={"Q": 5, "W": 1, "E": 1, "R": 1}, ap_item="Rabadon's Deathcap"
-    )
+    combat = _vladimir_fight(ranks={"Q": 5, "W": 1, "E": 1, "R": 1}, ap_item="Rabadon's Deathcap")
     q_heals = [e for e in _main_heals(combat) if e["source"] == "Transfusion"]
     assert q_heals
     # rank 5 flat 40 + 35% AP (Deathcap gives 120 AP)
@@ -71,11 +63,7 @@ def test_vladimir_sanguine_pool_heals_thirty_percent_of_pre_mitigation_damage():
     # pre-mitigation as event["raw_damage"]. The heal must be larger than
     # 30% of the post-mitigation damage (which would under-heal).
     combat = _vladimir_fight(ranks={"Q": 1, "W": 5, "E": 1, "R": 1})
-    w_damage = [
-        e
-        for e in combat.get("events", [])
-        if e.get("attacker") == "main" and e.get("source") == "W"
-    ]
+    w_damage = [e for e in combat.get("events", []) if e.get("attacker") == "main" and e.get("source") == "W"]
     w_heals = [e for e in _main_heals(combat) if e["source"] == "Sanguine Pool"]
     assert w_damage
     assert w_heals

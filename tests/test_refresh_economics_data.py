@@ -12,10 +12,7 @@ from pathlib import Path
 import pytest
 
 from scripts.patch_regression import extract_ddragon_version
-from scripts.refresh_economics_data import (
-    ACKNOWLEDGED_TOTAL_DIVERGENCES,
-    stale_reasons,
-)
+from scripts.refresh_economics_data import ACKNOWLEDGED_TOTAL_DIVERGENCES, stale_reasons
 from src.calculator.data_fetcher import fetch_item_data
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,9 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 @pytest.fixture(scope="module", name="tables")
 def _tables():
-    return json.loads(
-        (ROOT / "data" / "economics-sourced.json").read_text(encoding="utf-8")
-    )
+    return json.loads((ROOT / "data" / "economics-sourced.json").read_text(encoding="utf-8"))
 
 
 @pytest.fixture(scope="module", name="items")
@@ -35,9 +30,7 @@ def _items():
 
 @pytest.fixture(scope="module", name="ddragon_version")
 def _ddragon_version():
-    champions = json.loads(
-        (ROOT / "data" / "champions.json").read_text(encoding="utf-8")
-    )
+    champions = json.loads((ROOT / "data" / "champions.json").read_text(encoding="utf-8"))
     return extract_ddragon_version(champions)
 
 
@@ -62,9 +55,7 @@ def _added_reasons(reasons, baseline):
     return [reason for reason in reasons if reason not in baseline]
 
 
-def test_the_committed_file_is_current_for_the_committed_cache(
-    tables, items, ddragon_version
-):
+def test_the_committed_file_is_current_for_the_committed_cache(tables, items, ddragon_version):
     """A pull without a refresh, a new unpriced item, or an unreviewed total
     disagreement all land here."""
     assert ddragon_version
@@ -103,14 +94,11 @@ def test_an_unacknowledged_total_divergence_is_stale(tables, items, ddragon_vers
     assert reason.endswith("(unacknowledged)")
 
 
-def test_an_acknowledgement_that_no_longer_reproduces_is_stale(
-    tables, items, ddragon_version
-):
+def test_an_acknowledgement_that_no_longer_reproduces_is_stale(tables, items, ddragon_version):
     settled = copy.deepcopy(tables)
     for name, (cached_total, _) in ACKNOWLEDGED_TOTAL_DIVERGENCES.items():
         _row(settled, items, name)["total"] = cached_total
     baseline = stale_reasons(tables, items, ddragon_version)
     assert _added_reasons(stale_reasons(settled, items, ddragon_version), baseline) == [
-        f"{name}: acknowledged total divergence no longer reproduces"
-        for name in sorted(ACKNOWLEDGED_TOTAL_DIVERGENCES)
+        f"{name}: acknowledged total divergence no longer reproduces" for name in sorted(ACKNOWLEDGED_TOTAL_DIVERGENCES)
     ]

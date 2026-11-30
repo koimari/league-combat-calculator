@@ -4,12 +4,21 @@ import math
 from collections.abc import Iterable
 
 from .resource_events import (
-    _EPS, OP_GAIN, OP_MAX_INCREASE, OP_REFUND, OP_REGEN, OP_SPEND, RESOURCE_KIND_MANA, ResourceEvent, ResourceReceipt,
+    _EPS,
+    OP_GAIN,
+    OP_MAX_INCREASE,
+    OP_REFUND,
+    OP_REGEN,
+    OP_SPEND,
+    RESOURCE_KIND_MANA,
+    ResourceEvent,
+    ResourceReceipt,
     _validate_event_shape,
 )
 
+
 class ResourceAccount:
-    def __init__(self, owner: str, *, kind: str = RESOURCE_KIND_MANA, maximum: float, current: float | None = None,) -> None:
+    def __init__(self, owner: str, *, kind: str = RESOURCE_KIND_MANA, maximum: float, current: float | None = None) -> None:
         if kind != RESOURCE_KIND_MANA:
             raise ValueError(f"unsupported resource kind {kind!r}; only " f"{RESOURCE_KIND_MANA!r} is certified in this slice")
         if isinstance(maximum, bool) or not math.isfinite(float(maximum)):
@@ -104,9 +113,10 @@ class ResourceAccount:
             detail=dict(event.detail),
         )
 
+
 class ResourceLedger:
-    def __init__(self, owner: str, *, kind: str = RESOURCE_KIND_MANA, maximum: float, current: float | None = None,) -> None:
-        self._account = ResourceAccount(owner, kind=kind, maximum=maximum, current=current,)
+    def __init__(self, owner: str, *, kind: str = RESOURCE_KIND_MANA, maximum: float, current: float | None = None) -> None:
+        self._account = ResourceAccount(owner, kind=kind, maximum=maximum, current=current)
         self._receipts: list[ResourceReceipt] = []
 
     @property
@@ -119,7 +129,7 @@ class ResourceLedger:
         return receipt
 
     def run(self, events: Iterable[ResourceEvent]) -> tuple[ResourceReceipt, ...]:
-        ordered = sorted(events, key=lambda event: (float(event.time), float(event.tier), int(event.sequence),),)
+        ordered = sorted(events, key=lambda event: (float(event.time), float(event.tier), int(event.sequence)))
         return tuple(self.apply(event) for event in ordered)
 
     def receipts(self) -> tuple[ResourceReceipt, ...]:

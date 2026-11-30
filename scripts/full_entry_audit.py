@@ -74,9 +74,7 @@ def resolve_query_tool(cli_value: str | Path | None = None) -> Path:
         path = Path(str(raw)).expanduser()
         if not path.is_file():
             raise InfrastructureError(
-                f"Wiki query tool not found: {path}\n"
-                "Supply it with --query-tool or the LCC_WIKI_QUERY "
-                "environment variable."
+                f"Wiki query tool not found: {path}\n" "Supply it with --query-tool or the LCC_WIKI_QUERY " "environment variable."
             )
         return path
     on_path = shutil.which("query_league_wiki.py")
@@ -119,9 +117,7 @@ def _max_revision(rows: Iterable[Any]) -> int | None:
     revisions = [
         row["revision_id"]
         for row in rows
-        if isinstance(row, dict)
-        and isinstance(row.get("revision_id"), int)
-        and not isinstance(row.get("revision_id"), bool)
+        if isinstance(row, dict) and isinstance(row.get("revision_id"), int) and not isinstance(row.get("revision_id"), bool)
     ]
     return max(revisions) if revisions else None
 
@@ -164,59 +160,36 @@ def _champion_module_receipt(name: str) -> dict[str, Any]:
         }
         for slot in REQUIRED_CHAMPION_SLOTS
     ]
-    manifest_packet_sha256 = (
-        packet_spec_sha256(manifest_champion)
-        if isinstance(manifest_champion, dict)
-        else None
-    )
+    manifest_packet_sha256 = packet_spec_sha256(manifest_champion) if isinstance(manifest_champion, dict) else None
     packet_drift = contract.packet_sha256 is not None and (
-        contract.packet_sha256 != manifest_packet_sha256
-        or contract.packet_spec != manifest_champion
+        contract.packet_sha256 != manifest_packet_sha256 or contract.packet_spec != manifest_champion
     )
     named_module_errors = []
     for slot, spec in (manifest_champion or {}).get("slots", {}).items():
         if spec.get("kind") != "named_module":
             continue
         owner = str(spec.get("owner", "")).removesuffix(".py").replace("/", ".")
-        if (
-            owner != f"src.calculator.champions.{contract.module_name}"
-            or slot not in contract.slots
-        ):
+        if owner != f"src.calculator.champions.{contract.module_name}" or slot not in contract.slots:
             named_module_errors.append(f"{slot} requires named owner {owner}")
         try:
             source_slot, source_index = spec["source"]
-            if (
-                source_slot != slot
-                or not isinstance(source_index, int)
-                or source_index < 0
-            ):
+            if source_slot != slot or not isinstance(source_index, int) or source_index < 0:
                 raise ValueError("invalid slot pointer")
             effect_index = spec["source_effect_index"]
             if not isinstance(effect_index, int) or effect_index < 0:
                 raise ValueError("invalid effect pointer")
-            ability = _cached_record("champion", name)["abilities"][source_slot][
-                source_index
-            ]
+            ability = _cached_record("champion", name)["abilities"][source_slot][source_index]
             formula = ability["effects"][effect_index]["description"]
             if not formula or spec["source_formula"] != formula:
                 raise ValueError("source formula differs from the cache")
         except (KeyError, IndexError, TypeError, ValueError) as exc:
-            named_module_errors.append(
-                f"{slot} has invalid named-module evidence: {exc}"
-            )
+            named_module_errors.append(f"{slot} has invalid named-module evidence: {exc}")
     stale_sources = None
     if contract.packet_sha256 is None and isinstance(manifest_champion, dict):
         module_revision = _max_revision(contract.sources)
         manifest_revision = _max_revision(manifest_champion.get("sources") or [])
-        if (
-            module_revision is not None
-            and manifest_revision is not None
-            and manifest_revision > module_revision
-        ):
-            stale_sources = {
-                "module_revision_id": module_revision,
-                "manifest_revision_id": manifest_revision,
-            }
+        if module_revision is not None and manifest_revision is not None and manifest_revision > module_revision:
+            stale_sources = {"module_revision_id": module_revision, "manifest_revision_id": manifest_revision}
     ready = (
         contract.review_status == "reviewed_module"
         and bool(contract.sources)
@@ -229,11 +202,7 @@ def _champion_module_receipt(name: str) -> dict[str, Any]:
         "module": contract.module_name,
         "registration": contract.review_status,
         "review_status": contract.review_status,
-        "manifest_review_status": (
-            manifest_champion.get("review_status")
-            if isinstance(manifest_champion, dict)
-            else None
-        ),
+        "manifest_review_status": (manifest_champion.get("review_status") if isinstance(manifest_champion, dict) else None),
         "slots": list(REQUIRED_CHAMPION_SLOTS),
         "runtime_slots": runtime_slots,
         "slot_coverage": slot_coverage,
@@ -245,11 +214,7 @@ def _champion_module_receipt(name: str) -> dict[str, Any]:
         "status": "ready" if ready else "review_pending",
         **({"stale_review_sources": stale_sources} if stale_sources else {}),
         **({"named_module_errors": named_module_errors} if named_module_errors else {}),
-        **(
-            {"error": "packet declaration drift between module and reviewed evidence"}
-            if packet_drift
-            else {}
-        ),
+        **({"error": "packet declaration drift between module and reviewed evidence"} if packet_drift else {}),
     }
 
 
@@ -315,12 +280,9 @@ def _runtime_entry_receipt(kind: str, name: str) -> dict[str, Any]:
         from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage
         from src.calculator.item_effects import ITEM_EFFECTS
 
-        coverage = item_model_coverage(
-            str(record.get("name", "")), ATTACKER_LANES
-        ).as_payload()
+        coverage = item_model_coverage(str(record.get("name", "")), ATTACKER_LANES).as_payload()
         return {
-            "ready": bool(str(coverage.get("reason", "")).strip())
-            and coverage.get("status") != "review_pending",
+            "ready": bool(str(coverage.get("reason", "")).strip()) and coverage.get("status") != "review_pending",
             "status": coverage.get("status"),
             "optimizer_eligible": coverage.get("optimizer_eligible"),
             "calculation_eligible": coverage.get("calculation_eligible"),
@@ -342,15 +304,9 @@ def _runtime_entry_receipt(kind: str, name: str) -> dict[str, Any]:
         "slot_coverage": module.get("slot_coverage", []),
         "issue_refs": [15, 18] if module.get("status") != "ready" else [],
         "reason": (
-            "Full parent entry plus passive/Q/W/E/R source receipts are "
-            "required by the reviewed champion module."
+            "Full parent entry plus passive/Q/W/E/R source receipts are " "required by the reviewed champion module."
             if module.get("status") == "ready"
-            else str(
-                module.get(
-                    "error",
-                    "Champion has no complete validated named-module contract.",
-                )
-            )
+            else str(module.get("error", "Champion has no complete validated named-module contract."))
         ),
     }
 
@@ -377,11 +333,7 @@ def _expected_effects(kind: str, record: dict[str, Any] | None) -> dict[str, Any
     name is present.
     """
     if not isinstance(record, dict):
-        return {
-            "source_record": "missing",
-            "effects": [],
-            "runtime_gaps": ["no cached runtime record"],
-        }
+        return {"source_record": "missing", "effects": [], "runtime_gaps": ["no cached runtime record"]}
     if kind == "item":
         from src.calculator.item_source import branches, effect_entries, effect_text
 
@@ -397,14 +349,7 @@ def _expected_effects(kind: str, record: dict[str, Any] | None) -> dict[str, Any
             def _nonzero_stat(value: Any) -> bool:
                 if not isinstance(value, dict):
                     return False
-                for field in (
-                    "flat",
-                    "percent",
-                    "perLevel",
-                    "percentPerLevel",
-                    "percentBase",
-                    "percentBonus",
-                ):
+                for field in ("flat", "percent", "perLevel", "percentPerLevel", "percentBase", "percentBonus"):
                     try:
                         if float(value.get(field, 0) or 0) != 0:
                             return True
@@ -413,9 +358,7 @@ def _expected_effects(kind: str, record: dict[str, Any] | None) -> dict[str, Any
                 return False
 
             stat_keys = sorted(
-                str(key)
-                for key, value in (entry.get("stats") or {}).items()
-                if isinstance(value, dict) and _nonzero_stat(value)
+                str(key) for key, value in (entry.get("stats") or {}).items() if isinstance(value, dict) and _nonzero_stat(value)
             )
             effects.append(
                 {
@@ -455,9 +398,7 @@ def _expected_effects(kind: str, record: dict[str, Any] | None) -> dict[str, Any
             rows.append(
                 {
                     "name": _compact_text(variant.get("name") or slot),
-                    "description_count": len(
-                        [value for value in descriptions if value]
-                    ),
+                    "description_count": len([value for value in descriptions if value]),
                     "descriptions": [value for value in descriptions if value],
                     "effect_count": len(variant.get("effects") or []),
                 }
@@ -471,9 +412,7 @@ def _expected_effects(kind: str, record: dict[str, Any] | None) -> dict[str, Any
     }
 
 
-def _item_effect_coverage(
-    expected: Mapping[str, Any], runtime: Mapping[str, Any]
-) -> list[dict[str, Any]]:
+def _item_effect_coverage(expected: Mapping[str, Any], runtime: Mapping[str, Any]) -> list[dict[str, Any]]:
     """Attach a path-aware verdict to every cached passive/active branch."""
     status = str(runtime.get("status") or "review_pending")
     reason = str(runtime.get("reason") or "No runtime coverage reason was recorded.")
@@ -513,13 +452,7 @@ def _item_effect_coverage(
 def _query(args: list[str]) -> Any:
     tool = QUERY_TOOL or resolve_query_tool()
     command = [sys.executable, str(tool), *args]
-    completed = subprocess.run(
-        command,
-        cwd=ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    completed = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
     if completed.returncode != 0:
         detail = (completed.stderr or completed.stdout).strip()
         raise RuntimeError(detail or f"Wiki query failed: {' '.join(command)}")
@@ -545,11 +478,7 @@ def _section_receipt(page_id: int) -> list[dict[str, Any]]:
 
 def _champion_template_refs(wikitext: str) -> dict[str, str]:
     refs: dict[str, str] = {}
-    for match in re.finditer(
-        r"\{\{\s*Data\s+[^/{}]+/(?P<slot>[IQWER])\s*\|",
-        wikitext,
-        flags=re.IGNORECASE,
-    ):
+    for match in re.finditer(r"\{\{\s*Data\s+[^/{}]+/(?P<slot>[IQWER])\s*\|", wikitext, flags=re.IGNORECASE):
         slot = match.group("slot").upper()
         refs["P" if slot == "I" else slot] = match.group(0).strip()
     return refs
@@ -603,25 +532,15 @@ def audit_entry(kind: str, name: str) -> dict[str, Any]:
     expected = _expected_effects(kind, _cached_record(kind, name))
     if kind == "item":
         scope = audit_scope(_cached_record(kind, name) or {})
-        receipt["audit_scope"] = {
-            "in_scope": scope.in_scope,
-            "classification": scope.classification,
-            "reason": scope.reason,
-        }
+        receipt["audit_scope"] = {"in_scope": scope.in_scope, "classification": scope.classification, "reason": scope.reason}
         status = str(runtime.get("status") or "")
         expected["effect_coverage"] = _item_effect_coverage(expected, runtime)
         expected["runtime_gaps"] = (
-            [str(runtime.get("reason"))]
-            if status in {"withheld", "review_pending"} and runtime.get("reason")
-            else []
+            [str(runtime.get("reason"))] if status in {"withheld", "review_pending"} and runtime.get("reason") else []
         )
     else:
         expected["slot_coverage"] = list(runtime.get("slot_coverage", []))
-        expected["runtime_gaps"] = (
-            []
-            if runtime.get("ready")
-            else [str(runtime.get("reason") or "champion module receipt is incomplete")]
-        )
+        expected["runtime_gaps"] = [] if runtime.get("ready") else [str(runtime.get("reason") or "champion module receipt is incomplete")]
     expected_json = json.dumps(expected, ensure_ascii=False, sort_keys=True)
     receipt["full_entry_review"] = {
         "required": True,
@@ -629,9 +548,7 @@ def audit_entry(kind: str, name: str) -> dict[str, Any]:
         "runtime_reasoned": runtime.get("ready", False),
         "runtime": runtime,
         "expected_effects": expected,
-        "expected_effects_sha256": hashlib.sha256(
-            expected_json.encode("utf-8")
-        ).hexdigest(),
+        "expected_effects_sha256": hashlib.sha256(expected_json.encode("utf-8")).hexdigest(),
     }
     if kind == "champion":
         refs = _champion_template_refs(wikitext)
@@ -662,11 +579,7 @@ def audit_entry(kind: str, name: str) -> dict[str, Any]:
         else:
             receipt["status"] = "ready"
     else:
-        receipt["status"] = (
-            "ready"
-            if receipt["has_text"] and runtime.get("ready", False)
-            else "review_pending"
-        )
+        receipt["status"] = "ready" if receipt["has_text"] and runtime.get("ready", False) else "review_pending"
     return receipt
 
 
@@ -687,17 +600,13 @@ def audit(
     tool = Path(query_tool) if query_tool else (QUERY_TOOL or resolve_query_tool())
     if not tool.is_file():
         raise InfrastructureError(
-            f"Wiki query tool not found: {tool}\n"
-            "Supply it with --query-tool or the LCC_WIKI_QUERY environment "
-            "variable."
+            f"Wiki query tool not found: {tool}\n" "Supply it with --query-tool or the LCC_WIKI_QUERY environment " "variable."
         )
     QUERY_TOOL = tool
     champion_list = list(champions if champions is not None else champion_names())
     item_list = list(items if items is not None else audit_item_names())
     entries: list[dict[str, Any]] = []
-    targets = [("champion", name) for name in champion_list] + [
-        ("item", name) for name in item_list
-    ]
+    targets = [("champion", name) for name in champion_list] + [("item", name) for name in item_list]
     if limit is not None:
         targets = targets[: max(0, limit)]
     failures: list[dict[str, Any]] = []
@@ -705,12 +614,7 @@ def audit(
         try:
             receipt = audit_entry(kind, name)
         except (RuntimeError, KeyError, TypeError, ValueError) as exc:
-            receipt = {
-                "kind": kind,
-                "name": name,
-                "status": "review_pending",
-                "error": str(exc),
-            }
+            receipt = {"kind": kind, "name": name, "status": "review_pending", "error": str(exc)}
         entries.append(receipt)
         if receipt.get("status") != "ready":
             failures.append(receipt)
@@ -731,22 +635,12 @@ def audit(
         "champion_modules_ready": len(module_entries) - len(module_failures),
         "champion_modules_review_pending": len(module_failures),
     }
-    passed = (
-        not failures
-        and not module_failures
-        and len(entries) == len(targets)
-        and len(module_entries) == len(champion_list)
-    )
+    passed = not failures and not module_failures and len(entries) == len(targets) and len(module_entries) == len(champion_list)
     # Envelope: the gate's contract units are the full expected
     # scope — every audited target plus every champion module receipt.  A
     # --limit run that only audits part of the scope therefore cannot pass.
     total = len(targets) + len(champion_list)
-    failed = (
-        len(failures)
-        + len(module_failures)
-        + max(0, len(targets) - len(entries))
-        + max(0, len(champion_list) - len(module_entries))
-    )
+    failed = len(failures) + len(module_failures) + max(0, len(targets) - len(entries)) + max(0, len(champion_list) - len(module_entries))
     report = build_receipt(
         matrix="league_wiki_full_parent_entry",
         passed=passed,
@@ -771,18 +665,13 @@ def audit(
 
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument(
-        "--limit", type=int, help="audit only the first N deterministic entries"
-    )
-    parser.add_argument(
-        "--output", type=Path, help="write the JSON receipt to this path"
-    )
+    parser.add_argument("--limit", type=int, help="audit only the first N deterministic entries")
+    parser.add_argument("--output", type=Path, help="write the JSON receipt to this path")
     parser.add_argument("--json", action="store_true", help="emit JSON to stdout")
     parser.add_argument(
         "--query-tool",
         type=Path,
-        help="path to query_league_wiki.py (env LCC_WIKI_QUERY; default: "
-        "PATH, then vendor/league-wiki-query/scripts/)",
+        help="path to query_league_wiki.py (env LCC_WIKI_QUERY; default: " "PATH, then vendor/league-wiki-query/scripts/)",
     )
     args = parser.parse_args(argv)
     # Pre-flight: a missing query tool is an infrastructure failure (exit 2),

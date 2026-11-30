@@ -140,9 +140,7 @@ class TestTriggerLinkageIsWriteOnceAndFailsClosed:
 class TestItCannotScheduleAWalkAuthoredHeal:
     """The refusal that says a compiler bug is a bug and not a number."""
 
-    def test_scheduling_one_raises_and_names_the_wiring_that_should_have(
-        self,
-    ) -> None:
+    def test_scheduling_one_raises_and_names_the_wiring_that_should_have(self) -> None:
         """An unwired ledger names the three injections it is missing.
 
         The score path may schedule a walk-authored heal (Maw's post-Lifeline

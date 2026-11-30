@@ -14,10 +14,12 @@ from ..resists import _mitigate
 from ..results import RotationResult
 from ..state import FightState, _damage_inputs
 
+
 def _dark_harvest_trigger_event(event: Mapping[str, Any]) -> bool:
     if event.get("pet_damage") or event.get("dark_harvest_eligible"):
         return True
     return event_phase(event) in {"ability", "auto"}
+
 
 def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
@@ -60,7 +62,7 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
         gate.arm(trigger_time)
 
     while source_index < len(base_events) or pending:
-        next_source = (base_events[source_index] if source_index < len(base_events) else None)
+        next_source = base_events[source_index] if source_index < len(base_events) else None
         pending.sort(key=_row_time)
         next_proc = pending[0] if pending else None
         source_time = math.inf if next_source is None else event_time(next_source)
@@ -72,7 +74,7 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
             if target_health <= 0.0:
                 continue
             damage = max(0.0, float(source["damage"]))
-            if (damage > 0.0 and _dark_harvest_trigger_event(source) and target_health < threshold and gate.accepts(source_time)):
+            if damage > 0.0 and _dark_harvest_trigger_event(source) and target_health < threshold and gate.accepts(source_time):
                 queue_proc(source_time)
             target_health = max(0.0, target_health - damage)
             continue
@@ -125,6 +127,7 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
         "single-target damage pass."
     )
 
+
 def _deathfire_trigger_events(state: FightState, rotation: RotationResult) -> list[dict[str, Any]]:
     ordered = _ordered_damage_events(
         state.breakdown,
@@ -167,8 +170,7 @@ def _deathfire_trigger_events(state: FightState, rotation: RotationResult) -> li
                             "category": category,
                             "damage": sum(float(event["damage"]) for event in events),
                             "event_precision": min(
-                                (event_precision(event) or "cast_boundary" for event in events),
-                                key=lambda value: (value != "exact", value),
+                                (event_precision(event) or "cast_boundary" for event in events), key=lambda value: (value != "exact", value)
                             ),
                         }
                     )
@@ -182,12 +184,12 @@ def _deathfire_trigger_events(state: FightState, rotation: RotationResult) -> li
                     "category": category,
                     "damage": sum(float(event["damage"]) for event in cast_events),
                     "event_precision": min(
-                        (event_precision(event) or "cast_boundary" for event in cast_events),
-                        key=lambda value: (value != "exact", value),
+                        (event_precision(event) or "cast_boundary" for event in cast_events), key=lambda value: (value != "exact", value)
                     ),
                 }
             )
-    return sorted(triggers, key=lambda event: (float(event["time"]), int(event["sequence"])),)
+    return sorted(triggers, key=lambda event: (float(event["time"]), int(event["sequence"])))
+
 
 def _add_keystone_deathfire(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
@@ -207,9 +209,9 @@ def _add_keystone_deathfire(state: FightState, rotation: RotationResult) -> None
     def emit_until(limit: float) -> None:
         nonlocal next_tick, total_damage, amplified_ticks
         while next_tick is not None and next_tick <= limit + 1e-9:
-            amplified = (active_start is not None and next_tick - active_start >= effect.amp_delay_seconds - 1e-9)
-            raw_damage = effect.raw_tick(state.level, state.champion_stats, amplified=amplified,)
-            mitigated = _mitigate(raw_damage, "magic", state.resists, state.magic_amp,)
+            amplified = active_start is not None and next_tick - active_start >= effect.amp_delay_seconds - 1e-9
+            raw_damage = effect.raw_tick(state.level, state.champion_stats, amplified=amplified)
+            mitigated = _mitigate(raw_damage, "magic", state.resists, state.magic_amp)
             if mitigated > 0.0:
                 source = active_trigger
                 damage_events.append(

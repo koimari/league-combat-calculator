@@ -59,18 +59,13 @@ class TestUnsealedSpellbookDecision:
         effect = rune_effects.resolve_keystone("Unsealed Spellbook")
         assert isinstance(effect, rune_effects.RuneNoDamageEffect)
         assert effect.rune_name == "Unsealed Spellbook"
-        assert (
-            effect.zero_policy.disposition is rune_effects.Disposition.STRUCTURAL_ZERO
-        )
+        assert effect.zero_policy.disposition is rune_effects.Disposition.STRUCTURAL_ZERO
         reason = effect.zero_policy.reason
         assert "summoner spells" in reason
         assert "no source states a combat number" in reason
 
     def test_request_validation_accepts_it_and_books_no_damage(self):
-        assert (
-            rune_effects.validate_rune_page("Unsealed Spellbook").keystone
-            == "Unsealed Spellbook"
-        )
+        assert rune_effects.validate_rune_page("Unsealed Spellbook").keystone == "Unsealed Spellbook"
 
     def test_catalog_serves_it_as_a_declared_zero(self):
         by_name = {entry["name"]: entry for entry in rune_effects.rune_catalog()}
@@ -118,10 +113,7 @@ class TestRosterCoverage:
 
 class TestKeystoneOptionsParity:
     def test_options_exist_only_for_engine_consumed_state(self):
-        assert set(rune_effects.keystone_input_options_meta()) == {
-            "Fleet Footwork",
-            "Conqueror",
-        }
+        assert set(rune_effects.keystone_input_options_meta()) == {"Fleet Footwork", "Conqueror"}
 
     @pytest.mark.parametrize(
         "keystone",
@@ -152,28 +144,14 @@ class TestKeystoneOptionsParity:
             rune_effects.validate_keystone_options({"starting_charges": 0}, "")
 
     def test_defaults_round_trip(self):
-        assert rune_effects.validate_keystone_options(None, "Fleet Footwork") == {
-            "starting_charges": 0
-        }
-        assert rune_effects.validate_keystone_options(None, "Conqueror") == {
-            "starting_stacks": 0
-        }
+        assert rune_effects.validate_keystone_options(None, "Fleet Footwork") == {"starting_charges": 0}
+        assert rune_effects.validate_keystone_options(None, "Conqueror") == {"starting_stacks": 0}
 
     def test_option_bounds_match_the_compiled_effect(self):
         fleet = rune_effects.resolve_keystone("Fleet Footwork")
-        assert (
-            rune_effects.keystone_input_options_meta()["Fleet Footwork"]["options"][
-                "starting_charges"
-            ]["max"]
-            == fleet.charge_cap
-        )
+        assert rune_effects.keystone_input_options_meta()["Fleet Footwork"]["options"]["starting_charges"]["max"] == fleet.charge_cap
         conqueror = rune_effects.resolve_keystone("Conqueror")
-        assert (
-            rune_effects.keystone_input_options_meta()["Conqueror"]["options"][
-                "starting_stacks"
-            ]["max"]
-            == conqueror.max_stacks
-        )
+        assert rune_effects.keystone_input_options_meta()["Conqueror"]["options"]["starting_stacks"]["max"] == conqueror.max_stacks
 
 
 # ---------------------------------------------------------------------------
@@ -293,9 +271,7 @@ class TestSourcedValueSanity:
                 assert effect.stack_cadence_seconds > 0
                 assert effect.stack_generation_seconds > 0
                 assert effect.ready_window_seconds > 0
-                assert all(
-                    0 < ratio < 0.1 for ratio in effect.damage_melee_ranged_ratios
-                )
+                assert all(0 < ratio < 0.1 for ratio in effect.damage_melee_ranged_ratios)
             elif isinstance(effect, rune_effects.KeystoneHailOfBladesEffect):
                 assert len(effect.damage_by_level) >= 20
                 assert effect.initial_stacks >= 1
@@ -353,9 +329,7 @@ class TestSourcedValueSanity:
                     "persistent_area_damage",
                     "pet_damage",
                 }
-                assert all(
-                    duration > 0 for duration in effect.duration_by_category.values()
-                )
+                assert all(duration > 0 for duration in effect.duration_by_category.values())
             elif isinstance(effect, rune_effects.KeystoneDarkHarvestEffect):
                 assert effect.cooldown_seconds > 0
                 assert 0 < effect.health_threshold_ratio < 1
@@ -371,12 +345,7 @@ class TestSourcedValueSanity:
                 value = getattr(effect, field_name, None)
                 if value is not None:
                     assert math.isfinite(value)
-            for table_name in (
-                "cooldown_by_level",
-                "damage_by_level",
-                "shield_by_level",
-                "threshold_by_level",
-            ):
+            for table_name in ("cooldown_by_level", "damage_by_level", "shield_by_level", "threshold_by_level"):
                 table = getattr(effect, table_name, None)
                 if table:
                     assert all(math.isfinite(value) for value in table)
@@ -399,16 +368,7 @@ class TestOptimizeFallbackParity:
         with app_config(RATE_LIMIT_ENABLED=False):
             yield
 
-    @pytest.mark.parametrize(
-        "keystone",
-        [
-            "Guardian",
-            "Aftershock",
-            "Glacial Augment",
-            "Stormraider's Surge",
-            "Grasp of the Undying",
-        ],
-    )
+    @pytest.mark.parametrize("keystone", ["Guardian", "Aftershock", "Glacial Augment", "Stormraider's Surge", "Grasp of the Undying"])
     def test_optimize_returns_ranked_builds_via_receipt_fallback(self, keystone):
         import src.app as app_module
 

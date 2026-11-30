@@ -13,20 +13,21 @@ from .program import route as program_route
 from .program.identity import PIdx
 from .program.scope import scope_policy
 from .roster_composition import Combatant
-from .trigger_stream import (RAW_STREAMS, Trigger, TriggerKind, authored_triggers, streams_for, tuple_incapable_items,)
+from .trigger_stream import RAW_STREAMS, Trigger, TriggerKind, authored_triggers, streams_for, tuple_incapable_items
+
 
 def _support_triggers(trigger_effects: Iterable[Mapping[str, Any]], attacker: Combatant) -> list[Mapping[str, Any]]:
     return [
         event
         for event in trigger_effects
-        if str(event.get("kind", "")) in {"heal", "shield"}
-        and str(event.get("target", "")) != attacker.participant_id
+        if str(event.get("kind", "")) in {"heal", "shield"} and str(event.get("target", "")) != attacker.participant_id
     ]
+
 
 def _cc_event_stream(result: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     seen: set[tuple[float, str, str]] = set()
     out: list[Mapping[str, Any]] = []
-    for stream in (result.get("damage_events", ()), result.get("control_events", ()),):
+    for stream in (result.get("damage_events", ()), result.get("control_events", ())):
         for event in stream:
             if not isinstance(event, Mapping):
                 continue
@@ -34,14 +35,15 @@ def _cc_event_stream(result: Mapping[str, Any]) -> list[Mapping[str, Any]]:
                 event_time = float(event.get("time", 0.0) or 0.0)
             except (TypeError, ValueError):
                 continue
-            key = (round(event_time, 9), str(event.get("source_key", "")), str(event.get("cc_kind", "") or ""),)
+            key = (round(event_time, 9), str(event.get("source_key", "")), str(event.get("cc_kind", "") or ""))
             if key in seen:
                 continue
             seen.add(key)
             out.append(event)
     return out
 
-def _mana_input(raw: object, *, missing_reason: str, invalid_reason: str,) -> tuple[float | None, str | None]:
+
+def _mana_input(raw: object, *, missing_reason: str, invalid_reason: str) -> tuple[float | None, str | None]:
     if raw is _MISSING:
         return None, missing_reason
     if raw is None or isinstance(raw, bool):
@@ -54,17 +56,17 @@ def _mana_input(raw: object, *, missing_reason: str, invalid_reason: str,) -> tu
         return None, invalid_reason
     return value, None
 
+
 def _stack_triggers(triggers: Iterable[Trigger]) -> Iterator[Trigger]:
     for trigger in triggers:
         if trigger.damage <= 0.0 or trigger.reactive or not trigger.target_id:
             continue
         yield trigger
 
+
 def _current_mana_at(result: Mapping[str, Any], event_time: float, initial_current_mana: object) -> tuple[float | None, str | None]:
     current, initial_reason = _mana_input(
-        initial_current_mana,
-        missing_reason="missing_current_mana",
-        invalid_reason="invalid_current_mana",
+        initial_current_mana, missing_reason="missing_current_mana", invalid_reason="invalid_current_mana"
     )
     casts = result.get("cast_timeline", ())
     if not isinstance(casts, Iterable):
@@ -83,21 +85,24 @@ def _current_mana_at(result: Mapping[str, Any], event_time: float, initial_curre
     for _, cast in sorted(ordered, key=lambda row: row[0]):
         if "resource_after" not in cast:
             continue
-        parsed, reason = _mana_input(cast["resource_after"], missing_reason="missing_current_mana", invalid_reason="invalid_current_mana",)
+        parsed, reason = _mana_input(cast["resource_after"], missing_reason="missing_current_mana", invalid_reason="invalid_current_mana")
         if reason is not None:
             return None, reason
         current = parsed
         initial_reason = None
     return current, initial_reason
 
+
 def _target_by_id(all_actors: Iterable[Any], participant_id: str) -> Any | None:
     return next((actor for actor in all_actors if actor.participant_id == participant_id), None)
+
 
 def _cc_ability_label(cc: Trigger, all_actors: Iterable[Any]) -> str:
     caster = _target_by_id(all_actors, cc.attacker_id)
     champion = str((getattr(caster, "champion_data", None) or {}).get("name", "")).strip()
     slot = (cc.source_key or cc.cc_kind or cc.ability_instance or "an unnamed cast").strip()
     return f"{champion} {slot}".strip() if champion else slot
+
 
 def _cc_mark_subjects(attacker: Any, cc: Trigger, all_actors: list[Any], scope: Any) -> tuple[Any, ...]:
     slots = {actor.participant_id: PIdx(index) for index, actor in enumerate(all_actors)}
@@ -113,11 +118,10 @@ def _cc_mark_subjects(attacker: Any, cc: Trigger, all_actors: list[Any], scope: 
     )
     reached = program_route.resolve_route(scope_policy(scope), context, roster_size=len(all_actors))
     marked = program_route.resolve_route(
-        program_route.RouteScope.TRIGGER_TARGET,
-        replace(context, trigger_subjects=reached),
-        roster_size=len(all_actors),
+        program_route.RouteScope.TRIGGER_TARGET, replace(context, trigger_subjects=reached), roster_size=len(all_actors)
     )
     return tuple(all_actors[int(subject)] for subject in marked)
+
 
 def _selected_ally(attacker: Any, allies: list[Any], owner: str) -> Any | None:
     if not allies:
@@ -127,6 +131,7 @@ def _selected_ally(attacker: Any, allies: list[Any], owner: str) -> Any | None:
         return None
     index = max(0, min(len(allies) - 1, int(raw_index)))
     return allies[index]
+
 
 def resolve_knights_vow_tether(holder: Combatant, all_actors: Iterable[Combatant]) -> dict[str, Any] | None:
     sacrifice = _producer(resolve_slots(_item_names(holder)), AllyProducer.SACRIFICE)
@@ -148,12 +153,14 @@ def resolve_knights_vow_tether(holder: Combatant, all_actors: Iterable[Combatant
         "source_revision_id": int(sacrifice.value("source_revision_id")),
     }
 
+
 def _starved_streams(names: Collection[str]) -> list[tuple[str, str]]:
     return sorted(
         (item, f"{stream.value}_events")
         for item in frozenset(names) & tuple_incapable_items()
         for stream in streams_for(frozenset({item})) & RAW_STREAMS
     )
+
 
 def require_event_view(result: Mapping[str, Any], names: Collection[str]) -> None:
     if not result.get("damage_events_tuple"):
@@ -168,9 +175,10 @@ def require_event_view(result: Mapping[str, Any], names: Collection[str]) -> Non
         "every event-view holder."
     )
 
+
 def _bus_streams(result: Mapping[str, Any], names: Collection[str]) -> tuple[list[Trigger], list[Trigger], list[Trigger]]:
     scanning = frozenset(names) & tuple_incapable_items()
     by_kind: dict[TriggerKind, list[Trigger]] = {kind: [] for kind in TriggerKind}
     for trigger in authored_triggers(result, streams=streams_for(scanning), holder=", ".join(sorted(scanning))):
         by_kind[trigger.kind].append(trigger)
-    return (by_kind[TriggerKind.CC], by_kind[TriggerKind.DAMAGE], by_kind[TriggerKind.TAKEDOWN],)
+    return (by_kind[TriggerKind.CC], by_kind[TriggerKind.DAMAGE], by_kind[TriggerKind.TAKEDOWN])

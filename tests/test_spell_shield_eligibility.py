@@ -51,22 +51,13 @@ from operator import itemgetter
 import pytest
 
 from src.app import app
-from src.calculator import (
-    defense_composition,
-    delivery_classes,
-    delivery_facts,
-    spell_shield_eligibility,
-)
+from src.calculator import defense_composition, delivery_classes, delivery_facts, spell_shield_eligibility
 from src.calculator.champions import parse_champion_abilities
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.interaction_effects import resolve_spell_shield
 from src.calculator.interpreters import uncompilable_item_receipt
-from src.calculator.item_effects import (
-    annul_spell_shield_cooldown_atom,
-    annul_spell_shield_timer_restarts,
-    spell_shield_cooldown_seconds,
-)
+from src.calculator.item_effects import annul_spell_shield_cooldown_atom, annul_spell_shield_timer_restarts, spell_shield_cooldown_seconds
 from src.calculator.participant_timeline import Combatant
 from src.calculator.starting_defenses import StartingDefenses
 from src.calculator.stats import calculate_total_stats
@@ -87,21 +78,11 @@ def _calculate(payload: dict) -> dict:
 
 
 def _events(combat: dict, *, target: str, source: str | None = None) -> list[dict]:
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target
-        and (source is None or event.get("source") == source)
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and (source is None or event.get("source") == source)]
 
 
 def _spell_shield_blocked(combat: dict, target: str) -> list[dict]:
-    return [
-        event
-        for event in combat["events"]
-        if event.get("target") == target
-        and event.get("skipped_reason") == "spell_shield"
-    ]
+    return [event for event in combat["events"] if event.get("target") == target and event.get("skipped_reason") == "spell_shield"]
 
 
 def _sivir() -> dict:
@@ -132,13 +113,7 @@ def _ezreal_q_only(duration: float = 9.0) -> dict:
 def _sivir_expected_heal() -> float:
     data = get_champion("Sivir")
     stats = calculate_total_stats(data, 18, [])
-    entry = parse_champion_abilities(
-        data,
-        18,
-        float(stats.get("ability_power", 0.0)),
-        {"E": 5},
-        champion_stats=stats,
-    )["E"]
+    entry = parse_champion_abilities(data, 18, float(stats.get("ability_power", 0.0)), {"E": 5}, champion_stats=stats)["E"]
     [shield_state] = entry["self_state_events"]
     assert shield_state["kind"] == "spell_shield"
     return float(shield_state["on_block_heal_amount"])
@@ -185,19 +160,10 @@ class _Attacker:
         self.champion_data = {"name": name}
 
 
-def _dummy_combatant(
-    participant_id: str,
-    team: str,
-    health: float = 100.0,
-) -> Combatant:
+def _dummy_combatant(participant_id: str, team: str, health: float = 100.0) -> Combatant:
     """Minimal combatant for timeline-level (participant-timeline style)
     tests, mirroring the pinned suite's helper."""
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -209,9 +175,7 @@ def _dummy_combatant(
     )
 
 
-def _eligibility(
-    start: float = 0.0, until: float = 1.5
-) -> spell_shield_eligibility.SpellShieldEligibility:
+def _eligibility(start: float = 0.0, until: float = 1.5) -> spell_shield_eligibility.SpellShieldEligibility:
     return spell_shield_eligibility.SpellShieldEligibility(
         name="spell_shield",
         window=delivery_facts.DefenseWindow(start=start, until=until),
@@ -236,15 +200,10 @@ class _CastBudget:
         self.remaining = uses
         self.blocked_cast: str | None = None
 
-    def blocks(
-        self, decision: spell_shield_eligibility.SpellShieldDecision
-    ) -> tuple[bool, str]:
+    def blocks(self, decision: spell_shield_eligibility.SpellShieldDecision) -> tuple[bool, str]:
         if not decision.eligible:
             return False, decision.reason
-        if (
-            self.blocked_cast is not None
-            and self.blocked_cast != decision.cast_identity
-        ):
+        if self.blocked_cast is not None and self.blocked_cast != decision.cast_identity:
             return False, "budget_spent"
         if self.blocked_cast is None:
             if self.remaining <= 0:
@@ -264,17 +223,7 @@ def test_r1_sivir_e_blocks_one_effect_and_triggers_exactly_one_heal():
     schedules exactly one sourced heal at blocked_time + 0.25 (amount from
     the cached Heal row, source 'Spell Shield · Heal')."""
     combat = _calculate(
-        {
-            **_sivir(),
-            "enemies": [
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-                }
-            ],
-        }
+        {**_sivir(), "enemies": [{"champion": "Ahri", "level": 18, "items": [], "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}]}
     )
 
     blocked = _spell_shield_blocked(combat, "main")
@@ -284,11 +233,7 @@ def test_r1_sivir_e_blocks_one_effect_and_triggers_exactly_one_heal():
     assert block_event["skipped_reason"] == "spell_shield"
     assert block_event["spell_shield_source"] == "Spell Shield"
 
-    heals = [
-        event
-        for event in combat["healing_events"]
-        if event.get("source") == "Spell Shield · Heal"
-    ]
+    heals = [event for event in combat["healing_events"] if event.get("source") == "Spell Shield · Heal"]
     assert len(heals) == 1
     (heal,) = heals
     assert heal["attacker"] == "main"
@@ -322,14 +267,7 @@ def test_r2_annul_items_block_one_ability_then_second_passes(item, source):
     combat = _calculate(
         {
             **_ezreal_q_only(),
-            "enemies": [
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [item],
-                    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-                }
-            ],
+            "enemies": [{"champion": "Ahri", "level": 18, "items": [item], "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}],
         }
     )
 
@@ -347,9 +285,7 @@ def test_r2_annul_items_block_one_ability_then_second_passes(item, source):
     later = [
         event
         for event in _events(combat, target="enemy:Ahri")
-        if event.get("source") in {"Q", "W", "E", "R"}
-        and event.get("skipped_reason") is None
-        and event.get("time") > blocked[0]["time"]
+        if event.get("source") in {"Q", "W", "E", "R"} and event.get("skipped_reason") is None and event.get("time") > blocked[0]["time"]
     ]
     assert later, "expected a post-block ability to land"
     assert later[0]["damage"] > 0.0
@@ -394,17 +330,7 @@ def test_r3_basic_attack_first_does_not_consume_then_ability_blocks():
             ]
         },
         {},
-        {
-            "target": [
-                {
-                    "time": 0.0,
-                    "kind": "spell_shield",
-                    "duration": 2.0,
-                    "attacker": "target",
-                    "source": "Annul",
-                }
-            ]
-        },
+        {"target": [{"time": 0.0, "kind": "spell_shield", "duration": 2.0, "attacker": "target", "source": "Annul"}]},
         10.0,
     )
     assert result["target"]["damage_taken"] == 20.0  # auto only, spell blocked
@@ -420,30 +346,18 @@ def test_r3_auto_attack_packets_never_carry_spell_shield_annotations():
     combat = _calculate(
         {
             **_ezreal_q_only(),
-            "enemies": [
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": ["Banshee's Veil"],
-                    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-                }
-            ],
+            "enemies": [{"champion": "Ahri", "level": 18, "items": ["Banshee's Veil"], "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}],
             "include_auto_attacks": True,
             "auto_attack_uptime": 1.0,
         }
     )
-    autos = [
-        event
-        for event in _events(combat, target="enemy:Ahri")
-        if event.get("source") == "auto_attacks"
-    ]
+    autos = [event for event in _events(combat, target="enemy:Ahri") if event.get("source") == "auto_attacks"]
     assert autos
     for event in autos:
         assert event.get("skipped_reason") != "spell_shield"
         assert "spell_shield_source" not in event
     assert all(
-        event.get("skipped_reason") == "spell_shield"
-        and event.get("spell_shield_source") == "Banshee's Veil — Annul"
+        event.get("skipped_reason") == "spell_shield" and event.get("spell_shield_source") == "Banshee's Veil — Annul"
         for event in _spell_shield_blocked(combat, "enemy:Ahri")
     )
 
@@ -477,11 +391,7 @@ def test_r4_multipart_cast_blocks_all_packets_with_one_use_and_one_heal():
     assert {event["time"] for event in blocked} == {0.0}
     assert all(event["spell_shield_source"] == "Spell Shield" for event in blocked)
 
-    heals = [
-        event
-        for event in combat["healing_events"]
-        if event.get("source") == "Spell Shield · Heal"
-    ]
+    heals = [event for event in combat["healing_events"] if event.get("source") == "Spell Shield · Heal"]
     assert len(heals) == 1
     assert heals[0]["time"] == pytest.approx(0.0 + 0.25)
 
@@ -526,17 +436,7 @@ def test_r5_control_only_cast_consumes_the_shield_and_is_blocked():
             ]
         },
         {},
-        {
-            "target": [
-                {
-                    "time": 0.0,
-                    "kind": "spell_shield",
-                    "duration": 1.5,
-                    "attacker": "target",
-                    "source": "Spell Shield",
-                }
-            ]
-        },
+        {"target": [{"time": 0.0, "kind": "spell_shield", "duration": 1.5, "attacker": "target", "source": "Spell Shield"}]},
         10.0,
     )
     assert result["target"]["spell_shield_used"] is True
@@ -550,16 +450,8 @@ def test_r5_acceptance_blocks_control_only_packets():
     """Kernel acceptance: control-only ability packets are accepted by the
     spell-shield acceptance rule."""
     acceptance = spell_shield_eligibility.SpellShieldAcceptance()
-    action = _Action(
-        time=0.5,
-        source_key="E",
-        is_ability=True,
-        cc_kind="stun",
-        skillshot=True,
-    )
-    accepted, reason = acceptance.accepts(
-        action, delivery_classes.classify_delivery(action)
-    )
+    action = _Action(time=0.5, source_key="E", is_ability=True, cc_kind="stun", skillshot=True)
+    accepted, reason = acceptance.accepts(action, delivery_classes.classify_delivery(action))
     assert accepted is True
     assert reason == ""
 
@@ -597,17 +489,13 @@ def test_r6_two_casts_same_timestamp_total_order_decides():
 
     # (Lux E at 0.25 is the same-slot 'E:1' collision case covered by the
     # dedicated test below; here only the t=0.0 decision matters.)
-    blocked = [
-        event for event in _spell_shield_blocked(combat, "main") if event["time"] == 0.0
-    ]
+    blocked = [event for event in _spell_shield_blocked(combat, "main") if event["time"] == 0.0]
     assert len(blocked) == 1
     assert blocked[0]["attacker"] == "enemy:Ahri"
     assert blocked[0]["source"] == "E"
 
     lux_q = next(
-        event
-        for event in _events(combat, target="main", source="Q")
-        if event.get("attacker") == "enemy:Lux" and event.get("time") == 0.0
+        event for event in _events(combat, target="main", source="Q") if event.get("attacker") == "enemy:Lux" and event.get("time") == 0.0
     )
     assert lux_q.get("skipped_reason") is None
     assert lux_q["damage"] > 0.0
@@ -656,18 +544,12 @@ def test_r6_same_slot_collision_groups_as_one_cast_one_use():
 
     # The same-slot Lux E (same 'E:1' identity, different attacker) lands.
     lux_e = next(
-        event
-        for event in _events(combat, target="main", source="E")
-        if event.get("attacker") == "enemy:Lux" and event.get("time") == 0.25
+        event for event in _events(combat, target="main", source="E") if event.get("attacker") == "enemy:Lux" and event.get("time") == 0.25
     )
     assert lux_e.get("skipped_reason") is None
     assert lux_e["damage"] > 0.0
 
-    heals = [
-        event
-        for event in combat["healing_events"]
-        if event.get("source") == "Spell Shield · Heal"
-    ]
+    heals = [event for event in combat["healing_events"] if event.get("source") == "Spell Shield · Heal"]
     assert len(heals) == 1
     assert heals[0]["time"] == pytest.approx(0.25)
 
@@ -773,23 +655,17 @@ def test_r7_acceptance_reasons_not_an_ability_basic_attack_unknown():
     acceptance = spell_shield_eligibility.SpellShieldAcceptance()
 
     basic = _Action(is_ability=False, basic_attack=True, source_key="auto_attacks")
-    accepted, reason = acceptance.accepts(
-        basic, delivery_classes.classify_delivery(basic)
-    )
+    accepted, reason = acceptance.accepts(basic, delivery_classes.classify_delivery(basic))
     assert accepted is False
     assert reason == "basic_attack_not_blocked"
 
     dot_tick = _Action(is_ability=False, damage_over_time=True, source_key="burn")
-    accepted, reason = acceptance.accepts(
-        dot_tick, delivery_classes.classify_delivery(dot_tick)
-    )
+    accepted, reason = acceptance.accepts(dot_tick, delivery_classes.classify_delivery(dot_tick))
     assert accepted is False
     assert reason == "not_an_ability"
 
     unknown = _Action(is_ability=False, source_key="item_proc")
-    accepted, reason = acceptance.accepts(
-        unknown, delivery_classes.classify_delivery(unknown)
-    )
+    accepted, reason = acceptance.accepts(unknown, delivery_classes.classify_delivery(unknown))
     assert accepted is False
     assert reason == "unknown_delivery"
 
@@ -817,19 +693,14 @@ def test_r8_stasis_blocked_packets_do_not_spend_the_shield():
                     "champion": "Ahri",
                     "level": 18,
                     "items": ["Zhonya's Hourglass", "Banshee's Veil"],
-                    "item_options": {
-                        "Zhonya's Hourglass": {"stasis_active_seconds": 2.5}
-                    },
+                    "item_options": {"Zhonya's Hourglass": {"stasis_active_seconds": 2.5}},
                     "ability_ranks": {"Q": 0, "W": 0, "E": 0, "R": 0},
                 }
             ],
         }
     )
 
-    q_events = sorted(
-        _events(combat, target="enemy:Ahri", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, target="enemy:Ahri", source="Q"), key=_BY_TIME)
     assert [event["time"] for event in q_events] == [0.0, 3.25, 6.5]
 
     stasis_blocked, shield_blocked, passed = q_events
@@ -857,30 +728,19 @@ def test_r8_yasuo_destroyed_packets_do_not_spend_the_shield():
                     "level": 18,
                     "items": ["Banshee's Veil"],
                     "ability_ranks": {"Q": 0, "W": 5, "E": 0, "R": 0},
-                    "champion_options": {
-                        "w_active": True,
-                        "w_active_seconds": 4.0,
-                        "w_blocked_skillshots": ["Q"],
-                    },
+                    "champion_options": {"w_active": True, "w_active_seconds": 4.0, "w_blocked_skillshots": ["Q"]},
                 }
             ],
         }
     )
 
-    q_events = sorted(
-        _events(combat, target="enemy:Yasuo", source="Q"),
-        key=_BY_TIME,
-    )
-    destroyed = [
-        event for event in q_events if event.get("skipped_reason") == "yasuo_wind_wall"
-    ]
+    q_events = sorted(_events(combat, target="enemy:Yasuo", source="Q"), key=_BY_TIME)
+    destroyed = [event for event in q_events if event.get("skipped_reason") == "yasuo_wind_wall"]
     assert len(destroyed) == 2
     for event in destroyed:
         assert "spell_shield_source" not in event
 
-    shield_blocked = next(
-        event for event in q_events if event.get("skipped_reason") == "spell_shield"
-    )
+    shield_blocked = next(event for event in q_events if event.get("skipped_reason") == "spell_shield")
     assert shield_blocked["time"] == 6.5
     assert shield_blocked["spell_shield_source"] == "Banshee's Veil — Annul"
     assert survival_of(combat, "enemy:Yasuo")["spell_shield_used"] is True
@@ -905,20 +765,13 @@ def test_r8_braum_full_blocked_packet_does_not_spend_the_shield():
                     "level": 18,
                     "items": ["Banshee's Veil"],
                     "ability_ranks": {"Q": 0, "W": 0, "E": 5, "R": 0},
-                    "champion_options": {
-                        "e_active": True,
-                        "e_active_seconds": 4.0,
-                        "e_blocked_skillshots": ["Q"],
-                    },
+                    "champion_options": {"e_active": True, "e_active_seconds": 4.0, "e_blocked_skillshots": ["Q"]},
                 }
             ],
         }
     )
 
-    q_events = sorted(
-        _events(combat, target="enemy:Braum", source="Q"),
-        key=_BY_TIME,
-    )
+    q_events = sorted(_events(combat, target="enemy:Braum", source="Q"), key=_BY_TIME)
     first, second, third = q_events
 
     # First projectile: fully blocked by Braum E only; shield untouched.
@@ -977,25 +830,12 @@ def test_r10_survival_row_matches_blocked_events():
     skipped_reason='spell_shield' carries the survival row's shield source,
     and the row records exactly one use."""
     combat = _calculate(
-        {
-            **_sivir(),
-            "enemies": [
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-                }
-            ],
-        }
+        {**_sivir(), "enemies": [{"champion": "Ahri", "level": 18, "items": [], "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}]}
     )
     survival = survival_of(combat, "main")
     blocked = _spell_shield_blocked(combat, "main")
     assert blocked
-    assert all(
-        event["spell_shield_source"] == survival["spell_shield_source"]
-        for event in blocked
-    )
+    assert all(event["spell_shield_source"] == survival["spell_shield_source"] for event in blocked)
     assert survival["spell_shield_used"] is True
 
 
@@ -1005,17 +845,7 @@ def test_r10_spell_shield_receipt_parity():
     packets, use before/after, triggered heal — matches the events actually
     blocked (skipped_reason='spell_shield')."""
     combat = _calculate(
-        {
-            **_sivir(),
-            "enemies": [
-                {
-                    "champion": "Ahri",
-                    "level": 18,
-                    "items": [],
-                    "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
-                }
-            ],
-        }
+        {**_sivir(), "enemies": [{"champion": "Ahri", "level": 18, "items": [], "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3}}]}
     )
     survival = survival_of(combat, "main")
     receipt = survival["spell_shield"]
@@ -1032,9 +862,9 @@ def test_r10_spell_shield_receipt_parity():
     # so the parity check keys on the observable fields.
     assert receipt["blocked_packets"]
     assert all(entry.get("event_key") for entry in receipt["blocked_packets"])
-    assert {
-        (entry["time"], entry["source"]) for entry in receipt["blocked_packets"]
-    } == {(event["time"], event["source"]) for event in blocked}
+    assert {(entry["time"], entry["source"]) for entry in receipt["blocked_packets"]} == {
+        (event["time"], event["source"]) for event in blocked
+    }
     assert receipt["selected_cast_identity"]
     assert receipt["triggered_heal"]["time"] == pytest.approx(blocked[0]["time"] + 0.25)
     assert receipt["triggered_heal"]["source"] == "Spell Shield · Heal"
@@ -1045,10 +875,7 @@ def test_r10_spell_shield_receipt_parity():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "item",
-    ["Banshee's Veil", "Edge of Night", "Verdant Barrier"],
-)
+@pytest.mark.parametrize("item", ["Banshee's Veil", "Edge of Night", "Verdant Barrier"])
 def test_r11_annul_items_fail_closed_in_compiled_score_walk(item):
     """P3-3U: the Annul spell-shield eligibility rides the stamped
     is_ability/basic_attack delivery flags, so every Annul item leaves
@@ -1071,14 +898,8 @@ def test_r11_sivir_on_block_heal_template_fails_closed():
         "on_block_heal_delay": 0.25,
         "on_block_heal_source": "Spell Shield · Heal",
     }
-    assert (
-        unrepresentable_template_receipt(template)
-        == "support_spell_shield_on_block_heal"
-    )
-    assert (
-        unrepresentable_template_receipt({"kind": "spell_shield", "duration": 1.5})
-        is None
-    )
+    assert unrepresentable_template_receipt(template) == "support_spell_shield_on_block_heal"
+    assert unrepresentable_template_receipt({"kind": "spell_shield", "duration": 1.5}) is None
 
 
 # ---------------------------------------------------------------------------
@@ -1093,12 +914,7 @@ def test_r12_spell_shield_eligibility_receipt_shape():
     assert receipt["name"] == "spell_shield"
     assert receipt["block_rule"] == "all"
     assert set(receipt["window"]) == {"start", "until", "source_atoms"}
-    assert set(receipt["acceptance"]) == {
-        "requires_ability",
-        "blocks_basic_attacks",
-        "blocks_control_only",
-        "accepts_unknown",
-    }
+    assert set(receipt["acceptance"]) == {"requires_ability", "blocks_basic_attacks", "blocks_control_only", "accepts_unknown"}
     assert receipt["acceptance"]["requires_ability"] is True
     assert receipt["acceptance"]["blocks_basic_attacks"] is False
     assert receipt["acceptance"]["blocks_control_only"] is True
@@ -1107,17 +923,10 @@ def test_r12_spell_shield_eligibility_receipt_shape():
 
 def test_r12_spell_shield_composition_receipt_shape():
     composition = spell_shield_eligibility.SpellShieldComposition(
-        full_block=defense_composition.FullBlockRule(
-            mode="all", blocks_true_damage=True
-        ),
-        uses=defense_composition.UseBudget(
-            action_mode="spell_shield", uses=1, consume="per_cast"
-        ),
+        full_block=defense_composition.FullBlockRule(mode="all", blocks_true_damage=True),
+        uses=defense_composition.UseBudget(action_mode="spell_shield", uses=1, consume="per_cast"),
         triggered_heal=spell_shield_eligibility.TriggeredHealRule(
-            amount=81.6,
-            delay=0.25,
-            source="Spell Shield · Heal",
-            source_atoms=({"source": "Sivir.E[2].effects[0]"},),
+            amount=81.6, delay=0.25, source="Spell Shield · Heal", source_atoms=({"source": "Sivir.E[2].effects[0]"},)
         ),
     )
     receipt = composition.public_receipt()
@@ -1130,32 +939,22 @@ def test_r12_spell_shield_composition_receipt_shape():
     assert receipt["triggered_heal"]["amount"] == pytest.approx(81.6)
     assert receipt["triggered_heal"]["delay"] == pytest.approx(0.25)
     assert receipt["triggered_heal"]["source"] == "Spell Shield · Heal"
-    assert receipt["triggered_heal"]["source_atoms"] == [
-        {"source": "Sivir.E[2].effects[0]"}
-    ]
+    assert receipt["triggered_heal"]["source_atoms"] == [{"source": "Sivir.E[2].effects[0]"}]
 
 
 def test_r12_use_budget_consume_modes():
     """'per_cast' is the new spell-shield consume mode; the existing
     'first_eligible'/'each_eligible' modes are unchanged."""
     for consume in ("per_cast", "first_eligible", "each_eligible"):
-        budget = defense_composition.UseBudget(
-            action_mode="spell_shield", uses=1, consume=consume
-        )
+        budget = defense_composition.UseBudget(action_mode="spell_shield", uses=1, consume=consume)
         assert budget.public_receipt()["consume"] == consume
     # The spell-shield declaration shape from the contract.
-    budget = defense_composition.UseBudget(
-        action_mode="spell_shield", uses=1, consume="per_cast"
-    )
+    budget = defense_composition.UseBudget(action_mode="spell_shield", uses=1, consume="per_cast")
     assert budget.initial_remaining() == 1
     with pytest.raises(ValueError):
-        defense_composition.UseBudget(
-            action_mode="spell_shield", uses=0, consume="per_cast"
-        )
+        defense_composition.UseBudget(action_mode="spell_shield", uses=0, consume="per_cast")
     with pytest.raises(ValueError):
-        defense_composition.UseBudget(
-            action_mode="spell_shield", uses=1, consume="not_a_mode"
-        )
+        defense_composition.UseBudget(action_mode="spell_shield", uses=1, consume="not_a_mode")
 
 
 def test_r12_decision_reasons_enumeration():
@@ -1169,48 +968,28 @@ def test_r12_decision_reasons_enumeration():
     outside = eligibility.decide(_Action(time=2.0), attacker)
     reasons[outside.reason] = outside
 
-    not_ability = eligibility.decide(
-        _Action(is_ability=False, damage_over_time=True), attacker
-    )
+    not_ability = eligibility.decide(_Action(is_ability=False, damage_over_time=True), attacker)
     reasons[not_ability.reason] = not_ability
 
     basic = eligibility.decide(_Action(is_ability=False, basic_attack=True), attacker)
     reasons[basic.reason] = basic
 
-    unknown_delivery = eligibility.decide(
-        _Action(is_ability=False, source_key="item_proc"), attacker
-    )
+    unknown_delivery = eligibility.decide(_Action(is_ability=False, source_key="item_proc"), attacker)
     reasons[unknown_delivery.reason] = unknown_delivery
 
-    unknown_identity = eligibility.decide(
-        _Action(time=None, source_key=None, ability_instance=None), attacker
-    )
+    unknown_identity = eligibility.decide(_Action(time=None, source_key=None, ability_instance=None), attacker)
     reasons[unknown_identity.reason] = unknown_identity
 
     eligible = eligibility.decide(_Action(time=0.5), attacker)
     reasons[eligible.reason] = eligible
 
-    assert set(reasons) == {
-        "",
-        "outside_window",
-        "not_an_ability",
-        "basic_attack_not_blocked",
-        "unknown_delivery",
-        "unknown_cast_identity",
-    }
+    assert set(reasons) == {"", "outside_window", "not_an_ability", "basic_attack_not_blocked", "unknown_delivery", "unknown_cast_identity"}
     assert reasons[""].eligible is True
     assert all(not reasons[reason].eligible for reason in reasons if reason)
 
     # The public receipt carries the decision fields.
     decision_receipt = eligible.public_receipt()
-    assert set(decision_receipt) == {
-        "eligible",
-        "reason",
-        "delivery",
-        "cast_identity",
-        "cast_identity_kind",
-        "event_key",
-    }
+    assert set(decision_receipt) == {"eligible", "reason", "delivery", "cast_identity", "cast_identity_kind", "event_key"}
 
 
 def test_r12_resolve_cast_identity_three_kinds():
@@ -1221,10 +1000,7 @@ def test_r12_resolve_cast_identity_three_kinds():
     assert spell_shield_eligibility.resolve_cast_identity(sourced) == ("Q:3", "sourced")
 
     derived = _Action(time=0.5, source_key="Q", ability_instance=None)
-    assert spell_shield_eligibility.resolve_cast_identity(derived) == (
-        "Q:0.5",
-        "derived",
-    )
+    assert spell_shield_eligibility.resolve_cast_identity(derived) == ("Q:0.5", "derived")
 
     # Pinned: derived even without a source_key when the time is finite.
     derived_no_key = _Action(time=0.5, source_key=None, ability_instance=None)
@@ -1298,11 +1074,7 @@ def _unsourced_shield_holder(champion: str = "Ahri") -> Combatant:
         level=18,
         items=(),
         stats=_annul_stats(),
-        defenses=StartingDefenses(
-            spell_shield_ready=True,
-            spell_shield_source="Annul",
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(spell_shield_ready=True, spell_shield_source="Annul", healing_received_multiplier=1.0),
     )
 
 
@@ -1318,15 +1090,7 @@ def _annul_attacker() -> Combatant:
     )
 
 
-def _annul_packet(
-    time: float,
-    sequence: int,
-    *,
-    damage: float,
-    damage_type: str = "magic",
-    source_key: str = "Q",
-    **extra,
-) -> dict:
+def _annul_packet(time: float, sequence: int, *, damage: float, damage_type: str = "magic", source_key: str = "Q", **extra) -> dict:
     packet = {
         "time": time,
         "damage": damage,
@@ -1346,21 +1110,12 @@ def _ability_at(time: float, sequence: int, damage: float = 100.0) -> dict:
 
 
 def _auto_at(time: float, sequence: int, damage: float = 20.0) -> dict:
-    return _annul_packet(
-        time,
-        sequence,
-        damage=damage,
-        damage_type="physical",
-        source_key="auto_attacks",
-        basic_attack=True,
-    )
+    return _annul_packet(time, sequence, damage=damage, damage_type="physical", source_key="auto_attacks", basic_attack=True)
 
 
 def _annul_walk(holder: Combatant, events: list[dict], duration: float) -> dict:
     """One survival walk with *holder* as the packet target."""
-    return simulate_survival(
-        [_annul_attacker(), holder], {"target": events}, {}, {}, duration
-    )["target"]
+    return simulate_survival([_annul_attacker(), holder], {"target": events}, {}, {}, duration)["target"]
 
 
 def _late_decision(row: dict, cast_identity: str) -> dict:
@@ -1370,11 +1125,7 @@ def _late_decision(row: dict, cast_identity: str) -> dict:
     reason, so "was this cast refused on the cooldown or never considered
     at all?" is only answerable through it.
     """
-    matches = [
-        entry
-        for entry in row["spell_shield"]["decisions"]
-        if entry["cast_identity"] == cast_identity
-    ]
+    matches = [entry for entry in row["spell_shield"]["decisions"] if entry["cast_identity"] == cast_identity]
     assert len(matches) == 1
     return matches[0]
 
@@ -1408,9 +1159,7 @@ def test_r13_a_rearm_inside_the_window_is_receipted_with_its_arithmetic():
     The second ability at t=41.0 finds the shield back and is blocked too,
     so the holder takes nothing at all across the whole walk.
     """
-    row = _annul_walk(
-        _annul_holder(), [_ability_at(1.0, 0), _ability_at(41.0, 1)], 60.0
-    )
+    row = _annul_walk(_annul_holder(), [_ability_at(1.0, 0), _ability_at(41.0, 1)], 60.0)
     assert row["damage_taken"] == pytest.approx(0.0)
     assert len(row["spell_shield"]["blocked_packets"]) == 2
     rearms = row["spell_shield"]["rearms"]
@@ -1437,15 +1186,11 @@ def test_r13_the_rearm_instant_is_an_endpoint_start_inclusive():
     pinning both sides is what keeps a future comparison from drifting to
     strictly-greater or to a rounded second.
     """
-    on_the_instant = _annul_walk(
-        _annul_holder(), [_ability_at(1.0, 0), _ability_at(41.0, 1)], 60.0
-    )
+    on_the_instant = _annul_walk(_annul_holder(), [_ability_at(1.0, 0), _ability_at(41.0, 1)], 60.0)
     assert on_the_instant["damage_taken"] == pytest.approx(0.0)
     assert len(on_the_instant["spell_shield"]["rearms"]) == 1
 
-    one_ms_early = _annul_walk(
-        _annul_holder(), [_ability_at(1.0, 0), _ability_at(40.999, 1)], 60.0
-    )
+    one_ms_early = _annul_walk(_annul_holder(), [_ability_at(1.0, 0), _ability_at(40.999, 1)], 60.0)
     assert one_ms_early["damage_taken"] == pytest.approx(100.0)
     assert one_ms_early["spell_shield"]["rearms"] == []
     assert len(one_ms_early["spell_shield"]["blocked_packets"]) == 1
@@ -1463,11 +1208,7 @@ def test_r13_a_cooldown_that_outlasts_the_fight_never_rearms():
     clock existed — which is why no API response moved.
     """
     assert BANSHEES_COOLDOWN > REQUEST_MAX_FIGHT_SECONDS
-    row = _annul_walk(
-        _annul_holder(),
-        [_ability_at(1.0, 0), _ability_at(29.0, 1)],
-        REQUEST_MAX_FIGHT_SECONDS,
-    )
+    row = _annul_walk(_annul_holder(), [_ability_at(1.0, 0), _ability_at(29.0, 1)], REQUEST_MAX_FIGHT_SECONDS)
     assert row["damage_taken"] == pytest.approx(100.0)
     assert len(row["spell_shield"]["blocked_packets"]) == 1
     assert row["spell_shield"]["rearms"] == []
@@ -1499,16 +1240,7 @@ def test_r13_every_champion_hit_restarts_the_timer_including_one_that_got_throug
     that only re-anchored on basic attacks would have rearmed at 49.0 and
     blocked the t=41 ability, taking 20.0 instead.
     """
-    row = _annul_walk(
-        _annul_holder(),
-        [
-            _ability_at(1.0, 0),
-            _auto_at(9.0, 1),
-            _ability_at(41.0, 2),
-            _ability_at(81.0, 3),
-        ],
-        90.0,
-    )
+    row = _annul_walk(_annul_holder(), [_ability_at(1.0, 0), _auto_at(9.0, 1), _ability_at(41.0, 2), _ability_at(81.0, 3)], 90.0)
     assert row["damage_taken"] == pytest.approx(120.0)
     blocked = row["spell_shield"]["blocked_packets"]
     assert [entry["time"] for entry in blocked] == [1.0, 81.0]

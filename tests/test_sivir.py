@@ -16,13 +16,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Sivir")
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
-        assert sivir.MODULE_CC == {
-            "P": "none",
-            "E": "none",
-            "R": "none",
-            "Q": "none",
-            "W": "none",
-        }
+        assert sivir.MODULE_CC == {"P": "none", "E": "none", "R": "none", "Q": "none", "W": "none"}
 
     def test_neither_row_is_a_hit_the_ledger_can_time(self):
         """Boomerang Blade is two passes the module prices at the cast

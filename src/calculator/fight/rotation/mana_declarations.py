@@ -15,6 +15,7 @@ from ..results import CastPlan
 from ..state import FightState
 from .cast_schedule import _CAST_SCHEDULE_EPS
 
+
 def _manaflow_hit_identity(key: str, accepted_ordinal: int, info: Mapping[str, Any]) -> str | None:
     parts = ability_field(info, "parts")
     for part in parts:
@@ -26,17 +27,17 @@ def _manaflow_hit_identity(key: str, accepted_ordinal: int, info: Mapping[str, A
             amount = 0.0
         if amount > 0.0 or part.hp_scaled_damage is not None:
             return f"{key}:{accepted_ordinal + 1}"
-    if any(info.get(marker) for marker in ("empowers_next_auto", "on_hit", "applies_dot_stack", "applies_item_on_hits",)):
+    if any(info.get(marker) for marker in ("empowers_next_auto", "on_hit", "applies_dot_stack", "applies_item_on_hits")):
         return f"{key}:{accepted_ordinal + 1}"
     return None
 
-def _manaflow_swing_rows(state: FightState, plan: CastPlan, manaflow: manaflow_ledger.ManaflowLedger | None,) -> list[dict[str, Any]]:
+
+def _manaflow_swing_rows(state: FightState, plan: CastPlan, manaflow: manaflow_ledger.ManaflowLedger | None) -> list[dict[str, Any]]:
     if manaflow is None or not manaflow.declaration.on_hit_charge:
         return []
     ordinary_times, swing_events = _auto_restore_schedule(state, plan)
     rows: list[dict[str, Any]] = [
-        {"time": swing_time, "auto_index": index + 1, "arming_key": None}
-        for index, swing_time in enumerate(ordinary_times)
+        {"time": swing_time, "auto_index": index + 1, "arming_key": None} for index, swing_time in enumerate(ordinary_times)
     ]
     rows.extend(
         {
@@ -50,6 +51,7 @@ def _manaflow_swing_rows(state: FightState, plan: CastPlan, manaflow: manaflow_l
     )
     return rows
 
+
 def _manaflow_ledger_for(state: FightState, owner: str) -> manaflow_ledger.ManaflowLedger | None:
     holder = item_effects.manaflow_holder(state.items)
     if holder is None:
@@ -60,7 +62,8 @@ def _manaflow_ledger_for(state: FightState, owner: str) -> manaflow_ledger.Manaf
     declaration = manaflow_ledger.ManaflowDeclaration(**item_effects.manaflow_declaration(holder))
     return manaflow_ledger.ManaflowLedger(declaration, owner=owner, authored_bonus_mana=authored)
 
-def _enlighten_decl_for(state: FightState,) -> mana_item_schedules.EnlightenDeclaration | None:
+
+def _enlighten_decl_for(state: FightState) -> mana_item_schedules.EnlightenDeclaration | None:
     if not item_effects.has_item(state.items, "Lost Chapter"):
         return None
     slot = stat_derivation.sole_declared_derivation(["Lost Chapter"], ResourceRestoreRule)
@@ -75,6 +78,7 @@ def _enlighten_decl_for(state: FightState,) -> mana_item_schedules.EnlightenDecl
         atom=("stat.mana", "05327ad078be2bde"),
     )
 
+
 def _planned_burst_seconds(state: FightState, plan: CastPlan) -> float:
     total = 0.0
     for key in state.cast_order:
@@ -86,7 +90,9 @@ def _planned_burst_seconds(state: FightState, plan: CastPlan) -> float:
         total += hits / burst_as * len(plan.times.get(key, ()))
     return total
 
-_walk_row_field = partial(required_field, kind="mana walk row", stamper="the walk step that appended it",)
+
+_walk_row_field = partial(required_field, kind="mana walk row", stamper="the walk step that appended it")
+
 
 def _return_denied_burst_budget(
     state: FightState,
@@ -114,7 +120,8 @@ def _return_denied_burst_budget(
         auto_restore_rows.append({"kind": "ordinary", "auto_index": base_index + offset + 1, "burst_seconds": 0.0})
         timeline.append((swing_time, 0, -4, row_index, "auto_restore", "", 0.0))
 
-def _auto_restore_decl(state: FightState,) -> tuple[str, dict[str, Any]] | None:
+
+def _auto_restore_decl(state: FightState) -> tuple[str, dict[str, Any]] | None:
     declaring: list[tuple[str, dict[str, Any]]] = []
     for key, info in state.ability_damages.items():
         decl = info.get("resource_restore_per_auto")
@@ -125,7 +132,7 @@ def _auto_restore_decl(state: FightState,) -> tuple[str, dict[str, Any]] | None:
         amount = decl.get("amount")
         source = decl.get("source")
         atoms = ability_field(decl, "atoms", form="resource_declaration")
-        if (isinstance(amount, bool) or not isinstance(amount, (int, float)) or not math.isfinite(float(amount)) or float(amount) <= 0.0):
+        if isinstance(amount, bool) or not isinstance(amount, (int, float)) or not math.isfinite(float(amount)) or float(amount) <= 0.0:
             raise ValueError(f"resource_restore_per_auto.amount on slot {key!r} must be a " f"positive finite number, got {amount!r}")
         if not isinstance(source, str) or not source.strip():
             raise ValueError(f"resource_restore_per_auto.source on slot {key!r} must be a " "non-empty string")
@@ -133,14 +140,12 @@ def _auto_restore_decl(state: FightState,) -> tuple[str, dict[str, Any]] | None:
             not isinstance(atoms, (list, tuple))
             or not atoms
             or any(
-                not isinstance(pair, (list, tuple))
-                or len(pair) != 2
-                or not all(isinstance(part, str) and part for part in pair)
+                not isinstance(pair, (list, tuple)) or len(pair) != 2 or not all(isinstance(part, str) and part for part in pair)
                 for pair in atoms
             )
         ):
             raise ValueError(f"resource_restore_per_auto.atoms on slot {key!r} must be a " "non-empty list of (atom_id, hash) string pairs")
-        declaring.append((key, {"amount": float(amount), "source": source, "atoms": tuple(tuple(pair) for pair in atoms)},))
+        declaring.append((key, {"amount": float(amount), "source": source, "atoms": tuple(tuple(pair) for pair in atoms)}))
     if not declaring:
         return None
     if len(declaring) > 1:
@@ -150,6 +155,7 @@ def _auto_restore_decl(state: FightState,) -> tuple[str, dict[str, Any]] | None:
             + "); the fight model supports one per-auto mana restore source"
         )
     return declaring[0]
+
 
 def _auto_restore_schedule(state: FightState, plan: CastPlan) -> tuple[tuple[float, ...], list[dict[str, Any]]]:
     times = _restore_stream_attack_timestamps(state)
@@ -186,7 +192,8 @@ def _auto_restore_schedule(state: FightState, plan: CastPlan) -> tuple[tuple[flo
     if normal_rate <= 0.0:
         return (), swing_events
     leftover = max(0.0, state.fight_duration_seconds - burst_seconds)
-    return (attack_cadence.stream_impacts(normal_rate, leftover, state.impact_phase(state.attack_speed)), swing_events,)
+    return (attack_cadence.stream_impacts(normal_rate, leftover, state.impact_phase(state.attack_speed)), swing_events)
+
 
 def _declared_mapping(info: Mapping[str, Any], key: str) -> Mapping[str, Any] | None:
     decl = info.get(key)
@@ -196,25 +203,26 @@ def _declared_mapping(info: Mapping[str, Any], key: str) -> Mapping[str, Any] | 
         raise ValueError(f"{key} must be a mapping")
     return decl
 
+
 def _finite_non_negative(value: Any, label: str) -> float:
-    if (isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or float(value) < 0.0):
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or float(value) < 0.0:
         raise ValueError(f"{label} must be a finite non-negative number, got {value!r}")
     return float(value)
+
 
 def _non_empty_string(value: Any, label: str) -> str:
     if not isinstance(value, str) or not value.strip():
         raise ValueError(f"{label} must be a non-empty string")
     return value
 
+
 def _atom_pairs(value: Any, label: str) -> tuple[tuple[str, str], ...]:
     if not isinstance(value, (list, tuple)) or any(
-        not isinstance(pair, (list, tuple))
-        or len(pair) != 2
-        or not all(isinstance(part, str) and part for part in pair)
-        for pair in value
+        not isinstance(pair, (list, tuple)) or len(pair) != 2 or not all(isinstance(part, str) and part for part in pair) for pair in value
     ):
         raise ValueError(f"{label} must be a list of (atom_id, hash) string pairs")
     return tuple(tuple(pair) for pair in value)
+
 
 def _kill_refund_decl(info: Mapping[str, Any]) -> dict[str, Any] | None:
     decl = _declared_mapping(info, "kill_refund")
@@ -226,6 +234,7 @@ def _kill_refund_decl(info: Mapping[str, Any]) -> dict[str, Any] | None:
         "source": _non_empty_string(decl.get("source"), "kill_refund.source"),
         "atoms": _atom_pairs(atoms, "kill_refund.atoms"),
     }
+
 
 def _mark_refund_decl(info: Mapping[str, Any]) -> dict[str, Any] | None:
     decl = _declared_mapping(info, "mark_refund")
@@ -253,11 +262,13 @@ def _mark_refund_decl(info: Mapping[str, Any]) -> dict[str, Any] | None:
         "atoms": _atom_pairs(atoms, "mark_refund.atoms"),
     }
 
+
 def _sole_refund_slot(state: FightState, *, reader: Callable[[Mapping[str, Any]], Any], kind: str) -> str | None:
     declaring = [key for key, info in state.ability_damages.items() if reader(info) is not None]
     if len(declaring) > 1:
         raise ValueError(f"multiple {kind} declarations ({', '.join(sorted(declaring))})")
     return declaring[0] if declaring else None
+
 
 _kill_refund_decl_for_state = partial(_sole_refund_slot, reader=_kill_refund_decl, kind="kill_refund")
 

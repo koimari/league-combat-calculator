@@ -146,11 +146,7 @@ from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.interpreters import uncompilable_item_receipt
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    target_item_model_coverage,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, target_item_model_coverage
 from src.calculator.item_effects import (
     ALLY_ITEM_EFFECTS,
     ITEM_EFFECTS,
@@ -160,11 +156,7 @@ from src.calculator.item_effects import (
     validate_item_input_options,
 )
 from src.calculator.item_support_effects import schedule_knights_vow
-from src.calculator.participant_timeline import (
-    Combatant,
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import Combatant, CoupledSearchContext, build_participant_timeline
 from src.calculator.pipeline import run_fight
 from src.calculator.program.compile import TargetMitigation, knights_vow_target_factor
 from src.calculator.starting_defenses import StartingDefenses
@@ -211,12 +203,7 @@ def _kv_item() -> dict:
 
 
 def _actor(
-    participant_id: str,
-    team: str,
-    item_names: tuple[str, ...],
-    *,
-    item_options: dict | None = None,
-    ally_effects_enabled: bool = True,
+    participant_id: str, team: str, item_names: tuple[str, ...], *, item_options: dict | None = None, ally_effects_enabled: bool = True
 ) -> SimpleNamespace:
     """Scheduler-level actor (mirrors test_item_support_effects)."""
     return SimpleNamespace(
@@ -225,29 +212,14 @@ def _actor(
         level=18,
         items=tuple({"name": name} for name in item_names),
         stats={"mana": 1000.0, "max_mana": 1000.0, "is_melee": False},
-        request=SimpleNamespace(
-            item_options=item_options or {},
-            ally_effects_enabled=ally_effects_enabled,
-        ),
+        request=SimpleNamespace(item_options=item_options or {}, ally_effects_enabled=ally_effects_enabled),
     )
 
 
-def _combatant(
-    participant_id: str,
-    team: str,
-    *,
-    health: float = 100.0,
-    armor: float = 0.0,
-    magic_resistance: float = 0.0,
-) -> Combatant:
+def _combatant(participant_id: str, team: str, *, health: float = 100.0, armor: float = 0.0, magic_resistance: float = 0.0) -> Combatant:
     """Survival-level combatant (mirrors test_participant_timeline's
     _dummy_combatant with explicit resistances)."""
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -329,13 +301,7 @@ def _coupled_fight(
     stats = calculate_total_stats(champion, 18, items, role="mid")
     defenses = resolve_starting_defenses("Ahri", 18, stats, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": duration,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": duration, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemies = [ChampionLoadout(champion="Janna", level=18, role="support").resolve()]
@@ -350,12 +316,7 @@ def _coupled_fight(
             # fight's attack schedule (champions/cast_arming.py).
             champion_options={"q_focus_stacks": 4},
             item_options=(
-                {
-                    ITEM_NAME: {
-                        "worthy_target_index": 0,
-                        **(dict(ally_options or {})),
-                    }
-                }
+                {ITEM_NAME: {"worthy_target_index": 0, **(dict(ally_options or {}))}}
                 if _default_worthy and ally_items
                 else ({ITEM_NAME: ally_options} if ally_options else {})
             ),
@@ -372,11 +333,7 @@ def _coupled_fight(
         enemies=enemies,
         allies=allies,
         include_receipt=include_receipt,
-        pair_result_cache=(
-            pair_result_cache
-            if pair_result_cache is not None
-            else ({} if search_context is not None else None)
-        ),
+        pair_result_cache=(pair_result_cache if pair_result_cache is not None else ({} if search_context is not None else None)),
         search_context=search_context,
     )
 
@@ -392,20 +349,13 @@ def _ally_survival(result: dict) -> dict:
 
 
 def _kv_heal_support_events(result: dict) -> list[dict]:
-    return [
-        event
-        for event in result.get("support_events", [])
-        if event.get("source") == REDIRECT_SOURCE
-    ]
+    return [event for event in result.get("support_events", []) if event.get("source") == REDIRECT_SOURCE]
 
 
 def _main_redirect_events(result: dict) -> list[dict]:
     """The main's incoming events carrying the authored redirect markers."""
     return [
-        event
-        for event in result.get("events", [])
-        if event.get("target") == "main"
-        and event.get("redirect_source") == REDIRECT_SOURCE
+        event for event in result.get("events", []) if event.get("target") == "main" and event.get("redirect_source") == REDIRECT_SOURCE
     ]
 
 
@@ -438,11 +388,7 @@ def test_cached_identity_pins_name_id_price_stats_and_branches():
     # heal, one-Worthy exclusivity) live in the branch text of the
     # passive and the active.  Pin the union so the exact authored
     # wording cannot drift.
-    branch = (
-        item["riotDescription"]
-        + "".join(passive["branches"][0] for passive in item["passives"])
-        + item["active"][0]["branches"][0]
-    )
+    branch = item["riotDescription"] + "".join(passive["branches"][0] for passive in item["passives"]) + item["active"][0]["branches"][0]
     for fragment in BRANCH_FRAGMENTS:
         assert fragment in branch
 
@@ -460,9 +406,7 @@ def test_equipping_knights_vow_yields_exactly_200_health_40_armor_10_haste_and_f
     # +100% BASE health regen: the percent doubles Ahri's own base and the
     # per-five delta equals her level-18 base regen (12.7).
     assert diffs["health_regen_percent"] == pytest.approx(BASE_REGEN_PERCENT)
-    assert diffs["health_regen_per_five"] == pytest.approx(
-        base["base_health_regen_per_five"]
-    )
+    assert diffs["health_regen_per_five"] == pytest.approx(base["base_health_regen_per_five"])
     changed = {key: round(value, 4) for key, value in diffs.items() if value != 0.0}
     assert changed == {
         "health": HEALTH_FLAT,
@@ -482,18 +426,10 @@ def test_equipping_knights_vow_yields_exactly_200_health_40_armor_10_haste_and_f
 
 
 def test_typed_sacrifice_values_return_exact_numbers():
-    assert ally_item_effect_value(ITEM_NAME, "redirect_fraction") == pytest.approx(
-        REDIRECT_FRACTION
-    )
-    assert ally_item_effect_value(ITEM_NAME, "holder_heal_fraction") == pytest.approx(
-        HEAL_FRACTION
-    )
-    assert ally_item_effect_value(ITEM_NAME, "worthy_range_units") == pytest.approx(
-        RANGE_UNITS
-    )
-    assert ally_item_effect_value(
-        ITEM_NAME, "holder_health_threshold_ratio"
-    ) == pytest.approx(HOLDER_HEALTH_RATIO)
+    assert ally_item_effect_value(ITEM_NAME, "redirect_fraction") == pytest.approx(REDIRECT_FRACTION)
+    assert ally_item_effect_value(ITEM_NAME, "holder_heal_fraction") == pytest.approx(HEAL_FRACTION)
+    assert ally_item_effect_value(ITEM_NAME, "worthy_range_units") == pytest.approx(RANGE_UNITS)
+    assert ally_item_effect_value(ITEM_NAME, "holder_health_threshold_ratio") == pytest.approx(HOLDER_HEALTH_RATIO)
     # The registry entry is the ally-packet table, not the outgoing-damage
     # table; the ordinary item stats still flow through stats.py.
     assert ITEM_NAME not in ITEM_EFFECTS
@@ -509,14 +445,7 @@ def test_source_revision_is_discoverable_on_the_input_options_receipt():
     assert config["source_revision_id"] == SOURCE_REVISION
     assert ALLY_ITEM_EFFECTS[ITEM_NAME]["source_revision_id"] == SOURCE_REVISION
     options = config["options"]
-    assert options["worthy_target_index"] == {
-        "type": "int",
-        "label": "Worthy ally index",
-        "default": -1,
-        "min": -1,
-        "max": 4,
-        "step": 1,
-    }
+    assert options["worthy_target_index"] == {"type": "int", "label": "Worthy ally index", "default": -1, "min": -1, "max": 4, "step": 1}
     assert options["worthy_within_range"]["default"] == 1
     assert options["worthy_within_range"]["max"] == 1
     assert options["holder_above_30_percent"]["default"] == 1
@@ -559,56 +488,29 @@ def test_malformed_typed_values_fail_loudly(monkeypatch):
 
 
 def test_scheduler_selects_the_authored_worthy_index_and_owner_is_the_holder():
-    holder = _actor(
-        "ally:Lulu",
-        "ally",
-        (ITEM_NAME,),
-        item_options={ITEM_NAME: {"worthy_target_index": 1}},
-    )
+    holder = _actor("ally:Lulu", "ally", (ITEM_NAME,), item_options={ITEM_NAME: {"worthy_target_index": 1}})
     first = _actor("main:Ahri", "main", ())
     second = _actor("ally:Nami", "ally", ())
     enemy = _actor("enemy:Aatrox", "enemy", ())
     incoming = {
         first.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": enemy.participant_id,
-                "target": first.participant_id,
-                "damage": 100.0,
-                "damage_type": "physical",
-            }
+            {"time": 1.0, "attacker": enemy.participant_id, "target": first.participant_id, "damage": 100.0, "damage_type": "physical"}
         ],
         second.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": enemy.participant_id,
-                "target": second.participant_id,
-                "damage": 100.0,
-                "damage_type": "magic",
-            }
+            {"time": 1.0, "attacker": enemy.participant_id, "target": second.participant_id, "damage": 100.0, "damage_type": "magic"}
         ],
     }
     outgoing = {
         second.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": second.participant_id,
-                "target": enemy.participant_id,
-                "damage": 200.0,
-                "damage_type": "physical",
-            }
+            {"time": 1.0, "attacker": second.participant_id, "target": enemy.participant_id, "damage": 200.0, "damage_type": "physical"}
         ]
     }
     support = defaultdict(list)
     schedule_knights_vow([holder, first, second, enemy], incoming, outgoing, support)
     # Index 1 selects the SECOND teammate (Nami); Ahri's event is untouched.
     assert "redirect_fraction" not in incoming[first.participant_id][0]
-    assert incoming[second.participant_id][0]["redirect_fraction"] == pytest.approx(
-        REDIRECT_FRACTION
-    )
-    assert (
-        incoming[second.participant_id][0]["redirect_target"] == holder.participant_id
-    )
+    assert incoming[second.participant_id][0]["redirect_fraction"] == pytest.approx(REDIRECT_FRACTION)
+    assert incoming[second.participant_id][0]["redirect_target"] == holder.participant_id
     assert incoming[second.participant_id][0]["redirect_source"] == REDIRECT_SOURCE
     heal = next(p for p in support[holder.participant_id] if p["kind"] == "heal")
     assert heal["target"] == holder.participant_id
@@ -622,13 +524,7 @@ def test_scheduler_authors_nothing_for_a_non_owner_or_empty_roster():
     enemy = _actor("enemy:Aatrox", "enemy", ())
     incoming = {
         first.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": enemy.participant_id,
-                "target": first.participant_id,
-                "damage": 100.0,
-                "damage_type": "physical",
-            }
+            {"time": 1.0, "attacker": enemy.participant_id, "target": first.participant_id, "damage": 100.0, "damage_type": "physical"}
         ]
     }
     outgoing = {}
@@ -642,13 +538,7 @@ def test_scheduler_authors_nothing_for_a_non_owner_or_empty_roster():
     holder = _actor("ally:Lulu", "ally", (ITEM_NAME,))
     incoming2 = {
         first.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": enemy.participant_id,
-                "target": first.participant_id,
-                "damage": 100.0,
-                "damage_type": "physical",
-            }
+            {"time": 1.0, "attacker": enemy.participant_id, "target": first.participant_id, "damage": 100.0, "damage_type": "physical"}
         ]
     }
     support2 = defaultdict(list)
@@ -668,13 +558,7 @@ def test_missing_authored_index_selects_the_first_ally_today():
     enemy = _actor("enemy:Aatrox", "enemy", ())
     incoming = {
         first.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": enemy.participant_id,
-                "target": first.participant_id,
-                "damage": 100.0,
-                "damage_type": "physical",
-            }
+            {"time": 1.0, "attacker": enemy.participant_id, "target": first.participant_id, "damage": 100.0, "damage_type": "physical"}
         ]
     }
     outgoing = {}
@@ -691,13 +575,7 @@ def test_fail_closed_contract_no_authored_index_means_no_redirect_or_heal():
     enemy = _actor("enemy:Aatrox", "enemy", ())
     incoming = {
         first.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": enemy.participant_id,
-                "target": first.participant_id,
-                "damage": 100.0,
-                "damage_type": "physical",
-            }
+            {"time": 1.0, "attacker": enemy.participant_id, "target": first.participant_id, "damage": 100.0, "damage_type": "physical"}
         ]
     }
     outgoing = {}
@@ -741,9 +619,7 @@ def test_redirect_reprices_pre_mitigation_damage_for_holder_resistance():
     protected = _combatant("protected", "main", armor=0.0)
     holder = _combatant("holder", "main", armor=100.0)
     event = _kv_redirect_event("kv-premit", 0.0, 100.0)
-    result = simulate_survival(
-        [source, protected, holder], {"protected": [event]}, {}, {}, 10.0
-    )
+    result = simulate_survival([source, protected, holder], {"protected": [event]}, {}, {}, 10.0)
     assert result["protected"]["health_damage"] == pytest.approx(86.0)
     assert result["holder"]["health_damage"] == pytest.approx(7.0)
 
@@ -754,12 +630,8 @@ def test_redirect_uses_the_respective_damage_type_for_the_holder():
     source = _combatant("source", "enemy")
     protected = _combatant("protected", "main")
     holder = _combatant("holder", "main", magic_resistance=300.0)
-    event = _kv_redirect_event(
-        "kv-magic", 0.0, 100.0, damage_type="magic", baseline=0.0
-    )
-    result = simulate_survival(
-        [source, protected, holder], {"protected": [event]}, {}, {}, 10.0
-    )
+    event = _kv_redirect_event("kv-magic", 0.0, 100.0, damage_type="magic", baseline=0.0)
+    result = simulate_survival([source, protected, holder], {"protected": [event]}, {}, {}, 10.0)
     # 14 raw magic against 300 MR -> 14 * 100/400 = 3.5.
     assert result["protected"]["health_damage"] == pytest.approx(86.0)
     assert result["holder"]["health_damage"] == pytest.approx(3.5)
@@ -780,18 +652,11 @@ def test_true_damage_incoming_is_never_redirected():
         "sequence": 0,
         "_event_id": "kv-true",
     }
-    result = simulate_survival(
-        [source, protected, holder], {"protected": [event]}, {}, {}, 10.0
-    )
+    result = simulate_survival([source, protected, holder], {"protected": [event]}, {}, {}, 10.0)
     assert result["protected"]["health_damage"] == pytest.approx(100.0)
     assert result["holder"]["health_damage"] == pytest.approx(0.0)
     incoming = {"protected": [dict(event)]}
-    schedule_knights_vow(
-        [holder, protected, source],
-        incoming,
-        {"protected": []},
-        defaultdict(list),
-    )
+    schedule_knights_vow([holder, protected, source], incoming, {"protected": []}, defaultdict(list))
     assert "redirect_fraction" not in incoming["protected"][0]
 
 
@@ -800,30 +665,13 @@ def test_holder_heal_is_0_12_of_post_mitigation_worthy_damage():
     0.12 x the post-mitigation Worthy outgoing damage, authored on the
     owner with the typed boundaries.  True damage dealt by the Worthy
     ALSO counts (the branch text heals from damage dealt to champions)."""
-    holder = _actor(
-        "ally:Lulu",
-        "ally",
-        (ITEM_NAME,),
-        item_options={ITEM_NAME: {"worthy_target_index": 0}},
-    )
+    holder = _actor("ally:Lulu", "ally", (ITEM_NAME,), item_options={ITEM_NAME: {"worthy_target_index": 0}})
     worthy = _actor("main:Ahri", "main", ())
     enemy = _actor("enemy:Aatrox", "enemy", ())
     outgoing = {
         worthy.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": worthy.participant_id,
-                "target": enemy.participant_id,
-                "damage": 200.0,
-                "damage_type": "physical",
-            },
-            {
-                "time": 1.5,
-                "attacker": worthy.participant_id,
-                "target": enemy.participant_id,
-                "damage": 50.0,
-                "damage_type": "true",
-            },
+            {"time": 1.0, "attacker": worthy.participant_id, "target": enemy.participant_id, "damage": 200.0, "damage_type": "physical"},
+            {"time": 1.5, "attacker": worthy.participant_id, "target": enemy.participant_id, "damage": 50.0, "damage_type": "true"},
         ]
     }
     support = defaultdict(list)
@@ -837,9 +685,7 @@ def test_holder_heal_is_0_12_of_post_mitigation_worthy_damage():
         assert heal["target"] == holder.participant_id
         assert heal["target_scope"] == "holder_from_worthy_damage"
         assert heal["healing_category"] == "knights_vow"
-        assert heal["requires_holder_health_ratio"] == pytest.approx(
-            HOLDER_HEALTH_RATIO
-        )
+        assert heal["requires_holder_health_ratio"] == pytest.approx(HOLDER_HEALTH_RATIO)
         assert heal["range_units"] == pytest.approx(RANGE_UNITS)
         assert heal["source_revision_id"] == SOURCE_REVISION
 
@@ -893,17 +739,10 @@ def test_a_cancelled_redirect_publishes_the_packet_the_walk_applied():
     parent = _kv_redirect_event("kv-gated", 1.0, 40.0)
     outgoing = {"source": [holder_hit, parent]}
     result = simulate_survival(
-        [source, protected, holder],
-        {"holder": [holder_hit], "protected": [parent]},
-        {},
-        {},
-        10.0,
-        receipt_events=outgoing,
+        [source, protected, holder], {"holder": [holder_hit], "protected": [parent]}, {}, {}, 10.0, receipt_events=outgoing
     )
     assert result["protected"]["health_damage"] == pytest.approx(40.0)
-    published = next(
-        row for row in outgoing["source"] if row["_event_id"] == "kv-gated"
-    )
+    published = next(row for row in outgoing["source"] if row["_event_id"] == "kv-gated")
     assert published["damage"] == pytest.approx(40.0)
     assert published["_redirected_amount"] == pytest.approx(0.0)
     assert published["_redirect_fraction"] == pytest.approx(0.0)
@@ -930,38 +769,18 @@ def test_kernel_skips_the_holder_heal_below_the_health_gate():
     }
     below = {
         "holder": [
-            {
-                "time": 0.0,
-                "damage": 80.0,
-                "damage_type": "true",
-                "attacker": "source",
-                "target": "holder",
-                "sequence": 0,
-                "_event_id": "h1",
-            }
+            {"time": 0.0, "damage": 80.0, "damage_type": "true", "attacker": "source", "target": "holder", "sequence": 0, "_event_id": "h1"}
         ]
     }
-    result = simulate_survival(
-        [source, holder], below, {"holder": [dict(heal)]}, {}, 10.0
-    )
+    result = simulate_survival([source, holder], below, {"holder": [dict(heal)]}, {}, 10.0)
     # Holder at 20/100 <= 30: heal skipped.
     assert result["holder"]["healing_received"] == pytest.approx(0.0)
     above = {
         "holder": [
-            {
-                "time": 0.0,
-                "damage": 20.0,
-                "damage_type": "true",
-                "attacker": "source",
-                "target": "holder",
-                "sequence": 0,
-                "_event_id": "h2",
-            }
+            {"time": 0.0, "damage": 20.0, "damage_type": "true", "attacker": "source", "target": "holder", "sequence": 0, "_event_id": "h2"}
         ]
     }
-    result = simulate_survival(
-        [source, holder], above, {"holder": [dict(heal)]}, {}, 10.0
-    )
+    result = simulate_survival([source, holder], above, {"holder": [dict(heal)]}, {}, 10.0)
     # Holder at 80/100 > 30: the 24 heal applies, capped by missing health.
     assert result["holder"]["healing_received"] == pytest.approx(20.0)
 
@@ -973,14 +792,9 @@ def test_coupled_fight_reduces_worthy_damage_and_authors_redirect_events():
     health damage drops below the same-roster control."""
     # Control: the SAME ally loadout with the authored range gate off (the
     # ally's stats stay identical, so the only difference is the redirect).
-    control = _coupled_fight(
-        ally_options={"worthy_target_index": 0, "worthy_within_range": 0}
-    )
+    control = _coupled_fight(ally_options={"worthy_target_index": 0, "worthy_within_range": 0})
     with_kv = _coupled_fight()
-    assert (
-        _main_survival(control)["health_damage"]
-        > _main_survival(with_kv)["health_damage"]
-    )
+    assert _main_survival(control)["health_damage"] > _main_survival(with_kv)["health_damage"]
     events = _main_redirect_events(with_kv)
     assert events
     for event in events:
@@ -991,11 +805,7 @@ def test_coupled_fight_reduces_worthy_damage_and_authors_redirect_events():
         # The public event drops the target field (the walk annotates a
         # subset); the recipient is pinned below via the redirected clones
         # and the survival reduction above.
-    clones = [
-        e
-        for e in with_kv["events"]
-        if e.get("redirected_from") == "main" and e.get("redirect_pre_mitigation")
-    ]
+    clones = [e for e in with_kv["events"] if e.get("redirected_from") == "main" and e.get("redirect_pre_mitigation")]
     assert clones
     for clone in clones:
         assert clone["target"] == "ally:Ashe"
@@ -1022,24 +832,15 @@ def test_authored_gate_options_disable_redirect_and_heal_with_named_reasons():
     the no-redirect control value (no invented numbers)."""
     # Control: the same ally with the range gate off (identical stats; the
     # authored gate variants below must reproduce its health damage).
-    control = _coupled_fight(
-        ally_options={"worthy_target_index": 0, "worthy_within_range": 0}
-    )
+    control = _coupled_fight(ally_options={"worthy_target_index": 0, "worthy_within_range": 0})
     control_hd = _main_survival(control)["health_damage"]
     for option, reason in (
         ({"worthy_target_index": 0, "worthy_within_range": 0}, "worthy_out_of_range"),
-        (
-            {"worthy_target_index": 0, "holder_above_30_percent": 0},
-            "holder_health_gate_disabled",
-        ),
+        ({"worthy_target_index": 0, "holder_above_30_percent": 0}, "holder_health_gate_disabled"),
     ):
         result = _coupled_fight(ally_options=option)
         assert _main_survival(result)["health_damage"] == pytest.approx(control_hd)
-        reasons = {
-            event.get("redirect_skipped_reason")
-            for event in result["events"]
-            if event.get("redirect_skipped_reason")
-        }
+        reasons = {event.get("redirect_skipped_reason") for event in result["events"] if event.get("redirect_skipped_reason")}
         assert reasons == {reason}
         assert not _kv_heal_support_events(result)
 
@@ -1048,9 +849,7 @@ def test_absent_knights_vow_produces_no_receipt_row_and_no_typed_state():
     """An absent item leaves no item_state_receipts row today and the
     coverage posture stays explicit (the item's absence never invents a
     tether)."""
-    assert (
-        item_state_receipts([], {}, fight_duration_seconds=16.0, is_melee=False) == []
-    )
+    assert item_state_receipts([], {}, fight_duration_seconds=16.0, is_melee=False) == []
     assert uncompilable_item_receipt([]) is None
 
 
@@ -1065,23 +864,12 @@ def test_scheduler_packet_receipts_carry_the_typed_boundaries():
     redirect_target, redirect_source, redirect_pre_mitigation_required,
     redirect_holder_health_ratio, redirect_range_units, and the source
     revision on the incoming event."""
-    holder = _actor(
-        "ally:Lulu",
-        "ally",
-        (ITEM_NAME,),
-        item_options={ITEM_NAME: {"worthy_target_index": 0}},
-    )
+    holder = _actor("ally:Lulu", "ally", (ITEM_NAME,), item_options={ITEM_NAME: {"worthy_target_index": 0}})
     worthy = _actor("main:Ahri", "main", ())
     enemy = _actor("enemy:Aatrox", "enemy", ())
     incoming = {
         worthy.participant_id: [
-            {
-                "time": 1.0,
-                "attacker": enemy.participant_id,
-                "target": worthy.participant_id,
-                "damage": 100.0,
-                "damage_type": "physical",
-            }
+            {"time": 1.0, "attacker": enemy.participant_id, "target": worthy.participant_id, "damage": 100.0, "damage_type": "physical"}
         ]
     }
     schedule_knights_vow([holder, worthy, enemy], incoming, {}, defaultdict(list))
@@ -1096,17 +884,13 @@ def test_scheduler_packet_receipts_carry_the_typed_boundaries():
 
 
 def test_item_state_receipts_emits_exactly_one_knights_vow_row():
-    receipts = item_state_receipts(
-        [_kv_item()], {}, fight_duration_seconds=16.0, is_melee=False
-    )
+    receipts = item_state_receipts([_kv_item()], {}, fight_duration_seconds=16.0, is_melee=False)
     (receipt,) = [row for row in receipts if row.get("item") == ITEM_NAME]
     assert receipt["state"] == "sacrifice"
     assert receipt["redirect_fraction"] == pytest.approx(REDIRECT_FRACTION)
     assert receipt["holder_heal_fraction"] == pytest.approx(HEAL_FRACTION)
     assert receipt["worthy_range_units"] == pytest.approx(RANGE_UNITS)
-    assert receipt["holder_health_threshold_ratio"] == pytest.approx(
-        HOLDER_HEALTH_RATIO
-    )
+    assert receipt["holder_health_threshold_ratio"] == pytest.approx(HOLDER_HEALTH_RATIO)
     assert receipt["source_url"] == SOURCE_URL
     assert receipt["source_revision_id"] == SOURCE_REVISION
 
@@ -1131,9 +915,7 @@ def test_score_path_agrees_with_receipt_on_every_observable():
         assert surface["participants"][0]["survival"] == _main_survival(receipt)
         assert surface["participants"][1]["survival"] == _ally_survival(receipt)
         assert surface["duration"] == receipt["duration"]
-        for score_row, receipt_row in zip(
-            surface["breakdown"], receipt["breakdown"], strict=False
-        ):
+        for score_row, receipt_row in zip(surface["breakdown"], receipt["breakdown"], strict=False):
             assert score_row["participant_id"] == receipt_row["participant_id"]
             assert score_row["incoming_damage"] == receipt_row["incoming_damage"]
             assert score_row["health_damage"] == receipt_row["health_damage"]
@@ -1152,8 +934,7 @@ def test_score_path_agrees_with_receipt_on_every_observable():
             clones = [
                 event.get("damage", 0.0)
                 for event in receipt["events"]
-                if event.get("redirected_from")
-                and event.get("attacker") == receipt_row["participant_id"]
+                if event.get("redirected_from") and event.get("attacker") == receipt_row["participant_id"]
             ]
             # The receipt's total_damage is the outgoing EVENT ledger sum:
             # it includes packets the walk skipped for attacker CC-blocked
@@ -1177,13 +958,9 @@ def test_score_path_agrees_with_receipt_on_every_observable():
                 # CC-blocked packets) + the mirrored clones.  The applied
                 # children and the mirrored clones are the same amounts, so
                 # they cancel: compiled == receipt - blocked.
-                assert score_row["total_damage"] == pytest.approx(
-                    receipt_row["total_damage"] - sum(blocked), abs=0.15
-                )
+                assert score_row["total_damage"] == pytest.approx(receipt_row["total_damage"] - sum(blocked), abs=0.15)
             else:
-                assert score_row["total_damage"] == pytest.approx(
-                    receipt_row["total_damage"] - sum(clones), abs=0.15
-                )
+                assert score_row["total_damage"] == pytest.approx(receipt_row["total_damage"] - sum(clones), abs=0.15)
     # The fixture actually exercised the whole Sacrifice machine.
     assert _main_redirect_events(receipt)
     assert _kv_heal_support_events(receipt)
@@ -1207,9 +984,7 @@ def test_compiled_panels_carry_the_knights_vow_fight():
     # mirror them into.
     assert fast["participants"] == legacy["participants"]
     assert fast["duration"] == legacy["duration"]
-    for fast_row, legacy_row in zip(
-        fast["breakdown"], legacy["breakdown"], strict=False
-    ):
+    for fast_row, legacy_row in zip(fast["breakdown"], legacy["breakdown"], strict=False):
         assert fast_row["participant_id"] == legacy_row["participant_id"]
         assert fast_row["health_damage"] == legacy_row["health_damage"]
         assert fast_row["healing_received"] == legacy_row["healing_received"]
@@ -1220,13 +995,10 @@ def test_compiled_panels_carry_the_knights_vow_fight():
             clones = [
                 event.get("damage", 0.0)
                 for event in receipt["events"]
-                if event.get("redirected_from")
-                and event.get("attacker") == fast_row["participant_id"]
+                if event.get("redirected_from") and event.get("attacker") == fast_row["participant_id"]
             ]
             assert clones
-            assert fast_row["total_damage"] == pytest.approx(
-                legacy_row["total_damage"] + sum(clones), abs=0.15
-            )
+            assert fast_row["total_damage"] == pytest.approx(legacy_row["total_damage"] + sum(clones), abs=0.15)
         else:
             assert fast_row["total_damage"] == legacy_row["total_damage"]
     assert ctx.uncompilable is False
@@ -1246,13 +1018,7 @@ def test_roster_holder_compiles_after_certification():
     main = get_champion("Ahri")
     main_stats = calculate_total_stats(main, 18, [])
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 10,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 10, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy = ChampionLoadout(champion="Janna", level=18, items=(ITEM_NAME,)).resolve()
@@ -1262,20 +1028,9 @@ def test_roster_holder_compiles_after_certification():
         "enemies": [enemy],
         "allies": [],
     }
-    legacy = build_participant_timeline(
-        main, 18, [], params, include_receipt=False, **kwargs
-    )
+    legacy = build_participant_timeline(main, 18, [], params, include_receipt=False, **kwargs)
     ctx = CoupledSearchContext()
-    fast = build_participant_timeline(
-        main,
-        18,
-        [],
-        params,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=ctx,
-        **kwargs,
-    )
+    fast = build_participant_timeline(main, 18, [], params, include_receipt=False, pair_result_cache={}, search_context=ctx, **kwargs)
     assert fast == legacy
     assert ctx.uncompilable is False
     assert ctx.panels
@@ -1292,13 +1047,7 @@ def test_tuple_ledger_fight_fails_closed_with_parity_and_no_crash():
     items = [_kv_item()]
     main_stats = calculate_total_stats(main, 18, items)
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": 12,
-            "role": "top",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": 12, "role": "top", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
     enemy_loadout = ChampionLoadout(champion="Cassiopeia", level=18, items=[]).resolve()
@@ -1352,9 +1101,7 @@ def test_legacy_score_only_pair_surface_carries_no_survival_state():
     assert "target_ending_health" not in score
     # The ONLY Knight's Vow surface in the score-only result is the typed
     # sacrifice receipt row (state, not survival state).
-    kv_rows = [
-        row for row in score["item_state_receipts"] if row.get("item") == ITEM_NAME
-    ]
+    kv_rows = [row for row in score["item_state_receipts"] if row.get("item") == ITEM_NAME]
     assert len(kv_rows) == 1
     assert kv_rows[0]["state"] == "sacrifice"
 
@@ -1413,11 +1160,7 @@ IMMOLATE_DECLARED_RAW = 25.25
 
 
 def _declared_source_fight(
-    ally_items: tuple[str, ...],
-    *,
-    include_receipt: bool = True,
-    search_context: CoupledSearchContext | None = None,
-    duration: float = 20.0,
+    ally_items: tuple[str, ...], *, include_receipt: bool = True, search_context: CoupledSearchContext | None = None, duration: float = 20.0
 ) -> dict:
     """A coupled fight whose enemy damage is DECLARATION-priced.
 
@@ -1430,20 +1173,10 @@ def _declared_source_fight(
     stats = calculate_total_stats(champion, 18, [], role="mid")
     defenses = resolve_starting_defenses("Ahri", 18, stats, [])
     params = FightParams.from_request(
-        {
-            "fight_mode": "time_based",
-            "fight_duration": duration,
-            "role": "mid",
-            "include_auto_attacks": True,
-            "auto_attack_uptime": 1.0,
-        },
+        {"fight_mode": "time_based", "fight_duration": duration, "role": "mid", "include_auto_attacks": True, "auto_attack_uptime": 1.0},
         deterministic=True,
     )
-    enemies = [
-        ChampionLoadout(
-            champion="Sion", level=18, role="top", items=DECLARED_SOURCE_ITEMS
-        ).resolve()
-    ]
+    enemies = [ChampionLoadout(champion="Sion", level=18, role="top", items=DECLARED_SOURCE_ITEMS).resolve()]
     allies = [
         ChampionLoadout(
             champion="Ashe",
@@ -1451,11 +1184,7 @@ def _declared_source_fight(
             role="bottom",
             items=ally_items,
             champion_options={"q_focus_stacks": 4},
-            item_options=(
-                {ITEM_NAME: {"worthy_target_index": 0}}
-                if ITEM_NAME in ally_items
-                else {}
-            ),
+            item_options=({ITEM_NAME: {"worthy_target_index": 0}} if ITEM_NAME in ally_items else {}),
         ).resolve()
     ]
     return build_participant_timeline(
@@ -1474,17 +1203,11 @@ def _declared_source_fight(
 
 
 def _damage_taken(result: dict) -> list[float]:
-    return [
-        float(participant["survival"].get("damage_taken") or 0.0)
-        for participant in result["participants"][:2]
-    ]
+    return [float(participant["survival"].get("damage_taken") or 0.0) for participant in result["participants"][:2]]
 
 
 def _death_times(result: dict) -> list[float | None]:
-    return [
-        participant["survival"].get("death_time")
-        for participant in result["participants"][:2]
-    ]
+    return [participant["survival"].get("death_time") for participant in result["participants"][:2]]
 
 
 def test_a_redirected_declaration_is_routed_not_paid_twice():
@@ -1506,16 +1229,12 @@ def test_a_redirected_declaration_is_routed_not_paid_twice():
     redirected = [
         event
         for event in with_vow["events"]
-        if event.get("redirect_source") == REDIRECT_SOURCE
-        and event.get("redirected_from")
-        and "immolate" in str(event.get("source", ""))
+        if event.get("redirect_source") == REDIRECT_SOURCE and event.get("redirected_from") and "immolate" in str(event.get("source", ""))
     ]
     assert redirected, "the fixture must actually redirect immolate ticks"
     for event in redirected:
         # Published to one decimal, so 3.535 reads as 3.5.
-        assert float(event.get("raw_damage") or 0.0) == pytest.approx(
-            IMMOLATE_DECLARED_RAW * REDIRECT_FRACTION, abs=0.05
-        )
+        assert float(event.get("raw_damage") or 0.0) == pytest.approx(IMMOLATE_DECLARED_RAW * REDIRECT_FRACTION, abs=0.05)
 
 
 def test_the_two_lanes_agree_with_a_declared_source_and_a_dynamic_resist_holder():
@@ -1531,9 +1250,7 @@ def test_the_two_lanes_agree_with_a_declared_source_and_a_dynamic_resist_holder(
     receipt = _declared_source_fight(items)
     shared_score = _declared_source_fight(items, include_receipt=False)
     context = CoupledSearchContext()
-    compiled = _declared_source_fight(
-        items, include_receipt=False, search_context=context
-    )
+    compiled = _declared_source_fight(items, include_receipt=False, search_context=context)
     holder = receipt["participants"][1]["survival"]
     # The fixture is only worth anything if the dynamic bonus actually armed.
     assert holder["jaksho"]["stacks"] == 5
@@ -1541,10 +1258,7 @@ def test_the_two_lanes_agree_with_a_declared_source_and_a_dynamic_resist_holder(
     assert holder["jaksho"]["dynamic_bonus_magic_resistance"] > 0.0
     for surface in (shared_score, compiled):
         for index in range(3):
-            assert (
-                surface["participants"][index]["survival"]
-                == receipt["participants"][index]["survival"]
-            )
+            assert surface["participants"][index]["survival"] == receipt["participants"][index]["survival"]
         assert surface["duration"] == receipt["duration"]
     assert context.uncompilable is False
     assert context.panels
@@ -1555,11 +1269,7 @@ def test_the_cancelled_gate_restores_the_direct_share_in_both_lanes():
     Worthy meets the whole packet again — in the compiled lane too, which
     holds no event dict for the restore to be written onto."""
     receipt = _declared_source_fight((ITEM_NAME,))
-    cancelled = [
-        event
-        for event in receipt["events"]
-        if event.get("skipped_reason") == "holder_health_gate"
-    ]
+    cancelled = [event for event in receipt["events"] if event.get("skipped_reason") == "holder_health_gate"]
     assert cancelled, "the fixture must drive the holder under the gate"
     parents = {str(event["event_id"]): event for event in receipt["events"]}
     for event in cancelled:
@@ -1573,9 +1283,7 @@ def test_the_cancelled_gate_restores_the_direct_share_in_both_lanes():
         assert parent["redirected_amount"] == pytest.approx(0.0)
         assert parent["redirect_fraction"] == pytest.approx(0.0)
     context = CoupledSearchContext()
-    compiled = _declared_source_fight(
-        (ITEM_NAME,), include_receipt=False, search_context=context
-    )
+    compiled = _declared_source_fight((ITEM_NAME,), include_receipt=False, search_context=context)
     assert _damage_taken(compiled) == _damage_taken(receipt)
 
 
@@ -1586,33 +1294,18 @@ def test_one_owner_prices_both_lanes_splits():
     source = _combatant("source", "red")
     target = _combatant("protected", "blue", armor=100.0)
     share = knights_vow_target_factor(
-        damage_type="physical",
-        basic_attack=False,
-        damage_over_time=False,
-        source=source,
-        target=target,
-        raw_amount=100.0,
+        damage_type="physical", basic_attack=False, damage_over_time=False, source=source, target=target, raw_amount=100.0
     )
     assert share.effective_resistance == pytest.approx(100.0)
     assert share.factor == pytest.approx(0.5)
     true_share = knights_vow_target_factor(
-        damage_type="true",
-        basic_attack=False,
-        damage_over_time=False,
-        source=source,
-        target=target,
-        raw_amount=100.0,
+        damage_type="true", basic_attack=False, damage_over_time=False, source=source, target=target, raw_amount=100.0
     )
     assert true_share.factor == 1.0
     assert true_share.effective_resistance is None
     assert (
         knights_vow_target_factor(
-            damage_type="",
-            basic_attack=False,
-            damage_over_time=False,
-            source=source,
-            target=target,
-            raw_amount=100.0,
+            damage_type="", basic_attack=False, damage_over_time=False, source=source, target=target, raw_amount=100.0
         )
         is None
     )

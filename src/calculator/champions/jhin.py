@@ -13,10 +13,12 @@ from .slotlib import simple_damage
 
 _FOURTH_SHOT_MISSING_RATIOS = ((11, 0.25), (6, 0.20), (1, 0.15))
 
+
 def _final_round_active(ctx: SlotCtx) -> bool:
     if bool(ctx.option("p_final_shot")):
         return True
     return int(ctx.option("p_shot_number")) >= 4
+
 
 def _final_round_count(ctx: SlotCtx) -> int:
     duration = ctx.options.get("fight_duration_seconds")
@@ -26,6 +28,7 @@ def _final_round_count(ctx: SlotCtx) -> int:
             pre = min(max(int(ctx.option("p_shot_number")), 1), 4) - 1
             return (pre + num_autos) // 4 - pre // 4
     return 1
+
 
 @ability_slot()
 def _whisper(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -47,17 +50,17 @@ def _whisper(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
                 DamagePart(
                     "physical",
                     0.0,
-                    hp_scaled_damage=lambda ratio: missing
-                    * float(ctx.target_stat("target_max_health") or 0.0)
-                    * ratio,
+                    hp_scaled_damage=lambda ratio: missing * float(ctx.target_stat("target_max_health") or 0.0) * ratio,
                     crit_effectiveness=1.0,
                 ),
             )
             entry["total_raw"] = 0.0
-            entry["detail"] += (f" Final round (always crits) adds {missing:.0%} of target " "missing health per 4th shot.")
+            entry["detail"] += f" Final round (always crits) adds {missing:.0%} of target " "missing health per 4th shot."
     return entry
 
+
 _whisper.phase = BUFF
+
 
 def _final_round(ctx: SlotCtx) -> dict[str, Any] | None:
     if not _final_round_active(ctx):
@@ -67,7 +70,7 @@ def _final_round(ctx: SlotCtx) -> dict[str, Any] | None:
         return None
     target_max = float(ctx.target_stat("target_max_health") or 0.0)
     missing_ratio = min(max(float(ctx.option("p_missing_health")), 0.0), 1.0)
-    per_round = (at_level(_FOURTH_SHOT_MISSING_RATIOS, ctx.level) * target_max * missing_ratio)
+    per_round = at_level(_FOURTH_SHOT_MISSING_RATIOS, ctx.level) * target_max * missing_ratio
     if per_round <= 0.0:
         return None
     count = _final_round_count(ctx)
@@ -86,19 +89,19 @@ def _final_round(ctx: SlotCtx) -> dict[str, Any] | None:
         ),
     }
 
+
 @ranked_slot
 def _dancing_grenade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     bounces = min(max(int(ctx.option("q_bounces")), 1), 4)
     deaths = min(max(int(ctx.option("q_target_deaths")), 0), 3)
-    value = extract_named(
-        ability, "Physical Damage", rank, ctx.stats, ctx.target
-    ) + deaths * extract_named(
+    value = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target) + deaths * extract_named(
         ability, "Bonus Damage per Target Death", rank, ctx.stats, ctx.target
     )
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value * bounces, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value * bounces, "physical")
     entry["parts"] = (DamagePart("physical", value, count=bounces, time_offset=0.2, hit_interval=0.4),)
-    entry["detail"] = (f"{bounces} bounce(s), {deaths} authored target death(s) before the next bounce.")
+    entry["detail"] = f"{bounces} bounce(s), {deaths} authored target death(s) before the next bounce."
     return entry
+
 
 @ranked_slot
 def _captive_audience(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -108,7 +111,7 @@ def _captive_audience(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
     parts = [DamagePart("magic", full, time_offset=0.0)]
     if traps > 1:
         parts.append(DamagePart("magic", reduced, count=traps - 1, time_offset=1.0, hit_interval=0.0))
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), full + reduced * (traps - 1), "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), full + reduced * (traps - 1), "magic")
     entry["parts"] = tuple(parts)
     entry["detail"] = (
         f"{traps} Lotus Trap detonation(s): the first full, each further "
@@ -116,6 +119,7 @@ def _captive_audience(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
         "the 35% 2s slow is utility."
     )
     return entry
+
 
 @ranked_slot
 def _curtain_call(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -141,25 +145,24 @@ def _curtain_call(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
             DamagePart(
                 "physical",
                 fourth_min,
-                hp_scaled_damage=lambda ratio: fourth_min
-                + (fourth_max - fourth_min) * ratio,
+                hp_scaled_damage=lambda ratio: fourth_min + (fourth_max - fourth_min) * ratio,
                 crit_effectiveness=1.0,
                 time_offset=3.2,
             )
         )
         total += fourth_max
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     entry["parts"] = tuple(parts)
     entry["event_order_certified"] = "up to four authored bullets"
     return entry
+
 
 SLOTS = {
     "P": _whisper,
     "final_round": _final_round,
     "Q": _dancing_grenade,
     "W": with_control(
-        simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
-        duration_attr="Root Duration",
+        simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"), duration_attr="Root Duration"
     ),
     "E": _captive_audience,
     "R": _curtain_call,

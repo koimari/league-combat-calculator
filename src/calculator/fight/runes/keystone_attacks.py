@@ -4,12 +4,13 @@ from typing import Any
 from ... import rune_effects
 from ...item_behavior import PacketKind
 from ...survival.phases import TransitionRank
-from ..autos.swing_schedule import (_auto_attack_timestamps, _HailStacks, _lethal_tempo_attack_schedule,)
+from ..autos.swing_schedule import _auto_attack_timestamps, _HailStacks, _lethal_tempo_attack_schedule
 from ..config import declared_option_default
 from ..resists import _mitigate
 from ..results import RotationResult
 from ..state import FightState, _damage_inputs
 from .streams import _rune_instance_times
+
 
 def _grasp_proc_events(state: FightState, rotation: RotationResult) -> list[dict[str, float | int]]:
     effect = state.keystone_effect
@@ -58,6 +59,7 @@ def _grasp_proc_events(state: FightState, rotation: RotationResult) -> list[dict
             ready_until = float("-inf")
     return proc_events
 
+
 def _add_keystone_grasp_damage(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
     if not isinstance(effect, rune_effects.KeystoneGraspEffect):
@@ -65,8 +67,7 @@ def _add_keystone_grasp_damage(state: FightState, rotation: RotationResult) -> N
     proc_events = _grasp_proc_events(state, rotation)
     if not proc_events:
         state.notes.append(
-            f"{effect.rune_name} never procced: the authored basic-attack "
-            f"timeline did not reach {effect.max_stacks} combat stacks."
+            f"{effect.rune_name} never procced: the authored basic-attack " f"timeline did not reach {effect.max_stacks} combat stacks."
         )
         return
 
@@ -130,6 +131,7 @@ def _add_keystone_grasp_damage(state: FightState, rotation: RotationResult) -> N
         "participant receipt."
     )
 
+
 def _forced_basic_attack_times(state: FightState, rotation: RotationResult) -> list[float]:
     if state.num_auto_attacks > 0 or rotation.forced_basic_attacks <= 0:
         return []
@@ -152,6 +154,7 @@ def _forced_basic_attack_times(state: FightState, rotation: RotationResult) -> l
                 times.append(float(event["time"]))
     return sorted(times)
 
+
 def _hail_active_for_forced_attacks(
     effect: "rune_effects.KeystoneHailOfBladesEffect", attack_times: list[float]
 ) -> tuple[list[int], list[float]]:
@@ -163,6 +166,7 @@ def _hail_active_for_forced_attacks(
         if hail.spend(attack_time):
             active_indexes.append(index)
     return active_indexes, hail.activation_times
+
 
 def _add_keystone_hail_of_blades(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
@@ -229,6 +233,7 @@ def _add_keystone_hail_of_blades(state: FightState, rotation: RotationResult) ->
         f"Basic-attack reset stacks remain available up to {effect.reset_stack_limit} "
         "times when a carrier publishes a reset receipt."
     )
+
 
 def _add_keystone_lethal_tempo(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
@@ -307,6 +312,7 @@ def _add_keystone_lethal_tempo(state: FightState, rotation: RotationResult) -> N
         f"after {effect.stack_duration_seconds:g}s without an attack."
     )
 
+
 def _add_keystone_fleet_footwork(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
     if not isinstance(effect, rune_effects.KeystoneFleetEffect):
@@ -351,7 +357,7 @@ def _add_keystone_fleet_footwork(state: FightState, rotation: RotationResult) ->
         return
 
     event_time = float(attack_times[0])
-    heal_amount = effect.heal_amount(state.level, state.champion_stats, state.is_melee,)
+    heal_amount = effect.heal_amount(state.level, state.champion_stats, state.is_melee)
     move_speed = effect.bonus_move_speed_percent(state.is_melee)
     movement_event = {
         "time": event_time,

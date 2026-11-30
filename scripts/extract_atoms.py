@@ -57,12 +57,7 @@ DEFAULT_OUT = ROOT / "data" / "atoms"
 CHAMPIONS_FILE = ROOT / "data" / "champions.json"
 
 # Wiki damageType values -> atom vocabulary damage_type values.
-_WIKI_DAMAGE_TYPE_MAP = {
-    "MAGIC_DAMAGE": "magic",
-    "PHYSICAL_DAMAGE": "physical",
-    "TRUE_DAMAGE": "true",
-    "OTHER_DAMAGE": "other",
-}
+_WIKI_DAMAGE_TYPE_MAP = {"MAGIC_DAMAGE": "magic", "PHYSICAL_DAMAGE": "physical", "TRUE_DAMAGE": "true", "OTHER_DAMAGE": "other"}
 
 # Ability-name tokens too generic to attribute a SpellObject to an ability.
 _STOP_TOKENS = {
@@ -147,9 +142,7 @@ SHORT_KEYWORD_MAX = 3
 GENERIC_THRESHOLD = 0.032
 
 
-def keyword_matches(
-    nk: str, ktoks: list[str], obj_tokens: Collection[str], obj_hay: str
-) -> bool:
+def keyword_matches(nk: str, ktoks: list[str], obj_tokens: Collection[str], obj_hay: str) -> bool:
     """True if a normalized keyword matches an object's token set / haystack."""
     if nk in obj_tokens:
         return True
@@ -479,9 +472,7 @@ def strip_champ_prefix(name: str, champ_norm: str) -> str:
     return name
 
 
-def object_features(
-    obj: Mapping[str, Any], key: str, champ_norm: str
-) -> dict[str, Any]:
+def object_features(obj: Mapping[str, Any], key: str, champ_norm: str) -> dict[str, Any]:
     sp = obj.get("mSpell") or {}
     name = obj.get("mScriptName") or obj.get("ObjectName") or key.rsplit("/", 1)[-1]
     alt = sp.get("mAlternateName") or ""
@@ -500,9 +491,7 @@ def object_features(
     if isinstance(dvs_raw, dict):
         dvs = [str(k) for k in dvs_raw]
     else:
-        dvs = [
-            dv.get("name") for dv in dvs_raw if isinstance(dv, dict) and dv.get("name")
-        ]
+        dvs = [dv.get("name") for dv in dvs_raw if isinstance(dv, dict) and dv.get("name")]
     buff_desc = ""
     if isinstance(obj.get("mBuff"), dict):
         buff_desc = obj["mBuff"].get("mDescription") or ""
@@ -545,13 +534,7 @@ def infer_trigger(feat: Mapping) -> str:
         return "on_takedown"
     if "execute" in toks or ("cap" in toks and "damage" in toks):
         return "threshold"
-    if feat["has_buff"] or name_toks & {
-        "buff",
-        "passive",
-        "stacks",
-        "counter",
-        "marker",
-    }:
+    if feat["has_buff"] or name_toks & {"buff", "passive", "stacks", "counter", "marker"}:
         return "on_effect"
     if any(c and c > 0 for c in feat["cooldown"]):
         return "on_cast"
@@ -632,11 +615,7 @@ def _entry_name_tokens(name: str, champ_norm: str = "") -> set[str]:
     carries no ability-discriminating signal."""
     toks = {t for t in tokens(name) if len(t) > 3 and t not in _STOP_TOKENS}
     if champ_norm:
-        toks = {
-            t
-            for t in toks
-            if not (champ_norm in t or (len(t) >= 4 and t in champ_norm))
-        }
+        toks = {t for t in toks if not (champ_norm in t or (len(t) >= 4 and t in champ_norm))}
     return toks
 
 
@@ -655,9 +634,7 @@ def _entry_token_hits(entry_toks: set[str], obj_toks: set[str]) -> int:
     return len(hits)
 
 
-def _best_entry_match(
-    entries: Iterable[WikiEntry], obj_toks: set[str], champ_norm: str = ""
-) -> WikiEntry | None:
+def _best_entry_match(entries: Iterable[WikiEntry], obj_toks: set[str], champ_norm: str = "") -> WikiEntry | None:
     """Best ability entry by name-token overlap with the object's name.
 
     Returns None when nothing matches or the best match is tied (ambiguous),
@@ -675,9 +652,7 @@ def _best_entry_match(
     return best[0]
 
 
-def _slot_damage_type(
-    entries: Iterable[WikiEntry], slot: str, obj_toks: set[str], champ_norm: str = ""
-) -> str | None:
+def _slot_damage_type(entries: Iterable[WikiEntry], slot: str, obj_toks: set[str], champ_norm: str = "") -> str | None:
     """Wiki damage type for one ability slot.
 
     Slots whose entries agree (or have a single non-null type) resolve
@@ -694,9 +669,7 @@ def _slot_damage_type(
     return None
 
 
-def wiki_object_slot(
-    entries: list[WikiEntry], champ_norm: str, name: str, alt: str
-) -> tuple[str | None, WikiEntry | None, set[str]]:
+def wiki_object_slot(entries: list[WikiEntry], champ_norm: str, name: str, alt: str) -> tuple[str | None, WikiEntry | None, set[str]]:
     """Which ability slot a SpellObject belongs to, with the entry it matched.
 
     Matching order, all driven by data/champions.json (no champion names
@@ -717,12 +690,7 @@ def wiki_object_slot(
     stripped = strip_champ_prefix(name, champ_norm)
     if stripped != name and stripped:
         first, rest = stripped[0], stripped[1:]
-        if first in "PQWER" and (
-            not rest
-            or rest[0].isupper()
-            or rest[0].isdigit()
-            or stripped.startswith("Passive")
-        ):
+        if first in "PQWER" and (not rest or rest[0].isupper() or rest[0].isdigit() or stripped.startswith("Passive")):
             return first, None, obj_toks
     slot_toks = [t.upper() for t in obj_toks if t in "pqwer"]
     if len(slot_toks) == 1:
@@ -733,9 +701,7 @@ def wiki_object_slot(
     return best[0], best, obj_toks
 
 
-def wiki_damage_type(
-    entries: list[WikiEntry], champ_norm: str, name: str, alt: str
-) -> str | None:
+def wiki_damage_type(entries: list[WikiEntry], champ_norm: str, name: str, alt: str) -> str | None:
     """Best wiki damage type for a SpellObject, or None (never a guess).
 
     The slot comes from :func:`wiki_object_slot`; a slot resolved by name
@@ -818,10 +784,7 @@ def _ally_sentence(text: str) -> bool:
         for position in ally_at:
             # the ally as the agent of the benefit
             preceding = [
-                i
-                for i, w in enumerate(words[:position])
-                if w in _AGENT_MARKERS
-                and not any(b in range(i, position) for b in benefit_at)
+                i for i, w in enumerate(words[:position]) if w in _AGENT_MARKERS and not any(b in range(i, position) for b in benefit_at)
             ]
             if preceding:
                 continue
@@ -861,14 +824,7 @@ def load_wiki_ally_slots() -> dict[str, set[str]]:
 
 
 def ally_targeted(
-    atom_id: str,
-    target: str,
-    *,
-    entries: list[WikiEntry],
-    ally_slots: set[str],
-    champ_norm: str,
-    name: str,
-    alt: str,
+    atom_id: str, target: str, *, entries: list[WikiEntry], ally_slots: set[str], champ_norm: str, name: str, alt: str
 ) -> bool:
     """Whether a self-read benefit atom is really an ally-targeted one.
 
@@ -879,9 +835,7 @@ def ally_targeted(
     if target != "self" or not ally_slots:
         return False
     family = atom_id.split(".", 1)[0]
-    eligible = (
-        family == "heal-shield" and atom_id not in ENEMY_HEAL_ATOMS
-    ) or atom_id in _ALLY_ELIGIBLE_ATOMS
+    eligible = (family == "heal-shield" and atom_id not in ENEMY_HEAL_ATOMS) or atom_id in _ALLY_ELIGIBLE_ATOMS
     if not eligible:
         return False
     slot, _best, _toks = wiki_object_slot(entries, champ_norm, name, alt)
@@ -933,11 +887,7 @@ def classify_object(
             if not keyword_matches(nk, ktoks, feat["toks"], feat["hay"]):
                 continue
             name_prefix = any(len(t) > len(nk) and t.startswith(nk) for t in name_toks)
-            if (
-                nk in name_toks
-                or name_prefix
-                or (len(ktoks) >= 2 and all(t in name_toks for t in ktoks))
-            ):
+            if nk in name_toks or name_prefix or (len(ktoks) >= 2 and all(t in name_toks for t in ktoks)):
                 matched_nk = nk
                 break
         if matched_nk is not None:
@@ -947,9 +897,7 @@ def classify_object(
     # generic execute rule: an ultimate-tagged damage spell whose data values
     # carry a damage cap is an execute (below-health-threshold kill).
     is_ult = any(t.startswith("Trait_Ultimate") for t in feat["tags"])
-    if "execute" in feat["toks"] or (
-        is_ult and "cap" in feat["toks"] and "damage" in feat["toks"]
-    ):
+    if "execute" in feat["toks"] or (is_ult and "cap" in feat["toks"] and "damage" in feat["toks"]):
         hits.setdefault("damage.execute", "damage")
         evidence.setdefault("damage.execute", "rule:execute")
     # generic crit-event rule: script names like "XxxCritAttack" carry the
@@ -1015,17 +963,13 @@ def extract_champion(
         # authoritative when an ability match is found; token inference
         # remains the fallback (and the only source for unmatched objects).
         if wiki_types is not None:
-            wiki_type = wiki_damage_type(
-                wiki_types.get(champ_norm, []), champ_norm, feat["name"], feat["alt"]
-            )
+            wiki_type = wiki_damage_type(wiki_types.get(champ_norm, []), champ_norm, feat["name"], feat["alt"])
             if wiki_type is not None:
                 dmg_type = wiki_type
         params = {
             "cooldown_rank1": feat["cooldown"][0] if feat["cooldown"] else None,
             "cooldown_rank_max": feat["cooldown"][-1] if feat["cooldown"] else None,
-            "range": (
-                feat["range"][0] if feat["range"] and feat["range"][0] < 50000 else None
-            ),
+            "range": (feat["range"][0] if feat["range"] and feat["range"][0] < 50000 else None),
             "damage_type": dmg_type,
             "affects_type_flags": feat["affects_type_flags"],
         }
@@ -1070,11 +1014,7 @@ def extract_champion(
                 "provenance": {
                     "wiki": list(vocab[atom_id].get("wiki_pages", [])),
                     "binary": [key],
-                    "evidence": (
-                        f"{ev or 'unknown'}+wiki-ally"
-                        if ally_evidence
-                        else (ev or "unknown")
-                    ),
+                    "evidence": (f"{ev or 'unknown'}+wiki-ally" if ally_evidence else (ev or "unknown")),
                 },
             }
 
@@ -1095,10 +1035,7 @@ def extract_champion(
                     "target_policy": "self",
                     "parameters": {},
                     "provenance": {
-                        "wiki": [
-                            *list(vocab.get(atom_id, {}).get("wiki_pages", [])),
-                            entry.get("wiki_name", ""),
-                        ],
+                        "wiki": [*list(vocab.get(atom_id, {}).get("wiki_pages", [])), entry.get("wiki_name", "")],
                         "binary": [],
                         "source": "wiki-map",
                         "evidence": "wiki-map",
@@ -1166,29 +1103,9 @@ def extract_champion(
                 "atom_id": atom_id,
                 "family": family,
                 "behavior": name,
-                "trigger": infer_trigger(
-                    object_features(
-                        {"__type": "SpellObject", "mScriptName": name},
-                        entry["object"],
-                        champ_norm,
-                    )
-                ),
-                "target_policy": next(
-                    (
-                        a["target_policy"]
-                        for (aid, _b), a in atoms.items()
-                        if aid == atom_id and _b == parent
-                    ),
-                    "enemy",
-                ),
-                "parameters": next(
-                    (
-                        a["parameters"]
-                        for (aid, _b), a in atoms.items()
-                        if aid == atom_id and _b == parent
-                    ),
-                    {},
-                ),
+                "trigger": infer_trigger(object_features({"__type": "SpellObject", "mScriptName": name}, entry["object"], champ_norm)),
+                "target_policy": next((a["target_policy"] for (aid, _b), a in atoms.items() if aid == atom_id and _b == parent), "enemy"),
+                "parameters": next((a["parameters"] for (aid, _b), a in atoms.items() if aid == atom_id and _b == parent), {}),
                 "provenance": {
                     "wiki": list(vocab[atom_id].get("wiki_pages", [])),
                     "binary": [entry["object"]],
@@ -1205,9 +1122,7 @@ def extract_champion(
             champ_json = json.loads(Path("data/champions.json").read_text())
             champ_text = " ".join(
                 str(e.get("description", ""))
-                for ab in (
-                    champ_json.get(champ_name, {}).get("abilities") or {}
-                ).values()
+                for ab in (champ_json.get(champ_name, {}).get("abilities") or {}).values()
                 for a_ in ab[:1]
                 for e in (a_.get("effects") or [])
             ).lower()
@@ -1218,11 +1133,7 @@ def extract_champion(
                         a["provenance"]["ghost"] = "removed-kit-leftover"
         except (OSError, ValueError, KeyError):
             pass
-    return {
-        "champion": champ_name,
-        "atoms": list(atoms.values()),
-        "unclassified": still_unclassified,
-    }
+    return {"champion": champ_name, "atoms": list(atoms.values()), "unclassified": still_unclassified}
 
 
 def champion_key(name: str) -> str:
@@ -1266,10 +1177,7 @@ def compute_damage_type_stats(results: Iterable[dict[str, Any]]) -> dict[str, An
 
 
 def build_report(
-    results: list[dict[str, Any]],
-    vocab: Mapping[str, dict[str, Any]],
-    sanity: list[dict[str, Any]],
-    suggestions: list[str],
+    results: list[dict[str, Any]], vocab: Mapping[str, dict[str, Any]], sanity: list[dict[str, Any]], suggestions: list[str]
 ) -> dict[str, Any]:
     total_atoms = 0
     total_unclassified = 0
@@ -1296,14 +1204,8 @@ def build_report(
         for fam, c in r["family_counts"].items():
             totals[fam] = totals.get(fam, 0) + c
     return {
-        "classifier": (
-            "scripts/extract_atoms.py (v2.1 data-driven: wiki-atoms vocab + wiki "
-            "damage-type bridge)"
-        ),
-        "vocab": {
-            "atom_count": len(vocab),
-            "families": sorted({a["family"] for a in vocab.values()}),
-        },
+        "classifier": ("scripts/extract_atoms.py (v2.1 data-driven: wiki-atoms vocab + wiki " "damage-type bridge)"),
+        "vocab": {"atom_count": len(vocab), "families": sorted({a["family"] for a in vocab.values()})},
         "champions": champions,
         "totals": {
             "champions_processed": len(results),
@@ -1322,16 +1224,8 @@ def build_report(
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument(
-        "--champions",
-        default=None,
-        help="comma-separated champion names (default: 173-wiki-champion universe)",
-    )
-    ap.add_argument(
-        "--all-bins",
-        action="store_true",
-        help="process every WAD entity including TFT/test champions",
-    )
+    ap.add_argument("--champions", default=None, help="comma-separated champion names (default: 173-wiki-champion universe)")
+    ap.add_argument("--all-bins", action="store_true", help="process every WAD entity including TFT/test champions")
     ap.add_argument("--out", default=str(DEFAULT_OUT))
     args = ap.parse_args(argv)
 
@@ -1343,18 +1237,12 @@ def main(argv: list[str] | None = None) -> int:
     bin_files = sorted(BIN_DIR.glob("*.bin.json"))
     if args.champions:
         wanted = {champion_key(c) for c in args.champions.split(",") if c.strip()}
-        bin_files = [
-            f for f in bin_files if champion_key(f.name[: -len(".bin.json")]) in wanted
-        ]
+        bin_files = [f for f in bin_files if champion_key(f.name[: -len(".bin.json")]) in wanted]
     elif not args.all_bins:
         # default universe: the 173 wiki champions (excludes TFT/test entities)
         champ_data = json.loads(Path("data/champions.json").read_text())
         universe = {champion_key(n) for n in champ_data}
-        bin_files = [
-            f
-            for f in bin_files
-            if champion_key(f.name[: -len(".bin.json")]) in universe
-        ]
+        bin_files = [f for f in bin_files if champion_key(f.name[: -len(".bin.json")]) in universe]
     if not bin_files:
         print("no champion binaries matched", file=sys.stderr)
         return 2
@@ -1384,19 +1272,11 @@ def main(argv: list[str] | None = None) -> int:
                 atom_relations=atom_relations,
             )
         )
-        (out / f"{champ}.atoms.json").write_text(
-            json.dumps(results[-1]["atoms"], indent=1)
-        )
+        (out / f"{champ}.atoms.json").write_text(json.dumps(results[-1]["atoms"], indent=1))
 
     (out / "atom-summary.json").write_text(json.dumps(build_summary(results), indent=1))
     (out / "unclassified.json").write_text(
-        json.dumps(
-            [
-                {"champion": r["champion"], "unclassified": r["unclassified"]}
-                for r in results
-            ],
-            indent=1,
-        )
+        json.dumps([{"champion": r["champion"], "unclassified": r["unclassified"]} for r in results], indent=1)
     )
 
     # sanity checks + suggestions are produced by the caller for a curated set;
@@ -1421,18 +1301,14 @@ def main(argv: list[str] | None = None) -> int:
         for a in r["atoms"]:
             fam_totals[a["family"]] = fam_totals.get(a["family"], 0) + 1
     n_un = sum(len(r["unclassified"]) for r in results)
-    print(
-        f"classified {sum(len(r['atoms']) for r in results)} atoms across {len(results)} champions"
-    )
+    print(f"classified {sum(len(r['atoms']) for r in results)} atoms across {len(results)} champions")
     for fam, c in sorted(fam_totals.items()):
         print(f"  {fam}: {c}")
     print(f"unclassified spell objects: {n_un}")
     return 0
 
 
-def build_sanity_and_suggestions(
-    results: Iterable[dict[str, Any]],
-) -> tuple[list[dict[str, Any]], list[str]]:
+def build_sanity_and_suggestions(results: Iterable[dict[str, Any]]) -> tuple[list[dict[str, Any]], list[str]]:
     """Sanity checks for curated mechanics + classifier improvement list."""
     by_champ = {r["champion"]: r for r in results}
     sanity = []
@@ -1448,10 +1324,7 @@ def build_sanity_and_suggestions(
                 ok = a["atom_id"] == atom_id
                 if ok and key_hint is not None:
                     ok = (
-                        any(
-                            key_hint.lower() in k.lower()
-                            for k in a["provenance"]["binary"]
-                        )
+                        any(key_hint.lower() in k.lower() for k in a["provenance"]["binary"])
                         or key_hint.lower() in a["behavior"].lower()
                         or a["provenance"].get("source") == "wiki-map"
                     )
@@ -1461,30 +1334,13 @@ def build_sanity_and_suggestions(
         passed = found is not None
         evidence = []
         if r:
-            evidence.extend(
-                f"{a['atom_id']} @ {a['behavior']} ({a['trigger']})"
-                for a in r["atoms"]
-                if a["atom_id"] == atom_id
-            )
+            evidence.extend(f"{a['atom_id']} @ {a['behavior']} ({a['trigger']})" for a in r["atoms"] if a["atom_id"] == atom_id)
         sanity.append(
-            {
-                "mechanic": label,
-                "champion": champ,
-                "atom_id": atom_id,
-                "passed": passed,
-                "evidence": evidence,
-                "note": extra or "",
-            }
+            {"mechanic": label, "champion": champ, "atom_id": atom_id, "passed": passed, "evidence": evidence, "note": extra or ""}
         )
         return found
 
-    check(
-        "Vladimir Transfusion heal",
-        "vladimir",
-        "heal-shield.heal",
-        "TransfusionHeal",
-        extra="VladimirQ also carries Trait_ActiveHeal.",
-    )
+    check("Vladimir Transfusion heal", "vladimir", "heal-shield.heal", "TransfusionHeal", extra="VladimirQ also carries Trait_ActiveHeal.")
     check(
         "Gnar transform (Rage Gene)",
         "gnar",
@@ -1493,19 +1349,9 @@ def build_sanity_and_suggestions(
         extra="GnarFuryGeneration maps to fury/rage resource atom.",
     )
     check(
-        "Jinx execute reset (Get Excited!)",
-        "jinx",
-        "damage.execute",
-        "JinxR",
-        extra="JinxPassiveKill is tagged on_takedown (kill token).",
+        "Jinx execute reset (Get Excited!)", "jinx", "damage.execute", "JinxR", extra="JinxPassiveKill is tagged on_takedown (kill token)."
     )
-    check(
-        "Pyke execute (Death from Below)",
-        "pyke",
-        "damage.execute",
-        "PykeR",
-        extra="via generic rule: ultimate + damage-cap datavalue.",
-    )
+    check("Pyke execute (Death from Below)", "pyke", "damage.execute", "PykeR", extra="via generic rule: ultimate + damage-cap datavalue.")
     check(
         "Senna soul stacking (Absolution)",
         "senna",
@@ -1520,13 +1366,7 @@ def build_sanity_and_suggestions(
         "NamiW",
         extra="wiki-ally bridge: the binaries carry no targeting data for it.",
     )
-    check(
-        "Thresh ally shield (Dark Passage) reads ally",
-        "thresh",
-        "heal-shield.shield",
-        "ThreshW",
-        extra="wiki-ally bridge.",
-    )
+    check("Thresh ally shield (Dark Passage) reads ally", "thresh", "heal-shield.shield", "ThreshW", extra="wiki-ally bridge.")
     check(
         "Neeko transform (Inherent Glamour)",
         "neeko",
@@ -1550,72 +1390,16 @@ def build_sanity_and_suggestions(
         "SennaQ",
         extra="Trait_ActiveHeal + BaseHeal datavalue; target should be ally/self.",
     )
-    check(
-        "Thresh W ally shield (Dark Passage)",
-        "thresh",
-        "heal-shield.shield",
-        "ThreshW",
-        extra="Trait_Shield + ShieldPerSoul datavalue.",
-    )
-    check(
-        "Kayle W ally heal",
-        "kayle",
-        "heal-shield.heal",
-        "KayleW",
-        extra="ally-targeted heal via Trait_ActiveHeal.",
-    )
-    check(
-        "Twitch Q stealth (Ambush)",
-        "twitch",
-        "vision-economy.stealth",
-        "HideInShadows",
-        extra="Trait_Invisibility.",
-    )
-    check(
-        "Malzahar voidling summon",
-        "malzahar",
-        "stack-transform-summon-resource.summon",
-        "MalzaharW",
-        extra="Trait_Pet summon.",
-    )
-    check(
-        "Annie Tibbers summon",
-        "annie",
-        "stack-transform-summon-resource.summon",
-        "EmpoweredTibbers",
-        extra="Trait_Pet summon.",
-    )
-    check(
-        "LeBlanc clone",
-        "leblanc",
-        "stack-transform-summon-resource.clone",
-        "MirrorImage",
-        extra="Trait_CreateClone.",
-    )
-    check(
-        "Darius R execute reset",
-        "darius",
-        "interaction.attack-reset",
-        "NoxianTactics",
-        extra="Trait_AttackReset on ultimate.",
-    )
-    check(
-        "Teemo poison DoT", "teemo", "damage.dot", "TeemoR", extra="Trait_DoT poison."
-    )
-    check(
-        "Ashe slow",
-        "ashe",
-        "crowd-control-mobility.slow",
-        "Ashe",
-        extra="PositiveEffect_MoveBlock slow.",
-    )
-    check(
-        "Lee Sin dash",
-        "leesin",
-        "crowd-control-mobility.dash",
-        "LeeSinQ",
-        extra="Trait_PlayerSelectedDashDirection.",
-    )
+    check("Thresh W ally shield (Dark Passage)", "thresh", "heal-shield.shield", "ThreshW", extra="Trait_Shield + ShieldPerSoul datavalue.")
+    check("Kayle W ally heal", "kayle", "heal-shield.heal", "KayleW", extra="ally-targeted heal via Trait_ActiveHeal.")
+    check("Twitch Q stealth (Ambush)", "twitch", "vision-economy.stealth", "HideInShadows", extra="Trait_Invisibility.")
+    check("Malzahar voidling summon", "malzahar", "stack-transform-summon-resource.summon", "MalzaharW", extra="Trait_Pet summon.")
+    check("Annie Tibbers summon", "annie", "stack-transform-summon-resource.summon", "EmpoweredTibbers", extra="Trait_Pet summon.")
+    check("LeBlanc clone", "leblanc", "stack-transform-summon-resource.clone", "MirrorImage", extra="Trait_CreateClone.")
+    check("Darius R execute reset", "darius", "interaction.attack-reset", "NoxianTactics", extra="Trait_AttackReset on ultimate.")
+    check("Teemo poison DoT", "teemo", "damage.dot", "TeemoR", extra="Trait_DoT poison.")
+    check("Ashe slow", "ashe", "crowd-control-mobility.slow", "Ashe", extra="PositiveEffect_MoveBlock slow.")
+    check("Lee Sin dash", "leesin", "crowd-control-mobility.dash", "LeeSinQ", extra="Trait_PlayerSelectedDashDirection.")
     check(
         "Heimerdinger turret summon",
         "heimerdinger",

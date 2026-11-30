@@ -27,28 +27,14 @@ if str(ROOT / "scripts") not in sys.path:
 
 import golden_snapshot
 
-from src.calculator.cast_dependency import (
-    CastDependencyError,
-    expand_user_order,
-    orderable_slots,
-)
-from src.calculator.champions import (
-    parse_champion_abilities,
-    registered_champion_names,
-)
+from src.calculator.cast_dependency import CastDependencyError, expand_user_order, orderable_slots
+from src.calculator.champions import parse_champion_abilities, registered_champion_names
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.rotation.cast_schedule import _ridden_parent_slot
 from src.calculator.fight_params import FightParams
-from src.calculator.fight_request_bounds import (
-    CAST_SLOT_SPELLING,
-    cast_slot_surface,
-    validate_cast_order_shape,
-)
+from src.calculator.fight_request_bounds import CAST_SLOT_SPELLING, cast_slot_surface, validate_cast_order_shape
 from src.calculator.pipeline import run_fight
-from src.calculator.scenario import (
-    parse_scenario_request,
-    resolve_scenario,
-)
+from src.calculator.scenario import parse_scenario_request, resolve_scenario
 from src.calculator.stats import calculate_total_stats
 
 SRC = ROOT / "src" / "calculator"
@@ -66,12 +52,7 @@ def _run_scenario(name):
     """Run a named coupled scenario's main attacker through the public path."""
     parsed = parse_scenario_request(dict(_scenario(name).request), deterministic=True)
     resolved = resolve_scenario(parsed)
-    return run_fight(
-        resolved.champion_data,
-        parsed.level,
-        list(resolved.items),
-        resolved.fight_params,
-    )
+    return run_fight(resolved.champion_data, parsed.level, list(resolved.items), resolved.fight_params)
 
 
 def _timeline(result):
@@ -96,11 +77,7 @@ def _syndra_kit(splinters):
             "roster_target_index": 0.0,
             "roster_target_count": 1.0,
         },
-        champion_options={
-            "splinters": splinters,
-            "fight_duration_seconds": 12.0,
-            "auto_attack_uptime": 0.0,
-        },
+        champion_options={"splinters": splinters, "fight_duration_seconds": 12.0, "auto_attack_uptime": 0.0},
     )
 
 
@@ -123,16 +100,12 @@ class TestRecastParentageHasOneAuthority:
 class TestChampionAgnosticShapeCheck:
     """What ``_validate_request_values`` and ``scenario.py`` still decide."""
 
-    @pytest.mark.parametrize(
-        "bad", ["QWER", ["Q", {}], [], ["Q", "W", "Q"], ["Q", "Q"]]
-    )
+    @pytest.mark.parametrize("bad", ["QWER", ["Q", {}], [], ["Q", "W", "Q"], ["Q", "Q"]])
     def test_malformed_orders_are_rejected(self, bad):
         with pytest.raises(ValueError):
             validate_cast_order_shape(bad, field="Cast order")
 
-    @pytest.mark.parametrize(
-        "good", [None, ["Q"], ["Q", "W"], ["R", "E", "Q", "W"], ["Q", "Q2", "W"]]
-    )
+    @pytest.mark.parametrize("good", [None, ["Q"], ["Q", "W"], ["R", "E", "Q", "W"], ["Q", "Q2", "W"]])
     def test_the_shape_check_names_no_champion(self, good):
         """It may not decide which slots exist — only that the list is well formed."""
         validate_cast_order_shape(good, field="Cast order")
@@ -169,43 +142,23 @@ class TestPartialOrdersAreRunnable:
     request parameter and not merely an internal shape rule.
     """
 
-    @pytest.mark.parametrize(
-        ("order", "expected_rows"),
-        [
-            (["Q"], {"Q", "auto_attacks"}),
-            (["R", "Q"], {"Q", "R", "auto_attacks"}),
-        ],
-    )
-    def test_a_subset_order_runs_and_prices_only_what_it_names(
-        self, order, expected_rows
-    ):
-        result = run_fight(
-            get_champion("Ahri"), 18, [], _fight_params(cast_order=order)
-        )
+    @pytest.mark.parametrize(("order", "expected_rows"), [(["Q"], {"Q", "auto_attacks"}), (["R", "Q"], {"Q", "R", "auto_attacks"})])
+    def test_a_subset_order_runs_and_prices_only_what_it_names(self, order, expected_rows):
+        result = run_fight(get_champion("Ahri"), 18, [], _fight_params(cast_order=order))
         assert set(result["breakdown"]) == expected_rows
         assert result["rotation"]["order"] == order
 
     def test_the_subset_prices_below_the_full_rotation(self):
         """A sanity floor: fewer casts, less damage, nothing silently added."""
         totals = {
-            tuple(order): run_fight(
-                get_champion("Ahri"), 18, [], _fight_params(cast_order=order)
-            )["total_damage"]
+            tuple(order): run_fight(get_champion("Ahri"), 18, [], _fight_params(cast_order=order))["total_damage"]
             for order in (["Q"], ["R", "Q"], ["Q", "W", "E", "R"])
         }
         assert totals[("Q",)] < totals[("R", "Q")] < totals[("Q", "W", "E", "R")]
 
     def test_the_roster_path_accepts_a_subset_too(self):
         """``scenario.py`` held the second copy of the retired literal."""
-        parsed = parse_scenario_request(
-            {
-                "champion": "Ahri",
-                "level": 18,
-                "items": [],
-                "cast_order": ["Q"],
-            },
-            deterministic=True,
-        )
+        parsed = parse_scenario_request({"champion": "Ahri", "level": 18, "items": [], "cast_order": ["Q"]}, deterministic=True)
         assert parsed.fight_params.cast_order == ["Q"]
 
 
@@ -224,12 +177,7 @@ class TestOrderableSlotsAnswerTheChampionQuestion:
     """The kit decides which slots a request may name."""
 
     def test_syndra_offers_the_four_base_slots_and_not_the_recast(self):
-        assert orderable_slots(cast_slot_surface(_syndra_kit(120))) == (
-            "Q",
-            "W",
-            "E",
-            "R",
-        )
+        assert orderable_slots(cast_slot_surface(_syndra_kit(120))) == ("Q", "W", "E", "R")
 
     def test_naming_the_recast_slot_is_rejected(self):
         params = _fight_params(cast_order=["Q", "Q2", "W", "E", "R"])
@@ -292,11 +240,7 @@ class TestOrderableSlotsAnswerTheChampionQuestion:
                 if not entry.get("recast_of"):
                     unstamped.append((name, slot))
         assert unstamped == []
-        assert cast_shaped == [
-            ("Ambessa", "Q2"),
-            ("Camille", "Q2"),
-            ("Syndra", "Q2"),
-        ]
+        assert cast_shaped == [("Ambessa", "Q2"), ("Camille", "Q2"), ("Syndra", "Q2")]
 
     def test_rider_rows_are_not_cast_slots(self):
         """Briar's Frenzy swing is priced through its own atoms, never ordered."""
@@ -314,10 +258,7 @@ class TestOrderableSlotsAnswerTheChampionQuestion:
                 "roster_target_index": 0.0,
                 "roster_target_count": 1.0,
             },
-            champion_options={
-                "fight_duration_seconds": 5.0,
-                "auto_attack_uptime": 0.0,
-            },
+            champion_options={"fight_duration_seconds": 5.0, "auto_attack_uptime": 0.0},
         )
         assert "W_frenzy" in kit
         assert "W_frenzy" not in cast_slot_surface(kit)
@@ -336,10 +277,7 @@ class TestThePostParseCallSiteAsksOneQuestion:
     """
 
     def test_a_prevalidated_caller_is_not_revalidated(self):
-        params = _fight_params(
-            cast_order=["Q", "W", "E", "R"],
-            ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        )
+        params = _fight_params(cast_order=["Q", "W", "E", "R"], ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
         with pytest.raises(ValueError, match="requires champion level"):
             params.validate_for_champion("Syndra", 6)
         result = run_fight(get_champion("Syndra"), 6, [], params, validated=True)
@@ -354,22 +292,11 @@ class TestExpansionReinsertsTheRecast:
     """``expand_user_order`` folds a live recast in after its parent."""
 
     def test_the_live_recast_follows_its_parent(self):
-        assert expand_user_order(["Q", "W", "E", "R"], _syndra_kit(120)) == [
-            "Q",
-            "Q2",
-            "W",
-            "E",
-            "R",
-        ]
+        assert expand_user_order(["Q", "W", "E", "R"], _syndra_kit(120)) == ["Q", "Q2", "W", "E", "R"]
 
     def test_an_absent_recast_changes_nothing(self):
         """Below 40 splinters there is no second charge to fold in."""
-        assert expand_user_order(["Q", "W", "E", "R"], _syndra_kit(39)) == [
-            "Q",
-            "W",
-            "E",
-            "R",
-        ]
+        assert expand_user_order(["Q", "W", "E", "R"], _syndra_kit(39)) == ["Q", "W", "E", "R"]
 
 
 class TestTheCustomOrderPinScenario:
@@ -402,25 +329,13 @@ class TestTheCustomOrderPinScenario:
         """39 splinters: no recast is live, so the order is what was asked."""
         result = _run_scenario("syndra_custom_order_39")
         assert "Q2" not in result["breakdown"]
-        assert [slot for _, slot in _timeline(result)] == [
-            "Q",
-            "W",
-            "E",
-            "R",
-            "Q",
-            "W",
-            "Q",
-        ]
+        assert [slot for _, slot in _timeline(result)] == ["Q", "W", "E", "R", "Q", "W", "Q"]
 
     def test_the_roster_path_accepts_the_same_request(self):
         """``scenario.py`` held the second copy of the retired literal."""
-        parsed = parse_scenario_request(
-            dict(_scenario("syndra_custom_order_120").request), deterministic=True
-        )
+        parsed = parse_scenario_request(dict(_scenario("syndra_custom_order_120").request), deterministic=True)
         resolved = resolve_scenario(parsed)
-        assert [ally.request.cast_order for ally in resolved.allies] == [
-            ["Q", "W", "E", "R"]
-        ]
+        assert [ally.request.cast_order for ally in resolved.allies] == [["Q", "W", "E", "R"]]
 
 
 class TestTheRecastCastCountRuleStaysScoped:
@@ -439,9 +354,7 @@ class TestTheRecastCastCountRuleStaysScoped:
         for name in ("Syndra", "Camille", "Ambessa"):
             kit = _syndra_kit(120) if name == "Syndra" else _parsed_kit(name)
             for slot, entry in kit.items():
-                if entry.get("recast_of") and not float(
-                    entry.get("cooldown", 0.0) or 0
-                ):
+                if entry.get("recast_of") and not float(entry.get("cooldown", 0.0) or 0):
                     zero_cooldown.append((name, slot))
         assert zero_cooldown == [("Syndra", "Q2")]
 
@@ -481,9 +394,7 @@ class TestTheRotationReceiptNamesTheRecastOnce:
 
     @pytest.mark.parametrize("champion", ["Camille", "Ambessa"])
     def test_one_recast_sentence_per_stamped_pair(self, champion):
-        result = run_fight(
-            get_champion(champion), 18, [], _fight_params(one_rotation=False)
-        )
+        result = run_fight(get_champion(champion), 18, [], _fight_params(one_rotation=False))
         sources = result["rotation"]["sources"]
         recast = [line for line in sources if "recast" in line]
         assert recast == ["Q2 is the recast of Q — Q2 is Q's recast (recast_of atom)"]
@@ -510,10 +421,7 @@ def _roster_kit(champion):
             "roster_target_index": 0.0,
             "roster_target_count": 1.0,
         },
-        champion_options={
-            "fight_duration_seconds": 12.0,
-            "auto_attack_uptime": 0.5,
-        },
+        champion_options={"fight_duration_seconds": 12.0, "auto_attack_uptime": 0.5},
     )
 
 

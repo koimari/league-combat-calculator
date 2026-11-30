@@ -28,13 +28,7 @@ from tests.app_config import app_config
 
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
-_AMBLESSA = {
-    "champion": "Ambessa",
-    "level": 18,
-    "items": [],
-    "role": "top",
-    "ability_ranks": _RANKS,
-}
+_AMBLESSA = {"champion": "Ambessa", "level": 18, "items": [], "role": "top", "ability_ranks": _RANKS}
 
 
 @pytest.fixture(autouse=True)
@@ -56,24 +50,12 @@ def _bis(payload: dict) -> dict:
 
 
 def _enemy(champion: str, **overrides) -> dict:
-    enemy = {
-        "champion": champion,
-        "level": 18,
-        "items": [],
-        "role": "top",
-        "ability_ranks": _RANKS,
-    }
+    enemy = {"champion": champion, "level": 18, "items": [], "role": "top", "ability_ranks": _RANKS}
     enemy.update(overrides)
     return enemy
 
 
-def _timed_bis(
-    champion: str,
-    role: str,
-    *,
-    slot_kind: str = "item",
-    role_quest_complete: bool = False,
-) -> dict:
+def _timed_bis(champion: str, role: str, *, slot_kind: str = "item", role_quest_complete: bool = False) -> dict:
     return _bis(
         {
             "champion": champion,
@@ -114,27 +96,12 @@ def _certified_names(body: dict) -> set[str]:
 )
 def test_annul_spell_shield_is_ready_and_blocks_one_typed_ability(item, blocked_source):
     """The shield is ready at fight start and consumes exactly one ability."""
-    body = _calculate(
-        {
-            "champion": "Ziggs",
-            "level": 18,
-            "enemies": [_enemy("Kai'Sa", items=[item])],
-        }
-    )
+    body = _calculate({"champion": "Ziggs", "level": 18, "enemies": [_enemy("Kai'Sa", items=[item])]})
     target = body["targets"][0]
-    assert target["target"]["starting_defenses"]["spell_shield"] == {
-        "ready": True,
-        "source": blocked_source,
-    }
-    kaisa = next(
-        row for row in body["combat"]["participants"] if row["champion"] == "Kai'Sa"
-    )
+    assert target["target"]["starting_defenses"]["spell_shield"] == {"ready": True, "source": blocked_source}
+    kaisa = next(row for row in body["combat"]["participants"] if row["champion"] == "Kai'Sa")
     assert kaisa["survival"]["spell_shield_used"] is True
-    blocked = [
-        event
-        for event in body["combat"]["events"]
-        if event.get("skipped_reason") == "spell_shield"
-    ]
+    blocked = [event for event in body["combat"]["events"] if event.get("skipped_reason") == "spell_shield"]
     assert len(blocked) == 1
     assert all(event["spell_shield_source"] == blocked_source for event in blocked)
 
@@ -164,9 +131,7 @@ def test_verdant_barrier_bis_exclusion_is_documented():
     assert 3102 in data.get("buildsInto", [])
     body = _timed_bis("Ahri", "mid")
     assert "Verdant Barrier" not in _certified_names(body)
-    assert "Verdant Barrier" not in {
-        row.get("name") for row in body.get("withheld_candidates", [])
-    }
+    assert "Verdant Barrier" not in {row.get("name") for row in body.get("withheld_candidates", [])}
 
 
 # ── Celestial Opposition ─────────────────────────────────────────────────────
@@ -179,14 +144,7 @@ def test_celestial_opposition_blessed_reduction_resolves_in_ledger():
             "level": 18,
             "role": "support",
             "role_quest_complete": True,
-            "enemies": [
-                _enemy(
-                    "Galio",
-                    role="support",
-                    role_quest_complete=True,
-                    items=["Celestial Opposition"],
-                )
-            ],
+            "enemies": [_enemy("Galio", role="support", role_quest_complete=True, items=["Celestial Opposition"])],
         }
     )
     target = body["targets"][0]
@@ -196,14 +154,10 @@ def test_celestial_opposition_blessed_reduction_resolves_in_ledger():
     reduced = [
         event
         for event in body["combat"]["events"]
-        if event.get("incoming_damage_multiplier") == pytest.approx(0.65)
-        and event.get("target") == "enemy:Galio"
+        if event.get("incoming_damage_multiplier") == pytest.approx(0.65) and event.get("target") == "enemy:Galio"
     ]
     assert reduced
-    assert all(
-        event["incoming_damage_source"] == "Celestial Opposition — Blessed"
-        for event in reduced
-    )
+    assert all(event["incoming_damage_source"] == "Celestial Opposition — Blessed" for event in reduced)
 
 
 def test_celestial_opposition_certifies_in_bis_for_support():
@@ -225,14 +179,7 @@ def test_armored_advance_plating_and_noxian_reactive_shield_resolve():
             "fight_mode": "timed",
             "fight_duration": 5,
             "include_auto_attacks": True,
-            "enemies": [
-                _enemy(
-                    "Galio",
-                    role="mid",
-                    role_quest_complete=True,
-                    boots="Armored Advance",
-                )
-            ],
+            "enemies": [_enemy("Galio", role="mid", role_quest_complete=True, boots="Armored Advance")],
         }
     )
     target = body["targets"][0]
@@ -241,11 +188,7 @@ def test_armored_advance_plating_and_noxian_reactive_shield_resolve():
     reactive = target["target"]["starting_defenses"]["reactive_shield"]
     assert reactive["amount"] > 0
     assert reactive["damage_type"] == "physical"
-    triggered = [
-        event
-        for event in body["combat"]["events"]
-        if event.get("reactive_shield_triggered")
-    ]
+    triggered = [event for event in body["combat"]["events"] if event.get("reactive_shield_triggered")]
     assert triggered
     receipt = triggered[0]["reactive_shield_triggered"]
     assert receipt["source"] == "Armored Advance — Noxian"
@@ -278,14 +221,12 @@ def test_armored_advance_reduces_basic_attacks_in_fight():
     autos_plain = [
         event["damage"]
         for event in plain["combat"]["events"]
-        if event.get("source") == "auto_attacks"
-        and event.get("target") == "enemy:Galio"
+        if event.get("source") == "auto_attacks" and event.get("target") == "enemy:Galio"
     ]
     autos_plated = [
         event["damage"]
         for event in plated["combat"]["events"]
-        if event.get("source") == "auto_attacks"
-        and event.get("target") == "enemy:Galio"
+        if event.get("source") == "auto_attacks" and event.get("target") == "enemy:Galio"
     ]
     assert autos_plain
     assert autos_plated
@@ -306,22 +247,14 @@ def test_bloodthirster_ichorshield_starting_state_and_overshield():
         {
             "champion": "Ziggs",
             "level": 18,
-            "enemies": [
-                _enemy(
-                    "Kai'Sa",
-                    items=["Bloodthirster"],
-                    item_options={"Bloodthirster": {"starting_ichorshield": 200}},
-                )
-            ],
+            "enemies": [_enemy("Kai'Sa", items=["Bloodthirster"], item_options={"Bloodthirster": {"starting_ichorshield": 200}})],
         }
     )
     target = body["targets"][0]
     shield = target["target"]["starting_defenses"]["ichorshield"]
     assert shield["cap"] == pytest.approx(315.0)
     assert shield["starting"] == pytest.approx(200.0)
-    assert target["target"]["starting_defenses"]["general_shield"] == pytest.approx(
-        200.0
-    )
+    assert target["target"]["starting_defenses"]["general_shield"] == pytest.approx(200.0)
 
 
 def test_bloodthirster_overshield_converts_lifesteal_excess():
@@ -336,15 +269,9 @@ def test_bloodthirster_overshield_converts_lifesteal_excess():
             "enemies": [_enemy("Galio")],
         }
     )
-    generated = [
-        event
-        for event in body["combat"]["healing_events"]
-        if event.get("ichorshield_generated") not in (None, 0.0)
-    ]
+    generated = [event for event in body["combat"]["healing_events"] if event.get("ichorshield_generated") not in (None, 0.0)]
     assert generated
-    main = next(
-        row for row in body["combat"]["participants"] if row["participant_id"] == "main"
-    )
+    main = next(row for row in body["combat"]["participants"] if row["participant_id"] == "main")
     assert main["survival"]["support_shield_received"] > 0
     assert generated[-1]["ichorshield_total"] <= 315.0
 
@@ -357,10 +284,7 @@ def test_bloodthirster_certifies_in_bis():
 # ── Sterak's Gage / Maw of Malmortius ────────────────────────────────────────
 
 
-@pytest.mark.parametrize(
-    ("item", "expected_absorbed"),
-    [("Sterak's Gage", 240.0), ("Maw of Malmortius", 290.0)],
-)
+@pytest.mark.parametrize(("item", "expected_absorbed"), [("Sterak's Gage", 240.0), ("Maw of Malmortius", 290.0)])
 def test_lifeline_threshold_shield_triggers_on_late_crossing(item, expected_absorbed):
     """Lifeline must arm on the threshold crossing at any fight time, not
     only within the first ``duration`` seconds."""
@@ -375,25 +299,15 @@ def test_lifeline_threshold_shield_triggers_on_late_crossing(item, expected_abso
         }
     )
     target = body["targets"][0]
-    assert target["target"]["starting_defenses"]["threshold_shield"]["amount"] == (
-        expected_absorbed
-    )
+    assert target["target"]["starting_defenses"]["threshold_shield"]["amount"] == (expected_absorbed)
     assert target["result"]["threshold_shield_absorbed"] == expected_absorbed
-    triggered = [
-        event
-        for event in body["combat"]["events"]
-        if event.get("threshold_shield_triggered")
-    ]
+    triggered = [event for event in body["combat"]["events"] if event.get("threshold_shield_triggered")]
     assert triggered
     assert triggered[0]["time"] > 0.0  # crossed after the opening burst
-    galio = next(
-        row for row in body["combat"]["participants"] if row["champion"] == "Galio"
-    )
+    galio = next(row for row in body["combat"]["participants"] if row["champion"] == "Galio")
     assert galio["survival"]["threshold_shield_triggered"] is True
     duration = target["target"]["starting_defenses"]["threshold_shield"]["duration"]
-    assert galio["survival"]["threshold_shield_expired_at"] == pytest.approx(
-        triggered[0]["time"] + duration
-    )
+    assert galio["survival"]["threshold_shield_expired_at"] == pytest.approx(triggered[0]["time"] + duration)
 
 
 def test_maw_lifeline_omnivamp_toggle_arms_after_trigger():
@@ -408,19 +322,11 @@ def test_maw_lifeline_omnivamp_toggle_arms_after_trigger():
         }
     )
     target = body["targets"][0]
-    assert target["target"]["starting_defenses"][
-        "maw_lifeline_omnivamp_percent"
-    ] == pytest.approx(10.0)
-    triggered = [
-        event
-        for event in body["combat"]["events"]
-        if event.get("maw_lifeline_omnivamp_activated")
-    ]
+    assert target["target"]["starting_defenses"]["maw_lifeline_omnivamp_percent"] == pytest.approx(10.0)
+    triggered = [event for event in body["combat"]["events"] if event.get("maw_lifeline_omnivamp_activated")]
     assert triggered
     assert triggered[0]["maw_lifeline_omnivamp_activated"] == pytest.approx(10.0)
-    galio = next(
-        row for row in body["combat"]["participants"] if row["champion"] == "Galio"
-    )
+    galio = next(row for row in body["combat"]["participants"] if row["champion"] == "Galio")
     # Galio's post-trigger outgoing damage must heal from the temporary vamp.
     assert galio["survival"]["healing_received"] > 0
 

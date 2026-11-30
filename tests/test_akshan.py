@@ -5,11 +5,7 @@ from functools import partial
 import pytest
 
 from src.calculator.champions import akshan
-from src.calculator.champions.akshan import (
-    _extract_double_shot_ratio,
-    _extract_e_per_shot,
-    _parse_passive_proc_damage,
-)
+from src.calculator.champions.akshan import _extract_double_shot_ratio, _extract_e_per_shot, _parse_passive_proc_damage
 from src.calculator.champions.slot_extract import extract_named
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
@@ -64,32 +60,18 @@ class TestModuleCoverage:
     def test_all_five_slots_covered(self) -> None:
         from src.calculator.champions.akshan import MODULE_COVERAGE
 
-        assert MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "no_damage",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "no_damage", "E": "modeled", "R": "modeled"}
 
 
 class TestEHeroicSwing:
     """Tests for E (Heroic Swing) — configurable shot count."""
 
     def test_e_is_physical_damage(self, akshan_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akshan_data,
-            5,
-            champion_options={"e_shots": 5},
-        )
+        _, abilities = parse_at(akshan_data, 5, champion_options={"e_shots": 5})
         assert abilities["E"]["damage_type"] == "physical"
 
     def test_e_has_cooldown(self, akshan_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akshan_data,
-            5,
-            champion_options={"e_shots": 5},
-        )
+        _, abilities = parse_at(akshan_data, 5, champion_options={"e_shots": 5})
         assert abilities["E"]["cooldown"] > 0
 
     @pytest.mark.parametrize("bonus_as", [0.0, 68.0, 250.0])
@@ -103,25 +85,13 @@ class TestEHeroicSwing:
 
     def test_e_total_scales_with_shots(self, akshan_data, parse_at) -> None:
         """E total damage should scale linearly with shot count."""
-        _, three = parse_at(
-            akshan_data,
-            5,
-            champion_options={"e_shots": 3},
-        )
-        _, six = parse_at(
-            akshan_data,
-            5,
-            champion_options={"e_shots": 6},
-        )
+        _, three = parse_at(akshan_data, 5, champion_options={"e_shots": 3})
+        _, six = parse_at(akshan_data, 5, champion_options={"e_shots": 6})
         assert abs(six["E"]["total_raw"] - three["E"]["total_raw"] * 2) < 0.1
 
     def test_e_zero_shots_excluded(self, akshan_data, parse_at) -> None:
         """E with 0 shots should not appear in results."""
-        _, abilities = parse_at(
-            akshan_data,
-            5,
-            champion_options={"e_shots": 0},
-        )
+        _, abilities = parse_at(akshan_data, 5, champion_options={"e_shots": 0})
         assert "E" not in abilities
 
 
@@ -152,9 +122,7 @@ class TestRComeuppance:
         (part,) = abilities["R"]["parts"]
         assert part.crit_effectiveness == 0.3
 
-    def test_r_part_scales_to_triple_at_full_missing_hp(
-        self, akshan_data, parse_at
-    ) -> None:
+    def test_r_part_scales_to_triple_at_full_missing_hp(self, akshan_data, parse_at) -> None:
         """R's part scales 0-200% with missing HP (x3 at fully missing)."""
         _, abilities = parse_at(akshan_data, 6)
         r = abilities["R"]
@@ -197,29 +165,15 @@ class TestPassiveDirtyFighting:
     """Tests for P (Dirty Fighting) — 3-stack magic damage proc."""
 
     def test_passive_in_results_with_procs(self, akshan_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akshan_data,
-            5,
-            champion_options={"passive_procs": 3},
-        )
+        _, abilities = parse_at(akshan_data, 5, champion_options={"passive_procs": 3})
         assert "passive" in abilities
 
-    def test_passive_not_in_results_with_zero_procs(
-        self, akshan_data, parse_at
-    ) -> None:
-        _, abilities = parse_at(
-            akshan_data,
-            5,
-            champion_options={"passive_procs": 0},
-        )
+    def test_passive_not_in_results_with_zero_procs(self, akshan_data, parse_at) -> None:
+        _, abilities = parse_at(akshan_data, 5, champion_options={"passive_procs": 0})
         assert "passive" not in abilities
 
     def test_passive_is_magic_damage(self, akshan_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akshan_data,
-            5,
-            champion_options={"passive_procs": 3},
-        )
+        _, abilities = parse_at(akshan_data, 5, champion_options={"passive_procs": 3})
         assert abilities["passive"]["damage_type"] == "magic"
 
     def test_passive_proc_damage_level1(self, akshan_data) -> None:
@@ -250,35 +204,17 @@ class TestPassiveDirtyFighting:
         """Passive should scale with 60% AP."""
         passive = akshan_data["abilities"]["P"][0]
         no_ap = _parse_passive_proc_damage(passive, 11)
-        with_ap = _parse_passive_proc_damage(
-            passive,
-            11,
-            {"ability_power": 200.0},
-        )
+        with_ap = _parse_passive_proc_damage(passive, 11, {"ability_power": 200.0})
         expected_bonus = 0.60 * 200.0
         assert abs((with_ap - no_ap) - expected_bonus) < 0.1
 
     def test_passive_proc_count_multiplies_total(self, akshan_data, parse_at) -> None:
-        _, one = parse_at(
-            akshan_data,
-            5,
-            champion_options={"passive_procs": 1},
-        )
-        _, three = parse_at(
-            akshan_data,
-            5,
-            champion_options={"passive_procs": 3},
-        )
-        assert (
-            abs(three["passive"]["total_raw"] - one["passive"]["total_raw"] * 3) < 0.1
-        )
+        _, one = parse_at(akshan_data, 5, champion_options={"passive_procs": 1})
+        _, three = parse_at(akshan_data, 5, champion_options={"passive_procs": 3})
+        assert abs(three["passive"]["total_raw"] - one["passive"]["total_raw"] * 3) < 0.1
 
     def test_passive_has_proc_count_field(self, akshan_data, parse_at) -> None:
-        _, abilities = parse_at(
-            akshan_data,
-            5,
-            champion_options={"passive_procs": 5},
-        )
+        _, abilities = parse_at(akshan_data, 5, champion_options={"passive_procs": 5})
         assert abilities["passive"]["proc_count"] == 5
 
 
@@ -287,21 +223,13 @@ class TestFightEngineIntegration:
 
     def test_double_shot_in_breakdown(self, akshan_data, parse_at) -> None:
         """Double shot should appear in the fight breakdown."""
-        stats, abilities = parse_at(
-            akshan_data,
-            9,
-            champion_options={"passive_procs": 0},
-        )
+        stats, abilities = parse_at(akshan_data, 9, champion_options={"passive_procs": 0})
         result = calculate_fight_damage(
             dict(stats),
             abilities,
             [],
             FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, auto_attack_uptime=0.8
             ),
         )
         assert "double_shot" in result["breakdown"]
@@ -309,22 +237,12 @@ class TestFightEngineIntegration:
 
     def test_passive_proc_in_breakdown(self, akshan_data, parse_at) -> None:
         """Passive procs should appear in the fight breakdown."""
-        stats, abilities = parse_at(
-            akshan_data,
-            9,
-            champion_options={"passive_procs": 3},
-        )
+        stats, abilities = parse_at(akshan_data, 9, champion_options={"passive_procs": 3})
         result = calculate_fight_damage(
             dict(stats),
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert "passive" in result["breakdown"]
         assert result["breakdown"]["passive"]["total_damage"] > 0
@@ -344,25 +262,13 @@ class TestFightEngineIntegration:
             dict(stats_no_crit),
             {"R": abilities_no_crit["R"]},
             [],
-            FightConfig(
-                target_health=100000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=100000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         result_with_crit = calculate_fight_damage(
             dict(stats_with_crit),
             {"R": abilities_with_crit["R"]},
             [],
-            FightConfig(
-                target_health=100000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=100000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
 
         r_no_crit = result_no_crit["breakdown"]["R"]["total_damage"]
@@ -373,11 +279,7 @@ class TestFightEngineIntegration:
 
     def test_r_missing_hp_scaling(self, akshan_data, parse_at) -> None:
         """R damage should be higher when Q/E deal damage first (more missing HP)."""
-        stats, abilities_full = parse_at(
-            akshan_data,
-            11,
-            champion_options={"passive_procs": 0, "e_shots": 5},
-        )
+        stats, abilities_full = parse_at(akshan_data, 11, champion_options={"passive_procs": 0, "e_shots": 5})
         stats["critical_strike_chance"] = 0.0
 
         r_only = {"R": abilities_full["R"]}
@@ -385,18 +287,10 @@ class TestFightEngineIntegration:
             dict(stats),
             r_only,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
 
-        abilities_for_test = {
-            k: v for k, v in abilities_full.items() if k != "passive_double_shot"
-        }
+        abilities_for_test = {k: v for k, v in abilities_full.items() if k != "passive_double_shot"}
         result_full = calculate_fight_damage(
             dict(stats),
             abilities_for_test,
@@ -425,13 +319,7 @@ class TestFightEngineIntegration:
             dict(stats),
             {"R": abilities["R"]},
             [],
-            FightConfig(
-                target_health=1000000,
-                target_armor=0,
-                target_magic_resistance=0,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=1000000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=5.0, one_rotation=True),
         )
 
         r_damage = result["breakdown"]["R"]["total_damage"]
@@ -440,11 +328,7 @@ class TestFightEngineIntegration:
 
     def test_all_abilities_present(self, akshan_data, parse_at) -> None:
         """All expected abilities should be present at level 9."""
-        _, abilities = parse_at(
-            akshan_data,
-            9,
-            champion_options={"passive_procs": 3, "e_shots": 5},
-        )
+        _, abilities = parse_at(akshan_data, 9, champion_options={"passive_procs": 3, "e_shots": 5})
         assert "Q" in abilities
         assert "W" in abilities
         assert "E" in abilities
@@ -461,25 +345,15 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Akshan")
-        assert akshan.MODULE_CC == {
-            "R": "none",
-            "P": "none",
-            "E": "none",
-            "Q": "none",
-            "W": "none",
-        }
+        assert akshan.MODULE_CC == {"R": "none", "P": "none", "E": "none", "Q": "none", "W": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "R")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "P")) == []
         # E's own text names control only as something done TO Akshan
         # ("Akshan will be knocked down by any immobilizing or polymorphing
         # crowd control during the dash"), never to the enemies he shoots.
-        assert "to deal them physical damage and apply on-hit effects" in (
-            cc_review.slot_text(data, "E")
-        )
+        assert "to deal them physical damage and apply on-hit effects" in (cc_review.slot_text(data, "E"))
 
-    def test_heroic_swings_shots_ride_their_cached_beat(
-        self, akshan_data, parse_at
-    ) -> None:
+    def test_heroic_swings_shots_ride_their_cached_beat(self, akshan_data, parse_at) -> None:
         text = cc_review.slot_text(cc_review.kit("Akshan"), "E")
         assert "he fires at the nearest visible enemy every 0.231 seconds" in text
         _, abilities = parse_at(akshan_data, 18, champion_options={"e_shots": 5})
@@ -507,13 +381,7 @@ class TestReviewedCrowdControl:
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 

@@ -71,12 +71,7 @@ def test_sentry_lazy_init_uses_dsn(monkeypatch, fake_sentry):
     app_module._configure_sentry()
     assert app_module._sentry is fake_sentry
     assert fake_sentry.init_calls == [
-        {
-            "dsn": "https://key@o0.ingest.sentry.io/42",
-            "environment": "beta",
-            "traces_sample_rate": 0.0,
-            "send_default_pii": False,
-        }
+        {"dsn": "https://key@o0.ingest.sentry.io/42", "environment": "beta", "traces_sample_rate": 0.0, "send_default_pii": False}
     ]
 
 
@@ -153,20 +148,10 @@ def test_sentry_excludes_token_bucket_429_response(monkeypatch, fake_sentry):
 
 def test_sentry_in_dependency_manifests():
     runtime_in = Path("requirements-runtime.in").read_text(encoding="utf-8")
-    sentry_pin = next(
-        line.strip()
-        for line in runtime_in.splitlines()
-        if line.startswith("sentry-sdk==")
-    )
-    for manifest in (
-        "requirements.txt",
-        "requirements-runtime.txt",
-        "pyproject.toml",
-    ):
+    sentry_pin = next(line.strip() for line in runtime_in.splitlines() if line.startswith("sentry-sdk=="))
+    for manifest in ("requirements.txt", "requirements-runtime.txt", "pyproject.toml"):
         assert sentry_pin in Path(manifest).read_text(encoding="utf-8"), manifest
-    assert "--hash=sha256:" in Path("requirements-runtime.txt").read_text(
-        encoding="utf-8"
-    )
+    assert "--hash=sha256:" in Path("requirements-runtime.txt").read_text(encoding="utf-8")
 
 
 # ---------------------------------------------------------------------------
@@ -202,10 +187,7 @@ def test_deep_health_returns_all_checks():
 
 def test_deep_health_golden_stale_after_14_days(monkeypatch, tmp_path):
     report = tmp_path / "staleness.json"
-    report.write_text(
-        json.dumps({"patch": "16.15", "checked_at": "2026-07-01T00:00:00+00:00"}),
-        encoding="utf-8",
-    )
+    report.write_text(json.dumps({"patch": "16.15", "checked_at": "2026-07-01T00:00:00+00:00"}), encoding="utf-8")
     monkeypatch.setattr(app_module, "_staleness_path", lambda: report)
     body = app_module.app.test_client().get("/api/health/deep").get_json()
     golden = body["checks"]["golden"]
@@ -222,16 +204,9 @@ def test_deep_health_golden_fresh_is_ok(monkeypatch, tmp_path):
     # the 14-day threshold and turns this into a false "stale" failure.
     checked_at = datetime.now(UTC) - timedelta(days=1)
     report = tmp_path / "staleness.json"
-    report.write_text(
-        json.dumps({"patch": "16.15", "checked_at": checked_at.isoformat()}),
-        encoding="utf-8",
-    )
+    report.write_text(json.dumps({"patch": "16.15", "checked_at": checked_at.isoformat()}), encoding="utf-8")
     monkeypatch.setattr(app_module, "_staleness_path", lambda: report)
-    golden = (
-        app_module.app.test_client()
-        .get("/api/health/deep")
-        .get_json()["checks"]["golden"]
-    )
+    golden = app_module.app.test_client().get("/api/health/deep").get_json()["checks"]["golden"]
     assert golden["status"] == "ok"
     assert golden["age_days"] < 14.0
 
@@ -267,10 +242,7 @@ def _test_password_hash(password="secret"):
 def test_deep_health_is_public_under_auth_gate(monkeypatch):
     monkeypatch.setenv("SCRYGLASS_AUTH_REQUIRED", "1")
     monkeypatch.setenv("SCRYGLASS_AUTH_SECRET", "p0b-secret")
-    monkeypatch.setenv(
-        "SCRYGLASS_AUTH_USERS",
-        json.dumps({"BetaResearcher": _test_password_hash()}),
-    )
+    monkeypatch.setenv("SCRYGLASS_AUTH_USERS", json.dumps({"BetaResearcher": _test_password_hash()}))
     client = app_module.app.test_client()
     assert client.get("/", follow_redirects=False).status_code == 302
     deep = client.get("/api/health/deep")
@@ -285,9 +257,7 @@ def test_deep_health_is_public_under_auth_gate(monkeypatch):
 
 def test_backup_dry_run_plans_without_executing(monkeypatch, tmp_path, capsys):
     executed = []
-    monkeypatch.setattr(
-        backup_db.subprocess, "run", lambda *args, **kwargs: executed.append(args)
-    )
+    monkeypatch.setattr(backup_db.subprocess, "run", lambda *args, **kwargs: executed.append(args))
     rc = backup_db.main(["--dry-run", "--out-dir", str(tmp_path), "--retention", "3"])
     assert rc == 0
     assert executed == []
@@ -297,46 +267,27 @@ def test_backup_dry_run_plans_without_executing(monkeypatch, tmp_path, capsys):
 
 
 def test_backup_commands_dispatch_by_backend(tmp_path):
-    pg = backup_db.build_commands(
-        "postgresql://user:pass@host:5432/lcc", tmp_path, timestamp="20260806-023000"
-    )
+    pg = backup_db.build_commands("postgresql://user:pass@host:5432/lcc", tmp_path, timestamp="20260806-023000")
     assert pg[0].startswith("pg_dump --no-owner --no-privileges")
     assert "scryglass-db-20260806-023000.sql" in pg[0]
 
-    sqlite = backup_db.build_commands(
-        "sqlite:////tmp/some.db", tmp_path, timestamp="20260806-023000"
-    )
+    sqlite = backup_db.build_commands("sqlite:////tmp/some.db", tmp_path, timestamp="20260806-023000")
     assert sqlite[0].startswith('sqlite3 "/tmp/some.db" ".backup ')
     assert "scryglass-db-20260806-023000.sqlite" in sqlite[0]
 
     fallback = backup_db.build_commands(None, tmp_path, timestamp="20260806-023000")
-    assert fallback[0].startswith(
-        'sqlite3 "/tmp/lol-calculator-fallback.sqlite3" ".backup '
-    )
+    assert fallback[0].startswith('sqlite3 "/tmp/lol-calculator-fallback.sqlite3" ".backup ')
 
-    with_redis = backup_db.build_commands(
-        None,
-        tmp_path,
-        include_redis=True,
-        redis_url="redis://cache:6379",
-        timestamp="20260806-023000",
-    )
+    with_redis = backup_db.build_commands(None, tmp_path, include_redis=True, redis_url="redis://cache:6379", timestamp="20260806-023000")
     assert with_redis[-1].startswith('redis-cli -u "redis://cache:6379" SAVE')
 
-    no_redis = backup_db.build_commands(
-        None, tmp_path, include_redis=True, redis_url=None, timestamp="20260806-023000"
-    )
+    no_redis = backup_db.build_commands(None, tmp_path, include_redis=True, redis_url=None, timestamp="20260806-023000")
     assert len(no_redis) == 1
     assert "redis-cli" not in no_redis[0]
 
 
 def test_backup_retention_keeps_newest(tmp_path):
-    for stamp in (
-        "20260801-000000",
-        "20260802-000000",
-        "20260803-000000",
-        "20260804-000000",
-    ):
+    for stamp in ("20260801-000000", "20260802-000000", "20260803-000000", "20260804-000000"):
         (tmp_path / f"scryglass-db-{stamp}.sql").write_text("dump", encoding="utf-8")
     (tmp_path / "unrelated.txt").write_text("keep", encoding="utf-8")
 
@@ -344,11 +295,7 @@ def test_backup_retention_keeps_newest(tmp_path):
     assert {p.name for p in deleted} == {"scryglass-db-20260801-000000.sql"}
     assert (tmp_path / "unrelated.txt").exists()
     remaining = {p.name for p in backup_db._backup_files(tmp_path)}
-    assert remaining == {
-        "scryglass-db-20260802-000000.sql",
-        "scryglass-db-20260803-000000.sql",
-        "scryglass-db-20260804-000000.sql",
-    }
+    assert remaining == {"scryglass-db-20260802-000000.sql", "scryglass-db-20260803-000000.sql", "scryglass-db-20260804-000000.sql"}
 
     # Dry-run reports the same deletions without touching the files.
     planned = backup_db.apply_retention(tmp_path, 2, dry_run=True)
@@ -379,21 +326,11 @@ def test_load_sanity_budgets_and_percentile():
     assert load_sanity._percentile([1.0, 2.0, 3.0, 4.0], 0.95) == 4.0
     assert load_sanity._percentile([], 0.95) == 0.0
 
-    passing = {
-        "failures": 0,
-        "cache_hit_ratio": 0.99,
-        "latencies": {
-            "calculate": {"p95": 0.4},
-            "bis": {"p95": 2.1},
-        },
-    }
+    passing = {"failures": 0, "cache_hit_ratio": 0.99, "latencies": {"calculate": {"p95": 0.4}, "bis": {"p95": 2.1}}}
     assert load_sanity._check_budgets(passing) is True
 
     slow_calculate = dict(passing)
-    slow_calculate["latencies"] = {
-        "calculate": {"p95": 2.5},
-        "bis": {"p95": 1.0},
-    }
+    slow_calculate["latencies"] = {"calculate": {"p95": 2.5}, "bis": {"p95": 1.0}}
     assert load_sanity._check_budgets(slow_calculate) is False
 
     slow_bis = dict(passing)

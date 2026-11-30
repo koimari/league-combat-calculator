@@ -7,6 +7,7 @@ from typing import Any, TypeVar
 from .build import ParamPatch
 from .identity import MechanicId
 
+
 @dataclass(frozen=True, slots=True)
 class CrossPassDependency:
     mechanic: MechanicId
@@ -27,17 +28,19 @@ class CrossPassDependency:
                 "identical pass"
             )
 
-def incomplete_dependency(dependency: CrossPassDependency, passes_run: int, *, detail: str | None = None,) -> RuntimeError:
+
+def incomplete_dependency(dependency: CrossPassDependency, passes_run: int, *, detail: str | None = None) -> RuntimeError:
     message = (
-        f"{dependency.mechanic!r} still depends on {dependency.reads!r} "
-        f"after {passes_run} of {dependency.max_passes} declared passes"
+        f"{dependency.mechanic!r} still depends on {dependency.reads!r} " f"after {passes_run} of {dependency.max_passes} declared passes"
     )
     return RuntimeError(f"{message}; {detail}" if detail else message)
+
 
 @dataclass(frozen=True, slots=True)
 class PassRequest:
     dependency: CrossPassDependency
     value: Any
+
 
 _Result = TypeVar("_Result")
 
@@ -45,8 +48,10 @@ PassOutcome = _Result | PassRequest
 
 PassFunction = Callable[[int, ParamPatch | None], PassOutcome]
 
+
 def pass_count(dependencies: Sequence[CrossPassDependency]) -> int:
     return max((dep.max_passes for dep in dependencies), default=1)
+
 
 def patch_for_pass(dependency: CrossPassDependency, value: object, pass_index: int) -> ParamPatch:
     return ParamPatch(
@@ -58,7 +63,8 @@ def patch_for_pass(dependency: CrossPassDependency, value: object, pass_index: i
         ),
     )
 
-def run_passes[Result](run_pass: PassFunction[Result], dependencies: Sequence[CrossPassDependency],) -> Result:
+
+def run_passes[Result](run_pass: PassFunction[Result], dependencies: Sequence[CrossPassDependency]) -> Result:
     declared = set(dependencies)
     budget = pass_count(dependencies)
     patch: ParamPatch | None = None
@@ -77,7 +83,14 @@ def run_passes[Result](run_pass: PassFunction[Result], dependencies: Sequence[Cr
         patch = patch_for_pass(outcome.dependency, outcome.value, index + 1)
     raise incomplete_dependency(pending.dependency, budget)
 
+
 __all__ = [
-    'CrossPassDependency', 'PassFunction', 'PassOutcome', 'PassRequest', 'incomplete_dependency', 'pass_count', 'patch_for_pass',
-    'run_passes',
+    "CrossPassDependency",
+    "PassFunction",
+    "PassOutcome",
+    "PassRequest",
+    "incomplete_dependency",
+    "pass_count",
+    "patch_for_pass",
+    "run_passes",
 ]

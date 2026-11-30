@@ -21,11 +21,14 @@ _E_ATTACK_SPEED_SECONDS = data_value(spell_object("Samira", "SamiraE"), "AttackS
 _STYLE_MAX = 6
 _STYLE_MS_BRACKETS = ((16, 3.5), (11, 3.25), (6, 3.0), (1, 2.75))
 
+
 def _style_stacks(ctx: SlotCtx) -> int:
     return capped_option(ctx, "p_style_stacks", _STYLE_MAX)
 
+
 _RIDER_FLAT_ATTRIBUTE = "Bonus Magic Damage"
 RIDER_MISSING_HEALTH_AMP = 1.0
+
 
 def _blade_rider(ctx: SlotCtx) -> HitRider | None:
     ability = ctx.ability("P")
@@ -37,10 +40,12 @@ def _blade_rider(ctx: SlotCtx) -> HitRider | None:
     amount = flat + ad_percent / 100.0 * ctx.stat("attack_damage")
     if amount <= 0:
         return None
-    return HitRider(name=ability_name(ability), damage_type="magic", amount=amount, missing_health_amp=RIDER_MISSING_HEALTH_AMP,)
+    return HitRider(name=ability_name(ability), damage_type="magic", amount=amount, missing_health_amp=RIDER_MISSING_HEALTH_AMP)
+
 
 def _blade_zone_rider(ctx: SlotCtx) -> HitRider | None:
     return _blade_rider(ctx) if bool(ctx.option("p_blade_zone")) else None
+
 
 def _style_state(ctx: SlotCtx) -> str:
     stacks = _style_stacks(ctx)
@@ -55,6 +60,7 @@ def _style_state(ctx: SlotCtx) -> str:
         f"bonus movement speed (up to {per_stack * _STYLE_MAX:.1f}% at "
         f"maximum stacks); {unlock}"
     )
+
 
 @ability_slot("P")
 def _daredevil_impulse(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -73,7 +79,9 @@ def _daredevil_impulse(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
     )
     return entry
 
+
 _daredevil_impulse.phase = ONHIT
+
 
 def _inferno_trigger(packet_r):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -88,39 +96,29 @@ def _inferno_trigger(packet_r):
 
     return parse
 
+
 MODULE_CC = {"Q": "none", "W": "none", "E": "none", "R": "none", "P": CC_PER_PART}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Samira",
     PACKET_SHA256,
     assumption_overrides=(
-        "Style caps at 6 stacks; its 6s expiry and unique-hit generation are not "
-        "modeled.",
+        "Style caps at 6 stacks; its 6s expiry and unique-hit generation are not " "modeled.",
         "p_style_stacks is the explicit pre-stack state.",
-        "At 6 stacks (S rank) Inferno Trigger is available and consumes all stacks at the end of "
-        "the effect",
+        "At 6 stacks (S rank) Inferno Trigger is available and consumes all stacks at the end of " "the effect",
         "Style's bonus movement speed (2.75/3/3.25/3.5% per stack by level) is state, not damage",
-        "Daredevil Impulse's blade rider is 2 to 21 by level + 3.5 to 11.32% total AD "
-        "bonus magic.",
+        "Daredevil Impulse's blade rider is 2 to 21 by level + 3.5 to 11.32% total AD " "bonus magic.",
         "It rises by 0 to 100% of the target's missing health.",
-        "It rides every carrier the cached sentence names: blade autos, Blade Whirl, "
-        "Wild Rush and Flair.",
+        "It rides every carrier the cached sentence names: blade autos, Blade Whirl, " "Wild Rush and Flair.",
         "Inferno Trigger is not named and carries none.",
-        "p_blade_zone (default on) gates the rider: Q takes the blade or the ranged "
-        "shot, Wild Rush and Blade Whirl always.",
-        "Inside 200 units her attacks use the blade, and Flair slashes with a "
-        "targetable enemy in front.",
-        "Position is not a request input, and in this duel the two conditions are one "
-        "posture.",
-        "With it off no attack carries the rider, though Blade Whirl and Wild Rush "
-        "still do.",
+        "p_blade_zone (default on) gates the rider: Q takes the blade or the ranged " "shot, Wild Rush and Blade Whirl always.",
+        "Inside 200 units her attacks use the blade, and Flair slashes with a " "targetable enemy in front.",
+        "Position is not a request input, and in this duel the two conditions are one " "posture.",
+        "With it off no attack carries the rider, though Blade Whirl and Wild Rush " "still do.",
         "Q/W/E and R damage keep the reviewed packet pricing (R: 10 sourced 0.2s shots)",
-        "E (Wild Rush) places its bonus attack speed as a 5-second window at the "
-        "first E cast.",
-        "The takedown reset and the second window a longer fight earns are not "
-        "placed.",
-        "W (Blade Whirl) destroys selected champion projectiles during its sourced "
-        "0.75s window.",
+        "E (Wild Rush) places its bonus attack speed as a 5-second window at the " "first E cast.",
+        "The takedown reset and the second window a longer fight earns are not " "placed.",
+        "W (Blade Whirl) destroys selected champion projectiles during its sourced " "0.75s window.",
         "The source selection is an explicit incoming-event contract.",
     ),
     packet_tick_fixes={
@@ -133,9 +131,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
         "Q": lambda packet_q: with_hit_rider(packet_q, _blade_zone_rider),
         "W": lambda packet_w: with_hit_rider(packet_w, _blade_rider),
         "E": lambda packet_e: with_attack_speed_window(
-            with_hit_rider(packet_e, _blade_rider),
-            duration=_E_ATTACK_SPEED_SECONDS,
-            aside="granted with the dash.",
+            with_hit_rider(packet_e, _blade_rider), duration=_E_ATTACK_SPEED_SECONDS, aside="granted with the dash."
         ),
         "R": _inferno_trigger,
     },

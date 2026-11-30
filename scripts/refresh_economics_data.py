@@ -48,9 +48,7 @@ OUT = REPO_ROOT / "data" / "economics-sourced.json"
 #: wiki page: ``name -> (cached total, DDragon total)``.  Any other
 #: disagreement blocks patch day, and a row here that stops reproducing is
 #: reported too, so neither source is ever silently preferred.
-ACKNOWLEDGED_TOTAL_DIVERGENCES = {
-    "Redemption": (2250, 2300),
-}
+ACKNOWLEDGED_TOTAL_DIVERGENCES = {"Redemption": (2250, 2300)}
 
 # Wiki-override sell values (DDragon is stale for these since V25.09).
 _UNSELLABLE = {
@@ -69,11 +67,7 @@ _UNSELLABLE = {
 _UNSELLABLE_NOTE = "unsellable since V25.09 (wiki rev 4021809); DDragon stale"
 
 
-def stale_reasons(
-    tables: Mapping[str, Any],
-    items_cache: Mapping[str, Any],
-    ddragon_version: str | None,
-) -> list[str]:
+def stale_reasons(tables: Mapping[str, Any], items_cache: Mapping[str, Any], ddragon_version: str | None) -> list[str]:
     """Why ``tables`` (the economics file) is not current for ``items_cache``.
 
     Empty means current: pinned to the cache's DDragon release, a sell row for
@@ -84,9 +78,7 @@ def stale_reasons(
     reasons = []
     pinned = tables["patch"]["ddragon"]
     if pinned != ddragon_version:
-        reasons.append(
-            f"pinned to DDragon {pinned} but the cache is at {ddragon_version}"
-        )
+        reasons.append(f"pinned to DDragon {pinned} but the cache is at {ddragon_version}")
     rows = {int(row["id"]): row for row in tables["per_item_sell"]}
     diverged = set()
     for item in items_cache.values():
@@ -102,29 +94,17 @@ def stale_reasons(
             continue
         diverged.add(name)
         if ACKNOWLEDGED_TOTAL_DIVERGENCES.get(name) != divergence:
-            reasons.append(
-                f"{name}: cached shop total {divergence[0]} != DDragon "
-                f"{divergence[1]} (unacknowledged)"
-            )
+            reasons.append(f"{name}: cached shop total {divergence[0]} != DDragon " f"{divergence[1]} (unacknowledged)")
     reasons.extend(
-        f"{name}: acknowledged total divergence no longer reproduces"
-        for name in sorted(set(ACKNOWLEDGED_TOTAL_DIVERGENCES) - diverged)
+        f"{name}: acknowledged total divergence no longer reproduces" for name in sorted(set(ACKNOWLEDGED_TOTAL_DIVERGENCES) - diverged)
     )
     return reasons
 
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--patch",
-        default=None,
-        help="DDragon release (default: the one the cached champion icons pin)",
-    )
-    parser.add_argument(
-        "--out",
-        default=None,
-        help="output file (default <repo>/data/economics-sourced.json)",
-    )
+    parser.add_argument("--patch", default=None, help="DDragon release (default: the one the cached champion icons pin)")
+    parser.add_argument("--out", default=None, help="output file (default <repo>/data/economics-sourced.json)")
     args = parser.parse_args()
 
     out_path = (Path(args.out) if args.out else OUT).resolve()
@@ -137,9 +117,7 @@ def main() -> int:
     cache = json.loads(cache_path.read_text(encoding="utf-8"))
     cache_by_id = {int(item_id): item for item_id, item in cache.items()}
 
-    patch = args.patch or extract_ddragon_version(
-        json.loads((REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8"))
-    )
+    patch = args.patch or extract_ddragon_version(json.loads((REPO_ROOT / "data" / "champions.json").read_text(encoding="utf-8")))
     if not patch:
         raise SystemExit("no DDragon release in the cached icons; pass --patch")
     url = f"https://ddragon.leagueoflegends.com/cdn/{patch}/data/en_US/item.json"
@@ -199,9 +177,7 @@ def main() -> int:
                 resolved.append(comp.get("name", cid))
             derived = total - component_total
             if base != derived:
-                violations.append(
-                    f"{name}: DDragon base {base} != total - components {derived}"
-                )
+                violations.append(f"{name}: DDragon base {base} != total - components {derived}")
             combine_costs.append(
                 {
                     "id": int(item_id),
@@ -223,11 +199,7 @@ def main() -> int:
 
     out = {
         "generated": "refresh",
-        "patch": {
-            "cdragon": patch,
-            "ddragon": patch,
-            "repo_cache_fetched": None,
-        },
+        "patch": {"cdragon": patch, "ddragon": patch, "repo_cache_fetched": None},
         "groups_26_12": previous.get("groups_26_12", {}),
         "transforms": previous.get("transforms", {}),
         "sell_rule": {
@@ -235,39 +207,30 @@ def main() -> int:
             "rounding": "round half up (floor(x*ratio + 0.5))",
             "exceptions_40pct": [
                 "All SR starters (Doran's x5, Cull, Dark Seal)",
-                "Consumables (Health Potion, Refillable Potion, Control Ward, Elixir "
-                "of Iron/Sorcery/Wrath)",
+                "Consumables (Health Potion, Refillable Potion, Control Ward, Elixir " "of Iron/Sorcery/Wrath)",
                 "Guardian Angel",
                 "Rejuvenation Bead",
                 "Seeker's Armguard / Shattered Armguard",
             ],
-            "exceptions_30pct": [
-                "Slightly Magical Footwear (rune-granted, sells 90 of 300)"
-            ],
+            "exceptions_30pct": ["Slightly Magical Footwear (rune-granted, sells 90 of 300)"],
             "exceptions_0pct": [
                 "Jungle pets (no resell since V25.09)",
                 "Support chain (World Atlas -> Bounty of Worlds, no resell since V25.09)",
                 "Trinkets and distributed items (no shop value)",
             ],
             "wiki_corrections": (
-                "Support chain and jungle pets set to 0% per wiki V25.09 rev 4021809 "
-                "(DDragon stale); in-game adjudication recommended."
+                "Support chain and jungle pets set to 0% per wiki V25.09 rev 4021809 " "(DDragon stale); in-game adjudication recommended."
             ),
         },
         "per_item_sell": sorted(per_item_sell, key=lambda row: row["id"]),
         "combine_costs": sorted(combine_costs, key=lambda row: row["id"]),
         "revisions": previous.get("revisions", {"ddragon": patch}),
     }
-    out["provenance"] = {
-        "source_url": url,
-        "patch": patch,
-    }
+    out["provenance"] = {"source_url": url, "patch": patch}
     tmp = out_path.with_suffix(".json.tmp")
     tmp.write_text(json.dumps(out, indent=1, ensure_ascii=False), encoding="utf-8")
     tmp.replace(out_path)
-    print(
-        f"wrote {out_path} ({len(per_item_sell)} sell rows, {len(combine_costs)} combine rows)"
-    )
+    print(f"wrote {out_path} ({len(per_item_sell)} sell rows, {len(combine_costs)} combine rows)")
     return 0
 
 

@@ -7,6 +7,7 @@ from ..results import RotationResult
 from ..state import FightState
 from .streams import _page_effects
 
+
 def _health_gated_events(events: list, slot: "delta_amp.AmpSlot", max_health: float) -> list:
     amped = []
     remaining = max_health
@@ -15,6 +16,7 @@ def _health_gated_events(events: list, slot: "delta_amp.AmpSlot", max_health: fl
             amped.append(row)
         remaining -= row[1]
     return amped
+
 
 def _health_gate_disclosure(effect: "rune_effects.RuneConditionalAmpEffect", slot: "delta_amp.AmpSlot") -> str:
     side = "below" if slot.live_comparison() is Comparison.LT else "above"
@@ -25,6 +27,7 @@ def _health_gate_disclosure(effect: "rune_effects.RuneConditionalAmpEffect", slo
         "fight's own ordered ledger; damage the ledger cannot timestamp is "
         "never amplified, so the row is a floor."
     )
+
 
 def _add_rune_conditional_amp_damage(state: FightState, rotation: RotationResult) -> None:
     effects = _page_effects(state, rune_effects.RuneConditionalAmpEffect)
@@ -47,13 +50,14 @@ def _add_rune_conditional_amp_damage(state: FightState, rotation: RotationResult
         if bonus <= 0.0:
             state.notes.append(f"{effect.rune_name} amplified nothing: no timestamped damage " "landed while its health gate held.")
             continue
-        _record_amp_row(state, effect.breakdown_key, effect.rune_name, 1.0 + slot.bonus_fraction, amped=amped, bonus=bonus,)
+        _record_amp_row(state, effect.breakdown_key, effect.rune_name, 1.0 + slot.bonus_fraction, amped=amped, bonus=bonus)
         state.notes.append(
             f"{effect.rune_name}'s gate is walked over the fight's ordered "
             "ledger with the target at full health when it starts and its "
             "shields not yet subtracted; a shielded target would cross a "
             "falling gate later than this."
         )
+
 
 def _rune_amp_context(state: FightState, slot: str) -> "rune_effects.RuneAmpContext":
     return rune_effects.RuneAmpContext(
@@ -64,6 +68,7 @@ def _rune_amp_context(state: FightState, slot: str) -> "rune_effects.RuneAmpCont
         options=state.rune_options,
         slot=slot,
     )
+
 
 def _flat_amp_pool(state: FightState, effect: "rune_effects.RuneFlatAmpEffect", events: list) -> tuple[list, float]:
     ability_slots = set(state.cast_order)
@@ -84,6 +89,7 @@ def _flat_amp_pool(state: FightState, effect: "rune_effects.RuneFlatAmpEffect", 
         )
     return amped, paid.pop() if paid else 0.0
 
+
 def _add_rune_flat_amp_damage(state: FightState, rotation: RotationResult) -> None:
     effects = _page_effects(state, rune_effects.RuneFlatAmpEffect)
     if not effects:
@@ -102,8 +108,7 @@ def _add_rune_flat_amp_damage(state: FightState, rotation: RotationResult) -> No
         bonus = sum(row[1] for row in amped) * ratio
         if bonus <= 0.0:
             state.notes.append(
-                f"{effect.rune_name} amplified nothing: none of the fight's "
-                "timestamped damage was of the kind it amplifies."
+                f"{effect.rune_name} amplified nothing: none of the fight's " "timestamped damage was of the kind it amplifies."
             )
             continue
-        _record_amp_row(state, effect.breakdown_key, effect.rune_name, 1.0 + ratio, amped=amped, bonus=bonus,)
+        _record_amp_row(state, effect.breakdown_key, effect.rune_name, 1.0 + ratio, amped=amped, bonus=bonus)

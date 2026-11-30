@@ -8,6 +8,7 @@ from ..results import RotationResult
 from ..state import FightState
 from .streams import _page_effects, _record_rune_proc_row, _rune_trigger_times
 
+
 def _add_rune_proc_damage(state: FightState, rotation: RotationResult) -> None:
     for effect in _page_effects(state, rune_effects.RuneProcEffect):
         armed = effect.armed(state.rune_options)
@@ -31,6 +32,7 @@ def _add_rune_proc_damage(state: FightState, rotation: RotationResult) -> None:
             continue
         _record_rune_proc_row(state, effect, proc_times)
 
+
 _RUNE_TRIGGER_SHORTFALLS: Mapping["rune_effects.RuneTrigger", str] = MappingProxyType(
     {
         rune_effects.RuneTrigger.BASIC_ATTACKS: "basic attacks",
@@ -41,28 +43,29 @@ _RUNE_TRIGGER_SHORTFALLS: Mapping["rune_effects.RuneTrigger", str] = MappingProx
     }
 )
 
+
 def _note_rune_never_procced(state: FightState, effect: "rune_effects.RuneProcEffect", *, armed: bool = True) -> None:
     if not armed:
         state.notes.append(
-            f"{effect.rune_name} never procced: the rune page's options do "
-            "not arm it, and their defaults are the un-triggered state."
+            f"{effect.rune_name} never procced: the rune page's options do " "not arm it, and their defaults are the un-triggered state."
         )
         return
     stream = _RUNE_TRIGGER_SHORTFALLS[effect.trigger]
     shortfall = (
-        f"produced no {stream}"
-        if effect.stacks_required <= 1
-        else f"never landed {effect.stacks_required} {stream} inside its stack rule"
+        f"produced no {stream}" if effect.stacks_required <= 1 else f"never landed {effect.stacks_required} {stream} inside its stack rule"
     )
     state.notes.append(f"{effect.rune_name} never procced: the simulated fight {shortfall}.")
+
 
 def _add_rune_no_damage_receipts(state: FightState) -> None:
     for effect in _page_effects(state, rune_effects.RuneNoDamageEffect):
         state.notes.extend(effect.receipts)
 
+
 def _add_rune_receipts_applied_elsewhere(state: FightState) -> None:
     for effect in _page_effects(state, rune_effects.RUNE_RECEIPT_ONLY_KINDS):
         state.notes.extend(effect.disclosures)
+
 
 def _add_dedicated_keystone_receipts(state: FightState) -> None:
     effect = state.keystone_effect
@@ -74,6 +77,7 @@ def _add_dedicated_keystone_receipts(state: FightState) -> None:
     if effect.breakdown_key in state.breakdown:
         return
     state.notes.extend(receipts)
+
 
 def _add_rune_ability_proc_damage(state: FightState, rotation: RotationResult) -> None:
     for effect in _page_effects(state, rune_effects.RuneAbilityProcEffect):

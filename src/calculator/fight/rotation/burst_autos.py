@@ -1,9 +1,10 @@
 from ... import attack_cadence
 from ...control_intervals import merged_spans
 from ..autos.swing_schedule import _auto_attack_timestamps
-from ..empower_declaration import (BurstSwingSchedule, _empower_burst_attack_speed, _empower_hits, _empower_rides_scheduled_auto,)
+from ..empower_declaration import BurstSwingSchedule, _empower_burst_attack_speed, _empower_hits, _empower_rides_scheduled_auto
 from ..results import CastPlan
 from ..state import FightState
+
 
 def _apply_empowered_burst_autos(state: "FightState", plan: "CastPlan") -> None:
     if state.num_auto_attacks <= 0 or state.auto_attack_uptime <= 0:
@@ -24,9 +25,7 @@ def _apply_empowered_burst_autos(state: "FightState", plan: "CastPlan") -> None:
         impacts: list[float] = []
         for cast_time in plan.times.get(ability_key, ()):
             landed = [
-                time
-                for time in attack_cadence.counted_impacts(_empower_hits(empower), burst_as, phase, cast_time)
-                if time < duration
+                time for time in attack_cadence.counted_impacts(_empower_hits(empower), burst_as, phase, cast_time) if time < duration
             ]
             if not landed:
                 continue
@@ -41,11 +40,10 @@ def _apply_empowered_burst_autos(state: "FightState", plan: "CastPlan") -> None:
     schedule = BurstSwingSchedule(by_ability=by_ability, blocks=merged_spans(spans))
     leftover = max(0.0, duration - schedule.seconds)
     state.num_auto_attacks = attack_cadence.impact_count(
-        state.attack_speed * state.auto_attack_uptime,
-        leftover,
-        state.impact_phase(state.attack_speed),
+        state.attack_speed * state.auto_attack_uptime, leftover, state.impact_phase(state.attack_speed)
     ) + len(schedule.times)
     state.burst_swings = schedule
+
 
 def _resolve_scheduled_auto_rides(state: "FightState", plan: "CastPlan") -> None:
     if state.num_auto_attacks <= 0:

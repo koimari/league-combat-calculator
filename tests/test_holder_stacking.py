@@ -76,8 +76,7 @@ def _rider_delivered() -> tuple[tuple[str, HolderStacking], ...]:
     return tuple(
         (capability.mechanic, capability.holder_stacking)
         for capability in sorted(CAPABILITIES.values(), key=lambda cap: cap.mechanic)
-        if capability.holder_stacking is not None
-        and isinstance(capability.packet_source, RiderDelivery)
+        if capability.holder_stacking is not None and isinstance(capability.packet_source, RiderDelivery)
     )
 
 
@@ -86,8 +85,7 @@ def _holder_packet_delivered() -> tuple[tuple[str, HolderStacking], ...]:
     return tuple(
         (capability.mechanic, capability.holder_stacking)
         for capability in sorted(CAPABILITIES.values(), key=lambda cap: cap.mechanic)
-        if capability.holder_stacking is not None
-        and isinstance(capability.packet_source, HolderPacket)
+        if capability.holder_stacking is not None and isinstance(capability.packet_source, HolderPacket)
     )
 
 
@@ -105,15 +103,13 @@ def test_every_dual_sided_mechanic_is_covered_here():
     assert len(_arming()) == 5
     assert len(_rider_delivered()) == 1
     assert len(_holder_packet_delivered()) == 48
-    assert (
-        len(_arming()) + len(_rider_delivered()) + len(_holder_packet_delivered())
-    ) == len([cap for cap in CAPABILITIES.values() if cap.holder_stacking is not None])
+    assert (len(_arming()) + len(_rider_delivered()) + len(_holder_packet_delivered())) == len(
+        [cap for cap in CAPABILITIES.values() if cap.holder_stacking is not None]
+    )
 
 
 @pytest.mark.parametrize(("mechanic", "stacking"), _rider_delivered())
-def test_a_rider_delivered_mechanic_declares_stacking_and_arms_nothing(
-    mechanic, stacking
-):
+def test_a_rider_delivered_mechanic_declares_stacking_and_arms_nothing(mechanic, stacking):
     """The sixth mechanic's answer to the same question, in its own shape.
 
     Shadowflame's Cinderbloom amplifies its **own holder's** damage events,
@@ -148,9 +144,7 @@ def test_a_holder_packet_declares_stacking_and_arms_nothing(mechanic, stacking):
 
 
 @pytest.mark.parametrize(("mechanic", "packet_source", "stacking"), _arming())
-def test_a_second_holder_arms_exactly_what_the_mechanic_declares(
-    mechanic, packet_source, stacking
-):
+def test_a_second_holder_arms_exactly_what_the_mechanic_declares(mechanic, packet_source, stacking):
     """Both directions, one mechanic at a time — the criterion, literally.
 
     An aura's second arming collides and is dropped with a receipt naming the
@@ -174,9 +168,7 @@ def test_a_second_holder_arms_exactly_what_the_mechanic_declares(
 
 
 @pytest.mark.parametrize(("mechanic", "packet_source", "stacking"), _arming())
-def test_the_key_shape_is_the_declaration_and_nothing_else(
-    mechanic, packet_source, stacking
-):
+def test_the_key_shape_is_the_declaration_and_nothing_else(mechanic, packet_source, stacking):
     """An aura drops the holder from the key; a per-holder pool keeps it.
 
     Pinned as a shape rather than only as an outcome, because the two
@@ -184,18 +176,12 @@ def test_the_key_shape_is_the_declaration_and_nothing_else(
     for an unrelated reason.
     """
     key = arm_key(SUBJECT, mechanic, FIRST_HOLDER, stacking)
-    expected = (
-        (SUBJECT, mechanic)
-        if stacking is HolderStacking.IDEMPOTENT_AURA
-        else (SUBJECT, mechanic, FIRST_HOLDER)
-    )
+    expected = (SUBJECT, mechanic) if stacking is HolderStacking.IDEMPOTENT_AURA else (SUBJECT, mechanic, FIRST_HOLDER)
     assert key == expected
 
 
 @pytest.mark.parametrize(("mechanic", "packet_source", "stacking"), _arming())
-def test_one_holder_re_arming_over_time_is_never_a_duplicate(
-    mechanic, packet_source, stacking
-):
+def test_one_holder_re_arming_over_time_is_never_a_duplicate(mechanic, packet_source, stacking):
     """A collision is between two holders; a repeat by one is a re-arm.
 
     Carve arms one modifier per damage event and Expose Weakness one per
@@ -219,10 +205,7 @@ def test_a_mechanic_with_no_declared_stacking_is_never_keyed():
     """
     ledger = ArmingLedger(arming_stacking())
     for holder in (FIRST_HOLDER, SECOND_HOLDER):
-        assert (
-            ledger.admit("Locket of the Iron Solari — Devotion", SUBJECT, holder)
-            is None
-        )
+        assert ledger.admit("Locket of the Iron Solari — Devotion", SUBJECT, holder) is None
 
 
 def test_arm_key_is_the_only_arming_dedupe_in_src():
@@ -237,9 +220,7 @@ def test_arm_key_is_the_only_arming_dedupe_in_src():
     for path in sorted((SRC / "calculator").rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
         deciders.extend(
-            f"{path.name}:{node.lineno}"
-            for node in ast.walk(tree)
-            if isinstance(node, ast.FunctionDef) and node.name == "arm_key"
+            f"{path.name}:{node.lineno}" for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "arm_key"
         )
     assert deciders == ["amp.py:" + str(_arm_key_lineno())]
 
@@ -248,11 +229,7 @@ def _arm_key_lineno() -> int:
     """Where ``arm_key`` is defined, read off the module rather than typed."""
     source = (SRC / "calculator/program/amp.py").read_text(encoding="utf-8")
     tree = ast.parse(source)
-    return next(
-        node.lineno
-        for node in ast.walk(tree)
-        if isinstance(node, ast.FunctionDef) and node.name == "arm_key"
-    )
+    return next(node.lineno for node in ast.walk(tree) if isinstance(node, ast.FunctionDef) and node.name == "arm_key")
 
 
 # ---------------------------------------------------------------------------
@@ -271,14 +248,7 @@ def _two_abyssal_holders():
         "fight_mode": "time_based",
         "fight_duration": 8,
         "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
-        "allies": [
-            {
-                "champion": "Pantheon",
-                "level": 18,
-                "items": ["Abyssal Mask"],
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": [{"champion": "Pantheon", "level": 18, "items": ["Abyssal Mask"], "ally_effects_enabled": True}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
@@ -295,9 +265,7 @@ def test_two_abyssal_holders_curse_one_enemy_once_and_say_so():
     would be the incident in miniature.
     """
     body = _two_abyssal_holders()
-    unmake = [
-        event for event in body["combat"]["support_events"] if event["source"] == UNMAKE
-    ]
+    unmake = [event for event in body["combat"]["support_events"] if event["source"] == UNMAKE]
     armed = [event for event in unmake if "dedupe" not in event]
     dropped = [event for event in unmake if "dedupe" in event]
 

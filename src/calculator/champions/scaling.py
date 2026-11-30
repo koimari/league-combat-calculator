@@ -35,11 +35,9 @@ _PER_100_UNITS: dict[str, str] = {
     "% per 100 AD": "attack_damage",
 }
 
+
 def resolve_scaling(
-    unit: str,
-    value: float,
-    champion_stats: dict[str, float] | None = None,
-    target_stats: dict[str, float] | None = None,
+    unit: str, value: float, champion_stats: dict[str, float] | None = None, target_stats: dict[str, float] | None = None
 ) -> float:
     if not unit or unit.strip() == "":
         return value
@@ -76,14 +74,14 @@ def resolve_scaling(
 
     return 0.0
 
+
 _TARGET_HEALTH_SUFFIX = re.compile(r"of\s+(?:the\s+)?target's\s+(maximum|current|missing)\s+health", re.IGNORECASE)
 _PER_100_BONUS = re.compile(
-    r"\+\s*(\d+(?:\.\d+)?)%\s+per\s+100\s+((?:bonus\s+)?(?:AP|AD|armor|"
-    r"magic\s+resistance|health|mana))",
-    re.IGNORECASE,
+    r"\+\s*(\d+(?:\.\d+)?)%\s+per\s+100\s+((?:bonus\s+)?(?:AP|AD|armor|" r"magic\s+resistance|health|mana))", re.IGNORECASE
 )
 
-def _parse_compound_unit(unit: str, value: float, stats: dict[str, float],) -> float | None:
+
+def _parse_compound_unit(unit: str, value: float, stats: dict[str, float]) -> float | None:
     target_hp_match = _TARGET_HEALTH_SUFFIX.search(unit)
     if not target_hp_match:
         return None
@@ -103,6 +101,7 @@ def _parse_compound_unit(unit: str, value: float, stats: dict[str, float],) -> f
 
     return (total_percent / 100.0) * target_hp
 
+
 def _normalize_per_100_stat(stat_name: str) -> str:
     name = stat_name.strip().lower()
     mapping = {
@@ -118,6 +117,7 @@ def _normalize_per_100_stat(stat_name: str) -> str:
         "mana": "max_mana",
     }
     return mapping.get(name, name)
+
 
 def is_flat_unit(unit: str) -> bool:
     return not unit or unit.strip() == ""

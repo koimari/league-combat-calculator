@@ -6,7 +6,7 @@ from .module_helpers import ability_cast_times, named_damage, ranked_slot
 from .packet_module import build_packet_module, repeat_damage_parser
 from .shared_mechanics import with_self_shield
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 PACKET_SHA256 = "8cd0eacf4fa3f8ac9dc2353f0b6f6edb853a72c59b2dcf737d60980d28900c2c"
@@ -16,6 +16,7 @@ _W_SHIELD_MAX_HEALTH_RATIO = data_value(_SKARNER_W_SPELL, "InitialShieldRatio")
 _W_SHIELD_DURATION = data_value(_SKARNER_W_SPELL, "ShieldDuration")
 
 _Q_EMPOWERED_ATTACKS = 3
+
 
 def _shattered_earth_attack_speed(packet_q):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -40,12 +41,12 @@ def _shattered_earth_attack_speed(packet_q):
         entry["detail"] = (
             f"+{granted:g}% bonus attack speed on each cast's "
             f"{_Q_EMPOWERED_ATTACKS} empowered attacks ({published:g}% over the "
-            "fight window, weighted by the mirrored casts' swings)."
-            + (f" {inherited}" if inherited else "")
+            "fight window, weighted by the mirrored casts' swings)." + (f" {inherited}" if inherited else "")
         )
         return entry
 
     return parse
+
 
 _seismic_bastion = with_self_shield(
     named_damage("Magic Damage", "magic"),
@@ -59,6 +60,7 @@ _seismic_bastion = with_self_shield(
     ),
 )
 
+
 @ranked_slot
 def _ixtals_impact(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     leveling = find_named_leveling(ability, "Physical Damage")
@@ -71,7 +73,7 @@ def _ixtals_impact(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
         return value / 100.0 * float(ctx.stat("health") or 0.0)
 
     damage = sum_modifiers(leveling, rank, ctx.stats, ctx.target, modifier_override=max_health_override)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical")
     entry["detail"] = (
         "Terrain-collision damage (the charged target is assumed to "
         "collide): 30-150 + 120% bonus AD + 6% of Skarner's maximum "
@@ -79,6 +81,7 @@ def _ixtals_impact(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
     )
     entry["event_order_certified"] = "single_hit"
     return entry
+
 
 MODULE_CC = {"P": "none", "Q": "slow", "W": "slow", "E": "stun", "R": "suppression"}
 
@@ -89,19 +92,10 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     single_hit_slots=frozenset({"R"}),
     variant_parsers={
         ("Q", 0): repeat_damage_parser(
-            attr="Bonus Physical Damage per Hit",
-            dmg_type="physical",
-            count=3,
-            time_offset=0.0,
-            hit_interval=0.0,
-            name="Shattered Earth",
+            attr="Bonus Physical Damage per Hit", dmg_type="physical", count=3, time_offset=0.0, hit_interval=0.0, name="Shattered Earth"
         ),
         ("Q", 1): simple_damage(
-            attr="Physical Damage",
-            dmg_type="physical",
-            ranks="rank",
-            source=("Q", 1),
-            event_order_certified="single_hit",
+            attr="Physical Damage", dmg_type="physical", ranks="rank", source=("Q", 1), event_order_certified="single_hit"
         ),
     },
     slot_parsers={"W": _seismic_bastion, "E": _ixtals_impact},

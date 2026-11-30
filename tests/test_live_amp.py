@@ -29,11 +29,7 @@ from src.calculator.item_behavior import FightFacts
 from src.calculator.participant_timeline import Combatant
 from src.calculator.program.amp import LiveAmpRider, live_amp_for, live_amp_riders
 from src.calculator.program.compile import action_from_event
-from src.calculator.spell_shield_eligibility import (
-    SPELL_SHIELD_ONE_USE_RULE,
-    SpellShieldComposition,
-    SpellShieldEligibility,
-)
+from src.calculator.spell_shield_eligibility import SPELL_SHIELD_ONE_USE_RULE, SpellShieldComposition, SpellShieldEligibility
 from src.calculator.starting_defenses import StartingDefenses
 from src.calculator.state_timeline import SourceReceipt
 from src.calculator.survival import (
@@ -50,12 +46,7 @@ from src.calculator.survival import (
 from src.calculator.survival.action_families import DamageAction
 from src.calculator.survival.typed_action import LiveAmp, LiveProbe
 
-CINDERBLOOM = LiveAmp(
-    probe=LiveProbe.HEALTH_BELOW_RATIO,
-    threshold=0.4,
-    fraction=0.2,
-    mechanic="shadowflame.cinderbloom",
-)
+CINDERBLOOM = LiveAmp(probe=LiveProbe.HEALTH_BELOW_RATIO, threshold=0.4, fraction=0.2, mechanic="shadowflame.cinderbloom")
 
 
 def _target(max_health: float, *, general_shield: float = 0.0) -> Combatant:
@@ -67,23 +58,11 @@ def _target(max_health: float, *, general_shield: float = 0.0) -> Combatant:
         level=1,
         items=(),
         stats={"health": max_health, "is_melee": True},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=general_shield,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=general_shield, healing_received_multiplier=1.0),
     )
 
 
-def _hit(
-    aidx: int,
-    time: float,
-    amount: float,
-    *,
-    live_amp: LiveAmp | None = None,
-    is_ability: bool = False,
-) -> SurvivalAction:
+def _hit(aidx: int, time: float, amount: float, *, live_amp: LiveAmp | None = None, is_ability: bool = False) -> SurvivalAction:
     """One magic packet into the target, optionally carrying a rider."""
     event_id = f"hit:{aidx}"
     return DamageAction(
@@ -116,26 +95,13 @@ def _walk(actions, target, *, state_edits=None):
     does not land.
     """
     observed = [dict(action.event or {}) for action in actions]
-    staged = [
-        action._replace(event=event)
-        for action, event in zip(actions, observed, strict=False)
-    ]
+    staged = [action._replace(event=event) for action, event in zip(actions, observed, strict=False)]
     states = build_states([target], (0.0,))
     if state_edits is not None:
         state_edits(states)
-    ledger = ReceiptLedger(
-        actions=staged,
-        index_of={"target": 0},
-        compile_event=action_from_event,
-        annotating=True,
-    )
+    ledger = ReceiptLedger(actions=staged, index_of={"target": 0}, compile_event=action_from_event, annotating=True)
     ctx = TransitionContext(
-        duration=10.0,
-        states=states,
-        combatants=[target],
-        index_of={"target": 0},
-        ledger=ledger,
-        regeneration_windows=(None,),
+        duration=10.0, states=states, combatants=[target], index_of={"target": 0}, ledger=ledger, regeneration_windows=(None,)
     )
     run_survival_walk(staged, ctx)
     finalize_states(states, 10.0)
@@ -154,10 +120,7 @@ def _bonus(observed) -> float:
 
 def test_a_target_under_the_threshold_is_amplified():
     """The ordinary case: below the declared ratio, the bonus is priced."""
-    observed, state = _walk(
-        [_hit(0, 0.0, 700.0), _hit(1, 1.0, 100.0, live_amp=CINDERBLOOM)],
-        _target(1000.0),
-    )
+    observed, state = _walk([_hit(0, 0.0, 700.0), _hit(1, 1.0, 100.0, live_amp=CINDERBLOOM)], _target(1000.0))
     assert _bonus(observed) == pytest.approx(20.0)
     assert observed[1]["live_amp_source"] == "shadowflame.cinderbloom"
     assert state["pools"].health == pytest.approx(180.0)
@@ -165,9 +128,7 @@ def test_a_target_under_the_threshold_is_amplified():
 
 def test_a_target_over_the_threshold_is_not():
     """Above the ratio the rule ran and measured zero — no row, no bonus."""
-    observed, state = _walk(
-        [_hit(0, 1.0, 100.0, live_amp=CINDERBLOOM)], _target(1000.0)
-    )
+    observed, state = _walk([_hit(0, 1.0, 100.0, live_amp=CINDERBLOOM)], _target(1000.0))
     assert _bonus(observed) == 0.0
     assert "live_amp_source" not in observed[0]
     assert state["pools"].health == pytest.approx(900.0)
@@ -181,10 +142,7 @@ def test_the_predicate_reads_the_health_before_this_packet_lands():
     condition true, which is a different mechanic — and a strictly more
     generous one — from the declared "against enemies below 40% health".
     """
-    observed, _ = _walk(
-        [_hit(0, 0.0, 500.0), _hit(1, 1.0, 400.0, live_amp=CINDERBLOOM)],
-        _target(1000.0),
-    )
+    observed, _ = _walk([_hit(0, 0.0, 500.0), _hit(1, 1.0, 400.0, live_amp=CINDERBLOOM)], _target(1000.0))
     assert _bonus(observed) == 0.0
 
 
@@ -214,10 +172,7 @@ def test_a_shield_does_not_hide_a_low_target():
 def test_a_spell_shielded_trigger_emits_no_bonus():
     """The packet never reaches the damage branch, so neither does its rider."""
     observed, state = _walk(
-        [
-            _hit(0, 0.0, 700.0),
-            _hit(1, 1.0, 100.0, live_amp=CINDERBLOOM, is_ability=True),
-        ],
+        [_hit(0, 0.0, 700.0), _hit(1, 1.0, 100.0, live_amp=CINDERBLOOM, is_ability=True)],
         _target(1000.0),
         # The kernel's spell-shield gate is the typed eligibility contract
         # rather than the legacy ``spell_shield_until`` projection the
@@ -231,10 +186,7 @@ def test_a_spell_shielded_trigger_emits_no_bonus():
                     name="spell_shield",
                     window=DefenseWindow(start=0.0, until=5.0),
                     block_rule=SPELL_SHIELD_ONE_USE_RULE,
-                    source=SourceReceipt(
-                        label="Banshee's Veil",
-                        url="https://wiki.leagueoflegends.com",
-                    ),
+                    source=SourceReceipt(label="Banshee's Veil", url="https://wiki.leagueoflegends.com"),
                 ),
                 "spell_shield_composition": SpellShieldComposition(),
                 "spell_shield_uses_remaining": 1,
@@ -262,27 +214,15 @@ def test_a_post_death_trigger_emits_no_bonus():
     def kill_the_attacker(states):
         states[0]["death_time"] = 0.5
 
-    observed, _ = _walk(
-        [_hit(0, 0.0, 700.0), _hit(1, 1.0, 100.0, live_amp=CINDERBLOOM)],
-        _target(1000.0),
-        state_edits=kill_the_attacker,
-    )
+    observed, _ = _walk([_hit(0, 0.0, 700.0), _hit(1, 1.0, 100.0, live_amp=CINDERBLOOM)], _target(1000.0), state_edits=kill_the_attacker)
     assert _bonus(observed) == 0.0
 
 
 def test_a_probe_the_kernel_cannot_read_raises_rather_than_amplifying_nothing():
     """An unknown tag is a rule that did not run, never a bonus of zero."""
-    unknown = SimpleNamespace(
-        probe="a_pool_nobody_declared",
-        threshold=0.4,
-        fraction=0.2,
-        mechanic="probe.unreadable",
-    )
+    unknown = SimpleNamespace(probe="a_pool_nobody_declared", threshold=0.4, fraction=0.2, mechanic="probe.unreadable")
     with pytest.raises(ValueError, match="the walk cannot read"):
-        _walk(
-            [_hit(0, 0.0, 700.0), _hit(1, 1.0, 100.0, live_amp=unknown)],
-            _target(1000.0),
-        )
+        _walk([_hit(0, 0.0, 700.0), _hit(1, 1.0, 100.0, live_amp=unknown)], _target(1000.0))
 
 
 # ---------------------------------------------------------------------------
@@ -293,13 +233,7 @@ def test_a_probe_the_kernel_cannot_read_raises_rather_than_amplifying_nothing():
 def test_the_interpreter_reads_shadowflames_own_declaration():
     """Threshold, fraction and typing come from the rule, not from here."""
     riders = live_amp_riders(
-        ["Shadowflame"],
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=8.0,
-            target_bonus_health=0.0,
-            holder_is_melee=False,
-        ),
+        ["Shadowflame"], facts=FightFacts(level=18, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=False)
     )
     assert len(riders) == 1
     rider = riders[0]
@@ -316,13 +250,7 @@ def test_a_build_declaring_no_live_predicate_declares_no_rider():
     """No holder, no rider — an answer, not an amplifier of zero."""
     assert (
         live_amp_riders(
-            ["Void Staff"],
-            facts=FightFacts(
-                level=18,
-                fight_duration_seconds=8.0,
-                target_bonus_health=0.0,
-                holder_is_melee=False,
-            ),
+            ["Void Staff"], facts=FightFacts(level=18, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=False)
         )
         == ()
     )
@@ -354,15 +282,7 @@ def _roster(allies):
         "fight_mode": "time_based",
         "fight_duration": 8,
         "enemies": [{"champion": ENEMY, "level": 18, "items": []}],
-        "allies": [
-            {
-                "champion": name,
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-            for name in allies
-        ],
+        "allies": [{"champion": name, "level": 18, "items": [], "ally_effects_enabled": True} for name in allies],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
@@ -371,20 +291,12 @@ def _roster(allies):
 
 def _death_time(body, participant_id=f"enemy:{ENEMY}"):
     """When the roster killed one participant."""
-    return next(
-        row
-        for row in body["combat"]["breakdown"]
-        if row["participant_id"] == participant_id
-    )["death_time"]
+    return next(row for row in body["combat"]["breakdown"] if row["participant_id"] == participant_id)["death_time"]
 
 
 def _applied(body):
     """Every rider bonus the coupled receipt published, summed."""
-    return sum(
-        event["live_amp"]["bonus"]
-        for event in body["combat"]["events"]
-        if event.get("live_amp")
-    )
+    return sum(event["live_amp"]["bonus"] for event in body["combat"]["events"] if event.get("live_amp"))
 
 
 def test_the_contribution_rises_in_a_multi_attacker_roster():
@@ -418,10 +330,7 @@ def test_the_preview_survives_where_it_is_the_answer_and_is_not_the_applied_numb
     assert _applied(body) != pytest.approx(preview, abs=0.15)
 
 
-def test_removing_the_coupled_interpreter_drops_it_to_zero_not_to_the_preview(
-    monkeypatch,
-    cold_memo,
-):
+def test_removing_the_coupled_interpreter_drops_it_to_zero_not_to_the_preview(monkeypatch, cold_memo):
     """Zero with a receipt, never a fall back to the pair engine's figure.
 
     The preview is still computed — it is the honest single-attacker answer
@@ -443,9 +352,7 @@ def test_removing_the_coupled_interpreter_drops_it_to_zero_not_to_the_preview(
     assert applied > 0.0
     assert preview > 0.0
     cold = cold_memo(sys.modules[__name__], "_roster")
-    monkeypatch.setattr(
-        participant_timeline, "_live_amps_of", lambda attacker, defender, params: ()
-    )
+    monkeypatch.setattr(participant_timeline, "_live_amps_of", lambda attacker, defender, params: ())
     without = cold((ALLY,))
     assert _applied(without) == 0.0
     assert _death_time(without) > _death_time(body)

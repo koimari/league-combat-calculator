@@ -4,12 +4,7 @@ import pytest
 
 from src import app as app_module
 from src.calculator.calculate import calculate_payload
-from src.calculator.champions import (
-    get_champion_cast_order,
-    get_champion_options_meta,
-    parse_champion_abilities,
-    vi,
-)
+from src.calculator.champions import get_champion_cast_order, get_champion_options_meta, parse_champion_abilities, vi
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
 from src.calculator.fight_params import FightParams
@@ -135,9 +130,7 @@ def test_reference_formulas_and_full_charge(vi_data):
     # the other 100% AD: 50 + 10% AD = 70 rider, 270 modified attack.
     assert abilities["E"]["total_raw"] == pytest.approx(70.0)
     assert abilities["R"]["total_raw"] == pytest.approx(340.0)
-    assert abilities["Q"]["parts"][0].time_offset == pytest.approx(
-        1.25 + 725.0 / 1540.0
-    )
+    assert abilities["Q"]["parts"][0].time_offset == pytest.approx(1.25 + 725.0 / 1540.0)
     assert stats["attack_damage"] == 200.0
 
 
@@ -160,9 +153,7 @@ def test_q_triggered_w_uses_old_armor_then_shreds_later_hits(vi_data):
     # At 100 armor: Q 225, W 118.75. W then reduces armor to 80, so
     # E is 270/1.8=150 and R is 340/1.8=188.8889.
     assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(225.0)
-    assert result["breakdown"]["passive_proc_W"]["total_damage"] == pytest.approx(
-        118.75
-    )
+    assert result["breakdown"]["passive_proc_W"]["total_damage"] == pytest.approx(118.75)
     assert result["breakdown"]["E"]["total_damage"] == pytest.approx(150.0)
     assert result["breakdown"]["R"]["total_damage"] == pytest.approx(188.888889)
     assert result["total_damage"] == pytest.approx(682.638889)
@@ -175,15 +166,13 @@ def test_e_triggered_w_shreds_only_r(vi_data):
 
     assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(225.0)
     assert result["breakdown"]["E"]["total_damage"] == pytest.approx(135.0)
-    assert result["breakdown"]["passive_proc_W"]["total_damage"] == pytest.approx(
-        118.75
-    )
+    assert result["breakdown"]["passive_proc_W"]["total_damage"] == pytest.approx(118.75)
     assert result["breakdown"]["R"]["total_damage"] == pytest.approx(188.888889)
     assert result["total_damage"] == pytest.approx(667.638889)
     assert result["effective_armor"] == pytest.approx(80.0)
-    assert result["breakdown"]["passive_proc_W"]["damage_events"][0][
-        "time"
-    ] == pytest.approx(result["breakdown"]["E"]["damage_events"][0]["time"])
+    assert result["breakdown"]["passive_proc_W"]["damage_events"][0]["time"] == pytest.approx(
+        result["breakdown"]["E"]["damage_events"][0]["time"]
+    )
 
 
 def test_incomplete_w_cycle_deals_no_fractional_proc(vi_data):
@@ -215,12 +204,7 @@ def test_rotation_is_event_order_certified_and_resource_legal(vi_data):
     assert result["resource_remaining"] == pytest.approx(1772.0)
     assert result["timeline_coverage"]["complete"] is True
     assert result["timeline_coverage"]["certification"] == "event_order_certified"
-    assert result["timeline_coverage"]["exact_sources"] == [
-        "E",
-        "Q",
-        "R",
-        "passive_proc_W",
-    ]
+    assert result["timeline_coverage"]["exact_sources"] == ["E", "Q", "R", "passive_proc_W"]
 
 
 def test_w_max_health_scaling_is_repriced_for_protoplasm(vi_data):
@@ -246,9 +230,7 @@ def test_w_max_health_scaling_is_repriced_for_protoplasm(vi_data):
     # The target-side heal authors its cadence now, so the fight stays
     # certified; the reprice above is what the lifeline is measured by.
     assert result["timeline_coverage"]["complete"] is True
-    assert (
-        "target_Protoplasm Harness" not in result["timeline_coverage"]["coarse_sources"]
-    )
+    assert "target_Protoplasm Harness" not in result["timeline_coverage"]["coarse_sources"]
 
 
 def test_timed_w_proc_count_grows_with_duration_and_ambient_autos():
@@ -331,12 +313,8 @@ def test_timed_starting_stacks_seed_the_counter():
     unseeded_row = unseeded["breakdown"]["W"]
     seeded_row = seeded["breakdown"]["W"]
     assert seeded_row["count"] >= unseeded_row["count"]
-    first_seeded = next(
-        event["time"] for event in seeded["damage_events"] if event["source"] == "W"
-    )
-    first_unseeded = next(
-        event["time"] for event in unseeded["damage_events"] if event["source"] == "W"
-    )
+    first_seeded = next(event["time"] for event in seeded["damage_events"] if event["source"] == "W")
+    first_unseeded = next(event["time"] for event in unseeded["damage_events"] if event["source"] == "W")
     assert first_seeded < first_unseeded
 
 
@@ -362,20 +340,12 @@ def test_timed_shred_falls_back_to_e_when_q_is_unranked():
 
     assert "Q" not in payload["breakdown"]
     assert payload["breakdown"]["W"]["count"] == 3
-    assert payload["effective_armor"] == pytest.approx(
-        round(100.0 - 20.0 * (8.0 / 12.0), 1)
-    )
+    assert payload["effective_armor"] == pytest.approx(round(100.0 - 20.0 * (8.0 / 12.0), 1))
 
 
 def test_custom_order_requests_still_fail_closed():
     reordered = app_module.app.test_client().post(
-        "/api/calculate",
-        json={
-            "champion": "Vi",
-            "level": 10,
-            "fight_mode": "one_rotation",
-            "cast_order": ["E", "Q", "W", "R"],
-        },
+        "/api/calculate", json={"champion": "Vi", "level": 10, "fight_mode": "one_rotation", "cast_order": ["E", "Q", "W", "R"]}
     )
 
     assert reordered.status_code == 400
@@ -412,9 +382,7 @@ def test_timed_w_procs_shred_armor_for_later_hits():
     )
 
     assert "W" in payload["breakdown"]
-    assert payload["effective_armor"] == pytest.approx(
-        round(100.0 - 20.0 * (11.5 / 18.0), 1)
-    )
+    assert payload["effective_armor"] == pytest.approx(round(100.0 - 20.0 * (11.5 / 18.0), 1))
 
 
 def test_comparison_curve_returns_populated_points():
@@ -460,10 +428,7 @@ def test_public_bis_returns_two_distinct_event_ordered_builds():
     payload = response.get_json()
     ranked = payload["ranked_builds"]
     assert len(ranked) == 2
-    assert (ranked[0]["items"], ranked[0]["boots"]) != (
-        ranked[1]["items"],
-        ranked[1]["boots"],
-    )
+    assert (ranked[0]["items"], ranked[0]["boots"]) != (ranked[1]["items"], ranked[1]["boots"])
     assert all(build["timeline_coverage"]["complete"] for build in ranked)
     # Vi's kit is reviewed slot by slot, and E's forced attack carries its
     # declared marker without an auto stream, so no one-rotation candidate
@@ -476,17 +441,8 @@ def test_sources_and_options_are_public_revision_receipts():
     meta = get_champion_options_meta("Vi")
 
     assert len(meta["options"]) == 5
-    assert {row["revision_id"] for row in meta["sources"]} == {
-        3986701,
-        3921391,
-        3932548,
-        3986710,
-        4004943,
-    }
-    assert all(
-        row["url"].startswith("https://wiki.leagueoflegends.com/")
-        for row in meta["sources"]
-    )
+    assert {row["revision_id"] for row in meta["sources"]} == {3986701, 3921391, 3932548, 3986710, 4004943}
+    assert all(row["url"].startswith("https://wiki.leagueoflegends.com/") for row in meta["sources"])
 
 
 class TestReviewedCrowdControl:
@@ -496,12 +452,7 @@ class TestReviewedCrowdControl:
     """
 
     def test_module_cc_is_the_declaration_the_parser_wired(self):
-        assert vi.MODULE_CC == {
-            "Q": "knockback",
-            "E": "none",
-            "R": "knockup",
-            "W": "none",
-        }
+        assert vi.MODULE_CC == {"Q": "knockback", "E": "none", "R": "knockup", "W": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Vi")

@@ -2,7 +2,7 @@ import re
 from collections.abc import Mapping
 from typing import Any
 
-from ..ability_atoms import (AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom,)
+from ..ability_atoms import AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom
 from ..ability_prose import CachedSentence
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
@@ -38,13 +38,14 @@ _CLEAN_CUTS_RULE = CachedSentence(
     ),
 )
 _SECONDARY_FEATHER_RATIO = CachedSentence(
-    re.compile(r"(?P<values>\d+% / \d+% / \d+%) \(based on level\) AD physical damage", re.IGNORECASE,),
+    re.compile(r"(?P<values>\d+% / \d+% / \d+%) \(based on level\) AD physical damage", re.IGNORECASE),
     missing=("Xayah P: the 35/45/55% AD secondary-feather damage is missing " "from the cached description"),
 )
 _SECONDARY_FEATHER_CRIT = CachedSentence(
     re.compile(r"critically strike for \(200% \+ (?P<value>\d+)%\) damage", re.IGNORECASE),
     missing=("Xayah P: the secondary-feather crit bonus is missing from the " "cached description"),
 )
+
 
 def _clean_cuts_rule(ability: Mapping[str, Any]) -> dict[str, Any]:
     match = _CLEAN_CUTS_RULE.match(ability)
@@ -57,17 +58,20 @@ def _clean_cuts_rule(ability: Mapping[str, Any]) -> dict[str, Any]:
         "requested": False,
     }
 
+
 def _secondary_feather_ratio(ability: Mapping[str, Any], level: int) -> float:
     values = _SECONDARY_FEATHER_RATIO.level_values(ability)
     return values[at_level(_CLEAN_CUTS_LEVEL_BRACKETS, level) - 1] / 100.0
 
+
 def _secondary_feather_crit_extra(ability: Mapping[str, Any]) -> float:
     return _SECONDARY_FEATHER_CRIT.value(ability) / 100.0
+
 
 @ability_slot()
 def _clean_cuts(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     requested = ctx.options.get("clean_cuts_stacks")
-    stacks = min(max(int(requested if requested is not None else _CLEAN_CUTS_MAX_STACKS), 0), _CLEAN_CUTS_MAX_STACKS,)
+    stacks = min(max(int(requested if requested is not None else _CLEAN_CUTS_MAX_STACKS), 0), _CLEAN_CUTS_MAX_STACKS)
     detail = (
         (
             "Each empowered auto spends a stack and plants one Feather "
@@ -95,8 +99,8 @@ def _clean_cuts(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     if secondary:
         ratio = _secondary_feather_ratio(ability, ctx.level)
         crit_extra = _secondary_feather_crit_extra(ability)
-        crit_chance = min(max(ctx.stat("critical_strike_chance") / 100.0, 0.0), 1.0,)
-        per_auto = (secondary * ratio * ctx.stat("attack_damage") * (1.0 + crit_extra * crit_chance))
+        crit_chance = min(max(ctx.stat("critical_strike_chance") / 100.0, 0.0), 1.0)
+        per_auto = secondary * ratio * ctx.stat("attack_damage") * (1.0 + crit_extra * crit_chance)
         entry["on_hit"] = {"name": "Clean Cuts (secondary feather)", "damage_per_hit": per_auto, "damage_type": "physical"}
         if requested is None:
             entry["armed_procs"] = _clean_cuts_rule(ability)
@@ -108,6 +112,7 @@ def _clean_cuts(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
             f"{1.0 + crit_extra * crit_chance:.3f}x)"
         )
     return entry
+
 
 @ranked_slot
 def _deadly_plumage(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -125,6 +130,7 @@ def _deadly_plumage(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
         auto_attack_override={"ad_ratio": 1.0 + _W_FEATHER_RATIO, "active_duration": _W_DURATION_SECONDS},
     )
 
+
 @ranked_slot
 def _bladecaller(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -134,13 +140,13 @@ def _bladecaller(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         ctx.champion_name,
         {"name": ctx.champion_name, "abilities": ctx.abilities},
         "E",
-        query=AbilityAtomQuery(source=base_source, behavior="ability", evidence_prefix="Physical Damage Per Feather@",),
+        query=AbilityAtomQuery(source=base_source, behavior="ability", evidence_prefix="Physical Damage Per Feather@"),
     )
     ratio_atom = required_ability_atom(
         ctx.champion_name,
         {"name": ctx.champion_name, "abilities": ctx.abilities},
         "E",
-        query=AbilityAtomQuery(source=ratio_source, behavior="ability", evidence_prefix="Physical Damage Per Feather@",),
+        query=AbilityAtomQuery(source=ratio_source, behavior="ability", evidence_prefix="Physical Damage Per Feather@"),
     )
     base = ranked_ability_atom_value(base_atom, rank, source=base_source)
     ratio = ranked_ability_atom_value(ratio_atom, rank, source=ratio_source)
@@ -152,7 +158,7 @@ def _bladecaller(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     feathers = int(ctx.options.get("bladecaller_feathers", _DEFAULT_FEATHERS))
     feathers = min(max(feathers, 0), _MAX_FEATHERS)
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_feather * feathers, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_feather * feathers, "physical")
     entry["parts"] = (DamagePart("physical", per_feather, count=feathers),)
     if feathers >= 3:
         root_source = "Xayah.E[0].effects[2].description"
@@ -160,15 +166,16 @@ def _bladecaller(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
             ctx.champion_name,
             {"name": ctx.champion_name, "abilities": ctx.abilities},
             "E",
-            query=AbilityAtomQuery(source=root_source, behavior="timing", evidence_prefix="control duration@",),
+            query=AbilityAtomQuery(source=root_source, behavior="timing", evidence_prefix="control duration@"),
         )
         root_duration = ranked_ability_atom_value(root_atom, 1, source=root_source)
         if root_atom.get("units") != ["s"]:
             raise ValueError("Xayah E root duration atom must use seconds")
         entry["control_events"] = (ControlEvent("root", root_duration),)
         entry["control_source_atoms"] = [root_atom]
-    entry["detail"] = (f"{feathers} recalled Feather(s) x {per_feather:g} per-Feather damage")
+    entry["detail"] = f"{feathers} recalled Feather(s) x {per_feather:g} per-Feather damage"
     return entry
+
 
 MODULE_CC = {"Q": "none", "W": "none", "R": "none", "P": "none", "E": CC_PER_PART}
 
@@ -178,7 +185,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     assumption_overrides=("Double Daggers prices both daggers (Physical Damage Per Hit x 2 " "== Total Physical Damage).",),
     packet_part_timings={"R": {"time_offset": _R_LEAP_SECONDS}},
     slot_parsers={
-        "Q": repeat_damage_parser(attr="Physical Damage Per Hit", dmg_type="physical", count=2, time_offset=0.0, hit_interval=0.1,),
+        "Q": repeat_damage_parser(attr="Physical Damage Per Hit", dmg_type="physical", count=2, time_offset=0.0, hit_interval=0.1),
         "P": _clean_cuts,
         "W": _deadly_plumage,
         "E": _bladecaller,

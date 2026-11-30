@@ -10,12 +10,15 @@ from .typed_action import SurvivalAction, TriggerLinkage
 
 __all__ = ["OUTCOME_FIELDS", "Outcome", "OutcomeLedger", "duplicate_applied", "outcome_quantity", "outcome_rewritten"]
 
+
 def outcome_quantity(value: float | None, skipped_reason: str | None) -> Quantity:
     if skipped_reason is not None and not value:
         return StructuralZero(reason=str(skipped_reason))
     return Measured(amount=float(value or 0.0))
 
-OUTCOME_FIELDS: tuple[str, ...] = ("applied", "absorbed", "to_health", "overkill", "skipped_reason",)
+
+OUTCOME_FIELDS: tuple[str, ...] = ("applied", "absorbed", "to_health", "overkill", "skipped_reason")
+
 
 def outcome_rewritten(slot: int, field: str, old: object, new: object) -> StarvedSignal:
     return StarvedSignal(
@@ -25,6 +28,7 @@ def outcome_rewritten(slot: int, field: str, old: object, new: object) -> Starve
         f"action slot {slot}",
         (f"two rules answered this field for one transition — {old!r} " f"and {new!r} — so the ledger holds no single answer to publish"),
     )
+
 
 def duplicate_applied(key: tuple[str, int, int], first: int, second: int) -> StarvedSignal:
     mechanic, subject, event = key
@@ -42,6 +46,7 @@ def duplicate_applied(key: tuple[str, int, int], first: int, second: int) -> Sta
         ),
     )
 
+
 @dataclass(frozen=True, slots=True)
 class Outcome:
     applied: float = 0.0
@@ -50,8 +55,9 @@ class Outcome:
     overkill: float = 0.0
     skipped_reason: str | None = None
 
+
 class OutcomeLedger(TriggerLinkage):
-    __slots__ = ("_applied_by", "_fields", "annotating", "records_annotations", "trigger_status",)
+    __slots__ = ("_applied_by", "_fields", "annotating", "records_annotations", "trigger_status")
 
     records_event_fields = True
 
@@ -101,7 +107,7 @@ class OutcomeLedger(TriggerLinkage):
         if self.annotating:
             self.write(action, **fields)
 
-    def skip(self, action: SurvivalAction, reason: str, *, damage_phase: bool = False, preserve_reason: bool = False,) -> None:
+    def skip(self, action: SurvivalAction, reason: str, *, damage_phase: bool = False, preserve_reason: bool = False) -> None:
         slot = action.aidx
         if slot == NO_SLOT:
             return

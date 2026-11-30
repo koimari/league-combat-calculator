@@ -3,8 +3,9 @@ from __future__ import annotations
 from typing import Any
 
 from ..defense_composition import initial_full_block_uses
-from ..interaction_effects import (resolve_physical_damage_reduction, resolve_spell_shield,)
-from ..projectile_defense import (defense_composition, defense_eligibility, resolve_projectile_defense,)
+from ..interaction_effects import resolve_physical_damage_reduction, resolve_spell_shield
+from ..projectile_defense import defense_composition, defense_eligibility, resolve_projectile_defense
+
 
 def _resolved_defence_contracts(combatant: Any) -> dict[str, Any]:
     projectile_defense = resolve_projectile_defense(combatant)
@@ -21,9 +22,7 @@ def _resolved_defence_contracts(combatant: Any) -> dict[str, Any]:
         "spell_shield_uses_remaining": (1 if spell_shield is not None else None),
         "spell_shield_cooldown_seconds": (spell_shield.cooldown_seconds if spell_shield is not None else None),
         "spell_shield_cooldown_atom": (
-            dict(spell_shield.cooldown_atom)
-            if spell_shield is not None and spell_shield.cooldown_atom is not None
-            else None
+            dict(spell_shield.cooldown_atom) if spell_shield is not None and spell_shield.cooldown_atom is not None else None
         ),
         "spell_shield_rearm": (spell_shield.rearm if spell_shield is not None else None),
     }

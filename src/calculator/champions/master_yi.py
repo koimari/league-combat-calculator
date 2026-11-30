@@ -4,7 +4,7 @@ from .. import healing_helpers as _healing
 from ..binary_roots import calculation_coefficient, data_value, spell_object
 from .engine import BUFF, ONHIT, SlotCtx
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .module_helpers import (ability_slot, buff_window_share, no_damage_slot, ranked_slot, steroid_entry,)
+from .module_helpers import ability_slot, buff_window_share, no_damage_slot, ranked_slot, steroid_entry
 from .packet_module import build_packet_module
 from .slot_entries import ability_on_hit_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
@@ -20,6 +20,7 @@ _SECOND_STRIKE_CRIT_EFFECTIVENESS = 1.0
 
 _R_DURATION_SECONDS = data_value(spell_object("Master Yi", "Highlander"), "RDuration")
 _E_DURATION_SECONDS = data_value(spell_object("Master Yi", "WujuStyle"), "Duration")
+
 
 @ability_slot()
 def _double_strike(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -38,6 +39,7 @@ def _double_strike(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         },
     )
 
+
 _double_strike.phase = ONHIT
 
 _meditate = no_damage_slot(
@@ -47,6 +49,7 @@ _meditate = no_damage_slot(
     "model",
     dmg_type="physical",
 )
+
 
 @ranked_slot
 def _wuju_style(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -64,6 +67,7 @@ def _wuju_style(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         f"{_E_DURATION_SECONDS:g}s from the E cast (one window per fight)"
     )
     return entry
+
 
 @ranked_slot
 def _highlander(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -83,6 +87,7 @@ def _highlander(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         ),
     )
 
+
 _highlander.phase = BUFF
 
 MODULE_CC = {"Q": "none", "P": "none", "W": "none", "E": "none", "R": "none"}
@@ -94,6 +99,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     slot_parsers={"P": _double_strike, "W": _meditate, "E": _wuju_style, "R": _highlander},
     cc_kinds=MODULE_CC,
 )
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -116,5 +122,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 for index in range(1, 9)
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Master Yi")(derive_self_healing)

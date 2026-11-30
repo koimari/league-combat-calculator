@@ -60,12 +60,7 @@ class TestTheReaderSetIsDerived:
 
     def test_a_receipt_a_test_names_is_covered(self, repo):
         root, commit = repo
-        commit(
-            {
-                "docs/receipts/kept.json": "{}",
-                "tests/test_reader.py": 'PATH = "kept.json"\n',
-            }
-        )
+        commit({"docs/receipts/kept.json": "{}", "tests/test_reader.py": 'PATH = "kept.json"\n'})
         assert lint.orphans(root) == ()
 
     def test_a_receipt_nothing_names_is_reported(self, repo):
@@ -75,24 +70,13 @@ class TestTheReaderSetIsDerived:
 
     def test_a_glob_covers_the_files_it_matches(self, repo):
         root, commit = repo
-        commit(
-            {
-                "data/atoms/ahri.atoms.json": "{}",
-                "data/atoms/zed.atoms.json": "{}",
-                "scripts/regen.py": 'ATOMS.glob("*.atoms.json")\n',
-            }
-        )
+        commit({"data/atoms/ahri.atoms.json": "{}", "data/atoms/zed.atoms.json": "{}", "scripts/regen.py": 'ATOMS.glob("*.atoms.json")\n'})
         assert lint.orphans(root) == ()
 
     def test_a_directory_scan_is_not_a_reader(self, repo):
         """One ``*.json`` anywhere in the tree would otherwise cover every receipt."""
         root, commit = repo
-        commit(
-            {
-                "docs/receipts/orphan.json": "{}",
-                "scripts/scan.py": 'RECEIPTS.glob("*.json")\nTESTS.rglob("*")\n',
-            }
-        )
+        commit({"docs/receipts/orphan.json": "{}", "scripts/scan.py": 'RECEIPTS.glob("*.json")\nTESTS.rglob("*")\n'})
         assert lint.orphans(root) == ("docs/receipts/orphan.json",)
 
     @pytest.mark.parametrize(
@@ -130,12 +114,7 @@ class TestTheReaderSetIsDerived:
     def test_a_docstring_mention_is_not_a_reader(self, repo):
         """The failure this rule exists for: prose about a corpus nothing opens."""
         root, commit = repo
-        commit(
-            {
-                "docs/receipts/cited.json": "{}",
-                "tests/test_prose.py": '"""Once adjudicated by cited.json."""\n',
-            }
-        )
+        commit({"docs/receipts/cited.json": "{}", "tests/test_prose.py": '"""Once adjudicated by cited.json."""\n'})
         assert lint.orphans(root) == ("docs/receipts/cited.json",)
 
     def test_markdown_under_the_roots_is_not_a_receipt(self, repo):
@@ -167,18 +146,10 @@ class TestMachinePaths:
     def test_an_absolute_machine_path_is_reported(self, repo, value):
         root, commit = repo
         commit({"docs/receipts/r.json": json.dumps({"scratch": value})})
-        assert [hit.split(": ")[0] for hit in lint.machine_paths(root)] == [
-            "docs/receipts/r.json"
-        ]
+        assert [hit.split(": ")[0] for hit in lint.machine_paths(root)] == ["docs/receipts/r.json"]
 
     @pytest.mark.parametrize(
-        "value",
-        [
-            "vendor/league-wiki-query/scripts/query_league_wiki.py",
-            "<scratch>",
-            "data/atoms/items.json",
-            "/api/loadout-stats",
-        ],
+        "value", ["vendor/league-wiki-query/scripts/query_league_wiki.py", "<scratch>", "data/atoms/items.json", "/api/loadout-stats"]
     )
     def test_a_repo_relative_path_is_permitted(self, repo, value):
         root, commit = repo

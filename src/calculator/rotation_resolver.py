@@ -3,12 +3,13 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any
 
-from .cast_order_overrides import (_DEFAULT_RATIONALE, CAST_ORDER_OVERRIDES, ComboRule, _validate_override_reasons,)
+from .cast_order_overrides import _DEFAULT_RATIONALE, CAST_ORDER_OVERRIDES, ComboRule, _validate_override_reasons
 from .champion_rotation_rule import derive_champion_rule
 from .champions import get_champion_cast_order
 from .fight.cast_slots import DEFAULT_CAST_ORDER
 
 _validate_override_reasons()
+
 
 def resolve_cast_order(
     champion_name: str,
@@ -25,8 +26,9 @@ def resolve_cast_order(
         return list(DEFAULT_CAST_ORDER), None
     if certified_order is None:
         certified_order = get_champion_cast_order(champion_name)
-    derived = derive_champion_rule(champion_name, ability_damages, champion_data or {}, certified_order, champion_options=champion_options,)
+    derived = derive_champion_rule(champion_name, ability_damages, champion_data or {}, certified_order, champion_options=champion_options)
     return list(derived.order), derived
+
 
 def build_rotation_receipt(
     *,
@@ -53,8 +55,7 @@ def build_rotation_receipt(
     if user_order is not None:
         sequence = ", ".join(user_order)
         rationale = (
-            f"Custom order supplied by the request — '{sequence}' is cast "
-            "exactly as given; the combo layer defers to explicit input."
+            f"Custom order supplied by the request — '{sequence}' is cast " "exactly as given; the combo layer defers to explicit input."
         )
         sources = ["request-supplied cast_order"]
     elif rule is not None:

@@ -42,8 +42,7 @@ def test_hud_rank_defaults_follow_engine_skill_orders():
         champion = next(entry for entry in champions if entry["name"] == name)
         for level in (1, 6, 11, 18, 20):
             assert champion["rank_defaults_by_level"][str(level)] == {
-                slot: get_ability_rank(slot, level, name)
-                for slot in ("Q", "W", "E", "R")
+                slot: get_ability_rank(slot, level, name) for slot in ("Q", "W", "E", "R")
             }
 
 
@@ -54,8 +53,6 @@ def test_hud_tooltip_preserves_all_cached_ability_branches():
     assert "Passive:" in tooltip["description"]
     assert "Active:" in tooltip["description"]
     assert "resets Ashe's basic attack timer" in tooltip["description"]
-    attack_speed = next(
-        row for row in tooltip["rank_values"] if row["label"] == "Bonus Attack Speed"
-    )
+    attack_speed = next(row for row in tooltip["rank_values"] if row["label"] == "Bonus Attack Speed")
     assert attack_speed["values"] == ["20%", "30%", "40%", "50%", "60%"]
     assert any(row["label"] == "Cost" for row in tooltip["rank_values"])

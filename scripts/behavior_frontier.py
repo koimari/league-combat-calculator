@@ -103,10 +103,7 @@ ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from src.calculator import (
-    interpreters,
-    item_coverage,
-)
+from src.calculator import interpreters, item_coverage
 from src.calculator import item_behavior_catalog as catalog
 from src.calculator.data_fetcher import fetch_item_data
 from src.calculator.item_behavior import ReceiptOnly, ReceiptScope
@@ -127,27 +124,16 @@ SCHEMA_VERSION = 2
 
 CLASS_D_NON_BEHAVIOURAL: Mapping[str, str] = {
     "app.py": (
-        'one `kind="Boots"` stat-category label that collides with the item '
-        "literally named Boots — a name match, not a dispatch"
+        'one `kind="Boots"` stat-category label that collides with the item ' "literally named Boots — a name match, not a dispatch"
     ),
-    "calculator/scenario.py": (
-        'the same `kind="Boots"` stat-category label on the request-parsing ' "side"
-    ),
-    "calculator/champions/janna.py": (
-        "an ability display-name default (`Zephyr` is Janna's W) that collides "
-        "with an item name"
-    ),
+    "calculator/scenario.py": ('the same `kind="Boots"` stat-category label on the request-parsing ' "side"),
+    "calculator/champions/janna.py": ("an ability display-name default (`Zephyr` is Janna's W) that collides " "with an item name"),
     "calculator/champions/viego.py": (
-        "an ability display-name default (Viego's R is named after the item he "
-        "steals) that collides with an item name"
+        "an ability display-name default (Viego's R is named after the item he " "steals) that collides with an item name"
     ),
-    "calculator/shield_pools.py": (
-        "the shield-source label `Lifeline`, which names a mechanic class and "
-        "collides with an item name"
-    ),
+    "calculator/shield_pools.py": ("the shield-source label `Lifeline`, which names a mechanic class and " "collides with an item name"),
     "calculator/ability_dps_matrix.py": (
-        "three sample builds in the rotation certification matrix; they name "
-        "builds to certify orders over and dispatch no behaviour"
+        "three sample builds in the rotation certification matrix; they name " "builds to certify orders over and dispatch no behaviour"
     ),
 }
 
@@ -158,16 +144,11 @@ CLASS_C_DECLARATIVE_HOMES: Mapping[str, str] = {
         "phase reads through"
     ),
     "calculator/passive_parser.py": (
-        "the wiki-text parser's per-item parse configuration; the names decide "
-        "how a page is read, not how a fight is priced"
+        "the wiki-text parser's per-item parse configuration; the names decide " "how a page is read, not how a fight is priced"
     ),
-    "calculator/loadout_rules.py": (
-        "build legality — uniques, boots and slot rules keyed by the item they "
-        "constrain"
-    ),
+    "calculator/loadout_rules.py": ("build legality — uniques, boots and slot rules keyed by the item they " "constrain"),
     "calculator/item_source.py": (
-        "availability from the cached source data; the name is the identity of "
-        "the row being decided, per CLAUDE.md rule 6"
+        "availability from the cached source data; the name is the identity of " "the row being decided, per CLAUDE.md rule 6"
     ),
     "calculator/item_outcomes.py": (
         "the reviewed outcome-dimension declaration and nothing else — one "
@@ -176,9 +157,7 @@ CLASS_C_DECLARATIVE_HOMES: Mapping[str, str] = {
         "at all, so what an item changes about a fight besides the damage "
         "number is a product fact whose key is the item it is about"
     ),
-    "calculator/role_quests.py": (
-        "quest-item declarations keyed by the item that carries the quest"
-    ),
+    "calculator/role_quests.py": ("quest-item declarations keyed by the item that carries the quest"),
     "calculator/trigger_stream.py": (
         'Phase 2\'s capability registry: `ItemOwner("…")` declares who owns a '
         "mechanic, which is the same kind of home as the number registry. "
@@ -197,7 +176,7 @@ CLASS_B_CLAIM_PROSE: Mapping[str, str] = {
         "counter 2's whole population *and* the count counter 2 is bounded "
         "by, which is what makes 'at or below the reviewed reason count' the "
         "end state rather than zero"
-    ),
+    )
 }
 # Each entry above is the argument for its own module, kept current with the
 # module.  A class description outliving its module is the prose-outruns-code
@@ -229,29 +208,19 @@ CLASS_C_CLAIM_EVIDENCE_CONTAINERS: Mapping[str, Mapping[str, str]] = {
             "is mandated rather than retirable"
         ),
         "_ATTACKER_STATE_HOMES": (
-            "the attacker lane's authored claims: where a modelled state "
-            "actually comes from, resolved against the symbol it names"
+            "the attacker lane's authored claims: where a modelled state " "actually comes from, resolved against the symbol it names"
         ),
         "_ISSUE_REF_ONLY_ITEMS": (
             "the two items whose only claim carrier is their tracked review, "
             "authored so the ref rides a claim instead of being published by "
             "nothing"
         ),
-        "_TARGET_MODELED_IMPLS": (
-            "the target lane's authored claims, each naming the implementation "
-            "the resolver resolves it against"
-        ),
-        "_TARGET_CERTIFIED_IMPLS": (
-            "the target lane's certified half, same shape and same resolution"
-        ),
+        "_TARGET_MODELED_IMPLS": ("the target lane's authored claims, each naming the implementation " "the resolver resolves it against"),
+        "_TARGET_CERTIFIED_IMPLS": ("the target lane's certified half, same shape and same resolution"),
         "_SUPPORT_PACKET_CLAIMS": (
-            "the support-packet lane's authored claims, each quoting the packet "
-            "source the totality check reads back"
+            "the support-packet lane's authored claims, each quoting the packet " "source the totality check reads back"
         ),
-        "_UTILITY_HOMES": (
-            "the utility lane's authored evidence: the module and symbol a "
-            "utility outcome is delivered by"
-        ),
+        "_UTILITY_HOMES": ("the utility lane's authored evidence: the module and symbol a " "utility outcome is delivered by"),
         "_DUAL_SIDED_MECHANICS": (
             "the evidence member naming the mechanic a dual-sided claim's two "
             "halves belong to, and the handshake policy its packet declares, "
@@ -262,7 +231,7 @@ CLASS_C_CLAIM_EVIDENCE_CONTAINERS: Mapping[str, Mapping[str, str]] = {
             "item, routed onto a claim at import.  An issue reference states no "
             "coverage, so it is not the prose counter 2 is named for"
         ),
-    },
+    }
 }
 
 # The prior counts this instrument replaces, carried beside the measurement
@@ -288,14 +257,8 @@ PRIORS: Mapping[str, Mapping[str, Any]] = {
         ),
     },
     "counter_3": {"value": 142, "cause": "unchanged"},
-    "counter_4": {
-        "value": None,
-        "cause": "no producing tool before this script; the plan records n/a",
-    },
-    "class_c": {
-        "value": 600,
-        "cause": "trigger_stream.py did not exist when the prior was taken",
-    },
+    "counter_4": {"value": None, "cause": "no producing tool before this script; the plan records n/a"},
+    "class_c": {"value": 600, "cause": "trigger_stream.py did not exist when the prior was taken"},
     "class_d": {"value": 14, "cause": "unchanged"},
 }
 
@@ -328,21 +291,12 @@ class FrontierReport:
 
     def counters(self) -> dict[str, int]:
         """The four numbers, keyed the way the receipt keys them."""
-        return {
-            "counter_1": self.counter_1,
-            "counter_2": self.counter_2,
-            "counter_3": self.counter_3,
-            "counter_4": self.counter_4,
-        }
+        return {"counter_1": self.counter_1, "counter_2": self.counter_2, "counter_3": self.counter_3, "counter_4": self.counter_4}
 
 
 def item_names() -> frozenset[str]:
     """Every cached item name — read through the caching layer, never a list."""
-    return frozenset(
-        str(entry["name"])
-        for entry in fetch_item_data().values()
-        if isinstance(entry, Mapping) and entry.get("name")
-    )
+    return frozenset(str(entry["name"]) for entry in fetch_item_data().values() if isinstance(entry, Mapping) and entry.get("name"))
 
 
 def classify(module: str, container: str = "") -> str:
@@ -376,14 +330,8 @@ def top_level_bindings(tree: ast.Module) -> dict[int, str]:
     owners: dict[int, str] = {}
     for statement in tree.body:
         if isinstance(statement, ast.Assign):
-            targets = [
-                target.id
-                for target in statement.targets
-                if isinstance(target, ast.Name)
-            ]
-        elif isinstance(statement, ast.AnnAssign) and isinstance(
-            statement.target, ast.Name
-        ):
+            targets = [target.id for target in statement.targets if isinstance(target, ast.Name)]
+        elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
             targets = [statement.target.id]
         else:
             continue
@@ -414,15 +362,7 @@ def name_sites(root: Path, names: frozenset[str]) -> tuple[Site, ...]:
             if not isinstance(node.value, str) or node.value not in names:
                 continue
             container = owners.get(id(node), "")
-            sites.append(
-                Site(
-                    module=module,
-                    line=node.lineno,
-                    name=node.value,
-                    klass=classify(module, container),
-                    container=container,
-                )
-            )
+            sites.append(Site(module=module, line=node.lineno, name=node.value, klass=classify(module, container), container=container))
     return tuple(sites)
 
 
@@ -447,9 +387,7 @@ def scan(root: Path = SRC_ROOT) -> FrontierReport:
     report.counter_3 = catalog.undeclared_entry_count()
     pairs = interpreters.uninterpreted_pairs()
     report.counter_4 = len(pairs)
-    report.uninterpreted = tuple(
-        f"{family.value}/{lane.value}" for family, lane in pairs
-    )
+    report.uninterpreted = tuple(f"{family.value}/{lane.value}" for family, lane in pairs)
     return report
 
 
@@ -489,9 +427,7 @@ def unserved_lane_block() -> dict[str, Any]:
                 key = f"{rule.family.value}/{lane.value}"
                 if pair in interpreters.INTERPRETERS or key in dated:
                     continue
-                if lane.value == "compiled_score_walk" and isinstance(
-                    rule.compilability, ReceiptOnly
-                ):
+                if lane.value == "compiled_score_walk" and isinstance(rule.compilability, ReceiptOnly):
                     per_rule.add(key)
                 else:
                     unreceipted.add(key)
@@ -541,8 +477,7 @@ def compiled_walk_refusals() -> dict[str, Any]:
             {
                 rule.family.value
                 for rule in catalog.behavior_rules(owner)
-                if isinstance(rule.compilability, ReceiptOnly)
-                and rule.compilability.scope is LEDGER_SCOPE
+                if isinstance(rule.compilability, ReceiptOnly) and rule.compilability.scope is LEDGER_SCOPE
             }
         )
     return {
@@ -616,11 +551,7 @@ def creditor_stage(debt: str) -> str:
     does.  Fail closed both ways: no creditor leaves the gap dated to nothing,
     and two creditors let a re-dating leave the old claim standing.
     """
-    claimed = sorted(
-        stage
-        for stage, row in declared_stages().items()
-        if row.get("creditor_of") == debt
-    )
+    claimed = sorted(stage for stage, row in declared_stages().items() if row.get("creditor_of") == debt)
     if len(claimed) != 1:
         raise ValueError(
             f"{CAMPAIGN_STAGES.name} has {len(claimed)} stage record(s) "
@@ -633,20 +564,10 @@ def creditor_stage(debt: str) -> str:
 
 TARGET_CRITERIA: Mapping[str, str] = {
     "counter_1": "criterion 1: runtime item-name dispatch reaches zero",
-    "counter_2": (
-        "criterion 1: claim-prose sites at or below the reviewed "
-        "NO_RUNTIME_BEHAVIOR reason count"
-    ),
-    "counter_3": (
-        "criterion 2: every registry entry declares a rule or a reviewed "
-        "NO_RUNTIME_BEHAVIOR"
-    ),
-    "counter_4/pair_engine": (
-        "criterion 4: no declared family is uninterpreted on the pair engine"
-    ),
-    "counter_4/receipt_walk": (
-        "criterion 4: no declared family is uninterpreted on the receipt walk"
-    ),
+    "counter_2": ("criterion 1: claim-prose sites at or below the reviewed " "NO_RUNTIME_BEHAVIOR reason count"),
+    "counter_3": ("criterion 2: every registry entry declares a rule or a reviewed " "NO_RUNTIME_BEHAVIOR"),
+    "counter_4/pair_engine": ("criterion 4: no declared family is uninterpreted on the pair engine"),
+    "counter_4/receipt_walk": ("criterion 4: no declared family is uninterpreted on the receipt walk"),
 }
 
 
@@ -724,15 +645,10 @@ def target_block(report: FrontierReport) -> dict[str, Any]:
         "counter_2": (
             len(item_coverage.NO_RUNTIME_BEHAVIOR),
             report.counter_2,
-            _owed(
-                report.counter_2 > len(item_coverage.NO_RUNTIME_BEHAVIOR), "counter_2"
-            ),
+            _owed(report.counter_2 > len(item_coverage.NO_RUNTIME_BEHAVIOR), "counter_2"),
         ),
         "counter_3": (0, report.counter_3, _owed(report.counter_3 > 0, "counter_3")),
-        **{
-            f"counter_4/{lane}": (0, by_lane.get(lane, 0), _lane_owed_to(lane))
-            for lane in COUNTER_4_TARGET_LANES
-        },
+        **{f"counter_4/{lane}": (0, by_lane.get(lane, 0), _lane_owed_to(lane)) for lane in COUNTER_4_TARGET_LANES},
     }
     return {
         "rule": (
@@ -754,9 +670,7 @@ def target_block(report: FrontierReport) -> dict[str, Any]:
     }
 
 
-def _target_failures(
-    committed: Mapping[str, Any], fresh: Mapping[str, Any]
-) -> list[str]:
+def _target_failures(committed: Mapping[str, Any], fresh: Mapping[str, Any]) -> list[str]:
     """The target ratchet: no growth, no disagreement, no lost target."""
     recorded_block = committed.get("targets")
     if not isinstance(recorded_block, Mapping):
@@ -774,15 +688,10 @@ def _target_failures(
             continue
         if entry["measured"] > was.get("measured", 0):
             failures.append(
-                f"targets: {key} moved away from its target "
-                f"({was.get('measured')} -> {entry['measured']}, bound "
-                f"{entry['bound']})"
+                f"targets: {key} moved away from its target " f"({was.get('measured')} -> {entry['measured']}, bound " f"{entry['bound']})"
             )
         if entry["met"] != was.get("met"):
-            failures.append(
-                f"targets: {key} is met={entry['met']} in the tree and "
-                f"met={was.get('met')} in the receipt"
-            )
+            failures.append(f"targets: {key} is met={entry['met']} in the tree and " f"met={was.get('met')} in the receipt")
         if entry["bound"] != was.get("bound"):
             failures.append(
                 f"targets: {key}'s bound moved from {was.get('bound')} to "
@@ -812,16 +721,9 @@ def no_runtime_behavior_block() -> dict[str, Any]:
     members = sorted(item_coverage.NO_RUNTIME_BEHAVIOR)
     return {
         "members": members,
-        "sourced": sorted(
-            name for name in members if name in item_coverage._SOURCE_REFS
-        ),
+        "sourced": sorted(name for name in members if name in item_coverage._SOURCE_REFS),
         "declaring": sorted(
-            name
-            for name in members
-            if any(
-                catalog.declares_runtime_behaviour(rule)
-                for rule in catalog.behavior_rules(name)
-            )
+            name for name in members if any(catalog.declares_runtime_behaviour(rule) for rule in catalog.behavior_rules(name))
         ),
         "ratchet_ceiling": NO_RUNTIME_BEHAVIOR_CEILING,
         "ceiling_source": (
@@ -867,17 +769,7 @@ ENTRY_MARKER_KEYS = frozenset({"parts", "total_raw"})
 # (``ctx.options``, ``ctx.target or {}``, a ``stats_context`` parameter), and
 # the fallback literal is forbidden there.  Everything else under
 # ``champions/`` reads a value the tree itself produced.
-INPUT_BLOCK_NAMES = frozenset(
-    {
-        "stats",
-        "target",
-        "options",
-        "champion_stats",
-        "target_stats",
-        "champion_options",
-        "stats_context",
-    }
-)
+INPUT_BLOCK_NAMES = frozenset({"stats", "target", "options", "champion_stats", "target_stats", "champion_options", "stats_context"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -995,9 +887,7 @@ def zero_policy_frontier(root: Path = CHAMPIONS_ROOT) -> ZeroPolicyFrontier:
                     key = _receiver(node)
                     produced[key] = produced.get(key, 0) + 1
             if isinstance(node, ast.Dict) and ENTRY_MARKER_KEYS & {
-                key.value
-                for key in node.keys
-                if isinstance(key, ast.Constant) and isinstance(key.value, str)
+                key.value for key in node.keys if isinstance(key, ast.Constant) and isinstance(key.value, str)
             }:
                 entries[module] = entries.get(module, 0) + 1
     return ZeroPolicyFrontier(
@@ -1019,8 +909,7 @@ def zero_policy_block(frontier: ZeroPolicyFrontier) -> dict[str, Any]:
             "per module, so neither can widen without a decision"
         ),
         "declared_default": (
-            "champions/slot_entries.MODULE_FORMULA_ZERO, supplied by "
-            "damage_entry and simple_damage and overridable per call (D-24)"
+            "champions/slot_entries.MODULE_FORMULA_ZERO, supplied by " "damage_entry and simple_damage and overridable per call (D-24)"
         ),
         "input_vocabularies": (
             "src/calculator/champions/inputs.py — the declared defaults that "
@@ -1034,15 +923,10 @@ def zero_policy_block(frontier: ZeroPolicyFrontier) -> dict[str, Any]:
     }
 
 
-_RATCHETED_ZERO_POLICY_SECTIONS = {
-    "produced_fallbacks_by_receiver": "receiver",
-    "hand_built_entries_by_module": "module",
-}
+_RATCHETED_ZERO_POLICY_SECTIONS = {"produced_fallbacks_by_receiver": "receiver", "hand_built_entries_by_module": "module"}
 
 
-def _zero_policy_failures(
-    committed: Mapping[str, Any], fresh: Mapping[str, Any]
-) -> list[str]:
+def _zero_policy_failures(committed: Mapping[str, Any], fresh: Mapping[str, Any]) -> list[str]:
     """The zero-policy half of the gate: one refusal, two ratchets, one equality.
 
     Fails closed on every path.  A receipt with the section deleted, a
@@ -1067,19 +951,13 @@ def _zero_policy_failures(
         )
 
     if not isinstance(committed_zero, Mapping):
-        failures.append(
-            "zero-policy frontier: the committed receipt has no "
-            "zero_policy_frontier section; run --write"
-        )
+        failures.append("zero-policy frontier: the committed receipt has no " "zero_policy_frontier section; run --write")
         return failures
 
     for population, measured in fresh_zero["totals"].items():
         recorded = committed_zero.get("totals", {}).get(population)
         if not isinstance(recorded, int):
-            failures.append(
-                f"zero-policy frontier: the receipt records no total for "
-                f"{population}; run --write"
-            )
+            failures.append(f"zero-policy frontier: the receipt records no total for " f"{population}; run --write")
         elif measured > recorded:
             failures.append(
                 f"zero-policy frontier: {population} grew from {recorded} to "
@@ -1092,32 +970,23 @@ def _zero_policy_failures(
     for section, unit in _RATCHETED_ZERO_POLICY_SECTIONS.items():
         recorded_section = committed_zero.get(section)
         if not isinstance(recorded_section, Mapping):
-            failures.append(
-                f"zero-policy frontier: the receipt records no {section}; "
-                "run --write"
-            )
+            failures.append(f"zero-policy frontier: the receipt records no {section}; " "run --write")
             continue
         for key, measured in fresh_zero[section].items():
             recorded = recorded_section.get(key, 0)
             if not isinstance(recorded, int) or measured > recorded:
-                failures.append(
-                    f"zero-policy frontier: {section} for {unit} {key!r} "
-                    f"grew from {recorded!r} to {measured}"
-                )
+                failures.append(f"zero-policy frontier: {section} for {unit} {key!r} " f"grew from {recorded!r} to {measured}")
 
     # The ratchets refuse growth; equality refuses a shrink the receipt lacks.
     failures.extend(
-        f"zero-policy frontier: the receipt's {section} does not match the tree; "
-        "run --write"
+        f"zero-policy frontier: the receipt's {section} does not match the tree; " "run --write"
         for section in ("totals", *_RATCHETED_ZERO_POLICY_SECTIONS)
         if committed_zero.get(section) != fresh_zero[section]
     )
     return failures
 
 
-def _unserved_lane_failures(
-    committed: Mapping[str, Any], fresh: Mapping[str, Any]
-) -> list[str]:
+def _unserved_lane_failures(committed: Mapping[str, Any], fresh: Mapping[str, Any]) -> list[str]:
     """Counter 4's content, gated by set equality like its exclusions.
 
     Fails closed on a receipt with the section missing, because a gate that
@@ -1129,17 +998,10 @@ def _unserved_lane_failures(
     recorded = committed.get("counters", {}).get("counter_4", {}).get("receipts")
     measured = fresh["counters"]["counter_4"]["receipts"]
     if not isinstance(recorded, Mapping):
-        return [
-            "counter 4: the committed receipt records no unserved-lane "
-            "receipts; run --write"
-        ]
+        return ["counter 4: the committed receipt records no unserved-lane " "receipts; run --write"]
     failures: list[str] = []
     if measured["unreceipted"]:
-        failures.append(
-            "counter 4: "
-            f"{measured['unreceipted']} are declared, unserved and named by no "
-            "receipt at all"
-        )
+        failures.append("counter 4: " f"{measured['unreceipted']} are declared, unserved and named by no " "receipt at all")
     failures.extend(
         f"counter 4: the committed {key} set differs from the tree's "
         f"(committed-only={sorted(set(recorded.get(key, ())) - set(measured[key]))}, "
@@ -1151,9 +1013,7 @@ def _unserved_lane_failures(
     return failures
 
 
-def _route_failures(
-    recorded: Mapping[str, Any], measured: Mapping[str, Any]
-) -> list[str]:
+def _route_failures(recorded: Mapping[str, Any], measured: Mapping[str, Any]) -> list[str]:
     """The route each dated row claims, diff-gated like every other content.
 
     The key set alone would let a row silently change which interpreter it
@@ -1167,16 +1027,11 @@ def _route_failures(
         was = list(recorded[key].get("via", ()))
         now = list(measured[key].get("via", ()))
         if was != now:
-            failures.append(
-                f"counter 4: {key} is recorded as routed through {was} and the "
-                f"tree routes it through {now}"
-            )
+            failures.append(f"counter 4: {key} is recorded as routed through {was} and the " f"tree routes it through {now}")
     return failures
 
 
-def _claim_evidence_failures(
-    committed: Mapping[str, Any], fresh: Mapping[str, Any]
-) -> list[str]:
+def _claim_evidence_failures(committed: Mapping[str, Any], fresh: Mapping[str, Any]) -> list[str]:
     """Class C's container arm, gated the way Class C and D are.
 
     Four clauses.  Set equality against the receipt makes an edit a diff in a
@@ -1189,10 +1044,7 @@ def _claim_evidence_failures(
     """
     recorded = committed.get("exclusions", {}).get("class_c_claim_evidence_containers")
     if not isinstance(recorded, Mapping):
-        return [
-            "class_c_claim_evidence_containers: the committed receipt has no "
-            "claim-evidence exclusion section; run --write"
-        ]
+        return ["class_c_claim_evidence_containers: the committed receipt has no " "claim-evidence exclusion section; run --write"]
     failures: list[str] = []
     declared = fresh["exclusions"]["class_c_claim_evidence_containers"]["containers"]
     committed_containers = recorded.get("containers", {})
@@ -1219,9 +1071,7 @@ def _claim_evidence_failures(
             )
             continue
         path = SRC_ROOT / module
-        bound = set(
-            top_level_bindings(ast.parse(path.read_text(encoding="utf-8"))).values()
-        )
+        bound = set(top_level_bindings(ast.parse(path.read_text(encoding="utf-8"))).values())
         stale = sorted(set(containers) - bound)
         if stale:
             failures.append(
@@ -1232,9 +1082,7 @@ def _claim_evidence_failures(
     return failures
 
 
-def _compiled_walk_refusal_failures(
-    committed: Mapping[str, Any], fresh: Mapping[str, Any]
-) -> list[str]:
+def _compiled_walk_refusal_failures(committed: Mapping[str, Any], fresh: Mapping[str, Any]) -> list[str]:
     """The compiled walk's refusal set, gated by set equality.
 
     Fails closed: a receipt with the section deleted is a failure and not a
@@ -1242,10 +1090,7 @@ def _compiled_walk_refusal_failures(
     """
     recorded = committed.get("compiled_walk_refusals")
     if not isinstance(recorded, Mapping):
-        return [
-            "compiled-walk refusals: the committed receipt has no "
-            "compiled_walk_refusals section; run --write"
-        ]
+        return ["compiled-walk refusals: the committed receipt has no " "compiled_walk_refusals section; run --write"]
     measured = fresh["compiled_walk_refusals"]
     failures = []
     if set(recorded.get("refused", {})) != set(measured["refused"]):
@@ -1265,9 +1110,7 @@ def _compiled_walk_refusal_failures(
     return failures
 
 
-def _no_runtime_behavior_failures(
-    committed: Mapping[str, Any], fresh: Mapping[str, Any]
-) -> list[str]:
+def _no_runtime_behavior_failures(committed: Mapping[str, Any], fresh: Mapping[str, Any]) -> list[str]:
     """The reviewed-nothing ratchet: set-equal, bounded, and every member sourced.
 
     Four checks and not one.  Set equality against the receipt makes an edit
@@ -1285,10 +1128,7 @@ def _no_runtime_behavior_failures(
     recorded = committed.get("no_runtime_behavior")
     measured = fresh["no_runtime_behavior"]
     if not isinstance(recorded, Mapping):
-        return [
-            "NO_RUNTIME_BEHAVIOR: the committed receipt has no "
-            "no_runtime_behavior section; run --write"
-        ]
+        return ["NO_RUNTIME_BEHAVIOR: the committed receipt has no " "no_runtime_behavior section; run --write"]
     if set(recorded.get("members", ())) != set(measured["members"]):
         failures.append(
             "NO_RUNTIME_BEHAVIOR: the committed member set differs from the "
@@ -1299,8 +1139,7 @@ def _no_runtime_behavior_failures(
         )
     if len(measured["members"]) > NO_RUNTIME_BEHAVIOR_CEILING:
         failures.append(
-            f"NO_RUNTIME_BEHAVIOR holds {len(measured['members'])} members, "
-            f"above its ratchet ceiling of {NO_RUNTIME_BEHAVIOR_CEILING}"
+            f"NO_RUNTIME_BEHAVIOR holds {len(measured['members'])} members, " f"above its ratchet ceiling of {NO_RUNTIME_BEHAVIOR_CEILING}"
         )
     declaring = sorted(measured.get("declaring", ()))
     if declaring:
@@ -1319,9 +1158,7 @@ def _no_runtime_behavior_failures(
     return failures
 
 
-def build_receipt(
-    report: FrontierReport, champions_root: Path = CHAMPIONS_ROOT
-) -> dict[str, Any]:
+def build_receipt(report: FrontierReport, champions_root: Path = CHAMPIONS_ROOT) -> dict[str, Any]:
     """The committed frontier artifact.
 
     ``champions_root`` is the tree the zero-policy populations are measured
@@ -1365,14 +1202,8 @@ def build_receipt(
             },
         },
         "exclusions": {
-            "class_c_declarative_homes": {
-                "sites": report.class_c_sites,
-                "modules": dict(sorted(CLASS_C_DECLARATIVE_HOMES.items())),
-            },
-            "class_d_non_behavioural": {
-                "sites": report.class_d_sites,
-                "modules": dict(sorted(CLASS_D_NON_BEHAVIOURAL.items())),
-            },
+            "class_c_declarative_homes": {"sites": report.class_c_sites, "modules": dict(sorted(CLASS_C_DECLARATIVE_HOMES.items()))},
+            "class_d_non_behavioural": {"sites": report.class_d_sites, "modules": dict(sorted(CLASS_D_NON_BEHAVIOURAL.items()))},
             "class_c_claim_evidence_containers": {
                 "sites": report.class_c_claim_evidence_sites,
                 "amendment": (
@@ -1381,27 +1212,15 @@ def build_receipt(
                     "Class C, not claim prose; counter 2 is measured net of them"
                 ),
                 "containers": {
-                    module: dict(sorted(containers.items()))
-                    for module, containers in sorted(
-                        CLASS_C_CLAIM_EVIDENCE_CONTAINERS.items()
-                    )
+                    module: dict(sorted(containers.items())) for module, containers in sorted(CLASS_C_CLAIM_EVIDENCE_CONTAINERS.items())
                 },
                 "sites_by_container": {
-                    module: dict(sorted(tally.items()))
-                    for module, tally in sorted(
-                        report.claim_evidence_by_container.items()
-                    )
+                    module: dict(sorted(tally.items())) for module, tally in sorted(report.claim_evidence_by_container.items())
                 },
             },
-            "class_b_claim_prose": {
-                "sites": report.counter_2,
-                "modules": dict(sorted(CLASS_B_CLAIM_PROSE.items())),
-            },
+            "class_b_claim_prose": {"sites": report.counter_2, "modules": dict(sorted(CLASS_B_CLAIM_PROSE.items()))},
         },
-        "by_module": {
-            module: dict(sorted(tally.items()))
-            for module, tally in sorted(report.by_module.items())
-        },
+        "by_module": {module: dict(sorted(tally.items())) for module, tally in sorted(report.by_module.items())},
         "targets": target_block(report),
         "compiled_walk_refusals": compiled_walk_refusals(),
         "no_runtime_behavior": no_runtime_behavior_block(),
@@ -1409,12 +1228,7 @@ def build_receipt(
         "h4_tags": {
             "dead": sorted(catalog.H4_DEAD_TAGS),
             "self_referential": sorted(catalog.H4_SELF_REFERENTIAL_TAGS),
-            "families": {
-                tag: catalog.TAG_FAMILY[tag].value
-                for tag in sorted(
-                    catalog.H4_DEAD_TAGS | catalog.H4_SELF_REFERENTIAL_TAGS
-                )
-            },
+            "families": {tag: catalog.TAG_FAMILY[tag].value for tag in sorted(catalog.H4_DEAD_TAGS | catalog.H4_SELF_REFERENTIAL_TAGS)},
             "reasons": dict(sorted(catalog.H4_TAG_REASONS.items())),
         },
         "priors": dict(sorted(PRIORS.items())),
@@ -1428,11 +1242,7 @@ def load_receipt() -> dict[str, Any]:
     return json.loads(RECEIPT_PATH.read_text(encoding="utf-8"))
 
 
-def check(
-    report: FrontierReport,
-    committed: Mapping[str, Any] | None = None,
-    champions_root: Path = CHAMPIONS_ROOT,
-) -> tuple[str, ...]:
+def check(report: FrontierReport, committed: Mapping[str, Any] | None = None, champions_root: Path = CHAMPIONS_ROOT) -> tuple[str, ...]:
     """Differences between the committed receipt and this tree — the gate.
 
     ``committed`` is the seam the gate's own negative test drives; it
@@ -1446,13 +1256,9 @@ def check(
     for key, value in fresh["counters"].items():
         recorded = committed.get("counters", {}).get(key, {}).get("value")
         if recorded != value["value"]:
-            failures.append(
-                f"{key}: receipt records {recorded}, tree measures {value['value']}"
-            )
+            failures.append(f"{key}: receipt records {recorded}, tree measures {value['value']}")
     for key in ("class_c_declarative_homes", "class_d_non_behavioural"):
-        recorded_modules = set(
-            committed.get("exclusions", {}).get(key, {}).get("modules", {})
-        )
+        recorded_modules = set(committed.get("exclusions", {}).get(key, {}).get("modules", {}))
         fresh_modules = set(fresh["exclusions"][key]["modules"])
         if recorded_modules != fresh_modules:
             failures.append(
@@ -1469,11 +1275,7 @@ def check(
     return tuple(failures)
 
 
-def main(
-    argv: Sequence[str] | None = None,
-    *,
-    champions_root: Path = CHAMPIONS_ROOT,
-) -> int:
+def main(argv: Sequence[str] | None = None, *, champions_root: Path = CHAMPIONS_ROOT) -> int:
     """Run the scan, and write or gate the receipt."""
     parser = argparse.ArgumentParser(description="behaviour frontier")
     parser.add_argument("--json", action="store_true", help="print the receipt")
@@ -1483,9 +1285,7 @@ def main(
     report = scan()
     receipt = build_receipt(report, champions_root)
     if args.write:
-        RECEIPT_PATH.write_text(
-            json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        RECEIPT_PATH.write_text(json.dumps(receipt, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     if args.json:
         print(json.dumps(receipt, indent=2, sort_keys=True))
     if args.check:

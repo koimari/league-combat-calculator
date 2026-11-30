@@ -108,10 +108,7 @@ from src.calculator.champions import vayne as vayne_module
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.config import FightConfig
-from src.calculator.fight.empower_declaration import (
-    _empower_burst_attack_speed,
-    _empower_hits,
-)
+from src.calculator.fight.empower_declaration import _empower_burst_attack_speed, _empower_hits
 from src.calculator.fight_params import FightParams
 from src.calculator.pipeline import run_fight
 
@@ -128,16 +125,8 @@ Q_COST = 30.0
 Q_COOLDOWNS = [6.0, 5.0, 4.0, 3.0, 2.0]
 # The four cached Q atoms (data/atoms/abilities.json + live atomization).
 Q_ATOMS = {
-    "bonus_ad": (
-        "ability.bonus _physical _damage.modifier_0",
-        "431e1de1196a0035",
-        [75.0, 85.0, 95.0, 105.0, 115.0],
-    ),
-    "bonus_ap": (
-        "ability.bonus _physical _damage.modifier_1",
-        "b0b88edb9077bd18",
-        [50.0] * 5,
-    ),
+    "bonus_ad": ("ability.bonus _physical _damage.modifier_0", "431e1de1196a0035", [75.0, 85.0, 95.0, 105.0, 115.0]),
+    "bonus_ap": ("ability.bonus _physical _damage.modifier_1", "b0b88edb9077bd18", [50.0] * 5),
     "active_duration": ("timing.active_duration", "568a84f9430078e3", [3.0]),
     "cooldown": ("timing.cooldown", "c9023255a08ea0bc", Q_COOLDOWNS),
 }
@@ -238,22 +227,10 @@ def _fight(
         "deterministic": True,
     }
     config.update(overrides)
-    return calculate_fight_damage(
-        dict(stats),
-        abilities,
-        [],
-        FightConfig(**config),
-        score_only=score_only,
-        champion_options=options,
-    )
+    return calculate_fight_damage(dict(stats), abilities, [], FightConfig(**config), score_only=score_only, champion_options=options)
 
 
-def _pipeline_fight(
-    options: dict | None = None,
-    *,
-    score_only: bool = False,
-    **overrides,
-) -> dict:
+def _pipeline_fight(options: dict | None = None, *, score_only: bool = False, **overrides) -> dict:
     """Pipeline fight (real champion stats) for the registered surface."""
     params = {
         "target_health": 1000.0,
@@ -267,13 +244,7 @@ def _pipeline_fight(
         "champion_options": options or {},
     }
     params.update(overrides)
-    return run_fight(
-        copy.deepcopy(get_champion(CHAMPION)),
-        _LEVEL,
-        [],
-        FightParams(**params),
-        score_only=score_only,
-    )
+    return run_fight(copy.deepcopy(get_champion(CHAMPION)), _LEVEL, [], FightParams(**params), score_only=score_only)
 
 
 def _json(result: dict) -> str:
@@ -306,9 +277,7 @@ class TestSourceEvidence:
             "within 3 seconds to have an uncancellable windup and deal bonus "
             "physical damage."
         )
-        assert q["effects"][1]["description"] == (
-            "Tumble resets Vayne's basic attack timer."
-        )
+        assert q["effects"][1]["description"] == ("Tumble resets Vayne's basic attack timer.")
         assert q["effects"][1]["leveling"] == []  # no leveling -> no atom (S1)
 
     def test_q_cost_and_cooldown_are_sourced(self) -> None:
@@ -323,9 +292,7 @@ class TestSourceEvidence:
         assert q["targeting"] == "Direction"
         assert q["affects"] == "Self"
 
-    def test_bonus_physical_damage_leveling_is_75_to_115_percent_ad_plus_50_ap(
-        self,
-    ) -> None:
+    def test_bonus_physical_damage_leveling_is_75_to_115_percent_ad_plus_50_ap(self) -> None:
         q = get_champion(CHAMPION)["abilities"]["Q"][0]
         leveling = q["effects"][0]["leveling"][0]
         assert leveling["modifiers"][0]["values"] == [75, 85, 95, 105, 115]
@@ -339,11 +306,7 @@ class TestSourceEvidence:
         NO atom sources effects[1] (the reset prose) — the reset is a
         typed rule declaration, not a leveling row."""
         catalog = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
-        catalog_q = [
-            r
-            for r in catalog["objects"][CHAMPION]
-            if r["source"].startswith(f"{CHAMPION}.Q[")
-        ]
+        catalog_q = [r for r in catalog["objects"][CHAMPION] if r["source"].startswith(f"{CHAMPION}.Q[")]
         live_q = list(atomize_abilities(CHAMPION, get_champion(CHAMPION))["Q"])
         assert len(catalog_q) == len(live_q) == len(Q_ATOMS) == 4
         for row in catalog_q + live_q:
@@ -403,9 +366,7 @@ class TestEmpoweredAutoBaseline:
         on = _fight({OPTION_KEY: True})
         for result in (off, on):
             row = result["breakdown"]["Q"]
-            assert row["total_damage"] / row["casts"] == pytest.approx(
-                _Q_SWING, abs=1e-9
-            )
+            assert row["total_damage"] / row["casts"] == pytest.approx(_Q_SWING, abs=1e-9)
 
     def test_w_per_proc_pricing_is_unchanged_by_the_option(self) -> None:
         """Silver Bolts stays 200 true damage per proc (max(2000*0.10,
@@ -480,9 +441,7 @@ class TestOptionContract:
         assumption is replaced by a line documenting the q_tumble_reset
         option (the w_kill_assertion precedent)."""
         meta = get_champion_options_meta(CHAMPION)
-        assert not any(
-            "reset acceleration not modeled" in text for text in meta["assumptions"]
-        )
+        assert not any("reset acceleration not modeled" in text for text in meta["assumptions"])
         assert any(OPTION_KEY in text for text in meta["assumptions"])
 
 
@@ -520,10 +479,7 @@ class TestOptedInResetSchedule:
         result = _fight({OPTION_KEY: True})
         assert result["breakdown"]["auto_attacks"]["count"] == _AMBIENT_AUTOS
         assert result["breakdown"]["Q"]["casts"] == 16
-        assert (
-            result["breakdown"]["auto_attacks"]["count"]
-            + result["breakdown"]["Q"]["casts"]
-        ) == 29
+        assert (result["breakdown"]["auto_attacks"]["count"] + result["breakdown"]["Q"]["casts"]) == 29
 
     def test_w_proc_count_and_damage_delta(self) -> None:
         """29 swings -> 9 Silver Bolts procs (29 // 3): W goes from
@@ -547,24 +503,12 @@ class TestOptedInResetSchedule:
         (+3718.79: +929.625 Q, +1722.5 autos, +1066.67 W)."""
         on = _fight({OPTION_KEY: True})
         off = _fight(None)
-        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            16 * _Q_SWING, abs=1e-6
-        )
-        assert on["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(
-            _AMBIENT_AUTOS * _AUTO_HIT, abs=1e-6
-        )
-        assert on["breakdown"]["on_hit_ability_W"]["total_damage"] == pytest.approx(
-            29 * _W_PROC / 3.0, abs=1e-6
-        )
-        assert on["breakdown"]["E"]["total_damage"] == pytest.approx(
-            off["breakdown"]["E"]["total_damage"], abs=1e-9
-        )
-        assert off["total_damage"] == pytest.approx(
-            _AMBIENT_AUTOS * (_Q_SWING + _W_PROC / 3.0) + 681.25, abs=1e-6
-        )
-        assert on["total_damage"] == pytest.approx(
-            4958.0 + 1722.5 + 29 * _W_PROC / 3.0 + 681.25, abs=1e-6
-        )
+        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(16 * _Q_SWING, abs=1e-6)
+        assert on["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(_AMBIENT_AUTOS * _AUTO_HIT, abs=1e-6)
+        assert on["breakdown"]["on_hit_ability_W"]["total_damage"] == pytest.approx(29 * _W_PROC / 3.0, abs=1e-6)
+        assert on["breakdown"]["E"]["total_damage"] == pytest.approx(off["breakdown"]["E"]["total_damage"], abs=1e-9)
+        assert off["total_damage"] == pytest.approx(_AMBIENT_AUTOS * (_Q_SWING + _W_PROC / 3.0) + 681.25, abs=1e-6)
+        assert on["total_damage"] == pytest.approx(4958.0 + 1722.5 + 29 * _W_PROC / 3.0 + 681.25, abs=1e-6)
 
 
 # ---------------------------------------------------------------------------
@@ -582,15 +526,11 @@ class TestOneRotationAndZeroAuto:
         on = _fight({OPTION_KEY: True}, auto_attack_uptime=0.0)
         assert _json(off) == _json(on)
         assert on["breakdown"]["Q"]["casts"] == 16
-        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            16 * _Q_SWING, abs=1e-6
-        )
+        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(16 * _Q_SWING, abs=1e-6)
         assert "on_hit_ability_W" not in on["breakdown"]
         assert on["breakdown"]["auto_attacks"]["count"] == 0
 
-    def test_one_rotation_without_auto_stream_unchanged_with_the_option(
-        self,
-    ) -> None:
+    def test_one_rotation_without_auto_stream_unchanged_with_the_option(self) -> None:
         """One-rotation mode without an auto stream: the single Q cast
         carries its own swing and the option changes nothing (byte-
         identical on/off)."""
@@ -674,10 +614,7 @@ class TestUnchangedBoundaries:
         off = _fight(None)
         on = _fight({OPTION_KEY: True})
         assert _json(on["control_events"]) == _json(off["control_events"])
-        assert {
-            (event["source_key"], event["cc_kind"], event["cc_duration"])
-            for event in on["control_events"]
-        } == {("E", "stun", 1.5)}
+        assert {(event["source_key"], event["cc_kind"], event["cc_duration"]) for event in on["control_events"]} == {("E", "stun", 1.5)}
 
     def test_other_champions_do_not_declare_the_option(self) -> None:
         """The reset option is Vayne-scoped: no other registered

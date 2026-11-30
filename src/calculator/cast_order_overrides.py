@@ -8,6 +8,7 @@ _DEFAULT_RATIONALE = (
     "engine's historical cast order."
 )
 
+
 @dataclass(frozen=True)
 class ComboRule:
     champion: str
@@ -19,6 +20,7 @@ class ComboRule:
     aoe: dict[str, int] = field(default_factory=dict)
     derived: bool = False
     override_reason: str | None = None
+
 
 ORDER_OVERRIDE_REASONS: frozenset[str] = frozenset({"scheduling_preference", "dps_tiebreak", "defensive_precast", "pending_primitive"})
 
@@ -57,8 +59,7 @@ CAST_ORDER_OVERRIDES: dict[str, ComboRule] = {
             "Blight applications."
         ),
         sources=(
-            "W 'Bonus Magic Damage per Stack' (% of target max health, "
-            "blight_stacks option, max 3)",
+            "W 'Bonus Magic Damage per Stack' (% of target max health, " "blight_stacks option, max 3)",
             "W on_hit — every auto applies one Blight stack",
             "Q 'Maximum Physical Damage' + post_hit_proc Blight Detonation",
         ),
@@ -100,8 +101,7 @@ CAST_ORDER_OVERRIDES: dict[str, ComboRule] = {
             "window."
         ),
         sources=(
-            "R Hemoplague 10% increased damage taken (AMP pseudo-slot, "
-            "r_hemoplague_debuff option)",
+            "R Hemoplague 10% increased damage taken (AMP pseudo-slot, " "r_hemoplague_debuff option)",
             "R detonation 'Magic Damage' (165/275/385 + 77% AP)",
             "W 'Total Magic Damage' 2s DoT (dot_duration 2.0)",
         ),
@@ -124,8 +124,7 @@ CAST_ORDER_OVERRIDES: dict[str, ComboRule] = {
         sources=(
             "P Pyromania stun (zero-damage row — cc metadata)",
             "E Molten Shield (shield row, support_effects)",
-            "R 'Initial Magic Damage' + magic-pen stat_buff + "
-            "tibbers_attacks proc row",
+            "R 'Initial Magic Damage' + magic-pen stat_buff + " "tibbers_attacks proc row",
             "Q/W 'Magic Damage' burst while stunned",
         ),
         setup=("P", "E"),
@@ -145,8 +144,7 @@ CAST_ORDER_OVERRIDES: dict[str, ComboRule] = {
         sources=(
             "E 'Magic Damage' + slow (wiki prose)",
             "Q 'Magic Damage' root (Light Binding)",
-            "R 'Magic Damage' + P Illumination consumption "
-            "(p_illumination_procs option)",
+            "R 'Magic Damage' + P Illumination consumption " "(p_illumination_procs option)",
         ),
         setup=("E", "Q"),
         consume=("R",),
@@ -167,14 +165,14 @@ CAST_ORDER_OVERRIDES: dict[str, ComboRule] = {
             "W 'Living Shadow' shadow placement (no-damage row)",
             "E 'Physical Damage' (70–160 + 70% bonus AD)",
             "Q 'Physical Damage' (80–240 + 100% bonus AD)",
-            "R 'Physical Damage' — 100% AD + % of damage stored, "
-            "3s detonation delay",
+            "R 'Physical Damage' — 100% AD + % of damage stored, " "3s detonation delay",
         ),
         setup=("W",),
         consume=("R",),
         aoe={"E": 5},
     ),
 }
+
 
 def _validate_override_reasons() -> None:
     for name, rule in CAST_ORDER_OVERRIDES.items():

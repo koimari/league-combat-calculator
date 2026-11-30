@@ -15,49 +15,22 @@ from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.interpreters import on_hit_strike
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.item_behavior import FightFacts, OnHitStrikeRule, RuleFamily
-from src.calculator.item_behavior_catalog import (
-    ON_HIT_FORMULA_TERMS,
-    behavior_rules,
-    build_context,
-)
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    DamageInputs,
-    numeric_effect_value,
-    required_effect_value,
-    target_class_denials,
-)
+from src.calculator.item_behavior_catalog import ON_HIT_FORMULA_TERMS, behavior_rules, build_context
+from src.calculator.item_effects import ITEM_EFFECTS, DamageInputs, numeric_effect_value, required_effect_value, target_class_denials
 from src.calculator.item_source import effect_entries
 
-STATS = {
-    "ability_power": 200.0,
-    "bonus_attack_damage": 100.0,
-    "max_mana": 1500.0,
-    "health": 2400.0,
-}
+STATS = {"ability_power": 200.0, "bonus_attack_damage": 100.0, "max_mana": 1500.0, "health": 2400.0}
 
 
 def _inputs(is_melee: bool = True) -> DamageInputs:
     """A reading with every pool the on-hit schemas can read."""
-    return DamageInputs(
-        champion_stats=STATS,
-        level=18,
-        is_melee=is_melee,
-        target_max_health=3000.0,
-        target_current_health=1000.0,
-    )
+    return DamageInputs(champion_stats=STATS, level=18, is_melee=is_melee, target_max_health=3000.0, target_current_health=1000.0)
 
 
 def _strike(owner: str) -> "on_hit_strike.PerHitEffect":
     """The one on-hit strike an owner declares."""
     strikes = on_hit_strike.per_hit_effects(
-        [owner],
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        [owner], facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     )
     assert len(strikes) == 1
     return strikes[0]
@@ -65,13 +38,7 @@ def _strike(owner: str) -> "on_hit_strike.PerHitEffect":
 
 def _on_hit_owners() -> tuple[str, ...]:
     """Every registry owner whose entry declares an on-hit strike."""
-    return tuple(
-        sorted(
-            name
-            for name, entry in ITEM_EFFECTS.items()
-            if entry.get("type") == "on_hit"
-        )
-    )
+    return tuple(sorted(name for name, entry in ITEM_EFFECTS.items() if entry.get("type") == "on_hit"))
 
 
 def test_every_on_hit_entry_compiles_to_exactly_one_declared_rule() -> None:
@@ -79,11 +46,7 @@ def test_every_on_hit_entry_compiles_to_exactly_one_declared_rule() -> None:
     owners = _on_hit_owners()
     assert owners
     for owner in owners:
-        rules = [
-            rule
-            for rule in behavior_rules(owner)
-            if rule.family is RuleFamily.ON_HIT_STRIKE
-        ]
+        rules = [rule for rule in behavior_rules(owner) if rule.family is RuleFamily.ON_HIT_STRIKE]
         assert len(rules) == 1, owner
         assert isinstance(rules[0].payload, OnHitStrikeRule)
 
@@ -94,10 +57,7 @@ def test_every_registry_schema_is_reached_by_some_owner() -> None:
     assert used == set(ON_HIT_FORMULA_TERMS)
 
 
-@pytest.mark.parametrize(
-    "owner",
-    ["Recurve Bow", "Nashor's Tooth", "Terminus", "Muramana", "Titanic Hydra"],
-)
+@pytest.mark.parametrize("owner", ["Recurve Bow", "Nashor's Tooth", "Terminus", "Muramana", "Titanic Hydra"])
 def test_each_schema_reproduces_the_registrys_own_arithmetic(owner: str) -> None:
     """Recomputed by hand from the entry, so a drifted term shows up here.
 
@@ -107,11 +67,7 @@ def test_each_schema_reproduces_the_registrys_own_arithmetic(owner: str) -> None
     terms = {
         "Recurve Bow": (("base", 1.0),),
         "Nashor's Tooth": (("base", 1.0), ("ap_ratio", STATS["ability_power"])),
-        "Terminus": (
-            ("base", 1.0),
-            ("bonus_ad_ratio", STATS["bonus_attack_damage"]),
-            ("ap_ratio", STATS["ability_power"]),
-        ),
+        "Terminus": (("base", 1.0), ("bonus_ad_ratio", STATS["bonus_attack_damage"]), ("ap_ratio", STATS["ability_power"])),
         "Muramana": (("max_mana_ratio_on_hit", STATS["max_mana"]),),
         "Titanic Hydra": (("max_hp_ratio_melee", STATS["health"]),),
     }[owner]
@@ -123,14 +79,9 @@ def test_the_minimum_is_a_floor_on_the_sum() -> None:
     """Blade of the Ruined King never pays less than its sourced minimum."""
     strike = _strike("Blade of the Ruined King")
     healthy = strike.source.raw_damage(_inputs())
-    assert healthy == pytest.approx(
-        numeric_effect_value("Blade of the Ruined King", "current_hp_ratio_melee")
-        * 1000.0
-    )
+    assert healthy == pytest.approx(numeric_effect_value("Blade of the Ruined King", "current_hp_ratio_melee") * 1000.0)
     drained = dataclasses.replace(_inputs(), target_current_health=0.0)
-    assert strike.source.raw_damage(drained) == pytest.approx(
-        numeric_effect_value("Blade of the Ruined King", "min_damage")
-    )
+    assert strike.source.raw_damage(drained) == pytest.approx(numeric_effect_value("Blade of the Ruined King", "min_damage"))
 
 
 def test_the_range_split_is_paid_from_the_swings_own_range_class() -> None:
@@ -138,14 +89,8 @@ def test_the_range_split_is_paid_from_the_swings_own_range_class() -> None:
     strike = _strike("Blade of the Ruined King")
     melee = strike.source.raw_damage(_inputs(is_melee=True))
     ranged = strike.source.raw_damage(_inputs(is_melee=False))
-    assert melee == pytest.approx(
-        numeric_effect_value("Blade of the Ruined King", "current_hp_ratio_melee")
-        * 1000.0
-    )
-    assert ranged == pytest.approx(
-        numeric_effect_value("Blade of the Ruined King", "current_hp_ratio_ranged")
-        * 1000.0
-    )
+    assert melee == pytest.approx(numeric_effect_value("Blade of the Ruined King", "current_hp_ratio_melee") * 1000.0)
+    assert ranged == pytest.approx(numeric_effect_value("Blade of the Ruined King", "current_hp_ratio_ranged") * 1000.0)
 
 
 def test_the_live_health_flag_is_derived_from_the_terms() -> None:
@@ -172,13 +117,7 @@ def test_a_build_with_no_on_hit_item_declares_nothing() -> None:
     """An empty tuple here means no rule ran, which the engine then measures."""
     assert (
         on_hit_strike.per_hit_effects(
-            ["Sheen"],
-            facts=FightFacts(
-                level=18,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            ["Sheen"], facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
         )
         == ()
     )
@@ -187,15 +126,7 @@ def test_a_build_with_no_on_hit_item_declares_nothing() -> None:
 def test_a_rule_from_another_family_is_refused() -> None:
     """The interpreter checks the payload it was handed rather than assuming."""
     amp = behavior_rules("Horizon Focus")[0]
-    ctx = build_context(
-        "Horizon Focus",
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    ctx = build_context("Horizon Focus", FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
     with pytest.raises(InterpretationError, match="not an on-hit strike rule"):
         on_hit_strike.per_hit_effect(amp, ctx)
 
@@ -207,13 +138,7 @@ def test_a_rule_from_another_family_is_refused() -> None:
 
 def _restricted_owners() -> tuple[str, ...]:
     """Every registry owner declaring an on-hit restricted to a target class."""
-    return tuple(
-        sorted(
-            name
-            for name in ITEM_EFFECTS
-            if on_hit_strike.class_restricted_packets([name])
-        )
-    )
+    return tuple(sorted(name for name in ITEM_EFFECTS if on_hit_strike.class_restricted_packets([name])))
 
 
 def test_every_entry_carrying_the_channel_declares_the_packet() -> None:
@@ -233,34 +158,20 @@ def test_the_declared_amount_is_the_atom_checked_accessor() -> None:
     """The declaration resolves the same 5.0 the atom-backed accessor does."""
     from src.calculator.item_effects import dorans_helm_helping_hand_minion_damage
 
-    effects = on_hit_strike.class_restricted_per_hit_effects(
-        ["Doran's Helm"], target_class="minion"
-    )
+    effects = on_hit_strike.class_restricted_per_hit_effects(["Doran's Helm"], target_class="minion")
     assert len(effects) == 1
-    assert effects[0].source.raw_damage(_inputs()) == pytest.approx(
-        dorans_helm_helping_hand_minion_damage()
-    )
+    assert effects[0].source.raw_damage(_inputs()) == pytest.approx(dorans_helm_helping_hand_minion_damage())
 
 
 def test_a_champion_class_fight_arms_no_restricted_packet() -> None:
     """No declaration names the champion class, so it arms nothing."""
-    assert (
-        on_hit_strike.class_restricted_per_hit_effects(
-            _restricted_owners(), target_class="champion"
-        )
-        == ()
-    )
+    assert on_hit_strike.class_restricted_per_hit_effects(_restricted_owners(), target_class="champion") == ()
 
 
 def test_the_minion_row_is_named_after_the_declaration() -> None:
     """Row key, label and damage class all follow the channel's packet."""
-    effects = on_hit_strike.class_restricted_per_hit_effects(
-        ["Doran's Helm", "Tear of the Goddess"], target_class="minion"
-    )
-    assert [effect.source.breakdown_key for effect in effects] == [
-        "on_hit_minion_Doran's Helm",
-        "on_hit_minion_Tear of the Goddess",
-    ]
+    effects = on_hit_strike.class_restricted_per_hit_effects(["Doran's Helm", "Tear of the Goddess"], target_class="minion")
+    assert [effect.source.breakdown_key for effect in effects] == ["on_hit_minion_Doran's Helm", "on_hit_minion_Tear of the Goddess"]
     for effect in effects:
         assert effect.target_class == "minion"
         assert effect.source.damage_type == "physical"
@@ -279,9 +190,7 @@ def _cached_mechanics(owner: str) -> set[object]:
 
 def _minion_denials(owner: str, reader) -> tuple[str, ...]:
     """What a minion-class fight holding *owner* alone refuses, through *reader*."""
-    return target_class_denials(
-        [{"name": owner}], "minion", adjudicated_mechanics=reader
-    )
+    return target_class_denials([{"name": owner}], "minion", adjudicated_mechanics=reader)
 
 
 def test_a_channel_holders_every_clause_is_adjudicated() -> None:
@@ -293,12 +202,7 @@ def test_a_channel_holders_every_clause_is_adjudicated() -> None:
     reader = on_hit_strike.adjudicated_target_class_mechanics
     for owner in _restricted_owners():
         assert _minion_denials(owner, reader) == ()
-        assert (
-            target_class_denials(
-                [{"name": owner}], "champion", adjudicated_mechanics=reader
-            )
-            == ()
-        )
+        assert target_class_denials([{"name": owner}], "champion", adjudicated_mechanics=reader) == ()
 
 
 def test_an_unpriced_clause_does_not_ride_in_on_a_priced_sibling() -> None:
@@ -308,9 +212,7 @@ def test_an_unpriced_clause_does_not_ride_in_on_a_priced_sibling() -> None:
     Helping Hand clause only, so Manaflow's champion split is refused on its
     own and the priced clause is not named.
     """
-    denials = _minion_denials(
-        "Tear of the Goddess", lambda _: frozenset({"Helping Hand"})
-    )
+    denials = _minion_denials("Tear of the Goddess", lambda _: frozenset({"Helping Hand"}))
     assert len(denials) == 1
     assert "'Manaflow'" in denials[0]
     assert "champion" in denials[0]
@@ -326,12 +228,7 @@ def test_every_reviewed_class_reading_key_names_a_declared_clause() -> None:
     admitting nothing.
     """
     for mechanic_id, mechanic in on_hit_strike.CLASS_READING_MECHANICS.items():
-        owners = [
-            name
-            for name in ITEM_EFFECTS
-            for rule in behavior_rules(name)
-            if rule.mechanic_id == mechanic_id
-        ]
+        owners = [name for name in ITEM_EFFECTS for rule in behavior_rules(name) if rule.mechanic_id == mechanic_id]
         assert len(owners) == 1
         assert mechanic in _cached_mechanics(owners[0])
 
@@ -343,18 +240,10 @@ def test_every_manaflow_clause_is_adjudicated_at_the_fights_class() -> None:
     an ability cast; both streams read the fight's own class, so no half of
     the clause is left unpriced and none is refused.
     """
-    holders = sorted(
-        name for name in ITEM_EFFECTS if "Manaflow" in _cached_mechanics(name)
-    )
+    holders = sorted(name for name in ITEM_EFFECTS if "Manaflow" in _cached_mechanics(name))
     assert len(holders) == 5
-    on_hit = [
-        name
-        for name in holders
-        if required_effect_value(name, "manaflow_on_hit_charge")
-    ]
+    on_hit = [name for name in holders if required_effect_value(name, "manaflow_on_hit_charge")]
     assert on_hit == ["Manamune", "Whispering Circlet", "Winter's Approach"]
     reader = on_hit_strike.adjudicated_target_class_mechanics
     for owner in holders:
-        assert not any(
-            "'Manaflow'" in denial for denial in _minion_denials(owner, reader)
-        )
+        assert not any("'Manaflow'" in denial for denial in _minion_denials(owner, reader))

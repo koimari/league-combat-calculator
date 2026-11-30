@@ -3,7 +3,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from ... import attack_cadence, item_effects
-from ...ability_atoms import (ability_field, ability_sub_payload, declared_payload, required_declaration,)
+from ...ability_atoms import ability_field, ability_sub_payload, declared_payload, required_declaration
 from ...champions import stat_ramp
 from ...interpreters import rearmed_swings
 from ...stats import calculate_attack_speed, resolve_move_speed
@@ -12,11 +12,13 @@ from ..config import BASE_CRIT_MULTIPLIER
 from ..rotation.cast_schedule import NO_REFUNDS, _schedule_shared_casts
 from ..state import FightState, _crit_profile
 
+
 @dataclass(frozen=True, slots=True)
 class KitRamp:
     ramp: rearmed_swings.DecayingStackRamp
     stacks_from_swings: bool
     stacks_from_ability_casts: bool
+
 
 def _kit_swing_ramp(state: FightState) -> KitRamp | None:
     declared = declared_payload(state.ability_damages, "swing_ramp", one="one swing stream carries one kit ramp")
@@ -43,19 +45,22 @@ def _kit_swing_ramp(state: FightState) -> KitRamp | None:
         stacks_from_ability_casts=bool(stacks_from_ability_casts),
     )
 
+
 def _kit_ability_stack_times(state: FightState, kit: KitRamp) -> tuple[float, ...]:
     if not kit.stacks_from_ability_casts:
         return ()
     return _cast_schedule_times(state)
 
-def _swing_schedule_for(state: FightState,) -> tuple[rearmed_swings.SwingSchedule | None, KitRamp | None]:
+
+def _swing_schedule_for(state: FightState) -> tuple[rearmed_swings.SwingSchedule | None, KitRamp | None]:
     build = state.declared.charged_strikes.swing_schedule
     kit = _kit_swing_ramp(state)
     if kit is None:
         return build, None
     if build is None:
-        return (rearmed_swings.SwingSchedule(ramp=None, window=None, schedules_single_rotation=False), kit,)
+        return (rearmed_swings.SwingSchedule(ramp=None, window=None, schedules_single_rotation=False), kit)
     return build, kit
+
 
 def _rate_attack_speed_grant(state: FightState, key: str, bonus_as_pct: float, window_seconds: float | None) -> None:
     base_as = state.attack_speed
@@ -94,15 +99,14 @@ def _rate_attack_speed_grant(state: FightState, key: str, bonus_as_pct: float, w
         return
     if active_window is None:
         state.num_auto_attacks = attack_cadence.impact_count(
-            state.attack_speed * state.auto_attack_uptime,
-            state.fight_duration_seconds,
-            state.impact_phase(state.attack_speed),
+            state.attack_speed * state.auto_attack_uptime, state.fight_duration_seconds, state.impact_phase(state.attack_speed)
         )
         return
     times = state.as_window_impacts()
     state.as_window_pre_autos = sum(t < active_window.start for t in times)
     state.as_window_autos = sum(active_window.start <= t < active_window.end for t in times)
     state.num_auto_attacks = len(times)
+
 
 def _resolve_stat_ramp(state: FightState) -> None:
     declared = stat_ramp.declared_rule(state.ability_damages)
@@ -118,11 +122,13 @@ def _resolve_stat_ramp(state: FightState) -> None:
             grant = {} if standing is None else dict(standing)
             grant.update(rule.grant(level))
             info["stat_buff"] = grant
-            info["detail"] = (f"{info.get('detail', owner)} (fight mean {level:.2f} stacks)")
+            info["detail"] = f"{info.get('detail', owner)} (fight mean {level:.2f} stacks)"
+
 
 def _cast_schedule_times(state: FightState, slots: frozenset[str] = frozenset()) -> tuple[float, ...]:
-    schedule = _schedule_shared_casts(state, NO_REFUNDS, float(state.champion_stats["basic_ability_haste"]),)
+    schedule = _schedule_shared_casts(state, NO_REFUNDS, float(state.champion_stats["basic_ability_haste"]))
     return tuple(sorted(time for key, times in schedule.items() if not slots or key in slots for time in times))
+
 
 def _apply_stat_buff_ultimates(state: FightState) -> None:
     stats = state.champion_stats
@@ -145,9 +151,9 @@ def _apply_stat_buff_ultimates(state: FightState) -> None:
         if "base_attack_damage" in stat_buff:
             steraks_delta = item_effects.steraks_bonus_ad(state.items, stat_buff["base_attack_damage"])
             if steraks_delta:
-                stats["bonus_attack_damage"] = (stats["bonus_attack_damage"] + steraks_delta)
+                stats["bonus_attack_damage"] = stats["bonus_attack_damage"] + steraks_delta
         if "bonus_attack_damage" in stat_buff or "base_attack_damage" in stat_buff:
-            stats["attack_damage"] = (stats["base_attack_damage"] + stats["bonus_attack_damage"])
+            stats["attack_damage"] = stats["base_attack_damage"] + stats["bonus_attack_damage"]
         if "move_speed_percent" in stat_buff or "move_speed_flat" in stat_buff:
             stats["move_speed"] = resolve_move_speed(stats["move_speed_flat"], stats["move_speed_percent"])
         if "magic_penetration_percent" in stat_buff:
@@ -157,28 +163,26 @@ def _apply_stat_buff_ultimates(state: FightState) -> None:
             resists.armor_pen_percent = stats["armor_penetration_percent"] / 100.0
             resists.resolve_armor()
         if "armor_penetration_bonus_percent" in stat_buff:
-            resists.armor_pen_bonus_percent = (stats["armor_penetration_bonus_percent"] / 100.0)
+            resists.armor_pen_bonus_percent = stats["armor_penetration_bonus_percent"] / 100.0
             resists.resolve_armor()
         if "bonus_health" in stat_buff:
             stats["health"] = stats["health"] + stat_buff["bonus_health"]
             bloodmail_delta = item_effects.bloodmail_bonus_ad(state.items, stat_buff["bonus_health"])
             if bloodmail_delta:
-                stats["bonus_attack_damage"] = (stats["bonus_attack_damage"] + bloodmail_delta)
-                stats["attack_damage"] = (stats["base_attack_damage"] + stats["bonus_attack_damage"])
+                stats["bonus_attack_damage"] = stats["bonus_attack_damage"] + bloodmail_delta
+                stats["attack_damage"] = stats["base_attack_damage"] + stats["bonus_attack_damage"]
         if "base_health" in stat_buff:
             stats["health"] = stats["health"] + stat_buff["base_health"]
         if "bonus_attack_speed" in stat_buff:
             bonus_as_pct = stat_buff["bonus_attack_speed"]
             active_duration = (ability_sub_payload(ability_info, "auto_attack_override")).get("active_duration")
-            _rate_attack_speed_grant(state, key, bonus_as_pct, float(active_duration) if active_duration else None,)
+            _rate_attack_speed_grant(state, key, bonus_as_pct, float(active_duration) if active_duration else None)
             stats["attack_speed"] = state.attack_speed
         if "total_attack_speed_percent" in stat_buff:
             state.attack_speed *= 1.0 + stat_buff["total_attack_speed_percent"] / 100.0
             stats["attack_speed"] = state.attack_speed
             state.num_auto_attacks = attack_cadence.impact_count(
-                state.attack_speed * state.auto_attack_uptime,
-                state.fight_duration_seconds,
-                state.impact_phase(state.attack_speed),
+                state.attack_speed * state.auto_attack_uptime, state.fight_duration_seconds, state.impact_phase(state.attack_speed)
             )
 
     if _kit_swing_ramp(state) is not None and not state.support_attack_times:
@@ -209,6 +213,6 @@ def _apply_stat_buff_ultimates(state: FightState) -> None:
         excess_percent = raw_crit_percent * chance_multiplier - 100.0
         per_percent = float(ability_field(crit_modifier, "excess_crit_bonus_ad_per_percent", form="crit_modifier"))
         if excess_percent > 0.0 and per_percent > 0.0:
-            stats["bonus_attack_damage"] = (stats["bonus_attack_damage"] + excess_percent * per_percent)
-            stats["attack_damage"] = (stats["base_attack_damage"] + stats["bonus_attack_damage"])
+            stats["bonus_attack_damage"] = stats["bonus_attack_damage"] + excess_percent * per_percent
+            stats["attack_damage"] = stats["base_attack_damage"] + stats["bonus_attack_damage"]
         break

@@ -8,12 +8,7 @@ from tests.ability_math import parts_raw_total
 
 
 def test_rakan_rotation_counts_each_enemy_damage_cast_once(rakan_data, parse_at):
-    _, abilities = parse_at(
-        rakan_data,
-        18,
-        ap=200,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
+    _, abilities = parse_at(rakan_data, 18, ap=200, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
 
     expected = {"Q": 390.0, "W": 430.0, "R": 400.0}
     # E (Battle Dance) is a zero-damage support cast: it exists so the
@@ -25,12 +20,7 @@ def test_rakan_rotation_counts_each_enemy_damage_cast_once(rakan_data, parse_at)
 
 
 def test_rakan_rotation_is_mitigated_and_resource_ordered(rakan_data, parse_at, fight):
-    stats, abilities = parse_at(
-        rakan_data,
-        18,
-        ap=200,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
+    stats, abilities = parse_at(rakan_data, 18, ap=200, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
     result = fight(stats, abilities, target_magic_resistance=100)
 
     assert result["total_damage"] == pytest.approx(610.0)
@@ -41,12 +31,7 @@ def test_rakan_rotation_is_mitigated_and_resource_ordered(rakan_data, parse_at, 
 
 
 def test_rakan_quickness_hits_each_selected_target_once(rakan_data, parse_at, fight):
-    stats, abilities = parse_at(
-        rakan_data,
-        18,
-        ap=200,
-        ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3},
-    )
+    stats, abilities = parse_at(rakan_data, 18, ap=200, ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 3})
 
     first = fight(stats, abilities, target_magic_resistance=0)
     second = fight(stats, abilities, target_magic_resistance=100)
@@ -63,12 +48,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Rakan")
-        assert rakan.MODULE_CC == {
-            "Q": "none",
-            "W": "knockup",
-            "R": "charm",
-            "E": "none",
-        }
+        assert rakan.MODULE_CC == {"Q": "none", "W": "knockup", "R": "charm", "E": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         # W's own "immobilizing" wording is about Rakan being knocked down
         # mid-dash, not about control he applies.

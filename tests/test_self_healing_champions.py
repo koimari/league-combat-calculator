@@ -31,13 +31,7 @@ import pytest
 
 from src import app as app_module
 
-_DATA = json.loads(
-    Path(__file__)
-    .resolve()
-    .parents[1]
-    .joinpath("data", "champions.json")
-    .read_text(encoding="utf-8")
-)
+_DATA = json.loads(Path(__file__).resolve().parents[1].joinpath("data", "champions.json").read_text(encoding="utf-8"))
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _ENEMY_RANKS = {"Q": 5, "W": 5, "E": 0, "R": 3}
 
@@ -62,15 +56,7 @@ def _fight(
         "fight_duration": duration,
         "include_auto_attacks": autos,
         "champion_options": {},
-        "enemies": [
-            {
-                "champion": enemy,
-                "level": 18,
-                "items": [],
-                "role": "mid",
-                "ability_ranks": enemy_ranks or dict(_ENEMY_RANKS),
-            }
-        ],
+        "enemies": [{"champion": enemy, "level": 18, "items": [], "role": "mid", "ability_ranks": enemy_ranks or dict(_ENEMY_RANKS)}],
     }
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:500]
@@ -78,11 +64,7 @@ def _fight(
 
 
 def _main_heals(data: dict, source: str) -> list[dict]:
-    return [
-        event
-        for event in data["combat"]["healing_events"]
-        if event.get("attacker") == "main" and event.get("source") == source
-    ]
+    return [event for event in data["combat"]["healing_events"] if event.get("attacker") == "main" and event.get("source") == source]
 
 
 def _main_incoming(data: dict) -> list[dict]:
@@ -90,36 +72,25 @@ def _main_incoming(data: dict) -> list[dict]:
 
 
 def _main_autos(data: dict) -> list[dict]:
-    return [
-        e
-        for e in data["combat"]["events"]
-        if e.get("attacker") == "main" and e.get("source") == "auto_attacks"
-    ]
+    return [e for e in data["combat"]["events"] if e.get("attacker") == "main" and e.get("source") == "auto_attacks"]
 
 
 def _sett_pit_grit_prose() -> tuple[list[float], list[float]]:
     """Parse the cached Pit Grit regen rows from the P description prose."""
     p_text = (
-        " ".join(
-            effect.get("description", "")
-            for effect in _DATA["Sett"]["abilities"]["P"][0].get("effects", [])
-        )
+        " ".join(effect.get("description", "") for effect in _DATA["Sett"]["abilities"]["P"][0].get("effects", []))
         .replace("[", " ")
         .replace("]", " ")
     )
     import re
 
     base_match = re.search(
-        r"regenerates\s+an additional\s+([\d.\s/]+?)\s*\(based on level\)"
-        r"\s*health every 0\.5 seconds per 5% of his missing health",
+        r"regenerates\s+an additional\s+([\d.\s/]+?)\s*\(based on level\)" r"\s*health every 0\.5 seconds per 5% of his missing health",
         p_text,
         flags=re.IGNORECASE,
     )
     max_match = re.search(
-        r"up-to an additional\s+([\d.\s/]+?)\s*\(based on level\)"
-        r"\s*health per 0\.5 seconds",
-        p_text,
-        flags=re.IGNORECASE,
+        r"up-to an additional\s+([\d.\s/]+?)\s*\(based on level\)" r"\s*health per 0\.5 seconds", p_text, flags=re.IGNORECASE
     )
     assert base_match
     assert max_match
@@ -152,9 +123,7 @@ def test_sett_pit_grit_ticks_every_half_second_scaled_by_live_missing_health():
     heals = _main_heals(data, "Pit Grit")
     assert heals, "Pit Grit regen missing"
     assert len(heals) == 20
-    assert [round(h["time"], 1) for h in heals] == pytest.approx(
-        [0.5 + 0.5 * i for i in range(20)]
-    )
+    assert [round(h["time"], 1) for h in heals] == pytest.approx([0.5 + 0.5 * i for i in range(20)])
     max_health = data["champion_stats"]["health"]
     base = _sett_base_at_level(18)
     assert base == pytest.approx(1.05)
@@ -168,9 +137,7 @@ def test_sett_pit_grit_ticks_every_half_second_scaled_by_live_missing_health():
         health = max_health - incoming_cum + heal_cum
         missing_pct = max(0.0, max_health - health) / max_health * 100.0
         expected = min(19, int(missing_pct // 5.0)) * base
-        assert heal["raw_amount"] == pytest.approx(
-            expected, abs=0.15
-        ), f"tick {tick}: health {health:.1f}, missing {missing_pct:.1f}%"
+        assert heal["raw_amount"] == pytest.approx(expected, abs=0.15), f"tick {tick}: health {health:.1f}, missing {missing_pct:.1f}%"
         assert heal["applied_amount"] == pytest.approx(expected, abs=0.15)
         heal_cum += heal["applied_amount"]
     # The fighter takes real damage, so later ticks must exceed the opener.
@@ -228,9 +195,7 @@ def _maokai_sap_magic_expected(data: dict) -> tuple[float, float]:
         slot = cast.get("slot")
         if slot not in {"Q", "W", "E", "R"}:
             continue
-        triggers[float(cast["time"])] = triggers.get(float(cast["time"]), 0) + (
-            2 if slot == "E" else 1
-        )
+        triggers[float(cast["time"])] = triggers.get(float(cast["time"]), 0) + (2 if slot == "E" else 1)
     auto_times = sorted(e["time"] for e in _main_autos(data))
     # Completion time: smallest t with t + 4 x triggers(<=t) >= cooldown.
     trigger_count = 0
@@ -241,11 +206,7 @@ def _maokai_sap_magic_expected(data: dict) -> tuple[float, float]:
         candidate = cooldown - 4.0 * trigger_count
         if candidate <= trigger_time + 1e-9:
             earlier = cooldown - 4.0 * (trigger_count - triggers[trigger_time])
-            completed = (
-                max(previous, earlier)
-                if earlier <= trigger_time + 1e-9
-                else trigger_time
-            )
+            completed = max(previous, earlier) if earlier <= trigger_time + 1e-9 else trigger_time
             break
         previous = trigger_time
     if completed is None:
@@ -289,11 +250,7 @@ def test_maokai_sap_magic_does_not_trigger_above_95_percent_health():
     # Zilean with no ability ranks deals only basic-attack damage (~50),
     # so at the first empowered attack Maokai is still above 95% health
     # and Sap Magic's live gate returns 0.
-    data = _fight(
-        "Maokai",
-        enemy="Zilean",
-        enemy_ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
-    )
+    data = _fight("Maokai", enemy="Zilean", enemy_ranks={"Q": 0, "W": 0, "E": 0, "R": 0})
     heals = _main_heals(data, "Sap Magic")
     assert heals, "expected a gated Sap Magic receipt"
     assert len(heals) == 1

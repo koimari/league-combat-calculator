@@ -9,11 +9,7 @@ gates, expose the same serializer key set (including the roster
 import pytest
 
 import src.app as app_module
-from src.calculator.public_response import (
-    _PUBLIC_FIELD_POLICIES,
-    aggregate_public_results,
-    serialize_fight_result,
-)
+from src.calculator.public_response import _PUBLIC_FIELD_POLICIES, aggregate_public_results, serialize_fight_result
 from tests.app_config import app_config
 from tests.fight_result_stub import fight_result
 
@@ -36,13 +32,7 @@ def _ahri_payload(**overrides):
     payload = {
         "champion": "Ahri",
         "level": 18,
-        "items": [
-            "Luden's Echo",
-            "Rabadon's Deathcap",
-            "Void Staff",
-            "Zhonya's Hourglass",
-            "Shadowflame",
-        ],
+        "items": ["Luden's Echo", "Rabadon's Deathcap", "Void Staff", "Zhonya's Hourglass", "Shadowflame"],
         "boots": "Sorcerer's Shoes",
         "role": "mid",
         "ability_ranks": {"Q": 5, "W": 5, "E": 5, "R": 3},
@@ -57,13 +47,7 @@ def _ahri_payload(**overrides):
 
 def _bis_fields(payload):
     """Add the BIS-only request fields to a calculate-shaped payload."""
-    return {
-        **payload,
-        "subject_team": "main",
-        "subject_index": 0,
-        "slot_index": 0,
-        "slot_kind": "item",
-    }
+    return {**payload, "subject_team": "main", "subject_index": 0, "slot_index": 0, "slot_kind": "item"}
 
 
 def _optimize_payload(payload):
@@ -108,17 +92,13 @@ def test_roster_calculate_preserves_damage_events():
     assert "damage_events" in roster_body
 
     per_target = [
-        (target_index, event)
-        for target_index, target in enumerate(roster_body["targets"])
-        for event in target["result"]["damage_events"]
+        (target_index, event) for target_index, target in enumerate(roster_body["targets"]) for event in target["result"]["damage_events"]
     ]
     flattened = roster_body["damage_events"]
     assert len(flattened) == len(per_target)
     for (target_index, source), stamped in zip(per_target, flattened, strict=False):
         assert stamped["target_index"] == target_index
-        assert {
-            key: value for key, value in stamped.items() if key != "target_index"
-        } == source
+        assert {key: value for key, value in stamped.items() if key != "target_index"} == source
 
 
 def test_single_target_keys_are_subset_of_roster_keys():
@@ -156,15 +136,7 @@ def test_serializer_schema_parity():
     assert aggregated["damage_events"] == []
 
     # Non-empty events flatten with a 1:1 target_index stamp.
-    result["damage_events"] = [
-        {
-            "time": 1.0,
-            "source_key": "Q",
-            "damage_type": "magic",
-            "damage": 5.0,
-            "phase": "cast",
-        }
-    ]
+    result["damage_events"] = [{"time": 1.0, "source_key": "Q", "damage_type": "magic", "damage": 5.0, "phase": "cast"}]
     single = serialize_fight_result(result)
     aggregated = aggregate_public_results([single, single])
     assert [event["target_index"] for event in aggregated["damage_events"]] == [0, 1]
@@ -179,9 +151,7 @@ def test_serializer_schema_parity():
 def test_calculate_optimize_bis_share_coverage_boundary_for_enemies():
     """An enemy carrying a calc-blocked item is a 400 with the identical
     message on every endpoint."""
-    payload = _ahri_payload(
-        enemies=[{"champion": "Aatrox", "level": 18, "items": ["Goredrinker"]}]
-    )
+    payload = _ahri_payload(enemies=[{"champion": "Aatrox", "level": 18, "items": ["Goredrinker"]}])
     client = _client()
     responses = [
         client.post("/api/calculate", json=payload),
@@ -192,28 +162,21 @@ def test_calculate_optimize_bis_share_coverage_boundary_for_enemies():
         assert response.status_code == 400
     messages = {response.get_json()["error"] for response in responses}
     assert len(messages) == 1
-    assert "Enemy Aatrox item Goredrinker cannot be used in a calculation yet" in (
-        messages.pop()
-    )
+    assert "Enemy Aatrox item Goredrinker cannot be used in a calculation yet" in (messages.pop())
 
 
 def test_calculate_and_bis_share_coverage_boundary_for_main_build():
     """A main build carrying a calc-blocked item is rejected by calculate and
     BIS with the identical message; optimize rejects its locked equivalent
     through the optimizer's own gate."""
-    payload = _ahri_payload(
-        items=["Goredrinker"],
-        enemies=[{"champion": "Aatrox", "level": 18, "items": []}],
-    )
+    payload = _ahri_payload(items=["Goredrinker"], enemies=[{"champion": "Aatrox", "level": 18, "items": []}])
     client = _client()
     calculate = client.post("/api/calculate", json=payload)
     bis = client.post("/api/bis", json=_bis_fields(payload))
     assert calculate.status_code == 400
     assert bis.status_code == 400
     assert calculate.get_json() == bis.get_json()
-    assert "Attacker item Goredrinker cannot be used in a calculation yet" in (
-        calculate.get_json()["error"]
-    )
+    assert "Attacker item Goredrinker cannot be used in a calculation yet" in (calculate.get_json()["error"])
 
     optimize_payload = _optimize_payload(payload)
     optimize_payload["locked_items"] = ["Goredrinker"]
@@ -224,16 +187,7 @@ def test_calculate_and_bis_share_coverage_boundary_for_main_build():
 def test_calculate_optimize_bis_share_coverage_boundary_for_allies():
     """An ally carrying a calc-blocked item is a 400 with the identical
     message on every endpoint, optimize included."""
-    payload = _ahri_payload(
-        allies=[
-            {
-                "champion": "Soraka",
-                "level": 18,
-                "items": ["Goredrinker"],
-                "role": "support",
-            }
-        ]
-    )
+    payload = _ahri_payload(allies=[{"champion": "Soraka", "level": 18, "items": ["Goredrinker"], "role": "support"}])
     client = _client()
     responses = [
         client.post("/api/calculate", json=payload),
@@ -244,9 +198,7 @@ def test_calculate_optimize_bis_share_coverage_boundary_for_allies():
         assert response.status_code == 400
     messages = {response.get_json()["error"] for response in responses}
     assert len(messages) == 1
-    assert "Ally Soraka item Goredrinker cannot be used in a calculation yet" in (
-        messages.pop()
-    )
+    assert "Ally Soraka item Goredrinker cannot be used in a calculation yet" in (messages.pop())
 
 
 # ---------------------------------------------------------------------------
@@ -254,10 +206,7 @@ def test_calculate_optimize_bis_share_coverage_boundary_for_allies():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    "endpoint",
-    ["/api/calculate", "/api/optimize", "/api/bis"],
-)
+@pytest.mark.parametrize("endpoint", ["/api/calculate", "/api/optimize", "/api/bis"])
 def test_unknown_champion_404s_identically(endpoint):
     payload = _ahri_payload(champion="Definitely Not A Champion")
     if endpoint == "/api/optimize":
@@ -266,15 +215,10 @@ def test_unknown_champion_404s_identically(endpoint):
         payload = _bis_fields(payload)
     response = _client().post(endpoint, json=payload)
     assert response.status_code == 404
-    assert response.get_json() == {
-        "error": "Champion 'Definitely Not A Champion' not found"
-    }
+    assert response.get_json() == {"error": "Champion 'Definitely Not A Champion' not found"}
 
 
-@pytest.mark.parametrize(
-    "endpoint",
-    ["/api/calculate", "/api/optimize", "/api/bis"],
-)
+@pytest.mark.parametrize("endpoint", ["/api/calculate", "/api/optimize", "/api/bis"])
 def test_unknown_item_404s_identically(endpoint):
     payload = _ahri_payload(items=["Definitely Not An Item"])
     if endpoint == "/api/optimize":
@@ -287,10 +231,7 @@ def test_unknown_item_404s_identically(endpoint):
     assert response.get_json() == {"error": "Item 'Definitely Not An Item' not found"}
 
 
-@pytest.mark.parametrize(
-    "endpoint",
-    ["/api/calculate", "/api/optimize", "/api/bis"],
-)
+@pytest.mark.parametrize("endpoint", ["/api/calculate", "/api/optimize", "/api/bis"])
 def test_bad_level_400s_identically(endpoint):
     payload = _ahri_payload(level=0)
     if endpoint == "/api/optimize":
@@ -302,10 +243,7 @@ def test_bad_level_400s_identically(endpoint):
     assert response.get_json()["error"] == "level must be between 1 and 20"
 
 
-@pytest.mark.parametrize(
-    "endpoint",
-    ["/api/calculate", "/api/optimize", "/api/bis"],
-)
+@pytest.mark.parametrize("endpoint", ["/api/calculate", "/api/optimize", "/api/bis"])
 def test_unknown_champion_option_400s_identically(endpoint):
     payload = _ahri_payload(champion_options={"not_declared": True})
     if endpoint == "/api/optimize":
@@ -314,20 +252,12 @@ def test_unknown_champion_option_400s_identically(endpoint):
         payload = _bis_fields(payload)
     response = _client().post(endpoint, json=payload)
     assert response.status_code == 400
-    assert (
-        response.get_json()["error"]
-        == "champion_options contains unknown option not_declared"
-    )
+    assert response.get_json()["error"] == "champion_options contains unknown option not_declared"
 
 
-@pytest.mark.parametrize(
-    "endpoint",
-    ["/api/calculate", "/api/optimize", "/api/bis"],
-)
+@pytest.mark.parametrize("endpoint", ["/api/calculate", "/api/optimize", "/api/bis"])
 def test_unknown_enemy_champion_404s_identically(endpoint):
-    payload = _ahri_payload(
-        enemies=[{"champion": "Definitely Not A Champion", "level": 18, "items": []}]
-    )
+    payload = _ahri_payload(enemies=[{"champion": "Definitely Not A Champion", "level": 18, "items": []}])
     if endpoint == "/api/optimize":
         payload = _optimize_payload(payload)
     elif endpoint == "/api/bis":
@@ -336,10 +266,7 @@ def test_unknown_enemy_champion_404s_identically(endpoint):
     assert response.status_code == 404
     # get_champion raises KeyError("Champion 'X' not found in data"); the
     # roster resolution boundary wraps exc.args[0] the same way as before.
-    assert response.get_json() == {
-        "error": "Scenario data 'Champion 'Definitely Not A Champion' not found "
-        "in data' not found"
-    }
+    assert response.get_json() == {"error": "Scenario data 'Champion 'Definitely Not A Champion' not found " "in data' not found"}
 
 
 # ---------------------------------------------------------------------------
@@ -362,13 +289,7 @@ def test_optimize_consults_and_populates_cache(monkeypatch):
     monkeypatch.setattr(app_module, "cache_get", fake_get)
     monkeypatch.setattr(app_module, "cache_set", fake_set)
 
-    payload = {
-        "champion": "Ahri",
-        "level": 11,
-        "role": "mid",
-        "locked_items": ["Luden's Echo"],
-        "target_health": 2000,
-    }
+    payload = {"champion": "Ahri", "level": 11, "role": "mid", "locked_items": ["Luden's Echo"], "target_health": 2000}
     client = _client()
     first = client.post("/api/optimize", json=payload)
     assert first.status_code == 200
@@ -380,11 +301,7 @@ def test_optimize_consults_and_populates_cache(monkeypatch):
     assert cached_body == first.get_json()
 
     # Second identical request: cache hit short-circuits before the optimizer.
-    monkeypatch.setattr(
-        app_module,
-        "cache_get",
-        lambda key: (calls["get"].append(key) or first.get_json()),
-    )
+    monkeypatch.setattr(app_module, "cache_get", lambda key: (calls["get"].append(key) or first.get_json()))
     second = client.post("/api/optimize", json=payload)
     assert second.status_code == 200
     assert second.get_json() == first.get_json()
@@ -401,10 +318,7 @@ def test_optimize_ally_only_failure_is_pinned():
     """Optimize with allies but no enemy currently fails with the coupled
     optimizer's ``no_complete_event_order`` receipt, while calculate handles
     the same roster.  Pinned so a follow-up fix has a harness."""
-    payload = _ahri_payload(
-        enemies=[],
-        allies=[{"champion": "Soraka", "level": 18, "items": [], "role": "support"}],
-    )
+    payload = _ahri_payload(enemies=[], allies=[{"champion": "Soraka", "level": 18, "items": [], "role": "support"}])
     client = _client()
     calculate = client.post("/api/calculate", json=payload)
     assert calculate.status_code == 200

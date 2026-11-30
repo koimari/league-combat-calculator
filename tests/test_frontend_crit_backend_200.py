@@ -46,9 +46,7 @@ def _calculate_autos(items):
     assert response.status_code == 200
     data = response.get_json()
     assert data.get("error") is None
-    main = next(
-        row for row in data["combat"]["participants"] if row["participant_id"] == "main"
-    )
+    main = next(row for row in data["combat"]["participants"] if row["participant_id"] == "main")
     stats = main["stats"]
     autos = int(data["auto_attack_schedule"]["expected_autos_total"])
     assert autos > 0
@@ -73,9 +71,7 @@ def test_calculate_prices_zero_crit_autos_at_base_ad():
     assert result["num_crits"] == 0
     assert result["num_non_crits"] == result["autos"]
     assert result["non_crit_damage_per_hit"] == pytest.approx(result["ad"], abs=0.06)
-    assert result["auto_damage"] == pytest.approx(
-        result["autos"] * result["ad"], abs=0.06
-    )
+    assert result["auto_damage"] == pytest.approx(result["autos"] * result["ad"], abs=0.06)
 
 
 def test_calculate_prices_expected_value_with_25_percent_crit():
@@ -83,28 +79,15 @@ def test_calculate_prices_expected_value_with_25_percent_crit():
     assert result["crit"] == pytest.approx(25.0)
     expected_per_hit = result["ad"] * 1.25
     assert result["damage_per_hit"] == pytest.approx(expected_per_hit, abs=0.06)
-    assert result["auto_damage"] == pytest.approx(
-        result["autos"] * expected_per_hit, abs=0.06
-    )
+    assert result["auto_damage"] == pytest.approx(result["autos"] * expected_per_hit, abs=0.06)
     # The retired 175% formula would have priced the expected value at 1.1875x AD.
     assert result["damage_per_hit"] != pytest.approx(result["ad"] * 1.1875, abs=0.06)
 
 
 def test_calculate_prices_100_percent_crit_autos_at_2_0x_base():
-    result = _calculate_autos(
-        [
-            "Phantom Dancer",
-            "Navori Flickerblade",
-            "Mortal Reminder",
-            "Immortal Shieldbow",
-        ]
-    )
+    result = _calculate_autos(["Phantom Dancer", "Navori Flickerblade", "Mortal Reminder", "Immortal Shieldbow"])
     assert result["crit"] == pytest.approx(100.0)
     assert result["damage_per_hit"] == pytest.approx(result["ad"] * 2.0, abs=0.06)
-    assert result["auto_damage"] == pytest.approx(
-        result["autos"] * result["ad"] * 2.0, abs=0.06
-    )
+    assert result["auto_damage"] == pytest.approx(result["autos"] * result["ad"] * 2.0, abs=0.06)
     # The retired 175% formula would have priced these at 1.75x, a 12.5% miss.
-    assert result["auto_damage"] != pytest.approx(
-        result["autos"] * result["ad"] * 1.75, abs=0.06
-    )
+    assert result["auto_damage"] != pytest.approx(result["autos"] * result["ad"] * 1.75, abs=0.06)

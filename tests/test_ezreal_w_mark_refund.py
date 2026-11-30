@@ -75,11 +75,7 @@ E_COST = 70.0
 
 # The W damage atoms (data/atoms/abilities.json + live atomization agree).
 W_DAMAGE_ATOMS = {
-    0: (
-        "ability.bonus _magic _damage.modifier_0",
-        "fc2ec4c0d15236fc",
-        [80.0, 135.0, 190.0, 245.0, 300.0],
-    ),
+    0: ("ability.bonus _magic _damage.modifier_0", "fc2ec4c0d15236fc", [80.0, 135.0, 190.0, 245.0, 300.0]),
     1: ("ability.bonus _magic _damage.modifier_1", "3bf51f22202c5058", [100.0] * 5),
     2: ("ability.bonus _magic _damage.modifier_2", "2779b25f0ed1e9de", [90.0] * 5),
 }
@@ -105,47 +101,25 @@ def _params(*, duration=12.0, one_rotation=False, item_options=None, **overrides
     return FightParams(**base)
 
 
-def _fight(
-    *,
-    level=18,
-    cast_order,
-    duration=12.0,
-    champion_options=None,
-    score_only=False,
-    **overrides,
-):
+def _fight(*, level=18, cast_order, duration=12.0, champion_options=None, score_only=False, **overrides):
     return run_fight(
         get_champion(EZREAL),
         level,
         [],
-        _params(
-            fight_duration_seconds=duration,
-            cast_order=cast_order,
-            champion_options=champion_options or {},
-            **overrides,
-        ),
+        _params(fight_duration_seconds=duration, cast_order=cast_order, champion_options=champion_options or {}, **overrides),
         score_only=score_only,
     )
 
 
 def _refunds(result):
     """Refund gain receipts, identified by the exact source string."""
-    return [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "gain" and r["source"] == REFUND_SOURCE
-    ]
+    return [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "gain" and r["source"] == REFUND_SOURCE]
 
 
 def _direct_fight(stats, *, duration, cast_order):
     """Direct-engine fixture (no items, explicit stats) for low-mana cases."""
     abilities = parse_champion_abilities(
-        get_champion(EZREAL),
-        18,
-        0.0,
-        champion_options={},
-        champion_stats=dict(stats),
-        target_stats={"target_max_health": 2000.0},
+        get_champion(EZREAL), 18, 0.0, champion_options={}, champion_stats=dict(stats), target_stats={"target_max_health": 2000.0}
     )
     return calculate_fight_damage(
         stats,
@@ -193,14 +167,7 @@ def _assert_gain_receipt_shape(receipt):
     assert receipt["atoms"] == []  # the flat 60 is atom-free
     assert receipt["source"] == REFUND_SOURCE
     detail = receipt["detail"]
-    assert set(detail) == {
-        "mark_slot",
-        "mark_ordinal",
-        "detonating_slot",
-        "detonating_ordinal",
-        "detonating_cost",
-        "flat",
-    }
+    assert set(detail) == {"mark_slot", "mark_ordinal", "detonating_slot", "detonating_ordinal", "detonating_cost", "flat"}
     assert detail["flat"] == pytest.approx(REFUND_FLAT)
 
 
@@ -220,8 +187,7 @@ def test_source_evidence_refund_clause_cost_and_mark_window():
     assert "basic attack or ability" in effects[1]["description"]
     assert effects[1]["leveling"]  # the bonus magic damage leveling exists
     assert effects[2]["description"] == (
-        "If the mark was detonated with an ability, Ezreal restores 60 mana "
-        "plus the mana cost of that ability."
+        "If the mark was detonated with an ability, Ezreal restores 60 mana " "plus the mana cost of that ability."
     )
     assert effects[2]["leveling"] == []  # no leveling -> no atom (see below)
     cost = w["cost"]["modifiers"][0]["values"]
@@ -241,13 +207,9 @@ def test_source_evidence_no_refund_atom_and_w_atom_hashes():
 
     # The two sources agree exactly on the W rows.
     catalog_w = sorted(
-        (r["atom_id"], r["hash"], [float(v) for v in r["values"]])
-        for r in catalog_rows
-        if r["source"].startswith(f"{EZREAL}.W[")
+        (r["atom_id"], r["hash"], [float(v) for v in r["values"]]) for r in catalog_rows if r["source"].startswith(f"{EZREAL}.W[")
     )
-    live_w = sorted(
-        (r["atom_id"], r["hash"], [float(v) for v in r["values"]]) for r in live_rows
-    )
+    live_w = sorted((r["atom_id"], r["hash"], [float(v) for v in r["values"]]) for r in live_rows)
     assert catalog_w == live_w
 
     # Exactly five W atoms: three damage modifiers + the 4s window + the 8s cd.
@@ -284,10 +246,7 @@ def test_source_evidence_refund_flat_is_a_typed_rule_declaration():
     options = {o["key"]: o for o in meta["options"]}
     assert set(options) == {"w_mark_detonation", "passive_stacks"}
     assert options["w_mark_detonation"]["default"] == "ability"
-    assert [c["value"] for c in options["w_mark_detonation"]["choices"]] == [
-        "ability",
-        "basic_attack",
-    ]
+    assert [c["value"] for c in options["w_mark_detonation"]["choices"]] == ["ability", "basic_attack"]
 
     stats = {
         "ability_haste": 0.0,
@@ -319,12 +278,7 @@ def test_source_evidence_refund_flat_is_a_typed_rule_declaration():
         "resource_regen_per_second": 8.5,
     }
     w_entry = parse_champion_abilities(
-        get_champion(EZREAL),
-        18,
-        0.0,
-        champion_options={},
-        champion_stats=dict(stats),
-        target_stats={"target_max_health": 2000.0},
+        get_champion(EZREAL), 18, 0.0, champion_options={}, champion_stats=dict(stats), target_stats={"target_max_health": 2000.0}
     )["W"]
     assert w_entry["mark_refund"] == {
         "flat": REFUND_FLAT,
@@ -337,27 +291,13 @@ def test_source_evidence_refund_flat_is_a_typed_rule_declaration():
 
     # Ranked W damage atom values (modifier_0 = flat bonus magic damage).
     for rank, expected in ((1, 80.0), (5, 300.0)):
-        value, atom = required_ranked_attribute_atom(
-            EZREAL,
-            get_champion(EZREAL),
-            "W",
-            "Bonus Magic Damage",
-            rank,
-            modifier_index=0,
-        )
+        value, atom = required_ranked_attribute_atom(EZREAL, get_champion(EZREAL), "W", "Bonus Magic Damage", rank, modifier_index=0)
         assert value == expected
         assert atom["hash"] == W_DAMAGE_ATOMS[0][1]
         # A refund/mana attribute has no leveling row -> the typed query
         # fails closed (no atom exists to read the flat 60 from).
         with pytest.raises(KeyError):
-            required_ranked_attribute_atom(
-                EZREAL,
-                get_champion(EZREAL),
-                "W",
-                "Mana Restored",
-                rank,
-                modifier_index=0,
-            )
+            required_ranked_attribute_atom(EZREAL, get_champion(EZREAL), "W", "Mana Restored", rank, modifier_index=0)
 
 
 # ---------------------------------------------------------------------------
@@ -375,11 +315,7 @@ def test_rank_zero_unranked_w_never_arms_or_refunds():
     ledger = result["resource_ledger"]
     assert "mark_refunds" not in ledger
     assert _refunds(result) == []
-    assert all(
-        r["operation"] != "gain"
-        for r in ledger["receipts"]
-        if r["source"] == REFUND_SOURCE
-    )
+    assert all(r["operation"] != "gain" for r in ledger["receipts"] if r["source"] == REFUND_SOURCE)
 
 
 def test_rank_zero_cast_order_without_w():
@@ -406,25 +342,16 @@ def test_w_damage_rank_values_and_refund_flat_at_rank_1_and_5():
     ranks (rank-flat).  The refund amount itself uses the DETONATING
     ability's rank cost: Q rank 3 costs 34 at level 6, Q rank 5 costs 40 at
     level 18, so the refunds are 94 and 100."""
-    for level, _rank, w_raw, q_cost, expected_refund in (
-        (6, 1, 80.0, Q_COST_R3, 94.0),
-        (18, 5, 300.0, Q_COST_R5, 100.0),
-    ):
+    for level, _rank, w_raw, q_cost, expected_refund in ((6, 1, 80.0, Q_COST_R3, 94.0), (18, 5, 300.0, Q_COST_R5, 100.0)):
         result = _fight(level=level, cast_order=["W", "Q"])
         assert result["breakdown"]["W"]["total_raw"] == pytest.approx(w_raw)
         refunds = _refunds(result)
         assert len(refunds) == 2
         assert all(r["detail"]["flat"] == pytest.approx(REFUND_FLAT) for r in refunds)
         assert all(r["amount"] == pytest.approx(expected_refund) for r in refunds)
-        assert all(
-            r["detail"]["detonating_cost"] == pytest.approx(q_cost) for r in refunds
-        )
+        assert all(r["detail"]["detonating_cost"] == pytest.approx(q_cost) for r in refunds)
         # The W cost is rank-flat too: every W spend costs 50.
-        w_spends = [
-            r
-            for r in result["resource_ledger"]["receipts"]
-            if r["operation"] == "spend" and r["detail"]["slot"] == "W"
-        ]
+        w_spends = [r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["detail"]["slot"] == "W"]
         assert w_spends
         assert all(r["amount"] == pytest.approx(W_COST) for r in w_spends)
 
@@ -459,29 +386,19 @@ def test_ability_detonation_amount_receipt_shape_and_stream_order():
             assert refund["detail"]["detonating_cost"] == pytest.approx(det_cost)
         # Refund time == the detonating cast's time (Q#1 at 0.25 for W->Q;
         # the first cast of each slot is staggered by the 0.25 cast time).
-        first_other = next(
-            c for c in result["cast_timeline"] if c["slot"] != "W" and c["ordinal"] == 1
-        )
+        first_other = next(c for c in result["cast_timeline"] if c["slot"] != "W" and c["ordinal"] == 1)
         assert refunds[0]["time"] == pytest.approx(first_other["time"], abs=1e-6)
         # Stream order: the unique spend at that timestamp precedes the gain.
-        spends_at = [
-            r
-            for r in receipts
-            if r["operation"] == "spend" and abs(r["time"] - refunds[0]["time"]) <= _EPS
-        ]
+        spends_at = [r for r in receipts if r["operation"] == "spend" and abs(r["time"] - refunds[0]["time"]) <= _EPS]
         assert len(spends_at) == 1
         assert receipts.index(spends_at[0]) < receipts.index(refunds[0])
         # The refund's pool arithmetic matches the ledger: current_after of
         # the detonating spend + amount (capped at maximum).
         spend = spends_at[0]
         assert refunds[0]["current_before"] == pytest.approx(spend["current_after"])
-        assert refunds[0]["current_after"] == pytest.approx(
-            min(spend["current_after"] + expected, refunds[0]["maximum_after"])
-        )
+        assert refunds[0]["current_after"] == pytest.approx(min(spend["current_after"] + expected, refunds[0]["maximum_after"]))
         # The W entry carries no refund of its own; the gain is the only gain.
-        assert all(
-            r["operation"] != "gain" or r["source"] == REFUND_SOURCE for r in receipts
-        )
+        assert all(r["operation"] != "gain" or r["source"] == REFUND_SOURCE for r in receipts)
 
 
 # ---------------------------------------------------------------------------
@@ -495,11 +412,7 @@ def test_basic_attack_detonation_never_refunds_and_never_arms():
     later Q refunds nothing.  Every W cast is receipted with the named
     reason basic_attack_detonation (accepted False, refund 0)."""
     for cast_order in (["W", "Q"], ["W"]):
-        result = _fight(
-            level=18,
-            cast_order=cast_order,
-            champion_options={"w_mark_detonation": "basic_attack"},
-        )
+        result = _fight(level=18, cast_order=cast_order, champion_options={"w_mark_detonation": "basic_attack"})
         assert _refunds(result) == []
         section = result["resource_ledger"]["mark_refunds"]
         assert section["declaration"]["detonation"] == "basic_attack"
@@ -513,10 +426,7 @@ def test_basic_attack_detonation_never_refunds_and_never_arms():
         assert all(m["atoms"] == [] for m in marks)
         # The W-chain under basic attack: mark 2 does NOT consume mark 1
         # (no mark is ever pending), so no refund exists anywhere.
-        assert not any(
-            r["operation"] == "gain" and r["source"] == REFUND_SOURCE
-            for r in result["resource_ledger"]["receipts"]
-        )
+        assert not any(r["operation"] == "gain" and r["source"] == REFUND_SOURCE for r in result["resource_ledger"]["receipts"])
 
 
 def test_basic_attack_detonation_keeps_w_damage_pricing():
@@ -525,17 +435,9 @@ def test_basic_attack_detonation_keeps_w_damage_pricing():
     always-triggered; the wiki's basic-attack detonation deals the same
     bonus magic damage)."""
     ability = _fight(level=18, cast_order=["W", "Q"])
-    basic = _fight(
-        level=18,
-        cast_order=["W", "Q"],
-        champion_options={"w_mark_detonation": "basic_attack"},
-    )
-    assert ability["breakdown"]["W"]["total_raw"] == pytest.approx(
-        basic["breakdown"]["W"]["total_raw"]
-    )
-    assert ability["breakdown"]["W"]["total_damage"] == pytest.approx(
-        basic["breakdown"]["W"]["total_damage"]
-    )
+    basic = _fight(level=18, cast_order=["W", "Q"], champion_options={"w_mark_detonation": "basic_attack"})
+    assert ability["breakdown"]["W"]["total_raw"] == pytest.approx(basic["breakdown"]["W"]["total_raw"])
+    assert ability["breakdown"]["W"]["total_damage"] == pytest.approx(basic["breakdown"]["W"]["total_damage"])
     assert ability["breakdown"]["W"]["casts"] == basic["breakdown"]["W"]["casts"]
     assert ability["breakdown"]["W"]["total_raw"] == pytest.approx(300.0)
 
@@ -557,11 +459,7 @@ def test_w_chain_detonation_fifo_and_detonating_cost():
     In-window FIFO is pinned by the interleaved W -> Q chain below."""
     result = _fight(level=18, cast_order=["W"])
     marks = result["resource_ledger"]["mark_refunds"]["marks"]
-    assert [m["reason"] for m in marks] == [
-        "mark_expired",
-        "mark_expired",
-        "mark_undetonated",
-    ]
+    assert [m["reason"] for m in marks] == ["mark_expired", "mark_expired", "mark_undetonated"]
     assert [m["mark_ordinal"] for m in marks] == [1, 2, 3]
     assert [m["detonating_slot"] for m in marks] == [None, None, None]
     assert [m["detonating_ordinal"] for m in marks] == [None, None, None]
@@ -583,9 +481,7 @@ def test_w_chain_detonation_fifo_and_detonating_cost():
     interleaved = _fight(level=18, cast_order=["W", "Q"])
     i_marks = interleaved["resource_ledger"]["mark_refunds"]["marks"]
     assert [m["detonating_ordinal"] for m in i_marks] == [1, 3, None]
-    assert [
-        (r["amount"], r["detail"]["detonating_slot"]) for r in _refunds(interleaved)
-    ] == [(100.0, "Q"), (100.0, "Q")]
+    assert [(r["amount"], r["detail"]["detonating_slot"]) for r in _refunds(interleaved)] == [(100.0, "Q"), (100.0, "Q")]
 
 
 # ---------------------------------------------------------------------------
@@ -633,20 +529,11 @@ def test_target_assumptions_every_cast_hits():
     baseline_refunds = [(r["time"], r["amount"]) for r in _refunds(baseline)]
     assert baseline_refunds
 
-    for target_health, target_armor, target_mr in (
-        (10_000.0, 300.0, 200.0),
-        (100.0, 0.0, 0.0),
-    ):
+    for target_health, target_armor, target_mr in ((10_000.0, 300.0, 200.0), (100.0, 0.0, 0.0)):
         result = _fight(
-            level=18,
-            cast_order=["W", "Q"],
-            target_health=target_health,
-            target_armor=target_armor,
-            target_magic_resistance=target_mr,
+            level=18, cast_order=["W", "Q"], target_health=target_health, target_armor=target_armor, target_magic_resistance=target_mr
         )
-        assert [(r["time"], r["amount"]) for r in _refunds(result)] == (
-            baseline_refunds
-        )
+        assert [(r["time"], r["amount"]) for r in _refunds(result)] == (baseline_refunds)
 
     # No input exists to model a missed W or a target switch.
     options = {o["key"] for o in get_champion_options_meta(EZREAL)["options"]}
@@ -680,15 +567,11 @@ def test_one_refund_per_mark_fifo_consumption():
         key = (refund["detail"]["mark_slot"], refund["detail"]["mark_ordinal"])
         assert key not in seen, f"mark {key} refunded more than once"
         seen.add(key)
-        match = [
-            m for m in marks if m["mark_slot"] == key[0] and m["mark_ordinal"] == key[1]
-        ]
+        match = [m for m in marks if m["mark_slot"] == key[0] and m["mark_ordinal"] == key[1]]
         assert len(match) == 1
         assert match[0]["reason"] == "applied"
         assert refund["amount"] == pytest.approx(match[0]["refund_amount"])
-        assert refund["amount"] == pytest.approx(
-            REFUND_FLAT + refund["detail"]["detonating_cost"]
-        )
+        assert refund["amount"] == pytest.approx(REFUND_FLAT + refund["detail"]["detonating_cost"])
         assert refund["detail"]["detonating_slot"] == match[0]["detonating_slot"]
         assert refund["detail"]["detonating_ordinal"] == match[0]["detonating_ordinal"]
         assert refund["time"] == pytest.approx(match[0]["refund_time"], abs=1e-6)
@@ -699,8 +582,7 @@ def test_one_refund_per_mark_fifo_consumption():
         detonator = next(
             c
             for c in result["cast_timeline"]
-            if c["slot"] == match[0]["detonating_slot"]
-            and c["ordinal"] == match[0]["detonating_ordinal"]
+            if c["slot"] == match[0]["detonating_slot"] and c["ordinal"] == match[0]["detonating_ordinal"]
         )
         assert mark_time < detonator["time"] - _EPS
     assert seen == {(m["mark_slot"], m["mark_ordinal"]) for m in applied}
@@ -755,9 +637,7 @@ def test_denied_cast_never_detonates_or_arms():
 
     # Exactly one refund, at the first accepted cast after the W (Q#2, 3.5s),
     # with the full receipt shape; its amount is 60 + the paid Q cost (40).
-    assert [(r["time"], r["amount"]) for r in refunds] == [
-        (pytest.approx(3.5, abs=1e-6), pytest.approx(100.0))
-    ]
+    assert [(r["time"], r["amount"]) for r in refunds] == [(pytest.approx(3.5, abs=1e-6), pytest.approx(100.0))]
     _assert_gain_receipt_shape(refunds[0])
     assert refunds[0]["detail"]["detonating_slot"] == "Q"
     assert refunds[0]["detail"]["detonating_ordinal"] == 2
@@ -775,12 +655,8 @@ def test_denied_cast_never_detonates_or_arms():
     # The refund rides the SAME account as admission: it enables nothing
     # before its own timestamp, and the ledger accounting identity holds.
     ledger = result["resource_ledger"]
-    current_delta = sum(
-        r["current_after"] - r["current_before"] for r in receipts if r["accepted"]
-    )
-    assert ledger["closing_current"] == pytest.approx(
-        ledger["opening_current"] + current_delta, abs=1e-6
-    )
+    current_delta = sum(r["current_after"] - r["current_before"] for r in receipts if r["accepted"])
+    assert ledger["closing_current"] == pytest.approx(ledger["opening_current"] + current_delta, abs=1e-6)
 
 
 # ---------------------------------------------------------------------------
@@ -800,11 +676,7 @@ def test_capped_refund_and_tier_ordering():
     current pinned at maximum; the refund (restore tier 0) then precedes the
     simultaneous E spend (cast tier 1), whose current_before is the restored
     pool.  Stream order: W < Q < refund < E."""
-    result = _fight(
-        level=18,
-        cast_order=["W", "Q", "E"],
-        one_rotation=True,
-    )
+    result = _fight(level=18, cast_order=["W", "Q", "E"], one_rotation=True)
     receipts = result["resource_ledger"]["receipts"]
     refunds = _refunds(result)
     assert len(refunds) == 1  # W#1's mark only; E detonates nothing
@@ -826,9 +698,7 @@ def test_capped_refund_and_tier_ordering():
     assert receipts.index(refund) < receipts.index(by_slot["E"])
     assert by_slot["E"]["current_before"] == pytest.approx(refund["current_after"])
     # The refund can therefore never enable the detonating cast itself.
-    assert by_slot["Q"]["current_before"] == pytest.approx(
-        by_slot["W"]["current_after"]
-    )
+    assert by_slot["Q"]["current_before"] == pytest.approx(by_slot["W"]["current_after"])
 
 
 def test_long_fight_refunds_interleave_capped_and_accepted():
@@ -840,26 +710,8 @@ def test_long_fight_refunds_interleave_capped_and_accepted():
     result = _fight(level=18, cast_order=["W", "Q"], duration=40.0)
     refunds = _refunds(result)
     reasons = [r["reason"] for r in refunds]
-    assert reasons == [
-        "CAPPED",
-        "accepted",
-        "accepted",
-        "accepted",
-        "CAPPED",
-        "accepted",
-        "accepted",
-        "CAPPED",
-    ]
-    assert [round(r["time"], 3) for r in refunds] == [
-        0.25,
-        6.75,
-        13.25,
-        19.75,
-        23.0,
-        29.5,
-        36.0,
-        39.333,
-    ]
+    assert reasons == ["CAPPED", "accepted", "accepted", "accepted", "CAPPED", "accepted", "accepted", "CAPPED"]
+    assert [round(r["time"], 3) for r in refunds] == [0.25, 6.75, 13.25, 19.75, 23.0, 29.5, 36.0, 39.333]
     assert all(r["amount"] == pytest.approx(100.0) for r in refunds)
     for refund in refunds:
         _assert_gain_receipt_shape(refund)
@@ -919,19 +771,12 @@ def test_spell_shield_denial_is_not_modeled_the_option_is_silently_ignored():
     coordinator would need to add (a genuine denial path, which does not
     exist)."""
     baseline = _fight(level=18, cast_order=["W", "Q"])
-    with_flag = _fight(
-        level=18,
-        cast_order=["W", "Q"],
-        champion_options={"w_mark_detonation": "ability", "target_spell_shield": True},
-    )
+    with_flag = _fight(level=18, cast_order=["W", "Q"], champion_options={"w_mark_detonation": "ability", "target_spell_shield": True})
     baseline_refunds = [(r["time"], r["amount"]) for r in _refunds(baseline)]
     flagged_refunds = [(r["time"], r["amount"]) for r in _refunds(with_flag)]
     assert baseline_refunds  # the refund stream is non-empty (no denial)
     assert flagged_refunds == baseline_refunds
-    assert (
-        baseline["resource_ledger"]["receipts"]
-        == with_flag["resource_ledger"]["receipts"]
-    )
+    assert baseline["resource_ledger"]["receipts"] == with_flag["resource_ledger"]["receipts"]
     # No input exists to model a spell-shield denial today.
     options = {o["key"] for o in get_champion_options_meta(EZREAL)["options"]}
     assert "target_spell_shield" not in options
@@ -951,22 +796,10 @@ def test_multi_target_mark_attribution_is_not_modeled():
     baseline = _fight(level=18, cast_order=["W", "Q"])
     baseline_refunds = [(r["time"], r["amount"]) for r in _refunds(baseline)]
     assert baseline_refunds
-    for roster_target_index, roster_target_count in (
-        (1, 2),
-        (0, 3),
-        (2, 3),
-    ):
-        result = _fight(
-            level=18,
-            cast_order=["W", "Q"],
-            roster_target_index=roster_target_index,
-            roster_target_count=roster_target_count,
-        )
+    for roster_target_index, roster_target_count in ((1, 2), (0, 3), (2, 3)):
+        result = _fight(level=18, cast_order=["W", "Q"], roster_target_index=roster_target_index, roster_target_count=roster_target_count)
         result_refunds = [(r["time"], r["amount"]) for r in _refunds(result)]
-        assert result_refunds == baseline_refunds, (
-            roster_target_index,
-            roster_target_count,
-        )
+        assert result_refunds == baseline_refunds, (roster_target_index, roster_target_count)
 
 
 # ---------------------------------------------------------------------------
@@ -989,26 +822,12 @@ def test_refund_atom_free_and_w_damage_atom_priced():
 
     # Ranked W damage values through the typed atom accessor.
     for rank, expected in ((1, 80.0), (5, 300.0)):
-        value, atom = required_ranked_attribute_atom(
-            EZREAL,
-            get_champion(EZREAL),
-            "W",
-            "Bonus Magic Damage",
-            rank,
-            modifier_index=0,
-        )
+        value, atom = required_ranked_attribute_atom(EZREAL, get_champion(EZREAL), "W", "Bonus Magic Damage", rank, modifier_index=0)
         assert value == expected
         assert atom["hash"] == W_DAMAGE_ATOMS[0][1]
     # Bonus-AD and AP ratio rows are the other two damage atoms.
     for modifier in (1, 2):
-        _, atom = required_ranked_attribute_atom(
-            EZREAL,
-            get_champion(EZREAL),
-            "W",
-            "Bonus Magic Damage",
-            1,
-            modifier_index=modifier,
-        )
+        _, atom = required_ranked_attribute_atom(EZREAL, get_champion(EZREAL), "W", "Bonus Magic Damage", 1, modifier_index=modifier)
         assert atom["hash"] == W_DAMAGE_ATOMS[modifier][1]
     # The fight prices exactly the ranked flat (0 AP / 0 bonus AD).
     assert result["breakdown"]["W"]["total_raw"] == pytest.approx(300.0)
@@ -1028,25 +847,14 @@ def test_score_parity_full_vs_score_only_refund_surface():
         score = _fight(**kwargs, score_only=True)
         assert full["resource_spent"] == pytest.approx(score["resource_spent"])
         assert full["resource_remaining"] == pytest.approx(score["resource_remaining"])
-        assert (
-            full["resource_ledger"]["receipts"] == score["resource_ledger"]["receipts"]
-        )
-        assert (
-            full["resource_ledger"]["mark_refunds"]
-            == score["resource_ledger"]["mark_refunds"]
-        )
+        assert full["resource_ledger"]["receipts"] == score["resource_ledger"]["receipts"]
+        assert full["resource_ledger"]["mark_refunds"] == score["resource_ledger"]["mark_refunds"]
         assert _refunds(full) == _refunds(score)
         # score_only truncates the per-cast resource_before/after columns;
         # the score surface (time/slot/ordinal/cost) and the full ledger
         # receipt stream (the refunds) must match byte-for-byte.
-        full_rows = [
-            (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-            for c in full["cast_timeline"]
-        ]
-        score_rows = [
-            (c["time"], c["slot"], c["ordinal"], c["resource_cost"])
-            for c in score["cast_timeline"]
-        ]
+        full_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in full["cast_timeline"]]
+        score_rows = [(c["time"], c["slot"], c["ordinal"], c["resource_cost"]) for c in score["cast_timeline"]]
         assert full_rows == score_rows
         # The refund surface is live in score mode for the in-window chain;
         # the pure W chain refunds nothing under the 4s window (P1-13), so
@@ -1093,12 +901,7 @@ def test_multi_declaration_fails_closed():
         "resource_regen_per_second": 8.0,
     }
     abilities = parse_champion_abilities(
-        get_champion(EZREAL),
-        18,
-        0.0,
-        champion_options={},
-        champion_stats=dict(stats),
-        target_stats={"target_max_health": 2000.0},
+        get_champion(EZREAL), 18, 0.0, champion_options={}, champion_stats=dict(stats), target_stats={"target_max_health": 2000.0}
     )
     # Author a second declaration on the Q slot (W's is real).
     abilities["Q"]["mark_refund"] = dict(abilities["W"]["mark_refund"])
@@ -1157,13 +960,7 @@ def test_public_ledger_row_shapes():
     section = result["resource_ledger"]["mark_refunds"]
     assert set(section) == {"declaration", "marks"}
     declaration = section["declaration"]
-    assert set(declaration) == {
-        "flat",
-        "window_seconds",
-        "source",
-        "atoms",
-        "detonation",
-    }
+    assert set(declaration) == {"flat", "window_seconds", "source", "atoms", "detonation"}
     assert declaration["flat"] == REFUND_FLAT
     assert declaration["window_seconds"] == WINDOW_SECONDS
     assert declaration["source"] == REFUND_SOURCE
@@ -1210,11 +1007,7 @@ def test_public_ledger_row_shapes():
     assert undetonated["refund_time"] is None
 
     # cast_timeline rows agree with the spend receipts; no per-cast restore.
-    spends = {
-        (r["detail"]["slot"], r["detail"]["ordinal"]): r
-        for r in result["resource_ledger"]["receipts"]
-        if r["operation"] == "spend"
-    }
+    spends = {(r["detail"]["slot"], r["detail"]["ordinal"]): r for r in result["resource_ledger"]["receipts"] if r["operation"] == "spend"}
     for cast in result["cast_timeline"]:
         receipt = spends[(cast["slot"], cast["ordinal"])]
         assert cast["resource_before"] == pytest.approx(receipt["current_before"])
@@ -1273,12 +1066,7 @@ def test_unchanged_boundaries_q_refund_w_pricing_er_and_other_champions():
         (18, 3.0, 5.333333333333333, 9.333333333333334, 60.0),
     ):
         entries = parse_champion_abilities(
-            get_champion(EZREAL),
-            level,
-            0.0,
-            champion_options={},
-            champion_stats=dict(stats),
-            target_stats=target,
+            get_champion(EZREAL), level, 0.0, champion_options={}, champion_stats=dict(stats), target_stats=target
         )
         assert entries["Q"]["cooldown"] == pytest.approx(q_cd)
         assert entries["W"]["cooldown"] == pytest.approx(w_cd)
@@ -1290,15 +1078,9 @@ def test_unchanged_boundaries_q_refund_w_pricing_er_and_other_champions():
 
     # W damage pricing is identical with the refund active vs disabled.
     ability = _fight(level=18, cast_order=["W", "Q"])
-    basic = _fight(
-        level=18,
-        cast_order=["W", "Q"],
-        champion_options={"w_mark_detonation": "basic_attack"},
-    )
+    basic = _fight(level=18, cast_order=["W", "Q"], champion_options={"w_mark_detonation": "basic_attack"})
     for slot in ("W", "Q"):
-        assert ability["breakdown"][slot]["total_raw"] == pytest.approx(
-            basic["breakdown"][slot]["total_raw"]
-        )
+        assert ability["breakdown"][slot]["total_raw"] == pytest.approx(basic["breakdown"][slot]["total_raw"])
 
     # Other champions: Garen (manaless) has no ledger; Ahri keeps the plain
     # spend/regen receipt surface with no gains.
@@ -1307,11 +1089,7 @@ def test_unchanged_boundaries_q_refund_w_pricing_er_and_other_champions():
     ahri = run_fight(get_champion("Ahri"), 18, [], _params(duration=6.0))
     ahri_ops = {r["operation"] for r in ahri["resource_ledger"]["receipts"]}
     assert ahri_ops <= {"spend", "regen"}
-    assert not [
-        r
-        for r in ahri["resource_ledger"]["receipts"]
-        if r["operation"] == "gain" and r["source"] == REFUND_SOURCE
-    ]
+    assert not [r for r in ahri["resource_ledger"]["receipts"] if r["operation"] == "gain" and r["source"] == REFUND_SOURCE]
 
 
 # ---------------------------------------------------------------------------

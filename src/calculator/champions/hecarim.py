@@ -32,6 +32,7 @@ _RAMPAGE = CachedSentence(
     ),
 )
 
+
 def _rampage_cooldown_row(ability: Mapping[str, Any]) -> tuple[float, ...]:
     row = ability.get("cooldown")
     modifiers = None if row is None else row.get("modifiers")
@@ -44,9 +45,9 @@ def _rampage_cooldown_row(ability: Mapping[str, Any]) -> tuple[float, ...]:
             continue
         return tuple(float(value) for value in values)
     raise ValueError(
-        "Hecarim Q: the cached cooldown row is no longer the per-stack one "
-        "(its units no longer say 'based on Rampage stacks')"
+        "Hecarim Q: the cached cooldown row is no longer the per-stack one " "(its units no longer say 'based on Rampage stacks')"
     )
+
 
 def _rampage_stack_terms(ability: Mapping[str, Any]) -> dict[str, float]:
     match = _RAMPAGE.match(ability)
@@ -56,6 +57,7 @@ def _rampage_stack_terms(ability: Mapping[str, Any]) -> dict[str, float]:
         "per_stack": float(match.group("per_stack")) / 100.0,
         "per_100_bonus_ad": float(match.group("per_ad")) / 100.0,
     }
+
 
 @ability_slot()
 def _warpath(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -68,10 +70,12 @@ def _warpath(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     ctx.stats["attack_damage"] = ctx.stat("attack_damage") + bonus_ad
     entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical")
     entry["stat_buff"] = {"bonus_attack_damage": bonus_ad}
-    entry["detail"] = (f"{percent:g}% of {bonus_ms:g} bonus movement speed grants {bonus_ad:g} bonus AD.")
+    entry["detail"] = f"{percent:g}% of {bonus_ms:g} bonus movement speed grants {bonus_ad:g} bonus AD."
     return entry
 
+
 _warpath.phase = BUFF
+
 
 @ranked_slot
 def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -84,7 +88,7 @@ def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
     if requested is None:
         entry = damage_entry(ability_name(ability), rank, by_stacks[0], base, "physical")
         entry["parts"] = (
-            DamagePart("physical", base, time_offset=0.1, stack_scaled_damage=lambda level: base * (1.0 + per_stack * level),),
+            DamagePart("physical", base, time_offset=0.1, stack_scaled_damage=lambda level: base * (1.0 + per_stack * level)),
         )
         entry["stack_window"] = {
             "arming_slots": ("Q",),
@@ -116,27 +120,31 @@ def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
         detail=f"{stacks} Rampage stack(s); damage multiplier {multiplier:.3f}.",
     )
 
+
 _W_TICKS = 5
+
 
 @ranked_slot
 def _spirit_of_dread(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     ticks = min(max(int(ctx.options.get("w_ticks", _W_TICKS)), 1), _W_TICKS)
     per_tick = extract_named(ability, "Magic Damage Per Tick", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_tick * ticks, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_tick * ticks, "magic")
     entry["parts"] = (DamagePart("magic", per_tick, count=ticks, time_offset=0.0, hit_interval=1.0),)
-    entry["detail"] = ("One sourced area tick per second; healing and bonus resistances remain state " "in the ledger.")
+    entry["detail"] = "One sourced area tick per second; healing and bonus resistances remain state " "in the ledger."
     return entry
+
 
 @ranked_slot
 def _devastating_charge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     distance = min(max(float(ctx.option("e_charge")), 0.0), 1.0)
-    value = between_rows(ctx, ability, rank, "Minimum Physical Damage", high="Maximum Physical Damage", fraction=distance,)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical",)
+    value = between_rows(ctx, ability, rank, "Minimum Physical Damage", high="Maximum Physical Damage", fraction=distance)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical")
     entry["parts"] = (DamagePart("physical", value, basic_damage=True, time_offset=0.25),)
     entry["empowers_next_auto"] = True
     entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
-    entry["detail"] = (f"Distance fraction {distance:.2f}; the next basic attack is empowered and knocks back.")
+    entry["detail"] = f"Distance fraction {distance:.2f}; the next basic attack is empowered and knocks back."
     return entry
+
 
 @ranked_slot
 def _r(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -149,6 +157,7 @@ def _r(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | Non
         event_order_certified="single_hit",
     )
 
+
 SLOTS = {"P": _warpath, "Q": _rampage, "W": _spirit_of_dread, "E": _devastating_charge, "R": _r}
 
 MODULE_CC = {"Q": "none", "W": "none", "E": "knockback", "R": "fear", "P": "none"}
@@ -158,6 +167,7 @@ parse_abilities = build_parser(SLOTS, "Hecarim", cc_kinds=MODULE_CC)
 _HECARIM_W_SPELL = spell_object("Hecarim", "HecarimW")
 _SPIRIT_OF_DREAD_SHARE = data_value(_HECARIM_W_SPELL, "DamageLeechPerc") / 100.0
 _SPIRIT_OF_DREAD_WINDOW_SECONDS = data_value(_HECARIM_W_SPELL, "BuffDuration")
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing: list[dict[str, Any]] = []
@@ -171,5 +181,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             amount = _SPIRIT_OF_DREAD_SHARE * max(0.0, _row_damage(event))
             _healing.heal_from_damage(healing, event, amount, "Spirit of Dread")
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Hecarim")(derive_self_healing)

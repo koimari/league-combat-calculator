@@ -53,18 +53,14 @@ from src.calculator.fight.config import FightConfig
 from src.calculator.stats import calculate_total_stats
 from tests import process_state
 from tests.app_config import app_config
-from tests.resource_gate import (
-    NOT_RUN,
-    NOT_RUN_WIRE,
-    RESOURCES,
-    absent_resources,
-)
+from tests.resource_gate import NOT_RUN, NOT_RUN_WIRE, RESOURCES, absent_resources
 
 
 @pytest.fixture(autouse=True, scope="session")
 def _testing_flag():
     """``TESTING`` is on for the whole session, borrowed rather than assigned."""
     from src.calculator.rune_paths import publish_rune_compilers
+
     publish_rune_compilers()
     with app_config(TESTING=True):
         yield
@@ -111,21 +107,9 @@ def authorized_fimbulwinter_mana_gate(monkeypatch):
         "source_revision_id": "test-only",
     }
 
-    monkeypatch.setitem(
-        item_effects.ITEM_EFFECTS["Fimbulwinter"],
-        "everlasting_mana_threshold_ratio",
-        0.20,
-    )
-    monkeypatch.setattr(
-        item_effects,
-        "fimbulwinter_mana_gate_authority",
-        lambda: dict(declaration),
-    )
-    monkeypatch.setattr(
-        item_support_everlasting,
-        "fimbulwinter_mana_gate_authority",
-        lambda: dict(declaration),
-    )
+    monkeypatch.setitem(item_effects.ITEM_EFFECTS["Fimbulwinter"], "everlasting_mana_threshold_ratio", 0.20)
+    monkeypatch.setattr(item_effects, "fimbulwinter_mana_gate_authority", lambda: dict(declaration))
+    monkeypatch.setattr(item_support_everlasting, "fimbulwinter_mana_gate_authority", lambda: dict(declaration))
 
 
 # ---------------------------------------------------------------------------
@@ -266,24 +250,11 @@ def parse_at():
             assert abilities["Q"]["damage_type"] == "physical"
     """
 
-    def _parse(
-        champion_data: dict,
-        level: int,
-        *,
-        items: list | None = None,
-        ap: float | None = None,
-        **kwargs,
-    ) -> tuple[dict, dict]:
+    def _parse(champion_data: dict, level: int, *, items: list | None = None, ap: float | None = None, **kwargs) -> tuple[dict, dict]:
         stats = calculate_total_stats(champion_data, level, items or [])
         # Use calculated AP from stats when not explicitly overridden
         effective_ap = ap if ap is not None else stats.get("ability_power", 0.0)
-        abilities = parse_champion_abilities(
-            champion_data,
-            level,
-            effective_ap,
-            champion_stats=stats,
-            **kwargs,
-        )
+        abilities = parse_champion_abilities(champion_data, level, effective_ap, champion_stats=stats, **kwargs)
         return stats, abilities
 
     return _parse
@@ -291,11 +262,7 @@ def parse_at():
 
 def _binders_of(value, name):
     """Every imported module binding *value* under *name*."""
-    return [
-        module
-        for module in list(sys.modules.values())
-        if getattr(module, name, None) is value
-    ]
+    return [module for module in list(sys.modules.values()) if getattr(module, name, None) is value]
 
 
 @pytest.fixture
@@ -371,11 +338,7 @@ def attacker_stats():
 def fight():
     """Run a compact default one-rotation fight with explicit overrides."""
 
-    def _run(
-        stats: dict[str, float],
-        abilities: dict | None = None,
-        **overrides,
-    ) -> dict:
+    def _run(stats: dict[str, float], abilities: dict | None = None, **overrides) -> dict:
         config = {
             "target_health": 1000.0,
             "target_armor": 100.0,
@@ -387,9 +350,7 @@ def fight():
         }
         config.update(overrides)
         items = config.pop("items", [])
-        return calculate_fight_damage(
-            stats, abilities or {}, items, FightConfig(**config)
-        )
+        return calculate_fight_damage(stats, abilities or {}, items, FightConfig(**config))
 
     return _run
 
@@ -403,9 +364,7 @@ def pytest_configure(config: pytest.Config) -> None:
     """Register one marker per local resource."""
     for marker, (description, _) in RESOURCES.items():
         config.addinivalue_line(
-            "markers",
-            f"{marker}: needs {description}. Deselected and reported, never "
-            "skipped, when this machine does not have it.",
+            "markers", f"{marker}: needs {description}. Deselected and reported, never " "skipped, when this machine does not have it."
         )
 
 
@@ -434,9 +393,7 @@ def pytest_terminal_summary(terminalreporter) -> None:
     """Name what this run did not do, so an absent resource cannot read green."""
     for marker, count in sorted(terminalreporter.config.stash.get(NOT_RUN, {}).items()):
         nodes = "node needs" if count == 1 else "nodes need"
-        terminalreporter.write_line(
-            f"NOT RUN: {count} {nodes} {RESOURCES[marker][0]}", yellow=True
-        )
+        terminalreporter.write_line(f"NOT RUN: {count} {nodes} {RESOURCES[marker][0]}", yellow=True)
 
 
 def _is_full_session(config: pytest.Config) -> bool:
@@ -449,16 +406,10 @@ def _is_full_session(config: pytest.Config) -> bool:
     past a string match.
     """
     option = config.option
-    return not (
-        getattr(option, "keyword", "")
-        or getattr(option, "markexpr", "")
-        or getattr(option, "file_or_dir", [])
-    )
+    return not (getattr(option, "keyword", "") or getattr(option, "markexpr", "") or getattr(option, "file_or_dir", []))
 
 
-def pytest_collection_modifyitems(
-    config: pytest.Config, items: list[pytest.Item]
-) -> None:
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
     """Stash the collected node set, and drop what this run cannot answer.
 
     Deselection rather than ``pytest.skip``, because a skipped
@@ -475,11 +426,7 @@ def pytest_collection_modifyitems(
     dropped = set(absent_resources())
     not_run: dict[str, int] = {}
     if dropped:
-        deselected = [
-            item
-            for item in items
-            if any(item.get_closest_marker(marker) for marker in dropped)
-        ]
+        deselected = [item for item in items if any(item.get_closest_marker(marker) for marker in dropped)]
         if deselected:
             config.hook.pytest_deselected(items=deselected)
             gone = {id(item) for item in deselected}

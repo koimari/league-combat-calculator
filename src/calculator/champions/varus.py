@@ -9,11 +9,12 @@ from .module_helpers import ability_slot, missing_hp_fraction, ranked_slot
 from .shared_option_keys import TARGET_MISSING_HP_OPTION
 from .slot_control import with_control
 from .slot_entries import STEROID_ZERO, ability_on_hit_entry, damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 _BLIGHT_MAX_STACKS = int(data_value(spell_object("Varus", "VarusW"), "MaxStacks"))
 _BLIGHT_DETONATION_ATTR = "Bonus Magic Damage per Stack"
+
 
 def _w_active_empower(ctx: SlotCtx, rank: int) -> float:
     if not ctx.option("w_active_empower"):
@@ -25,6 +26,7 @@ def _w_active_empower(ctx: SlotCtx, rank: int) -> float:
     missing_health = float(ctx.target_stat("target_max_health") or 0.0) * (missing_hp_fraction(ctx))
     return percent / 100.0 * missing_health
 
+
 def _blight_detonation(ctx: SlotCtx, rank: int) -> float:
     ability = ctx.ability("W", 0)
     if ability is None:
@@ -32,12 +34,12 @@ def _blight_detonation(ctx: SlotCtx, rank: int) -> float:
     leveling = find_named_leveling(ability, _BLIGHT_DETONATION_ATTR)
     if leveling is None:
         raise ValueError(
-            "Varus W: 'Bonus Magic Damage per Stack' is missing from the "
-            "ability JSON — cannot compute the Blight detonation"
+            "Varus W: 'Bonus Magic Damage per Stack' is missing from the " "ability JSON — cannot compute the Blight detonation"
         )
-    stacks = min(_BLIGHT_MAX_STACKS, max(0, int(ctx.options.get("blight_stacks", _BLIGHT_MAX_STACKS))),)
+    stacks = min(_BLIGHT_MAX_STACKS, max(0, int(ctx.options.get("blight_stacks", _BLIGHT_MAX_STACKS))))
     per_stack = sum_modifiers(leveling, rank, ctx.stats, ctx.target)
     return per_stack * stacks
+
 
 def _blight_per_stack(ctx: SlotCtx, rank: int) -> float:
     ability = ctx.ability("W", 0)
@@ -47,6 +49,7 @@ def _blight_per_stack(ctx: SlotCtx, rank: int) -> float:
     if leveling is None:
         return 0.0
     return sum_modifiers(leveling, rank, ctx.stats, ctx.target)
+
 
 def _blight_stack_window(ctx: SlotCtx) -> dict[str, Any] | None:
     ability = ctx.ability("W", 0)
@@ -63,14 +66,17 @@ def _blight_stack_window(ctx: SlotCtx) -> dict[str, Any] | None:
         "requested": False,
     }
 
+
 _BLIGHT_WINDOW = CachedSentence(
     re.compile(r"apply a stack of Blight on-hit for (?P<seconds>\d+(?:\.\d+)?) seconds" r"[^.]*?stacking up to (?P<stacks>\d+) times"),
     missing=("Varus W: the cached entry no longer states Blight's stack life and " "cap ('for N seconds ... stacking up to N times')"),
 )
 
+
 def _charge_fraction(ctx: SlotCtx) -> float:
     fraction = float(ctx.option("q_charge_fraction"))
     return min(max(fraction, 0.0), 1.0)
+
 
 @ranked_slot
 def _piercing_arrow(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -79,20 +85,18 @@ def _piercing_arrow(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     minimum = extract_named(ability, "Minimum Physical Damage", rank, ctx.stats, ctx.target)
     maximum = extract_named(ability, "Maximum Physical Damage", rank, ctx.stats, ctx.target)
     arrow = minimum + (maximum - minimum) * fraction
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), arrow, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), arrow, "physical")
     entry["parts"] = (DamagePart("physical", arrow),)
     entry["event_order_certified"] = "single_hit"
     if fraction < 1.0:
         entry["detail"] = (
-            f"{fraction * 100:g}% charge: {arrow:g} physical "
-            f"(between the sourced Minimum {minimum:g} and Maximum "
-            f"{maximum:g} rows)"
+            f"{fraction * 100:g}% charge: {arrow:g} physical " f"(between the sourced Minimum {minimum:g} and Maximum " f"{maximum:g} rows)"
         )
 
     detonation = _blight_detonation(ctx, rank)
     empower = _w_active_empower(ctx, rank)
     if detonation > 0 or empower > 0:
-        stacks = min(_BLIGHT_MAX_STACKS, max(0, int(ctx.option("blight_stacks"))),)
+        stacks = min(_BLIGHT_MAX_STACKS, max(0, int(ctx.option("blight_stacks"))))
         parts = []
         detail = []
         if detonation > 0:
@@ -100,7 +104,7 @@ def _piercing_arrow(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
             window = _blight_stack_window(ctx) if requested is None else None
             if window is not None:
                 per_stack = _blight_per_stack(ctx, rank)
-                parts.append(DamagePart("magic", detonation, time_offset=0.0, stack_scaled_damage=lambda level: per_stack * level,))
+                parts.append(DamagePart("magic", detonation, time_offset=0.0, stack_scaled_damage=lambda level: per_stack * level))
                 entry["stack_window"] = window
                 detail.append(
                     "Blight stacks consumed: the swings that applied them "
@@ -127,6 +131,7 @@ def _piercing_arrow(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         entry["total_raw"] = arrow + detonation + empower
     return entry
 
+
 @ranked_slot
 def _blighted_quiver(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -135,13 +140,15 @@ def _blighted_quiver(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
         raise ValueError("Varus W: 'Bonus Magic Damage' leveling entry missing from the " "ability JSON — cannot compute the on-hit damage")
     per_hit = sum_modifiers(leveling, rank, ctx.stats, ctx.target)
     name = ability_name(ability)
-    entry = ability_on_hit_entry(name, rank, "magic", {"name": name, "damage_per_hit": per_hit, "damage_type": "magic"},)
+    entry = ability_on_hit_entry(name, rank, "magic", {"name": name, "damage_per_hit": per_hit, "damage_type": "magic"})
     entry["event_order_certified"] = "auto_stack_proc"
     return entry
+
 
 _VARUS_P_SPELL = spell_object("Varus", "VarusPassive")
 _P_TAKEDOWN_ATTACK_SPEED = data_value(_VARUS_P_SPELL, "PassiveAS") * 100.0
 _P_TAKEDOWN_DERIVED_RATIO = data_value(_VARUS_P_SPELL, "AStoADChampion") / 100.0
+
 
 @ability_slot()
 def _living_vengeance(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -154,7 +161,7 @@ def _living_vengeance(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] |
         ctx.stats["bonus_attack_damage"] = ctx.stat("bonus_attack_damage") + derived
         ctx.stats["attack_damage"] = ctx.stat("attack_damage") + derived
         ctx.stats["ability_power"] = ctx.stat("ability_power") + derived
-    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as, "bonus_attack_damage": derived, "ability_power": derived}
     entry["detail"] = (
         f"champion takedown: +{bonus_as:g}% bonus attack speed, and "
@@ -171,6 +178,7 @@ def _living_vengeance(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] |
     )
     return entry
 
+
 _living_vengeance.phase = BUFF
 
 GRIEVOUS_WOUNDS_SOURCES = frozenset({"E"})
@@ -180,8 +188,7 @@ SLOTS = {
     "W": _blighted_quiver,
     "E": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
     "R": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Root Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Root Duration"
     ),
     "P": _living_vengeance,
 }

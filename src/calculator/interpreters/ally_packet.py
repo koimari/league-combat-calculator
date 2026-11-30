@@ -4,8 +4,18 @@ from collections.abc import Collection, Mapping
 from dataclasses import dataclass, field, replace
 
 from ..item_behavior import (
-    AllyPacketRule, AllyProducer, BehaviorRule, BuildContext, EngineLane, KernelField, LevelSubject, PacketKind, PacketSpec,
-    PacketTrigger, Recipients, RuleFamily,
+    AllyPacketRule,
+    AllyProducer,
+    BehaviorRule,
+    BuildContext,
+    EngineLane,
+    KernelField,
+    LevelSubject,
+    PacketKind,
+    PacketSpec,
+    PacketTrigger,
+    Recipients,
+    RuleFamily,
 )
 from ..item_behavior_catalog import behavior_rules
 from ..item_effects import ITEM_INPUT_OPTIONS
@@ -14,8 +24,9 @@ from ..value_ref import DeclaredNumbers, LevelValueRef, ValueRef
 from .interpretation_error import InterpretationError
 
 _CONTROL_ARMING: Mapping[AllyProducer, CcTriggerRule] = {
-    AllyProducer.EVERLASTING: CcTriggerRule(name="Everlasting crowd-control trigger", slow_melee_only=True),
+    AllyProducer.EVERLASTING: CcTriggerRule(name="Everlasting crowd-control trigger", slow_melee_only=True)
 }
+
 
 def packet_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
@@ -29,11 +40,11 @@ def packet_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tu
             name, value = reference.min_key, reference.get(ctx.level)
         else:
             raise InterpretationError(
-                f"{rule.mechanic_id} declares {reference!r}, which names no "
-                "registry key for the walk to read it back by"
+                f"{rule.mechanic_id} declares {reference!r}, which names no " "registry key for the walk to read it back by"
             )
         fields.append(KernelField(name=name, value=value, lane=lane, rule_id=rule.mechanic_id))
     return tuple(fields)
+
 
 @dataclass(frozen=True, slots=True)
 class AllyPacketSlot:
@@ -42,9 +53,7 @@ class AllyPacketSlot:
 
     def __post_init__(self) -> None:
         object.__setattr__(
-            self,
-            "_numbers",
-            DeclaredNumbers(self.rule.payload.values, self.rule.mechanic_id, InterpretationError, "a producer",),
+            self, "_numbers", DeclaredNumbers(self.rule.payload.values, self.rule.mechanic_id, InterpretationError, "a producer")
         )
 
     @property
@@ -79,18 +88,18 @@ class AllyPacketSlot:
         arming = _CONTROL_ARMING.get(self.producer)
         if arming is None:
             raise InterpretationError(f"{self.rule.mechanic_id} names no CcTriggerRule, so which " "control arms it is undeclared")
-        return replace(arming, name=f"{self.owner} — {arming.name}", source=SourceReceipt.from_mapping(ITEM_INPUT_OPTIONS[self.owner]),)
+        return replace(arming, name=f"{self.owner} — {arming.name}", source=SourceReceipt.from_mapping(ITEM_INPUT_OPTIONS[self.owner]))
 
     def declared(self, kind: PacketKind) -> PacketSpec:
         for spec in self.rule.payload.packets:
             if spec.kind is kind:
                 return spec
         raise InterpretationError(
-            f"{self.rule.mechanic_id} declares no {kind.value} packet; the "
-            "emitter built one its declaration does not carry"
+            f"{self.rule.mechanic_id} declares no {kind.value} packet; the " "emitter built one its declaration does not carry"
         )
 
-def resolve_slots(names: Collection[str],) -> Mapping[AllyProducer, tuple[AllyPacketSlot, ...]]:
+
+def resolve_slots(names: Collection[str]) -> Mapping[AllyProducer, tuple[AllyPacketSlot, ...]]:
     slots: dict[AllyProducer, tuple[AllyPacketSlot, ...]] = {}
     for owner in sorted(frozenset(names)):
         for rule in behavior_rules(owner):
@@ -99,5 +108,6 @@ def resolve_slots(names: Collection[str],) -> Mapping[AllyProducer, tuple[AllyPa
             producer = rule.payload.producer
             slots[producer] = (*slots.get(producer, ()), AllyPacketSlot(rule))
     return slots
+
 
 __all__ = ["AllyPacketSlot", "packet_fields", "resolve_slots"]

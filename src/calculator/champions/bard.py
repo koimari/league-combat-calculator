@@ -22,10 +22,11 @@ _CHIMES_PER_TIER = int(data_value(_BARD_P_SPELL, "TooltipChimeDamageCheckpoint")
 _MEEP_AP_RATIO = data_value(_BARD_P_SPELL, "MeepAPRatio")
 _MEEP_BASE_RECHARGE = data_value(_BARD_P_SPELL, "BaseMeepSpawnCD")
 
-_MEEP_STOCK_TIERS = ((100, 9), (95, 8), (90, 7), (80, 6), (65, 5), (50, 4), (30, 3), (10, 2), (0, 1),)
-_MEEP_RECHARGE_TIERS = ((70, 4.0), (55, 5.0), (40, 6.0), (20, 7.0), (0, _MEEP_BASE_RECHARGE),)
+_MEEP_STOCK_TIERS = ((100, 9), (95, 8), (90, 7), (80, 6), (65, 5), (50, 4), (30, 3), (10, 2), (0, 1))
+_MEEP_RECHARGE_TIERS = ((70, 4.0), (55, 5.0), (40, 6.0), (20, 7.0), (0, _MEEP_BASE_RECHARGE))
 
 _DEFAULT_CHIMES = 35
+
 
 class _TravelersCallRule(NamedTuple):
     meep_base: float
@@ -40,6 +41,7 @@ class _TravelersCallRule(NamedTuple):
     def public_receipt(self) -> dict[str, Any]:
         return state_receipt("Bard — Traveler's Call (Chimes + Meeps)", self)
 
+
 BARD_TRAVELERS_CALL_RULE = _TravelersCallRule(
     meep_base=_MEEP_BASE,
     meep_per_tier=_MEEP_PER_TIER,
@@ -51,14 +53,16 @@ BARD_TRAVELERS_CALL_RULE = _TravelersCallRule(
     source=MappingProxyType({**load_champion_sources("Bard")[0], "label": "Local League Wiki cache — Bard P (Traveler's Call) prose"}),
 )
 
+
 def _tier_value(tiers: tuple, chimes: int) -> Any:
     return next(value for threshold, value in tiers if chimes >= threshold)
+
 
 @ability_slot()
 def _travelers_call(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     chimes = max(0, int(ctx.options.get(BARD_CHIMES, _DEFAULT_CHIMES)))
     ap = ctx.stat("ability_power")
-    per_meep = (_MEEP_BASE + _MEEP_PER_TIER * (chimes // _CHIMES_PER_TIER) + _MEEP_AP_RATIO * ap)
+    per_meep = _MEEP_BASE + _MEEP_PER_TIER * (chimes // _CHIMES_PER_TIER) + _MEEP_AP_RATIO * ap
 
     stock = _tier_value(_MEEP_STOCK_TIERS, chimes)
     recharge = _tier_value(_MEEP_RECHARGE_TIERS, chimes)
@@ -72,6 +76,7 @@ def _travelers_call(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | N
         "magic",
         {"name": f"{name} (Meep)", "damage_per_hit": per_meep, "damage_type": "magic", "max_procs": stock + recharges},
     )
+
 
 _travelers_call.phase = ONHIT
 
@@ -93,13 +98,11 @@ _tempered_fate = no_damage_slot(
 SLOTS = {
     "P": _travelers_call,
     "Q": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Disable Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Disable Duration"
     ),
     "W": support_cast(
         default_name="Caretaker's Shrine",
-        detail="Ally heal (sourced by the support scanner) at the "
-        "fully-charged shrine; the 5s charge ramp is not modeled.",
+        detail="Ally heal (sourced by the support scanner) at the " "fully-charged shrine; the 5s charge ramp is not modeled.",
     ),
     "E": _magical_journey,
     "R": with_control_event(_tempered_fate, duration_source="active"),

@@ -12,11 +12,11 @@ from .inputs import champion_stat
 from .module_helpers import ability_slot, at_level, no_damage_slot, ranked_slot
 from .shared_option_keys import PASSIVE_PROCS_OPTION
 from .slot_entries import attach_self_shield, damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .slotlib import proc_damage, simple_damage
 
 _R_CRIT_EFFECTIVENESS = data_value(spell_object("Akshan", "AkshanR"), "CritDamageMod")
-_R_MISSING_HP_MAX_BONUS = (data_value(spell_object("Akshan", "AkshanR"), "MaxIncrease") - 1.0)
+_R_MISSING_HP_MAX_BONUS = data_value(spell_object("Akshan", "AkshanR"), "MaxIncrease") - 1.0
 
 _E_SHOT_INTERVAL_S = 0.231
 
@@ -39,7 +39,8 @@ _DOUBLE_SHOT_AD_RATIO = CachedSentence(
     missing=("Akshan P: the cached innate no longer states the additional shot's " "AD ratio ('deals N% AD physical damage')"),
 )
 
-def _extract_e_per_shot(ability: dict[str, Any], rank: int, stats_context: dict[str, float] | None = None,) -> float:
+
+def _extract_e_per_shot(ability: dict[str, Any], rank: int, stats_context: dict[str, float] | None = None) -> float:
     leveling = find_named_leveling(ability, "Physical Damage per Shot")
     if leveling is None:
         return 0.0
@@ -59,17 +60,20 @@ def _extract_e_per_shot(ability: dict[str, Any], rank: int, stats_context: dict[
         attack_speed_factor = value + float(match.group(1)) * bonus_as / 100.0
         return 0.0
 
-    summed = sum_modifiers(leveling, rank, stats_context, modifier_override=unusual_unit,)
+    summed = sum_modifiers(leveling, rank, stats_context, modifier_override=unusual_unit)
     return attack_speed_factor * summed
 
-def _parse_passive_proc_damage(passive: Mapping[str, Any], level: int, stats_context: dict[str, float] | None = None,) -> float:
+
+def _parse_passive_proc_damage(passive: Mapping[str, Any], level: int, stats_context: dict[str, float] | None = None) -> float:
     breakpoints = _DIRTY_FIGHTING_PROC.level_values(passive)
     base = at_level(tuple(zip((16, 11, 6, 1), reversed(breakpoints), strict=True)), level)
     ap_ratio = _DIRTY_FIGHTING_AP_RATIO.value(passive) / 100.0
     return base + ap_ratio * champion_stat(stats_context or {}, "ability_power")
 
+
 def _extract_double_shot_ratio(passive: Mapping[str, Any]) -> float:
     return _DOUBLE_SHOT_AD_RATIO.value(passive) / 100.0
+
 
 @ability_slot()
 def _heroic_swing(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -85,9 +89,10 @@ def _heroic_swing(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
     name = ability_name(ability)
     cooldown = extract_cooldown(ability, rank)
     entry = damage_entry(name, rank, cooldown, per_shot * shots, "physical")
-    entry["parts"] = (DamagePart("physical", per_shot, count=shots, time_offset=0.0, hit_interval=_E_SHOT_INTERVAL_S,),)
+    entry["parts"] = (DamagePart("physical", per_shot, count=shots, time_offset=0.0, hit_interval=_E_SHOT_INTERVAL_S),)
     entry["applies_item_on_hits"] = {"effectiveness": 0.25, "hits": shots, "triggers": ("on_hit",)}
     return entry
+
 
 @ranked_slot
 def _comeuppance(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -101,13 +106,13 @@ def _comeuppance(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     entry["parts"] = (
         DamagePart(
             "physical",
-            hp_scaled_damage=lambda missing: total
-            * (1.0 + _R_MISSING_HP_MAX_BONUS * missing),
+            hp_scaled_damage=lambda missing: total * (1.0 + _R_MISSING_HP_MAX_BONUS * missing),
             crit_effectiveness=_R_CRIT_EFFECTIVENESS,
         ),
     )
     entry["event_order_certified"] = "single_hit"
     return entry
+
 
 @ability_slot("P")
 def _double_shot(_ctx: SlotCtx, passive: dict[str, Any]) -> dict[str, Any] | None:
@@ -116,18 +121,17 @@ def _double_shot(_ctx: SlotCtx, passive: dict[str, Any]) -> dict[str, Any] | Non
         "double_shot": {"name": "Dirty Fighting (Double Shot)", "ad_ratio": _extract_double_shot_ratio(passive)},
     }
 
+
 def _dirty_fighting_damage(ctx: SlotCtx, passive: dict[str, Any]) -> float:
     return _parse_passive_proc_damage(passive, ctx.level, ctx.stats)
 
+
 _dirty_fighting_packet = proc_damage(
-    _dirty_fighting_damage,
-    "magic",
-    default_count=3,
-    name="Dirty Fighting (3-Stack Proc)",
-    phase_order_events=True,
+    _dirty_fighting_damage, "magic", default_count=3, name="Dirty Fighting (3-Stack Proc)", phase_order_events=True
 )
 
 _DIRTY_FIGHTING_SHIELD_DURATION_SECONDS = data_value(spell_object("Akshan", "AkshanPassive"), "ShieldDuration")
+
 
 def _dirty_fighting(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _dirty_fighting_packet(ctx)
@@ -163,6 +167,7 @@ def _dirty_fighting(ctx: SlotCtx) -> dict[str, Any] | None:
             ),
         )
     return entry
+
 
 _going_rogue = no_damage_slot(
     "Going Rogue is stealth/Scoundrel-mark/resurrection utility "

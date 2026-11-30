@@ -26,13 +26,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import graves
 
-        assert graves.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "R": "none",
-            "P": "none",
-            "E": "none",
-        }
+        assert graves.MODULE_CC == {"Q": "none", "W": "slow", "R": "none", "P": "none", "E": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["W", "slow"]]:
@@ -50,8 +44,6 @@ def test_the_packet_states_the_shotgun_override_and_a_two_leg_q():
     """The passive replaces the auto with all pellets; Q is smoke plus powder."""
     from tests import row_review
 
-    override = row_review.entry("Graves", "passive", p_critical_pellets=True)[
-        "auto_attack_override"
-    ]
+    override = row_review.entry("Graves", "passive", p_critical_pellets=True)["auto_attack_override"]
     assert override["damage_ratio"] > 2.0
     assert len(row_review.parts("Graves", "Q")) == 2

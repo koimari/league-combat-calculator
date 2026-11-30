@@ -25,12 +25,14 @@ NON_IMMOBILIZING_CC_KINDS = frozenset({"slow", "cripple", "silence", "blind", "p
 
 NO_CONTROL_KIND = "none"
 
-CC_KIND_VOCABULARY = (IMMOBILIZING_CC_KINDS | NON_IMMOBILIZING_CC_KINDS | frozenset({NO_CONTROL_KIND}))
+CC_KIND_VOCABULARY = IMMOBILIZING_CC_KINDS | NON_IMMOBILIZING_CC_KINDS | frozenset({NO_CONTROL_KIND})
 
 DISPLACEMENT_CC_KINDS = frozenset({"airborne", "knockback", "knockup", "pull"})
 
+
 def cc_kind_reviewed(kind: str | None) -> bool:
     return kind is not None and str(kind).lower().strip() in CC_KIND_VOCABULARY
+
 
 HARD_CONTROL_CC_KINDS = IMMOBILIZING_CC_KINDS | frozenset({"polymorph", "berserk"})
 
@@ -38,12 +40,14 @@ ACTION_BLOCKING_CC_KINDS = HARD_CONTROL_CC_KINDS - frozenset({"root", "snare"})
 
 NON_BLOCKING_CC_KINDS = frozenset({"blind", "cripple", "root", "silence", "slow", "snare"})
 
+
 class ControlScope(Enum):
     EVERY_TARGET = "every_target"
     ONE_TARGET = "one_target"
 
     def reaches(self, roster_target_index: int) -> bool:
         return self is ControlScope.EVERY_TARGET or roster_target_index == 0
+
 
 @dataclass(frozen=True)
 class ControlEvent:

@@ -63,9 +63,7 @@ def _format_human(scorecard: Mapping) -> str:
         lines.append(f"{name:<10} {status:<16} value={value} threshold={threshold}")
         lines.append(f"            {entry['detail']}")
         lines.extend(
-            f"            week {week['week']}: {week['status']}"
-            f" (complete={week.get('complete')})"
-            for week in entry.get("weeks", [])
+            f"            week {week['week']}: {week['status']}" f" (complete={week.get('complete')})" for week in entry.get("weeks", [])
         )
     gate = scorecard["gate"]
     lines.append("")
@@ -77,45 +75,17 @@ def _format_human(scorecard: Mapping) -> str:
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint: print the scorecard; exit 1 when the gate fails."""
-    parser = argparse.ArgumentParser(
-        description="Scryglass beta metrics scorecard + PASS/FAIL gate",
-    )
-    parser.add_argument(
-        "--json",
-        action="store_true",
-        help="emit the raw scorecard JSON for the dashboard",
-    )
-    parser.add_argument(
-        "--now",
-        default=None,
-        help="evaluation time as ISO datetime (default: now)",
-    )
-    parser.add_argument(
-        "--beta-start",
-        default=None,
-        help="beta start as ISO date/datetime (default: 14 days before now)",
-    )
-    parser.add_argument(
-        "--weeks",
-        type=int,
-        default=2,
-        help="beta length in weeks (default: 2)",
-    )
-    parser.add_argument(
-        "--staleness-report",
-        default=None,
-        help="path to the patch-regression report (default: data/staleness.json)",
-    )
+    parser = argparse.ArgumentParser(description="Scryglass beta metrics scorecard + PASS/FAIL gate")
+    parser.add_argument("--json", action="store_true", help="emit the raw scorecard JSON for the dashboard")
+    parser.add_argument("--now", default=None, help="evaluation time as ISO datetime (default: now)")
+    parser.add_argument("--beta-start", default=None, help="beta start as ISO date/datetime (default: 14 days before now)")
+    parser.add_argument("--weeks", type=int, default=2, help="beta length in weeks (default: 2)")
+    parser.add_argument("--staleness-report", default=None, help="path to the patch-regression report (default: data/staleness.json)")
     args = parser.parse_args(argv)
 
     now = _parse_cli_datetime(args.now) if args.now else None
     beta_start = _parse_cli_datetime(args.beta_start) if args.beta_start else None
-    scorecard = compute_scorecard(
-        now=now,
-        beta_start=beta_start,
-        weeks=args.weeks,
-        staleness_path=args.staleness_report,
-    )
+    scorecard = compute_scorecard(now=now, beta_start=beta_start, weeks=args.weeks, staleness_path=args.staleness_report)
     if args.json:
         print(json.dumps(scorecard, indent=2, sort_keys=False))
     else:

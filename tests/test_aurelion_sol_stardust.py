@@ -159,28 +159,18 @@ _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-
 # documents the same split: "AurelionSol" in the cache, "Aurelion Sol"
 # for get_champion / modules).
 _ASOL_DATA = _CHAMPION_DATA["AurelionSol"]
-_ABILITIES_ATOMS = json.loads(
-    Path("data/atoms/abilities.json").read_text(encoding="utf-8")
-)["objects"]["AurelionSol"]
+_ABILITIES_ATOMS = json.loads(Path("data/atoms/abilities.json").read_text(encoding="utf-8"))["objects"]["AurelionSol"]
 _ITEMS = json.loads(Path("data/items.json").read_text(encoding="utf-8"))
 _ASOL_BIN_PATH = Path("data/bin/characters/aurelionsol.bin.json")
-_ASOL_BIN = (
-    json.loads(_ASOL_BIN_PATH.read_text(encoding="utf-8"))
-    if _ASOL_BIN_PATH.exists()
-    else None
-)
+_ASOL_BIN = json.loads(_ASOL_BIN_PATH.read_text(encoding="utf-8")) if _ASOL_BIN_PATH.exists() else None
 _GOLDEN = json.loads(Path("scripts/golden_baseline.json").read_text(encoding="utf-8"))
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _LEVEL = 18
 _TARGET_MAX_HP = 2000.0
 # One-rotation per-stack Q delta: 3 bursts x 0.031% of 2000 HP.
-_PER_STACK_BURST_DELTA = (
-    3.0 * (_Q_BURST_MAXHP_PCT_PER_STARDUST / 100.0) * _TARGET_MAX_HP
-)
+_PER_STACK_BURST_DELTA = 3.0 * (_Q_BURST_MAXHP_PCT_PER_STARDUST / 100.0) * _TARGET_MAX_HP
 # Timed-10s per-stack Q delta: 10 bursts x 0.031% of 2000 HP.
-_PER_STACK_TIMED10_DELTA = (
-    10.0 * (_Q_BURST_MAXHP_PCT_PER_STARDUST / 100.0) * _TARGET_MAX_HP
-)
+_PER_STACK_TIMED10_DELTA = 10.0 * (_Q_BURST_MAXHP_PCT_PER_STARDUST / 100.0) * _TARGET_MAX_HP
 
 
 def _parse(option: dict | None, *, ap: float = 0.0):
@@ -294,11 +284,7 @@ def _atom(atom_id: str, name: str | None = None) -> dict:
     Timing atoms repeat across abilities (active_duration/cooldown exist
     for Q, E, R, ...), so callers pass the ability name to disambiguate.
     """
-    matches = [
-        a
-        for a in _ABILITIES_ATOMS
-        if a["atom_id"] == atom_id and (name is None or a.get("name") == name)
-    ]
+    matches = [a for a in _ABILITIES_ATOMS if a["atom_id"] == atom_id and (name is None or a.get("name") == name)]
     assert len(matches) == 1, f"atom {atom_id!r} name={name!r}: {len(matches)} matches"
     return matches[0]
 
@@ -319,11 +305,7 @@ def _binary_data_values(*, spell: str, name: str) -> list[float]:
         if isinstance(obj, dict):
             rows = obj.get("DataValues")
             if isinstance(rows, list):
-                hits.extend(
-                    (path, list(dv.get("values", [])))
-                    for dv in rows
-                    if isinstance(dv, dict) and dv.get("name") == name
-                )
+                hits.extend((path, list(dv.get("values", []))) for dv in rows if isinstance(dv, dict) and dv.get("name") == name)
             for key, value in obj.items():
                 walk(value, f"{path}/{key}")
         elif isinstance(obj, list):
@@ -353,13 +335,9 @@ def _q_expected(stats: dict, *, stacks: float = 0.0, w_active: bool = False) -> 
     burst = _resolve(q, "Bonus Magic Damage", _RANKS["Q"] - 1, stats)
     if w_active:
         w = _ASOL_DATA["abilities"]["W"][0]
-        modifier = _resolve(
-            w, "Breath of Light Flat Damage Modifier", _RANKS["W"] - 1, stats
-        )
+        modifier = _resolve(w, "Breath of Light Flat Damage Modifier", _RANKS["W"] - 1, stats)
         beam *= modifier / 100.0
-    return beam * _Q_CHANNEL_SECONDS + _Q_BURSTS_PER_CHANNEL * (
-        burst + (_Q_BURST_MAXHP_PCT_PER_STARDUST * stacks / 100.0) * _TARGET_MAX_HP
-    )
+    return beam * _Q_CHANNEL_SECONDS + _Q_BURSTS_PER_CHANNEL * (burst + (_Q_BURST_MAXHP_PCT_PER_STARDUST * stacks / 100.0) * _TARGET_MAX_HP)
 
 
 # ---------------------------------------------------------------------------
@@ -386,11 +364,9 @@ class TestSourceEvidence:
             "additionally generates 2 Stardust if they are a champion. The "
             "damage based on the target's health ratio is capped at 300 "
             "against monsters.",
-            "Breath of Light can be recast within the duration, and does so "
-            "automatically afterwards.",
+            "Breath of Light can be recast within the duration, and does so " "automatically afterwards.",
             "Recast: Aurelion Sol ends Breath of Light early.",
-            "At rank 5, Breath of Light's channel duration is increased to "
-            "160 seconds.",
+            "At rank 5, Breath of Light's channel duration is increased to " "160 seconds.",
             "If the channel is cancelled within the first 0.25 seconds, "
             "Breath of Light is placed on a 1-second lockout but does not go "
             "on cooldown.",
@@ -407,17 +383,9 @@ class TestSourceEvidence:
         assert per_second["modifiers"][0]["values"] == [45.0, 60.0, 75.0, 90.0, 105.0]
         assert per_second["modifiers"][1]["units"][0] == "% AP"
         per_tick = _leveling(q, "Magic Damage per Tick")
-        assert per_tick["modifiers"][0]["values"] == [
-            5.625,
-            7.5,
-            9.375,
-            11.25,
-            13.125,
-        ]
+        assert per_tick["modifiers"][0]["values"] == [5.625, 7.5, 9.375, 11.25, 13.125]
         for rank in range(5):
-            assert per_tick["modifiers"][0]["values"][rank] == pytest.approx(
-                per_second["modifiers"][0]["values"][rank] / 8.0
-            )
+            assert per_tick["modifiers"][0]["values"][rank] == pytest.approx(per_second["modifiers"][0]["values"][rank] / 8.0)
         burst = _leveling(q, "Bonus Magic Damage")
         assert burst["modifiers"][0]["values"] == [60.0, 70.0, 80.0, 90.0, 100.0]
         assert burst["modifiers"][1]["values"] == [30.0] * 5
@@ -425,35 +393,14 @@ class TestSourceEvidence:
         # prose - the module hardcodes 0.031% beside it.
         stardust_modifier = burst["modifiers"][2]
         assert stardust_modifier["values"] == [0.0] * 5
-        assert (
-            stardust_modifier["units"][0]
-            == "(3.1% Stardust)% of target's maximum health"
-        )
+        assert stardust_modifier["units"][0] == "(3.1% Stardust)% of target's maximum health"
         secondary = _leveling(q, "Secondary Magic Damage per Second")
-        assert secondary["modifiers"][0]["values"] == [
-            22.5,
-            30.0,
-            37.5,
-            45.0,
-            52.5,
-        ]
+        assert secondary["modifiers"][0]["values"] == [22.5, 30.0, 37.5, 45.0, 52.5]
         for rank in range(5):
-            assert secondary["modifiers"][0]["values"][rank] == pytest.approx(
-                per_second["modifiers"][0]["values"][rank] / 2.0
-            )
+            assert secondary["modifiers"][0]["values"][rank] == pytest.approx(per_second["modifiers"][0]["values"][rank] / 2.0)
         # Total-maximum rows carry only 4 values (rank 5 has no cap).
-        assert (
-            len(_leveling(q, "Total Maximum Magic Damage")["modifiers"][0]["values"])
-            == 4
-        )
-        assert (
-            len(
-                _leveling(q, "Secondary Target Total Maximum Damage")["modifiers"][0][
-                    "values"
-                ]
-            )
-            == 4
-        )
+        assert len(_leveling(q, "Total Maximum Magic Damage")["modifiers"][0]["values"]) == 4
+        assert len(_leveling(q, "Secondary Target Total Maximum Damage")["modifiers"][0]["values"]) == 4
         cost = q["cost"]["modifiers"][0]["values"]
         assert cost == [8.75, 10.0, 11.25, 12.5, 13.75]
         cooldown = q["cooldown"]["modifiers"][0]["values"]
@@ -488,9 +435,7 @@ class TestSourceEvidence:
         stardust_atom = _atom("ability.bonus _magic _damage.modifier_2")
         assert stardust_atom["values"] == [0.0] * 5
         assert stardust_atom["name"] == "Breath of Light"
-        assert (
-            stardust_atom["units"][0] == "(3.1% Stardust)% of target's maximum health"
-        )
+        assert stardust_atom["units"][0] == "(3.1% Stardust)% of target's maximum health"
         charge = _atom("timing.active_duration", name="Breath of Light")
         assert charge["values"] == [3.25]
         assert charge["units"] == ["s"]
@@ -511,53 +456,23 @@ class TestSourceEvidence:
         q = _binary_data_values(spell="AurelionSolQAbility", name="MaxChannelDuration")
         assert q[:5] == [3.25] * 5
         assert q[5] == pytest.approx(9999.0)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="BurstAfter")[
-            0
-        ] == pytest.approx(1.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="BurstAfter")[0] == pytest.approx(1.0)
         # Binary index i (1..5) is wiki rank i (index 0 is the unleveled
         # rank-0 row): rank 5 sits at index 5.
-        assert _binary_data_values(
-            spell="AurelionSolQAbility", name="RankDamagePerSecond"
-        )[1] == pytest.approx(45.0)
-        assert _binary_data_values(
-            spell="AurelionSolQAbility", name="RankDamagePerSecond"
-        )[5] == pytest.approx(105.0)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="APPerSecond")[
-            0
-        ] == pytest.approx(0.55)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="RankBurstDamage")[
-            1
-        ] == pytest.approx(60.0)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="RankBurstDamage")[
-            5
-        ] == pytest.approx(100.0)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="BurstAPRatio")[
-            0
-        ] == pytest.approx(0.30)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="QMassStolen")[
-            0
-        ] == pytest.approx(2.0)
-        assert _binary_data_values(
-            spell="AurelionSolQAbility", name="QMaxHealthTrueDamagePerStack"
-        )[0] == pytest.approx(0.00031)
-        assert _binary_data_values(
-            spell="AurelionSolQAbility", name="MonsterDamageCap"
-        )[0] == pytest.approx(300.0)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="AOEModifier")[
-            0
-        ] == pytest.approx(0.5)
-        assert _binary_data_values(
-            spell="AurelionSolQAbility", name="ManaCostPerSecond"
-        )[0] == pytest.approx(30.0)
-        assert _binary_data_values(
-            spell="AurelionSolEAbility", name="BaseExecutionThreshold"
-        )[0] == pytest.approx(5.0)
-        assert _binary_data_values(
-            spell="AurelionSolEAbility", name="ExecutionGrowthPerBreakpoint"
-        )[0] == pytest.approx(0.026)
-        assert _binary_data_values(spell="AurelionSolRAbility", name="MassStolen")[
-            0
-        ] == pytest.approx(5.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="RankDamagePerSecond")[1] == pytest.approx(45.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="RankDamagePerSecond")[5] == pytest.approx(105.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="APPerSecond")[0] == pytest.approx(0.55)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="RankBurstDamage")[1] == pytest.approx(60.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="RankBurstDamage")[5] == pytest.approx(100.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="BurstAPRatio")[0] == pytest.approx(0.30)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="QMassStolen")[0] == pytest.approx(2.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="QMaxHealthTrueDamagePerStack")[0] == pytest.approx(0.00031)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="MonsterDamageCap")[0] == pytest.approx(300.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="AOEModifier")[0] == pytest.approx(0.5)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="ManaCostPerSecond")[0] == pytest.approx(30.0)
+        assert _binary_data_values(spell="AurelionSolEAbility", name="BaseExecutionThreshold")[0] == pytest.approx(5.0)
+        assert _binary_data_values(spell="AurelionSolEAbility", name="ExecutionGrowthPerBreakpoint")[0] == pytest.approx(0.026)
+        assert _binary_data_values(spell="AurelionSolRAbility", name="MassStolen")[0] == pytest.approx(5.0)
 
         # The module's priced constants are exactly these binary roots: the
         # per-stack burst term (x100 to percent), the execute base, the
@@ -565,18 +480,14 @@ class TestSourceEvidence:
         # the Stardust grant per burst.  A patch that moves either side of a
         # pair trips here (fail-closed staleness; the local cache is
         # optional, so this certification is skipped where it is absent).
-        assert _binary_data_values(
-            spell="AurelionSolQAbility", name="QMaxHealthTrueDamagePerStack"
-        )[0] * 100.0 == pytest.approx(_Q_BURST_MAXHP_PCT_PER_STARDUST)
-        assert _binary_data_values(
-            spell="AurelionSolEAbility", name="BaseExecutionThreshold"
-        )[0] == pytest.approx(_E_EXECUTE_BASE_PCT)
-        assert _binary_data_values(
-            spell="AurelionSolEAbility", name="ExecutionGrowthPerBreakpoint"
-        )[0] * 100.0 == pytest.approx(_E_EXECUTE_PCT_PER_100_STARDUST)
-        assert _binary_data_values(spell="AurelionSolQAbility", name="QMassStolen")[
-            0
-        ] == pytest.approx(_STARDUST_PER_Q_BURST)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="QMaxHealthTrueDamagePerStack")[0] * 100.0 == pytest.approx(
+            _Q_BURST_MAXHP_PCT_PER_STARDUST
+        )
+        assert _binary_data_values(spell="AurelionSolEAbility", name="BaseExecutionThreshold")[0] == pytest.approx(_E_EXECUTE_BASE_PCT)
+        assert _binary_data_values(spell="AurelionSolEAbility", name="ExecutionGrowthPerBreakpoint")[0] * 100.0 == pytest.approx(
+            _E_EXECUTE_PCT_PER_100_STARDUST
+        )
+        assert _binary_data_values(spell="AurelionSolQAbility", name="QMassStolen")[0] == pytest.approx(_STARDUST_PER_Q_BURST)
 
         # The 0.25 s cancel threshold is a mSpell scalar, not a DataValue:
         # locate it structurally.
@@ -668,30 +579,15 @@ class TestDefaultAbsentParity:
         # absent surface carries NO stardust contribution.
         builds = {
             "no_items": [],
-            "physical_build": [
-                _item(n)
-                for n in ("Kraken Slayer", "Infinity Edge", "Lord Dominik's Regards")
-            ],
-            "magic_build": [
-                _item(n) for n in ("Luden's Echo", "Shadowflame", "Rabadon's Deathcap")
-            ],
-            "spellblade_build": [
-                _item(n)
-                for n in ("Trinity Force", "Infinity Edge", "Berserker's Greaves")
-            ],
+            "physical_build": [_item(n) for n in ("Kraken Slayer", "Infinity Edge", "Lord Dominik's Regards")],
+            "magic_build": [_item(n) for n in ("Luden's Echo", "Shadowflame", "Rabadon's Deathcap")],
+            "spellblade_build": [_item(n) for n in ("Trinity Force", "Infinity Edge", "Berserker's Greaves")],
         }
         registered = _GOLDEN["registered_champion_fights"]["Aurelion Sol"]
         for level in (11, 18):
             for build_name, build_items in builds.items():
-                for scenario, uptime, one_rotation in (
-                    (build_name, 0.0, True),
-                    ("sustained", 1.0, False),
-                ):
-                    want = (
-                        registered[str(level)][build_name]
-                        if scenario == build_name
-                        else registered[str(level)]["sustained"][build_name]
-                    )
+                for scenario, uptime, one_rotation in ((build_name, 0.0, True), ("sustained", 1.0, False)):
+                    want = registered[str(level)][build_name] if scenario == build_name else registered[str(level)]["sustained"][build_name]
                     data = json.loads(json.dumps(_CHAMPION_DATA["AurelionSol"]))
                     result = run_fight(
                         data,
@@ -728,10 +624,7 @@ class TestDefaultAbsentParity:
                     # included — are then compared byte-identical against the
                     # re-pinned fixture, so nothing is stripped from the pin.
                     assert totals.get("W", 0.0) == 0.0
-                    got = {
-                        "breakdown_totals": totals,
-                        "total_damage": round(float(result["total_damage"]), 2),
-                    }
+                    got = {"breakdown_totals": totals, "total_damage": round(float(result["total_damage"]), 2)}
                     assert got == want, f"{level}/{scenario}: {got} != {want}"
                     assert "stardust" not in totals
 
@@ -739,9 +632,7 @@ class TestDefaultAbsentParity:
         # The golden abilities_level_11 parse surface: one per-cast Q
         # channel - 26 beam ticks at 0.125 s + 3 bursts at 1.0 s, the 3 s
         # cooldown, the per-second mana cost - with no stardust part.
-        snapshot = _GOLDEN["champion_baselines"]["AurelionSol"]["abilities_level_11"][
-            "Q"
-        ]
+        snapshot = _GOLDEN["champion_baselines"]["AurelionSol"]["abilities_level_11"]["Q"]
         assert snapshot["total_raw"] == pytest.approx(641.25)
         assert snapshot["cooldown"] == pytest.approx(3.0)
         assert snapshot["resource_cost"] == pytest.approx(13.75)
@@ -781,13 +672,9 @@ class TestTypedOptionAndBounds:
         # The 0..999 boundary lives at the API (S8) and in the 4.47 ledger
         # walk's opening seed (S4).
         _, abilities = _parse({"stardust_stacks": 1000})
-        assert abilities["Q"]["total_raw"] == pytest.approx(
-            _q_expected(parse_stats(_LEVEL), stacks=1000.0)
-        )
+        assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(parse_stats(_LEVEL), stacks=1000.0))
         _, abilities = _parse({"stardust_stacks": -5})
-        assert abilities["Q"]["total_raw"] == pytest.approx(
-            _q_expected(parse_stats(_LEVEL), stacks=-5.0)
-        )
+        assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(parse_stats(_LEVEL), stacks=-5.0))
         assert abilities["Q"]["total_raw"] < _q_expected(parse_stats(_LEVEL))
 
     def test_ledger_opening_seed_clamped_to_declared_max(self):
@@ -799,9 +686,7 @@ class TestTypedOptionAndBounds:
         account = result["resource_ledger"]["stardust"]
         assert account["opening_current"] == 999
         assert account["base_maximum"] == 999
-        assert result["breakdown"]["Q"]["total_raw"] == pytest.approx(
-            _q_expected(parse_stats(_LEVEL), stacks=1000.0)
-        )
+        assert result["breakdown"]["Q"]["total_raw"] == pytest.approx(_q_expected(parse_stats(_LEVEL), stacks=1000.0))
 
 
 # ---------------------------------------------------------------------------
@@ -831,9 +716,7 @@ class TestThresholdCurveAndClamping:
         _, zero = _parse({"stardust_stacks": 0})
         for seed in (1, 2, 300, 999):
             _, abilities = _parse({"stardust_stacks": seed})
-            assert abilities["Q"]["total_raw"] == pytest.approx(
-                zero["Q"]["total_raw"] + _PER_STACK_BURST_DELTA * seed
-            )
+            assert abilities["Q"]["total_raw"] == pytest.approx(zero["Q"]["total_raw"] + _PER_STACK_BURST_DELTA * seed)
 
     def test_timed_fight_per_stack_delta_scales_with_bursts(self):
         # A timed 10 s fight channels continuously: 10 bursts, so each
@@ -841,12 +724,8 @@ class TestThresholdCurveAndClamping:
         _, zero = _parse({"stardust_stacks": 0, "fight_duration_seconds": 10.0})
         assert zero["Q"]["total_raw"] == pytest.approx(2050.0)
         for seed in (100, 500):
-            _, abilities = _parse(
-                {"stardust_stacks": seed, "fight_duration_seconds": 10.0}
-            )
-            assert abilities["Q"]["total_raw"] == pytest.approx(
-                zero["Q"]["total_raw"] + _PER_STACK_TIMED10_DELTA * seed
-            )
+            _, abilities = _parse({"stardust_stacks": seed, "fight_duration_seconds": 10.0})
+            assert abilities["Q"]["total_raw"] == pytest.approx(zero["Q"]["total_raw"] + _PER_STACK_TIMED10_DELTA * seed)
 
     def test_per_100_milestone_math_at_crossings(self):
         # The 4.47 milestone rows document the per-100 display values only
@@ -856,9 +735,7 @@ class TestThresholdCurveAndClamping:
         # Q bursts crosses 100; seed 999 + 3 bursts crosses 1000 (the
         # declared max is display-only - the counter may exceed it).
         def crossings(seed):
-            account = _fight({"stardust_stacks": seed}, one_rotation=True)[
-                "resource_ledger"
-            ]["stardust"]
+            account = _fight({"stardust_stacks": seed}, one_rotation=True)["resource_ledger"]["stardust"]
             return account["threshold_transitions"]
 
         rows = crossings(95)
@@ -883,13 +760,9 @@ class TestThresholdCurveAndClamping:
         # The display curve is exactly the module constants: 5.0 base and
         # 2.6 per 100 - no other number enters the execute line.
         for seed in (0, 50, 100, 200, 300, 999):
-            want = _E_EXECUTE_BASE_PCT + _E_EXECUTE_PCT_PER_100_STARDUST * (
-                seed / 100.0
-            )
+            want = _E_EXECUTE_BASE_PCT + _E_EXECUTE_PCT_PER_100_STARDUST * (seed / 100.0)
             _, abilities = _parse({"stardust_stacks": seed})
-            assert abilities["E"]["detail"].startswith(
-                f"Executes below {want:.1f}% max HP"
-            )
+            assert abilities["E"]["detail"].startswith(f"Executes below {want:.1f}% max HP")
 
 
 # ---------------------------------------------------------------------------
@@ -926,14 +799,10 @@ class TestPrimaryAndSecondaryBeam:
         stats = parse_stats(_LEVEL)
         for seed in (0, 100, 500):
             _, abilities = _parse({"stardust_stacks": seed})
-            assert abilities["Q"]["total_raw"] == pytest.approx(
-                _q_expected(stats, stacks=seed)
-            )
+            assert abilities["Q"]["total_raw"] == pytest.approx(_q_expected(stats, stacks=seed))
         stats_ap = dict(stats, ability_power=200.0)
         _, abilities_ap = _parse({"stardust_stacks": 100}, ap=200.0)
-        assert abilities_ap["Q"]["total_raw"] == pytest.approx(
-            _q_expected(stats_ap, stacks=100.0)
-        )
+        assert abilities_ap["Q"]["total_raw"] == pytest.approx(_q_expected(stats_ap, stacks=100.0))
 
     def test_timed_fight_total_at_a_real_fight(self):
         # A timed 10 s fight channels Q continuously: 80 beam ticks +
@@ -945,11 +814,7 @@ class TestPrimaryAndSecondaryBeam:
         assert parts[0].count == 80
         assert parts[1].count == 10
         assert abilities["Q"]["cooldown"] == pytest.approx(999.0)
-        assert (
-            abilities["Q"]["detail"]
-            == "80 sourced beam tick(s) at 0.125s intervals; 10 burst(s) "
-            "at each full second."
-        )
+        assert abilities["Q"]["detail"] == "80 sourced beam tick(s) at 0.125s intervals; 10 burst(s) " "at each full second."
 
     def test_secondary_beam_sourced_half_strength_per_target(self):
         # Secondary targets take the sourced 50%-strength beam (the row is
@@ -960,22 +825,13 @@ class TestPrimaryAndSecondaryBeam:
         # unchanged by stacks).  Zero targets add no part.
         _, primary = _parse({"stardust_stacks": 0})
         _, one = _parse({"stardust_stacks": 0, "q_secondary_targets": 1})
-        assert one["Q"]["total_raw"] == pytest.approx(
-            primary["Q"]["total_raw"] + 52.5 * _Q_CHANNEL_SECONDS
-        )
+        assert one["Q"]["total_raw"] == pytest.approx(primary["Q"]["total_raw"] + 52.5 * _Q_CHANNEL_SECONDS)
         _, two = _parse({"stardust_stacks": 0, "q_secondary_targets": 2})
-        assert two["Q"]["total_raw"] == pytest.approx(
-            primary["Q"]["total_raw"] + 52.5 * 2.0 * _Q_CHANNEL_SECONDS
-        )
+        assert two["Q"]["total_raw"] == pytest.approx(primary["Q"]["total_raw"] + 52.5 * 2.0 * _Q_CHANNEL_SECONDS)
         assert len(two["Q"]["parts"]) == 3
-        assert (
-            "secondary target(s) take the sourced 50%-strength beam "
-            "(105/s total, W-modified)" in two["Q"]["detail"]
-        )
+        assert "secondary target(s) take the sourced 50%-strength beam " "(105/s total, W-modified)" in two["Q"]["detail"]
         _, two_100 = _parse({"stardust_stacks": 100, "q_secondary_targets": 2})
-        assert two_100["Q"]["total_raw"] == pytest.approx(
-            two["Q"]["total_raw"] + _PER_STACK_BURST_DELTA * 100
-        )
+        assert two_100["Q"]["total_raw"] == pytest.approx(two["Q"]["total_raw"] + _PER_STACK_BURST_DELTA * 100)
         assert len(primary["Q"]["parts"]) == 2
 
     def test_secondary_target_count_clamped_to_5(self):
@@ -996,24 +852,13 @@ class TestPrimaryAndSecondaryBeam:
         # secondary (both are non-burst flat damage) - never the burst
         # base/AP/Stardust terms.  Timed 10 s @100 stacks with W + 2
         # secondary targets: 117.6/s x 10 + 117.6/s x 10 + 10 x 162 = 3972.
-        _, abilities = _parse(
-            {
-                "stardust_stacks": 100,
-                "w_active": True,
-                "q_secondary_targets": 2,
-                "fight_duration_seconds": 10.0,
-            }
-        )
+        _, abilities = _parse({"stardust_stacks": 100, "w_active": True, "q_secondary_targets": 2, "fight_duration_seconds": 10.0})
         assert abilities["Q"]["total_raw"] == pytest.approx(3972.0)
         assert "117.6/s total, W-modified" in abilities["Q"]["detail"]
         # Burst term unchanged by W: 10 x 162 = 1620 with or without W.
         _, no_w = _parse({"stardust_stacks": 100, "fight_duration_seconds": 10.0})
-        burst_total_no_w = sum(
-            p.amount * p.count for p in no_w["Q"]["parts"] if p.time_offset == 1.0
-        )
-        burst_total_w = sum(
-            p.amount * p.count for p in abilities["Q"]["parts"] if p.time_offset == 1.0
-        )
+        burst_total_no_w = sum(p.amount * p.count for p in no_w["Q"]["parts"] if p.time_offset == 1.0)
+        burst_total_w = sum(p.amount * p.count for p in abilities["Q"]["parts"] if p.time_offset == 1.0)
         assert burst_total_w == pytest.approx(burst_total_no_w)
 
 
@@ -1029,11 +874,7 @@ class TestZeroHitsAndUnmodeledBoundaries:
         _, abilities = _parse({"stardust_stacks": 0, "fight_duration_seconds": 0.0})
         assert abilities["Q"]["total_raw"] == 0.0
         assert [p.count for p in abilities["Q"]["parts"]] == [0, 0]
-        assert (
-            abilities["Q"]["detail"]
-            == "0 sourced beam tick(s) at 0.125s intervals; 0 burst(s) at "
-            "each full second."
-        )
+        assert abilities["Q"]["detail"] == "0 sourced beam tick(s) at 0.125s intervals; 0 burst(s) at " "each full second."
 
     def test_sub_lockout_window_is_not_a_channel(self):
         # At or below the 0.25s cancel lockout the channel cannot start:
@@ -1053,9 +894,7 @@ class TestZeroHitsAndUnmodeledBoundaries:
         assert "[ 5 completed intervals ][ 1 full second ]" in notes
         assert "Spell shield will only block the burst damage" in notes
 
-    def test_quarter_second_cancel_lockout_below_minimum_is_not_a_timed_channel(
-        self,
-    ):
+    def test_quarter_second_cancel_lockout_below_minimum_is_not_a_timed_channel(self):
         # The 0.25s cancel lockout (binary
         # mSpellCooldownOrSealedQueueThreshold) means a channel shorter
         # than 0.25s cannot start: the cast uses the sourced cooldown and
@@ -1095,13 +934,9 @@ class TestTargetAndStructureRules:
         # monsters" (wiki prose; binary MonsterDamageCap 300.0).  The 1v1
         # champion model has no monster target kind, so the cap is a named
         # boundary, not a modeled number.
-        q_prose = " ".join(
-            fx.get("description", "") for fx in _q_ability().get("effects", [])
-        )
+        q_prose = " ".join(fx.get("description", "") for fx in _q_ability().get("effects", []))
         assert "capped at 300 against monsters" in q_prose
-        assert _binary_data_values(
-            spell="AurelionSolQAbility", name="MonsterDamageCap"
-        )[0] == pytest.approx(300.0)
+        assert _binary_data_values(spell="AurelionSolQAbility", name="MonsterDamageCap")[0] == pytest.approx(300.0)
 
     def test_no_structure_target_in_the_packet_or_engine(self):
         # No structure text exists anywhere in the cached Aurelion Sol
@@ -1143,16 +978,10 @@ class TestApiValidation:
         # Unknown option keys fail closed with a named receipt.
         response = _api({"stardust_stackz": 5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options contains unknown option stardust_stackz"
-        )
+        assert response.get_json()["error"] == "champion_options contains unknown option stardust_stackz"
         response = _api({"q_secondary_targetz": 2})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options contains unknown option q_secondary_targetz"
-        )
+        assert response.get_json()["error"] == "champion_options contains unknown option q_secondary_targetz"
         # ...and the declared secondary-target row is accepted, which is
         # what makes the rejection above a vocabulary check rather than a
         # blanket refusal.
@@ -1162,27 +991,18 @@ class TestApiValidation:
         for bad in ("abc", True, None):
             response = _api({"stardust_stacks": bad})
             assert response.status_code == 400
-            assert (
-                response.get_json()["error"]
-                == "champion_options.stardust_stacks must be a number"
-            )
+            assert response.get_json()["error"] == "champion_options.stardust_stacks must be a number"
 
     def test_non_integer_rejected_400(self):
         response = _api({"stardust_stacks": 2.5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.stardust_stacks must be an integer"
-        )
+        assert response.get_json()["error"] == "champion_options.stardust_stacks must be an integer"
 
     def test_out_of_range_rejected_400(self):
         for bad in (1000, -1):
             response = _api({"stardust_stacks": bad})
             assert response.status_code == 400
-            assert (
-                response.get_json()["error"]
-                == "champion_options.stardust_stacks must be between 0 and 999"
-            )
+            assert response.get_json()["error"] == "champion_options.stardust_stacks must be between 0 and 999"
 
 
 # ---------------------------------------------------------------------------
@@ -1196,16 +1016,10 @@ class TestSourceAndAtomReceipts:
         # Stardust contract: every number the module prices appears with
         # provenance, and the receipt mirrors the module constants.
         receipt = AURELION_SOL_STARDUST_RULE.public_receipt()
-        assert receipt["per_stack_burst_maxhp_pct"] == pytest.approx(
-            _Q_BURST_MAXHP_PCT_PER_STARDUST
-        )
-        assert receipt["q_burst_maxhp_pct_per_100"] == pytest.approx(
-            _Q_BURST_MAXHP_PCT_PER_STARDUST * 100.0
-        )
+        assert receipt["per_stack_burst_maxhp_pct"] == pytest.approx(_Q_BURST_MAXHP_PCT_PER_STARDUST)
+        assert receipt["q_burst_maxhp_pct_per_100"] == pytest.approx(_Q_BURST_MAXHP_PCT_PER_STARDUST * 100.0)
         assert receipt["execute_base_pct"] == pytest.approx(_E_EXECUTE_BASE_PCT)
-        assert receipt["execute_pct_per_100_stacks"] == pytest.approx(
-            _E_EXECUTE_PCT_PER_100_STARDUST
-        )
+        assert receipt["execute_pct_per_100_stacks"] == pytest.approx(_E_EXECUTE_PCT_PER_100_STARDUST)
         assert receipt["stardust_per_q_burst"] == pytest.approx(2.0)
         assert receipt["bursts_per_q_channel"] == _Q_BURSTS_PER_CHANNEL
         assert receipt["permanent"] is True
@@ -1237,18 +1051,9 @@ class TestSourceAndAtomReceipts:
         # primary/secondary per-second pair the completion should certify
         # the 50% split against, and the Stardust half-parse atom that
         # documents the module's hardcode.
-        assert (
-            _atom("ability.magic _damage per _second.modifier_0")["hash"]
-            == "c61d5c4ae23676fd"
-        )
-        assert (
-            _atom("ability.secondary _magic _damage per _second.modifier_0")["hash"]
-            == "4817422734efed23"
-        )
-        assert (
-            _atom("ability.bonus _magic _damage.modifier_2")["hash"]
-            == "d7b0a266cad8da3f"
-        )
+        assert _atom("ability.magic _damage per _second.modifier_0")["hash"] == "c61d5c4ae23676fd"
+        assert _atom("ability.secondary _magic _damage per _second.modifier_0")["hash"] == "4817422734efed23"
+        assert _atom("ability.bonus _magic _damage.modifier_2")["hash"] == "d7b0a266cad8da3f"
 
     def test_atom_backed_certification_of_module_constants(self):
         # The typed rule exposes an atom-backed certification surface
@@ -1259,15 +1064,9 @@ class TestSourceAndAtomReceipts:
         # staleness).
         rule = AURELION_SOL_STARDUST_RULE
         assert rule.atom_ids  # typed atom-backed certification surface
-        assert rule.atom_ids["per_stack_burst_maxhp_pct"]["atom_id"] == (
-            "ability.bonus _magic _damage.modifier_2"
-        )
-        assert rule.atom_ids["per_stack_burst_maxhp_pct"]["hash"] == (
-            "d7b0a266cad8da3f"
-        )
-        assert rule.certified_constants["execute_base_pct"] == pytest.approx(
-            rule.public_receipt()["execute_base_pct"]
-        )
+        assert rule.atom_ids["per_stack_burst_maxhp_pct"]["atom_id"] == ("ability.bonus _magic _damage.modifier_2")
+        assert rule.atom_ids["per_stack_burst_maxhp_pct"]["hash"] == ("d7b0a266cad8da3f")
+        assert rule.certified_constants["execute_base_pct"] == pytest.approx(rule.public_receipt()["execute_base_pct"])
 
 
 # ---------------------------------------------------------------------------
@@ -1291,12 +1090,8 @@ class TestScoreReceiptParity:
             assert full["notes"] == scored["notes"]
             assert len(full["cast_timeline"]) == len(scored["cast_timeline"])
             shared = ("time", "slot", "name", "ordinal", "resource_cost")
-            for full_row, scored_row in zip(
-                full["cast_timeline"], scored["cast_timeline"], strict=False
-            ):
-                assert {k: full_row[k] for k in shared} == {
-                    k: scored_row[k] for k in shared
-                }
+            for full_row, scored_row in zip(full["cast_timeline"], scored["cast_timeline"], strict=False):
+                assert {k: full_row[k] for k in shared} == {k: scored_row[k] for k in shared}
 
     def test_timed_fight_score_parity(self):
         # Timed fights (continuous Q channel) also match under score_only.

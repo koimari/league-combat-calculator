@@ -14,13 +14,8 @@ Against 100 MR (no pen) each is halved.
 
 import pytest
 
-from src.calculator.champions import (
-    cassiopeia,
-    get_champion_options_meta,
-)
-from src.calculator.champions import (
-    parse_champion_abilities as parse_abilities,
-)
+from src.calculator.champions import cassiopeia, get_champion_options_meta
+from src.calculator.champions import parse_champion_abilities as parse_abilities
 from src.calculator.champions.skill_orders import get_ability_rank
 from src.calculator.champions.slot_cc import CC_PER_PART
 from tests import cc_review
@@ -49,11 +44,7 @@ def _r_part(*, facing: bool):
     """Petrifying Gaze's one part on the facing / facing-away branch."""
     from src.calculator.data_fetcher import get_champion
 
-    abilities = _parse(
-        get_champion("Cassiopeia"),
-        ALL_MAXED,
-        options={"r_target_facing": facing},
-    )
+    abilities = _parse(get_champion("Cassiopeia"), ALL_MAXED, options={"r_target_facing": facing})
     (part,) = abilities["R"]["parts"]
     return part
 
@@ -143,16 +134,12 @@ class TestETwinFang:
         assert abilities["E"]["total_raw"] == pytest.approx(305.0)
 
     def test_e_poisoned_option_true(self, cassiopeia_data) -> None:
-        abilities = _parse(
-            cassiopeia_data, ALL_MAXED, options={"target_poisoned": True}
-        )
+        abilities = _parse(cassiopeia_data, ALL_MAXED, options={"target_poisoned": True})
         assert abilities["E"]["total_raw"] == pytest.approx(305.0)
 
     def test_e_unpoisoned_rank5_level18(self, cassiopeia_data) -> None:
         """Unpoisoned: level base 120 + 10% AP = 130."""
-        abilities = _parse(
-            cassiopeia_data, ALL_MAXED, options={"target_poisoned": False}
-        )
+        abilities = _parse(cassiopeia_data, ALL_MAXED, options={"target_poisoned": False})
         assert abilities["E"]["total_raw"] == pytest.approx(130.0)
 
     def test_e_poisoned_level20_uses_per_level_array(self, cassiopeia_data) -> None:
@@ -163,12 +150,7 @@ class TestETwinFang:
 
     def test_e_unpoisoned_level20(self, cassiopeia_data) -> None:
         """Level 20 unpoisoned: 128 + 10 = 138."""
-        abilities = _parse(
-            cassiopeia_data,
-            ALL_MAXED,
-            level=20,
-            options={"target_poisoned": False},
-        )
+        abilities = _parse(cassiopeia_data, ALL_MAXED, level=20, options={"target_poisoned": False})
         assert abilities["E"]["total_raw"] == pytest.approx(138.0)
 
     def test_e_level1_rank1(self, cassiopeia_data) -> None:
@@ -176,9 +158,7 @@ class TestETwinFang:
         unpoisoned 52 + 10 = 62."""
         ranks = {"Q": 0, "W": 0, "E": 1, "R": 0}
         poisoned = _parse(cassiopeia_data, ranks, level=1)
-        unpoisoned = _parse(
-            cassiopeia_data, ranks, level=1, options={"target_poisoned": False}
-        )
+        unpoisoned = _parse(cassiopeia_data, ranks, level=1, options={"target_poisoned": False})
         assert poisoned["E"]["total_raw"] == pytest.approx(137.0)
         assert unpoisoned["E"]["total_raw"] == pytest.approx(62.0)
 
@@ -227,11 +207,7 @@ class TestRPetrifyingGaze:
         assert part.control_source_atoms[0]["atom_id"] == "timing.control_duration"
 
     def test_r_away_target_has_typed_slow(self, cassiopeia_data) -> None:
-        abilities = _parse(
-            cassiopeia_data,
-            ALL_MAXED,
-            options={"r_target_facing": False},
-        )
+        abilities = _parse(cassiopeia_data, ALL_MAXED, options={"r_target_facing": False})
         part = abilities["R"]["parts"][0]
         assert part.cc_kind == "slow"
         assert part.cc_duration == pytest.approx(2.0)
@@ -248,12 +224,7 @@ class TestFightIntegration:
     def test_rotation_vs_100_mr(self, cassiopeia_data, attacker_stats, fight) -> None:
         stats = attacker_stats(ability_power=100.0, ability_haste=0.0)
         abilities = _parse(cassiopeia_data, ALL_MAXED)
-        result = fight(
-            stats,
-            abilities,
-            target_health=10000.0,
-            target_magic_resistance=100.0,
-        )
+        result = fight(stats, abilities, target_health=10000.0, target_magic_resistance=100.0)
         breakdown = result["breakdown"]
         assert breakdown["Q"]["total_damage"] == pytest.approx(140.0)
         assert breakdown["W"]["total_damage"] == pytest.approx(125.0)
@@ -278,9 +249,7 @@ class TestCastTimes:
         assert abilities["E"]["cast_time"] == pytest.approx(0.125)
         assert abilities["R"]["cast_time"] == pytest.approx(0.5)
 
-    def test_three_second_fight_fits_three_twin_fangs(
-        self, cassiopeia_data, attacker_stats, fight
-    ) -> None:
+    def test_three_second_fight_fits_three_twin_fangs(self, cassiopeia_data, attacker_stats, fight) -> None:
         """Q(0.25) W(0.25) E(0.125) R(0.5) fill the first ~1.1s; E then
         cycles every 0.875s (0.75 cd from cast end + 0.125 cast): starts
         at 0.5/1.375/2.25 -> 3 casts, matching in-game."""
@@ -311,9 +280,7 @@ class TestPoisonBurnInteraction:
         assert abilities["Q"]["dot_duration"] == pytest.approx(3.0)
         assert abilities["W"]["dot_duration"] == pytest.approx(5.0)
 
-    def test_poison_tail_extends_liandrys_window(
-        self, cassiopeia_data, attacker_stats, fight, liandrys
-    ) -> None:
+    def test_poison_tail_extends_liandrys_window(self, cassiopeia_data, attacker_stats, fight, liandrys) -> None:
         abilities = _parse(cassiopeia_data, ALL_MAXED)
         stats = attacker_stats(ability_power=100.0, is_melee=False)
         with_tail = fight(stats, abilities, items=[liandrys])
@@ -392,19 +359,11 @@ class TestReviewedCrowdControl:
         # the kind and its sourced duration on the part per branch (the
         # ``r_target_facing`` option picks it) rather than declaring one
         # answer for both.
-        assert cassiopeia.MODULE_CC == {
-            "P": "none",
-            "Q": "none",
-            "W": "slow",
-            "E": "none",
-            "R": CC_PER_PART,
-        }
+        assert cassiopeia.MODULE_CC == {"P": "none", "Q": "none", "W": "slow", "E": "none", "R": CC_PER_PART}
         assert _r_part(facing=True).cc_kind == "stun"
         assert _r_part(facing=False).cc_kind == "slow"
         assert "grounded and slowed" in " ".join(cc_review.slot_text(data, "W").split())
-        assert "instead stunned for the same duration" in " ".join(
-            cc_review.slot_text(data, "R").split()
-        )
+        assert "instead stunned for the same duration" in " ".join(cc_review.slot_text(data, "R").split())
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
 
@@ -413,10 +372,4 @@ class TestModuleCoverage:
     def test_all_five_slots_covered(self) -> None:
         from src.calculator.champions.cassiopeia import MODULE_COVERAGE
 
-        assert MODULE_COVERAGE == {
-            "P": "no_damage",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert MODULE_COVERAGE == {"P": "no_damage", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}

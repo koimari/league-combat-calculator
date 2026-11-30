@@ -3,11 +3,7 @@
 import pytest
 
 from src.app import app
-from src.calculator.champions import (
-    get_champion_module_meta,
-    parse_champion_abilities,
-    shen,
-)
+from src.calculator.champions import get_champion_module_meta, parse_champion_abilities, shen
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.fight.config import FightConfig
 from src.calculator.fight_params import FightParams
@@ -42,17 +38,8 @@ def _parse(shen_data, *, enhanced=True, hits=3):
         100.0,
         ability_ranks={"Q": 5, "W": 1, "E": 3, "R": 2},
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2500.0,
-            "target_current_health": 2500.0,
-            "target_missing_health": 0.0,
-        },
-        champion_options={
-            "q_spirit_blade_hit": enhanced,
-            "q_attacks_landed": hits,
-            "q_first_attack_delay": 0.5,
-            "e_dash_distance": 600.0,
-        },
+        target_stats={"target_max_health": 2500.0, "target_current_health": 2500.0, "target_missing_health": 0.0},
+        champion_options={"q_spirit_blade_hit": enhanced, "q_attacks_landed": hits, "q_first_attack_delay": 0.5, "e_dash_distance": 600.0},
     )
     return stats, abilities
 
@@ -102,17 +89,11 @@ def test_one_rotation_forces_and_orders_q_attacks(shen_data):
     # E 220 + Q bonus 763.235 + three 100-AD attacks.
     assert result["total_damage"] == pytest.approx(1283.235294)
     assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(1063.235294)
-    assert result["breakdown"]["Q"]["damage_by_type"] == pytest.approx(
-        {"magic": 763.235294, "physical": 300.0}
-    )
+    assert result["breakdown"]["Q"]["damage_by_type"] == pytest.approx({"magic": 763.235294, "physical": 300.0})
     q_events = result["breakdown"]["Q"]["damage_events"]
     assert len(q_events) == 6
-    assert sorted({event["time"] for event in q_events}) == pytest.approx(
-        [0.5, 0.5 + 2.0 / 3.0, 0.5 + 4.0 / 3.0]
-    )
-    assert sum(event["damage"] for event in q_events) == pytest.approx(
-        result["breakdown"]["Q"]["total_damage"]
-    )
+    assert sorted({event["time"] for event in q_events}) == pytest.approx([0.5, 0.5 + 2.0 / 3.0, 0.5 + 4.0 / 3.0])
+    assert sum(event["damage"] for event in q_events) == pytest.approx(result["breakdown"]["Q"]["total_damage"])
     assert result["resource_spent"] == pytest.approx(250.0)
     assert result["resource_remaining"] == pytest.approx(350.0)
     assert result["timeline_coverage"]["complete"] is True
@@ -130,20 +111,13 @@ def test_public_pipeline_splits_q_swing_from_magic_rider(shen_data):
             fight_duration_seconds=5.0,
             one_rotation=True,
             ability_ranks={"Q": 5, "W": 1, "E": 3, "R": 2},
-            champion_options={
-                "q_spirit_blade_hit": True,
-                "q_attacks_landed": 3,
-                "q_first_attack_delay": 0.5,
-                "e_dash_distance": 600.0,
-            },
+            champion_options={"q_spirit_blade_hit": True, "q_attacks_landed": 3, "q_first_attack_delay": 0.5, "e_dash_distance": 600.0},
         ),
     )
 
     assert result["damage_by_type"]["physical"] == pytest.approx(392.0)
     assert result["damage_by_type"]["magic"] == pytest.approx(613.235294)
-    assert sum(result["damage_by_type"].values()) == pytest.approx(
-        result["total_damage"]
-    )
+    assert sum(result["damage_by_type"].values()) == pytest.approx(result["total_damage"])
 
 
 def test_timed_auto_stream_certifies_q_with_an_authored_swing_ledger(shen_data):
@@ -185,32 +159,18 @@ def test_timed_auto_stream_certifies_q_with_an_authored_swing_ledger(shen_data):
     swings = [event for event in q_events if event["damage_type"] == "physical"]
     assert len(bonus) == len(swings) == 3 * q_row["casts"]
     assert {event["event_precision"] for event in q_events} == {"exact"}
-    assert sorted(event["time"] for event in bonus) == pytest.approx(
-        [0.5, 0.5 + 2.0 / 3.0, 0.5 + 4.0 / 3.0]
-    )
+    assert sorted(event["time"] for event in bonus) == pytest.approx([0.5, 0.5 + 2.0 / 3.0, 0.5 + 4.0 / 3.0])
     # The row's events are its magic bonus hits and the stream swings its
     # cast claimed, so they sum to the row.
-    assert sum(event["damage"] for event in q_events) == pytest.approx(
-        q_row["total_damage"]
-    )
-    assert sum(event["damage"] for event in bonus) == pytest.approx(
-        q_row["casts"] * abilities["Q"]["total_raw"]
-    )
+    assert sum(event["damage"] for event in q_events) == pytest.approx(q_row["total_damage"])
+    assert sum(event["damage"] for event in bonus) == pytest.approx(q_row["casts"] * abilities["Q"]["total_raw"])
 
 
 def test_timed_payload_probe_certifies_full_timeline():
     """The probe: bare-kit timed Shen has no coarse sources."""
     from src.calculator.calculate import calculate_payload
 
-    result = calculate_payload(
-        {
-            "champion": "Shen",
-            "level": 18,
-            "items": [],
-            "fight_mode": "timed",
-            "include_auto_attacks": True,
-        }
-    )
+    result = calculate_payload({"champion": "Shen", "level": 18, "items": [], "fight_mode": "timed", "include_auto_attacks": True})
     coverage = result["timeline_coverage"]
     assert coverage["complete"] is True
     assert coverage["coarse_sources"] == []
@@ -225,12 +185,7 @@ def test_target_max_health_change_is_repriced(shen_data):
         fight_duration_seconds=5.0,
         one_rotation=True,
         ability_ranks={"Q": 5, "W": 1, "E": 3, "R": 2},
-        champion_options={
-            "q_spirit_blade_hit": True,
-            "q_attacks_landed": 3,
-            "q_first_attack_delay": 0.5,
-            "e_dash_distance": 600.0,
-        },
+        champion_options={"q_spirit_blade_hit": True, "q_attacks_landed": 3, "q_first_attack_delay": 0.5, "e_dash_distance": 600.0},
         target_threshold_health_bonus=200.0,
         target_threshold_health_heal=300.0,
         target_threshold_health_ratio=0.3,
@@ -245,9 +200,7 @@ def test_target_max_health_change_is_repriced(shen_data):
     # The target-side heal authors its cadence now, so the fight stays
     # certified; the reprice above is what the lifeline is measured by.
     assert result["timeline_coverage"]["complete"] is True
-    assert (
-        "target_Protoplasm Harness" not in result["timeline_coverage"]["coarse_sources"]
-    )
+    assert "target_Protoplasm Harness" not in result["timeline_coverage"]["coarse_sources"]
 
 
 class TestReviewedCrowdControl:
@@ -303,11 +256,7 @@ def test_p_ki_barrier_shield_scales_with_level_and_bonus_health(shen_data):
         0.0,
         ability_ranks={"Q": 0, "W": 0, "E": 1, "R": 0},
         champion_stats=stats,
-        target_stats={
-            "target_max_health": 2500.0,
-            "target_current_health": 2500.0,
-            "target_missing_health": 0.0,
-        },
+        target_stats={"target_max_health": 2500.0, "target_current_health": 2500.0, "target_missing_health": 0.0},
         champion_options={"e_dash_distance": 600.0},
     )
 
@@ -348,13 +297,7 @@ def test_module_coverage_reflects_p_w_r_dispositions():
     ally-support scanner off its "Minimum Shield Strength" floor."""
     coverage = get_champion_module_meta("Shen")["coverage"]
 
-    assert coverage == {
-        "P": "modeled",
-        "Q": "modeled",
-        "W": "no_damage",
-        "E": "modeled",
-        "R": "modeled",
-    }
+    assert coverage == {"P": "modeled", "Q": "modeled", "W": "no_damage", "E": "modeled", "R": "modeled"}
 
 
 def test_sources_are_wiki_revision_receipts():
@@ -376,10 +319,7 @@ def test_sources_are_wiki_revision_receipts():
         4007754,  # Shadow Dash (E)
         4004939,  # Stand United (R)
     }
-    assert all(
-        row["url"].startswith("https://wiki.leagueoflegends.com/")
-        for row in meta["sources"]
-    )
+    assert all(row["url"].startswith("https://wiki.leagueoflegends.com/") for row in meta["sources"])
 
 
 def _post_shen_fight(*, duration=6.0):
@@ -394,12 +334,7 @@ def _post_shen_fight(*, duration=6.0):
             "include_auto_attacks": True,
             "auto_attack_uptime": 1.0,
             "ability_ranks": {"Q": 5, "W": 1, "E": 3, "R": 2},
-            "champion_options": {
-                "q_spirit_blade_hit": True,
-                "q_attacks_landed": 3,
-                "q_first_attack_delay": 0.5,
-                "e_dash_distance": 600.0,
-            },
+            "champion_options": {"q_spirit_blade_hit": True, "q_attacks_landed": 3, "q_first_attack_delay": 0.5, "e_dash_distance": 600.0},
             "enemies": [{"champion": "Aatrox", "level": 12, "items": []}],
         },
     )
@@ -413,14 +348,8 @@ def test_api_ki_barrier_shield_absorbs_through_the_participant_ledger():
     the same path exercised for Ambessa/Blitzcrank (E8c)."""
     combat = _post_shen_fight()
 
-    rows = [
-        event
-        for event in combat.get("support_events", [])
-        if event.get("kind") == "shield" and event.get("source") == "Ki Barrier"
-    ]
+    rows = [event for event in combat.get("support_events", []) if event.get("kind") == "shield" and event.get("source") == "Ki Barrier"]
     assert len(rows) == 1
-    main = next(
-        row for row in combat["participants"] if row["participant_id"] == "main"
-    )["survival"]
+    main = next(row for row in combat["participants"] if row["participant_id"] == "main")["survival"]
     assert main["support_shield_received"] == pytest.approx(rows[0]["amount"], abs=0.06)
     assert main["shield_absorbed"] == pytest.approx(rows[0]["amount"], abs=0.06)

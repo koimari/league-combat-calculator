@@ -11,10 +11,12 @@ from ..resists import _mitigate
 from ..results import RotationResult
 from ..state import FightState, _damage_inputs
 
+
 def _rune_instance_times(state: FightState, rotation: RotationResult) -> list[float]:
     times = _damaging_cast_times(state, rotation)
     times.extend(_auto_attack_timestamps(state))
     return sorted(times)
+
 
 def _record_rune_proc_row(
     state: FightState,
@@ -40,6 +42,7 @@ def _record_rune_proc_row(
     }
     state.total_damage += total
 
+
 def _impaired_instance_times(state: FightState, rotation: RotationResult) -> list[float]:
     impairing = {
         slot
@@ -48,6 +51,7 @@ def _impaired_instance_times(state: FightState, rotation: RotationResult) -> lis
         and applies_control(_declared_cc_marker(entry, roster_target_index=state.roster_target_index))
     }
     return sorted(float(event["time"]) for event in rotation.cast_events if event.get("slot") in impairing)
+
 
 def _self_shield_times(state: FightState) -> list[float]:
     times: list[float] = []
@@ -61,10 +65,12 @@ def _self_shield_times(state: FightState) -> list[float]:
                 times.append(float(events[index]["time"]))
     return sorted(times)
 
+
 def _shield_armed_attack_times(state: FightState) -> list[float]:
     swings = sorted(_auto_attack_timestamps(state))
     armed = {next((swing for swing in swings if swing >= shield_time), None) for shield_time in _self_shield_times(state)}
     return sorted(time for time in armed if time is not None)
+
 
 def _rune_trigger_times(state: FightState, rotation: RotationResult, trigger: "rune_effects.RuneTrigger") -> list[float]:
     if trigger is rune_effects.RuneTrigger.BASIC_ATTACKS:
@@ -77,7 +83,9 @@ def _rune_trigger_times(state: FightState, rotation: RotationResult, trigger: "r
         return _shield_armed_attack_times(state)
     return _rune_instance_times(state, rotation)
 
+
 _RuneEffectT = TypeVar("_RuneEffectT")
 
-def _page_effects(state: FightState, kind: "type[_RuneEffectT] | tuple[type[_RuneEffectT], ...]",) -> "list[_RuneEffectT]":
+
+def _page_effects(state: FightState, kind: "type[_RuneEffectT] | tuple[type[_RuneEffectT], ...]") -> "list[_RuneEffectT]":
     return [effect for effect in state.runes if isinstance(effect, kind)]

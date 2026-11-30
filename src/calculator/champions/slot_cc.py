@@ -7,10 +7,11 @@ from ..control_spec import CC_KIND_VOCABULARY, NO_CONTROL_KIND, ControlEvent
 from .entry_shape import EmittedSlot, part_reaches_event_ledger
 from .slot_context import PENDING_CONTROL_EVENTS
 
-def _validate_cc_event_contract(emitted: EmittedSlot, entry: Mapping[str, Any], declared: str | None = None,) -> None:
+
+def _validate_cc_event_contract(emitted: EmittedSlot, entry: Mapping[str, Any], declared: str | None = None) -> None:
     parts = entry.get("parts") or ()
     for part in parts:
-        if (getattr(part, "cc_duration", 0.0) > 0 and getattr(part, "cc_kind", None) is None):
+        if getattr(part, "cc_duration", 0.0) > 0 and getattr(part, "cc_kind", None) is None:
             raise emitted.refuse(f"a part authors cc_duration={part.cc_duration} " "without a cc_kind")
     cc_parts = [part for part in parts if getattr(part, "cc_kind", None) is not None]
     if not cc_parts:
@@ -30,6 +31,7 @@ def _validate_cc_event_contract(emitted: EmittedSlot, entry: Mapping[str, Any], 
                 "silently triggers nothing"
             )
 
+
 _EMPOWER_MARKER_ZERO = ZeroPolicy(
     disposition=Disposition.STRUCTURAL_ZERO,
     reason=(
@@ -40,7 +42,8 @@ _EMPOWER_MARKER_ZERO = ZeroPolicy(
     ),
 )
 
-def _empower_marker_part(entry: Mapping[str, Any], kind: str, champion_name: str, slot: str,) -> DamagePart | None:
+
+def _empower_marker_part(entry: Mapping[str, Any], kind: str, champion_name: str, slot: str) -> DamagePart | None:
     if not entry.get("empowers_next_auto"):
         return None
     damage_type = str(entry.get("damage_type", ""))
@@ -51,11 +54,13 @@ def _empower_marker_part(entry: Mapping[str, Any], kind: str, champion_name: str
             "not a part damage type (known types are defined by "
             "ability_spec.part_damage_types)"
         )
-    return DamagePart(damage_type, 0.0, cc_kind=kind, zero_policy=_EMPOWER_MARKER_ZERO,)
+    return DamagePart(damage_type, 0.0, cc_kind=kind, zero_policy=_EMPOWER_MARKER_ZERO)
+
 
 CC_PER_PART = "per_part"
 
-def _apply_module_cc(entry: dict[str, Any], kind: str, champion_name: str, slot: str,) -> None:
+
+def _apply_module_cc(entry: dict[str, Any], kind: str, champion_name: str, slot: str) -> None:
     if kind == CC_PER_PART:
         if entry.get(PENDING_CONTROL_EVENTS):
             raise ValueError(
@@ -107,7 +112,8 @@ def _apply_module_cc(entry: dict[str, Any], kind: str, champion_name: str, slot:
         stamped.append(replace(part, cc_kind=kind))
     entry["parts"] = tuple(stamped)
 
-def _refuse_undeclared_part_cc(emitted: EmittedSlot, entry: Mapping[str, Any], declared_keys: frozenset[str],) -> None:
+
+def _refuse_undeclared_part_cc(emitted: EmittedSlot, entry: Mapping[str, Any], declared_keys: frozenset[str]) -> None:
     if emitted.result_key in declared_keys:
         return
     authored = sorted({part.cc_kind for part in entry.get("parts") or () if getattr(part, "cc_kind", None) is not None})
@@ -118,6 +124,7 @@ def _refuse_undeclared_part_cc(emitted: EmittedSlot, entry: Mapping[str, Any], d
             f"{CC_PER_PART!r} when the kind "
             "varies within the cast)"
         )
+
 
 def _resolve_pending_control_events(emitted: EmittedSlot, entry: dict[str, Any]) -> None:
     if entry.pop(PENDING_CONTROL_EVENTS, ()):

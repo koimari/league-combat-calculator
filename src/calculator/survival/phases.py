@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from enum import IntEnum
 
+
 class TransitionRank(IntEnum):
     STATE_GRANT = 0
     BARRIER_GRANT = 1
@@ -14,10 +15,13 @@ class TransitionRank(IntEnum):
     UTILITY_ARM = 8
     TERMINAL = 9
 
+
 _ORDERING_SLOTS: dict[TransitionRank, TransitionRank] = {TransitionRank.REACTIVE: TransitionRank.LATE_BARRIER}
+
 
 def ordering_slot(rank: TransitionRank) -> TransitionRank:
     return _ORDERING_SLOTS.get(rank, rank)
+
 
 _PUBLIC_PHASES: dict[TransitionRank, str] = {
     TransitionRank.STATE_GRANT: "state_transition",
@@ -31,6 +35,7 @@ _PUBLIC_PHASES: dict[TransitionRank, str] = {
     TransitionRank.UTILITY_ARM: "state_transition",
     TransitionRank.TERMINAL: "death_or_terminal_cutoff",
 }
+
 
 def public_phase(rank: TransitionRank) -> str:
     try:

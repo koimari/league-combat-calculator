@@ -22,12 +22,7 @@ from tests import ability_math
 
 def action(slot: int, *, event_slot: int = NO_SLOT, trigger_slot: int = NO_SLOT):
     """One typed action addressed at ledger slot *slot*."""
-    return DamageAction(
-        kind=ActionKind.DAMAGE,
-        aidx=slot,
-        event_slot=event_slot,
-        trigger_slot=trigger_slot,
-    )
+    return DamageAction(kind=ActionKind.DAMAGE, aidx=slot, event_slot=event_slot, trigger_slot=trigger_slot)
 
 
 def test_a_written_outcome_projects_the_four_numbers() -> None:
@@ -57,8 +52,7 @@ def test_a_second_write_of_one_field_raises_naming_both_values() -> None:
         ledger.write(action(3), damage=10.0)
     assert excinfo.value.field == "applied"
     assert str(excinfo.value) == (
-        "action slot 3 already recorded applied=90.0; a second write of 10.0 "
-        "would replace an answer rather than revise it."
+        "action slot 3 already recorded applied=90.0; a second write of 10.0 " "would replace an answer rather than revise it."
     )
 
 
@@ -210,10 +204,7 @@ def test_quantity_answers_every_numeric_field_and_no_receipt_field() -> None:
     """``skipped_reason`` is a receipt, not a number, so it has no quantity."""
     ledger = outcome_state.OutcomeLedger()
     ledger.write(action(3), damage=10.0, shield_absorbed=2.0)
-    dispositions = {
-        field: ledger.quantity(3, field).disposition
-        for field in ("applied", "absorbed", "to_health", "overkill")
-    }
+    dispositions = {field: ledger.quantity(3, field).disposition for field in ("applied", "absorbed", "to_health", "overkill")}
     assert dispositions["applied"] is Disposition.MEASURED
     assert dispositions["to_health"] is Disposition.STARVED
     with pytest.raises(ValueError):
@@ -231,9 +222,7 @@ def test_a_total_over_a_refused_and_a_measured_member_is_measured() -> None:
     ledger = outcome_state.OutcomeLedger()
     ledger.write(action(0), damage=40.0)
     ledger.skip(action(1), "spell_shield_blocked")
-    total = ability_math.quantity_sum(
-        (ledger.quantity(0, "applied"), ledger.quantity(1, "applied"))
-    )
+    total = ability_math.quantity_sum((ledger.quantity(0, "applied"), ledger.quantity(1, "applied")))
     assert total == quantity.Measured(amount=40.0)
 
 
@@ -242,9 +231,7 @@ def test_a_total_over_a_starved_member_raises_rather_than_counting_it_as_zero() 
     ledger = outcome_state.OutcomeLedger()
     ledger.write(action(0), damage=40.0)
     with pytest.raises(quantity.ProjectionStarvation):
-        ability_math.quantity_sum(
-            (ledger.quantity(0, "applied"), ledger.quantity(9, "applied"))
-        )
+        ability_math.quantity_sum((ledger.quantity(0, "applied"), ledger.quantity(9, "applied")))
 
 
 class TestAtMostOneAppliedContribution:
@@ -262,25 +249,14 @@ class TestAtMostOneAppliedContribution:
     @staticmethod
     def contribution(slot: int, *, source: str, subject: int, event: int):
         """One applied delivery, addressed by the criterion's own key."""
-        return DamageAction(
-            kind=ActionKind.DAMAGE,
-            aidx=slot,
-            subject=subject,
-            source_key=source,
-            event_slot=event,
-        )
+        return DamageAction(kind=ActionKind.DAMAGE, aidx=slot, subject=subject, source_key=source, event_slot=event)
 
     def test_a_second_producer_of_the_same_contribution_raises(self) -> None:
         """Two slots, one (mechanic, subject, event_id): a double count."""
         ledger = outcome_state.OutcomeLedger()
-        ledger.write(
-            self.contribution(0, source="mandate", subject=1, event=7), damage=40.0
-        )
+        ledger.write(self.contribution(0, source="mandate", subject=1, event=7), damage=40.0)
         with pytest.raises(quantity.StarvedSignal) as raised:
-            ledger.write(
-                self.contribution(3, source="mandate", subject=1, event=7),
-                applied_amount=40.0,
-            )
+            ledger.write(self.contribution(3, source="mandate", subject=1, event=7), applied_amount=40.0)
         assert raised.value.field == "applied"
         assert "'mandate' on subject 1 at event 7" in str(raised.value)
         assert "action slots 0 and 3" in str(raised.value)
@@ -288,37 +264,23 @@ class TestAtMostOneAppliedContribution:
     def test_the_same_mechanic_on_a_second_subject_is_not_a_duplicate(self) -> None:
         """Imperial Mandate arms two allies; that is two contributions."""
         ledger = outcome_state.OutcomeLedger()
-        ledger.write(
-            self.contribution(0, source="mandate", subject=1, event=7), damage=40.0
-        )
-        ledger.write(
-            self.contribution(1, source="mandate", subject=2, event=7), damage=40.0
-        )
+        ledger.write(self.contribution(0, source="mandate", subject=1, event=7), damage=40.0)
+        ledger.write(self.contribution(1, source="mandate", subject=2, event=7), damage=40.0)
         assert list(ledger.slots()) == [0, 1]
 
     def test_the_same_subject_on_a_second_event_is_not_a_duplicate(self) -> None:
         ledger = outcome_state.OutcomeLedger()
-        ledger.write(
-            self.contribution(0, source="mandate", subject=1, event=7), damage=40.0
-        )
-        ledger.write(
-            self.contribution(1, source="mandate", subject=1, event=8), damage=40.0
-        )
+        ledger.write(self.contribution(0, source="mandate", subject=1, event=7), damage=40.0)
+        ledger.write(self.contribution(1, source="mandate", subject=1, event=8), damage=40.0)
         assert list(ledger.slots()) == [0, 1]
 
     def test_a_second_mechanic_on_one_event_is_not_a_duplicate(self) -> None:
         ledger = outcome_state.OutcomeLedger()
-        ledger.write(
-            self.contribution(0, source="mandate", subject=1, event=7), damage=40.0
-        )
-        ledger.write(
-            self.contribution(1, source="abyssal", subject=1, event=7), damage=40.0
-        )
+        ledger.write(self.contribution(0, source="mandate", subject=1, event=7), damage=40.0)
+        ledger.write(self.contribution(1, source="abyssal", subject=1, event=7), damage=40.0)
         assert list(ledger.slots()) == [0, 1]
 
-    def test_one_slot_writing_two_applied_aliases_is_a_rewrite_not_a_duplicate(
-        self,
-    ) -> None:
+    def test_one_slot_writing_two_applied_aliases_is_a_rewrite_not_a_duplicate(self) -> None:
         """The write-once rule still owns the one-slot case, by its own reason."""
         ledger = outcome_state.OutcomeLedger()
         packet = self.contribution(0, source="mandate", subject=1, event=7)
@@ -330,9 +292,7 @@ class TestAtMostOneAppliedContribution:
         """A skipped transition delivered nothing, so it claims no key."""
         ledger = outcome_state.OutcomeLedger()
         ledger.skip(self.contribution(0, source="mandate", subject=1, event=7), "gated")
-        ledger.write(
-            self.contribution(1, source="mandate", subject=1, event=7), damage=40.0
-        )
+        ledger.write(self.contribution(1, source="mandate", subject=1, event=7), damage=40.0)
         assert list(ledger.slots()) == [0, 1]
 
 
@@ -348,9 +308,7 @@ class TestTheDiagnosticAnnotationsAreNotOutcomes:
     @staticmethod
     def packet():
         """One damage action addressed at a real ledger slot."""
-        return DamageAction(
-            kind=ActionKind.DAMAGE, aidx=0, event_slot=3, source_key="q", subject=1
-        )
+        return DamageAction(kind=ActionKind.DAMAGE, aidx=0, event_slot=3, source_key="q", subject=1)
 
     def test_neither_half_of_the_pair_maps_onto_an_outcome_field(self) -> None:
         aliases = outcome_state.OutcomeLedger._WRITE_ALIASES
@@ -406,26 +364,18 @@ class TestTheReceiptWalkRunsIt:
 
         monkeypatch.setattr(participant_timeline, "ReceiptLedger", Capturing)
         root = Path(__file__).resolve().parent.parent
-        spec = importlib.util.spec_from_file_location(
-            "golden_snapshot", root / "scripts" / "golden_snapshot.py"
-        )
+        spec = importlib.util.spec_from_file_location("golden_snapshot", root / "scripts" / "golden_snapshot.py")
         module = importlib.util.module_from_spec(spec)
         sys.modules.setdefault("golden_snapshot", module)
         spec.loader.exec_module(module)
-        definition = next(
-            item
-            for item in module.COUPLED_SCENARIOS
-            if item.name == "cleaver_bloodsong_roster"
-        )
+        definition = next(item for item in module.COUPLED_SCENARIOS if item.name == "cleaver_bloodsong_roster")
         module.coupled_entry(definition)
         return built
 
     def test_the_receipt_adapter_carries_one(self) -> None:
         """The construction site the escalation's reproducer looked for."""
 
-        ledger = receipt_ledger.ReceiptLedger(
-            actions=[], index_of={}, compile_event=lambda *a, **k: None
-        )
+        ledger = receipt_ledger.ReceiptLedger(actions=[], index_of={}, compile_event=lambda *a, **k: None)
         assert isinstance(ledger.outcomes, outcome_state.OutcomeLedger)
 
     def test_a_live_fight_fills_it(self, monkeypatch) -> None:
@@ -449,25 +399,9 @@ class TestTheReceiptWalkRunsIt:
     def test_the_production_ledger_refuses_a_double_count(self) -> None:
         """The seam: the live path's uniqueness fails on demand."""
 
-        ledger = receipt_ledger.ReceiptLedger(
-            actions=[], index_of={}, compile_event=lambda *a, **k: None
-        )
-        first = DamageAction(
-            kind=ActionKind.DAMAGE,
-            aidx=0,
-            event_slot=7,
-            source_key="mandate",
-            subject=1,
-            event={},
-        )
-        second = DamageAction(
-            kind=ActionKind.DAMAGE,
-            aidx=1,
-            event_slot=7,
-            source_key="mandate",
-            subject=1,
-            event={},
-        )
+        ledger = receipt_ledger.ReceiptLedger(actions=[], index_of={}, compile_event=lambda *a, **k: None)
+        first = DamageAction(kind=ActionKind.DAMAGE, aidx=0, event_slot=7, source_key="mandate", subject=1, event={})
+        second = DamageAction(kind=ActionKind.DAMAGE, aidx=1, event_slot=7, source_key="mandate", subject=1, event={})
         ledger.write(first, damage=40.0)
         with pytest.raises(quantity.StarvedSignal, match="two applied contributions"):
             ledger.write(second, damage=40.0)
@@ -475,9 +409,7 @@ class TestTheReceiptWalkRunsIt:
     def test_the_production_ledger_refuses_a_second_answer(self) -> None:
         """The write-once half, on the object the walk actually drives."""
 
-        ledger = receipt_ledger.ReceiptLedger(
-            actions=[], index_of={}, compile_event=lambda *a, **k: None
-        )
+        ledger = receipt_ledger.ReceiptLedger(actions=[], index_of={}, compile_event=lambda *a, **k: None)
         packet = DamageAction(kind=ActionKind.DAMAGE, aidx=0, event={})
         ledger.write(packet, overkill=1.0)
         with pytest.raises(quantity.StarvedSignal, match="already recorded overkill"):
@@ -486,10 +418,7 @@ class TestTheReceiptWalkRunsIt:
 
 @pytest.mark.parametrize(
     "raised",
-    [
-        outcome_state.outcome_rewritten(0, "applied", 1.0, 2.0),
-        outcome_state.duplicate_applied(("Imperial Mandate - Command", 1, 3), 0, 1),
-    ],
+    [outcome_state.outcome_rewritten(0, "applied", 1.0, 2.0), outcome_state.duplicate_applied(("Imperial Mandate - Command", 1, 3), 0, 1)],
     ids=["outcome_rewritten", "duplicate_applied"],
 )
 def test_the_request_boundary_names_these_raises(raised) -> None:

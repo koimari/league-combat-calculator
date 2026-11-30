@@ -58,46 +58,22 @@ class TestEMinesOption:
     """mines_hit: 1 full mine + (N-1) reduced, clamped at the cap row."""
 
     def test_single_mine(self, ziggs_data, parse_at):
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats=TARGET,
-            champion_options={"mines_hit": 1},
-        )
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats=TARGET, champion_options={"mines_hit": 1})
         assert abilities["E"]["total_raw"] == pytest.approx(415.0)
 
     def test_eleven_mines_hits_cap_exactly(self, ziggs_data, parse_at):
         """11 mines uncapped (415 + 10 x 166 = 2075) equals the cap row —
         the cap must clamp, and the result must equal the JSON's
         'Maximum Total Magic Damage' extracted independently."""
-        stats, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats=TARGET,
-            champion_options={"mines_hit": 11},
-        )
-        cap = extract_named(
-            ziggs_data["abilities"]["E"][0],
-            "Maximum Total Magic Damage",
-            5,
-            {**stats, "ability_power": 500.0},
-            TARGET,
-        )
+        stats, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats=TARGET, champion_options={"mines_hit": 11})
+        cap = extract_named(ziggs_data["abilities"]["E"][0], "Maximum Total Magic Damage", 5, {**stats, "ability_power": 500.0}, TARGET)
         assert cap == pytest.approx(2075.0)
         assert abilities["E"]["total_raw"] == pytest.approx(cap)
 
     def test_cap_clamps_above_eleven_mines(self, ziggs_data, parse_at):
         """Beyond the UI's max the clamp genuinely binds: 12 mines
         uncapped would be 2241, but the cap holds it at 2075."""
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats=TARGET,
-            champion_options={"mines_hit": 12},
-        )
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats=TARGET, champion_options={"mines_hit": 12})
         assert abilities["E"]["total_raw"] == pytest.approx(2075.0)
 
 
@@ -105,23 +81,11 @@ class TestRSweetSpotOption:
     """r_sweet_spot toggles epicenter vs outer-ring values."""
 
     def test_sweet_spot_on(self, ziggs_data, parse_at):
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats=TARGET,
-            champion_options={"r_sweet_spot": True},
-        )
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats=TARGET, champion_options={"r_sweet_spot": True})
         assert abilities["R"]["total_raw"] == pytest.approx(1200.0)
 
     def test_sweet_spot_off(self, ziggs_data, parse_at):
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats=TARGET,
-            champion_options={"r_sweet_spot": False},
-        )
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats=TARGET, champion_options={"r_sweet_spot": False})
         assert abilities["R"]["total_raw"] == pytest.approx(780.0)
         assert abilities["R"]["damage_type"] == "magic"
 
@@ -139,23 +103,11 @@ class TestShortFusePassive:
         assert passive["total_raw"] == pytest.approx(820.0)
 
     def test_zero_procs_omits_passive(self, ziggs_data, parse_at):
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats=TARGET,
-            champion_options={"passive_procs": 0},
-        )
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats=TARGET, champion_options={"passive_procs": 0})
         assert "passive" not in abilities
 
     def test_five_procs(self, ziggs_data, parse_at):
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats=TARGET,
-            champion_options={"passive_procs": 5},
-        )
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats=TARGET, champion_options={"passive_procs": 5})
         assert abilities["passive"]["proc_count"] == 5
         assert abilities["passive"]["total_raw"] == pytest.approx(5 * 410.0)
 
@@ -178,15 +130,8 @@ class TestShortFusePassive:
 class TestZiggsFightIntegration:
     """The proc-counted passive flows through the fight engine."""
 
-    def test_one_rotation_includes_passive_procs(
-        self, ziggs_data, parse_at, attacker_stats, fight
-    ):
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats={"target_max_health": 1000.0},
-        )
+    def test_one_rotation_includes_passive_procs(self, ziggs_data, parse_at, attacker_stats, fight):
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats={"target_max_health": 1000.0})
         stats = attacker_stats(ability_power=500.0, is_melee=False)
         result = fight(stats, abilities)
         passive = result["breakdown"]["passive"]
@@ -195,17 +140,9 @@ class TestZiggsFightIntegration:
         assert passive["total_damage"] == pytest.approx(410.0)
         assert result["total_damage"] > 0
 
-    def test_one_rotation_authors_short_fuse_on_the_auto_stream(
-        self, ziggs_data, parse_at, attacker_stats, fight
-    ):
+    def test_one_rotation_authors_short_fuse_on_the_auto_stream(self, ziggs_data, parse_at, attacker_stats, fight):
         """A fixed proc count is timestamped when the rotation has enough autos."""
-        _, abilities = parse_at(
-            ziggs_data,
-            18,
-            ap=500.0,
-            target_stats={"target_max_health": 1000.0},
-            champion_options={"passive_procs": 1},
-        )
+        _, abilities = parse_at(ziggs_data, 18, ap=500.0, target_stats={"target_max_health": 1000.0}, champion_options={"passive_procs": 1})
         stats = attacker_stats(ability_power=500.0, is_melee=False)
         result = fight(stats, abilities, auto_attack_uptime=1.0)
 
@@ -213,13 +150,7 @@ class TestZiggsFightIntegration:
         passive = result["breakdown"]["passive"]
         assert passive["event_phase"] == "auto"
         assert passive["damage_events"] == [
-            {
-                "time": 0.0,
-                "damage_type": "magic",
-                "damage": pytest.approx(205.0),
-                "event_precision": "exact",
-                "resistance_met": 100.0,
-            }
+            {"time": 0.0, "damage_type": "magic", "damage": pytest.approx(205.0), "event_precision": "exact", "resistance_met": 100.0}
         ]
 
 
@@ -231,13 +162,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Ziggs")
-        assert ziggs.MODULE_CC == {
-            "Q": "none",
-            "W": "knockback",
-            "E": "slow",
-            "R": "none",
-            "P": "none",
-        }
+        assert ziggs.MODULE_CC == {"Q": "none", "W": "knockback", "E": "slow", "R": "none", "P": "none"}
         assert "knock them back over 0.5 seconds" in cc_review.slot_text(data, "W")
         assert "slowing them for 1.5 seconds" in cc_review.slot_text(data, "E")
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
@@ -246,7 +171,4 @@ class TestReviewedCrowdControl:
     def test_short_fuse_stays_absent_from_the_declaration(self):
         """The passive's row is an empowered basic attack, not a cast."""
         assert ziggs.MODULE_CC["P"] == "none"
-        assert (
-            cc_review.control_words(cc_review.slot_text(cc_review.kit("Ziggs"), "P"))
-            == []
-        )
+        assert cc_review.control_words(cc_review.slot_text(cc_review.kit("Ziggs"), "P")) == []

@@ -7,6 +7,7 @@ from .delivery_classes import action_flag
 from .delivery_facts import PacketFacts
 from .state_timeline import SourceReceipt
 
+
 @dataclass(frozen=True, slots=True)
 class UseBudget:
     action_mode: str
@@ -31,6 +32,7 @@ class UseBudget:
             "source": self.source.public() if self.source is not None else None,
         }
 
+
 @dataclass(frozen=True, slots=True)
 class FullBlockRule:
     mode: Literal["none", "first", "all"] = "none"
@@ -48,6 +50,7 @@ class FullBlockRule:
             "source": self.source.public() if self.source is not None else None,
         }
 
+
 @dataclass(frozen=True, slots=True)
 class DestructionRule:
     enabled: bool = False
@@ -55,6 +58,7 @@ class DestructionRule:
 
     def public_receipt(self) -> dict[str, Any]:
         return {"enabled": self.enabled, "source": self.source.public() if self.source is not None else None}
+
 
 @dataclass(frozen=True, slots=True)
 class ReductionRule:
@@ -76,6 +80,7 @@ class ReductionRule:
             "source": self.source.public() if self.source is not None else None,
         }
 
+
 @dataclass(frozen=True, slots=True)
 class DefenseComposition:
     full_block: FullBlockRule = FullBlockRule()
@@ -90,6 +95,7 @@ class DefenseComposition:
             "destroy": self.destroy.public_receipt(),
             "reduction": self.reduction.public_receipt(),
         }
+
 
 def initial_full_block_uses(composition: DefenseComposition) -> int | None:
     if composition.full_block_uses is None:

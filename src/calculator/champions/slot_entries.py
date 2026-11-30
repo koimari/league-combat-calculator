@@ -50,6 +50,7 @@ so here is what makes ``damage_entry``'s default overridable in fact rather
 than only in signature.
 """
 
+
 def damage_entry(
     name: str,
     rank: int,
@@ -75,18 +76,19 @@ def damage_entry(
         entry["parts"] = parts
     elif dmg_type == "mixed":
         entry["parts"] = (
-            DamagePart("magic", total / 2.0, crit_effectiveness=crit_effectiveness, zero_policy=zero_policy,),
-            DamagePart("true", total / 2.0, crit_effectiveness=crit_effectiveness, zero_policy=zero_policy,),
+            DamagePart("magic", total / 2.0, crit_effectiveness=crit_effectiveness, zero_policy=zero_policy),
+            DamagePart("true", total / 2.0, crit_effectiveness=crit_effectiveness, zero_policy=zero_policy),
         )
     else:
-        entry["parts"] = (DamagePart(dmg_type, total, crit_effectiveness=crit_effectiveness, cc_kind=cc_kind, zero_policy=zero_policy,),)
+        entry["parts"] = (DamagePart(dmg_type, total, crit_effectiveness=crit_effectiveness, cc_kind=cc_kind, zero_policy=zero_policy),)
     if event_order_certified is not None:
         entry["event_order_certified"] = event_order_certified
     if detail is not None:
         entry["detail"] = detail
     return entry
 
-def post_hit_proc_row(*, name: str, breakdown_key: str, parts: tuple[DamagePart, ...], detail: str,) -> dict[str, Any]:
+
+def post_hit_proc_row(*, name: str, breakdown_key: str, parts: tuple[DamagePart, ...], detail: str) -> dict[str, Any]:
     return {
         "name": name,
         "breakdown_key": breakdown_key,
@@ -94,14 +96,15 @@ def post_hit_proc_row(*, name: str, breakdown_key: str, parts: tuple[DamagePart,
         "detail": detail,
     }
 
-def support_cast(*, default_name: str, detail: str, resource_cost: float | None = None,) -> SlotParser:
+
+def support_cast(*, default_name: str, detail: str, resource_cost: float | None = None) -> SlotParser:
 
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         ranked = ctx.ranked()
         if ranked is None:
             return None
         ability, rank = ranked
-        entry = damage_entry(ability.get("name", default_name), rank, extract_cooldown(ability, rank), 0.0, "magic",)
+        entry = damage_entry(ability.get("name", default_name), rank, extract_cooldown(ability, rank), 0.0, "magic")
         entry["parts"] = ()
         entry["detail"] = detail
         if resource_cost is not None:
@@ -110,7 +113,8 @@ def support_cast(*, default_name: str, detail: str, resource_cost: float | None 
 
     return parse
 
-def attach_self_shield(entry: dict[str, Any], *, amount: float, duration: float, source: str, detail: str | None = None,) -> dict[str, Any]:
+
+def attach_self_shield(entry: dict[str, Any], *, amount: float, duration: float, source: str, detail: str | None = None) -> dict[str, Any]:
     entry["self_shield_events"] = [
         {
             "amount": round(float(amount), 6),
@@ -124,11 +128,13 @@ def attach_self_shield(entry: dict[str, Any], *, amount: float, duration: float,
         entry["detail"] = detail
     return entry
 
-def on_hit_entry(name: str, damage_per_hit: float, dmg_type: str, *, crit_effectiveness: float = 0.0,) -> dict[str, Any]:
+
+def on_hit_entry(name: str, damage_per_hit: float, dmg_type: str, *, crit_effectiveness: float = 0.0) -> dict[str, Any]:
     on_hit: dict[str, Any] = {"name": f"{name} (on-hit)", "damage_per_hit": damage_per_hit, "damage_type": dmg_type}
     if crit_effectiveness:
         on_hit["crit_effectiveness"] = crit_effectiveness
     return {"name": name, "damage_type": dmg_type, "total_raw": 0.0, "parts": (), "on_hit": on_hit}
+
 
 @dataclass(frozen=True)
 class HitRider:
@@ -156,6 +162,7 @@ class HitRider:
             entry["on_hit"]["missing_health_amp"] = self.missing_health_amp
         return entry
 
+
 def with_hit_rider(parser: SlotParser, rider_for: Callable[[SlotCtx], HitRider | None]) -> SlotParser:
 
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -179,7 +186,8 @@ def with_hit_rider(parser: SlotParser, rider_for: Callable[[SlotCtx], HitRider |
     parse.phase = getattr(parser, "phase", DAMAGE)
     return parse
 
-def fixed_count_pet_row(name: str, damage_type: str, damage_per_hit: float, attack_times: list[float], *, detail: str,) -> dict[str, Any]:
+
+def fixed_count_pet_row(name: str, damage_type: str, damage_per_hit: float, attack_times: list[float], *, detail: str) -> dict[str, Any]:
     return {
         "name": name,
         "damage_type": damage_type,
@@ -194,13 +202,9 @@ def fixed_count_pet_row(name: str, damage_type: str, damage_per_hit: float, atta
         "detail": detail,
     }
 
+
 def ability_on_hit_entry(
-    name: str,
-    rank: int,
-    damage_type: str,
-    on_hit: dict[str, Any],
-    *,
-    cooldown: float | None = None,
+    name: str, rank: int, damage_type: str, on_hit: dict[str, Any], *, cooldown: float | None = None
 ) -> dict[str, Any]:
     entry: dict[str, Any] = {"name": name, "rank": rank, "damage_type": damage_type, "total_raw": 0.0, "parts": (), "on_hit": on_hit}
     if cooldown is not None:

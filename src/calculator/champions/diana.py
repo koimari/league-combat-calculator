@@ -5,7 +5,7 @@ from ..binary_roots import data_value, spell_object
 from .engine import BUFF, SlotCtx, build_parser
 from .module_helpers import ability_slot, ranked_slot
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
 
 _DIANA_PASSIVE_SPELL = spell_object("Diana", "DianaPassive")
@@ -16,6 +16,7 @@ _DIANA_R_SPELL = spell_object("Diana", "DianaR")
 _R_BEAM_SECONDS = data_value(_DIANA_R_SPELL, "Delay")
 
 _TRIPLED_AS_OCCURRENCE = 1
+
 
 @ability_slot()
 def _moonsilver_blade(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -29,10 +30,12 @@ def _moonsilver_blade(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] |
 
     entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "magic")
     entry["stat_buff"] = {"bonus_attack_speed": tripled_as}
-    entry["detail"] = (f"+{tripled_as:g}% bonus attack speed (tripled post-cast value, " f"assumed always active)")
+    entry["detail"] = f"+{tripled_as:g}% bonus attack speed (tripled post-cast value, " f"assumed always active)"
     return entry
 
+
 _moonsilver_blade.phase = BUFF
+
 
 @ability_slot("P")
 def _moonsilver_cleave(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -62,6 +65,7 @@ def _moonsilver_cleave(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
         "detail": (f"every 3rd basic attack: {cleaves} cleave(s) from " f"{num_autos} auto(s) over {float(duration):g}s"),
     }
 
+
 @ranked_slot
 def _lunar_rush(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -77,6 +81,7 @@ def _lunar_rush(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         "cast_instances": dashes,
     }
 
+
 @ranked_slot
 def _moonfall(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -85,11 +90,12 @@ def _moonfall(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any
     total = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     total += (pulled - 1) * extract_named(ability, "Bonus Damage Per Champion", rank, ctx.stats, ctx.target)
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (DamagePart("magic", total, time_offset=_R_BEAM_SECONDS),)
     if pulled > 1:
         entry["detail"] = f"beam vs {pulled} champions pulled"
     return entry
+
 
 SLOTS = {
     "P": _moonsilver_blade,

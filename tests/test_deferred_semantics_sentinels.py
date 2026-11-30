@@ -25,10 +25,7 @@ from typing import NamedTuple
 import pytest
 
 from src import app as app_module
-from src.calculator.ability_spec import (
-    AttackClass,
-    DamageClass,
-)
+from src.calculator.ability_spec import AttackClass, DamageClass
 from src.calculator.ally_packet_shape import _declared_authorities
 from src.calculator.champions import registered_champion_names
 from src.calculator.data_fetcher import get_champion, get_item_by_name
@@ -39,16 +36,9 @@ from src.calculator.pipeline import run_fight
 from src.calculator.survival.accumulate import accumulate_support_values
 from src.calculator.survival.action_families import DamageAction, ModifierAction
 from src.calculator.survival.classify import attack_class_of
-from src.calculator.survival.transitions import (
-    _apply_cross_participant_modifiers,
-    _apply_damage_modifier,
-    _modifier_applies,
-)
+from src.calculator.survival.transitions import _apply_cross_participant_modifiers, _apply_damage_modifier, _modifier_applies
 from src.calculator.trigger_stream import is_immobilizing_event
-from tests.support_effect_fixtures import (
-    declared_classes_by_producer,
-    timed_cross_participant_producers,
-)
+from tests.support_effect_fixtures import declared_classes_by_producer, timed_cross_participant_producers
 
 # Every producer whose declaration admits AttackClass.OTHER — the packets for
 # which the walk's delivery gate is strictly narrower than what they say.
@@ -143,12 +133,7 @@ ARMED_MODIFIER_FIELDS = frozenset(
     }
 )
 
-_SWEEP_TARGET = {
-    "target_health": 10000,
-    "target_armor": 0,
-    "target_mr": 0,
-    "level": 18,
-}
+_SWEEP_TARGET = {"target_health": 10000, "target_armor": 0, "target_mr": 0, "level": 18}
 
 
 class _CommandSweep(NamedTuple):
@@ -185,12 +170,7 @@ def command_slot() -> delta_amp.AmpSlot:
     slot = delta_amp.resolve_slot(
         ["Imperial Mandate"],
         AmpChainSlot.POST_IMMOBILIZE,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=10.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=10.0, target_bonus_health=0.0, holder_is_melee=True),
     )
     assert slot is not None, "D-12: the sweep needs Command's declared window"
     return slot
@@ -220,23 +200,11 @@ def command_sweep() -> _CommandSweep:
         champion = get_champion(name)
         try:
             result = run_fight(
-                champion,
-                18,
-                [mandate],
-                FightParams.from_request(
-                    {**_SWEEP_TARGET, "fight_mode": "time_based", "fight_duration": 10}
-                ),
+                champion, 18, [mandate], FightParams.from_request({**_SWEEP_TARGET, "fight_mode": "time_based", "fight_duration": 10})
             )
         except ValueError:
             withheld.append(name)
-            result = run_fight(
-                champion,
-                18,
-                [mandate],
-                FightParams.from_request(
-                    {**_SWEEP_TARGET, "fight_mode": "one_rotation"}
-                ),
-            )
+            result = run_fight(champion, 18, [mandate], FightParams.from_request({**_SWEEP_TARGET, "fight_mode": "one_rotation"}))
         swept.append(name)
         events = [
             event
@@ -245,38 +213,21 @@ def command_sweep() -> _CommandSweep:
             for event in entry.get("damage_events") or ()
             if isinstance(event, dict) and float(event.get("damage", 0.0) or 0.0) > 0.0
         ]
-        times = tuple(
-            sorted(
-                float(event.get("time", 0.0) or 0.0)
-                for event in events
-                if is_immobilizing_event(event)
-            )
-        )
+        times = tuple(sorted(float(event.get("time", 0.0) or 0.0) for event in events if is_immobilizing_event(event)))
         if not times:
             continue
         windows = slot.trigger_windows(times)
         authors[name] = (times, windows)
-        amped[name] = tuple(
-            key for key in result["breakdown"] if str(key).startswith("damage_amp_")
-        )
-        inside[name] = sum(
-            float(event["damage"])
-            for event in events
-            if slot.window_holds(windows, float(event.get("time", 0.0) or 0.0))
-        )
+        amped[name] = tuple(key for key in result["breakdown"] if str(key).startswith("damage_amp_"))
+        inside[name] = sum(float(event["damage"]) for event in events if slot.window_holds(windows, float(event.get("time", 0.0) or 0.0)))
         # The trigger's own packet is excluded, so what is left is damage the
         # ledger shares a timestamp with an immobilize and does not amp.
         tie[name] = sum(
             float(event["damage"])
             for event in events
-            if not is_immobilizing_event(event)
-            and any(
-                start == float(event.get("time", 0.0) or 0.0) for start, _ in windows
-            )
+            if not is_immobilizing_event(event) and any(start == float(event.get("time", 0.0) or 0.0) for start, _ in windows)
         )
-    return _CommandSweep(
-        authors, amped, inside, tie, tuple(swept), tuple(withheld), duration
-    )
+    return _CommandSweep(authors, amped, inside, tie, tuple(swept), tuple(withheld), duration)
 
 
 @lru_cache(maxsize=8)
@@ -295,19 +246,10 @@ def sentinel_roster(items, enemies, item_options=()):
         "fight_duration": 8,
         "include_auto_attacks": False,
         "enemies": [{"champion": name, "level": 18, "items": []} for name in enemies],
-        "allies": [
-            {
-                "champion": "Pantheon",
-                "level": 18,
-                "items": [],
-                "ally_effects_enabled": True,
-            }
-        ],
+        "allies": [{"champion": "Pantheon", "level": 18, "items": [], "ally_effects_enabled": True}],
     }
     if item_options:
-        payload["item_options"] = {
-            item: dict(options) for item, options in item_options
-        }
+        payload["item_options"] = {item: dict(options) for item, options in item_options}
     response = app_module.app.test_client().post("/api/calculate", json=payload)
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
     return response.get_json()["combat"]
@@ -315,11 +257,7 @@ def sentinel_roster(items, enemies, item_options=()):
 
 def _support_events(combat, source_prefix):
     """The holder's support events from one source, in emission order."""
-    return [
-        event
-        for event in combat["support_events"]
-        if event["attacker"] == "main" and event["source"].startswith(source_prefix)
-    ]
+    return [event for event in combat["support_events"] if event["attacker"] == "main" and event["source"].startswith(source_prefix)]
 
 
 def _armed(**overrides):
@@ -423,20 +361,14 @@ class TestCommandWindowsMergeByRefresh:
         """
         sweep = command_sweep()
         for name, rows in sweep.amped.items():
-            assert ("damage_amp_Imperial Mandate" in rows) == (
-                sweep.inside[name] > 0.0
-            ), (
+            assert ("damage_amp_Imperial Mandate" in rows) == (sweep.inside[name] > 0.0), (
                 f"D-12: {name}'s Command row and its windowed damage "
                 f"({sweep.inside[name]}) disagree.  A row with nothing inside "
                 "it is an amp priced over damage the window never saw; "
                 "damage inside with no row is the incident this campaign is "
                 "named after."
             )
-        priced = [
-            name
-            for name, rows in sweep.amped.items()
-            if "damage_amp_Imperial Mandate" in rows
-        ]
+        priced = [name for name, rows in sweep.amped.items() if "damage_amp_Imperial Mandate" in rows]
         assert priced, (
             "D-26: no author anywhere in the registry prices a Command row, "
             "so the iff above is satisfied by an empty window every time and "
@@ -446,11 +378,7 @@ class TestCommandWindowsMergeByRefresh:
     def test_authored_pairs_merge_and_the_fixture_that_prices_one_exists(self):
         """The corpus fact ``merge=REFRESH`` rides on, and where it is priced."""
         sweep = command_sweep()
-        merging = {
-            name: (times, windows)
-            for name, (times, windows) in sweep.authors.items()
-            if len(windows) != len(times)
-        }
+        merging = {name: (times, windows) for name, (times, windows) in sweep.authors.items() if len(windows) != len(times)}
         assert len(merging) >= MERGING_COMMAND_AUTHORS, (
             "D-12: the merging population shrank to "
             f"{sorted(merging)}.  It is what makes the roster fixture's "
@@ -465,8 +393,7 @@ class TestCommandWindowsMergeByRefresh:
         for name, (times, windows) in merging.items():
             assert len(windows) < len(times)
             assert windows[-1][1] == pytest.approx(times[-1] + sweep.duration), (
-                f"D-12: {name}'s merged window does not end one duration "
-                "after its last trigger, so the merge is no longer a refresh"
+                f"D-12: {name}'s merged window does not end one duration " "after its last trigger, so the merge is no longer a refresh"
             )
 
     def test_the_check_is_live_and_not_vacuous(self):
@@ -581,18 +508,8 @@ class TestCommandExpiryBoundaryDiverges:
         inside = {"active_damage_modifiers": [_armed(until=end)]}
         closing = {"active_damage_modifiers": [_armed(until=end)]}
         packet = {"damage_type": "magic", "is_ability": True, "attacker": -1}
-        amped = _apply_cross_participant_modifiers(
-            _LedgerCtx(),
-            DamageAction(time=end - 0.001, **packet),
-            inside,
-            100.0,
-        )
-        boundary = _apply_cross_participant_modifiers(
-            _LedgerCtx(),
-            DamageAction(time=end, **packet),
-            closing,
-            100.0,
-        )
+        amped = _apply_cross_participant_modifiers(_LedgerCtx(), DamageAction(time=end - 0.001, **packet), inside, 100.0)
+        boundary = _apply_cross_participant_modifiers(_LedgerCtx(), DamageAction(time=end, **packet), closing, 100.0)
         assert amped == pytest.approx(107.0)
         assert boundary == pytest.approx(100.0), (
             "D-13: the walk now amps the closing instant, which is the pair "
@@ -626,9 +543,7 @@ class TestIsAttackOrSpellVersusFromAllSources:
     def test_the_population_is_five_producers_and_is_not_empty(self):
         """The sentinel names how much it is green over."""
         admitting_other = {
-            source
-            for source, declared in declared_classes_by_producer().items()
-            if AttackClass.OTHER in declared["attack_classes"]
+            source for source, declared in declared_classes_by_producer().items() if AttackClass.OTHER in declared["attack_classes"]
         }
         assert len(admitting_other) == FROM_ALL_SOURCES_PRODUCERS, (
             "D-04: the sentinel's population moved; a producer changed which "
@@ -686,11 +601,7 @@ class TestCommandMarksOnlyTheFirstPairDefender:
     def test_the_population_is_three_enemies_and_one_is_marked(self):
         """Three enemies could be marked; exactly one is."""
         combat = sentinel_roster(("Imperial Mandate",), ("Aatrox", "Malphite", "Garen"))
-        enemies = [
-            row["participant_id"]
-            for row in combat["breakdown"]
-            if row["participant_id"].startswith("enemy:")
-        ]
+        enemies = [row["participant_id"] for row in combat["breakdown"] if row["participant_id"].startswith("enemy:")]
         assert len(enemies) == SENTINEL_ROSTER_ENEMIES
         marked = _support_events(combat, "Imperial Mandate — Command")
         assert len(marked) == COMMAND_MARKED_ENEMIES, (
@@ -703,18 +614,10 @@ class TestCommandMarksOnlyTheFirstPairDefender:
 
     def test_reordering_the_roster_moves_the_mark(self):
         """Positional, not targeted — the fact H2 has to replace."""
-        forward = sentinel_roster(
-            ("Imperial Mandate",), ("Aatrox", "Malphite", "Garen")
-        )
-        reversed_ = sentinel_roster(
-            ("Imperial Mandate",), ("Garen", "Malphite", "Aatrox")
-        )
-        assert _support_events(forward, "Imperial Mandate")[0]["target"] == (
-            "enemy:Aatrox"
-        )
-        assert _support_events(reversed_, "Imperial Mandate")[0]["target"] == (
-            "enemy:Garen"
-        ), (
+        forward = sentinel_roster(("Imperial Mandate",), ("Aatrox", "Malphite", "Garen"))
+        reversed_ = sentinel_roster(("Imperial Mandate",), ("Garen", "Malphite", "Aatrox"))
+        assert _support_events(forward, "Imperial Mandate")[0]["target"] == ("enemy:Aatrox")
+        assert _support_events(reversed_, "Imperial Mandate")[0]["target"] == ("enemy:Garen"), (
             "H2: the Command mark no longer follows roster order, so the "
             "first-defender scan has been replaced.  Read the umbrella's H2 "
             "row before pinning whatever replaced it."
@@ -740,9 +643,7 @@ class TestAbyssalAuraHasNoRangeOrDeathCondition:
 
     def test_the_population_is_every_enemy_and_is_not_empty(self):
         """The aura curses the whole enemy team, unconditionally."""
-        combat = sentinel_roster(
-            ("Imperial Mandate", "Abyssal Mask"), ("Aatrox", "Malphite", "Garen")
-        )
+        combat = sentinel_roster(("Imperial Mandate", "Abyssal Mask"), ("Aatrox", "Malphite", "Garen"))
         cursed = _support_events(combat, "Abyssal Mask — Unmake")
         assert len(cursed) == SENTINEL_ROSTER_ENEMIES, (
             "D-66: Unmake now curses "
@@ -754,9 +655,7 @@ class TestAbyssalAuraHasNoRangeOrDeathCondition:
         assert all("expires_at" not in event for event in cursed)
 
     def test_the_declared_range_is_an_assumption_and_not_a_check(self):
-        combat = sentinel_roster(
-            ("Imperial Mandate", "Abyssal Mask"), ("Aatrox", "Malphite", "Garen")
-        )
+        combat = sentinel_roster(("Imperial Mandate", "Abyssal Mask"), ("Aatrox", "Malphite", "Garen"))
         cursed = _support_events(combat, "Abyssal Mask — Unmake")
         assert {event["range_assumption"] for event in cursed} == {
             "within_700_units"
@@ -790,19 +689,11 @@ class TestAbyssalAuraHasNoRangeOrDeathCondition:
         """No expiry means no death condition either — nothing retracts it."""
         state = {
             "active_damage_modifiers": [
-                _armed(
-                    source="Abyssal Mask — Unmake",
-                    until=math.inf,
-                    multiplier=1.12,
-                    damage_classes=frozenset({DamageClass.MAGIC}),
-                )
+                _armed(source="Abyssal Mask — Unmake", until=math.inf, multiplier=1.12, damage_classes=frozenset({DamageClass.MAGIC}))
             ]
         }
         late = _apply_cross_participant_modifiers(
-            _LedgerCtx(),
-            DamageAction(damage_type="magic", is_ability=True, time=1e6, attacker=-1),
-            state,
-            100.0,
+            _LedgerCtx(), DamageAction(damage_type="magic", is_ability=True, time=1e6, attacker=-1), state, 100.0
         )
         assert late == pytest.approx(112.0), (
             "D-66: something now expires a persistent aura.  Read this "
@@ -829,18 +720,12 @@ class TestSupportValueMixesUnits:
 
     def _roster(self):
         return sentinel_roster(
-            ("Imperial Mandate", "Locket of the Iron Solari"),
-            ("Aatrox",),
-            (("Locket of the Iron Solari", (("active_seconds", 1.0),)),),
+            ("Imperial Mandate", "Locket of the Iron Solari"), ("Aatrox",), (("Locket of the Iron Solari", (("active_seconds", 1.0),)),)
         )
 
     def test_the_population_is_three_events_over_two_units(self):
         """The sum is green over a real mixture, not one event."""
-        events = [
-            event
-            for event in self._roster()["support_events"]
-            if event["attacker"] == "main"
-        ]
+        events = [event for event in self._roster()["support_events"] if event["attacker"] == "main"]
         assert len(events) == UNIT_MIXED_SUPPORT_EVENTS, (
             "D-14: the holder's support-event population moved to "
             f"{[event['source'] for event in events]}; this sentinel pins a "
@@ -851,23 +736,13 @@ class TestSupportValueMixesUnits:
 
     def test_one_sum_holds_hit_points_and_a_unitless_fraction(self):
         combat = self._roster()
-        events = [
-            event for event in combat["support_events"] if event["attacker"] == "main"
-        ]
+        events = [event for event in combat["support_events"] if event["attacker"] == "main"]
         amounts = [event["applied_amount"] for event in events]
-        shields = [
-            event["applied_amount"] for event in events if event["kind"] == "shield"
-        ]
-        amps = [
-            event["applied_amount"]
-            for event in events
-            if event["kind"] == "damage_modifier"
-        ]
+        shields = [event["applied_amount"] for event in events if event["kind"] == "shield"]
+        amps = [event["applied_amount"] for event in events if event["kind"] == "damage_modifier"]
         assert shields == [360.0, 360.0]
         assert amps == [0.07]
-        holder = next(
-            row for row in combat["breakdown"] if row["participant_id"] == "main"
-        )
+        holder = next(row for row in combat["breakdown"] if row["participant_id"] == "main")
         assert holder["support_value"] == pytest.approx(round(sum(amounts), 1)), (
             "D-14: support_value stopped being the raw sum of applied "
             "amounts.  Weighting or converting the amp is H3's answer, not a "
@@ -877,13 +752,8 @@ class TestSupportValueMixesUnits:
 
     def test_the_accumulator_has_no_unit_axis(self):
         """The mixing is structural: one array, one ``+=``, no unit tag."""
-        entries = [
-            ("ally:Pantheon", 0, 0, False),
-            ("enemy:Aatrox", 0, 1, False),
-        ]
-        support_value, healing_output = accumulate_support_values(
-            [360.0, 0.07], entries, (), (), count=1
-        )
+        entries = [("ally:Pantheon", 0, 0, False), ("enemy:Aatrox", 0, 1, False)]
+        support_value, healing_output = accumulate_support_values([360.0, 0.07], entries, (), (), count=1)
         assert support_value == [pytest.approx(360.07)], (
             "D-14: the support accumulator gained a unit axis.  That is H3 "
             "being answered, and it belongs in the umbrella's H3 row with "

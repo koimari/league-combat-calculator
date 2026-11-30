@@ -40,12 +40,7 @@ def _target() -> Combatant:
         level=1,
         items=(),
         stats={"health": 1000.0, "is_melee": True},
-        defenses=StartingDefenses(
-            magic_shield=0.0,
-            physical_shield=0.0,
-            general_shield=0.0,
-            healing_received_multiplier=1.0,
-        ),
+        defenses=StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0),
     )
 
 
@@ -100,19 +95,9 @@ def _walk(rider_event: dict) -> dict:
     # sends the rider down the trigger arm under test.
     states[0]["death_time"] = 0.0
     actions = [host, rider]
-    ledger = ReceiptLedger(
-        actions=actions,
-        index_of={"target": 0},
-        compile_event=action_from_event,
-        annotating=True,
-    )
+    ledger = ReceiptLedger(actions=actions, index_of={"target": 0}, compile_event=action_from_event, annotating=True)
     ctx = TransitionContext(
-        duration=10.0,
-        states=states,
-        combatants=[target],
-        index_of={"target": 0},
-        ledger=ledger,
-        regeneration_windows=(None,),
+        duration=10.0, states=states, combatants=[target], index_of={"target": 0}, ledger=ledger, regeneration_windows=(None,)
     )
     run_survival_walk(actions, ctx)
     return rider_event
@@ -126,14 +111,7 @@ def test_an_unstamped_rider_reports_the_trigger_refusal() -> None:
 
 def test_an_already_refused_rider_keeps_the_reason_that_refused_it() -> None:
     """The fix: a gate that already refused this action owns the receipt."""
-    row = _walk(
-        {
-            "_event_id": "rider",
-            "_trigger_event_id": "host",
-            "time": 1.0,
-            "skipped_reason": "holder_health_gate",
-        }
-    )
+    row = _walk({"_event_id": "rider", "_trigger_event_id": "host", "time": 1.0, "skipped_reason": "holder_health_gate"})
     assert row["skipped_reason"] == "holder_health_gate"
 
 

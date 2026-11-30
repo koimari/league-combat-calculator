@@ -100,16 +100,10 @@ from src.calculator.item_effects import (
 )
 from src.calculator.ledger_inputs import SHARED_ROW_FIELDS, LightRow
 from src.calculator.optimizer_candidates import get_eligible_legendaries
-from src.calculator.participant_timeline import (
-    Combatant,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import Combatant, build_participant_timeline
 from src.calculator.starting_defenses import StartingDefenses
 from src.calculator.stats import calculate_total_stats
-from src.calculator.survival.compile import (
-    unrepresentable_damage_receipt,
-    unrepresentable_template_receipt,
-)
+from src.calculator.survival.compile import unrepresentable_damage_receipt, unrepresentable_template_receipt
 from tests import item_probe
 from tests.survival_probe import simulate_survival, survival_of
 
@@ -137,13 +131,7 @@ def _kernel_combatant(participant_id, team, health=5000.0):
         champion_data={"name": participant_id},
         level=18,
         items=(),
-        stats={
-            "health": health,
-            "armor": 50.0,
-            "magic_resistance": 50.0,
-            "base_health": 2000.0,
-            "is_melee": False,
-        },
+        stats={"health": health, "armor": 50.0, "magic_resistance": 50.0, "base_health": 2000.0, "is_melee": False},
         defenses=defenses,
     )
 
@@ -216,28 +204,17 @@ def _enemy(champion: str = "Aatrox", *, ranks=None) -> dict:
     """A rank-0 enemy (no damage — clean packet fixtures) by default;
     ``ranks=None`` is not a dict, so pass ``_enemy(ranks={})`` to drop the
     override and let the enemy play its default damaging rotation."""
-    return {
-        "champion": champion,
-        "level": 18,
-        "items": [],
-        "ability_ranks": ranks,
-    }
+    return {"champion": champion, "level": 18, "items": [], "ability_ranks": ranks}
 
 
 def _redemption_support(combat: dict) -> list[dict]:
     """Every Redemption-authored packet in the public support stream."""
-    return [
-        event
-        for event in combat.get("support_events", [])
-        if event.get("source") == SOURCE
-    ]
+    return [event for event in combat.get("support_events", []) if event.get("source") == SOURCE]
 
 
 def _redemption_damage(combat: dict) -> list[dict]:
     """Every Redemption-authored event in the public damage stream."""
-    return [
-        event for event in combat.get("events", []) if event.get("source") == SOURCE
-    ]
+    return [event for event in combat.get("events", []) if event.get("source") == SOURCE]
 
 
 # ---------------------------------------------------------------------------
@@ -260,9 +237,7 @@ def test_typed_ally_effect_values_and_option_schema():
     call-down window instead."""
     assert ally_item_effect_value(REDEMPTION, "heal_min") == 150.0
     assert ally_item_effect_value(REDEMPTION, "heal_max") == 350.0
-    assert ally_item_effect_value(
-        REDEMPTION, "enemy_max_health_true_damage_ratio"
-    ) == pytest.approx(0.10)
+    assert ally_item_effect_value(REDEMPTION, "enemy_max_health_true_damage_ratio") == pytest.approx(0.10)
     assert ally_item_effect_value(REDEMPTION, "target_area_range_units") == 5500.0
     assert ally_item_effect_value(REDEMPTION, "beam_delay") == 2.5
     assert ally_item_effect_value(REDEMPTION, "cooldown") == 90
@@ -272,14 +247,7 @@ def test_typed_ally_effect_values_and_option_schema():
     assert ALLY_ITEM_EFFECTS[REDEMPTION]["source_revision_id"] == REVISION_ID
 
     option = ITEM_INPUT_OPTIONS[REDEMPTION]["options"]["active_seconds"]
-    assert option == {
-        "type": "float",
-        "label": "Intervention active seconds",
-        "default": 0.0,
-        "min": 0.0,
-        "max": 30.0,
-        "step": 0.5,
-    }
+    assert option == {"type": "float", "label": "Intervention active seconds", "default": 0.0, "min": 0.0, "max": 30.0, "step": 0.5}
     block = ITEM_INPUT_OPTIONS[REDEMPTION]
     assert block["source_url"] == SOURCE_URL
     assert block["source_revision_id"] == REVISION_ID
@@ -314,16 +282,9 @@ def test_ally_item_level_value_level_domain():
     """Level-domain heal: level 1 -> 150, level 18 -> 350, monotonic
     between; the packet amount equals this accessor at the target's level
     (pinned again at the app level in section 5)."""
-    assert ally_item_level_value(
-        REDEMPTION, "heal_min", "heal_max", 1
-    ) == pytest.approx(150.0)
-    assert ally_item_level_value(
-        REDEMPTION, "heal_min", "heal_max", 18
-    ) == pytest.approx(350.0)
-    values = [
-        ally_item_level_value(REDEMPTION, "heal_min", "heal_max", level)
-        for level in range(1, 19)
-    ]
+    assert ally_item_level_value(REDEMPTION, "heal_min", "heal_max", 1) == pytest.approx(150.0)
+    assert ally_item_level_value(REDEMPTION, "heal_min", "heal_max", 18) == pytest.approx(350.0)
+    values = [ally_item_level_value(REDEMPTION, "heal_min", "heal_max", level) for level in range(1, 19)]
     assert values[0] == pytest.approx(150.0)
     assert values[-1] == pytest.approx(350.0)
     assert all(values[i] <= values[i + 1] for i in range(len(values) - 1))
@@ -331,12 +292,8 @@ def test_ally_item_level_value_level_domain():
     # is 150 + 200 * 6/17.
     assert values[6] == pytest.approx(150.0 + 200.0 * 6 / 17)
     # Out-of-domain levels clamp to the sourced domain (no extrapolation).
-    assert ally_item_level_value(
-        REDEMPTION, "heal_min", "heal_max", 0
-    ) == pytest.approx(150.0)
-    assert ally_item_level_value(
-        REDEMPTION, "heal_min", "heal_max", 20
-    ) == pytest.approx(350.0)
+    assert ally_item_level_value(REDEMPTION, "heal_min", "heal_max", 0) == pytest.approx(150.0)
+    assert ally_item_level_value(REDEMPTION, "heal_min", "heal_max", 20) == pytest.approx(350.0)
 
 
 # ---------------------------------------------------------------------------
@@ -348,11 +305,7 @@ def test_active_seconds_zero_no_cast_no_packets():
     """Item presence with active_seconds 0.0 (and with no option at all)
     authors NO heal packets, NO true-damage packets and NO receipts —
     presence alone never assumes a cast."""
-    for item_options in (
-        {REDEMPTION: {"active_seconds": 0.0}},
-        {},
-        None,
-    ):
+    for item_options in ({REDEMPTION: {"active_seconds": 0.0}}, {}, None):
         payload = _main(allies=[_ally("Jinx")], enemies=[_enemy()])
         if item_options is None:
             payload.pop("item_options")
@@ -370,19 +323,11 @@ def test_active_seconds_zero_no_cast_no_packets():
 
 
 @pytest.mark.parametrize(("seconds", "beam_time"), [(0.5, 3.0), (1.0, 3.5), (2.5, 5.0)])
-def test_valid_half_second_timings_emit_beam_at_active_plus_beam_delay(
-    seconds, beam_time
-):
+def test_valid_half_second_timings_emit_beam_at_active_plus_beam_delay(seconds, beam_time):
     """A non-zero half-second input emits the WHOLE packet set (heals AND
     true-damage packets) at EXACTLY active_seconds + beam_delay (2.5) —
     no rounding, no per-packet drift."""
-    combat = _calculate(
-        _main(
-            item_options={REDEMPTION: {"active_seconds": seconds}},
-            allies=[_ally("Jinx")],
-            enemies=[_enemy()],
-        )
-    )
+    combat = _calculate(_main(item_options={REDEMPTION: {"active_seconds": seconds}}, allies=[_ally("Jinx")], enemies=[_enemy()]))
     packets = _redemption_support(combat)
     assert len(packets) == 4  # main + Jinx heals + enemy damage + vision receipt
     # Heals and damage land at the beam time; the vision receipt rides the
@@ -393,10 +338,7 @@ def test_valid_half_second_timings_emit_beam_at_active_plus_beam_delay(
         else:
             assert packet["time"] == pytest.approx(beam_time)
         assert packet["beam_delay"] == pytest.approx(2.5)
-    assert all(
-        event["time"] == pytest.approx(beam_time)
-        for event in _redemption_damage(combat)
-    )
+    assert all(event["time"] == pytest.approx(beam_time) for event in _redemption_damage(combat))
 
 
 @pytest.mark.parametrize("seconds", [30.5, 31.0, 100.0, -0.5, -1.0, -30.0])
@@ -407,15 +349,8 @@ def test_validation_rejects_a_value_outside_the_sourced_window(seconds):
     with pytest.raises(ValueError, match=message):
         validate_item_input_options({REDEMPTION: {"active_seconds": seconds}})
     with pytest.raises(ValueError, match=message):
-        input_option_float_value(
-            [get_item_by_name(REDEMPTION)],
-            {REDEMPTION: {"active_seconds": seconds}},
-            REDEMPTION,
-            "active_seconds",
-        )
-    status, body = _calculate_status(
-        _main(item_options={REDEMPTION: {"active_seconds": seconds}})
-    )
+        input_option_float_value([get_item_by_name(REDEMPTION)], {REDEMPTION: {"active_seconds": seconds}}, REDEMPTION, "active_seconds")
+    status, body = _calculate_status(_main(item_options={REDEMPTION: {"active_seconds": seconds}}))
     assert status == 400
     assert body.get("error") == message
 
@@ -439,15 +374,8 @@ def test_validation_rejects_non_finite_and_non_numeric(value, message):
     with pytest.raises(ValueError, match=full):
         validate_item_input_options({REDEMPTION: {"active_seconds": value}})
     with pytest.raises(ValueError, match=full):
-        input_option_float_value(
-            [get_item_by_name(REDEMPTION)],
-            {REDEMPTION: {"active_seconds": value}},
-            REDEMPTION,
-            "active_seconds",
-        )
-    status, body = _calculate_status(
-        _main(item_options={REDEMPTION: {"active_seconds": value}})
-    )
+        input_option_float_value([get_item_by_name(REDEMPTION)], {REDEMPTION: {"active_seconds": value}}, REDEMPTION, "active_seconds")
+    status, body = _calculate_status(_main(item_options={REDEMPTION: {"active_seconds": value}}))
     assert status == 400
     assert body.get("error") == full
 
@@ -461,15 +389,8 @@ def test_validation_rejects_non_step_multiple(seconds):
     with pytest.raises(ValueError, match=full):
         validate_item_input_options({REDEMPTION: {"active_seconds": seconds}})
     with pytest.raises(ValueError, match=full):
-        input_option_float_value(
-            [get_item_by_name(REDEMPTION)],
-            {REDEMPTION: {"active_seconds": seconds}},
-            REDEMPTION,
-            "active_seconds",
-        )
-    status, body = _calculate_status(
-        _main(item_options={REDEMPTION: {"active_seconds": seconds}})
-    )
+        input_option_float_value([get_item_by_name(REDEMPTION)], {REDEMPTION: {"active_seconds": seconds}}, REDEMPTION, "active_seconds")
+    status, body = _calculate_status(_main(item_options={REDEMPTION: {"active_seconds": seconds}}))
     assert status == 400
     assert body.get("error") == full
 
@@ -480,21 +401,10 @@ def test_numeric_strings_are_coerced_by_both_layers():
     parsed = validate_item_input_options({REDEMPTION: {"active_seconds": "2.5"}})
     assert parsed[REDEMPTION]["active_seconds"] == 2.5
     assert (
-        input_option_float_value(
-            [get_item_by_name(REDEMPTION)],
-            {REDEMPTION: {"active_seconds": "2.5"}},
-            REDEMPTION,
-            "active_seconds",
-        )
+        input_option_float_value([get_item_by_name(REDEMPTION)], {REDEMPTION: {"active_seconds": "2.5"}}, REDEMPTION, "active_seconds")
         == 2.5
     )
-    combat = _calculate(
-        _main(
-            item_options={REDEMPTION: {"active_seconds": "2.5"}},
-            allies=[_ally("Jinx")],
-            enemies=[_enemy()],
-        )
-    )
+    combat = _calculate(_main(item_options={REDEMPTION: {"active_seconds": "2.5"}}, allies=[_ally("Jinx")], enemies=[_enemy()]))
     # Heals/damage at the beam time; the vision receipt at the activation.
     for packet in _redemption_support(combat):
         expected = 2.5 if packet["kind"] == "vision" else 5.0
@@ -507,15 +417,8 @@ def test_unknown_option_name_rejected_at_request_layer():
     with pytest.raises(ValueError, match="Unknown option for Redemption: start_time"):
         validate_item_input_options({REDEMPTION: {"start_time": 1.0}})
     with pytest.raises(ValueError, match="Unknown option for Redemption: start_time"):
-        input_option_float_value(
-            [get_item_by_name(REDEMPTION)],
-            {REDEMPTION: {"start_time": 1.0}},
-            REDEMPTION,
-            "start_time",
-        )
-    status, body = _calculate_status(
-        _main(item_options={REDEMPTION: {"start_time": 1.0}})
-    )
+        input_option_float_value([get_item_by_name(REDEMPTION)], {REDEMPTION: {"start_time": 1.0}}, REDEMPTION, "start_time")
+    status, body = _calculate_status(_main(item_options={REDEMPTION: {"start_time": 1.0}}))
     assert status == 400
     assert body.get("error") == "Unknown option for Redemption: start_time"
 
@@ -524,13 +427,7 @@ def test_max_boundary_30_seconds_is_schema_valid_and_skipped_outside_window():
     """30.0 is the schema maximum (accepted, no error); in an 8-second
     fight the beam (32.5s) is skipped with the named 'outside_window'
     reason on every packet — no heal, no damage."""
-    status, body = _calculate_status(
-        _main(
-            item_options={REDEMPTION: {"active_seconds": 30.0}},
-            allies=[_ally("Jinx")],
-            enemies=[_enemy()],
-        )
-    )
+    status, body = _calculate_status(_main(item_options={REDEMPTION: {"active_seconds": 30.0}}, allies=[_ally("Jinx")], enemies=[_enemy()]))
     assert status == 200
     combat = body["combat"]
     packets = _redemption_support(combat)
@@ -540,10 +437,7 @@ def test_max_boundary_30_seconds_is_schema_valid_and_skipped_outside_window():
     # the named outside_window reason; nothing applies.
     for packet in packets:
         assert packet.get("skipped_reason") == "outside_window"
-    assert all(
-        event["skipped_reason"] == "outside_window"
-        for event in _redemption_damage(combat)
-    )
+    assert all(event["skipped_reason"] == "outside_window" for event in _redemption_damage(combat))
     assert survival_of(combat, "ally:Jinx")["healing_received"] == 0.0
 
 
@@ -622,10 +516,7 @@ def test_beam_packets_share_one_timestamp_and_public_order_is_deterministic():
         assert p["time"] == pytest.approx(expected)
 
     damage = _redemption_damage(first)
-    assert [(e["target"], e["time"]) for e in damage] == [
-        ("enemy:Aatrox", 3.5),
-        ("enemy:Annie", 3.5),
-    ]
+    assert [(e["target"], e["time"]) for e in damage] == [("enemy:Aatrox", 3.5), ("enemy:Annie", 3.5)]
 
 
 # ---------------------------------------------------------------------------
@@ -633,47 +524,21 @@ def test_beam_packets_share_one_timestamp_and_public_order_is_deterministic():
 # ---------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize(
-    ("level", "expected"),
-    [
-        (1, 150.0),
-        (7, 150.0 + 200.0 * 6 / 17),
-        (10, 150.0 + 200.0 * 9 / 17),
-        (18, 350.0),
-    ],
-)
+@pytest.mark.parametrize(("level", "expected"), [(1, 150.0), (7, 150.0 + 200.0 * 6 / 17), (10, 150.0 + 200.0 * 9 / 17), (18, 350.0)])
 def test_heal_amount_equals_ally_item_level_value_per_target_level(level, expected):
     """The heal packet amount == ally_item_level_value(150, 350, target
     .level): the caster heals for HIS level, each teammate for THEIR level."""
-    assert ally_item_level_value(
-        REDEMPTION, "heal_min", "heal_max", level
-    ) == pytest.approx(expected)
-    combat = _calculate(
-        _main(
-            allies=[_ally("Ashe", level=level)],
-            enemies=[_enemy()],
-        )
-    )
-    heals = [
-        packet for packet in _redemption_support(combat) if packet["kind"] == "heal"
-    ]
+    assert ally_item_level_value(REDEMPTION, "heal_min", "heal_max", level) == pytest.approx(expected)
+    combat = _calculate(_main(allies=[_ally("Ashe", level=level)], enemies=[_enemy()]))
+    heals = [packet for packet in _redemption_support(combat) if packet["kind"] == "heal"]
     by_target = {packet["target"]: packet["amount"] for packet in heals}
     assert set(by_target) == {"main", "ally:Ashe"}
     # The teammate heals for HER level; the level-18 caster for his own.
     assert by_target["ally:Ashe"] == pytest.approx(expected)
     assert by_target["main"] == pytest.approx(350.0)
     # Level 18 caster + level 7 teammate scale independently.
-    mixed = _calculate(
-        _main(
-            allies=[_ally("Ashe", level=7), _ally("Jinx")],
-            enemies=[_enemy()],
-        )
-    )
-    by_target = {
-        packet["target"]: packet["amount"]
-        for packet in _redemption_support(mixed)
-        if packet["kind"] == "heal"
-    }
+    mixed = _calculate(_main(allies=[_ally("Ashe", level=7), _ally("Jinx")], enemies=[_enemy()]))
+    by_target = {packet["target"]: packet["amount"] for packet in _redemption_support(mixed) if packet["kind"] == "heal"}
     assert by_target["main"] == pytest.approx(350.0)
     assert by_target["ally:Ashe"] == pytest.approx(150.0 + 200.0 * 6 / 17)
     assert by_target["ally:Jinx"] == pytest.approx(350.0)
@@ -682,15 +547,8 @@ def test_heal_amount_equals_ally_item_level_value_per_target_level(level, expect
 def test_exactly_one_heal_packet_per_ally_no_duplicates():
     """The heal fans out to the caster and each teammate exactly once: no
     duplicate heal packets for any ally."""
-    combat = _calculate(
-        _main(
-            allies=[_ally("Jinx"), _ally("Ashe")],
-            enemies=[_enemy()],
-        )
-    )
-    heals = [
-        packet for packet in _redemption_support(combat) if packet["kind"] == "heal"
-    ]
+    combat = _calculate(_main(allies=[_ally("Jinx"), _ally("Ashe")], enemies=[_enemy()]))
+    heals = [packet for packet in _redemption_support(combat) if packet["kind"] == "heal"]
     assert len(heals) == 3  # main + Jinx + Ashe
     targets = [packet["target"] for packet in heals]
     assert len(targets) == len(set(targets))
@@ -706,16 +564,9 @@ def test_true_damage_equals_ten_percent_of_enemy_max_health():
     code reads target.stats['health'], the max-health stat (an untouched
     Aatrox has 2588 max health -> 258.8, Annie 2192 -> 219.2) — pinned here
     as the max-health observable, NOT current health."""
-    combat = _calculate(
-        _main(
-            enemies=[_enemy("Aatrox"), _enemy("Annie")],
-        )
-    )
+    combat = _calculate(_main(enemies=[_enemy("Aatrox"), _enemy("Annie")]))
     damage = _redemption_damage(combat)
-    assert [(e["target"], e["damage"]) for e in damage] == [
-        ("enemy:Aatrox", pytest.approx(258.8)),
-        ("enemy:Annie", pytest.approx(219.2)),
-    ]
+    assert [(e["target"], e["damage"]) for e in damage] == [("enemy:Aatrox", pytest.approx(258.8)), ("enemy:Annie", pytest.approx(219.2))]
     assert [(e["target"], e["raw_damage"]) for e in damage] == [
         ("enemy:Aatrox", pytest.approx(258.8)),
         ("enemy:Annie", pytest.approx(219.2)),
@@ -724,15 +575,11 @@ def test_true_damage_equals_ten_percent_of_enemy_max_health():
     # still charged the full 10% of its max health, not 10% of its current
     # health (Aatrox is hit by Lux before 3.5s and is below max health when
     # the beam lands).
-    aatrox_row = next(
-        row for row in combat["participants"] if row["participant_id"] == "enemy:Aatrox"
-    )
+    aatrox_row = next(row for row in combat["participants"] if row["participant_id"] == "enemy:Aatrox")
     assert aatrox_row["survival"]["damage_taken"] >= 258.8
     assert aatrox_row["stats"]["health"] == 2588.0
     # The support-stream copy of the same packets carries the amount too.
-    support_damage = [
-        packet for packet in _redemption_support(combat) if packet["kind"] == "damage"
-    ]
+    support_damage = [packet for packet in _redemption_support(combat) if packet["kind"] == "damage"]
     assert sorted((p["target"], p["amount"]) for p in support_damage) == [
         ("enemy:Aatrox", pytest.approx(258.8)),
         ("enemy:Annie", pytest.approx(219.2)),
@@ -743,27 +590,19 @@ def test_true_damage_is_unmitigated_by_armor_and_mr():
     """damage_type is 'true' and damage == raw_damage for every Redemption
     event while the enemies hold nonzero armor/MR (120 armor / 67 MR on
     level-18 Aatrox): true damage ignores all resistances."""
-    combat = _calculate(
-        _main(enemies=[_enemy("Aatrox")]),
-    )
+    combat = _calculate(_main(enemies=[_enemy("Aatrox")]))
     damage = _redemption_damage(combat)
     assert damage
     assert all(event["damage_type"] == "true" for event in damage)
-    assert all(
-        event["damage"] == pytest.approx(event["raw_damage"]) for event in damage
-    )
-    aatrox_row = next(
-        row for row in combat["participants"] if row["participant_id"] == "enemy:Aatrox"
-    )
+    assert all(event["damage"] == pytest.approx(event["raw_damage"]) for event in damage)
+    aatrox_row = next(row for row in combat["participants"] if row["participant_id"] == "enemy:Aatrox")
     assert aatrox_row["stats"]["armor"] > 0.0
     assert aatrox_row["stats"]["magic_resistance"] > 0.0
 
 
 def test_exactly_one_damage_packet_per_enemy():
     """Exactly one true-damage packet per enemy — no duplicates."""
-    combat = _calculate(
-        _main(enemies=[_enemy("Aatrox"), _enemy("Annie")]),
-    )
+    combat = _calculate(_main(enemies=[_enemy("Aatrox"), _enemy("Annie")]))
     damage = _redemption_damage(combat)
     assert len(damage) == 2
     assert len({event["target"] for event in damage}) == 2
@@ -773,21 +612,11 @@ def test_dead_enemy_at_impact_skips_the_beam_damage():
     """P3-3H boundary (shared-kernel altitude): an enemy that died before
     the beam lands takes NO beam damage — the lethal hit is the only
     health damage, and no resurrection or late hit is applied."""
-    combatants = [
-        _kernel_combatant("main", "blue"),
-        _kernel_combatant("enemy", "red", health=300.0),
-    ]
+    combatants = [_kernel_combatant("main", "blue"), _kernel_combatant("enemy", "red", health=300.0)]
     incoming = {
         "enemy": [
             _kernel_packet(1.0, 500.0, "main", "enemy", source="Q"),
-            _kernel_packet(
-                3.5,
-                25.8,
-                "main",
-                "enemy",
-                source="Redemption — Intervention",
-                sequence=1,
-            ),
+            _kernel_packet(3.5, 25.8, "main", "enemy", source="Redemption — Intervention", sequence=1),
         ]
     }
     result = simulate_survival(combatants, incoming, {}, {}, 5.0)
@@ -800,15 +629,8 @@ def test_dead_ally_at_impact_is_not_resurrected_by_the_beam_heal():
     """P3-3H boundary (shared-kernel altitude): the beam heal does not
     resurrect a dead ally — healing_received stays 0 and the death time
     is unchanged."""
-    combatants = [
-        _kernel_combatant("main", "blue"),
-        _kernel_combatant("ally", "blue", health=300.0),
-    ]
-    incoming = {
-        "ally": [
-            _kernel_packet(1.0, 500.0, "enemy", "ally", source="Q"),
-        ]
-    }
+    combatants = [_kernel_combatant("main", "blue"), _kernel_combatant("ally", "blue", health=300.0)]
+    incoming = {"ally": [_kernel_packet(1.0, 500.0, "enemy", "ally", source="Q")]}
     healing = {
         "ally": [
             {
@@ -838,12 +660,7 @@ def test_heal_and_damage_target_scopes_and_range_assumption():
     (attacker + teammates); damage packets declare
     'enemy_champions_in_radius'; EVERY packet carries the sourced
     range_assumption 'within_5500_units' and beam_delay 2.5."""
-    combat = _calculate(
-        _main(
-            allies=[_ally("Jinx")],
-            enemies=[_enemy()],
-        )
-    )
+    combat = _calculate(_main(allies=[_ally("Jinx")], enemies=[_enemy()]))
     packets = _redemption_support(combat)
     assert len(packets) == 4  # heals + damage + vision receipt
     heals = [p for p in packets if p["kind"] == "heal"]
@@ -873,12 +690,7 @@ def test_no_allies_self_only_heal():
 def test_no_enemies_no_damage_packets():
     """With an empty enemy roster the damage branch authors nothing; the
     heal fan-out still fires for the caster and teammates."""
-    combat = _calculate(
-        _main(
-            allies=[_ally("Jinx")],
-            enemies=[],
-        )
-    )
+    combat = _calculate(_main(allies=[_ally("Jinx")], enemies=[]))
     packets = _redemption_support(combat)
     assert all(p["kind"] == "heal" for p in packets)
     assert {p["target"] for p in packets} == {"main", "ally:Jinx"}
@@ -912,17 +724,8 @@ def test_intervention_authors_the_area_reveal_receipt():
     naming the sourced figure it came from.  ``reveal_duration`` is not a
     third spelling of the same 2.5 — the publisher does not carry it — so
     a reader looking for the reveal window reads ``duration``."""
-    combat = _calculate(
-        _main(
-            allies=[_ally("Jinx")],
-            enemies=[_enemy()],
-        )
-    )
-    receipts = [
-        event
-        for event in combat.get("support_events", [])
-        if event.get("source") == SOURCE and event.get("kind") == "vision"
-    ]
+    combat = _calculate(_main(allies=[_ally("Jinx")], enemies=[_enemy()]))
+    receipts = [event for event in combat.get("support_events", []) if event.get("source") == SOURCE and event.get("kind") == "vision"]
     assert receipts, "no Redemption reveal receipt exists"
     for receipt in receipts:
         assert receipt["time"] == pytest.approx(1.0)  # activation time
@@ -949,12 +752,7 @@ def test_cooldown_is_typed_but_not_enforced_and_second_activation_unreachable():
     from one input, and no survival row carries a Redemption use/cooldown
     receipt (the sourced 90s is a preserved named limitation)."""
     assert ally_item_effect_value(REDEMPTION, "cooldown") == 90.0
-    combat = _calculate(
-        _main(
-            allies=[_ally("Jinx"), _ally("Ashe")],
-            enemies=[_enemy("Aatrox"), _enemy("Annie")],
-        )
-    )
+    combat = _calculate(_main(allies=[_ally("Jinx"), _ally("Ashe")], enemies=[_enemy("Aatrox"), _enemy("Annie")]))
     packets = _redemption_support(combat)
     assert [p["kind"] for p in packets].count("heal") == 3
     assert [p["kind"] for p in packets].count("damage") == 2
@@ -962,9 +760,7 @@ def test_cooldown_is_typed_but_not_enforced_and_second_activation_unreachable():
     for row in combat["participants"]:
         survival = row["survival"]
         assert "redemption" not in json.dumps(survival).lower()
-        assert not any(
-            key in survival for key in ("cooldown_seconds", "redemption_use")
-        )
+        assert not any(key in survival for key in ("cooldown_seconds", "redemption_use"))
 
 
 # ---------------------------------------------------------------------------
@@ -989,20 +785,12 @@ def _timeline(include_receipt: bool = True, **kwargs):
     )
 
     def roster(champion: str, role: str = "mid", items=(), item_options=None):
-        return ChampionLoadout(
-            champion=champion,
-            level=18,
-            role=role,
-            items=items,
-            item_options=item_options or {},
-        ).resolve()
+        return ChampionLoadout(champion=champion, level=18, role=role, items=items, item_options=item_options or {}).resolve()
 
     champion = get_champion("Lux")
     item = get_item_by_name(REDEMPTION)
     stats = calculate_total_stats(champion, 18, [item], role="support")
-    defenses = resolve_starting_defenses(
-        "Lux", 18, stats, [item], item_options=params.item_options
-    )
+    defenses = resolve_starting_defenses("Lux", 18, stats, [item], item_options=params.item_options)
     return build_participant_timeline(
         champion,
         18,
@@ -1023,28 +811,10 @@ def test_compiled_score_kernel_can_stage_both_redemption_packet_kinds():
     template is a flat heal (no cleanse, no duration) and the damage event
     carries no execute/redirect/deferred payload, so the compiled path CAN
     stage them and does not fall back."""
-    assert (
-        unrepresentable_template_receipt(
-            {
-                "kind": "heal",
-                "amount": 350.0,
-                "source": SOURCE,
-                "target": "ally:Jinx",
-                "time": 3.5,
-            }
-        )
-        is None
-    )
+    assert unrepresentable_template_receipt({"kind": "heal", "amount": 350.0, "source": SOURCE, "target": "ally:Jinx", "time": 3.5}) is None
     assert (
         unrepresentable_damage_receipt(
-            {
-                "kind": "damage",
-                "damage_type": "true",
-                "damage": 258.8,
-                "raw_damage": 258.8,
-                "time": 3.5,
-                "target": "enemy:Aatrox",
-            }
+            {"kind": "damage", "damage_type": "true", "damage": 258.8, "raw_damage": 258.8, "time": 3.5, "target": "enemy:Aatrox"}
         )
         is None
     )
@@ -1064,19 +834,9 @@ def _scoring_rows(result):
     for event in result["damage_events"]:
         if isinstance(event, tuple):
             row = LightRow._make(event)
-            rows.append(
-                (
-                    row.sort_key[0],
-                    *tuple(getattr(row, field) for field in SHARED_ROW_FIELDS),
-                )
-            )
+            rows.append((row.sort_key[0], *tuple(getattr(row, field) for field in SHARED_ROW_FIELDS)))
         else:
-            rows.append(
-                (
-                    event.get("time"),
-                    *tuple(event.get(field) for field in SHARED_ROW_FIELDS),
-                )
-            )
+            rows.append((event.get("time"), *tuple(event.get(field) for field in SHARED_ROW_FIELDS)))
     return rows
 
 
@@ -1105,9 +865,7 @@ def test_no_stale_bis_entry_and_review_issue_48_recorded():
     bis_source = (REPO / "src" / "calculator" / "bis.py").read_text(encoding="utf-8")
     assert "Redemption" not in bis_source
 
-    tracked = json.loads(
-        (REPO / "docs" / "cp47-production-acceptance.json").read_text(encoding="utf-8")
-    )
+    tracked = json.loads((REPO / "docs" / "cp47-production-acceptance.json").read_text(encoding="utf-8"))
     residual = " ".join(tracked["residual_scope"])
     assert "#48" in residual
     assert "Redemption" in residual
@@ -1122,15 +880,8 @@ def test_public_heal_packets_carry_source_amount_time_beam_delay_range():
     """Heal packets in support_events expose source 'Redemption —
     Intervention', amount, time, beam_delay and range_assumption, plus the
     target-scope/selection-key fields the roster path needs."""
-    combat = _calculate(
-        _main(
-            allies=[_ally("Jinx")],
-            enemies=[_enemy()],
-        )
-    )
-    heals = [
-        packet for packet in _redemption_support(combat) if packet["kind"] == "heal"
-    ]
+    combat = _calculate(_main(allies=[_ally("Jinx")], enemies=[_enemy()]))
+    heals = [packet for packet in _redemption_support(combat) if packet["kind"] == "heal"]
     assert len(heals) == 2
     for packet in heals:
         assert packet["source"] == SOURCE
@@ -1147,9 +898,7 @@ def test_public_damage_events_carry_true_type_and_exact_precision():
     """The damage stream carries the Redemption events with damage_type
     'true', damage == raw_damage, event_precision 'exact' and a stable
     event id."""
-    combat = _calculate(
-        _main(enemies=[_enemy("Aatrox")]),
-    )
+    combat = _calculate(_main(enemies=[_enemy("Aatrox")]))
     (event,) = _redemption_damage(combat)
     assert event["damage_type"] == "true"
     assert event["damage"] == pytest.approx(258.8)
@@ -1184,10 +933,7 @@ def test_api_config_exposes_redemption_schema_and_revision():
 def test_identical_fights_produce_identical_packets_and_receipts():
     """Two identical app fights deep-equal; exactly one heal packet per
     ally and one damage packet per enemy (no duplicates)."""
-    payload = _main(
-        allies=[_ally("Jinx"), _ally("Ashe")],
-        enemies=[_enemy("Aatrox"), _enemy("Annie")],
-    )
+    payload = _main(allies=[_ally("Jinx"), _ally("Ashe")], enemies=[_enemy("Aatrox"), _enemy("Annie")])
     first = _calculate(payload)
     second = _calculate(payload)
     assert first == second

@@ -111,9 +111,7 @@ class TestDeathfireTouch:
         assert row["amplified_tick_count"] == 3
         assert all(event["damage_type"] == "magic" for event in row["damage_events"])
 
-    def test_persistent_damage_refreshes_each_authored_tick(
-        self, fight, attacker_stats
-    ):
+    def test_persistent_damage_refreshes_each_authored_tick(self, fight, attacker_stats):
         abilities = {
             "Q": {
                 "name": "Persistent test spell",
@@ -121,19 +119,10 @@ class TestDeathfireTouch:
                 "damage_type": "magic",
                 "total_raw": 300.0,
                 "deathfire_category": "persistent_damage",
-                "parts": (
-                    DamagePart(
-                        "magic", 100.0, count=3, time_offset=0.0, hit_interval=0.5
-                    ),
-                ),
+                "parts": (DamagePart("magic", 100.0, count=3, time_offset=0.0, hit_interval=0.5),),
             }
         }
-        result = fight(
-            attacker_stats(),
-            abilities,
-            keystone="Deathfire Touch",
-            target_magic_resistance=0.0,
-        )
+        result = fight(attacker_stats(), abilities, keystone="Deathfire Touch", target_magic_resistance=0.0)
 
         row = _deathfire_row(result)
         assert row is not None
@@ -150,12 +139,7 @@ class TestElectrocuteProcs:
 
     def test_one_rotation_three_casts_proc_once(self, fight, attacker_stats):
         abilities = {**_spell("Q"), **_spell("W"), **_spell("E")}
-        result = fight(
-            attacker_stats(),
-            abilities,
-            keystone="Electrocute",
-            target_magic_resistance=100.0,
-        )
+        result = fight(attacker_stats(), abilities, keystone="Electrocute", target_magic_resistance=100.0)
         row = _keystone_row(result)
         assert row is not None
         assert row["count"] == 1
@@ -223,9 +207,7 @@ class TestElectrocuteProcs:
         # Third auto lands at t=2; the lightning strikes 0.25s later.
         assert events[0]["time"] == pytest.approx(2.25)
 
-    def test_adaptive_type_uses_physical_when_bonus_ad_dominates(
-        self, fight, attacker_stats
-    ):
+    def test_adaptive_type_uses_physical_when_bonus_ad_dominates(self, fight, attacker_stats):
         stats = attacker_stats(bonus_attack_damage=200.0, attack_damage=300.0)
         result = fight(
             stats,
@@ -274,16 +256,7 @@ class TestElectrocuteProcs:
     def test_zero_damage_casts_never_stack(self, fight, attacker_stats):
         # Two damaging casts plus a zero-damage utility cast: in game the
         # utility cast applies no stack, so Electrocute must not proc.
-        buff_ult = {
-            "W": {
-                "name": "Test buff",
-                "rank": 1,
-                "cooldown": 60.0,
-                "damage_type": "magic",
-                "total_raw": 0.0,
-                "parts": (),
-            }
-        }
+        buff_ult = {"W": {"name": "Test buff", "rank": 1, "cooldown": 60.0, "damage_type": "magic", "total_raw": 0.0, "parts": ()}}
         abilities = {**_spell("Q"), **buff_ult, **_spell("E")}
         result = fight(attacker_stats(), abilities, keystone="Electrocute")
         assert _keystone_row(result) is None
@@ -320,12 +293,7 @@ class TestAftershock:
         assert row["total_damage"] == pytest.approx(160.0)
 
     def test_non_immobilizing_damage_does_not_proc(self, fight, attacker_stats):
-        result = fight(
-            attacker_stats(),
-            _spell(),
-            keystone="Aftershock",
-            target_magic_resistance=0.0,
-        )
+        result = fight(attacker_stats(), _spell(), keystone="Aftershock", target_magic_resistance=0.0)
         assert _aftershock_row(result) is None
 
 
@@ -370,9 +338,7 @@ class TestGrasp:
 
 
 class TestHailOfBlades:
-    def test_temporary_attack_speed_changes_shared_swing_count(
-        self, fight, attacker_stats
-    ):
+    def test_temporary_attack_speed_changes_shared_swing_count(self, fight, attacker_stats):
         result = fight(
             attacker_stats(),
             {},
@@ -388,9 +354,7 @@ class TestHailOfBlades:
         row = result["breakdown"]["keystone_Hail of Blades"]
         assert auto_row["count"] == 10
         assert row["count"] == 2
-        assert [event["time"] for event in row["damage_events"]] == pytest.approx(
-            [0.0, 0.64]
-        )
+        assert [event["time"] for event in row["damage_events"]] == pytest.approx([0.0, 0.64])
         assert row["total_damage"] == pytest.approx(40.0)
 
     def test_cooldown_allows_a_later_two_attack_window(self, fight, attacker_stats):
@@ -416,9 +380,7 @@ class TestHailOfBlades:
 
 
 class TestLethalTempo:
-    def test_max_stack_bolts_use_the_shared_stack_sensitive_schedule(
-        self, fight, attacker_stats
-    ):
+    def test_max_stack_bolts_use_the_shared_stack_sensitive_schedule(self, fight, attacker_stats):
         result = fight(
             attacker_stats(),
             {},
@@ -434,9 +396,7 @@ class TestLethalTempo:
         row = result["breakdown"]["keystone_Lethal Tempo"]
         assert auto_row["count"] == len(row["stack_counts"])
         assert row["bolt_attack_indices"][0] == 5
-        assert all(
-            row["stack_counts"][index] == 6 for index in row["bolt_attack_indices"]
-        )
+        assert all(row["stack_counts"][index] == 6 for index in row["bolt_attack_indices"])
         assert row["damage_type"] == "magic"
         assert row["count"] > 0
 
@@ -469,12 +429,7 @@ class TestFirstStrike:
     def test_whole_fight_inside_window_amps_all_damage(self, fight, attacker_stats):
         # A 3-second fight sits entirely inside the 3-second buff: every
         # certified point of post-mitigation damage earns the 7% bonus.
-        result = fight(
-            attacker_stats(),
-            _spell("Q", damage=300.0),
-            keystone="First Strike",
-            fight_duration_seconds=3.0,
-        )
+        result = fight(attacker_stats(), _spell("Q", damage=300.0), keystone="First Strike", fight_duration_seconds=3.0)
         row = _first_strike_row(result)
         assert row is not None
         mitigated_q = 300.0 * 100.0 / (100.0 + 100.0)
@@ -484,19 +439,12 @@ class TestFirstStrike:
         assert result["total_damage"] == pytest.approx(mitigated_q + expected_bonus)
 
     def test_gold_reported_with_melee_conversion(self, fight, attacker_stats):
-        result = fight(
-            attacker_stats(),
-            _spell("Q", damage=300.0),
-            keystone="First Strike",
-            fight_duration_seconds=3.0,
-        )
+        result = fight(attacker_stats(), _spell("Q", damage=300.0), keystone="First Strike", fight_duration_seconds=3.0)
         row = _first_strike_row(result)
         expected_bonus = 0.07 * 150.0
         assert row["gold_generated"] == pytest.approx(10.0 + 0.50 * expected_bonus)
 
-    def test_long_fight_counts_only_damage_inside_the_window(
-        self, fight, attacker_stats
-    ):
+    def test_long_fight_counts_only_damage_inside_the_window(self, fight, attacker_stats):
         # Autos land at t = 0, 1, 2, ... — only the swings before the
         # 3-second buff expires (t = 0, 1, 2) earn the 7% bonus.
         result = fight(
@@ -516,9 +464,7 @@ class TestFirstStrike:
         # the row says so for the auto-vs-ability split.
         assert row["auto_attack_fraction"] == pytest.approx(1.0)
 
-    def test_coarse_timed_sources_are_excluded_and_disclosed(
-        self, fight, attacker_stats
-    ):
+    def test_coarse_timed_sources_are_excluded_and_disclosed(self, fight, attacker_stats):
         # W is a DoT: its damage has no certified event times inside the
         # window, so it must not inflate the bonus — excluded, with a
         # note, never prorated.
@@ -533,20 +479,13 @@ class TestFirstStrike:
                 "dot_duration": 4.0,
             }
         }
-        result = fight(
-            attacker_stats(),
-            {**_spell("Q", damage=300.0), **dot},
-            keystone="First Strike",
-            fight_duration_seconds=10.0,
-        )
+        result = fight(attacker_stats(), {**_spell("Q", damage=300.0), **dot}, keystone="First Strike", fight_duration_seconds=10.0)
         row = _first_strike_row(result)
         mitigated_q = 300.0 * 100.0 / (100.0 + 100.0)
         assert row["total_damage"] == pytest.approx(0.07 * mitigated_q)
         assert any("First Strike" in note and "W" in note for note in result["notes"])
 
-    def test_all_coarse_fight_still_discloses_the_exclusion(
-        self, fight, attacker_stats
-    ):
+    def test_all_coarse_fight_still_discloses_the_exclusion(self, fight, attacker_stats):
         # Every damage source is a DoT: nothing is certified in-window,
         # so there is no bonus row — but silence would be dishonest. The
         # exclusion note (and the activation itself) must still surface.
@@ -561,18 +500,11 @@ class TestFirstStrike:
                 "dot_duration": 4.0,
             }
         }
-        result = fight(
-            attacker_stats(),
-            dot,
-            keystone="First Strike",
-            fight_duration_seconds=3.0,
-        )
+        result = fight(attacker_stats(), dot, keystone="First Strike", fight_duration_seconds=3.0)
         assert _first_strike_row(result) is None
         assert any("First Strike" in note and "W" in note for note in result["notes"])
 
-    def test_coupled_auto_stream_sources_are_not_certified_in_window(
-        self, fight, attacker_stats
-    ):
+    def test_coupled_auto_stream_sources_are_not_certified_in_window(self, fight, attacker_stats):
         # Shen-class abilities place their row damage at cast time but
         # actually deal it across later auto swings — the engine cannot
         # certify how much lands inside the window, so the source is
@@ -589,12 +521,7 @@ class TestFirstStrike:
             }
         }
         result = fight(
-            attacker_stats(),
-            coupled,
-            keystone="First Strike",
-            one_rotation=False,
-            fight_duration_seconds=10.0,
-            auto_attack_uptime=1.0,
+            attacker_stats(), coupled, keystone="First Strike", one_rotation=False, fight_duration_seconds=10.0, auto_attack_uptime=1.0
         )
         row = _first_strike_row(result)
         assert row is not None
@@ -603,15 +530,8 @@ class TestFirstStrike:
         assert row["total_damage"] == pytest.approx(0.07 * 3 * auto_mitigated)
         assert any("First Strike" in note and "Q" in note for note in result["notes"])
 
-    def test_gold_uses_ranged_conversion_for_ranged_attackers(
-        self, fight, attacker_stats
-    ):
-        result = fight(
-            attacker_stats(is_melee=False),
-            _spell("Q", damage=300.0),
-            keystone="First Strike",
-            fight_duration_seconds=3.0,
-        )
+    def test_gold_uses_ranged_conversion_for_ranged_attackers(self, fight, attacker_stats):
+        result = fight(attacker_stats(is_melee=False), _spell("Q", damage=300.0), keystone="First Strike", fight_duration_seconds=3.0)
         row = _first_strike_row(result)
         expected_bonus = 0.07 * 150.0
         assert row["gold_generated"] == pytest.approx(10.0 + 0.35 * expected_bonus)
@@ -671,10 +591,7 @@ class TestPressTheAttackProcs:
         # Whether stacks build during the 6s per-target cooldown is
         # undocumented on the wiki; the engine assumes they do not,
         # which can only delay re-procs — and says so.
-        assert any(
-            "Press the Attack" in note and "cooldown" in note
-            for note in result["notes"]
-        )
+        assert any("Press the Attack" in note and "cooldown" in note for note in result["notes"])
 
     def test_stacks_expire_between_slow_swings(self, fight, attacker_stats):
         # 0.25 attack speed: swings every 4s — each stack expires exactly
@@ -699,14 +616,9 @@ class TestPressTheAttackProcs:
         result = fight(attacker_stats(), abilities, keystone="Press the Attack")
         assert _pta_row(result) is None
         assert _pta_amp_row(result) is None
-        assert any(
-            "Press the Attack" in note and "never procced" in note
-            for note in result["notes"]
-        )
+        assert any("Press the Attack" in note and "never procced" in note for note in result["notes"])
 
-    def test_adaptive_type_uses_physical_when_bonus_ad_dominates(
-        self, fight, attacker_stats
-    ):
+    def test_adaptive_type_uses_physical_when_bonus_ad_dominates(self, fight, attacker_stats):
         result = fight(
             attacker_stats(bonus_attack_damage=200.0, attack_damage=300.0),
             {},
@@ -720,15 +632,11 @@ class TestPressTheAttackProcs:
         row = _pta_row(result)
         assert row["damage_type"] == "physical"
         # Pure leveled adaptive damage: stats pick the type, not the amount.
-        assert row["total_damage"] == pytest.approx(
-            apply_resistance(PTA_BASE_AT_18, 100.0)
-        )
+        assert row["total_damage"] == pytest.approx(apply_resistance(PTA_BASE_AT_18, 100.0))
 
 
 class TestPressTheAttackAmp:
-    def test_amp_covers_swings_after_the_trigger_until_fight_end(
-        self, fight, attacker_stats
-    ):
+    def test_amp_covers_swings_after_the_trigger_until_fight_end(self, fight, attacker_stats):
         # Proc at t = 2: the triggering swing and the swings before it
         # earn nothing; the swings at t = 3..9 each gain 8%.
         result = fight(
@@ -746,13 +654,9 @@ class TestPressTheAttackAmp:
         assert row["total_damage"] == pytest.approx(expected_amp)
         assert row["damage_by_type"] == {"physical": pytest.approx(expected_amp)}
         proc_mitigated = apply_resistance(PTA_BASE_AT_18, 100.0)
-        assert result["total_damage"] == pytest.approx(
-            10 * AUTO_MITIGATED + proc_mitigated + expected_amp
-        )
+        assert result["total_damage"] == pytest.approx(10 * AUTO_MITIGATED + proc_mitigated + expected_amp)
 
-    def test_later_procs_are_amplified_but_the_first_is_not(
-        self, fight, attacker_stats
-    ):
+    def test_later_procs_are_amplified_but_the_first_is_not(self, fight, attacker_stats):
         # Procs at t = 2, 10, 18: the buff from the first proc amplifies
         # the later two procs' adaptive damage alongside the autos.
         result = fight(
@@ -797,9 +701,7 @@ class TestPressTheAttackAmp:
         assert "true" not in row["damage_by_type"]
         assert row["total_damage"] == pytest.approx(0.08 * 7 * AUTO_MITIGATED)
 
-    def test_coarse_timed_sources_are_excluded_and_disclosed(
-        self, fight, attacker_stats
-    ):
+    def test_coarse_timed_sources_are_excluded_and_disclosed(self, fight, attacker_stats):
         # A DoT's damage has no certified event times, so it must not
         # inflate the amp — excluded, with a note, never prorated.
         dot = {
@@ -814,18 +716,11 @@ class TestPressTheAttackAmp:
             }
         }
         result = fight(
-            attacker_stats(),
-            dot,
-            keystone="Press the Attack",
-            one_rotation=False,
-            fight_duration_seconds=10.0,
-            auto_attack_uptime=1.0,
+            attacker_stats(), dot, keystone="Press the Attack", one_rotation=False, fight_duration_seconds=10.0, auto_attack_uptime=1.0
         )
         row = _pta_amp_row(result)
         assert row["total_damage"] == pytest.approx(0.08 * 7 * AUTO_MITIGATED)
-        assert any(
-            "Press the Attack" in note and "W" in note for note in result["notes"]
-        )
+        assert any("Press the Attack" in note and "W" in note for note in result["notes"])
 
 
 def _comet_row(result):
@@ -846,9 +741,7 @@ COMET_MITIGATED_AT_18 = apply_resistance(COMET_AMPED_AT_18, 100.0)
 
 
 class TestArcaneCometProcs:
-    def test_single_cast_procs_one_comet_after_the_landing_delay(
-        self, fight, attacker_stats
-    ):
+    def test_single_cast_procs_one_comet_after_the_landing_delay(self, fight, attacker_stats):
         result = fight(attacker_stats(), _spell("Q"), keystone="Arcane Comet")
         row = _comet_row(result)
         assert row is not None
@@ -865,16 +758,10 @@ class TestArcaneCometProcs:
         result = fight(attacker_stats(), abilities, keystone="Arcane Comet")
         assert _comet_row(result)["count"] == 1
 
-    def test_every_cast_procs_when_ability_cooldown_exceeds_the_runes(
-        self, fight, attacker_stats
-    ):
+    def test_every_cast_procs_when_ability_cooldown_exceeds_the_runes(self, fight, attacker_stats):
         # Q recasts every 10s; the 8s comet cooldown is always ready.
         result = fight(
-            attacker_stats(),
-            _spell("Q", cooldown=10.0),
-            keystone="Arcane Comet",
-            one_rotation=False,
-            fight_duration_seconds=25.0,
+            attacker_stats(), _spell("Q", cooldown=10.0), keystone="Arcane Comet", one_rotation=False, fight_duration_seconds=25.0
         )
         casts = len(result["cast_timeline"])
         assert casts >= 2
@@ -884,11 +771,7 @@ class TestArcaneCometProcs:
         # The same fight at level 1 runs a 20s comet cooldown: of the
         # casts at ~0, 10, 20, the middle one is gated.
         result = fight(
-            attacker_stats(level=1),
-            _spell("Q", cooldown=10.0),
-            keystone="Arcane Comet",
-            one_rotation=False,
-            fight_duration_seconds=25.0,
+            attacker_stats(level=1), _spell("Q", cooldown=10.0), keystone="Arcane Comet", one_rotation=False, fight_duration_seconds=25.0
         )
         assert len(result["cast_timeline"]) == 3
         assert _comet_row(result)["count"] == 2
@@ -904,22 +787,10 @@ class TestArcaneCometProcs:
             auto_attacks_only=True,
         )
         assert _comet_row(result) is None
-        assert any(
-            "Arcane Comet" in note and "never procced" in note
-            for note in result["notes"]
-        )
+        assert any("Arcane Comet" in note and "never procced" in note for note in result["notes"])
 
     def test_zero_damage_casts_never_trigger(self, fight, attacker_stats):
-        buff = {
-            "W": {
-                "name": "Test buff",
-                "rank": 1,
-                "cooldown": 60.0,
-                "damage_type": "magic",
-                "total_raw": 0.0,
-                "parts": (),
-            }
-        }
+        buff = {"W": {"name": "Test buff", "rank": 1, "cooldown": 60.0, "damage_type": "magic", "total_raw": 0.0, "parts": ()}}
         result = fight(attacker_stats(), buff, keystone="Arcane Comet")
         assert _comet_row(result) is None
 
@@ -937,29 +808,17 @@ class TestArcaneCometProcs:
                 "dot_duration": 4.0,
             }
         }
-        result = fight(
-            attacker_stats(),
-            dot,
-            keystone="Arcane Comet",
-            fight_duration_seconds=10.0,
-        )
+        result = fight(attacker_stats(), dot, keystone="Arcane Comet", fight_duration_seconds=10.0)
         assert _comet_row(result)["count"] == 1
 
-    def test_adaptive_type_uses_physical_when_bonus_ad_dominates(
-        self, fight, attacker_stats
-    ):
+    def test_adaptive_type_uses_physical_when_bonus_ad_dominates(self, fight, attacker_stats):
         result = fight(
-            attacker_stats(bonus_attack_damage=200.0, attack_damage=300.0),
-            _spell("Q"),
-            keystone="Arcane Comet",
-            target_armor=100.0,
+            attacker_stats(bonus_attack_damage=200.0, attack_damage=300.0), _spell("Q"), keystone="Arcane Comet", target_armor=100.0
         )
         row = _comet_row(result)
         assert row["damage_type"] == "physical"
         # (100 base + 10% × 200 bonus AD) × 1.5 distance amp, into armor.
-        assert row["total_damage"] == pytest.approx(
-            apply_resistance((100.0 + 0.10 * 200.0) * 1.5, 100.0)
-        )
+        assert row["total_damage"] == pytest.approx(apply_resistance((100.0 + 0.10 * 200.0) * 1.5, 100.0))
 
     def test_assumed_flight_distance_is_disclosed(self, fight, attacker_stats):
         result = fight(attacker_stats(), _spell("Q"), keystone="Arcane Comet")
@@ -996,17 +855,13 @@ class TestTheOneKeystoneThatBooksNoDamage:
     refusal, which is what makes the receipt reachable at all.
     """
 
-    def test_the_total_is_unmoved_and_the_receipt_is_published(
-        self, fight, attacker_stats
-    ):
+    def test_the_total_is_unmoved_and_the_receipt_is_published(self, fight, attacker_stats):
         keystone = "Unsealed Spellbook"
         baseline = _autos(fight, attacker_stats, "")
         result = _autos(fight, attacker_stats, keystone)
         assert result["total_damage"] == pytest.approx(baseline["total_damage"])
         assert not [key for key in result["breakdown"] if key.startswith("keystone")]
-        assert any(
-            "deals no damage in any fight" in note for note in _notes(result, keystone)
-        )
+        assert any("deals no damage in any fight" in note for note in _notes(result, keystone))
 
 
 def test_a_keystone_that_never_procs_says_so(fight, attacker_stats):
@@ -1029,11 +884,7 @@ class TestSummonAeryProcs:
 
     def test_sourced_linger_gates_following_signals(self, fight, attacker_stats):
         result = fight(
-            attacker_stats(),
-            _spell("Q", cooldown=10.0),
-            keystone="Summon Aery",
-            one_rotation=False,
-            fight_duration_seconds=25.0,
+            attacker_stats(), _spell("Q", cooldown=10.0), keystone="Summon Aery", one_rotation=False, fight_duration_seconds=25.0
         )
         assert len(result["cast_timeline"]) == 3
         assert _aery_row(result)["count"] == 3
@@ -1041,17 +892,8 @@ class TestSummonAeryProcs:
 
 class TestDarkHarvestProcs:
     def test_only_a_hit_after_the_threshold_triggers(self, fight, attacker_stats):
-        abilities = {
-            **_spell("Q", damage=600.0, cooldown=60.0),
-            **_spell("W", damage=100.0, cooldown=60.0),
-        }
-        result = fight(
-            attacker_stats(),
-            abilities,
-            keystone="Dark Harvest",
-            target_health=1000.0,
-            target_magic_resistance=0.0,
-        )
+        abilities = {**_spell("Q", damage=600.0, cooldown=60.0), **_spell("W", damage=100.0, cooldown=60.0)}
+        result = fight(attacker_stats(), abilities, keystone="Dark Harvest", target_health=1000.0, target_magic_resistance=0.0)
         row = _dark_harvest_row(result)
         assert row is not None
         assert row["count"] == 1
@@ -1078,10 +920,7 @@ class TestDarkHarvestProcs:
         row = _dark_harvest_row(result)
         assert row is not None
         assert row["count"] == 2
-        assert [event["trigger_time"] for event in row["damage_events"]] == [
-            pytest.approx(0.0),
-            pytest.approx(40.0),
-        ]
+        assert [event["trigger_time"] for event in row["damage_events"]] == [pytest.approx(0.0), pytest.approx(40.0)]
         assert [event["souls"] for event in row["damage_events"]] == [0, 1]
         assert row["total_damage"] == pytest.approx(30.0 + 41.0)
         assert any("takedown reset" in note for note in result["notes"])

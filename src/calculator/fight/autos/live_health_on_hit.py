@@ -7,9 +7,10 @@ from ..ledger.breakdown import source_casts
 from ..resists import Resists, _resistance_met_fields
 from ..results import AutoAttackResult, OnHitResult
 from ..state import FightState, _damage_inputs
-from .decaying_health_walk import (AutoSwings, _simulate_current_health_on_hit, _simulate_hp_scaled_on_hit_procs,)
+from .decaying_health_walk import AutoSwings, _simulate_current_health_on_hit, _simulate_hp_scaled_on_hit_procs
 from .empower_windows import _on_hit_declaration
 from .on_hit_stream import _schedule_cooldown_procs
+
 
 def _swing_event_row(
     times: list[float],
@@ -23,7 +24,7 @@ def _swing_event_row(
     declared = declarations or [None] * len(damages)
     stated = raws or [None] * len(damages)
     met = {} if resists is None else _resistance_met_fields(damage_type, resists)
-    ordered = sorted(zip(times, damages, declared, stated, strict=False), key=lambda packet: float(packet[0]),)
+    ordered = sorted(zip(times, damages, declared, stated, strict=False), key=lambda packet: float(packet[0]))
     return {
         "event_phase": "auto",
         "damage_events": [
@@ -38,6 +39,7 @@ def _swing_event_row(
             for time, damage, declaration, raw in ordered
         ],
     }
+
 
 def _pay_current_health_on_hit(
     state: FightState,
@@ -69,7 +71,7 @@ def _pay_current_health_on_hit(
         effectiveness=effectiveness,
         first_auto_damage_by_auto=first_auto_damage_by_auto,
     )
-    result.current_health_on_hit_avg = (decayed.total_damage / decayed.hits if decayed.hits > 0 else 0.0)
+    result.current_health_on_hit_avg = decayed.total_damage / decayed.hits if decayed.hits > 0 else 0.0
     result.current_health_damage_type = effect.source.damage_type
 
     source = effect.source
@@ -81,7 +83,7 @@ def _pay_current_health_on_hit(
         "total_damage": decayed.total_damage,
         "damage_type": source.damage_type,
         "pair_preview_of": mechanic,
-        "declared": _on_hit_declaration(mechanic, sum(proc.raw for proc in decayed.procs),),
+        "declared": _on_hit_declaration(mechanic, sum(proc.raw for proc in decayed.procs)),
     }
     if application_times and len(decayed.procs) == len(application_times):
         breakdown[source.breakdown_key].update(
@@ -94,6 +96,7 @@ def _pay_current_health_on_hit(
             )
         )
     return decayed.total_damage
+
 
 def _pay_scheduled_live_health_procs(
     state: FightState,
@@ -126,11 +129,9 @@ def _pay_scheduled_live_health_procs(
                 continue
             start = slot_cast_start(state, ability_key)
             end = start + on_hit_data["proc_window"]
-            proc_autos = [
-                index for index, time in enumerate(proc_schedule) if start <= time < end
-            ] or [index for index, time in enumerate(proc_schedule) if time >= start][
-                :1
-            ]
+            proc_autos = [index for index, time in enumerate(proc_schedule) if start <= time < end] or [
+                index for index, time in enumerate(proc_schedule) if time >= start
+            ][:1]
         else:
             continue
         if not proc_autos:
@@ -141,8 +142,7 @@ def _pay_scheduled_live_health_procs(
                 target_health=state.target_health,
                 num_auto_attacks=num_auto_attacks,
                 auto_damage_per_hit=autos.auto_damage_per_hit,
-                other_on_hit_per_hit=result.static_on_hit_per_hit
-                + result.current_health_on_hit_avg,
+                other_on_hit_per_hit=result.static_on_hit_per_hit + result.current_health_on_hit_avg,
                 resists=resists,
                 magic_amp=magic_amp,
             ),
@@ -162,6 +162,6 @@ def _pay_scheduled_live_health_procs(
         }
         if swing_times:
             breakdown[f"on_hit_ability_{ability_key}"].update(
-                _swing_event_row([swing_times[i] for i in proc_autos], proc_damages, proc_damage_type, resists=resists,)
+                _swing_event_row([swing_times[i] for i in proc_autos], proc_damages, proc_damage_type, resists=resists)
             )
     return running_damage

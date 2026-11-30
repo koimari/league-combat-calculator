@@ -112,18 +112,11 @@ import pytest
 from src import app as app_module
 from src.calculator.atomizer_abilities import atomize_abilities
 from src.calculator.champions import dr_mundo as dr_mundo_module
-from src.calculator.champions import (
-    get_champion_option_rotation,
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_option_rotation, get_champion_options_meta, parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion
 from src.calculator.fight.config import FightConfig
-from src.calculator.fight.empower_declaration import (
-    _empower_burst_attack_speed,
-    _empower_hits,
-)
+from src.calculator.fight.empower_declaration import _empower_burst_attack_speed, _empower_hits
 from src.calculator.fight_params import FightParams
 from src.calculator.pipeline import run_fight
 
@@ -149,21 +142,9 @@ E_COOLDOWNS = [9.0, 8.25, 7.5, 6.75, 6.0]
 # passive) for a prose duration.  The reset prose (effects[3]) has no
 # leveling, so it has no atom either.
 E_ATOMS = {
-    "passive_ad": (
-        "ability.bonus _attack _damage",
-        "51d0a2ca5a739a6f",
-        [2.0, 2.3, 2.6, 2.9, 3.2],
-    ),
-    "minimum_flat": (
-        "ability.minimum _bonus _physical _damage.modifier_0",
-        "aeba0d1d15c0cb94",
-        [5.0, 15.0, 25.0, 35.0, 45.0],
-    ),
-    "minimum_pct": (
-        "ability.minimum _bonus _physical _damage.modifier_1",
-        "af89da91c67dfe21",
-        [5.0] * 5,
-    ),
+    "passive_ad": ("ability.bonus _attack _damage", "51d0a2ca5a739a6f", [2.0, 2.3, 2.6, 2.9, 3.2]),
+    "minimum_flat": ("ability.minimum _bonus _physical _damage.modifier_0", "aeba0d1d15c0cb94", [5.0, 15.0, 25.0, 35.0, 45.0]),
+    "minimum_pct": ("ability.minimum _bonus _physical _damage.modifier_1", "af89da91c67dfe21", [5.0] * 5),
     "cooldown": ("timing.cooldown", "9869fb3d76a36103", E_COOLDOWNS),
 }
 
@@ -274,22 +255,10 @@ def _fight(
         "deterministic": True,
     }
     config.update(overrides)
-    return calculate_fight_damage(
-        dict(stats),
-        abilities,
-        [],
-        FightConfig(**config),
-        score_only=score_only,
-        champion_options=options,
-    )
+    return calculate_fight_damage(dict(stats), abilities, [], FightConfig(**config), score_only=score_only, champion_options=options)
 
 
-def _pipeline_fight(
-    options: dict | None = None,
-    *,
-    score_only: bool = False,
-    **overrides,
-) -> dict:
+def _pipeline_fight(options: dict | None = None, *, score_only: bool = False, **overrides) -> dict:
     """Pipeline fight (real champion stats) for the registered surface.
 
     ``auto_attack_uptime=1.0`` rides the legacy mode (the explicit value
@@ -309,13 +278,7 @@ def _pipeline_fight(
         "champion_options": options or {},
     }
     params.update(overrides)
-    return run_fight(
-        copy.deepcopy(get_champion(DATA_KEY)),
-        _LEVEL,
-        [],
-        FightParams(**params),
-        score_only=score_only,
-    )
+    return run_fight(copy.deepcopy(get_champion(DATA_KEY)), _LEVEL, [], FightParams(**params), score_only=score_only)
 
 
 def _json(result: dict) -> str:
@@ -337,9 +300,7 @@ def _approx_times(times: list[float]) -> list:
 
 
 class TestSourceEvidence:
-    def test_e_effects_carry_the_passive_empower_minion_and_reset_prose(
-        self,
-    ) -> None:
+    def test_e_effects_carry_the_passive_empower_minion_and_reset_prose(self) -> None:
         """The cached E data carries all four effects verbatim: the
         passive steroid prose (effects[0], % maximum health 2..3.2), the
         active empower prose with the 4s window + the missing-health amp
@@ -347,20 +308,9 @@ class TestSourceEvidence:
         reset prose (effects[3]) with NO leveling (so no atom can exist
         for it)."""
         e = get_champion(DATA_KEY)["abilities"]["E"][0]
-        assert e["effects"][0]["description"] == (
-            "Passive: Dr. Mundo gains bonus attack damage."
-        )
-        assert e["effects"][0]["leveling"][0]["modifiers"][0]["values"] == [
-            2,
-            2.3,
-            2.6,
-            2.9,
-            3.2,
-        ]
-        assert (
-            e["effects"][0]["leveling"][0]["modifiers"][0]["units"]
-            == ["% maximum health"] * 5
-        )
+        assert e["effects"][0]["description"] == ("Passive: Dr. Mundo gains bonus attack damage.")
+        assert e["effects"][0]["leveling"][0]["modifiers"][0]["values"] == [2, 2.3, 2.6, 2.9, 3.2]
+        assert e["effects"][0]["leveling"][0]["modifiers"][0]["units"] == ["% maximum health"] * 5
         assert e["effects"][1]["description"] == (
             "Active: Dr. Mundo empowers his next basic attack within 4 "
             "seconds to have an uncancellable windup, gain 50 bonus range, "
@@ -376,9 +326,7 @@ class TestSourceEvidence:
             "is increased to 140% against minions and 140% against "
             "monsters."
         )
-        assert e["effects"][3]["description"] == (
-            "Blunt Force Trauma resets Dr. Mundo's basic attack timer."
-        )
+        assert e["effects"][3]["description"] == ("Blunt Force Trauma resets Dr. Mundo's basic attack timer.")
         assert e["effects"][3]["leveling"] == []  # no leveling -> no atom
 
     def test_e_cost_is_health_and_cooldown_is_sourced(self) -> None:
@@ -392,9 +340,7 @@ class TestSourceEvidence:
         assert e["damageType"] == "PHYSICAL_DAMAGE"
         assert e["targeting"] == "Auto"
 
-    def test_minimum_bonus_physical_damage_leveling_is_flat_plus_bonus_health(
-        self,
-    ) -> None:
+    def test_minimum_bonus_physical_damage_leveling_is_flat_plus_bonus_health(self) -> None:
         """The active's minimum bonus is 5/15/25/35/45 flat plus 5%
         bonus health at every rank (effects[1], leveling[0])."""
         e = get_champion(DATA_KEY)["abilities"]["E"][0]
@@ -417,11 +363,7 @@ class TestSourceEvidence:
         - NO row sources effects[3]: the reset prose has no leveling, so
           the reset is a typed rule declaration, not a leveling row."""
         catalog = json.loads(_CATALOG_PATH.read_text(encoding="utf-8"))
-        catalog_e = [
-            r
-            for r in catalog["objects"][CATALOG_KEY]
-            if r["source"].startswith(f"{CATALOG_KEY}.E[")
-        ]
+        catalog_e = [r for r in catalog["objects"][CATALOG_KEY] if r["source"].startswith(f"{CATALOG_KEY}.E[")]
         live_e = list(atomize_abilities(CATALOG_KEY, get_champion(DATA_KEY))["E"])
         assert len(catalog_e) == len(live_e) == 14
         for row in catalog_e + live_e:
@@ -449,19 +391,9 @@ class TestSourceEvidence:
         assert dr_mundo_module.parse_abilities is not None
         assert get_champion(DATA_KEY)["name"] == CHAMPION
         meta = get_champion_options_meta(CHAMPION)
-        assert [o["key"] for o in meta["options"]] == [
-            "mundo_missing_health_percent",
-            "r_nearby_champions",
-            "e_reset_throughput",
-        ]
-        assert any(
-            "e_reset_throughput" in text and "Trait_AttackReset" in text
-            for text in meta["assumptions"]
-        )
-        assert not any(
-            "resets the attack timer, which is not modeled as extra attacks" in text
-            for text in meta["assumptions"]
-        )
+        assert [o["key"] for o in meta["options"]] == ["mundo_missing_health_percent", "r_nearby_champions", "e_reset_throughput"]
+        assert any("e_reset_throughput" in text and "Trait_AttackReset" in text for text in meta["assumptions"])
+        assert not any("resets the attack timer, which is not modeled as extra attacks" in text for text in meta["assumptions"])
 
 
 # ---------------------------------------------------------------------------
@@ -488,9 +420,7 @@ class TestEmpoweredAutoBaseline:
         assert e["cooldown"] == pytest.approx(_E_CD, abs=1e-9)
         assert e.get("resource_cost") is None  # HEALTH costs are not modeled
 
-    def test_the_4s_window_is_prose_only_and_the_amp_caps_at_70_percent(
-        self,
-    ) -> None:
+    def test_the_4s_window_is_prose_only_and_the_amp_caps_at_70_percent(self) -> None:
         """The window is sourced prose ("within 4 seconds", effects[1]) —
         never an atom (S1).  The amp prose "0% : 40% (based on Dr. Mundo's
         missing health)" resolves through the module's E_MAX_* constants
@@ -514,13 +444,9 @@ class TestEmpoweredAutoBaseline:
         on = _fight({OPTION_KEY: True})
         for result in (off, on):
             row = result["breakdown"]["E"]
-            assert row["total_damage"] / row["casts"] == pytest.approx(
-                _E_SWING, abs=1e-9
-            )
+            assert row["total_damage"] / row["casts"] == pytest.approx(_E_SWING, abs=1e-9)
 
-    def test_the_passive_steroid_and_the_amp_are_unchanged_by_the_option(
-        self,
-    ) -> None:
+    def test_the_passive_steroid_and_the_amp_are_unchanged_by_the_option(self) -> None:
         """Parse-level: the option leaves the stat_buff and the amped
         total_raw byte-identical (today the key is inert; post-contract
         the payload switch touches only empowers_next_auto)."""
@@ -565,11 +491,7 @@ class TestOptionContract:
         precedent)."""
         meta = get_champion_options_meta(CHAMPION)
         keys = [o["key"] for o in meta["options"]]
-        assert keys == [
-            "mundo_missing_health_percent",
-            "r_nearby_champions",
-            OPTION_KEY,
-        ]
+        assert keys == ["mundo_missing_health_percent", "r_nearby_champions", OPTION_KEY]
         option = next(o for o in meta["options"] if o["key"] == OPTION_KEY)
         assert option["type"] == "bool"
         assert option["default"] is False
@@ -591,9 +513,7 @@ class TestOptionContract:
         assert isinstance(empower, dict)
         assert _empower_hits(empower) == 1
         assert _empower_burst_attack_speed(empower) > 0  # self-supplying swings
-        assert on["E"]["stat_buff"] == {
-            "bonus_attack_damage": pytest.approx(_E_AD_BUFF)
-        }
+        assert on["E"]["stat_buff"] == {"bonus_attack_damage": pytest.approx(_E_AD_BUFF)}
         assert on["E"]["total_raw"] == pytest.approx(_E_BONUS_RAW, abs=1e-9)
 
     def test_junk_option_values_fail_closed_to_the_default(self) -> None:
@@ -611,9 +531,7 @@ class TestOptionContract:
         attacks" assumption is replaced by a line documenting the
         e_reset_throughput option (the w_kill_assertion precedent)."""
         meta = get_champion_options_meta(CHAMPION)
-        assert not any(
-            "not modeled as extra attacks" in text for text in meta["assumptions"]
-        )
+        assert not any("not modeled as extra attacks" in text for text in meta["assumptions"])
         assert any(OPTION_KEY in text for text in meta["assumptions"])
 
 
@@ -658,10 +576,7 @@ class TestOptedInResetSchedule:
         result = _fight({OPTION_KEY: True})
         assert result["breakdown"]["auto_attacks"]["count"] == _ON_AUTOS
         assert result["breakdown"]["E"]["casts"] == 2
-        assert (
-            result["breakdown"]["auto_attacks"]["count"]
-            + result["breakdown"]["E"]["casts"]
-        ) == 12
+        assert (result["breakdown"]["auto_attacks"]["count"] + result["breakdown"]["E"]["casts"]) == 12
 
     def test_damage_delta_from_the_reference_fight(self) -> None:
         """E row 2 x 212.45377142857143 = 424.9075428571429 (UNCHANGED);
@@ -670,26 +585,14 @@ class TestOptedInResetSchedule:
         2601.209142857143 off (+255.0504 = 2 x 127.5252)."""
         on = _fight({OPTION_KEY: True})
         off = _fight(None)
-        assert on["breakdown"]["E"]["total_damage"] == pytest.approx(
-            2 * _E_SWING, abs=1e-6
-        )
-        assert on["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(
-            _ON_AUTOS * _AUTO_HIT, abs=1e-6
-        )
-        assert off["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(
-            _OFF_AUTOS * _AUTO_HIT, abs=1e-6
-        )
-        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            off["breakdown"]["Q"]["total_damage"], abs=1e-9
-        )
-        assert on["breakdown"]["W"]["total_damage"] == pytest.approx(
-            off["breakdown"]["W"]["total_damage"], abs=1e-9
-        )
+        assert on["breakdown"]["E"]["total_damage"] == pytest.approx(2 * _E_SWING, abs=1e-6)
+        assert on["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(_ON_AUTOS * _AUTO_HIT, abs=1e-6)
+        assert off["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(_OFF_AUTOS * _AUTO_HIT, abs=1e-6)
+        assert on["breakdown"]["Q"]["total_damage"] == pytest.approx(off["breakdown"]["Q"]["total_damage"], abs=1e-9)
+        assert on["breakdown"]["W"]["total_damage"] == pytest.approx(off["breakdown"]["W"]["total_damage"], abs=1e-9)
         assert off["total_damage"] == pytest.approx(_OFF_TOTAL, abs=1e-6)
         assert on["total_damage"] == pytest.approx(_ON_TOTAL, abs=1e-6)
-        assert on["total_damage"] - off["total_damage"] == pytest.approx(
-            2 * _AUTO_HIT, abs=1e-6
-        )
+        assert on["total_damage"] - off["total_damage"] == pytest.approx(2 * _AUTO_HIT, abs=1e-6)
 
 
 # ---------------------------------------------------------------------------
@@ -708,15 +611,11 @@ class TestOneRotationAndZeroAuto:
         on = _fight({OPTION_KEY: True}, auto_attack_uptime=0.0)
         assert _json(off) == _json(on)
         assert on["breakdown"]["E"]["casts"] == 2
-        assert on["breakdown"]["E"]["total_damage"] == pytest.approx(
-            2 * _E_SWING, abs=1e-6
-        )
+        assert on["breakdown"]["E"]["total_damage"] == pytest.approx(2 * _E_SWING, abs=1e-6)
         assert on["total_damage"] == pytest.approx(_ZERO_UPTIME_TOTAL, abs=1e-6)
         assert on["breakdown"]["auto_attacks"]["count"] == 0
 
-    def test_one_rotation_without_auto_stream_unchanged_with_the_option(
-        self,
-    ) -> None:
+    def test_one_rotation_without_auto_stream_unchanged_with_the_option(self) -> None:
         """One-rotation mode without an auto stream: the single E cast
         carries its own swing and the option changes nothing (byte-
         identical on/off)."""
@@ -830,8 +729,6 @@ class TestFailClosedValidation:
         assert default_body["auto_attacks"]["count"] == 7
         assert on_body["auto_attacks"]["count"] == 9
         assert on_body["E"]["casts"] == 2
-        assert default_body["E"]["total_damage"] == pytest.approx(
-            on_body["E"]["total_damage"], abs=0.05
-        )
+        assert default_body["E"]["total_damage"] == pytest.approx(on_body["E"]["total_damage"], abs=0.05)
         assert on_body["Q"]["casts"] == 3
         assert on_body["W"]["casts"] == 1

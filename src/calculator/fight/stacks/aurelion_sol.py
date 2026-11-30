@@ -2,12 +2,13 @@ from typing import Any
 
 from ...cast_event_row import cast_ordinal, cast_slot
 from ...cast_event_row import cast_time as cast_event_time
-from ...champions.aurelion_sol_stardust import (_Q_BURSTS_PER_CHANNEL, _STARDUST_PER_Q_BURST, AURELION_SOL_STARDUST_RULE,)
+from ...champions.aurelion_sol_stardust import _Q_BURSTS_PER_CHANNEL, _STARDUST_PER_Q_BURST, AURELION_SOL_STARDUST_RULE
 from ...champions.shared_option_keys import AURELION_SOL_STARDUST_STACKS
 from ..config import _seeded_option_stacks
 from ..results import RotationResult
 from ..state import FightState
 from .account import StackEvent, _resource_ledger, _StackAccount, walks_for
+
 
 def _add_aurelion_sol_stardust(state: FightState, rotation: RotationResult) -> None:
     if not walks_for(state, "Aurelion Sol"):
@@ -21,7 +22,7 @@ def _add_aurelion_sol_stardust(state: FightState, rotation: RotationResult) -> N
     milestones: list[dict[str, Any]] = []
     q_casts = [event for event in rotation.cast_events if cast_slot(event) == "Q"]
     timed = not (state.one_rotation or state.auto_attacks_only)
-    bursts_per_cast = (int(state.fight_duration_seconds) if timed else _Q_BURSTS_PER_CHANNEL)
+    bursts_per_cast = int(state.fight_duration_seconds) if timed else _Q_BURSTS_PER_CHANNEL
     if q_casts and bursts_per_cast > 0:
         for cast in q_casts:
             cast_time = cast_event_time(cast)
@@ -45,9 +46,9 @@ def _add_aurelion_sol_stardust(state: FightState, rotation: RotationResult) -> N
                     )
                 )
     else:
-        account.add(StackEvent("gain", 0.0, 0.0, "q_burst_champion", accepted=False, reason="no_q_burst_event",))
+        account.add(StackEvent("gain", 0.0, 0.0, "q_burst_champion", accepted=False, reason="no_q_burst_event"))
 
-    for source in ("champion_takedown", "e_champion_seconds", "e_kill_bounty", "r_multihit", "minion_farm",):
+    for source in ("champion_takedown", "e_champion_seconds", "e_kill_bounty", "r_multihit", "minion_farm"):
         account.add(
             StackEvent(
                 "gain",
@@ -59,7 +60,7 @@ def _add_aurelion_sol_stardust(state: FightState, rotation: RotationResult) -> N
                 fields={"event": source, "event_time": 0.0},
             )
         )
-    account.add(StackEvent("gain", 0.0, 0.0, "stardust_event_without_identity", accepted=False, reason="missing_identity",))
+    account.add(StackEvent("gain", 0.0, 0.0, "stardust_event_without_identity", accepted=False, reason="missing_identity"))
 
     step = AURELION_SOL_STARDUST_RULE.execute_breakpoint_stacks
     milestone = seeded // step * step + step
@@ -71,8 +72,7 @@ def _add_aurelion_sol_stardust(state: FightState, rotation: RotationResult) -> N
                 "threshold_count": milestone,
                 "q_burst_maxhp_pct": (AURELION_SOL_STARDUST_RULE.q_burst_maxhp_pct_per_100 * k),
                 "e_execute_threshold_pct": (
-                    AURELION_SOL_STARDUST_RULE.e_execute_base_pct
-                    + AURELION_SOL_STARDUST_RULE.e_execute_pct_per_100 * k
+                    AURELION_SOL_STARDUST_RULE.e_execute_base_pct + AURELION_SOL_STARDUST_RULE.e_execute_pct_per_100 * k
                 ),
                 "execute_pct_delta": AURELION_SOL_STARDUST_RULE.e_execute_pct_per_100,
                 "mechanical": False,

@@ -25,6 +25,7 @@ _BACKSTAB_BONUS_AD_RATIO = data_value(spell_object("Shaco", "ShacoPassive"), "At
 
 BACKSTAB_CRIT_EFFECTIVENESS = 1.0
 
+
 @ability_slot()
 def _backstab(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     flat = extract_named(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target, level=ctx.level)
@@ -33,7 +34,7 @@ def _backstab(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         return None
 
     attacks = max(0, int(ctx.option("p_procs")))
-    entry = on_hit_entry(ability_name(ability), per_hit, "physical", crit_effectiveness=BACKSTAB_CRIT_EFFECTIVENESS,)
+    entry = on_hit_entry(ability_name(ability), per_hit, "physical", crit_effectiveness=BACKSTAB_CRIT_EFFECTIVENESS)
     entry["on_hit"]["max_procs"] = attacks
     entry["detail"] = (
         f"{attacks} attack(s) from behind for {per_hit:.2f} bonus physical "
@@ -43,15 +44,17 @@ def _backstab(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
+
 _backstab.phase = ONHIT
+
 
 @ranked_slot
 def _jack_in_the_box(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
-    attacks = min(max(int(ctx.options.get("w_box_attacks", _BOX_MAX_ATTACKS)), 1), _BOX_MAX_ATTACKS,)
+    attacks = min(max(int(ctx.options.get("w_box_attacks", _BOX_MAX_ATTACKS)), 1), _BOX_MAX_ATTACKS)
     per_shot = extract_named(ability, "Increased Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_shot * attacks, "magic",)
-    entry["parts"] = (DamagePart("magic", per_shot, count=attacks, time_offset=0.0, hit_interval=_BOX_ATTACK_INTERVAL,),)
-    entry["control_events"] = (ControlEvent("fear", extract_value(ability, "Fear Duration", rank), time_offset=0.0,),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_shot * attacks, "magic")
+    entry["parts"] = (DamagePart("magic", per_shot, count=attacks, time_offset=0.0, hit_interval=_BOX_ATTACK_INTERVAL),)
+    entry["control_events"] = (ControlEvent("fear", extract_value(ability, "Fear Duration", rank), time_offset=0.0),)
     entry["event_order_certified"] = "sourced box attack cadence"
     entry["detail"] = (
         f"Box fires {attacks} shot(s) at {_BOX_ATTACK_INTERVAL:g}s intervals "
@@ -60,18 +63,20 @@ def _jack_in_the_box(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
     )
     return entry
 
+
 def _two_shiv_row(ctx: SlotCtx) -> str:
     return "Increased Damage" if bool(ctx.option("e_execute")) else "Magic Damage"
 
+
 def _two_shiv_detail(ctx: SlotCtx) -> str:
     return (
-        "increased-by-50% damage against a target below 30% of its maximum "
-        "health (sourced Increased Damage row)"
+        "increased-by-50% damage against a target below 30% of its maximum " "health (sourced Increased Damage row)"
         if bool(ctx.option("e_execute"))
         else "base Magic Damage row (target above 30% of its maximum health)"
     )
 
-_two_shiv_poison = named_damage(_two_shiv_row, "magic", event_order_certified="single_hit", detail=_two_shiv_detail,)
+
+_two_shiv_poison = named_damage(_two_shiv_row, "magic", event_order_certified="single_hit", detail=_two_shiv_detail)
 
 _CLONE_LIFETIME = CachedSentence(
     re.compile(r"controllable clone for up to (?P<value>\d+(?:\.\d+)?) seconds"),
@@ -79,6 +84,7 @@ _CLONE_LIFETIME = CachedSentence(
 )
 _CLONE_FALLBACK_WINDOW = 0.0
 _CLONE_MAX_ATTACKS = 30
+
 
 @ranked_slot
 def _hallucinate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -104,7 +110,7 @@ def _hallucinate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
                 hit_interval=1.0 / max(0.1, float(ctx.stat("attack_speed"))),
             )
         )
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), explosion + per_clone_hit * clone_attacks, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), explosion + per_clone_hit * clone_attacks, "magic")
     entry["parts"] = tuple(parts)
     entry["detail"] = (
         f"clone death-explosion ({explosion:g} magic) plus "
@@ -114,6 +120,7 @@ def _hallucinate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         "r_clone_attacks option"
     )
     return entry
+
 
 PACKET_SHA256 = "3a7a57f56c3c5d06404558fb69b2bdac0244775181a3b338c6cf369b8f328ffa"
 
@@ -128,37 +135,23 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 )
 ASSUMPTIONS.extend(
     [
-        "W (Jack in the Box) is a summoned trap: the sprung box fires "
-        "every 0.5s for its 5-second lifetime.",
-        "That is 10 shots max; w_box_attacks is the player-controlled "
-        "uptime and defaults to the full sourced volley.",
-        "The fight model is a single-target duel, so the box always uses "
-        "its Increased Damage row.",
-        "It never uses the plain Magic Damage row, which the box reads "
-        "only when it attacks more than one target.",
-        "The sprung box applies its sourced fear at the first volley "
-        "hit; the instant root and slow remain utility.",
-        "Box HP, arm time, trigger radius and leash range are state "
-        "outside the damage model.",
-        "E (Two-Shiv Poison) prices the base Magic Damage row by "
-        "default: the deterministic target is above 30% maximum health.",
-        "e_execute=True prices the sourced Increased Damage row for "
-        "targets below 30% max health.",
+        "W (Jack in the Box) is a summoned trap: the sprung box fires " "every 0.5s for its 5-second lifetime.",
+        "That is 10 shots max; w_box_attacks is the player-controlled " "uptime and defaults to the full sourced volley.",
+        "The fight model is a single-target duel, so the box always uses " "its Increased Damage row.",
+        "It never uses the plain Magic Damage row, which the box reads " "only when it attacks more than one target.",
+        "The sprung box applies its sourced fear at the first volley " "hit; the instant root and slow remain utility.",
+        "Box HP, arm time, trigger radius and leash range are state " "outside the damage model.",
+        "E (Two-Shiv Poison) prices the base Magic Damage row by " "default: the deterministic target is above 30% maximum health.",
+        "e_execute=True prices the sourced Increased Damage row for " "targets below 30% max health.",
         "That row is 105/142.5/180/217.5/255 + 120% bonus AD + 90% AP by rank.",
         "R (Hallucinate) prices the clone death-explosion Magic Damage.",
-        "The controllable clone's basic attacks are r_clone_attacks, "
-        "default 0: the player does not command the clone to attack.",
-        "Each clone attack deals 75% of Shaco's total AD physical damage "
-        "(wiki Pets prose, module constant).",
-        "P (Backstab) adds 20 : 31.18 (based on level) + 20% bonus AD "
-        "physical damage to an attack that lands from behind.",
-        "Position is not a request input, so p_procs is the number of "
-        "attacks that land there and defaults to 1.",
+        "The controllable clone's basic attacks are r_clone_attacks, " "default 0: the player does not command the clone to attack.",
+        "Each clone attack deals 75% of Shaco's total AD physical damage " "(wiki Pets prose, module constant).",
+        "P (Backstab) adds 20 : 31.18 (based on level) + 20% bonus AD " "physical damage to an attack that lands from behind.",
+        "Position is not a request input, so p_procs is the number of " "attacks that land there and defaults to 1.",
         "That default is the attack Deceive blinks Shaco behind the target for.",
-        "The bonus modifies the attack rather than applying on-hit "
-        "(spelleffects = basic), so item on-hit effects do not proc.",
-        "It IS affected by critical strike modifiers (cached P effect "
-        "0), priced at full effectiveness.",
+        "The bonus modifies the attack rather than applying on-hit " "(spelleffects = basic), so item on-hit effects do not proc.",
+        "It IS affected by critical strike modifiers (cached P effect " "0), priced at full effectiveness.",
         "The crit is priced probability-weighted, as the swing's crit share.",
     ]
 )

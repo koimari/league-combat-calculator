@@ -27,6 +27,7 @@ TIER_RESTORE = 0.0
 
 TIER_CAST = 1.0
 
+
 @dataclass(frozen=True, slots=True)
 class ResourceEvent:
     owner: str
@@ -39,6 +40,7 @@ class ResourceEvent:
     tier: float = TIER_RESTORE
     atoms: tuple[tuple[str, str], ...] = ()
     detail: Mapping[str, Any] = field(default_factory=dict)
+
 
 @dataclass(frozen=True, slots=True)
 class ResourceReceipt:
@@ -80,6 +82,7 @@ class ResourceReceipt:
         if self.detail:
             row["detail"] = dict(self.detail)
         return row
+
 
 def _validate_event_shape(event: ResourceEvent, *, owner: str, kind: str) -> None:
     if event.owner != owner:

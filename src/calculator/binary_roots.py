@@ -9,9 +9,11 @@ from typing import Any
 _BIN_DIR = Path(__file__).resolve().parents[2] / "data" / "bin" / "characters"
 _NONALNUM = re.compile(r"[^a-z0-9]")
 
+
 @cache
 def champion_key(name: str) -> str:
     return _NONALNUM.sub("", str(name).lower())
+
 
 def _dig(obj: object, *keys: str, want: type | tuple[type, ...], label: str) -> Any:
     node: object = obj
@@ -21,6 +23,7 @@ def _dig(obj: object, *keys: str, want: type | tuple[type, ...], label: str) -> 
         raise RuntimeError(f"{label}: {'.'.join(keys)} not found or unusable")
     return node
 
+
 def _snapped(value: Any, label: str) -> float:
     try:
         number = float(value)
@@ -29,6 +32,7 @@ def _snapped(value: Any, label: str) -> float:
     if not math.isfinite(number):
         raise RuntimeError(f"{label}: non-finite")
     return float(f"{number:.6g}")
+
 
 @cache
 def character_bin(champion_name: str) -> dict[str, Any]:
@@ -43,6 +47,7 @@ def character_bin(champion_name: str) -> dict[str, Any]:
         raise RuntimeError(f"character binary is not an object: {path}")
     return payload
 
+
 @cache
 def spell_object(champion_name: str, script_name: str) -> dict[str, Any]:
     wanted = script_name.lower()
@@ -54,6 +59,7 @@ def spell_object(champion_name: str, script_name: str) -> dict[str, Any]:
             return obj
     raise RuntimeError(f"{champion_name}: spell object {script_name!r} not found in its binary")
 
+
 @cache
 def character_record_root(champion_name: str) -> dict[str, Any]:
     payload = character_bin(champion_name)
@@ -62,6 +68,7 @@ def character_record_root(champion_name: str) -> dict[str, Any]:
         if isinstance(value, dict) and key.lower().endswith(wanted):
             return value
     raise RuntimeError(f"{champion_name}: CharacterRecords/Root not found in its binary")
+
 
 @cache
 def basic_attack_value(champion_name: str, field: str) -> float | None:
@@ -72,11 +79,13 @@ def basic_attack_value(champion_name: str, field: str) -> float | None:
         return None
     return _snapped(attack[field], f"{champion_name} basicAttack {field}")
 
+
 def record_value(root: Mapping[str, Any], field: str) -> float:
     entry = root.get(field)
     if not isinstance(entry, Mapping) or "baseValue" not in entry:
         raise RuntimeError(f"record field {field!r} not found")
     return _snapped(entry["baseValue"], f"record field {field!r} baseValue")
+
 
 def _breakpoint_level(step: Any) -> float:
     if isinstance(step, dict) and "mLevel" in step:
@@ -84,6 +93,7 @@ def _breakpoint_level(step: Any) -> float:
         if isinstance(level, (int, float)):
             return float(level)
     raise RuntimeError(f"calculation breakpoint row without a numeric mLevel: {step!r}")
+
 
 def _breakpoint_parts(spell_obj: dict[str, Any], calculation_name: str) -> list[dict[str, Any]]:
     parts = []
@@ -93,6 +103,7 @@ def _breakpoint_parts(spell_obj: dict[str, Any], calculation_name: str) -> list[
         subpart = part.get("mSubpart")
         parts.append(subpart if isinstance(subpart, dict) else part)
     return parts
+
 
 def calculation_breakpoint_value(spell_obj: dict[str, Any], calculation_name: str, level: int) -> float:
     tiers = calculation_breakpoints(spell_obj, calculation_name)
@@ -104,6 +115,7 @@ def calculation_breakpoint_value(spell_obj: dict[str, Any], calculation_name: st
             reached = sum(1 for step in steps if _breakpoint_level(step) <= level)
             return tiers[reached]
     raise RuntimeError(f"calculation {calculation_name!r}: no level-breakpoint formula part")
+
 
 def calculation_breakpoints(spell_obj: dict[str, Any], calculation_name: str) -> tuple[float, ...]:
     for part in _breakpoint_parts(spell_obj, calculation_name):
@@ -128,19 +140,15 @@ def calculation_breakpoints(spell_obj: dict[str, Any], calculation_name: str) ->
             return tuple(_snapped(tier, label) for tier in tiers)
     raise RuntimeError(f"calculation {calculation_name!r}: no level-breakpoint formula part")
 
+
 def _formula_parts(spell_obj: dict[str, Any], calculation_name: str) -> list:
     parts = _dig(
-        spell_obj,
-        "mSpell",
-        "mSpellCalculations",
-        calculation_name,
-        "mFormulaParts",
-        want=list,
-        label=f"calculation {calculation_name!r}",
+        spell_obj, "mSpell", "mSpellCalculations", calculation_name, "mFormulaParts", want=list, label=f"calculation {calculation_name!r}"
     )
     if not parts:
         raise RuntimeError(f"calculation {calculation_name!r} has no formula parts")
     return parts
+
 
 def calculation_interpolation(spell_obj: dict[str, Any], calculation_name: str) -> tuple[float, float]:
     parts = _formula_parts(spell_obj, calculation_name)
@@ -148,7 +156,8 @@ def calculation_interpolation(spell_obj: dict[str, Any], calculation_name: str) 
     if len(matches) != 1:
         raise RuntimeError(f"calculation {calculation_name!r}: expected one interpolation part, " f"found {len(matches)}")
     label = f"calculation {calculation_name!r} interpolation"
-    return (_snapped(matches[0]["mStartValue"], f"{label} start"), _snapped(matches[0]["mEndValue"], f"{label} end"),)
+    return (_snapped(matches[0]["mStartValue"], f"{label} start"), _snapped(matches[0]["mEndValue"], f"{label} end"))
+
 
 def _calculation_scalar(spell_obj: dict[str, Any], calculation_name: str, field: str, label: str) -> float:
     parts = _formula_parts(spell_obj, calculation_name)
@@ -157,18 +166,22 @@ def _calculation_scalar(spell_obj: dict[str, Any], calculation_name: str, field:
         raise RuntimeError(f"calculation {calculation_name!r}: expected one {label} part, " f"found {len(matches)}")
     return _snapped(matches[0][field], f"calculation {calculation_name!r} {label}")
 
+
 def calculation_coefficient(spell_obj: dict[str, Any], calculation_name: str) -> float:
     return _calculation_scalar(spell_obj, calculation_name, "mCoefficient", "coefficient")
 
+
 def calculation_constant(spell_obj: dict[str, Any], calculation_name: str) -> float:
     return _calculation_scalar(spell_obj, calculation_name, "mNumber", "number")
+
 
 def calculation_stat_coefficient(spell_obj: dict[str, Any], calculation_name: str, stat: int) -> float:
     parts = _formula_parts(spell_obj, calculation_name)
     matches = [part for part in parts if isinstance(part, dict) and part.get("mStat") == stat and "mCoefficient" in part]
     if len(matches) != 1:
         raise RuntimeError(f"calculation {calculation_name!r}: expected one coefficient for " f"mStat {stat}, found {len(matches)}")
-    return _snapped(matches[0]["mCoefficient"], f"calculation {calculation_name!r} mStat {stat} coefficient",)
+    return _snapped(matches[0]["mCoefficient"], f"calculation {calculation_name!r} mStat {stat} coefficient")
+
 
 def calculation_coefficients(spell_obj: dict[str, Any], calculation_name: str) -> tuple[float, ...]:
     coefficients = []
@@ -178,6 +191,7 @@ def calculation_coefficients(spell_obj: dict[str, Any], calculation_name: str) -
             raise RuntimeError(f"{label}: missing")
         coefficients.append(_snapped(part["mCoefficient"], label))
     return tuple(coefficients)
+
 
 def _data_value_at_index(spell_obj: dict[str, Any], value_name: str, value_index: int, index_label: str) -> float:
     label = f"DataValue {value_name!r}"
@@ -192,6 +206,7 @@ def _data_value_at_index(spell_obj: dict[str, Any], value_name: str, value_index
         return _snapped(values[value_index], f"{label} {index_label}")
     raise RuntimeError(f"{label} not found")
 
+
 def uniform_spell_field(spell_obj: dict[str, Any], field: str) -> float:
     label = f"spell field {field!r}"
     row = _dig(spell_obj, "mSpell", field, want=(list, int, float), label=label)
@@ -202,15 +217,18 @@ def uniform_spell_field(spell_obj: dict[str, Any], field: str) -> float:
         raise RuntimeError(f"{label}: ranks differ ({sorted(values)})")
     return values.pop()
 
+
 def missile_movement_field(spell_obj: dict[str, Any], field: str) -> float:
     label = f"missile movement field {field!r}"
-    value = _dig(spell_obj, "mSpell", "mMissileSpec", "movementComponent", field, want=(int, float), label=label,)
+    value = _dig(spell_obj, "mSpell", "mMissileSpec", "movementComponent", field, want=(int, float), label=label)
     if isinstance(value, bool):
         raise RuntimeError(f"{label}: a bool is not a number")
     return _snapped(value, label)
 
+
 def data_value(spell_obj: dict[str, Any], value_name: str) -> float:
     return _data_value_at_index(spell_obj, value_name, 0, "first value")
+
 
 def data_value_at_rank(spell_obj: dict[str, Any], value_name: str, rank: int) -> float:
     if isinstance(rank, bool) or rank < 1:

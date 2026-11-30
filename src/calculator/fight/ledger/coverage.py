@@ -11,6 +11,7 @@ from ...trigger_stream import Stream, authored_triggers
 from ..state import FightState
 from .breakdown import source_casts, source_damage_events, source_total_damage
 
+
 def _event_timeline_coverage(
     breakdown: Mapping[str, Any],
     ability_damages: dict[str, dict[str, Any]],
@@ -38,12 +39,12 @@ def _event_timeline_coverage(
             event_total = 0.0
             for event in damage_events:
                 event_total += float(event["damage"])
-                if (not has_boundary and isinstance(event, dict) and event.get("event_precision") == "cast_boundary"):
+                if not has_boundary and isinstance(event, dict) and event.get("event_precision") == "cast_boundary":
                     has_boundary = True
         if has_boundary:
             coarse.append(key)
             continue
-        if event_total is not None and math.isclose(event_total, row_total, rel_tol=1e-9, abs_tol=1e-6,):
+        if event_total is not None and math.isclose(event_total, row_total, rel_tol=1e-9, abs_tol=1e-6):
             exact.append(key)
             continue
         entry_casts = source_casts(entry)
@@ -97,20 +98,22 @@ def _event_timeline_coverage(
         )
     return coverage
 
-def _control_armed_holder_shields(items: Iterable[dict[str, Any]],) -> tuple[ally_packet.AllyPacketSlot, ...]:
+
+def _control_armed_holder_shields(items: Iterable[dict[str, Any]]) -> tuple[ally_packet.AllyPacketSlot, ...]:
     return tuple(
         slot
         for slots in ally_packet.resolve_slots([item_effects.resolved_item_name(item) for item in items]).values()
         for slot in slots
-        if slot.trigger is PacketTrigger.CROWD_CONTROL
-        and slot.emits(PacketKind.SHIELD, Recipients.SELF)
+        if slot.trigger is PacketTrigger.CROWD_CONTROL and slot.emits(PacketKind.SHIELD, Recipients.SELF)
     )
+
 
 class ControlArming(NamedTuple):
     complete: bool
     source: str
     note: str
     armed_by: str
+
 
 def _control_armed_event_coverage(
     items: list[dict[str, Any]],
@@ -136,7 +139,7 @@ def _control_armed_event_coverage(
                 break
         unreviewed = [
             trigger
-            for trigger in authored_triggers(ledger, streams=frozenset({Stream.DAMAGE}), holder=slot.owner,)
+            for trigger in authored_triggers(ledger, streams=frozenset({Stream.DAMAGE}), holder=slot.owner)
             if trigger.is_ability and not trigger.cc_reviewed
         ]
         if not unreviewed:
@@ -152,6 +155,7 @@ def _control_armed_event_coverage(
         )
     return ControlArming(True, "", "", armed_by)
 
+
 def _resolve_timeline_coverage(
     state: FightState,
     items: list[dict[str, Any]],
@@ -163,13 +167,9 @@ def _resolve_timeline_coverage(
     score_only: bool,
 ) -> dict[str, Any]:
     coverage = _event_timeline_coverage(
-        state.breakdown,
-        state.ability_damages,
-        state.cast_order,
-        num_auto_attacks=state.num_auto_attacks,
-        lean=score_only,
+        state.breakdown, state.ability_damages, state.cast_order, num_auto_attacks=state.num_auto_attacks, lean=score_only
     )
-    arming = _control_armed_event_coverage(items, damage_events, control_events, is_melee=bool(state.is_melee),)
+    arming = _control_armed_event_coverage(items, damage_events, control_events, is_melee=bool(state.is_melee))
     if arming.armed_by:
         coverage["control_armed_by"] = arming.armed_by
     if not arming.complete:

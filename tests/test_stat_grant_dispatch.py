@@ -24,12 +24,7 @@ import pytest
 
 from src.calculator.attack_cadence import champion_windup, impact_count
 from src.calculator.champion_loadout import load_public_champion
-from src.calculator.champions.slot_extract import (
-    extract_named,
-    extract_value,
-    find_named_leveling,
-    sum_modifiers,
-)
+from src.calculator.champions.slot_extract import extract_named, extract_value, find_named_leveling, sum_modifiers
 from src.calculator.data_fetcher import fetch_champion_data
 from src.calculator.fight_params import FightParams
 from src.calculator.pipeline import run_fight
@@ -151,9 +146,7 @@ def _buff_window_start(champion, slot, result, **options):
     override = entry.get("auto_attack_override") or {}
     if "active_duration" not in override:
         return 0.0
-    start = next(
-        cast["time"] for cast in result["cast_timeline"] if cast["slot"] == "Q"
-    )
+    start = next(cast["time"] for cast in result["cast_timeline"] if cast["slot"] == "Q")
     # The identity below has no post-window term, so the window must
     # still be open when the fight ends.  Every windowed row here
     # satisfies that; one that stopped would fail here, not silently.
@@ -161,12 +154,8 @@ def _buff_window_start(champion, slot, result, **options):
     return start
 
 
-@pytest.mark.parametrize(
-    ("champion", "slot", "attribute", "quoted"), _ATTACK_SPEED_ROWS
-)
-def test_the_attack_speed_row_is_what_the_slot_grants(
-    champion, slot, attribute, quoted
-):
+@pytest.mark.parametrize(("champion", "slot", "attribute", "quoted"), _ATTACK_SPEED_ROWS)
+def test_the_attack_speed_row_is_what_the_slot_grants(champion, slot, attribute, quoted):
     """A direct parse has no fight window, so the whole row lands."""
     cached = _row(champion, slot, attribute)
     assert cached == pytest.approx(quoted)
@@ -175,12 +164,8 @@ def test_the_attack_speed_row_is_what_the_slot_grants(
     assert entry["stat_buff"]["bonus_attack_speed"] == pytest.approx(cached)
 
 
-@pytest.mark.parametrize(
-    ("champion", "slot", "attribute", "quoted"), _ATTACK_SPEED_ROWS
-)
-def test_the_attack_speed_grant_reaches_the_fights_auto_count(
-    champion, slot, attribute, quoted
-):
+@pytest.mark.parametrize(("champion", "slot", "attribute", "quoted"), _ATTACK_SPEED_ROWS)
+def test_the_attack_speed_grant_reaches_the_fights_auto_count(champion, slot, attribute, quoted):
     """base_AS + AS_ratio x bonus/100, then the autos the rate buys.
 
     One attack timer runs at the build's rate until the buff STARTS and at
@@ -229,9 +214,7 @@ def test_nocturne_doubles_its_row_only_when_the_spell_shield_blocks():
     enhanced = _row("Nocturne", "W", "Enhanced Bonus Attack Speed")
     assert (passive, enhanced) == (50.0, 100.0)
     held = _slot_entry("Nocturne", "W")["stat_buff"]["bonus_attack_speed"]
-    blocked = _slot_entry("Nocturne", "W", w_spellshield_block=True)["stat_buff"][
-        "bonus_attack_speed"
-    ]
+    blocked = _slot_entry("Nocturne", "W", w_spellshield_block=True)["stat_buff"]["bonus_attack_speed"]
     assert held == pytest.approx(passive)
     assert blocked == pytest.approx(enhanced)
     # In a 5-second fight the 5-second enhanced window is fully covered,
@@ -257,16 +240,12 @@ def test_twitch_ambush_grants_its_row_only_once_the_stealth_breaks():
     assert "stat_buff" not in held
     assert "auto_attack_override" not in held
     assert held["total_raw"] == 0.0
-    assert armed["stat_buff"]["bonus_attack_speed"] == pytest.approx(
-        _row("Twitch", "Q", "Bonus Attack Speed")
-    )
+    assert armed["stat_buff"]["bonus_attack_speed"] == pytest.approx(_row("Twitch", "Q", "Bonus Attack Speed"))
 
 
 def test_viego_mist_uptime_scales_the_row_it_grants():
     full = _slot_entry("Viego", "E")["stat_buff"]["bonus_attack_speed"]
-    half = _slot_entry("Viego", "E", e_mist_uptime=50)["stat_buff"][
-        "bonus_attack_speed"
-    ]
+    half = _slot_entry("Viego", "E", e_mist_uptime=50)["stat_buff"]["bonus_attack_speed"]
     assert full == pytest.approx(50.0)
     assert half == pytest.approx(25.0)
 
@@ -274,23 +253,14 @@ def test_viego_mist_uptime_scales_the_row_it_grants():
 def test_lulu_prices_the_self_cast_and_defers_the_ally_one():
     """W's attack speed and R's health are the *self* branch only."""
     self_as = _slot_entry("Lulu", "W")["stat_buff"]["bonus_attack_speed"]
-    ally_as = _slot_entry("Lulu", "W", lulu_whimsy_target="ally")["stat_buff"][
-        "bonus_attack_speed"
-    ]
-    enemy_as = _slot_entry("Lulu", "W", lulu_whimsy_target="enemy")["stat_buff"][
-        "bonus_attack_speed"
-    ]
+    ally_as = _slot_entry("Lulu", "W", lulu_whimsy_target="ally")["stat_buff"]["bonus_attack_speed"]
+    enemy_as = _slot_entry("Lulu", "W", lulu_whimsy_target="enemy")["stat_buff"]["bonus_attack_speed"]
     assert self_as == pytest.approx(30.0)
     assert (ally_as, enemy_as) == (0.0, 0.0)
-    assert (
-        "ally-support scanner"
-        in _slot_entry("Lulu", "W", lulu_whimsy_target="ally")["detail"]
-    )
+    assert "ally-support scanner" in _slot_entry("Lulu", "W", lulu_whimsy_target="ally")["detail"]
 
     health = _slot_entry("Lulu", "R")["stat_buff"]["bonus_health"]
-    ally_health = _slot_entry("Lulu", "R", lulu_wild_growth_target="ally")["stat_buff"][
-        "bonus_health"
-    ]
+    ally_health = _slot_entry("Lulu", "R", lulu_wild_growth_target="ally")["stat_buff"]["bonus_health"]
     # 575 at rank 3 + 55% of the 200 AP row_review supplies.
     assert health == pytest.approx(575.0 + 0.55 * row_review.STATS["ability_power"])
     assert ally_health == 0.0
@@ -299,17 +269,9 @@ def test_lulu_prices_the_self_cast_and_defers_the_ally_one():
 def test_lulu_wild_growth_raises_the_fights_maximum_health():
     build = _build_stats("Lulu")
     result = _fight("Lulu")
-    granted = extract_named(
-        load_public_champion("Lulu")["abilities"]["R"][0],
-        "Bonus Health",
-        3,
-        dict(result["champion_stats"]),
-        {},
-    )
+    granted = extract_named(load_public_champion("Lulu")["abilities"]["R"][0], "Bonus Health", 3, dict(result["champion_stats"]), {})
     assert granted > 0.0
-    assert result["champion_stats"]["health"] == pytest.approx(
-        build["health"] + granted
-    )
+    assert result["champion_stats"]["health"] == pytest.approx(build["health"] + granted)
 
 
 # ---------------------------------------------------------------------------
@@ -325,32 +287,18 @@ def test_olaf_berserker_rage_scales_with_the_declared_missing_health():
     has no stat_buff key.
     """
     ability = load_public_champion("Olaf")["abilities"]["P"][0]
-    at_full_rage = sum_modifiers(
-        find_named_leveling(ability, "Per-Level Scaling", occurrence=0),
-        _LEVEL,
-        level=_LEVEL,
-    )
+    at_full_rage = sum_modifiers(find_named_leveling(ability, "Per-Level Scaling", occurrence=0), _LEVEL, level=_LEVEL)
     assert at_full_rage == pytest.approx(100.0)
     default = _slot_entry("Olaf", "P")["stat_buff"]["bonus_attack_speed"]
     assert default == pytest.approx(0.30 * at_full_rage)
-    assert _slot_entry("Olaf", "P", olaf_missing_health_percent=0)["stat_buff"][
-        "bonus_attack_speed"
-    ] == pytest.approx(0.0)
-    assert _slot_entry("Olaf", "P", olaf_missing_health_percent=100)["stat_buff"][
-        "bonus_attack_speed"
-    ] == pytest.approx(at_full_rage)
+    assert _slot_entry("Olaf", "P", olaf_missing_health_percent=0)["stat_buff"]["bonus_attack_speed"] == pytest.approx(0.0)
+    assert _slot_entry("Olaf", "P", olaf_missing_health_percent=100)["stat_buff"]["bonus_attack_speed"] == pytest.approx(at_full_rage)
 
 
 def test_olaf_ragnarok_grants_attack_damage_and_resistances():
     """10/20/30 + 25% AD, and 10/15/20 armour and magic resistance."""
     entry = _slot_entry("Olaf", "R")
-    ad_row = extract_named(
-        load_public_champion("Olaf")["abilities"]["R"][0],
-        "Bonus Attack Damage",
-        3,
-        dict(row_review.STATS),
-        {},
-    )
+    ad_row = extract_named(load_public_champion("Olaf")["abilities"]["R"][0], "Bonus Attack Damage", 3, dict(row_review.STATS), {})
     resists = _row("Olaf", "R", "Bonus Resistances")
     assert ad_row == pytest.approx(30.0 + 0.25 * row_review.STATS["attack_damage"])
     assert resists == pytest.approx(20.0)
@@ -394,9 +342,7 @@ def test_singed_insanity_potion_amplifies_his_own_poison():
     }
     build = _build_stats("Singed")
     result = _fight("Singed")
-    assert result["champion_stats"]["ability_power"] == pytest.approx(
-        build["ability_power"] + bonus
-    )
+    assert result["champion_stats"]["ability_power"] == pytest.approx(build["ability_power"] + bonus)
     # Q's poison tick and E's fling both carry AP ratios and parse after R.
     assert result["breakdown"]["Q"]["total_damage"] == pytest.approx(72.09, abs=0.05)
     assert result["breakdown"]["E"]["total_damage"] == pytest.approx(148.38, abs=0.05)
@@ -411,24 +357,18 @@ def test_naafiri_hunt_grants_twenty_percent_of_attack_damage():
     assert entry["stat_buff"]["move_speed_percent"] == pytest.approx(30.0)
     build = _build_stats("Naafiri")
     result = _fight("Naafiri")
-    assert result["champion_stats"]["attack_damage"] == pytest.approx(
-        build["attack_damage"] * 1.20
-    )
+    assert result["champion_stats"]["attack_damage"] == pytest.approx(build["attack_damage"] * 1.20)
 
 
 def test_rammus_spiked_shell_sums_both_resistances():
     """percent_of mode reads one stat; this row is 15% of each."""
     entry = _slot_entry("Rammus", "P")
-    expected = 0.15 * row_review.STATS["armor"] + 0.15 * (
-        row_review.STATS["magic_resistance"]
-    )
+    expected = 0.15 * row_review.STATS["armor"] + 0.15 * (row_review.STATS["magic_resistance"])
     assert entry["stat_buff"] == {"bonus_attack_damage": pytest.approx(expected)}
     build = _build_stats("Rammus")
     result = _fight("Rammus")
     assert result["champion_stats"]["attack_damage"] == pytest.approx(
-        build["attack_damage"]
-        + 0.15 * build["armor"]
-        + 0.15 * build["magic_resistance"]
+        build["attack_damage"] + 0.15 * build["armor"] + 0.15 * build["magic_resistance"]
     )
 
 
@@ -436,14 +376,11 @@ def test_nunu_call_of_the_freljord_grants_its_prose_attack_speed():
     from src.calculator.champions import nunu_willump
 
     entry = _slot_entry("Nunu & Willump", "P")
-    assert entry["stat_buff"] == {
-        "bonus_attack_speed": pytest.approx(nunu_willump._P_BONUS_ATTACK_SPEED)
-    }
+    assert entry["stat_buff"] == {"bonus_attack_speed": pytest.approx(nunu_willump._P_BONUS_ATTACK_SPEED)}
     build = _build_stats("Nunu & Willump")
     result = _fight("Nunu & Willump")
     assert result["champion_stats"]["attack_speed"] == pytest.approx(
-        build["attack_speed"]
-        + build["attack_speed_ratio"] * nunu_willump._P_BONUS_ATTACK_SPEED / 100.0
+        build["attack_speed"] + build["attack_speed_ratio"] * nunu_willump._P_BONUS_ATTACK_SPEED / 100.0
     )
 
 
@@ -451,9 +388,7 @@ def test_renata_bailout_prices_the_mean_of_its_own_ramp():
     """0% : 100% effectiveness over 5s averages the two cached rows."""
     ability = load_public_champion("Renata Glasc")["abilities"]["W"][0]
     start = extract_named(ability, "Bonus Attack Speed", 5, dict(row_review.STATS), {})
-    end = extract_named(
-        ability, "Maximum Bonus Attack Speed", 5, dict(row_review.STATS), {}
-    )
+    end = extract_named(ability, "Maximum Bonus Attack Speed", 5, dict(row_review.STATS), {})
     # 30% + 1% per 100 AP, ramping to 60% + 2% per 100 AP at 200 AP.
     assert (start, end) == (pytest.approx(32.0), pytest.approx(64.0))
     entry = _slot_entry("Renata Glasc", "W")
@@ -465,11 +400,7 @@ def test_renata_bailout_prices_the_mean_of_its_own_ramp():
 def test_varus_living_vengeance_is_off_until_a_takedown_arms_it():
     """Default off, so the default request's numbers do not move."""
     held = _slot_entry("Varus", "P")["stat_buff"]
-    assert held == {
-        "bonus_attack_speed": 0.0,
-        "bonus_attack_damage": 0.0,
-        "ability_power": 0.0,
-    }
+    assert held == {"bonus_attack_speed": 0.0, "bonus_attack_damage": 0.0, "ability_power": 0.0}
     armed = _slot_entry("Varus", "P", p_champion_takedown=True)["stat_buff"]
     assert armed["bonus_attack_speed"] == pytest.approx(30.0)
     # 33% of the resulting TOTAL bonus attack speed, as both AD and AP.
@@ -480,9 +411,7 @@ def test_varus_living_vengeance_is_off_until_a_takedown_arms_it():
     # detonation lands (champions/armed_procs.py counts the hits BEFORE the
     # consuming cast, never after it).
     assert _fight("Varus")["total_damage"] == pytest.approx(1021.0, abs=0.05)
-    assert _fight("Varus", p_champion_takedown=True)["total_damage"] == pytest.approx(
-        1290.0, abs=0.05
-    )
+    assert _fight("Varus", p_champion_takedown=True)["total_damage"] == pytest.approx(1290.0, abs=0.05)
 
 
 # ---------------------------------------------------------------------------
@@ -496,10 +425,7 @@ def test_rengar_thrill_of_the_hunt_shreds_flat_armour():
     assert shred == pytest.approx(25.0)
     entry = _slot_entry("Rengar", "R")
     assert entry["total_raw"] == 0.0
-    assert entry["target_debuff"] == {
-        "armor_reduction_flat": pytest.approx(shred),
-        "duration": pytest.approx(4.0),
-    }
+    assert entry["target_debuff"] == {"armor_reduction_flat": pytest.approx(shred), "duration": pytest.approx(4.0)}
     assert "target_debuff" not in _slot_entry("Rengar", "R", r_thrill_attack=False)
 
     armed = _fight("Rengar")
@@ -523,20 +449,12 @@ class TestAnActiveGrantRidesItsCast:
         without_q = _fight_casting("Tristana", ["W", "E", "R"])
         assert _autos(with_q) > _autos(without_q)
         assert "Q" not in without_q["breakdown"]
-        assert with_q["champion_stats"]["attack_speed"] > (
-            without_q["champion_stats"]["attack_speed"]
-        )
+        assert with_q["champion_stats"]["attack_speed"] > (without_q["champion_stats"]["attack_speed"])
 
     def test_olaf_passive_grant_stays_on_whatever_the_rotation(self):
         default = _fight_casting("Olaf", ["Q", "W", "E", "R"])
         no_casts = _fight_casting("Olaf", [])
         # Berserker Rage is a passive: the attack-speed grant reaches the fight
         # with an empty rotation too, while W (an active grant) does not.
-        assert (
-            no_casts["champion_stats"]["attack_speed"]
-            > _build_stats("Olaf")["attack_speed"]
-        )
-        assert (
-            default["champion_stats"]["attack_speed"]
-            > no_casts["champion_stats"]["attack_speed"]
-        )
+        assert no_casts["champion_stats"]["attack_speed"] > _build_stats("Olaf")["attack_speed"]
+        assert default["champion_stats"]["attack_speed"] > no_casts["champion_stats"]["attack_speed"]

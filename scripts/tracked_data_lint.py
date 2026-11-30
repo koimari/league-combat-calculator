@@ -43,13 +43,7 @@ RULES = ("orphan", "machine_path")
 
 def tracked(root: Path, *paths: str) -> tuple[Path, ...]:
     """Every file ``git ls-files`` reports under ``paths``, as absolute paths."""
-    listed = subprocess.run(
-        ["git", "ls-files", "-z", "--", *paths],
-        cwd=root,
-        capture_output=True,
-        text=True,
-        check=True,
-    ).stdout
+    listed = subprocess.run(["git", "ls-files", "-z", "--", *paths], cwd=root, capture_output=True, text=True, check=True).stdout
     return tuple(root / name for name in listed.split("\0") if name)
 
 
@@ -72,11 +66,7 @@ def read_literals(paths: Iterable[Path]) -> frozenset[str]:
             continue
         skip = _docstring_ids(tree)
         for node in ast.walk(tree):
-            if (
-                isinstance(node, ast.Constant)
-                and isinstance(node.value, str)
-                and id(node) not in skip
-            ):
+            if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in skip:
                 literals.add(node.value)
     return frozenset(literals)
 
@@ -102,9 +92,7 @@ class Readers(NamedTuple):
     @classmethod
     def in_tree(cls, root: Path = ROOT) -> Readers:
         """The reader set of a checkout, derived from its tracked sources."""
-        sources = [
-            path for path in tracked(root, *READER_ROOTS) if path.suffix == ".py"
-        ]
+        sources = [path for path in tracked(root, *READER_ROOTS) if path.suffix == ".py"]
         literals = read_literals(sources)
         globs = (text for text in literals if "*" in text or "?" in text)
         return cls(literals, frozenset(filter(names_a_family, globs)))
@@ -112,21 +100,13 @@ class Readers(NamedTuple):
     def covers(self, relative: str) -> bool:
         """Whether a reader names this repo-relative path, exactly or by family."""
         leaf = _segment(relative)
-        return (
-            relative in self.literals
-            or leaf in self.literals
-            or any(fnmatch(leaf, _segment(pattern)) for pattern in self.families)
-        )
+        return relative in self.literals or leaf in self.literals or any(fnmatch(leaf, _segment(pattern)) for pattern in self.families)
 
 
 def orphans(root: Path = ROOT) -> tuple[str, ...]:
     """Receipt files no reader in the tree names, directly or by family."""
     readers = Readers.in_tree(root)
-    receipts = (
-        path.relative_to(root).as_posix()
-        for path in tracked(root, *RECEIPT_ROOTS)
-        if path.suffix == ".json"
-    )
+    receipts = (path.relative_to(root).as_posix() for path in tracked(root, *RECEIPT_ROOTS) if path.suffix == ".json")
     return tuple(sorted(name for name in receipts if not readers.covers(name)))
 
 
@@ -154,11 +134,7 @@ def machine_paths(root: Path = ROOT) -> tuple[str, ...]:
         except (OSError, UnicodeDecodeError, json.JSONDecodeError):
             continue
         relative = path.relative_to(root).as_posix()
-        found.extend(
-            f"{relative}: {text[:80]}"
-            for text in _strings(payload)
-            if MACHINE_PATH.search(text)
-        )
+        found.extend(f"{relative}: {text[:80]}" for text in _strings(payload) if MACHINE_PATH.search(text))
     return tuple(sorted(found))
 
 

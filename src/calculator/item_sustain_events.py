@@ -1,4 +1,4 @@
-from .damage_event_row import (event_damage as _row_damage, event_time as _row_time,)
+from .damage_event_row import event_damage as _row_damage, event_time as _row_time
 from .event_row_field import optional_field, required_field
 from .heal_event_row import healed_amount, healed_time
 import math
@@ -11,16 +11,16 @@ from .interpreters.sustain import declared_sustain
 from .item_behavior import PostMitigationHealRule, ResourceDrainRule
 from .item_stat_block import get_item_stats
 
-_catalyst_field = partial(required_field, kind="catalyst Eternity heal row", stamper="mana_item_schedules.CatalystHealRow.public",)
-_schedule_field = partial(required_field, kind="auto-attack schedule row", stamper="fight_receipts._attach_engine_receipts",)
+_catalyst_field = partial(required_field, kind="catalyst Eternity heal row", stamper="mana_item_schedules.CatalystHealRow.public")
+_schedule_field = partial(required_field, kind="auto-attack schedule row", stamper="fight_receipts._attach_engine_receipts")
+
 
 def _partial_stat(stats: Mapping[str, Any], field: str) -> float:
     return float(stats[field] or 0.0) if field in stats else 0.0
 
+
 def _item_self_healing_events(
-    result: Mapping[str, Any],
-    items: list[Mapping[str, Any]] | None = None,
-    fight_duration_seconds: float | None = None,
+    result: Mapping[str, Any], items: list[Mapping[str, Any]] | None = None, fight_duration_seconds: float | None = None
 ) -> list[dict[str, Any]]:
     events: list[dict[str, Any]] = []
     item_names = sorted({str(item.get("name", "")) for item in (items or ())})
@@ -34,7 +34,7 @@ def _item_self_healing_events(
         if isinstance(schedule, Mapping):
             duration = float(_schedule_field(schedule, "window_seconds"))
         else:
-            duration = max((_row_time(event) for event in damage_events if isinstance(event, Mapping) and "time" in event), default=0.0,)
+            duration = max((_row_time(event) for event in damage_events if isinstance(event, Mapping) and "time" in event), default=0.0)
     duration = max(0.0, float(duration or 0.0))
 
     post_mitigation = declared_sustain(item_names, PostMitigationHealRule)
@@ -118,14 +118,13 @@ def _item_self_healing_events(
     if "Catalyst of Aeons" in item_names:
         ledger_section = result.get("resource_ledger")
         mana_account = isinstance(ledger_section, Mapping) and (
-            optional_field(ledger_section, "kind", str)
-            == resource_events.RESOURCE_KIND_MANA
+            optional_field(ledger_section, "kind", str) == resource_events.RESOURCE_KIND_MANA
             or isinstance(ledger_section.get("catalyst"), Mapping)
         )
         if not mana_account:
             notes = result.get("notes")
             if isinstance(notes, list):
-                kind = (optional_field(ledger_section, "kind", str) or "" if isinstance(ledger_section, Mapping) else "")
+                kind = optional_field(ledger_section, "kind", str) or "" if isinstance(ledger_section, Mapping) else ""
                 notes.append(
                     "Catalyst of Aeons (Eternity): the holder spends no mana"
                     + (f" ({kind} resource)" if kind else "")
@@ -151,7 +150,7 @@ def _item_self_healing_events(
                     amount = healed_amount(heal)
                 except (TypeError, ValueError):
                     continue
-                if (not math.isfinite(event_time) or not math.isfinite(amount) or amount <= 0.0):
+                if not math.isfinite(event_time) or not math.isfinite(amount) or amount <= 0.0:
                     continue
                 events.append(
                     {
@@ -172,7 +171,7 @@ def _item_self_healing_events(
         item_regen_flat += float(item_stats["health_regen_flat"])
         item_regen_percent += float(item_stats["health_regen_percent"])
     base_regen_per_second = _partial_stat(stats, "base_health_regen_per_five") / 5.0
-    item_regen = ((base_regen_per_second * (1.0 + item_regen_percent / 100.0)) + item_regen_flat / 5.0 - base_regen_per_second)
+    item_regen = (base_regen_per_second * (1.0 + item_regen_percent / 100.0)) + item_regen_flat / 5.0 - base_regen_per_second
     if item_regen > 0.0 and duration > 0.0:
         time = 0.5
         sequence = 0
@@ -250,7 +249,7 @@ def _item_self_healing_events(
                     amount = float(raw_event["amount"])
                 except (KeyError, TypeError, ValueError):
                     continue
-                if (not math.isfinite(event_time) or not math.isfinite(amount) or amount <= 0.0):
+                if not math.isfinite(event_time) or not math.isfinite(amount) or amount <= 0.0:
                     continue
                 materialized = {
                     "time": event_time,
@@ -270,7 +269,7 @@ def _item_self_healing_events(
                     materialized["amount_formula"] = amount_formula
                 if raw_event.get("overheal_to_temporary_health"):
                     materialized["overheal_to_temporary_health"] = True
-                    materialized["temporary_health_duration"] = max(0.0, float(raw_event.get("temporary_health_duration", 0.0) or 0.0),)
+                    materialized["temporary_health_duration"] = max(0.0, float(raw_event.get("temporary_health_duration", 0.0) or 0.0))
                 events.append(materialized)
             continue
         proc_times = row.get("proc_times")
@@ -311,6 +310,7 @@ def _item_self_healing_events(
             )
     events.sort(key=lambda event: (event["time"], event["source"], event["_trigger_sequence"]))
     return events
+
 
 def _timestamped_damage_events(result: Mapping[str, Any]) -> list[Mapping[str, Any]]:
     usable: list[Mapping[str, Any]] = []

@@ -4,6 +4,7 @@ from collections.abc import Callable, Mapping
 from functools import partial
 from typing import Any
 
+
 def required_field(event: Mapping[str, Any], field: str, *, kind: str, stamper: str) -> Any:
     if field not in event:
         raise ValueError(
@@ -13,7 +14,9 @@ def required_field(event: Mapping[str, Any], field: str, *, kind: str, stamper: 
         )
     return event[field]
 
+
 def optional_field[T](event: Mapping[str, Any], field: str, read: Callable[[Any], T]) -> T | None:
     return None if (value := event.get(field)) is None else read(value)
+
 
 build_stat_field = partial(required_field, kind="champion stat block", stamper="stats.calculate_total_stats")

@@ -1,12 +1,12 @@
 import re
 from typing import Any
 
-from ..ability_prose import (CachedSentence, extract_description_control_durations, extract_description_duration,)
+from ..ability_prose import CachedSentence, extract_description_control_durations, extract_description_duration
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, ability_cast_times, ability_slot, no_damage, ranked_slot,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_cast_times, ability_slot, no_damage, ranked_slot
 from .slot_cc import CC_PER_PART
 from .slot_entries import ability_on_hit_entry, damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
@@ -17,12 +17,10 @@ _E_ATTACK_SPEED_SECONDS = data_value(spell_object("Kennen", "KennenLightningRush
 
 _STACK_CAP_RE = re.compile(r"stacking up to (?P<value>\d+) times")
 _MARK_STACK_CAP = CachedSentence(
-    _STACK_CAP_RE,
-    missing=("Kennen P: the cached kit no longer states Mark of the Storm's " "'stacking up to N times'"),
+    _STACK_CAP_RE, missing=("Kennen P: the cached kit no longer states Mark of the Storm's " "'stacking up to N times'")
 )
 _SURGE_STACK_CAP = CachedSentence(
-    _STACK_CAP_RE,
-    missing=("Kennen P: the cached kit no longer states Electrical Surge's " "'stacking up to N times'"),
+    _STACK_CAP_RE, missing=("Kennen P: the cached kit no longer states Electrical Surge's " "'stacking up to N times'")
 )
 _REPEAT_STUN = CachedSentence(
     re.compile(
@@ -39,6 +37,7 @@ _MARK_EFFECT = 0
 _STUN_EFFECT = 1
 _BOLT_INTERVAL = data_value(spell_object("Kennen", "KennenShurikenStorm"), "KennenRTickRate")
 _BOLT_OFFSET = _BOLT_INTERVAL
+
 
 @ranked_slot
 def _electrical_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -57,8 +56,9 @@ def _electrical_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
     )
     result["parts"] = (DamagePart("magic", active),)
     result["total_raw"] = active
-    result["detail"] = ("Active surge plus an explicit four-stack empowered on-hit branch.")
+    result["detail"] = "Active surge plus an explicit four-stack empowered on-hit branch."
     return result
+
 
 @ranked_slot
 def _slicing_maelstrom(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -74,6 +74,7 @@ def _slicing_maelstrom(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict
         detail=(f"{bolts} ordered bolts; later strikes use the sourced escalating " "storm packet."),
     )
 
+
 def _mark_stream(ctx: SlotCtx, duration: float, storm_cap: int) -> list[float]:
     times: list[float] = []
     for time, slot in ability_cast_times(ctx, duration, ("Q", "W", "E", "R")):
@@ -86,11 +87,13 @@ def _mark_stream(ctx: SlotCtx, duration: float, storm_cap: int) -> list[float]:
         times.extend(ctx.ambient_swings(duration)[:: _surge_stack_cap(ctx) + 1])
     return sorted(time for time in times if time <= duration)
 
+
 def _surge_stack_cap(ctx: SlotCtx) -> int:
     ability = ctx.ability("W")
     if ability is None:
         raise ValueError("Kennen P: the cached kit has no Electrical Surge entry")
     return int(_SURGE_STACK_CAP.value(ability))
+
 
 @ability_slot()
 def _mark_of_the_storm(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -115,7 +118,7 @@ def _mark_of_the_storm(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
             if stacks >= cap:
                 previous = stuns[-1][0] if stuns else None
                 shortened = previous is not None and time - previous < float(repeat.group("window"))
-                stuns.append((time, float(repeat.group("seconds")) if shortened else durations[0],))
+                stuns.append((time, float(repeat.group("seconds")) if shortened else durations[0]))
                 stacks = 0
                 last_application = None
     return no_damage(
@@ -132,6 +135,7 @@ def _mark_of_the_storm(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
             "the stun's energy refund stays ordered control state"
         ),
     )
+
 
 SLOTS = {
     "P": _mark_of_the_storm,

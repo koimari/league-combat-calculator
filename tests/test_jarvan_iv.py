@@ -51,11 +51,7 @@ class TestQDragonStrike:
     def test_q_damage_reference(self, jarvan_iv_data) -> None:
         """Q rank 3 with 100 bonus AD: 170 + 145 = 315 physical."""
         abilities = parse_abilities(
-            jarvan_iv_data,
-            5,
-            0.0,
-            ability_ranks={"Q": 3, "W": 0, "E": 0, "R": 0},
-            champion_stats=dict(BONUS_100_AD),
+            jarvan_iv_data, 5, 0.0, ability_ranks={"Q": 3, "W": 0, "E": 0, "R": 0}, champion_stats=dict(BONUS_100_AD)
         )
         assert abilities["Q"]["total_raw"] == pytest.approx(315.0, abs=1.0)
         assert abilities["Q"]["damage_type"] == "physical"
@@ -63,29 +59,16 @@ class TestQDragonStrike:
 
     def test_q_armor_shred_default_on(self, jarvan_iv_data) -> None:
         """Shred present by default, armor-only (no MR component)."""
-        abilities = parse_abilities(
-            jarvan_iv_data,
-            9,
-            0.0,
-            ability_ranks={"Q": 3, "W": 0, "E": 0, "R": 0},
-            champion_stats=dict(NO_AD),
-        )
+        abilities = parse_abilities(jarvan_iv_data, 9, 0.0, ability_ranks={"Q": 3, "W": 0, "E": 0, "R": 0}, champion_stats=dict(NO_AD))
         debuff = abilities["Q"]["target_debuff"]
-        assert debuff == {
-            "armor_reduction_percent": pytest.approx(18.0),
-            "duration": pytest.approx(3.0),
-        }
+        assert debuff == {"armor_reduction_percent": pytest.approx(18.0), "duration": pytest.approx(3.0)}
 
     def test_q_armor_shred_scales_with_rank(self, jarvan_iv_data) -> None:
         """Armor reduction: 10/18/26% at ranks 1/3/5."""
         expected = {1: 10.0, 3: 18.0, 5: 26.0}
         for rank, pct in expected.items():
             abilities = parse_abilities(
-                jarvan_iv_data,
-                9,
-                0.0,
-                ability_ranks={"Q": rank, "W": 0, "E": 0, "R": 0},
-                champion_stats=dict(NO_AD),
+                jarvan_iv_data, 9, 0.0, ability_ranks={"Q": rank, "W": 0, "E": 0, "R": 0}, champion_stats=dict(NO_AD)
             )
             debuff = abilities["Q"]["target_debuff"]
             assert debuff["armor_reduction_percent"] == pytest.approx(pct)
@@ -122,13 +105,7 @@ class TestWIsAZeroDamageSupportCast:
         assert abilities["W"]["parts"] == ()
 
     def test_w_absent_at_rank_zero(self, jarvan_iv_data) -> None:
-        abilities = parse_abilities(
-            jarvan_iv_data,
-            5,
-            0.0,
-            ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
-            champion_stats=dict(NO_AD),
-        )
+        abilities = parse_abilities(jarvan_iv_data, 5, 0.0, ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 0}, champion_stats=dict(NO_AD))
         assert "W" not in abilities
 
 
@@ -142,37 +119,19 @@ class TestEDemacianStandard:
 
     def test_e_damage_reference(self, jarvan_iv_data) -> None:
         """E rank 5 with 0 AP: 240 magic."""
-        abilities = parse_abilities(
-            jarvan_iv_data,
-            13,
-            0.0,
-            ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0},
-            champion_stats=dict(NO_AD),
-        )
+        abilities = parse_abilities(jarvan_iv_data, 13, 0.0, ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0}, champion_stats=dict(NO_AD))
         assert abilities["E"]["total_raw"] == pytest.approx(240.0, abs=1.0)
         assert abilities["E"]["damage_type"] == "magic"
         assert abilities["E"]["cooldown"] > 0
 
     def test_e_scales_with_ap(self, jarvan_iv_data) -> None:
         """E has an 80% AP ratio."""
-        abilities = parse_abilities(
-            jarvan_iv_data,
-            13,
-            100.0,
-            ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0},
-            champion_stats=dict(NO_AD),
-        )
+        abilities = parse_abilities(jarvan_iv_data, 13, 100.0, ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0}, champion_stats=dict(NO_AD))
         assert abilities["E"]["total_raw"] == pytest.approx(320.0, abs=1.0)
 
     def test_e_bonus_as_doubled_near_flag(self, jarvan_iv_data) -> None:
         """Default (near flag): rank 5 AS buff is 60%, not 30%."""
-        abilities = parse_abilities(
-            jarvan_iv_data,
-            13,
-            0.0,
-            ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0},
-            champion_stats=dict(NO_AD),
-        )
+        abilities = parse_abilities(jarvan_iv_data, 13, 0.0, ability_ranks={"Q": 0, "W": 0, "E": 5, "R": 0}, champion_stats=dict(NO_AD))
         assert abilities["E"]["stat_buff"]["bonus_attack_speed"] == pytest.approx(60.0)
 
     def test_e_bonus_as_away_from_flag(self, jarvan_iv_data) -> None:
@@ -197,11 +156,7 @@ class TestRCataclysm:
     def test_r_damage_reference(self, jarvan_iv_data) -> None:
         """R rank 2 with 100 bonus AD: 325 + 180 = 505 physical."""
         abilities = parse_abilities(
-            jarvan_iv_data,
-            13,
-            0.0,
-            ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 2},
-            champion_stats=dict(BONUS_100_AD),
+            jarvan_iv_data, 13, 0.0, ability_ranks={"Q": 0, "W": 0, "E": 0, "R": 2}, champion_stats=dict(BONUS_100_AD)
         )
         assert abilities["R"]["total_raw"] == pytest.approx(505.0, abs=1.0)
         assert abilities["R"]["damage_type"] == "physical"
@@ -226,9 +181,7 @@ class TestPassiveParse:
         expected = {1: 6.0, 5: 6.0, 6: 5.0, 11: 4.0, 16: 3.0, 18: 3.0}
         for level, cooldown in expected.items():
             _, abilities = parse_at(jarvan_iv_data, level)
-            assert abilities["passive"]["on_hit"]["proc_cooldown"] == pytest.approx(
-                cooldown
-            ), f"level {level}"
+            assert abilities["passive"]["on_hit"]["proc_cooldown"] == pytest.approx(cooldown), f"level {level}"
 
 
 # ---------------------------------------------------------------------------
@@ -280,14 +233,7 @@ class TestCooldownProcScheduler:
 
 def _parse_for_fight(data, stats, level, ranks, options=None):
     """Parse abilities with the stats dict a fight will also receive."""
-    return parse_abilities(
-        data,
-        level,
-        0.0,
-        ability_ranks=ranks,
-        champion_options=options,
-        champion_stats=stats,
-    )
+    return parse_abilities(data, level, 0.0, ability_ranks=ranks, champion_options=options, champion_stats=stats)
 
 
 class TestFightEngineIntegration:
@@ -300,9 +246,7 @@ class TestFightEngineIntegration:
         HP to 1240 by t=6, so proc 2 = 8% * 1240 = 99.2. Total 259.2.
         """
         stats = attacker_stats(level=1)
-        abilities = _parse_for_fight(
-            jarvan_iv_data, stats, 1, {"Q": 0, "W": 0, "E": 0, "R": 0}
-        )
+        abilities = _parse_for_fight(jarvan_iv_data, stats, 1, {"Q": 0, "W": 0, "E": 0, "R": 0})
         result = calculate_fight_damage(stats, abilities, [], _fight_config())
         row = result["breakdown"]["on_hit_ability_passive"]
         assert row["count"] == 2
@@ -312,69 +256,37 @@ class TestFightEngineIntegration:
     def test_passive_minimum_damage_floor(self, jarvan_iv_data, attacker_stats) -> None:
         """Vs a 100 HP target, 8% = 8 raw is floored to the 20 minimum."""
         stats = attacker_stats(level=1)
-        abilities = _parse_for_fight(
-            jarvan_iv_data, stats, 1, {"Q": 0, "W": 0, "E": 0, "R": 0}
-        )
-        result = calculate_fight_damage(
-            stats,
-            abilities,
-            [],
-            _fight_config(target_health=100.0, fight_duration_seconds=1.0),
-        )
+        abilities = _parse_for_fight(jarvan_iv_data, stats, 1, {"Q": 0, "W": 0, "E": 0, "R": 0})
+        result = calculate_fight_damage(stats, abilities, [], _fight_config(target_health=100.0, fight_duration_seconds=1.0))
         row = result["breakdown"]["on_hit_ability_passive"]
         assert row["count"] == 1
         assert row["total_damage"] == pytest.approx(20.0, abs=0.01)
 
-    def test_passive_procs_mitigated_by_armor(
-        self, jarvan_iv_data, attacker_stats
-    ) -> None:
+    def test_passive_procs_mitigated_by_armor(self, jarvan_iv_data, attacker_stats) -> None:
         """First proc vs 100 armor: 160 raw -> 80 mitigated."""
         stats = attacker_stats(level=1)
-        abilities = _parse_for_fight(
-            jarvan_iv_data, stats, 1, {"Q": 0, "W": 0, "E": 0, "R": 0}
-        )
-        result = calculate_fight_damage(
-            stats,
-            abilities,
-            [],
-            _fight_config(target_armor=100.0, fight_duration_seconds=1.0),
-        )
+        abilities = _parse_for_fight(jarvan_iv_data, stats, 1, {"Q": 0, "W": 0, "E": 0, "R": 0})
+        result = calculate_fight_damage(stats, abilities, [], _fight_config(target_armor=100.0, fight_duration_seconds=1.0))
         row = result["breakdown"]["on_hit_ability_passive"]
         assert row["total_damage"] == pytest.approx(80.0, abs=0.01)
 
-    def test_near_flag_raises_auto_count_and_damage(
-        self, jarvan_iv_data, attacker_stats
-    ) -> None:
+    def test_near_flag_raises_auto_count_and_damage(self, jarvan_iv_data, attacker_stats) -> None:
         """E's doubled AS buff: 1.0 + 0.625*0.6 = 1.375 AS vs 1.1875 AS with
         near_flag off.  A config with no windup lands impact k at k/AS, so
         10s holds ceil(13.75) = 14 autos against ceil(11.875) = 12."""
         stats_near = attacker_stats(level=9)
-        abilities_near = _parse_for_fight(
-            jarvan_iv_data, stats_near, 9, {"Q": 0, "W": 0, "E": 5, "R": 0}
-        )
-        result_near = calculate_fight_damage(
-            stats_near, abilities_near, [], _fight_config()
-        )
+        abilities_near = _parse_for_fight(jarvan_iv_data, stats_near, 9, {"Q": 0, "W": 0, "E": 5, "R": 0})
+        result_near = calculate_fight_damage(stats_near, abilities_near, [], _fight_config())
 
         stats_away = attacker_stats(level=9)
-        abilities_away = _parse_for_fight(
-            jarvan_iv_data,
-            stats_away,
-            9,
-            {"Q": 0, "W": 0, "E": 5, "R": 0},
-            options={"near_flag": False},
-        )
-        result_away = calculate_fight_damage(
-            stats_away, abilities_away, [], _fight_config()
-        )
+        abilities_away = _parse_for_fight(jarvan_iv_data, stats_away, 9, {"Q": 0, "W": 0, "E": 5, "R": 0}, options={"near_flag": False})
+        result_away = calculate_fight_damage(stats_away, abilities_away, [], _fight_config())
 
         assert result_near["breakdown"]["auto_attacks"]["count"] == 14
         assert result_away["breakdown"]["auto_attacks"]["count"] == 12
         assert result_near["total_damage"] > result_away["total_damage"]
 
-    def test_q_shred_applies_to_autos_inside_its_window(
-        self, jarvan_iv_data, attacker_stats
-    ) -> None:
+    def test_q_shred_applies_to_autos_inside_its_window(self, jarvan_iv_data, attacker_stats) -> None:
         """Q rank 5 shreds 26% of 20 armor -> 14.8 for 3s from its hit at t=0.
 
         At AS 1.0 with no windup the ten autos land at t=0..9.  The swing at
@@ -383,32 +295,16 @@ class TestFightEngineIntegration:
         meet 20 (83.33 each).
         """
         stats = attacker_stats(level=9)
-        abilities = _parse_for_fight(
-            jarvan_iv_data, stats, 9, {"Q": 5, "W": 0, "E": 0, "R": 0}
-        )
-        result = calculate_fight_damage(
-            stats, abilities, [], _fight_config(target_armor=20.0)
-        )
+        abilities = _parse_for_fight(jarvan_iv_data, stats, 9, {"Q": 5, "W": 0, "E": 0, "R": 0})
+        result = calculate_fight_damage(stats, abilities, [], _fight_config(target_armor=20.0))
         autos = result["breakdown"]["auto_attacks"]
         events = autos["damage_events"]
         assert [event["time"] for event in events] == [float(t) for t in range(10)]
-        assert [event["resistance_met"] for event in events] == pytest.approx(
-            [14.8] * 4 + [20.0] * 6
-        )
-        assert autos["damage_per_hit"] == pytest.approx(
-            (4 * 100.0 * 100 / 114.8 + 6 * 100.0 * 100 / 120) / 10
-        )
+        assert [event["resistance_met"] for event in events] == pytest.approx([14.8] * 4 + [20.0] * 6)
+        assert autos["damage_per_hit"] == pytest.approx((4 * 100.0 * 100 / 114.8 + 6 * 100.0 * 100 / 120) / 10)
 
-        abilities_off = _parse_for_fight(
-            jarvan_iv_data,
-            stats,
-            9,
-            {"Q": 5, "W": 0, "E": 0, "R": 0},
-            options={"q_armor_shred": False},
-        )
-        result_off = calculate_fight_damage(
-            stats, abilities_off, [], _fight_config(target_armor=20.0)
-        )
+        abilities_off = _parse_for_fight(jarvan_iv_data, stats, 9, {"Q": 5, "W": 0, "E": 0, "R": 0}, options={"q_armor_shred": False})
+        result_off = calculate_fight_damage(stats, abilities_off, [], _fight_config(target_armor=20.0))
         autos_off = result_off["breakdown"]["auto_attacks"]
         assert autos_off["damage_per_hit"] == pytest.approx(100.0 * 100 / 120, abs=0.05)
         assert result["total_damage"] > result_off["total_damage"]
@@ -435,13 +331,7 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import jarvan_iv
 
-        assert jarvan_iv.MODULE_CC == {
-            "Q": "none",
-            "E": "none",
-            "R": "knockback",
-            "P": "none",
-            "W": "slow",
-        }
+        assert jarvan_iv.MODULE_CC == {"Q": "none", "E": "none", "R": "knockback", "P": "none", "W": "slow"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["R", "knock"]]:

@@ -16,23 +16,15 @@ import pytest
 
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.fight_params import FightParams
-from src.calculator.item_effects import (
-    manaflow_declaration,
-    manaflow_holder,
-    manaflow_items,
-)
+from src.calculator.item_effects import manaflow_declaration, manaflow_holder, manaflow_items
 from src.calculator.item_support_effects import derive_item_support_effects
 from src.calculator.manaflow_ledger import ManaflowDeclaration, ManaflowLedger
 from src.calculator.pipeline import run_fight
 
 #: The two trigger sets, derived from the registry so a patch that changes a
 #: holder's clause moves the parametrization instead of a hand list.
-_ON_HIT_HOLDERS = [
-    name for name in manaflow_items() if manaflow_declaration(name)["on_hit_charge"]
-]
-_CAST_ONLY_HOLDERS = [
-    name for name in manaflow_items() if not manaflow_declaration(name)["on_hit_charge"]
-]
+_ON_HIT_HOLDERS = [name for name in manaflow_items() if manaflow_declaration(name)["on_hit_charge"]]
+_CAST_ONLY_HOLDERS = [name for name in manaflow_items() if not manaflow_declaration(name)["on_hit_charge"]]
 
 
 def _actor(participant_id, item_names, item_options=None):
@@ -42,21 +34,11 @@ def _actor(participant_id, item_names, item_options=None):
         level=18,
         items=tuple({"name": name} for name in item_names),
         stats={"mana": 1000.0, "max_mana": 1000.0, "is_melee": False},
-        request=SimpleNamespace(
-            item_options=item_options or {},
-            ally_effects_enabled=True,
-        ),
+        request=SimpleNamespace(item_options=item_options or {}, ally_effects_enabled=True),
     )
 
 
-def _params(
-    *,
-    duration=12.0,
-    one_rotation=False,
-    item_options=None,
-    auto_attack_uptime=0.0,
-    **overrides,
-):
+def _params(*, duration=12.0, one_rotation=False, item_options=None, auto_attack_uptime=0.0, **overrides):
     return FightParams(
         target_health=2000.0,
         target_bonus_health=0.0,
@@ -110,12 +92,7 @@ def test_tear_denied_cast_never_consumes_a_charge():
     # the one runtime path (CLAUDE.md rule 7), so the fixture drives the
     # real Karthus module instead of a renamed copy of it.
     items = [get_item_by_name("Tear of the Goddess")]
-    result = run_fight(
-        champ,
-        18,
-        items,
-        _params(duration=10.0),
-    )
+    result = run_fight(champ, 18, items, _params(duration=10.0))
     ledger = result["resource_ledger"]
     tear = ledger["manaflow"]
     hits = tear["hits"]
@@ -139,28 +116,20 @@ def test_every_manaflow_holder_runs_its_own_charge_ledger(holder):
     on the same account.
     """
     sourced = manaflow_declaration(holder)
-    result = run_fight(
-        get_champion("Ahri"), 18, [get_item_by_name(holder)], _params(duration=24.0)
-    )
+    result = run_fight(get_champion("Ahri"), 18, [get_item_by_name(holder)], _params(duration=24.0))
     ledger = result["resource_ledger"]
     flow = ledger["manaflow"]
     assert flow["declaration"]["item"] == holder
     assert flow["declaration"]["max_charges"] == sourced["max_charges"]
-    assert flow["declaration"]["bonus_mana_per_champion"] == (
-        sourced["bonus_mana_per_champion"]
-    )
+    assert flow["declaration"]["bonus_mana_per_champion"] == (sourced["bonus_mana_per_champion"])
     assert flow["declaration"]["atom"] == list(sourced["atom"])
     assert flow["declaration"]["source_revision_id"] == sourced["source_revision_id"]
 
     accepted = [hit for hit in flow["hits"] if hit["accepted"]]
     assert accepted
     assert all(hit["source"] == f"{holder} — Manaflow" for hit in flow["hits"])
-    assert all(
-        hit["bonus_delta"] == sourced["bonus_mana_per_champion"] for hit in accepted
-    )
-    assert flow["bonus_total"] == pytest.approx(
-        len(accepted) * sourced["bonus_mana_per_champion"]
-    )
+    assert all(hit["bonus_delta"] == sourced["bonus_mana_per_champion"] for hit in accepted)
+    assert flow["bonus_total"] == pytest.approx(len(accepted) * sourced["bonus_mana_per_champion"])
     assert ledger["bonus_maximum"] == pytest.approx(flow["bonus_total"])
 
     actor = _actor("main", (holder,))
@@ -179,31 +148,21 @@ def test_an_on_hit_holder_charges_in_an_auto_attacks_only_fight(holder):
     """
     sourced = manaflow_declaration(holder)
     result = run_fight(
-        get_champion("Ahri"),
-        18,
-        [get_item_by_name(holder)],
-        _params(duration=24.0, auto_attack_uptime=1.0, auto_attacks_only=True),
+        get_champion("Ahri"), 18, [get_item_by_name(holder)], _params(duration=24.0, auto_attack_uptime=1.0, auto_attacks_only=True)
     )
     flow = result["resource_ledger"]["manaflow"]
     accepted = [hit for hit in flow["hits"] if hit["accepted"]]
     assert accepted
     assert {hit["trigger"] for hit in accepted} == {"basic_attack"}
-    assert flow["bonus_total"] == pytest.approx(
-        len(accepted) * sourced["bonus_mana_per_champion"]
-    )
-    assert result["resource_ledger"]["bonus_maximum"] == pytest.approx(
-        flow["bonus_total"]
-    )
+    assert flow["bonus_total"] == pytest.approx(len(accepted) * sourced["bonus_mana_per_champion"])
+    assert result["resource_ledger"]["bonus_maximum"] == pytest.approx(flow["bonus_total"])
 
 
 @pytest.mark.parametrize("holder", _CAST_ONLY_HOLDERS)
 def test_a_cast_only_holder_charges_nothing_in_an_auto_attacks_only_fight(holder):
     """Tear and Archangel's cached clauses name no on-hit trigger."""
     result = run_fight(
-        get_champion("Ahri"),
-        18,
-        [get_item_by_name(holder)],
-        _params(duration=24.0, auto_attack_uptime=1.0, auto_attacks_only=True),
+        get_champion("Ahri"), 18, [get_item_by_name(holder)], _params(duration=24.0, auto_attack_uptime=1.0, auto_attacks_only=True)
     )
     flow = result["resource_ledger"]["manaflow"]
     assert [hit for hit in flow["hits"] if hit["accepted"]] == []
@@ -221,12 +180,7 @@ def test_both_manaflow_streams_spend_one_shared_charge_pool(holder):
     """
     fight = [get_item_by_name(holder)]
     without = run_fight(get_champion("Ahri"), 18, fight, _params(duration=24.0))
-    with_autos = run_fight(
-        get_champion("Ahri"),
-        18,
-        fight,
-        _params(duration=24.0, auto_attack_uptime=1.0),
-    )
+    with_autos = run_fight(get_champion("Ahri"), 18, fight, _params(duration=24.0, auto_attack_uptime=1.0))
     quiet = without["resource_ledger"]["manaflow"]
     loud = with_autos["resource_ledger"]["manaflow"]
     quiet_accepted = [hit for hit in quiet["hits"] if hit["accepted"]]
@@ -243,10 +197,7 @@ def test_both_manaflow_streams_spend_one_shared_charge_pool(holder):
 def test_a_cast_only_holder_refuses_an_authored_basic_attack_trigger():
     """The kernel fails closed rather than inventing a trigger a clause
     does not name."""
-    ledger = ManaflowLedger(
-        ManaflowDeclaration(**manaflow_declaration("Tear of the Goddess")),
-        owner="main",
-    )
+    ledger = ManaflowLedger(ManaflowDeclaration(**manaflow_declaration("Tear of the Goddess")), owner="main")
     with pytest.raises(ValueError) as excinfo:
         ledger.hit(time=0.0, hit_identity="auto:1", trigger="basic_attack")
     assert "Tear of the Goddess" in str(excinfo.value)
@@ -269,14 +220,10 @@ def test_tear_packets_are_projected_from_ledger_hits():
     holder = _actor("main", ("Tear of the Goddess",))
     enemy = _actor("enemy", ())
     champ = get_champion("Ahri")
-    result = run_fight(
-        champ, 18, [get_item_by_name("Tear of the Goddess")], _params(duration=24.0)
-    )
+    result = run_fight(champ, 18, [get_item_by_name("Tear of the Goddess")], _params(duration=24.0))
     packets = derive_item_support_effects(holder, result, [holder, enemy])
     manaflow = [p for p in packets if p["source"] == "Tear of the Goddess — Manaflow"]
-    accepted = [
-        h for h in result["resource_ledger"]["manaflow"]["hits"] if h["accepted"]
-    ]
+    accepted = [h for h in result["resource_ledger"]["manaflow"]["hits"] if h["accepted"]]
     assert len(manaflow) == len(accepted)
     assert [p["time"] for p in manaflow] == [h["time"] for h in accepted]
     assert [p["amount"] for p in manaflow] == [6.0] * len(accepted)
@@ -287,21 +234,14 @@ def test_tear_packets_are_projected_from_ledger_hits():
 
 
 def test_tear_manaflow_maxed_option_emits_no_packets():
-    holder = _actor(
-        "main",
-        ("Tear of the Goddess",),
-        item_options={"Tear of the Goddess": {"manaflow_bonus_mana": 360}},
-    )
+    holder = _actor("main", ("Tear of the Goddess",), item_options={"Tear of the Goddess": {"manaflow_bonus_mana": 360}})
     enemy = _actor("enemy", ())
     champ = get_champion("Ahri")
     result = run_fight(
         champ,
         18,
         [get_item_by_name("Tear of the Goddess")],
-        _params(
-            duration=12.0,
-            item_options={"Tear of the Goddess": {"manaflow_bonus_mana": 360}},
-        ),
+        _params(duration=12.0, item_options={"Tear of the Goddess": {"manaflow_bonus_mana": 360}}),
     )
     tear = result["resource_ledger"]["manaflow"]
     assert all(not h["accepted"] for h in tear["hits"])
@@ -315,18 +255,14 @@ def test_tear_missing_hit_identity_fails_closed_with_receipt():
     # packet) can never consume a Tear charge; the denial is a public
     # receipt with the named reason.
     champ = get_champion("Garen")  # manaless — no ledger at all
-    result = run_fight(
-        champ, 18, [get_item_by_name("Tear of the Goddess")], _params(duration=6.0)
-    )
+    result = run_fight(champ, 18, [get_item_by_name("Tear of the Goddess")], _params(duration=6.0))
     assert result["resource_ledger"] is None  # NONE resource type: no ledger
 
     # Ahri's passive is a zero-damage self receipt but is not castable;
     # the cast stream only contains proven Q/W/E/R casts, so every hit
     # receipt has a non-empty identity.
     champ = get_champion("Ahri")
-    result = run_fight(
-        champ, 18, [get_item_by_name("Tear of the Goddess")], _params(duration=6.0)
-    )
+    result = run_fight(champ, 18, [get_item_by_name("Tear of the Goddess")], _params(duration=6.0))
     for hit in result["resource_ledger"]["manaflow"]["hits"]:
         if not hit["accepted"]:
             assert hit["hit_identity"]  # identity was proven; denial is pool/cap
@@ -350,10 +286,7 @@ def test_tear_manaflow_pays_the_fights_own_target_class():
 
     def banked(target_class):
         result = run_fight(
-            get_champion("Ahri"),
-            13,
-            [get_item_by_name("Tear of the Goddess")],
-            _params(duration=20.0, target_class=target_class),
+            get_champion("Ahri"), 13, [get_item_by_name("Tear of the Goddess")], _params(duration=20.0, target_class=target_class)
         )
         tear = result["resource_ledger"]["manaflow"]
         accepted = [hit for hit in tear["hits"] if hit["accepted"]]
@@ -394,34 +327,20 @@ def test_lost_chapter_absent_choice_creates_no_trigger():
     result = run_fight(champ, 18, items, _params(duration=8.0))
     ledger = result["resource_ledger"]
     assert ledger.get("enlighten") is None
-    assert not [
-        r for r in ledger["receipts"] if r["source"] == "Lost Chapter — Enlighten"
-    ]
+    assert not [r for r in ledger["receipts"] if r["source"] == "Lost Chapter — Enlighten"]
 
 
 def test_lost_chapter_explicit_level_up_restores_20_percent_over_3_seconds():
     champ = get_champion("Ahri")
     items = [get_item_by_name("Lost Chapter")]
-    result = run_fight(
-        champ,
-        18,
-        items,
-        _params(
-            duration=8.0,
-            item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}},
-        ),
-    )
+    result = run_fight(champ, 18, items, _params(duration=8.0, item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}}))
     ledger = result["resource_ledger"]
     enlighten = ledger["enlighten"]
     assert enlighten["triggered"] is True
     assert enlighten["reason"] == "level_up_restore_scheduled"
     assert enlighten["ticks_within_window"] == 3
 
-    gains = [
-        r
-        for r in ledger["receipts"]
-        if r["operation"] == "gain" and r["source"] == "Lost Chapter — Enlighten"
-    ]
+    gains = [r for r in ledger["receipts"] if r["operation"] == "gain" and r["source"] == "Lost Chapter — Enlighten"]
     assert [r["time"] for r in gains] == [3.0, 4.0, 5.0]
     expected_tick = ledger["opening_maximum"] * 0.20 / 3.0
     assert all(r["amount"] == pytest.approx(expected_tick) for r in gains)
@@ -434,23 +353,11 @@ def test_lost_chapter_explicit_level_up_restores_20_percent_over_3_seconds():
 def test_lost_chapter_level_up_outside_window_is_receipted():
     champ = get_champion("Ahri")
     items = [get_item_by_name("Lost Chapter")]
-    result = run_fight(
-        champ,
-        18,
-        items,
-        _params(
-            duration=4.0,
-            item_options={"Lost Chapter": {"enlighten_level_up_seconds": 4.0}},
-        ),
-    )
+    result = run_fight(champ, 18, items, _params(duration=4.0, item_options={"Lost Chapter": {"enlighten_level_up_seconds": 4.0}}))
     enlighten = result["resource_ledger"]["enlighten"]
     assert enlighten["triggered"] is True  # the level-up exists
     assert enlighten["ticks_within_window"] == 0  # no tick lands in-window
-    assert not [
-        r
-        for r in result["resource_ledger"]["receipts"]
-        if r["source"] == "Lost Chapter — Enlighten"
-    ]
+    assert not [r for r in result["resource_ledger"]["receipts"] if r["source"] == "Lost Chapter — Enlighten"]
 
 
 def test_lost_chapter_level_up_can_enable_a_later_cast():
@@ -462,41 +369,15 @@ def test_lost_chapter_level_up_can_enable_a_later_cast():
     # the one runtime path (CLAUDE.md rule 7), so the fixture drives the
     # real Karthus module instead of a renamed copy of it.
     items = [get_item_by_name("Lost Chapter")]
-    without = run_fight(
-        champ,
-        18,
-        items,
-        _params(duration=20.0),
-    )
-    with_level = run_fight(
-        champ,
-        18,
-        items,
-        _params(
-            duration=20.0,
-            item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}},
-        ),
-    )
-    spent_without = sum(
-        r["amount"]
-        for r in without["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    )
-    spent_with = sum(
-        r["amount"]
-        for r in with_level["resource_ledger"]["receipts"]
-        if r["operation"] == "spend" and r["accepted"]
-    )
+    without = run_fight(champ, 18, items, _params(duration=20.0))
+    with_level = run_fight(champ, 18, items, _params(duration=20.0, item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}}))
+    spent_without = sum(r["amount"] for r in without["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["accepted"])
+    spent_with = sum(r["amount"] for r in with_level["resource_ledger"]["receipts"] if r["operation"] == "spend" and r["accepted"])
     # The level-up restores 20% of max mana, so the fight can afford more
     # mana overall (later casts are enabled).
     assert spent_with > spent_without
     assert (
-        "insufficient_resource"
-        not in {
-            r["reason"]
-            for r in with_level["resource_ledger"]["receipts"]
-            if not r["accepted"]
-        }
+        "insufficient_resource" not in {r["reason"] for r in with_level["resource_ledger"]["receipts"] if not r["accepted"]}
         or spent_with > spent_without
     )
 
@@ -530,10 +411,7 @@ def test_manaless_champion_has_no_ledger_and_no_crash():
         champ,
         18,
         [get_item_by_name("Tear of the Goddess"), get_item_by_name("Lost Chapter")],
-        _params(
-            duration=6.0,
-            item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}},
-        ),
+        _params(duration=6.0, item_options={"Lost Chapter": {"enlighten_level_up_seconds": 2.0}}),
     )
     assert result["resource_ledger"] is None
     assert result["resource_spent"] == 0.0
@@ -542,19 +420,8 @@ def test_manaless_champion_has_no_ledger_and_no_crash():
 
 def test_tear_plus_lost_chapter_compose_in_one_account():
     champ = get_champion("Ahri")
-    items = [
-        get_item_by_name("Tear of the Goddess"),
-        get_item_by_name("Lost Chapter"),
-    ]
-    result = run_fight(
-        champ,
-        18,
-        items,
-        _params(
-            duration=12.0,
-            item_options={"Lost Chapter": {"enlighten_level_up_seconds": 1.0}},
-        ),
-    )
+    items = [get_item_by_name("Tear of the Goddess"), get_item_by_name("Lost Chapter")]
+    result = run_fight(champ, 18, items, _params(duration=12.0, item_options={"Lost Chapter": {"enlighten_level_up_seconds": 1.0}}))
     ledger = result["resource_ledger"]
     assert ledger["manaflow"]["bonus_total"] == pytest.approx(12.0)  # t=0, t=8
     assert ledger["enlighten"]["triggered"] is True
@@ -573,25 +440,14 @@ def test_catalyst_restores_ride_the_same_account():
     # simultaneous cast (engine convention) and enables it.
     champ = get_champion("Ahri")
     items = [get_item_by_name("Catalyst of Aeons")]
-    result = run_fight(
-        champ,
-        18,
-        items,
-        _params(duration=6.0, resource_restore_events=((3.0, 500.0),)),
-    )
+    result = run_fight(champ, 18, items, _params(duration=6.0, resource_restore_events=((3.0, 500.0),)))
     ledger = result["resource_ledger"]
-    restores = [
-        r
-        for r in ledger["receipts"]
-        if r["operation"] == "gain" and r["source"] == "Catalyst of Aeons (Eternity)"
-    ]
+    restores = [r for r in ledger["receipts"] if r["operation"] == "gain" and r["source"] == "Catalyst of Aeons (Eternity)"]
     assert [r["time"] for r in restores] == [3.0]
     assert restores[0]["amount"] == pytest.approx(500.0)
     # result exposure keeps the public resource_restore_events rows.
     exposed = result.get("resource_restore_events")
-    assert exposed == [
-        {"time": 3.0, "amount": 500.0, "source": "Catalyst of Aeons (Eternity)"}
-    ]
+    assert exposed == [{"time": 3.0, "amount": 500.0, "source": "Catalyst of Aeons (Eternity)"}]
 
 
 def test_energy_admission_keeps_the_legacy_walk():
@@ -616,30 +472,18 @@ def test_both_walks_price_a_cast_against_the_one_actualizer_multiplier():
         # What each cast actually took out of the pool: the published
         # ``resource_cost`` row is the ability's undiscounted number.
         return {
-            (row["slot"], row["ordinal"]): (
-                row["resource_before"]
-                - row["resource_after"]
-                + row["resource_restored"]
-            )
+            (row["slot"], row["ordinal"]): (row["resource_before"] - row["resource_after"] + row["resource_restored"])
             for row in result["cast_timeline"]
         }
 
     for champion in ("Ahri", "Akali"):
         champ = get_champion(champion)
-        closed = paid(
-            run_fight(get_champion(champion), 18, items, _params(duration=3.0))
-        )
-        open_window = paid(
-            run_fight(champ, 18, items, _params(duration=3.0, item_options=window))
-        )
+        closed = paid(run_fight(get_champion(champion), 18, items, _params(duration=3.0)))
+        open_window = paid(run_fight(champ, 18, items, _params(duration=3.0, item_options=window)))
         # Doubling the price can cost a fixed pool a later cast (Akali's
         # 200 energy cannot pay a second 140-energy Q), which is admission
         # rather than the pricing this test pins.
-        priced = {
-            key: amount
-            for key, amount in closed.items()
-            if amount > 0.0 and key in open_window
-        }
+        priced = {key: amount for key, amount in closed.items() if amount > 0.0 and key in open_window}
         assert priced
         for key, amount in priced.items():
             assert open_window[key] == pytest.approx(2.0 * amount)

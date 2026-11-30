@@ -14,28 +14,13 @@ from unittest.mock import patch
 import pytest
 
 from src.calculator.ability_spec import DamagePart
-from src.calculator.champions import (
-    parse_champion_abilities as parse_ahri_abilities,
-)
+from src.calculator.champions import parse_champion_abilities as parse_ahri_abilities
 from src.calculator.damage import calculate_fight_damage
-from src.calculator.fight.autos.decaying_health_walk import (
-    AutoSwings,
-    _simulate_current_health_on_hit,
-    _simulate_stacking_on_hit_damage,
-)
-from src.calculator.fight.autos.on_hit_stream import (
-    _calculate_phantom_hits as _calculate_phantom_hits_compiled,
-)
+from src.calculator.fight.autos.decaying_health_walk import AutoSwings, _simulate_current_health_on_hit, _simulate_stacking_on_hit_damage
+from src.calculator.fight.autos.on_hit_stream import _calculate_phantom_hits as _calculate_phantom_hits_compiled
 from src.calculator.fight.autos.on_hit_stream import _calculate_stacking_procs
 from src.calculator.fight.config import FightConfig
-from src.calculator.interpreters import (
-    cast_proc,
-    charged_strike,
-    on_hit_strike,
-    periodic,
-    resistance_shred,
-    spellblade,
-)
+from src.calculator.interpreters import cast_proc, charged_strike, on_hit_strike, periodic, resistance_shred, spellblade
 from src.calculator.item_behavior import FightFacts, Resistance
 from src.calculator.item_effects import DamageInputs, resolve_damage_effects
 
@@ -45,51 +30,28 @@ def _mr_shred(*owners: str) -> "resistance_shred.ShredSlot | None":
     return resistance_shred.resolve_slot(
         owners,
         Resistance.MAGIC_RESIST,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=False,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=False),
     )
 
 
 def _charged_strikes(*owners: str, level: int = 18, is_melee: bool = True):
     """The charged strikes a build declares, resolved through their rules."""
     return charged_strike.resolve_slots(
-        owners,
-        facts=FightFacts(
-            level=level,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=is_melee,
-        ),
+        owners, facts=FightFacts(level=level, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee)
     )
 
 
 def _cast_proc_slots(*owners: str, is_melee: bool = True) -> "cast_proc.CastProcSlots":
     """The cast-triggered procs a build declares, resolved through their rules."""
     return cast_proc.resolve_slots(
-        owners,
-        facts=FightFacts(
-            level=11,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=is_melee,
-        ),
+        owners, facts=FightFacts(level=11, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee)
     )
 
 
 def _periodic_slots(*owners: str) -> "periodic.PeriodicSlots":
     """The clock-driven strikes a build declares, resolved through their rules."""
     return periodic.resolve_slots(
-        owners,
-        facts=FightFacts(
-            level=11,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        owners, facts=FightFacts(level=11, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     )
 
 
@@ -101,55 +63,31 @@ def _build(*names: str) -> list[dict[str, str]]:
 def _spellblade_slot(*owners: str, level: int = 18, is_melee: bool = True):
     """The spellblade a build arms, resolved through its declaration."""
     return spellblade.resolve_slot(
-        owners,
-        facts=FightFacts(
-            level=level,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=is_melee,
-        ),
+        owners, facts=FightFacts(level=level, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee)
     )
 
 
 def _hypershot_slot(owners):
     """Resolve the Hypershot chain slot for a build, as the engine does."""
-    from src.calculator.interpreters import (
-        delta_amp,
-    )
-    from src.calculator.item_behavior import (
-        AmpChainSlot,
-    )
+    from src.calculator.interpreters import delta_amp
+    from src.calculator.item_behavior import AmpChainSlot
 
     return delta_amp.resolve_slot(
         owners,
         AmpChainSlot.HYPERSHOT,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True),
     )
 
 
 def _whole_total_fraction(owner: str, duration: float) -> float:
     """One holder's contribution to the whole-total amp slot."""
-    from src.calculator.interpreters import (
-        delta_amp,
-    )
-    from src.calculator.item_behavior import (
-        AmpChainSlot,
-    )
+    from src.calculator.interpreters import delta_amp
+    from src.calculator.item_behavior import AmpChainSlot
 
     slot = delta_amp.resolve_slot(
         [owner],
         AmpChainSlot.WHOLE_TOTAL,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=duration,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=duration, target_bonus_health=0.0, holder_is_melee=True),
     )
     assert slot is not None
     return slot.sources()[0][1]
@@ -169,12 +107,7 @@ def _simulate_bork_damage(
     """Readable test adapter around the generic current-health simulation."""
     strikes = on_hit_strike.per_hit_effects(
         ["Blade of the Ruined King"],
-        facts=FightFacts(
-            level=1,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=is_melee,
-        ),
+        facts=FightFacts(level=1, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee),
     )
     decayed = _simulate_current_health_on_hit(
         strikes[0],
@@ -206,42 +139,23 @@ def _calculate_phantom_hits(num_auto_attacks, item_names):
 
 def _shadowflame_effect():
     """The declared Cinderbloom chain slot, resolved for a Shadowflame build."""
-    from src.calculator.interpreters import (
-        delta_amp,
-    )
-    from src.calculator.item_behavior import (
-        AmpChainSlot,
-    )
+    from src.calculator.interpreters import delta_amp
+    from src.calculator.item_behavior import AmpChainSlot
 
     slot = delta_amp.resolve_slot(
         ["Shadowflame"],
         AmpChainSlot.CINDERBLOOM,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True),
     )
     assert slot is not None
     return slot
 
 
 def _simulate_kraken_damage(
-    *,
-    target_health,
-    num_auto_attacks,
-    auto_damage_per_hit,
-    other_on_hit_per_hit,
-    effective_armor,
-    is_melee,
-    level,
-    kraken_proc_autos,
+    *, target_health, num_auto_attacks, auto_damage_per_hit, other_on_hit_per_hit, effective_armor, is_melee, level, kraken_proc_autos
 ):
     """Readable test adapter around the generic stacking-proc simulation."""
-    effect = _charged_strikes(
-        "Kraken Slayer", level=level, is_melee=is_melee
-    ).stacking_on_hits[0]
+    effect = _charged_strikes("Kraken Slayer", level=level, is_melee=is_melee).stacking_on_hits[0]
     return sum(
         proc.mitigated
         for proc in _simulate_stacking_on_hit_damage(
@@ -287,9 +201,7 @@ class TestBastionbreakerShapedCharge:
         """Ranged: 25 + 0.75 * 22 lethality = 41.5 true damage."""
         stats = {"lethality": 22.0}
         effect = _charged_strikes("Bastionbreaker").shaped_charges[0]
-        damage = effect.source.raw_damage(
-            DamageInputs(stats, 18, False, 1000.0, 1000.0)
-        )
+        damage = effect.source.raw_damage(DamageInputs(stats, 18, False, 1000.0, 1000.0))
         assert abs(damage - 41.5) < 0.01
 
     def test_shaped_charge_melee_damage(self) -> None:
@@ -303,18 +215,12 @@ class TestBastionbreakerShapedCharge:
         """20s cooldown: 50s fight = 3 procs."""
         stats = {"lethality": 22.0}
         effect = _charged_strikes("Bastionbreaker").shaped_charges[0]
-        per_proc = effect.source.raw_damage(
-            DamageInputs(stats, 18, False, 1000.0, 1000.0)
-        )
+        per_proc = effect.source.raw_damage(DamageInputs(stats, 18, False, 1000.0, 1000.0))
         damage = per_proc * (1 + int(50.0 / effect.cooldown))
         expected = 41.5 * 3
         assert abs(damage - expected) < 0.01
 
-    def test_ahri_full_fight_with_bastionbreaker(
-        self,
-        ahri_data: dict,
-        bastionbreaker: dict,
-    ) -> None:
+    def test_ahri_full_fight_with_bastionbreaker(self, ahri_data: dict, bastionbreaker: dict) -> None:
         """Ahri level 18 with only Bastionbreaker, one rotation.
 
         Shaped Charge should add ~42 true damage.
@@ -338,9 +244,7 @@ class TestBastionbreakerShapedCharge:
             ),
         )
         sc = fight["breakdown"]["shaped_charge_Bastionbreaker"]
-        assert (
-            abs(sc["total_damage"] - 42) <= 1
-        ), f"Shaped Charge {sc['total_damage']:.1f} expected ~42"
+        assert abs(sc["total_damage"] - 42) <= 1, f"Shaped Charge {sc['total_damage']:.1f} expected ~42"
 
 
 class TestRapidFirecannonSharpshooter:
@@ -349,7 +253,7 @@ class TestRapidFirecannonSharpshooter:
     def test_parsed_values_match_expected(self) -> None:
         """Verify parser extracts 40 magic damage from JSON."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Rapid Firecannon", items)
@@ -363,14 +267,14 @@ class TestSpellbladeSiblingParsing(_FightHarness):
 
     def test_parser_extracts_lich_bane_attack_speed(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Lich Bane", fetch_item_data())
         assert parsed["bonus_attack_speed_percent"] == 50.0
 
     def test_parser_extracts_dusk_heal(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Dusk and Dawn", fetch_item_data())
         assert parsed["self_heal_ap_ratio"] == pytest.approx(0.10)
@@ -379,14 +283,14 @@ class TestSpellbladeSiblingParsing(_FightHarness):
     @pytest.mark.parametrize("item_name", ["Fimbulwinter", "Winter's Approach"])
     def test_parser_extracts_awe_bonus_health_conversion(self, item_name: str) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect(item_name, fetch_item_data())
         assert parsed["bonus_mana_to_health_ratio"] == pytest.approx(0.15)
 
     def test_parser_extracts_guinsoo_stack_values(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Guinsoo's Rageblade", fetch_item_data())
         assert parsed["seething_attack_speed_per_stack"] == pytest.approx(0.08)
@@ -395,7 +299,7 @@ class TestSpellbladeSiblingParsing(_FightHarness):
 
     def test_parser_extracts_runaan_bolt_scope(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Runaan's Hurricane", fetch_item_data())
         assert parsed["secondary_ad_ratio"] == pytest.approx(0.65)
@@ -407,9 +311,7 @@ class TestSpellbladeSiblingParsing(_FightHarness):
         from src.calculator.damage import calculate_fight_damage
         from src.calculator.resistance import apply_resistance
 
-        stats = self._make_stats(
-            base_attack_damage=0.0, health=0.0, max_mana=0.0, is_melee=False
-        )
+        stats = self._make_stats(base_attack_damage=0.0, health=0.0, max_mana=0.0, is_melee=False)
         import random
 
         random.seed(0)
@@ -418,11 +320,7 @@ class TestSpellbladeSiblingParsing(_FightHarness):
             {},
             [{"name": "Rapid Firecannon"}],
             FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=100,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=1.0,
+                target_health=2000, target_armor=0, target_magic_resistance=100, fight_duration_seconds=5.0, auto_attack_uptime=1.0
             ),
         )
         rfc = fight["breakdown"]["on_hit_once_Rapid Firecannon"]
@@ -435,20 +333,12 @@ class TestSpellbladeSiblingParsing(_FightHarness):
         """No auto attacks means no energized proc."""
         from src.calculator.damage import calculate_fight_damage
 
-        stats = self._make_stats(
-            base_attack_damage=0.0, health=0.0, max_mana=0.0, is_melee=False
-        )
+        stats = self._make_stats(base_attack_damage=0.0, health=0.0, max_mana=0.0, is_melee=False)
         fight = calculate_fight_damage(
             stats,
             {},
             [{"name": "Rapid Firecannon"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=0.0,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=5.0, auto_attack_uptime=0.0),
         )
         assert "on_hit_once_Rapid Firecannon" not in fight["breakdown"]
 
@@ -456,9 +346,7 @@ class TestSpellbladeSiblingParsing(_FightHarness):
 class TestFimbulwinterTimelineCertification:
     """Everlasting never guesses an unreviewed ability control state."""
 
-    def test_a_reviewed_no_control_row_arms_nothing_and_certifies(
-        self, ahri_data: dict
-    ) -> None:
+    def test_a_reviewed_no_control_row_arms_nothing_and_certifies(self, ahri_data: dict) -> None:
         """Fox-Fire is a coarse row - the first flame plus two more in one
         repeated part - and ``MODULE_CC`` reviews it as no control, which
         the entry carries to every event it does author. Nothing arms the
@@ -489,9 +377,7 @@ class TestFimbulwinterTimelineCertification:
         assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]
         assert "control_armed_by" not in coverage
 
-    def test_the_certificate_names_the_control_that_armed_the_shield(
-        self, ahri_data: dict
-    ) -> None:
+    def test_the_certificate_names_the_control_that_armed_the_shield(self, ahri_data: dict) -> None:
         """Charm is an immobilize, which arms Everlasting on any holder, so
         the certificate names the cast and the instant it read."""
         from src.calculator.data_fetcher import get_item_by_name
@@ -519,10 +405,7 @@ class TestFimbulwinterTimelineCertification:
         coverage = result["timeline_coverage"]
         assert coverage["complete"] is True
         assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]
-        assert (
-            coverage["control_armed_by"]
-            == "Fimbulwinter — Everlasting armed by E (immobilize) at 0.0s"
-        )
+        assert coverage["control_armed_by"] == "Fimbulwinter — Everlasting armed by E (immobilize) at 0.0s"
 
 
 class TestOverlordBloodmailTyranny:
@@ -531,7 +414,7 @@ class TestOverlordBloodmailTyranny:
     def test_parsed_ratio_matches_expected(self) -> None:
         """Verify parser extracts the 2.5% bonus health to AD ratio."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Overlord's Bloodmail", items)
@@ -543,7 +426,7 @@ class TestOverlordBloodmailTyranny:
 
 def test_thornmail_parser_extracts_bonus_armor_thorns() -> None:
     from src.calculator.data_fetcher import fetch_item_data
-    from src.calculator.passive_parser import parse_item_effect
+    from scripts.data_pull.passive_parser import parse_item_effect
 
     parsed = parse_item_effect("Thornmail", fetch_item_data())
     assert parsed["base"] == pytest.approx(20.0)
@@ -571,11 +454,7 @@ class TestBloodlettersCurseVileDecay(_FightHarness):
         """Unrelated builds declare none, which is an answer and not a zero."""
         assert _mr_shred("Liandry's Torment") is None
 
-    def test_effective_mr_decreases_per_ability(
-        self,
-        ahri_data: dict,
-        bloodletters: dict,
-    ) -> None:
+    def test_effective_mr_decreases_per_ability(self, ahri_data: dict, bloodletters: dict) -> None:
         """Final effective MR should be lower than base when stacks apply."""
         from src.calculator.stats import calculate_total_stats
 
@@ -598,11 +477,7 @@ class TestBloodlettersCurseVileDecay(_FightHarness):
         # 4 stacks = 30% MR reduction: 100 * 0.70 = 70 effective MR
         assert fight["effective_mr"] == pytest.approx(70.0, abs=0.1)
 
-    def test_ahri_level18_total_damage_within_tolerance(
-        self,
-        ahri_data: dict,
-        bloodletters: dict,
-    ) -> None:
+    def test_ahri_level18_total_damage_within_tolerance(self, ahri_data: dict, bloodletters: dict) -> None:
         """Ahri level 18 with Bloodletter's Curse, one rotation.
 
         Target: 1000 HP, 100 MR, 100 Armor.
@@ -630,15 +505,10 @@ class TestBloodlettersCurseVileDecay(_FightHarness):
         actual = fight["total_damage"]
         tolerance = expected * 0.05
         assert abs(actual - expected) <= tolerance, (
-            f"Total damage {actual:.1f} not within 5% of {expected} "
-            f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
+            f"Total damage {actual:.1f} not within 5% of {expected} " f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
         )
 
-    def test_damage_higher_than_without_passive(
-        self,
-        ahri_data: dict,
-        bloodletters: dict,
-    ) -> None:
+    def test_damage_higher_than_without_passive(self, ahri_data: dict, bloodletters: dict) -> None:
         """Damage with Bloodletter's Curse should exceed damage without MR reduction."""
         from src.calculator.stats import calculate_total_stats
 
@@ -700,7 +570,7 @@ class TestBloodlettersCurseVileDecay(_FightHarness):
                 "parts": (DamagePart("physical", 200),),
                 "total_raw": 200,
                 "damage_type": "physical",
-            },
+            }
         }
         items_with = [{"name": "Bloodletter's Curse"}]
 
@@ -708,29 +578,15 @@ class TestBloodlettersCurseVileDecay(_FightHarness):
             stats,
             abilities,
             items_with,
-            FightConfig(
-                target_health=1000,
-                target_armor=100,
-                target_magic_resistance=100,
-                fight_duration_seconds=1.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=1000, target_armor=100, target_magic_resistance=100, fight_duration_seconds=1.0, one_rotation=True),
         )
         fight_without = calculate_fight_damage(
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=1000,
-                target_armor=100,
-                target_magic_resistance=100,
-                fight_duration_seconds=1.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=1000, target_armor=100, target_magic_resistance=100, fight_duration_seconds=1.0, one_rotation=True),
         )
-        assert fight_with["breakdown"]["Q"]["total_damage"] == pytest.approx(
-            fight_without["breakdown"]["Q"]["total_damage"], abs=0.01
-        )
+        assert fight_with["breakdown"]["Q"]["total_damage"] == pytest.approx(fight_without["breakdown"]["Q"]["total_damage"], abs=0.01)
 
 
 class TestShadowflameCinderbloom:
@@ -756,26 +612,10 @@ class TestShadowflameCinderbloom:
         """No Shadowflame bonus when all damage is dealt above 40% HP."""
         from src.calculator.fight.ledger.pool_walk import _simulate_ordered_damage
 
-        breakdown = {
-            "Q": {
-                "name": "Test",
-                "casts": 1,
-                "total_damage": 100.0,
-                "damage_type": "magic",
-            },
-        }
-        ability_damages = {
-            "Q": {
-                "damage_type": "magic",
-                "magic_damage": 100,
-                "total_raw": 100,
-                "parts": (DamagePart("magic", 100),),
-            },
-        }
+        breakdown = {"Q": {"name": "Test", "casts": 1, "total_damage": 100.0, "damage_type": "magic"}}
+        ability_damages = {"Q": {"damage_type": "magic", "magic_damage": 100, "total_raw": 100, "parts": (DamagePart("magic", 100),)}}
         # Target at 1000 HP, threshold 400 — 100 damage won't cross it
-        bonus = _simulate_ordered_damage(
-            _shadowflame_effect(), breakdown, ability_damages, 1000.0
-        ).bonus_total
+        bonus = _simulate_ordered_damage(_shadowflame_effect(), breakdown, ability_damages, 1000.0).bonus_total
         assert bonus == 0.0
 
     def test_bonus_when_target_below_threshold(self) -> None:
@@ -785,41 +625,15 @@ class TestShadowflameCinderbloom:
         # Q does 700 damage (drops target from 1000 to 300, below 400)
         # W does 200 magic damage (target already below 40%)
         breakdown = {
-            "Q": {
-                "name": "Big Nuke",
-                "casts": 1,
-                "total_damage": 700.0,
-                "damage_type": "magic",
-            },
-            "W": {
-                "name": "Follow Up",
-                "casts": 1,
-                "total_damage": 200.0,
-                "damage_type": "magic",
-            },
-            "auto_attacks": {
-                "name": "Auto Attacks",
-                "total_damage": 0.0,
-                "damage_type": "physical",
-            },
+            "Q": {"name": "Big Nuke", "casts": 1, "total_damage": 700.0, "damage_type": "magic"},
+            "W": {"name": "Follow Up", "casts": 1, "total_damage": 200.0, "damage_type": "magic"},
+            "auto_attacks": {"name": "Auto Attacks", "total_damage": 0.0, "damage_type": "physical"},
         }
         ability_damages = {
-            "Q": {
-                "damage_type": "magic",
-                "magic_damage": 700,
-                "total_raw": 700,
-                "parts": (DamagePart("magic", 700),),
-            },
-            "W": {
-                "damage_type": "magic",
-                "magic_damage": 200,
-                "total_raw": 200,
-                "parts": (DamagePart("magic", 200),),
-            },
+            "Q": {"damage_type": "magic", "magic_damage": 700, "total_raw": 700, "parts": (DamagePart("magic", 700),)},
+            "W": {"damage_type": "magic", "magic_damage": 200, "total_raw": 200, "parts": (DamagePart("magic", 200),)},
         }
-        bonus = _simulate_ordered_damage(
-            _shadowflame_effect(), breakdown, ability_damages, 1000.0
-        ).bonus_total
+        bonus = _simulate_ordered_damage(_shadowflame_effect(), breakdown, ability_damages, 1000.0).bonus_total
         # W (200) dealt below threshold, gets 20% bonus = 40
         assert abs(bonus - 40.0) < 0.01
 
@@ -827,34 +641,15 @@ class TestShadowflameCinderbloom:
         """A ready magic shield must absorb events before health falls."""
         from src.calculator.fight.ledger.pool_walk import _simulate_ordered_damage
 
-        breakdown = {
-            slot: {
-                "name": slot,
-                "casts": 1,
-                "total_damage": 400.0,
-                "damage_type": "magic",
-            }
-            for slot in ("Q", "W", "E")
-        }
+        breakdown = {slot: {"name": slot, "casts": 1, "total_damage": 400.0, "damage_type": "magic"} for slot in ("Q", "W", "E")}
         ability_damages = {
-            slot: {
-                "damage_type": "magic",
-                "magic_damage": 400.0,
-                "total_raw": 400.0,
-                "parts": (DamagePart("magic", 400.0),),
-            }
+            slot: {"damage_type": "magic", "magic_damage": 400.0, "total_raw": 400.0, "parts": (DamagePart("magic", 400.0),)}
             for slot in ("Q", "W", "E")
         }
 
-        no_shield = _simulate_ordered_damage(
-            _shadowflame_effect(), breakdown, ability_damages, 1000.0
-        ).bonus_total
+        no_shield = _simulate_ordered_damage(_shadowflame_effect(), breakdown, ability_damages, 1000.0).bonus_total
         shielded = _simulate_ordered_damage(
-            _shadowflame_effect(),
-            breakdown,
-            ability_damages,
-            1000.0,
-            target_magic_shield=300.0,
+            _shadowflame_effect(), breakdown, ability_damages, 1000.0, target_magic_shield=300.0
         ).bonus_total
 
         assert no_shield == pytest.approx(80.0)
@@ -865,18 +660,8 @@ class TestShadowflameCinderbloom:
         from src.calculator.fight.ledger.pool_walk import _simulate_ordered_damage
 
         breakdown = {
-            "Q": {
-                "name": "Repeat cast",
-                "casts": 2,
-                "total_damage": 1000.0,
-                "damage_type": "magic",
-            },
-            "W": {
-                "name": "Intervening cast",
-                "casts": 1,
-                "total_damage": 200.0,
-                "damage_type": "magic",
-            },
+            "Q": {"name": "Repeat cast", "casts": 2, "total_damage": 1000.0, "damage_type": "magic"},
+            "W": {"name": "Intervening cast", "casts": 1, "total_damage": 200.0, "damage_type": "magic"},
         }
         ability_damages = {
             "Q": {"damage_type": "magic", "parts": (DamagePart("magic", 500),)},
@@ -903,12 +688,7 @@ class TestShadowflameCinderbloom:
         from src.calculator.fight.ledger.pool_walk import _simulate_ordered_damage
 
         breakdown = {
-            slot: {
-                "name": slot,
-                "casts": 1,
-                "total_damage": damage,
-                "damage_type": "magic",
-            }
+            slot: {"name": slot, "casts": 1, "total_damage": damage, "damage_type": "magic"}
             for slot, damage in (("Q", 600.0), ("W", 200.0), ("E", 200.0))
         }
         abilities = {
@@ -916,9 +696,7 @@ class TestShadowflameCinderbloom:
             for slot, damage in (("Q", 600.0), ("W", 200.0), ("E", 200.0))
         }
 
-        no_lifeline = _simulate_ordered_damage(
-            _shadowflame_effect(), breakdown, abilities, 1000.0
-        ).bonus_total
+        no_lifeline = _simulate_ordered_damage(_shadowflame_effect(), breakdown, abilities, 1000.0).bonus_total
         lifeline = _simulate_ordered_damage(
             _shadowflame_effect(),
             breakdown,
@@ -937,29 +715,11 @@ class TestShadowflameCinderbloom:
         from src.calculator.fight.ledger.pool_walk import _simulate_ordered_damage
 
         breakdown = {
-            "Q": {
-                "name": "Nuke",
-                "casts": 1,
-                "total_damage": 700.0,
-                "damage_type": "magic",
-            },
-            "auto_attacks": {
-                "name": "Auto Attacks",
-                "total_damage": 200.0,
-                "damage_type": "physical",
-            },
+            "Q": {"name": "Nuke", "casts": 1, "total_damage": 700.0, "damage_type": "magic"},
+            "auto_attacks": {"name": "Auto Attacks", "total_damage": 200.0, "damage_type": "physical"},
         }
-        ability_damages = {
-            "Q": {
-                "damage_type": "magic",
-                "magic_damage": 700,
-                "total_raw": 700,
-                "parts": (DamagePart("magic", 700),),
-            },
-        }
-        bonus = _simulate_ordered_damage(
-            _shadowflame_effect(), breakdown, ability_damages, 1000.0
-        ).bonus_total
+        ability_damages = {"Q": {"damage_type": "magic", "magic_damage": 700, "total_raw": 700, "parts": (DamagePart("magic", 700),)}}
+        bonus = _simulate_ordered_damage(_shadowflame_effect(), breakdown, ability_damages, 1000.0).bonus_total
         # Auto attacks are physical — no crit bonus
         assert bonus == 0.0
 
@@ -981,46 +741,23 @@ class TestShadowflameCinderbloom:
                 # to every mixed row; Cinderbloom reads it directly.
                 "damage_by_type": {"magic": 300.0, "true": 500.0},
             },
-            "W": {
-                "name": "Fire",
-                "casts": 1,
-                "total_damage": 150.0,
-                "damage_type": "magic",
-            },
-            "auto_attacks": {
-                "name": "Auto Attacks",
-                "total_damage": 0.0,
-                "damage_type": "physical",
-            },
+            "W": {"name": "Fire", "casts": 1, "total_damage": 150.0, "damage_type": "magic"},
+            "auto_attacks": {"name": "Auto Attacks", "total_damage": 0.0, "damage_type": "physical"},
         }
         ability_damages = {
             "Q": {
                 "damage_type": "mixed",
                 "magic_damage": 500,
                 "true_damage": 500,
-                "parts": (
-                    DamagePart("magic", 500),
-                    DamagePart("true", 500),
-                ),
+                "parts": (DamagePart("magic", 500), DamagePart("true", 500)),
                 "total_raw": 1000,
             },
-            "W": {
-                "damage_type": "magic",
-                "magic_damage": 150,
-                "total_raw": 150,
-                "parts": (DamagePart("magic", 150),),
-            },
+            "W": {"damage_type": "magic", "magic_damage": 150, "total_raw": 150, "parts": (DamagePart("magic", 150),)},
         }
-        bonus = _simulate_ordered_damage(
-            _shadowflame_effect(), breakdown, ability_damages, 1000.0
-        ).bonus_total
+        bonus = _simulate_ordered_damage(_shadowflame_effect(), breakdown, ability_damages, 1000.0).bonus_total
         assert abs(bonus - 30.0) < 0.01
 
-    def test_damage_higher_with_shadowflame(
-        self,
-        ahri_data: dict,
-        shadowflame: dict,
-    ) -> None:
+    def test_damage_higher_with_shadowflame(self, ahri_data: dict, shadowflame: dict) -> None:
         """Ahri's total damage should increase with Shadowflame passive."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1096,8 +833,7 @@ class TestShadowflameCinderbloom:
         actual = fight["total_damage"]
         tolerance = expected * 0.05
         assert abs(actual - expected) <= tolerance, (
-            f"Total damage {actual:.1f} not within 5% of {expected} "
-            f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
+            f"Total damage {actual:.1f} not within 5% of {expected} " f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
         )
 
     def test_synthetic_recast_row_counted_once(self) -> None:
@@ -1111,58 +847,20 @@ class TestShadowflameCinderbloom:
         from src.calculator.fight.ledger.pool_walk import _simulate_ordered_damage
 
         breakdown = {
-            "Q": {
-                "name": "Cast",
-                "casts": 1,
-                "total_damage": 400.0,
-                "damage_type": "magic",
-            },
-            "Q2": {
-                "name": "Recast",
-                "casts": 1,
-                "total_damage": 400.0,
-                "damage_type": "magic",
-            },
-            "W": {
-                "name": "Follow Up",
-                "casts": 1,
-                "total_damage": 300.0,
-                "damage_type": "magic",
-            },
+            "Q": {"name": "Cast", "casts": 1, "total_damage": 400.0, "damage_type": "magic"},
+            "Q2": {"name": "Recast", "casts": 1, "total_damage": 400.0, "damage_type": "magic"},
+            "W": {"name": "Follow Up", "casts": 1, "total_damage": 300.0, "damage_type": "magic"},
         }
         ability_damages = {
-            "Q": {
-                "damage_type": "magic",
-                "magic_damage": 400,
-                "total_raw": 400,
-                "parts": (DamagePart("magic", 400),),
-            },
-            "Q2": {
-                "damage_type": "magic",
-                "magic_damage": 400,
-                "parts": (DamagePart("magic", 400),),
-                "total_raw": 400,
-                "recast_of": "Q",
-            },
-            "W": {
-                "damage_type": "magic",
-                "magic_damage": 300,
-                "total_raw": 300,
-                "parts": (DamagePart("magic", 300),),
-            },
+            "Q": {"damage_type": "magic", "magic_damage": 400, "total_raw": 400, "parts": (DamagePart("magic", 400),)},
+            "Q2": {"damage_type": "magic", "magic_damage": 400, "parts": (DamagePart("magic", 400),), "total_raw": 400, "recast_of": "Q"},
+            "W": {"damage_type": "magic", "magic_damage": 300, "total_raw": 300, "parts": (DamagePart("magic", 300),)},
         }
         # Default cast_order includes "Q2" — step 1 already consumes it.
-        bonus = _simulate_ordered_damage(
-            _shadowflame_effect(), breakdown, ability_damages, 1000.0
-        ).bonus_total
+        bonus = _simulate_ordered_damage(_shadowflame_effect(), breakdown, ability_damages, 1000.0).bonus_total
         assert abs(bonus - 60.0) < 0.01
 
-    def test_ambessa_q2_and_luden_have_one_ledger_position(
-        self,
-        ambessa_data: dict,
-        shadowflame: dict,
-        parse_at,
-    ) -> None:
+    def test_ambessa_q2_and_luden_have_one_ledger_position(self, ambessa_data: dict, shadowflame: dict, parse_at) -> None:
         """A real synthetic recast and a triggered proc each enter once."""
         from src.calculator.data_fetcher import get_item_by_name
         from src.calculator.fight.ledger.event_ledger import _ordered_damage_events
@@ -1183,20 +881,11 @@ class TestShadowflameCinderbloom:
                 one_rotation=True,
             ),
         )
-        events = _ordered_damage_events(
-            fight["breakdown"],
-            abilities,
-            ["Q", "Q2", "W", "E", "R"],
-            cast_events=fight["cast_timeline"],
-        )
+        events = _ordered_damage_events(fight["breakdown"], abilities, ["Q", "Q2", "W", "E", "R"], cast_events=fight["cast_timeline"])
         q2_events = [event for event in events if event["source_key"] == "Q2"]
-        luden_events = [
-            event for event in events if event["source_key"] == "proc_Luden's Echo"
-        ]
+        luden_events = [event for event in events if event["source_key"] == "proc_Luden's Echo"]
 
-        assert sum(event["damage"] for event in q2_events) == pytest.approx(
-            fight["breakdown"]["Q2"]["total_damage"]
-        )
+        assert sum(event["damage"] for event in q2_events) == pytest.approx(fight["breakdown"]["Q2"]["total_damage"])
         assert len(luden_events) == 1
         assert luden_events[0]["order"] == pytest.approx(0.5)
 
@@ -1245,29 +934,18 @@ class TestActualizerAmpRow:
         row = breakdown["ability_amp_Actualizer"]
         amp = row["multiplier"]
         amped_keys = ("Q", "Q2", "W", "E", "R", *extra_keys)
-        base = sum(
-            breakdown[key]["total_damage"] for key in amped_keys if key in breakdown
-        )
+        base = sum(breakdown[key]["total_damage"] for key in amped_keys if key in breakdown)
         # base already includes the amp: contribution = base * (amp-1) / amp.
         return row, base * (amp - 1.0) / amp
 
-    def test_amp_row_excludes_burn_rows(
-        self,
-        ahri_data: dict,
-        liandrys: dict,
-        actualizer: dict,
-    ) -> None:
+    def test_amp_row_excludes_burn_rows(self, ahri_data: dict, liandrys: dict, actualizer: dict) -> None:
         """Liandry's burn is not ability-amped; it must not inflate the row."""
         fight = self._run(ahri_data, [actualizer, liandrys])
         assert any(key.startswith("burn_") for key in fight["breakdown"])
         row, expected = self._amp_row_and_expected(fight)
         assert row["total_damage"] == pytest.approx(expected, abs=0.01)
 
-    def test_amp_row_includes_ability_damage_procs(
-        self,
-        ahri_data: dict,
-        actualizer: dict,
-    ) -> None:
+    def test_amp_row_includes_ability_damage_procs(self, ahri_data: dict, actualizer: dict) -> None:
         """Stormsurge's proc IS ability-amped and belongs in the row's base."""
         from src.calculator.data_fetcher import get_item_by_name
 
@@ -1286,13 +964,7 @@ class TestBurnRefreshWindow(_FightHarness):
 
     def _burn_stats(self) -> dict[str, float]:
         return self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            attack_damage=60.0,
-            base_attack_damage=60.0,
-            attack_speed=0.7,
-            ability_power=100.0,
-            is_melee=False,
+            health=0.0, max_mana=0.0, attack_damage=60.0, base_attack_damage=60.0, attack_speed=0.7, ability_power=100.0, is_melee=False
         )
 
     def _fight(self, abilities, item_names):
@@ -1315,24 +987,12 @@ class TestBurnRefreshWindow(_FightHarness):
 
     @staticmethod
     def _r_entry(cast_instances=None):
-        entry = {
-            "name": "Test R",
-            "parts": (DamagePart("magic", 300.0),),
-            "total_raw": 300.0,
-            "damage_type": "magic",
-            "cooldown": 60.0,
-        }
+        entry = {"name": "Test R", "parts": (DamagePart("magic", 300.0),), "total_raw": 300.0, "damage_type": "magic", "cooldown": 60.0}
         if cast_instances is not None:
             entry["cast_instances"] = cast_instances
         return entry
 
-    _Q = {
-        "name": "Test Q",
-        "parts": (DamagePart("magic", 200.0),),
-        "total_raw": 200.0,
-        "damage_type": "magic",
-        "cooldown": 6.0,
-    }
+    _Q = {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": 6.0}
 
     def test_single_instance_r_adds_no_dash_spread(self) -> None:
         """A plain R must not inherit Ahri's 3-dash burn-window stretch.
@@ -1345,14 +1005,8 @@ class TestBurnRefreshWindow(_FightHarness):
         (burn,) = _periodic_slots("Liandry's Torment").burns
         duration = burn.duration
 
-        plain = self._fight(
-            {"Q": dict(self._Q), "R": self._r_entry()},
-            ["Liandry's Torment"],
-        )
-        dashes = self._fight(
-            {"Q": dict(self._Q), "R": self._r_entry(cast_instances=3)},
-            ["Liandry's Torment"],
-        )
+        plain = self._fight({"Q": dict(self._Q), "R": self._r_entry()}, ["Liandry's Torment"])
+        dashes = self._fight({"Q": dict(self._Q), "R": self._r_entry(cast_instances=3)}, ["Liandry's Torment"])
         burn_key = next(k for k in plain["breakdown"] if k.startswith("burn_"))
         plain_burn = plain["breakdown"][burn_key]["total_damage"]
         dash_burn = dashes["breakdown"][burn_key]["total_damage"]
@@ -1372,10 +1026,7 @@ class TestBurnRefreshWindow(_FightHarness):
         (burn,) = _periodic_slots("Liandry's Torment").burns
         duration = burn.duration
 
-        plain = self._fight(
-            {"Q": dict(self._Q), "R": self._r_entry()},
-            ["Liandry's Torment"],
-        )
+        plain = self._fight({"Q": dict(self._Q), "R": self._r_entry()}, ["Liandry's Torment"])
         with_dot = self._fight(
             {
                 "Q": dict(self._Q),
@@ -1406,10 +1057,7 @@ class TestBurnRefreshWindow(_FightHarness):
         (hatefog,) = _cast_proc_slots("Malignance").ultimate_procs
         duration = burn.duration
 
-        fight = self._fight(
-            {"R": self._r_entry(cast_instances=3)},
-            ["Liandry's Torment", "Malignance"],
-        )
+        fight = self._fight({"R": self._r_entry(cast_instances=3)}, ["Liandry's Torment", "Malignance"])
         burn_key = next(k for k in fight["breakdown"] if k.startswith("burn_"))
         actual = fight["breakdown"][burn_key]["total_damage"]
 
@@ -1438,13 +1086,7 @@ class TestBurnTimedModeUptime(_FightHarness):
 
     def _burn_stats(self) -> dict[str, float]:
         return self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            attack_damage=60.0,
-            base_attack_damage=60.0,
-            attack_speed=0.7,
-            ability_power=100.0,
-            is_melee=False,
+            health=0.0, max_mana=0.0, attack_damage=60.0, base_attack_damage=60.0, attack_speed=0.7, ability_power=100.0, is_melee=False
         )
 
     def _fight(self, abilities, duration=10.0):
@@ -1475,13 +1117,7 @@ class TestBurnTimedModeUptime(_FightHarness):
 
     @staticmethod
     def _q_entry(cooldown):
-        return {
-            "name": "Test Q",
-            "parts": (DamagePart("magic", 200.0),),
-            "total_raw": 200.0,
-            "damage_type": "magic",
-            "cooldown": cooldown,
-        }
+        return {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": cooldown}
 
     def test_recasting_ability_burn_resolves_past_fight_end(self) -> None:
         """Q on a 4s cooldown over 10s casts at t=0/4/8: the t=8 refresh
@@ -1543,11 +1179,7 @@ class TestBloodsongSpellbladeAndExposeWeakness(_FightHarness):
         damage = effect.source.raw_damage(DamageInputs(stats, 18, False, 1000, 1000))
         assert abs(damage - 104.0) < 0.01
 
-    def test_two_procs_in_five_second_fight(
-        self,
-        ahri_data: dict,
-        bloodsong: dict,
-    ) -> None:
+    def test_two_procs_in_five_second_fight(self, ahri_data: dict, bloodsong: dict) -> None:
         """Bloodsong should proc twice in a 5-second fight (CD starts after attack)."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1570,11 +1202,7 @@ class TestBloodsongSpellbladeAndExposeWeakness(_FightHarness):
         sb = fight["breakdown"]["spellblade_Bloodsong"]
         assert sb["count"] == 2
 
-    def test_expose_weakness_present_in_breakdown(
-        self,
-        ahri_data: dict,
-        bloodsong: dict,
-    ) -> None:
+    def test_expose_weakness_present_in_breakdown(self, ahri_data: dict, bloodsong: dict) -> None:
         """Expose Weakness bonus should appear in the fight breakdown."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1598,11 +1226,7 @@ class TestBloodsongSpellbladeAndExposeWeakness(_FightHarness):
         ew = fight["breakdown"]["expose_weakness_Bloodsong"]
         assert ew["total_damage"] > 0
 
-    def test_expose_weakness_uses_ranged_rate_for_ahri(
-        self,
-        ahri_data: dict,
-        bloodsong: dict,
-    ) -> None:
+    def test_expose_weakness_uses_ranged_rate_for_ahri(self, ahri_data: dict, bloodsong: dict) -> None:
         """Ahri is ranged; Expose Weakness should use the 5% rate."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1625,11 +1249,7 @@ class TestBloodsongSpellbladeAndExposeWeakness(_FightHarness):
         ew = fight["breakdown"]["expose_weakness_Bloodsong"]
         assert ew["amplifier"] == pytest.approx(1.05, abs=0.001)
 
-    def test_ahri_level18_bloodsong_total_damage(
-        self,
-        ahri_data: dict,
-        bloodsong: dict,
-    ) -> None:
+    def test_ahri_level18_bloodsong_total_damage(self, ahri_data: dict, bloodsong: dict) -> None:
         """Ahri level 18 with Bloodsong vs 1000 HP / 100 Armor / 100 MR.
 
         5-second fight, 100% auto uptime. Expected ~1040 total damage
@@ -1660,15 +1280,10 @@ class TestBloodsongSpellbladeAndExposeWeakness(_FightHarness):
         actual = fight["total_damage"]
         tolerance = expected * 0.05
         assert abs(actual - expected) <= tolerance, (
-            f"Total damage {actual:.1f} not within 5% of {expected} "
-            f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
+            f"Total damage {actual:.1f} not within 5% of {expected} " f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
         )
 
-    def test_no_expose_weakness_without_auto_attacks(
-        self,
-        ahri_data: dict,
-        bloodsong: dict,
-    ) -> None:
+    def test_no_expose_weakness_without_auto_attacks(self, ahri_data: dict, bloodsong: dict) -> None:
         """No auto attacks means no spellblade procs, so no Expose Weakness."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1777,12 +1392,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
         expected = 0.75 * 104.0 + 0.10 * 160.0  # 78 + 16 = 94
         assert abs(damage - expected) < 0.01
 
-    def test_two_procs_in_four_second_fight(
-        self,
-        ahri_data: dict,
-        dusk_and_dawn: dict,
-        nashors: dict,
-    ) -> None:
+    def test_two_procs_in_four_second_fight(self, ahri_data: dict, dusk_and_dawn: dict, nashors: dict) -> None:
         """Dusk and Dawn should proc twice in a 4-second fight."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1805,12 +1415,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
         sb = fight["breakdown"]["spellblade_Dusk and Dawn"]
         assert sb["count"] == 2
 
-    def test_double_on_hit_present_in_breakdown(
-        self,
-        ahri_data: dict,
-        dusk_and_dawn: dict,
-        nashors: dict,
-    ) -> None:
+    def test_double_on_hit_present_in_breakdown(self, ahri_data: dict, dusk_and_dawn: dict, nashors: dict) -> None:
         """Double on-hit bonus should appear in breakdown when Nashor's is present."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1835,11 +1440,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
         assert doh["count"] == 2
         assert doh["total_damage"] > 0
 
-    def test_dusk_spellblade_reports_self_heal_sibling(
-        self,
-        ahri_data: dict,
-        dusk_and_dawn: dict,
-    ) -> None:
+    def test_dusk_spellblade_reports_self_heal_sibling(self, ahri_data: dict, dusk_and_dawn: dict) -> None:
         """The same Spellblade proc exposes Dusk and Dawn's self-heal."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1865,11 +1466,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
         assert row["proc_times"] == sorted(row["proc_times"])
         assert row["total_amount"] > 0
 
-    def test_no_double_on_hit_without_on_hit_items(
-        self,
-        ahri_data: dict,
-        dusk_and_dawn: dict,
-    ) -> None:
+    def test_no_double_on_hit_without_on_hit_items(self, ahri_data: dict, dusk_and_dawn: dict) -> None:
         """No double on-hit entry when no on-hit items are present."""
         from src.calculator.stats import calculate_total_stats
 
@@ -1891,12 +1488,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
         )
         assert "double_on_hit_Dusk and Dawn" not in fight["breakdown"]
 
-    def test_ahri_level18_dnd_nashors_total_damage(
-        self,
-        ahri_data: dict,
-        dusk_and_dawn: dict,
-        nashors: dict,
-    ) -> None:
+    def test_ahri_level18_dnd_nashors_total_damage(self, ahri_data: dict, dusk_and_dawn: dict, nashors: dict) -> None:
         """Ahri level 18, D&D + Nashor's vs 1000 HP / 100 Armor / 100 MR.
 
         4-second fight, 100% auto uptime. Expected ~1656 total damage (+-5%).
@@ -1923,8 +1515,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
         actual = fight["total_damage"]
         tolerance = expected * 0.05
         assert abs(actual - expected) <= tolerance, (
-            f"Total damage {actual:.1f} not within 5% of {expected} "
-            f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
+            f"Total damage {actual:.1f} not within 5% of {expected} " f"(diff: {abs(actual - expected) / expected * 100:.1f}%)"
         )
 
     def test_double_on_hit_with_wits_end(self) -> None:
@@ -1951,7 +1542,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
                 "parts": (DamagePart("magic", 200),),
                 "total_raw": 200,
                 "damage_type": "magic",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2008,10 +1599,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
         fight = calculate_fight_damage(
             stats,
             abilities,
-            [
-                {"name": "Dusk and Dawn"},
-                {"name": "Blade of the Ruined King"},
-            ],
+            [{"name": "Dusk and Dawn"}, {"name": "Blade of the Ruined King"}],
             FightConfig(
                 target_health=2000,
                 target_armor=100,
@@ -2051,15 +1639,12 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
                 "parts": (DamagePart("physical", 200),),
                 "total_raw": 200,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
             abilities,
-            [
-                {"name": "Dusk and Dawn"},
-                {"name": "Kraken Slayer"},
-            ],
+            [{"name": "Dusk and Dawn"}, {"name": "Kraken Slayer"}],
             FightConfig(
                 target_health=1000,
                 target_armor=100,
@@ -2076,10 +1661,7 @@ class TestDuskAndDawnSpellbladeAndDoubleOnHit(_FightHarness):
 class TestCullHealing:
     """Cull's direct Reap receipt is separate from its blocked quest state."""
 
-    def test_cull_reap_emits_one_exact_heal_per_authored_auto(
-        self,
-        ahri_data: dict,
-    ) -> None:
+    def test_cull_reap_emits_one_exact_heal_per_authored_auto(self, ahri_data: dict) -> None:
         from src.calculator.data_fetcher import get_item_by_name
         from src.calculator.stats import calculate_total_stats
 
@@ -2106,9 +1688,7 @@ class TestCullHealing:
         assert row["count"] == len(row["heal_events"])
         assert row["amount_per_proc"] == pytest.approx(3.0)
         assert row["total_amount"] == pytest.approx(3.0 * row["count"])
-        assert [event["time"] for event in row["heal_events"]] == sorted(
-            event["time"] for event in row["heal_events"]
-        )
+        assert [event["time"] for event in row["heal_events"]] == sorted(event["time"] for event in row["heal_events"])
 
 
 class TestEssenceReaverSpellbladeSiblings:
@@ -2140,9 +1720,7 @@ class TestEssenceReaverSpellbladeSiblings:
         assert row["proc_times"] == sorted(row["proc_times"])
         assert row["total_amount"] > 0
 
-    def test_manaflow_restore_reenters_timed_resource_admission(
-        self, ahri_data: dict
-    ) -> None:
+    def test_manaflow_restore_reenters_timed_resource_admission(self, ahri_data: dict) -> None:
         """A Spellblade restore can pay for a later accepted ability cast."""
         from src.calculator.data_fetcher import get_item_by_name
         from src.calculator.stats import calculate_total_stats
@@ -2345,39 +1923,21 @@ class TestEclipseEverRisingMoon(_FightHarness):
             stats,
             abilities,
             [{"name": "Eclipse"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=100,
-                fight_duration_seconds=1.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=100, fight_duration_seconds=1.0, one_rotation=True),
         )
         # 100 armor fight
         fight_with_armor = calculate_fight_damage(
             stats,
             abilities,
             [{"name": "Eclipse"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=100,
-                fight_duration_seconds=1.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=100, fight_duration_seconds=1.0, one_rotation=True),
         )
         eclipse_no_armor = fight_no_armor["breakdown"]["proc_Eclipse"]["total_damage"]
-        eclipse_with_armor = fight_with_armor["breakdown"]["proc_Eclipse"][
-            "total_damage"
-        ]
+        eclipse_with_armor = fight_with_armor["breakdown"]["proc_Eclipse"]["total_damage"]
         # 100 armor => 50% mitigation
         assert abs(eclipse_with_armor - eclipse_no_armor * 0.5) < 0.01
 
-    def test_ahri_full_fight_with_eclipse(
-        self,
-        ahri_data: dict,
-        eclipse: dict,
-    ) -> None:
+    def test_ahri_full_fight_with_eclipse(self, ahri_data: dict, eclipse: dict) -> None:
         """Ahri level 18 with Eclipse vs 2000 HP / 100 Armor / 100 MR.
 
         One rotation, no autos. Eclipse should add ~40 mitigated damage.
@@ -2432,19 +1992,13 @@ class TestEclipseEverRisingMoon(_FightHarness):
                 "parts": (DamagePart("physical", 200),),
                 "total_raw": 200,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=100,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=100, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert "proc_Eclipse" not in fight["breakdown"]
 
@@ -2488,7 +2042,7 @@ class TestExperimentalHexplate(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight_without = calculate_fight_damage(
             base_stats,
@@ -2544,7 +2098,7 @@ class TestExperimentalHexplate(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2587,7 +2141,7 @@ class TestExperimentalHexplate(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2630,7 +2184,7 @@ class TestExperimentalHexplate(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2672,7 +2226,7 @@ class TestExperimentalHexplate(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2732,7 +2286,7 @@ class TestFiendhunterBolts(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2788,7 +2342,7 @@ class TestFiendhunterBolts(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2812,16 +2366,9 @@ class TestFiendhunterBolts(_FightHarness):
 
     @pytest.mark.parametrize(
         ("crit_rolls", "num_crits", "total"),
-        [
-            ((0.99, 0.99, 0.99), 0, 250),
-            ((0.1, 0.99, 0.99), 1, 302),
-            ((0.1, 0.1, 0.99), 2, 354),
-            ((0.1, 0.1, 0.1), 3, 406),
-        ],
+        [((0.99, 0.99, 0.99), 0, 250), ((0.1, 0.99, 0.99), 1, 302), ((0.1, 0.1, 0.99), 2, 354), ((0.1, 0.1, 0.1), 3, 406)],
     )
-    def test_ahri_level_18_fiendhunter_by_crit_count(
-        self, crit_rolls, num_crits, total
-    ) -> None:
+    def test_ahri_level_18_fiendhunter_by_crit_count(self, crit_rolls, num_crits, total) -> None:
         """Ahri level 18, three empowered autos, one row per crit count.
 
         AD=104 at 25% crit, so a roll under 0.25 takes the full crit plus
@@ -2844,10 +2391,7 @@ class TestFiendhunterBolts(_FightHarness):
             critical_strike_chance=25,
             is_melee=False,
         )
-        with patch(
-            "src.calculator.fight.autos.simulation.random.random",
-            side_effect=crit_rolls,
-        ):
+        with patch("src.calculator.fight.autos.simulation.random.random", side_effect=crit_rolls):
             fight = calculate_fight_damage(
                 stats,
                 {},
@@ -2893,7 +2437,7 @@ class TestFiendhunterBolts(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2940,7 +2484,7 @@ class TestFiendhunterBolts(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -2982,7 +2526,7 @@ class TestFiendhunterBolts(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         config = FightConfig(
             target_health=1000,
@@ -2993,9 +2537,7 @@ class TestFiendhunterBolts(_FightHarness):
             one_rotation=True,
             deterministic=True,
         )
-        fight_with = calculate_fight_damage(
-            stats, abilities, [{"name": "Fiendhunter Bolts"}], config
-        )
+        fight_with = calculate_fight_damage(stats, abilities, [{"name": "Fiendhunter Bolts"}], config)
         fight_without = calculate_fight_damage(stats, abilities, [], config)
         assert fight_with["total_damage"] > fight_without["total_damage"]
 
@@ -3022,7 +2564,7 @@ class TestFiendhunterBolts(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         fight = calculate_fight_damage(
             stats,
@@ -3063,13 +2605,11 @@ class TestFiendhunterBolts(_FightHarness):
                 "parts": (DamagePart("physical", 100),),
                 "total_raw": 100,
                 "damage_type": "physical",
-            },
+            }
         }
         # 5 autos, rolls: crit, no crit, crit, no crit, no crit
         rolls = iter([0.1, 0.9, 0.1, 0.9, 0.9])
-        with patch(
-            "src.calculator.fight.autos.simulation.random.random", side_effect=rolls
-        ):
+        with patch("src.calculator.fight.autos.simulation.random.random", side_effect=rolls):
             fight = calculate_fight_damage(
                 stats,
                 abilities,
@@ -3094,32 +2634,18 @@ class TestRagebladeOnHitAllItems(_FightHarness):
         ("item_names", "on_hit_counts"),
         [
             (("Guinsoo's Rageblade",), {"Guinsoo's Rageblade": 9}),
-            (
-                ("Guinsoo's Rageblade", "Nashor's Tooth"),
-                {"Guinsoo's Rageblade": 9, "Nashor's Tooth": 9},
-            ),
-            (
-                ("Guinsoo's Rageblade", "Blade of the Ruined King"),
-                {"Guinsoo's Rageblade": 9, "Blade of the Ruined King": 9},
-            ),
+            (("Guinsoo's Rageblade", "Nashor's Tooth"), {"Guinsoo's Rageblade": 9, "Nashor's Tooth": 9}),
+            (("Guinsoo's Rageblade", "Blade of the Ruined King"), {"Guinsoo's Rageblade": 9, "Blade of the Ruined King": 9}),
         ],
     )
-    def test_every_on_hit_rides_the_phantom_schedule(
-        self, item_names, on_hit_counts
-    ) -> None:
+    def test_every_on_hit_rides_the_phantom_schedule(self, item_names, on_hit_counts) -> None:
         """Rageblade's accelerated schedule is 8 autos and one phantom, and
         every on-hit in the build is applied on it, not Rageblade's alone."""
         fight = calculate_fight_damage(
             self._make_stats(base_attack_damage=0.0, health=0.0, max_mana=0.0),
             {},
             [{"name": name} for name in item_names],
-            FightConfig(
-                target_health=3000,
-                target_armor=0,
-                target_magic_resistance=0,
-                fight_duration_seconds=7.0,
-                auto_attack_uptime=1.0,
-            ),
+            FightConfig(target_health=3000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=7.0, auto_attack_uptime=1.0),
         )
         assert fight["breakdown"]["auto_attacks"]["count"] == 8
         for name, count in on_hit_counts.items():
@@ -3156,17 +2682,8 @@ class TestRagebladeOnHitAllItems(_FightHarness):
         fight = calculate_fight_damage(
             self._make_stats(base_attack_damage=0.0, health=0.0, max_mana=0.0),
             {},
-            [
-                {"name": "Guinsoo's Rageblade"},
-                {"name": "Blade of the Ruined King"},
-            ],
-            FightConfig(
-                target_health=3000,
-                target_armor=0,
-                target_magic_resistance=0,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=1.0,
-            ),
+            [{"name": "Guinsoo's Rageblade"}, {"name": "Blade of the Ruined King"}],
+            FightConfig(target_health=3000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=5.0, auto_attack_uptime=1.0),
         )
         rb = fight["breakdown"]["on_hit_Guinsoo's Rageblade"]
         bork = fight["breakdown"]["on_hit_Blade of the Ruined King"]
@@ -3179,13 +2696,7 @@ class TestRagebladeOnHitAllItems(_FightHarness):
             self._make_stats(base_attack_damage=0.0, health=0.0, max_mana=0.0),
             {},
             [{"name": "Guinsoo's Rageblade"}],
-            FightConfig(
-                target_health=3000,
-                target_armor=0,
-                target_magic_resistance=0,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=1.0,
-            ),
+            FightConfig(target_health=3000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=10.0, auto_attack_uptime=1.0),
         )
         assert fight["phantom_hit_count"] == 3  # 12 scheduled autos: 5, 8, 11
         assert fight["phantom_hit_autos"] == {5, 8, 11}
@@ -3197,24 +2708,14 @@ class TestRagebladeOnHitAllItems(_FightHarness):
                 "name": "Test Passive",
                 "damage_type": "physical",
                 "total_raw": 0,
-                "on_hit": {
-                    "name": "Test Passive (on-hit)",
-                    "damage_per_hit": 50.0,
-                    "damage_type": "physical",
-                },
-            },
+                "on_hit": {"name": "Test Passive (on-hit)", "damage_per_hit": 50.0, "damage_type": "physical"},
+            }
         }
         fight = calculate_fight_damage(
             self._make_stats(base_attack_damage=0.0, health=0.0, max_mana=0.0),
             ability_damages,
             [{"name": "Guinsoo's Rageblade"}],
-            FightConfig(
-                target_health=3000,
-                target_armor=0,
-                target_magic_resistance=0,
-                fight_duration_seconds=7.0,
-                auto_attack_uptime=1.0,
-            ),
+            FightConfig(target_health=3000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=7.0, auto_attack_uptime=1.0),
         )
         passive_oh = fight["breakdown"].get("on_hit_ability_passive")
         assert passive_oh is not None
@@ -3277,17 +2778,8 @@ class TestKrakenSlayerPhantomHitStacking(_FightHarness):
         fight = calculate_fight_damage(
             stats,
             {},
-            [
-                {"name": "Guinsoo's Rageblade"},
-                {"name": "Kraken Slayer"},
-            ],
-            FightConfig(
-                target_health=3000,
-                target_armor=0,
-                target_magic_resistance=0,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=1.0,
-            ),
+            [{"name": "Guinsoo's Rageblade"}, {"name": "Kraken Slayer"}],
+            FightConfig(target_health=3000, target_armor=0, target_magic_resistance=0, fight_duration_seconds=10.0, auto_attack_uptime=1.0),
         )
         kraken = fight["breakdown"].get("on_hit_Kraken Slayer")
         assert kraken is not None
@@ -3312,8 +2804,7 @@ class TestKrakenSlayerPhantomHitStacking(_FightHarness):
         # Naive flat (no missing HP bonus): 200 * 3 = 600
         naive_flat = 200.0 * 3
         assert total > naive_flat, (
-            f"Simulated {total:.1f} should exceed naive {naive_flat:.1f} "
-            f"because later procs benefit from missing HP bonus"
+            f"Simulated {total:.1f} should exceed naive {naive_flat:.1f} " f"because later procs benefit from missing HP bonus"
         )
 
     def test_kraken_first_proc_at_full_hp_is_base_damage(self) -> None:
@@ -3357,9 +2848,7 @@ class TestKrakenSlayerPhantomHitStacking(_FightHarness):
                 level=lvl,
                 kraken_proc_autos=[2],
             )
-            assert (
-                abs(total_ranged - 120.0) < 0.01
-            ), f"Ranged level {lvl}: {total_ranged}"
+            assert abs(total_ranged - 120.0) < 0.01, f"Ranged level {lvl}: {total_ranged}"
 
     def test_kraken_level_scaling_melee(self) -> None:
         """Melee Kraken base: 150 flat until 9, then +5/level."""
@@ -3375,9 +2864,7 @@ class TestKrakenSlayerPhantomHitStacking(_FightHarness):
                 level=lvl,
                 kraken_proc_autos=[2],
             )
-            assert (
-                abs(total - exp) < 0.01
-            ), f"Melee level {lvl}: got {total}, expected {exp}"
+            assert abs(total - exp) < 0.01, f"Melee level {lvl}: got {total}, expected {exp}"
 
     def test_kraken_level_scaling_ranged(self) -> None:
         """Ranged Kraken base: 120 flat until 9, then +4/level."""
@@ -3393,9 +2880,7 @@ class TestKrakenSlayerPhantomHitStacking(_FightHarness):
                 level=lvl,
                 kraken_proc_autos=[2],
             )
-            assert (
-                abs(total - exp) < 0.01
-            ), f"Ranged level {lvl}: got {total}, expected {exp}"
+            assert abs(total - exp) < 0.01, f"Ranged level {lvl}: got {total}, expected {exp}"
 
     def test_kraken_max_damage_ranged_level_18(self) -> None:
         """Ranged level 18 at 0% target HP should deal 160 * 1.75 = 280."""
@@ -3457,12 +2942,7 @@ class TestUmbralGlaiveNightstalker(_FightHarness):
 
     def _stats(self) -> dict[str, float]:
         return self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            attack_speed_ratio=1.0,
-            lethality=18.0,
-            flat_armor_penetration=18.0,
-            is_melee=False,
+            health=0.0, max_mana=0.0, attack_speed_ratio=1.0, lethality=18.0, flat_armor_penetration=18.0, is_melee=False
         )
 
     def test_ready_state_adds_true_damage_and_default_withholds(self) -> None:
@@ -3474,20 +2954,12 @@ class TestUmbralGlaiveNightstalker(_FightHarness):
             auto_attack_uptime=1.0,
             one_rotation=True,
         )
-        withheld = calculate_fight_damage(
-            self._stats(), {}, _build("Umbral Glaive"), config
-        )
+        withheld = calculate_fight_damage(self._stats(), {}, _build("Umbral Glaive"), config)
         ready = calculate_fight_damage(
-            self._stats(),
-            {},
-            _build("Umbral Glaive"),
-            config,
-            item_options={"Umbral Glaive": {"nightstalker_ready": 1}},
+            self._stats(), {}, _build("Umbral Glaive"), config, item_options={"Umbral Glaive": {"nightstalker_ready": 1}}
         )
         assert "on_hit_once_Umbral Glaive" not in withheld["breakdown"]
-        assert ready["breakdown"]["on_hit_once_Umbral Glaive"][
-            "total_damage"
-        ] == pytest.approx(77.0)
+        assert ready["breakdown"]["on_hit_once_Umbral Glaive"]["total_damage"] == pytest.approx(77.0)
 
 
 class TestHexopticsC44BasicDamageAmp(_FightHarness):
@@ -3511,13 +2983,7 @@ class TestHexopticsC44BasicDamageAmp(_FightHarness):
 
     def test_fight_damage_auto_attacks_amplified(self) -> None:
         """Auto attack damage should be 10% higher with Hexoptics C44."""
-        champion_stats = self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            base_attack_damage=70.0,
-            armor_penetration_flat=0.0,
-            is_melee=False,
-        )
+        champion_stats = self._make_stats(health=0.0, max_mana=0.0, base_attack_damage=70.0, armor_penetration_flat=0.0, is_melee=False)
         items_with = [{"name": "Hexoptics C44"}]
         items_without: list[dict] = []
 
@@ -3549,18 +3015,11 @@ class TestHexopticsC44BasicDamageAmp(_FightHarness):
         )
         # With Hexoptics, auto damage should be ~10% higher
         ratio = fight_with["total_damage"] / fight_without["total_damage"]
-        assert (
-            abs(ratio - 1.10) < 0.02
-        ), f"Expected ~10% more damage, got ratio {ratio:.3f}"
+        assert abs(ratio - 1.10) < 0.02, f"Expected ~10% more damage, got ratio {ratio:.3f}"
 
     def test_fight_damage_melee_gets_reduced_amp(self) -> None:
         """A melee champion fights inside ~100 units, so the amp is ~2%."""
-        champion_stats = self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            base_attack_damage=70.0,
-            armor_penetration_flat=0.0,
-        )
+        champion_stats = self._make_stats(health=0.0, max_mana=0.0, base_attack_damage=70.0, armor_penetration_flat=0.0)
         config = FightConfig(
             target_health=2000,
             target_armor=100,
@@ -3569,24 +3028,14 @@ class TestHexopticsC44BasicDamageAmp(_FightHarness):
             auto_attack_uptime=1.0,
             auto_attacks_only=True,
         )
-        fight_with = calculate_fight_damage(
-            champion_stats, {}, [{"name": "Hexoptics C44"}], config
-        )
+        fight_with = calculate_fight_damage(champion_stats, {}, [{"name": "Hexoptics C44"}], config)
         fight_without = calculate_fight_damage(champion_stats, {}, [], config)
         ratio = fight_with["total_damage"] / fight_without["total_damage"]
-        assert (
-            abs(ratio - 1.02) < 0.005
-        ), f"Expected ~2% more damage for melee, got ratio {ratio:.3f}"
+        assert abs(ratio - 1.02) < 0.005, f"Expected ~2% more damage for melee, got ratio {ratio:.3f}"
 
     def test_breakdown_shows_amplification(self) -> None:
         """Breakdown should include a 'Damage Amplification' entry."""
-        champion_stats = self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            base_attack_damage=70.0,
-            armor_penetration_flat=0.0,
-            is_melee=False,
-        )
+        champion_stats = self._make_stats(health=0.0, max_mana=0.0, base_attack_damage=70.0, armor_penetration_flat=0.0, is_melee=False)
         fight = calculate_fight_damage(
             champion_stats,
             {},
@@ -3644,20 +3093,8 @@ class TestHorizonFocusHypershotAmp(_FightHarness):
         )
         # Two abilities: Q (trigger) and E (amped)
         abilities = {
-            "Q": {
-                "name": "Test Q",
-                "parts": (DamagePart("magic", 200.0),),
-                "total_raw": 200.0,
-                "damage_type": "magic",
-                "cooldown": 6.0,
-            },
-            "E": {
-                "name": "Test E",
-                "parts": (DamagePart("magic", 150.0),),
-                "total_raw": 150.0,
-                "damage_type": "magic",
-                "cooldown": 8.0,
-            },
+            "Q": {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": 6.0},
+            "E": {"name": "Test E", "parts": (DamagePart("magic", 150.0),), "total_raw": 150.0, "damage_type": "magic", "cooldown": 8.0},
         }
 
         # Without Horizon Focus
@@ -3697,18 +3134,14 @@ class TestHorizonFocusHypershotAmp(_FightHarness):
         q_base = fight_base["breakdown"]["Q"]["total_damage"]
         q_hf = fight_hf["breakdown"]["Q"]["total_damage"]
         # Q damage itself should be the same (not amped inline)
-        assert (
-            abs(q_base - q_hf) < 0.01
-        ), f"Q should not change: base={q_base:.1f} vs hf={q_hf:.1f}"
+        assert abs(q_base - q_hf) < 0.01, f"Q should not change: base={q_base:.1f} vs hf={q_hf:.1f}"
 
         # The amp entry should exist and NOT include Q damage
         amp_entry = fight_hf["breakdown"].get("damage_amp_Horizon Focus")
         assert amp_entry is not None, "Missing Horizon Focus breakdown entry"
         assert amp_entry["name"] == "Damage Amplification (Horizon Focus)"
         # Bonus should be ~10% of non-Q damage (E = 150)
-        assert (
-            abs(amp_entry["total_damage"] - 15.0) < 1.0
-        ), f"Expected ~15 bonus, got {amp_entry['total_damage']:.1f}"
+        assert abs(amp_entry["total_damage"] - 15.0) < 1.0, f"Expected ~15 bonus, got {amp_entry['total_damage']:.1f}"
 
     def test_mixed_ability_only_first_hit_excluded(self) -> None:
         """For mixed abilities (Ahri Q), only the first hit is the trigger.
@@ -3732,14 +3165,11 @@ class TestHorizonFocusHypershotAmp(_FightHarness):
                 "name": "Orb of Deception",
                 "magic_damage": 100.0,
                 "true_damage": 100.0,
-                "parts": (
-                    DamagePart("magic", 100.0),
-                    DamagePart("true", 100.0),
-                ),
+                "parts": (DamagePart("magic", 100.0), DamagePart("true", 100.0)),
                 "total_raw": 200.0,
                 "damage_type": "mixed",
                 "cooldown": 7.0,
-            },
+            }
         }
 
         fight = calculate_fight_damage(
@@ -3763,14 +3193,8 @@ class TestHorizonFocusHypershotAmp(_FightHarness):
         # So amped_damage = 200 - 100 = 100, bonus = 100 * 0.10 = 10.
         amp_entry = fight["breakdown"].get("damage_amp_Horizon Focus")
         assert amp_entry is not None, "Missing Horizon Focus breakdown"
-        assert abs(amp_entry["total_damage"] - 10.0) < 1.0, (
-            f"Expected ~10 bonus (return hit only), got "
-            f"{amp_entry['total_damage']:.1f}"
-        )
-        assert amp_entry.get("damage_events"), (
-            "Mixed first-hit attribution must remain event-authored for the "
-            "frontend timeline"
-        )
+        assert abs(amp_entry["total_damage"] - 10.0) < 1.0, f"Expected ~10 bonus (return hit only), got " f"{amp_entry['total_damage']:.1f}"
+        assert amp_entry.get("damage_events"), "Mixed first-hit attribution must remain event-authored for the " "frontend timeline"
 
     def test_zero_damage_opener_does_not_block_hypershot_receipts(self) -> None:
         """A utility opener must not become Horizon Focus's trigger cast."""
@@ -3785,27 +3209,9 @@ class TestHorizonFocusHypershotAmp(_FightHarness):
             level=9,
         )
         abilities = {
-            "Q": {
-                "name": "Utility Q",
-                "parts": (),
-                "total_raw": 0.0,
-                "damage_type": "magic",
-                "cooldown": 6.0,
-            },
-            "W": {
-                "name": "Damage W",
-                "parts": (DamagePart("magic", 150.0),),
-                "total_raw": 150.0,
-                "damage_type": "magic",
-                "cooldown": 8.0,
-            },
-            "E": {
-                "name": "Damage E",
-                "parts": (DamagePart("magic", 100.0),),
-                "total_raw": 100.0,
-                "damage_type": "magic",
-                "cooldown": 8.0,
-            },
+            "Q": {"name": "Utility Q", "parts": (), "total_raw": 0.0, "damage_type": "magic", "cooldown": 6.0},
+            "W": {"name": "Damage W", "parts": (DamagePart("magic", 150.0),), "total_raw": 150.0, "damage_type": "magic", "cooldown": 8.0},
+            "E": {"name": "Damage E", "parts": (DamagePart("magic", 100.0),), "total_raw": 100.0, "damage_type": "magic", "cooldown": 8.0},
         }
         fight = calculate_fight_damage(
             stats,
@@ -3886,9 +3292,7 @@ class TestHullbreakerSkipper(_FightHarness):
 
     def test_fight_damage_with_hullbreaker(self) -> None:
         """Integration: Hullbreaker procs appear in fight breakdown."""
-        stats = self._make_stats(
-            max_mana=0.0, base_attack_damage=80.0, armor_penetration_flat=0.0, level=10
-        )
+        stats = self._make_stats(max_mana=0.0, base_attack_damage=80.0, armor_penetration_flat=0.0, level=10)
         fight = calculate_fight_damage(
             stats,
             {},
@@ -3933,7 +3337,7 @@ class TestMuramanaMultiCastR(_FightHarness):
                 "cast_instances": 3,
                 "total_raw": 600.0,
                 "damage_type": "magic",
-            },
+            }
         }
 
         fight = calculate_fight_damage(
@@ -3962,8 +3366,7 @@ class TestMuramanaMultiCastR(_FightHarness):
         # After 100 armor: 50% mitigation
         expected_mitigated = expected_raw * 0.5
         assert abs(mura_entry["total_damage"] - expected_mitigated) < 1.0, (
-            f"Expected ~{expected_mitigated:.1f}, got "
-            f"{mura_entry['total_damage']:.1f}"
+            f"Expected ~{expected_mitigated:.1f}, got " f"{mura_entry['total_damage']:.1f}"
         )
 
     def test_single_cast_ability_procs_once(self) -> None:
@@ -3979,13 +3382,7 @@ class TestMuramanaMultiCastR(_FightHarness):
             is_melee=False,
         )
         abilities = {
-            "Q": {
-                "name": "Test Q",
-                "parts": (DamagePart("magic", 200.0),),
-                "total_raw": 200.0,
-                "damage_type": "magic",
-                "cooldown": 7.0,
-            },
+            "Q": {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": 7.0}
         }
 
         fight = calculate_fight_damage(
@@ -4015,21 +3412,10 @@ class TestNavoriFlickerbladeFight(_FightHarness):
     def test_more_casts_with_navori(self) -> None:
         """Navori should produce more ability casts than without."""
         stats = self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            base_attack_damage=70.0,
-            attack_speed=1.5,
-            armor_penetration_flat=0.0,
-            is_melee=False,
+            health=0.0, max_mana=0.0, base_attack_damage=70.0, attack_speed=1.5, armor_penetration_flat=0.0, is_melee=False
         )
         abilities = {
-            "Q": {
-                "name": "Test Q",
-                "parts": (DamagePart("magic", 200.0),),
-                "total_raw": 200.0,
-                "damage_type": "magic",
-                "cooldown": 7.0,
-            },
+            "Q": {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": 7.0}
         }
 
         fight_no_navori = calculate_fight_damage(
@@ -4066,12 +3452,7 @@ class TestNavoriFlickerbladeFight(_FightHarness):
     def test_r_not_affected(self) -> None:
         """R is always 1 cast — Navori should not change it."""
         stats = self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            base_attack_damage=70.0,
-            attack_speed=1.5,
-            armor_penetration_flat=0.0,
-            is_melee=False,
+            health=0.0, max_mana=0.0, base_attack_damage=70.0, attack_speed=1.5, armor_penetration_flat=0.0, is_melee=False
         )
         abilities = {
             "R": {
@@ -4080,7 +3461,7 @@ class TestNavoriFlickerbladeFight(_FightHarness):
                 "cast_instances": 3,
                 "total_raw": 300.0,
                 "damage_type": "magic",
-            },
+            }
         }
 
         fight = calculate_fight_damage(
@@ -4101,21 +3482,10 @@ class TestNavoriFlickerbladeFight(_FightHarness):
     def test_no_effect_in_one_rotation(self) -> None:
         """In one-rotation mode, Navori should not add extra casts."""
         stats = self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            base_attack_damage=70.0,
-            attack_speed=1.5,
-            armor_penetration_flat=0.0,
-            is_melee=False,
+            health=0.0, max_mana=0.0, base_attack_damage=70.0, attack_speed=1.5, armor_penetration_flat=0.0, is_melee=False
         )
         abilities = {
-            "Q": {
-                "name": "Test Q",
-                "parts": (DamagePart("magic", 200.0),),
-                "total_raw": 200.0,
-                "damage_type": "magic",
-                "cooldown": 7.0,
-            },
+            "Q": {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": 7.0}
         }
 
         fight = calculate_fight_damage(
@@ -4137,21 +3507,10 @@ class TestNavoriFlickerbladeFight(_FightHarness):
     def test_no_effect_without_autos(self) -> None:
         """With 0 uptime, Navori has no autos to refund with."""
         stats = self._make_stats(
-            health=0.0,
-            max_mana=0.0,
-            base_attack_damage=70.0,
-            attack_speed=1.5,
-            armor_penetration_flat=0.0,
-            is_melee=False,
+            health=0.0, max_mana=0.0, base_attack_damage=70.0, attack_speed=1.5, armor_penetration_flat=0.0, is_melee=False
         )
         abilities = {
-            "Q": {
-                "name": "Test Q",
-                "parts": (DamagePart("magic", 200.0),),
-                "total_raw": 200.0,
-                "damage_type": "magic",
-                "cooldown": 7.0,
-            },
+            "Q": {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": 7.0}
         }
 
         fight_no = calculate_fight_damage(
@@ -4180,9 +3539,7 @@ class TestNavoriFlickerbladeFight(_FightHarness):
                 cast_order=["Q"],
             ),
         )
-        assert (
-            fight_no["breakdown"]["Q"]["casts"] == fight_nav["breakdown"]["Q"]["casts"]
-        )
+        assert fight_no["breakdown"]["Q"]["casts"] == fight_nav["breakdown"]["Q"]["casts"]
 
 
 class TestStormrazor(_FightHarness):
@@ -4258,20 +3615,11 @@ class TestStatikkShiv(_FightHarness):
             for index in range(4)
         ]
 
-        assert [
-            result["breakdown"].get("on_hit_once_Statikk Shiv", {}).get("count", 0)
-            for result in results
-        ] == [1, 1, 1, 0]
-        assert all(
-            result["breakdown"]["on_hit_once_Statikk Shiv"]["targeting"]["kind"]
-            == "chain_lightning"
-            for result in results[:3]
-        )
+        assert [result["breakdown"].get("on_hit_once_Statikk Shiv", {}).get("count", 0) for result in results] == [1, 1, 1, 0]
+        assert all(result["breakdown"]["on_hit_once_Statikk Shiv"]["targeting"]["kind"] == "chain_lightning" for result in results[:3])
         assert "on_hit_once_Statikk Shiv" not in results[3]["breakdown"]
 
-    def test_statikk_chain_replays_per_hit_packets_on_secondary_targets(
-        self,
-    ) -> None:
+    def test_statikk_chain_replays_per_hit_packets_on_secondary_targets(self) -> None:
         """Per-hit effects ride Electrospark's secondary packet once."""
         stats = self._make_stats()
         primary = self.fight(
@@ -4326,7 +3674,7 @@ class TestStatikkShiv(_FightHarness):
 
     def test_statikk_parser_includes_attack_energize_branch(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Statikk Shiv", fetch_item_data())
         assert parsed["energized_attack_stacks"] == 15
@@ -4346,10 +3694,7 @@ class TestBorkFirstAutoCurrentHealthOrdering(_FightHarness):
             fight_duration_seconds=5.0,
             auto_attack_uptime=1.0,
             one_rotation=True,
-            items=[
-                {"name": "Statikk Shiv"},
-                {"name": "Blade of the Ruined King"},
-            ],
+            items=[{"name": "Statikk Shiv"}, {"name": "Blade of the Ruined King"}],
         )
 
         bork = result["breakdown"]["on_hit_Blade of the Ruined King"]
@@ -4360,9 +3705,7 @@ class TestBorkFirstAutoCurrentHealthOrdering(_FightHarness):
         assert shiv["total_damage"] == pytest.approx(40.0)
         # The first-auto packet is an HP-walk input, not a second damage row.
         assert result["total_damage"] == pytest.approx(
-            result["breakdown"]["auto_attacks"]["total_damage"]
-            + bork["total_damage"]
-            + shiv["total_damage"]
+            result["breakdown"]["auto_attacks"]["total_damage"] + bork["total_damage"] + shiv["total_damage"]
         )
 
 
@@ -4387,14 +3730,8 @@ class TestRunaanHurricane(_FightHarness):
         ]
 
         assert "secondary_Runaan's Hurricane" not in results[0]["breakdown"]
-        assert [
-            result["breakdown"].get("secondary_Runaan's Hurricane", {}).get("count", 0)
-            for result in results
-        ] == [0, 4, 4, 0, 0]
-        assert (
-            results[1]["breakdown"]["secondary_Runaan's Hurricane"]["targeting"]["kind"]
-            == "runaan_bolt"
-        )
+        assert [result["breakdown"].get("secondary_Runaan's Hurricane", {}).get("count", 0) for result in results] == [0, 4, 4, 0, 0]
+        assert results[1]["breakdown"]["secondary_Runaan's Hurricane"]["targeting"]["kind"] == "runaan_bolt"
 
     def test_runaan_bolts_replay_per_hit_source_on_hits(self) -> None:
         stats = self._make_stats()
@@ -4414,12 +3751,8 @@ class TestRunaanHurricane(_FightHarness):
         assert copied["total_damage"] > 0.0
         assert copied["targeting"]["copied_on_hit_scope"] == "per_hit_source_packets"
 
-    @pytest.mark.parametrize(
-        "item_name", ["Tiamat", "Profane Hydra", "Ravenous Hydra", "Stridebreaker"]
-    )
-    def test_cleave_on_hit_replays_secondary_roster_packets(
-        self, item_name: str
-    ) -> None:
+    @pytest.mark.parametrize("item_name", ["Tiamat", "Profane Hydra", "Ravenous Hydra", "Stridebreaker"])
+    def test_cleave_on_hit_replays_secondary_roster_packets(self, item_name: str) -> None:
         """Cleave's basic-attack splash is timestamped for secondary slots."""
         secondary = self.fight(
             self._make_stats(),
@@ -4437,9 +3770,7 @@ class TestRunaanHurricane(_FightHarness):
         row = secondary["breakdown"][f"on_hit_secondary_{item_name}"]
         assert row["count"] == secondary["breakdown"]["auto_attacks"]["count"]
         assert len(row["damage_events"]) == row["count"]
-        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(row["total_damage"])
         assert row["targeting"]["kind"] == "cleave_secondary"
 
 
@@ -4488,9 +3819,7 @@ class TestTitanicHydra(_FightHarness):
             "roster_target_count": 3,
         }
         assert len(row["damage_events"]) == row["count"]
-        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(row["total_damage"])
         assert row["damage_events"][0]["damage"] == pytest.approx(270.0)
         assert row["damage_events"][1]["damage"] == pytest.approx(90.0)
         assert row["damage_events"][10]["damage"] == pytest.approx(270.0)
@@ -4548,13 +3877,7 @@ class TestSunderedSky(_FightHarness):
             stats,
             {},
             [{"name": "Sundered Sky"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=1.0,
-                auto_attack_uptime=1.0,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=1.0, auto_attack_uptime=1.0),
         )
         auto_entry = result["breakdown"]["auto_attacks"]
         # With 0% crit chance and 1 auto attack, the first auto should
@@ -4574,13 +3897,7 @@ class TestSunderedSky(_FightHarness):
             stats,
             {},
             [{"name": "Sundered Sky"}],
-            FightConfig(
-                target_health=5000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=1.0,
-            ),
+            FightConfig(target_health=5000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=5.0, auto_attack_uptime=1.0),
         )
         auto_entry = result["breakdown"]["auto_attacks"]
         # With 100% crit and 0 armor, normal crit = 200. SS auto = 160.
@@ -4602,13 +3919,7 @@ class TestSunderedSky(_FightHarness):
             stats,
             {},
             [{"name": "Sundered Sky"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=2.0,
-                auto_attack_uptime=1.0,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=2.0, auto_attack_uptime=1.0),
         )
         auto_entry = result["breakdown"]["auto_attacks"]
         # First auto: 50% of crit_multiplier(2.0) = 1.0 * 100 AD = 100
@@ -4620,7 +3931,7 @@ class TestSunderedSky(_FightHarness):
     def test_sundered_sky_parsed_values(self) -> None:
         """Parser extracts reduced_crit_ratio and cooldown from JSON."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Sundered Sky", items)
@@ -4635,13 +3946,7 @@ class TestSunderedSky(_FightHarness):
             stats,
             {},
             [{"name": "Sundered Sky"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=1.0,
-                auto_attack_uptime=1.0,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=1.0, auto_attack_uptime=1.0),
         )
 
         row = result["breakdown"]["heal_Sundered Sky"]
@@ -4663,11 +3968,7 @@ class TestVoltaicCyclosword(_FightHarness):
             {},
             [{"name": "Voltaic Cyclosword"}],
             FightConfig(
-                target_health=2000,
-                target_armor=50,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=50, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         assert "on_hit_once_Voltaic Cyclosword" in result["breakdown"]
@@ -4702,11 +4003,7 @@ class TestVoltaicCyclosword(_FightHarness):
             {},
             [{"name": "Voltaic Cyclosword"}],
             FightConfig(
-                target_health=5000,
-                target_armor=50,
-                target_magic_resistance=50,
-                fight_duration_seconds=20.0,
-                auto_attack_uptime=1.0,
+                target_health=5000, target_armor=50, target_magic_resistance=50, fight_duration_seconds=20.0, auto_attack_uptime=1.0
             ),
         )
         entry = result["breakdown"]["on_hit_once_Voltaic Cyclosword"]
@@ -4720,13 +4017,7 @@ class TestVoltaicCyclosword(_FightHarness):
             stats,
             {},
             [{"name": "Voltaic Cyclosword"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=0.8,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=5.0, auto_attack_uptime=0.8),
         )
         entry = result["breakdown"]["on_hit_once_Voltaic Cyclosword"]
         assert entry["total_damage"] == pytest.approx(180.0)
@@ -4738,13 +4029,7 @@ class TestVoltaicCyclosword(_FightHarness):
             stats,
             {},
             [{"name": "Voltaic Cyclosword"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=0.8,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=5.0, auto_attack_uptime=0.8),
         )
         entry = result["breakdown"]["on_hit_once_Voltaic Cyclosword"]
         assert entry["total_damage"] == pytest.approx(140.0)
@@ -4780,14 +4065,8 @@ class TestVoltaicCyclosword(_FightHarness):
         assert row["damage_events"][0]["time"] == pytest.approx(0.0)
         assert row["damage_events"][0]["event_precision"] == "ability_cast_instance"
         assert row["temporary_lethality"]["applied_to_triggering_event"] is True
-        assert (
-            "on_hit_once_Voltaic Cyclosword_ability"
-            in result["timeline_coverage"]["exact_sources"]
-        )
-        assert (
-            "on_hit_once_Voltaic Cyclosword_ability"
-            not in result["timeline_coverage"]["coarse_sources"]
-        )
+        assert "on_hit_once_Voltaic Cyclosword_ability" in result["timeline_coverage"]["exact_sources"]
+        assert "on_hit_once_Voltaic Cyclosword_ability" not in result["timeline_coverage"]["coarse_sources"]
         ledger = result["damage_events"]
         assert ledger[0]["source_key"] == "on_hit_once_Voltaic Cyclosword_ability"
         assert ledger[0]["order"] < ledger[1]["order"]
@@ -4800,13 +4079,7 @@ class TestVoltaicCyclosword(_FightHarness):
                 "name": "Test ability",
                 "rank": 1,
                 "cooldown": 5.0,
-                "parts": (
-                    DamagePart(
-                        "magic",
-                        hp_scaled_damage=lambda missing_ratio: 50.0
-                        + 0.0 * missing_ratio,
-                    ),
-                ),
+                "parts": (DamagePart("magic", hp_scaled_damage=lambda missing_ratio: 50.0 + 0.0 * missing_ratio),),
                 "total_raw": 50.0,
                 "damage_type": "magic",
             }
@@ -4832,7 +4105,7 @@ class TestVoltaicCyclosword(_FightHarness):
         """Parser extracts the reworked Firmament: current-HP physical damage
         (melee 9% / ranged 7%) capped at 200."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Voltaic Cyclosword", items)
@@ -4858,13 +4131,7 @@ class TestVoltaicCyclosword(_FightHarness):
             stats,
             {},
             [{"name": "Voltaic Cyclosword"}],
-            FightConfig(
-                target_health=2000,
-                target_armor=0,
-                target_magic_resistance=50,
-                fight_duration_seconds=5.0,
-                auto_attack_uptime=0.8,
-            ),
+            FightConfig(target_health=2000, target_armor=0, target_magic_resistance=50, fight_duration_seconds=5.0, auto_attack_uptime=0.8),
         )
         entry = result["breakdown"]["on_hit_once_Voltaic Cyclosword"]
         # 10% of 2000 = 200 (patched ratio, zero armor)
@@ -4882,11 +4149,7 @@ class TestUnendingDespair(_FightHarness):
             {},
             [{"name": "Unending Despair"}],
             FightConfig(
-                target_health=2000,
-                target_armor=50,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.0,
+                target_health=2000, target_armor=50, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.0
             ),
         )
         assert "periodic_Unending Despair" in result["breakdown"]
@@ -4902,11 +4165,7 @@ class TestUnendingDespair(_FightHarness):
             {},
             [{"name": "Unending Despair"}],
             FightConfig(
-                target_health=2000,
-                target_armor=50,
-                target_magic_resistance=0,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.0,
+                target_health=2000, target_armor=50, target_magic_resistance=0, fight_duration_seconds=10.0, auto_attack_uptime=0.0
             ),
         )
         entry = result["breakdown"]["periodic_Unending Despair"]
@@ -4922,11 +4181,7 @@ class TestUnendingDespair(_FightHarness):
             {},
             [{"name": "Unending Despair"}],
             FightConfig(
-                target_health=2000,
-                target_armor=50,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.0,
+                target_health=2000, target_armor=50, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.0
             ),
         )
         assert "periodic_Unending Despair" not in result["breakdown"]
@@ -4934,7 +4189,7 @@ class TestUnendingDespair(_FightHarness):
     def test_unending_despair_parsed_values(self) -> None:
         """Parser extracts interval and bonus_hp_ratio from JSON."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Unending Despair", items)
@@ -4956,11 +4211,7 @@ class TestUnendingDespair(_FightHarness):
             {},
             [{"name": "Unending Despair"}],
             FightConfig(
-                target_health=2000,
-                target_armor=50,
-                target_magic_resistance=0,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.0,
+                target_health=2000, target_armor=50, target_magic_resistance=0, fight_duration_seconds=10.0, auto_attack_uptime=0.0
             ),
         )
         entry = result["breakdown"]["periodic_Unending Despair"]
@@ -4979,11 +4230,7 @@ class TestTerminusPenetration(_FightHarness):
             {},
             [],
             FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=100, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         result_with_terminus = calculate_fight_damage(
@@ -4991,18 +4238,11 @@ class TestTerminusPenetration(_FightHarness):
             {},
             [{"name": "Terminus"}],
             FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=100, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         # With Terminus pen, effective armor should be lower
-        assert (
-            result_with_terminus["effective_armor"]
-            < result_no_terminus["effective_armor"]
-        )
+        assert result_with_terminus["effective_armor"] < result_no_terminus["effective_armor"]
 
     def test_terminus_pen_increases_total_damage(self) -> None:
         """Terminus pen should increase total damage dealt."""
@@ -5012,11 +4252,7 @@ class TestTerminusPenetration(_FightHarness):
             {},
             [],
             FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=100,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=100, target_magic_resistance=100, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         result_with = calculate_fight_damage(
@@ -5024,11 +4260,7 @@ class TestTerminusPenetration(_FightHarness):
             {},
             [{"name": "Terminus"}],
             FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=100,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=100, target_magic_resistance=100, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         assert result_with["total_damage"] > result_no["total_damage"]
@@ -5036,7 +4268,7 @@ class TestTerminusPenetration(_FightHarness):
     def test_terminus_pen_parsed_values(self) -> None:
         """Parser extracts dark_pen_per_stack and dark_max_stacks."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Terminus", items)
@@ -5056,11 +4288,7 @@ class TestCollectorThreshold(_FightHarness):
             {},
             [{"name": "The Collector"}],
             FightConfig(
-                target_health=2000,
-                target_armor=50,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=50, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         assert "execute" in result["breakdown"]
@@ -5077,11 +4305,7 @@ class TestCollectorThreshold(_FightHarness):
             {},
             [{"name": "The Collector"}],
             FightConfig(
-                target_health=4000,
-                target_armor=50,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=4000, target_armor=50, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         entry = result["breakdown"]["execute"]
@@ -5090,7 +4314,7 @@ class TestCollectorThreshold(_FightHarness):
     def test_collector_parsed_values(self) -> None:
         """Parser extracts threshold from JSON."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("The Collector", items)
@@ -5111,11 +4335,7 @@ class TestCollectorThreshold(_FightHarness):
             {},
             [{"name": "The Collector"}],
             FightConfig(
-                target_health=2000,
-                target_armor=50,
-                target_magic_resistance=50,
-                fight_duration_seconds=10.0,
-                auto_attack_uptime=0.8,
+                target_health=2000, target_armor=50, target_magic_resistance=50, fight_duration_seconds=10.0, auto_attack_uptime=0.8
             ),
         )
         entry = result["breakdown"]["execute"]
@@ -5150,17 +4370,10 @@ class TestOnHitItemSwingEvents(_FightHarness):
 
         row = result["breakdown"]["on_hit_Wit's End"]
         events = row["damage_events"]
-        auto_times = [
-            event["time"]
-            for event in result["breakdown"]["auto_attacks"]["damage_events"]
-        ]
+        auto_times = [event["time"] for event in result["breakdown"]["auto_attacks"]["damage_events"]]
         assert [event["time"] for event in events] == auto_times
-        assert all(
-            event["damage"] == pytest.approx(row["damage_per_hit"]) for event in events
-        )
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert all(event["damage"] == pytest.approx(row["damage_per_hit"]) for event in events)
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "on_hit_Wit's End" in result["timeline_coverage"]["exact_sources"]
 
     def test_bork_authors_decreasing_per_swing_events(self) -> None:
@@ -5175,36 +4388,23 @@ class TestOnHitItemSwingEvents(_FightHarness):
         assert damages == sorted(damages, reverse=True)  # HP decays per swing
         assert damages[0] > damages[-1]
         assert sum(damages) == pytest.approx(row["total_damage"])
-        assert (
-            "on_hit_Blade of the Ruined King"
-            in result["timeline_coverage"]["exact_sources"]
-        )
+        assert "on_hit_Blade of the Ruined King" in result["timeline_coverage"]["exact_sources"]
 
     def test_phantom_hits_double_the_events_on_their_swings(self) -> None:
         """A Rageblade phantom swing carries a second on-hit event."""
-        result = self._timed_fight(
-            [{"name": "Guinsoo's Rageblade"}, {"name": "Wit's End"}],
-            duration=10.0,
-        )
+        result = self._timed_fight([{"name": "Guinsoo's Rageblade"}, {"name": "Wit's End"}], duration=10.0)
 
         assert result["phantom_hit_autos"] == {5, 8, 11}
         row = result["breakdown"]["on_hit_Wit's End"]
         events = row["damage_events"]
         assert len(events) == 15  # 12 swings + 3 phantom applications
         times = [event["time"] for event in events]
-        auto_times = [
-            event["time"]
-            for event in result["breakdown"]["auto_attacks"]["damage_events"]
-        ]
+        auto_times = [event["time"] for event in result["breakdown"]["auto_attacks"]["damage_events"]]
         for index in (5, 8, 11):
             assert times.count(auto_times[index]) == 2
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "on_hit_Wit's End" in result["timeline_coverage"]["exact_sources"]
-        assert (
-            "on_hit_Guinsoo's Rageblade" in result["timeline_coverage"]["exact_sources"]
-        )
+        assert "on_hit_Guinsoo's Rageblade" in result["timeline_coverage"]["exact_sources"]
 
     def test_kraken_counter_procs_author_swing_events(self) -> None:
         """Kraken's every-3rd-hit procs stamp the swing that landed them."""
@@ -5213,9 +4413,7 @@ class TestOnHitItemSwingEvents(_FightHarness):
         row = result["breakdown"]["on_hit_Kraken Slayer"]
         events = row["damage_events"]
         assert [event["time"] for event in events] == [2.0, 5.0, 8.0]
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "on_hit_Kraken Slayer" in result["timeline_coverage"]["exact_sources"]
 
 
@@ -5271,12 +4469,8 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         row = result["breakdown"]["on_hit_once_Statikk Shiv"]
         events = row["damage_events"]
         assert [event["time"] for event in events] == [0.0]
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
-        assert (
-            "on_hit_once_Statikk Shiv" in result["timeline_coverage"]["exact_sources"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
+        assert "on_hit_once_Statikk Shiv" in result["timeline_coverage"]["exact_sources"]
 
     def test_statikk_shiv_recharges_from_its_authored_attack_gain(self) -> None:
         """The parser-sourced 15-stack attack branch repeats every seven swings."""
@@ -5286,20 +4480,11 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         events = row["damage_events"]
         assert [event["time"] for event in events] == [0.0, 7.0, 14.0]
         assert row["count"] == 3
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
 
     def test_item_damage_receipts_are_classified_by_timeline_coverage(self) -> None:
         """Every timestamped item packet has exact or explicitly coarse provenance."""
-        result = self._timed_fight(
-            [
-                {"name": "Statikk Shiv"},
-                {"name": "Titanic Hydra"},
-                {"name": "Sheen"},
-            ],
-            duration=3.0,
-        )
+        result = self._timed_fight([{"name": "Statikk Shiv"}, {"name": "Titanic Hydra"}, {"name": "Sheen"}], duration=3.0)
         coverage = result["timeline_coverage"]
         classified = set(coverage["exact_sources"]) | set(coverage["coarse_sources"])
         for source_key, row in result["breakdown"].items():
@@ -5313,9 +4498,7 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         row = result["breakdown"]["active_Titanic Hydra"]
         events = row["damage_events"]
         assert [event["time"] for event in events] == [0.0, 10.0]
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "active_Titanic Hydra" in result["timeline_coverage"]["exact_sources"]
 
     def test_stormsurge_stamps_the_burst_threshold_crossing(self, ahri_data) -> None:
@@ -5325,9 +4508,7 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         row = fight["breakdown"]["proc_Stormsurge"]
         events = row["damage_events"]
         assert len(events) == 1
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "proc_Stormsurge" in fight["timeline_coverage"]["exact_sources"]
 
         # The stamp is the ledger moment the rolling window held the
@@ -5338,17 +4519,11 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
             event
             for event in fight["damage_events"]
             if event["source_key"] != "proc_Stormsurge"
-            and proc_time - effect.damage_threshold_window - 1e-9
-            <= event["time"]
-            <= proc_time + 1e-9
+            and proc_time - effect.damage_threshold_window - 1e-9 <= event["time"] <= proc_time + 1e-9
         ]
-        assert sum(event["damage"] for event in window) >= (
-            effect.damage_threshold_ratio * 3000.0 - 1e-6
-        )
+        assert sum(event["damage"] for event in window) >= (effect.damage_threshold_ratio * 3000.0 - 1e-6)
 
-    def test_stormsurge_stays_coarse_when_threshold_unreachable(
-        self, ahri_data
-    ) -> None:
+    def test_stormsurge_stays_coarse_when_threshold_unreachable(self, ahri_data) -> None:
         """An unreachable threshold means Squall never fires."""
         fight = self._ahri_fight(ahri_data, ["Stormsurge"], target_health=10_000_000.0)
 
@@ -5359,25 +4534,16 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         """Hatefog's event starts where the cast timeline puts R1."""
         fight = self._ahri_fight(ahri_data, ["Malignance"])
 
-        r_times = [
-            event["time"] for event in fight["cast_timeline"] if event["slot"] == "R"
-        ]
+        r_times = [event["time"] for event in fight["cast_timeline"] if event["slot"] == "R"]
         row = fight["breakdown"]["ult_proc_Malignance"]
         events = row["damage_events"]
         assert [event["time"] for event in events] == [min(r_times)]
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "ult_proc_Malignance" in fight["timeline_coverage"]["exact_sources"]
 
     def test_spellblade_stamps_weave_timed_events(self, ahri_data) -> None:
         """Each spellblade proc lands one weave delay after its cast."""
-        fight = self._ahri_fight(
-            ahri_data,
-            ["Bloodsong"],
-            fight_duration_seconds=5.0,
-            auto_attack_uptime=1.0,
-        )
+        fight = self._ahri_fight(ahri_data, ["Bloodsong"], fight_duration_seconds=5.0, auto_attack_uptime=1.0)
 
         row = fight["breakdown"]["spellblade_Bloodsong"]
         events = row["damage_events"]
@@ -5386,59 +4552,29 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         first_cast = min(event["time"] for event in fight["cast_timeline"])
         assert events[0]["time"] == pytest.approx(first_cast + effect.weave_delay)
         assert events[1]["time"] >= events[0]["time"] + effect.cooldown
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "spellblade_Bloodsong" in fight["timeline_coverage"]["exact_sources"]
 
-    def test_lich_bane_empowered_speed_adjusts_authored_swing_schedule(
-        self, ahri_data
-    ) -> None:
+    def test_lich_bane_empowered_speed_adjusts_authored_swing_schedule(self, ahri_data) -> None:
         """Lich Bane's sourced speed shortens the post-proc swing interval."""
-        without_item = self._ahri_fight(
-            ahri_data,
-            [],
-            fight_duration_seconds=5.0,
-            auto_attack_uptime=1.0,
-        )
-        with_lich_bane = self._ahri_fight(
-            ahri_data,
-            ["Lich Bane"],
-            fight_duration_seconds=5.0,
-            auto_attack_uptime=1.0,
-        )
+        without_item = self._ahri_fight(ahri_data, [], fight_duration_seconds=5.0, auto_attack_uptime=1.0)
+        with_lich_bane = self._ahri_fight(ahri_data, ["Lich Bane"], fight_duration_seconds=5.0, auto_attack_uptime=1.0)
 
-        baseline = [
-            event["time"]
-            for event in without_item["breakdown"]["auto_attacks"]["damage_events"]
-        ]
-        adjusted = [
-            event["time"]
-            for event in with_lich_bane["breakdown"]["auto_attacks"]["damage_events"]
-        ]
+        baseline = [event["time"] for event in without_item["breakdown"]["auto_attacks"]["damage_events"]]
+        adjusted = [event["time"] for event in with_lich_bane["breakdown"]["auto_attacks"]["damage_events"]]
         assert adjusted[:3] == pytest.approx(baseline[:3])
         assert adjusted[3] < baseline[3]
         assert "auto_attacks" in with_lich_bane["timeline_coverage"]["exact_sources"]
 
     def test_spellblade_bonus_true_rider_shares_proc_times(self, corki_data) -> None:
         """Corki's Hextech Munitions rider stamps the same weave times."""
-        fight = self._ahri_fight(
-            corki_data,
-            ["Trinity Force"],
-            auto_attack_uptime=1.0,
-        )
+        fight = self._ahri_fight(corki_data, ["Trinity Force"], auto_attack_uptime=1.0)
 
         plain = fight["breakdown"]["spellblade_Trinity Force"]
         rider = fight["breakdown"]["spellblade_Trinity Force_bonus_true"]
-        assert [event["time"] for event in rider["damage_events"]] == [
-            event["time"] for event in plain["damage_events"]
-        ]
-        assert sum(
-            event["damage"] for event in plain["damage_events"]
-        ) == pytest.approx(plain["total_damage"])
-        assert sum(
-            event["damage"] for event in rider["damage_events"]
-        ) == pytest.approx(rider["total_damage"])
+        assert [event["time"] for event in rider["damage_events"]] == [event["time"] for event in plain["damage_events"]]
+        assert sum(event["damage"] for event in plain["damage_events"]) == pytest.approx(plain["total_damage"])
+        assert sum(event["damage"] for event in rider["damage_events"]) == pytest.approx(rider["total_damage"])
         exact = fight["timeline_coverage"]["exact_sources"]
         assert "spellblade_Trinity Force" in exact
         assert "spellblade_Trinity Force_bonus_true" in exact
@@ -5451,9 +4587,7 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         events = row["damage_events"]
         last_cast = max(event["time"] for event in fight["cast_timeline"])
         assert [event["time"] for event in events] == [pytest.approx(last_cast)]
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "active_Stridebreaker" in fight["timeline_coverage"]["exact_sources"]
 
     def test_item_active_without_casts_stamps_fight_start(self) -> None:
@@ -5463,30 +4597,17 @@ class TestSingleProcAndScheduledEventAuthoring(_FightHarness):
         row = result["breakdown"]["active_Stridebreaker"]
         events = row["damage_events"]
         assert [event["time"] for event in events] == [0.0]
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "active_Stridebreaker" in result["timeline_coverage"]["exact_sources"]
 
     @pytest.mark.parametrize("item_name", ["Profane Hydra", "Ravenous Hydra"])
-    def test_ad_cleave_active_allocates_secondary_roster_packet(
-        self, item_name: str
-    ) -> None:
+    def test_ad_cleave_active_allocates_secondary_roster_packet(self, item_name: str) -> None:
         """Hydra Crescent actives replay their typed secondary packet."""
-        result = self._timed_fight(
-            [{"name": item_name}], roster_target_index=1, roster_target_count=2
-        )
+        result = self._timed_fight([{"name": item_name}], roster_target_index=1, roster_target_count=2)
 
         row = result["breakdown"][f"secondary_{item_name}"]
         assert row["total_damage"] > 0.0
-        assert row["damage_events"] == [
-            {
-                "time": 0.0,
-                "damage": row["total_damage"],
-                "damage_type": "physical",
-                "resistance_met": 0.0,
-            }
-        ]
+        assert row["damage_events"] == [{"time": 0.0, "damage": row["total_damage"], "damage_type": "physical", "resistance_met": 0.0}]
         assert row["targeting"]["kind"] == "active_secondary"
         assert row["targeting"]["allocated_target_index"] == 1
 
@@ -5497,7 +4618,7 @@ class TestRecurveBowSting(_FightHarness):
     def test_parsed_values_match_expected(self) -> None:
         """Parser extracts the flat physical on-hit from cached JSON."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Recurve Bow", fetch_item_data())
         assert parsed is not None
@@ -5522,9 +4643,7 @@ class TestRecurveBowSting(_FightHarness):
         assert row["total_damage"] == pytest.approx(37.5)
         events = row["damage_events"]
         assert [event["time"] for event in events] == [0.0, 1.0, 2.0, 3.0, 4.0]
-        assert sum(event["damage"] for event in events) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in events) == pytest.approx(row["total_damage"])
         assert "on_hit_Recurve Bow" in result["timeline_coverage"]["exact_sources"]
 
     def test_sting_stacks_with_other_named_on_hits(self) -> None:
@@ -5540,12 +4659,8 @@ class TestRecurveBowSting(_FightHarness):
             items=[{"name": "Recurve Bow"}, {"name": "Wit's End"}],
         )
 
-        assert result["breakdown"]["on_hit_Recurve Bow"]["total_damage"] == (
-            pytest.approx(75.0)
-        )
-        assert result["breakdown"]["on_hit_Wit's End"]["total_damage"] == (
-            pytest.approx(225.0)
-        )
+        assert result["breakdown"]["on_hit_Recurve Bow"]["total_damage"] == (pytest.approx(75.0))
+        assert result["breakdown"]["on_hit_Wit's End"]["total_damage"] == (pytest.approx(225.0))
 
 
 class TestSheenSpellblade:
@@ -5553,15 +4668,10 @@ class TestSheenSpellblade:
 
     def test_parser_reads_cached_spellblade_values(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Sheen", fetch_item_data())
-        assert parsed == {
-            "damage_type": "physical",
-            "base_ad_ratio": 1.0,
-            "cooldown": 1.5,
-            "weave_delay": 1.5,
-        }
+        assert parsed == {"damage_type": "physical", "base_ad_ratio": 1.0, "cooldown": 1.5, "weave_delay": 1.5}
 
     def test_spellblade_compiles_and_scales_from_base_ad(self) -> None:
         effect = _spellblade_slot("Sheen")
@@ -5569,9 +4679,7 @@ class TestSheenSpellblade:
         assert effect.source.item_name == "Sheen"
         assert effect.cooldown == pytest.approx(1.5)
         assert effect.weave_delay == pytest.approx(1.5)
-        assert effect.source.raw_damage(
-            DamageInputs({"base_attack_damage": 110.0}, 18, True, 1000.0, 1000.0)
-        ) == pytest.approx(110.0)
+        assert effect.source.raw_damage(DamageInputs({"base_attack_damage": 110.0}, 18, True, 1000.0, 1000.0)) == pytest.approx(110.0)
 
     def test_registered_with_trinity_scheduling_values(self) -> None:
         """Sheen carries the line's 1.5s cooldown that starts post-attack."""
@@ -5625,7 +4733,7 @@ class TestHauntingGuiseMadness(_FightHarness):
     def test_parsed_values_match_expected(self) -> None:
         """Parser extracts the per-second ramp and its cap from cached JSON."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Haunting Guise", fetch_item_data())
         assert parsed is not None
@@ -5661,7 +4769,7 @@ class TestRiftmakerVoidCorruption(_FightHarness):
 
     def test_parsed_max_stack_omnivamp(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Riftmaker", fetch_item_data())
         assert parsed is not None
@@ -5679,9 +4787,7 @@ class TestRiftmakerVoidCorruption(_FightHarness):
             items=[{"name": "Riftmaker"}],
         )
 
-        assert result["breakdown"]["heal_omnivamp"]["total_amount"] == pytest.approx(
-            50.0
-        )
+        assert result["breakdown"]["heal_omnivamp"]["total_amount"] == pytest.approx(50.0)
 
     def test_short_riftmaker_fight_has_no_max_stack_omnivamp(self) -> None:
         result = self.fight(
@@ -5704,7 +4810,7 @@ class TestBamisCinderImmolate(_FightHarness):
     def test_parsed_values_match_expected(self) -> None:
         """Parser extracts the flat DPS; no bonus-health scaling exists."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Bami's Cinder", fetch_item_data())
         assert parsed is not None
@@ -5716,11 +4822,7 @@ class TestBamisCinderImmolate(_FightHarness):
         """The V14.19 flat Immolate must not scale with bonus health."""
         (source,) = _periodic_slots("Bami's Cinder").auras
         inputs = DamageInputs(
-            champion_stats={"bonus_health": 2000.0},
-            level=11,
-            is_melee=True,
-            target_max_health=1000.0,
-            target_current_health=1000.0,
+            champion_stats={"bonus_health": 2000.0}, level=11, is_melee=True, target_max_health=1000.0, target_current_health=1000.0
         )
         assert source.raw_damage(inputs) == pytest.approx(15.0)
 
@@ -5740,34 +4842,20 @@ class TestBamisCinderImmolate(_FightHarness):
         row = result["breakdown"]["immolate_Bami's Cinder"]
         assert row["damage_type"] == "magic"
         assert row["total_damage"] == pytest.approx(37.5)
-        assert [event["time"] for event in row["damage_events"]] == [
-            1.0,
-            2.0,
-            3.0,
-            4.0,
-            5.0,
-        ]
-        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(
-            row["total_damage"]
-        )
+        assert [event["time"] for event in row["damage_events"]] == [1.0, 2.0, 3.0, 4.0, 5.0]
+        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(row["total_damage"])
         assert "immolate_Bami's Cinder" in result["timeline_coverage"]["exact_sources"]
 
 
 class TestFatedAshesInflame(_FightHarness):
     """Fated Ashes' Inflame: 15 flat magic burn over 3s from ability damage."""
 
-    _Q = {
-        "name": "Test Q",
-        "parts": (DamagePart("magic", 200.0),),
-        "total_raw": 200.0,
-        "damage_type": "magic",
-        "cooldown": 6.0,
-    }
+    _Q = {"name": "Test Q", "parts": (DamagePart("magic", 200.0),), "total_raw": 200.0, "damage_type": "magic", "cooldown": 6.0}
 
     def test_parsed_values_match_expected(self) -> None:
         """Parser extracts the flat burn total; there is no AP scaling."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Fated Ashes", fetch_item_data())
         assert parsed is not None
@@ -5782,11 +4870,7 @@ class TestFatedAshesInflame(_FightHarness):
         assert burn.duration == pytest.approx(3.0)
         assert burn.tick_interval == pytest.approx(0.5)
         for ability_power in (0.0, 500.0):
-            raw = burn.source.raw_damage(
-                DamageInputs(
-                    {"ability_power": ability_power}, 11, False, 1000.0, 1000.0
-                )
-            )
+            raw = burn.source.raw_damage(DamageInputs({"ability_power": ability_power}, 11, False, 1000.0, 1000.0))
             assert raw == pytest.approx(15.0)
 
     def test_single_cast_burn_prices_base_duration_with_mitigation(self) -> None:
@@ -5802,9 +4886,7 @@ class TestFatedAshesInflame(_FightHarness):
         row = result["breakdown"]["burn_Fated Ashes"]
         assert row["damage_type"] == "magic"
         assert row["total_damage"] == pytest.approx(7.5)
-        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(
-            row["total_damage"]
-        )
+        assert sum(event["damage"] for event in row["damage_events"]) == pytest.approx(row["total_damage"])
         assert "burn_Fated Ashes" in result["timeline_coverage"]["exact_sources"]
 
 
@@ -5814,7 +4896,7 @@ class TestTiamatCrescent(_FightHarness):
     def test_parsed_values_match_expected(self) -> None:
         """Parser extracts the active's AD ratio from cached JSON."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Tiamat", fetch_item_data())
         assert parsed is not None
@@ -5859,10 +4941,7 @@ class TestTiamatCrescent(_FightHarness):
             items=[{"name": "Tiamat"}],
         )
 
-        assert any(
-            "Cleave" in note and "other enemies" in note
-            for note in result.get("notes", [])
-        )
+        assert any("Cleave" in note and "other enemies" in note for note in result.get("notes", []))
 
 
 class TestHextechAlternatorRevved(_FightHarness):
@@ -5871,7 +4950,7 @@ class TestHextechAlternatorRevved(_FightHarness):
     def test_parsed_values_match_expected(self) -> None:
         """Parser extracts the flat proc and the cooldown field."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Hextech Alternator", fetch_item_data())
         assert parsed is not None
@@ -5885,11 +4964,7 @@ class TestHextechAlternatorRevved(_FightHarness):
         assert proc.trigger == "champion_damage"
         assert proc.cooldown == pytest.approx(40.0)
         for ability_power in (0.0, 500.0):
-            raw = proc.source.raw_damage(
-                DamageInputs(
-                    {"ability_power": ability_power}, 11, False, 1000.0, 1000.0
-                )
-            )
+            raw = proc.source.raw_damage(DamageInputs({"ability_power": ability_power}, 11, False, 1000.0, 1000.0))
             assert raw == pytest.approx(65.0)
 
     def test_short_fight_procs_once_at_the_first_damage_event(self) -> None:
@@ -5952,7 +5027,7 @@ class TestScoutsSlingshotBullseye(_FightHarness):
     def test_parsed_values_match_expected(self) -> None:
         """Parser extracts the proc, its cooldown, and the attack refund."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Scout's Slingshot", fetch_item_data())
         assert parsed is not None

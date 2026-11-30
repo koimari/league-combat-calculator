@@ -23,41 +23,40 @@ ACKNOWLEDGED_SOURCE_CONFLICTS: dict[str, dict[str, str]] = {
             "The Wiki records this active without a name, so its branch cannot "
             "be matched to Riot's. Both describe the same 5-second sweeper "
             "mist; the trinket never enters a loadout."
-        ),
+        )
     },
     "Crimson Lucidity": {
         "Ionian Insight": (
             "Naming divergence only: Riot calls the summoner-haste passive "
             "Ionian Insight, the Wiki calls it Ionian Lucidity. Both give 20 "
             "summoner spell haste."
-        ),
+        )
     },
     "Echoes of Helia": {
         "Soul Charges": (
             "Display-markup artifact: Riot reuses the passive tag as an inline "
             "keyword for Soul Siphon's charge counter. The Wiki has the whole "
             "effect under Soul Siphon."
-        ),
+        )
     },
     "Guardian's Horn": {
         "Recovery": (
             "The Wiki records Recovery as the flat health-regeneration stat "
             "(20 per 5 seconds) rather than a passive branch. Both sources "
             "agree on the value."
-        ),
+        )
     },
     "Shattered Armguard": {
         "Shattered Time": (
             "Shop metadata, not a combat effect: Riot's text explains that a "
             "broken Armguard can still be upgraded. The Wiki records no "
             "effect because there is none to model."
-        ),
+        )
     },
     "Wooglet's Witchcap": {
         "Time Stop": (
-            "Naming divergence only: Riot calls the active Time Stop, the "
-            "Wiki calls it Stasis. Both are the same 2.5-second stasis."
-        ),
+            "Naming divergence only: Riot calls the active Time Stop, the " "Wiki calls it Stasis. Both are the same 2.5-second stasis."
+        )
     },
     "Radiant Virtue": {
         "Judgement": (
@@ -65,22 +64,26 @@ ACKNOWLEDGED_SOURCE_CONFLICTS: dict[str, dict[str, str]] = {
             "Summoner's Rift purchase. Riot's 30 ultimate-haste label is retained "
             "as an out-of-scope source note; it cannot enter the supported SR "
             "loadout or objective paths."
-        ),
+        )
     },
 }
 
 OPEN_SOURCE_CONFLICTS: dict[str, dict[str, str]] = {}
 
+
 def branches(entry: Mapping[str, Any]) -> tuple[str, ...]:
     return tuple(str(branch) for branch in entry.get("branches") or ())
+
 
 def effect_text(entry: Mapping[str, Any]) -> str:
     return _BRANCH_SEPARATOR.join(branches(entry))
 
-def effect_entries(item: Mapping[str, Any],) -> tuple[tuple[str, Mapping[str, Any]], ...]:
+
+def effect_entries(item: Mapping[str, Any]) -> tuple[tuple[str, Mapping[str, Any]], ...]:
     passives = tuple(("passive", entry) for entry in item.get("passives") or ())
     actives = tuple(("active", entry) for entry in item.get("active") or ())
     return passives + actives
+
 
 @dataclass(frozen=True, slots=True)
 class Availability:
@@ -88,6 +91,7 @@ class Availability:
     acquisition: str
     selectable: bool
     reason: str
+
 
 def sr_availability(item: Mapping[str, Any]) -> Availability:
     name = str(item.get("name") or "unknown item")
@@ -110,32 +114,32 @@ def sr_availability(item: Mapping[str, Any]) -> Availability:
 
     if restriction:
         acquisition = "champion_granted"
-        acquisition_reason = (f"{name} is granted to {', '.join(restriction)} rather than bought.")
+        acquisition_reason = f"{name} is granted to {', '.join(restriction)} rather than bought."
     elif ranks & {"TURRET", "TRINKET", "DISTRIBUTED"}:
         acquisition = "map_or_system"
         acquisition_reason = (
-            f"{name} is a {', '.join(sorted(ranks & {'TURRET', 'TRINKET', 'DISTRIBUTED'}))} "
-            "record, not a player shop purchase."
+            f"{name} is a {', '.join(sorted(ranks & {'TURRET', 'TRINKET', 'DISTRIBUTED'}))} " "record, not a player shop purchase."
         )
     elif not purchasable and acquisition_note:
         acquisition = "quest_transform"
-        acquisition_reason = (f"{name} is not sold; it transforms from another item on a quest.")
+        acquisition_reason = f"{name} is not sold; it transforms from another item on a quest."
     elif not purchasable and price in (0, 0.0, None):
         acquisition = "map_or_system"
         acquisition_reason = (
-            f"{name} has no shop price or purchase flag, so it is withheld "
-            "as a map/system item until ingestion supplies an acquisition."
+            f"{name} has no shop price or purchase flag, so it is withheld " "as a map/system item until ingestion supplies an acquisition."
         )
     else:
         acquisition = "shop"
         acquisition_reason = f"{name} is an ordinary Summoner's Rift purchase."
 
-    reason = (f"{name} is not available on Summoner's Rift." if not on_rift else acquisition_reason)
+    reason = f"{name} is not available on Summoner's Rift." if not on_rift else acquisition_reason
 
-    return Availability(on_summoners_rift=on_rift, acquisition=acquisition, selectable=on_rift and acquisition == "shop", reason=reason,)
+    return Availability(on_summoners_rift=on_rift, acquisition=acquisition, selectable=on_rift and acquisition == "shop", reason=reason)
+
 
 def is_ordinary_sr_item(item: Mapping[str, Any]) -> bool:
     return sr_availability(item).selectable
+
 
 @dataclass(frozen=True)
 class AuditScope:
@@ -143,25 +147,27 @@ class AuditScope:
     classification: str
     reason: str
 
+
 def audit_scope(item: Mapping[str, Any]) -> AuditScope:
     availability = sr_availability(item)
     if not availability.on_summoners_rift:
-        classification = (availability.acquisition if availability.acquisition == "unknown_source" else "off_map")
-        return AuditScope(in_scope=False, classification=classification, reason=availability.reason,)
+        classification = availability.acquisition if availability.acquisition == "unknown_source" else "off_map"
+        return AuditScope(in_scope=False, classification=classification, reason=availability.reason)
     if bool(item.get("removed")):
         return AuditScope(
             in_scope=False,
             classification="removed",
-            reason=f"{item.get('name') or 'item'} is a removed record with no "
-            "current Wiki entry to review.",
+            reason=f"{item.get('name') or 'item'} is a removed record with no " "current Wiki entry to review.",
         )
-    return AuditScope(in_scope=True, classification=availability.acquisition, reason=availability.reason,)
+    return AuditScope(in_scope=True, classification=availability.acquisition, reason=availability.reason)
+
 
 def _normalize_effect_name(raw: str) -> str:
     name = _RIOT_INNER_TAG.sub("", raw).strip()
     name = _RIOT_LABEL_PREFIX.sub("", name).strip()
     name = name.rstrip(":").strip()
     return _RIOT_POSSESSIVE.sub("", name).strip()
+
 
 def riot_declared_effects(item: Mapping[str, Any]) -> tuple[str, ...]:
     declared: list[str] = []
@@ -173,19 +179,21 @@ def riot_declared_effects(item: Mapping[str, Any]) -> tuple[str, ...]:
             declared.append(name)
     return tuple(declared)
 
+
 def _comparable(name: str) -> str:
     return re.sub(r"[^a-z0-9]", "", name.casefold())
 
+
 def _conflict_status(item_name: str, effect: str) -> tuple[str, str]:
-    for status, table in (("explained", ACKNOWLEDGED_SOURCE_CONFLICTS), ("open", OPEN_SOURCE_CONFLICTS),):
+    for status, table in (("explained", ACKNOWLEDGED_SOURCE_CONFLICTS), ("open", OPEN_SOURCE_CONFLICTS)):
         note = table.get(item_name, {}).get(effect)
         if note is not None:
             return status, note
     return (
         "unreviewed",
-        "Riot declares this effect and the Wiki item table does not; review "
-        "which source is stale before trusting either.",
+        "Riot declares this effect and the Wiki item table does not; review " "which source is stale before trusting either.",
     )
+
 
 def item_source_audit(item: Mapping[str, Any]) -> dict[str, Any]:
     name = str(item.get("name") or "")
@@ -202,6 +210,7 @@ def item_source_audit(item: Mapping[str, Any]) -> dict[str, Any]:
 
     return {"item": name, "parsed": parsed, "conflicts": conflicts, "warnings": list(item.get("sourceWarnings") or ())}
 
+
 def source_audit(items: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
     audits = [item_source_audit(item) for item in items]
     conflicts = [conflict for audit in audits for conflict in audit["conflicts"]]
@@ -215,16 +224,17 @@ def source_audit(items: Iterable[Mapping[str, Any]]) -> dict[str, Any]:
         "complete": not unreviewed,
     }
 
+
 def branch_inventory(items: Mapping[str, Any]) -> dict[str, dict[str, list[str]]]:
     return {
         str(item.get("name") or ""): {
-            f"{kind} {entry.get('name') or '(unnamed)'}": list(branches(entry))
-            for kind, entry in effect_entries(item)
+            f"{kind} {entry.get('name') or '(unnamed)'}": list(branches(entry)) for kind, entry in effect_entries(item)
         }
         for item in items.values()
     }
 
-def branch_losses(previous_items: Mapping[str, Any], current_items: Mapping[str, Any],) -> list[dict[str, Any]]:
+
+def branch_losses(previous_items: Mapping[str, Any], current_items: Mapping[str, Any]) -> list[dict[str, Any]]:
     before = branch_inventory(previous_items)
     after = branch_inventory(current_items)
 
@@ -251,8 +261,21 @@ def branch_losses(previous_items: Mapping[str, Any], current_items: Mapping[str,
             )
     return losses
 
+
 __all__ = [
-    'ACKNOWLEDGED_SOURCE_CONFLICTS', 'APPROVED_BRANCH_REMOVALS', 'OPEN_SOURCE_CONFLICTS', 'SR_MODE_KEY', 'Availability',
-    'branch_inventory', 'branch_losses', 'branches', 'effect_entries', 'effect_text', 'is_ordinary_sr_item', 'item_source_audit',
-    'riot_declared_effects', 'source_audit', 'sr_availability',
+    "ACKNOWLEDGED_SOURCE_CONFLICTS",
+    "APPROVED_BRANCH_REMOVALS",
+    "OPEN_SOURCE_CONFLICTS",
+    "SR_MODE_KEY",
+    "Availability",
+    "branch_inventory",
+    "branch_losses",
+    "branches",
+    "effect_entries",
+    "effect_text",
+    "is_ordinary_sr_item",
+    "item_source_audit",
+    "riot_declared_effects",
+    "source_audit",
+    "sr_availability",
 ]

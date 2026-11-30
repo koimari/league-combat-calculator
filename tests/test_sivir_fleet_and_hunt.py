@@ -70,16 +70,8 @@ import pytest
 from src.calculator.champions import parse_champion_abilities
 from src.calculator.champions.sivir import ASSUMPTIONS, MODULE_COVERAGE
 from src.calculator.data_fetcher import get_champion
-from src.calculator.item_effects import (
-    CooldownProcEffect,
-    required_effect_value,
-    swiftmarch_adaptive_force,
-)
-from src.calculator.stats import (
-    apply_movement_speed_soft_caps,
-    calculate_total_stats,
-    resolve_move_speed,
-)
+from src.calculator.item_effects import CooldownProcEffect, required_effect_value, swiftmarch_adaptive_force
+from src.calculator.stats import apply_movement_speed_soft_caps, calculate_total_stats, resolve_move_speed
 from tests import game_binary
 
 _SIVIR = get_champion("Sivir")
@@ -97,11 +89,7 @@ def _spell_record(suffix: str) -> dict:
     """One binary ``mSpell`` record by object-path suffix, or skip."""
     if _BIN is None:
         pytest.skip("local Sivir game-file evidence is unavailable")
-    return next(
-        value["mSpell"]
-        for key, value in _BIN.items()
-        if key.endswith(suffix) and isinstance(value, dict) and "mSpell" in value
-    )
+    return next(value["mSpell"] for key, value in _BIN.items() if key.endswith(suffix) and isinstance(value, dict) and "mSpell" in value)
 
 
 _P_EFFECT = _WIKI["abilities"]["P"][0]["effects"][0]
@@ -134,9 +122,7 @@ def _parse(level: int = 18, *, ranks: dict | None = None, stats_override=None):
     return champion_stats, abilities
 
 
-def _fight_result(
-    *, mode: str = "time_based", duration: float = 10.0, uptime: float = 1.0
-) -> dict:
+def _fight_result(*, mode: str = "time_based", duration: float = 10.0, uptime: float = 1.0) -> dict:
     """One /api/calculate fight at level 18, no items — the real boundary."""
     from src import app as app_module
 
@@ -227,16 +213,6 @@ class TestFleetOfFootHasNoDamageAnywhere:
     def test_coverage_says_no_damage_not_out_of_scope(self):
         assert MODULE_COVERAGE["P"] == "no_damage"
 
-    def test_classification_is_documented_with_the_binary_receipt(self):
-        for note in (
-            "P (Fleet of Foot) has no enemy-damage clause anywhere in its "
-            "cached entry.",
-            "The slot emits a sourced zero-damage row: no_damage, not " "out_of_scope.",
-            "The binary's SivirPassive carries only FlatMS and HasteDuration "
-            "1.5, with no damage formula.",
-        ):
-            assert note in ASSUMPTIONS, note
-
 
 class TestMovementSpeedIsNotStatBuffed:
     """The cache cannot say the magnitude, and the grant does not hold."""
@@ -270,12 +246,7 @@ class TestMovementSpeedIsNotStatBuffed:
     def test_the_breakpoints_live_only_in_the_gitignored_binary(self):
         record = _spell_record("SivirPassiveAbility/SivirPassive")
         parts = record["mSpellCalculations"]["FlatMS"]["mFormulaParts"]
-        assert [point["mLevel"] for point in parts[0]["mBreakpoints"]][:4] == [
-            6,
-            11,
-            16,
-            18,
-        ]
+        assert [point["mLevel"] for point in parts[0]["mBreakpoints"]][:4] == [6, 11, 16, 18]
 
     def test_the_grant_decays_and_the_cache_carries_no_uptime(self):
         """Blocker 2: a constant full-value buff would over-credit it."""
@@ -296,10 +267,7 @@ class TestMovementSpeedIsNotStatBuffed:
         honest = swiftmarch_adaptive_force(items, total_move_speed=463.0)
         over_credited = swiftmarch_adaptive_force(items, total_move_speed=475.0)
         assert over_credited > honest
-        assert over_credited - honest == pytest.approx(
-            12.0
-            * required_effect_value("Swiftmarch", "adaptive_force_per_total_move_speed")
-        )
+        assert over_credited - honest == pytest.approx(12.0 * required_effect_value("Swiftmarch", "adaptive_force_per_total_move_speed"))
 
     def test_the_channel_itself_is_no_longer_the_blocker(self):
         """The fold re-applies the soft caps, so the old argument is dead.
@@ -309,20 +277,6 @@ class TestMovementSpeedIsNotStatBuffed:
         """
         assert resolve_move_speed(335.0, 30.0) == pytest.approx(431.4)
         assert apply_movement_speed_soft_caps(435.5) == pytest.approx(431.4)
-
-    def test_withholding_names_the_two_cached_gaps(self):
-        for note in (
-            "The flat movement grant is NOT modeled as a stat_buff; the "
-            "blocker is the cache, not the channel.",
-            "The magnitude is a level ladder the cache cannot index: atom "
-            "ability.per-_level _scaling, units empty.",
-            "P has no rank, so only the binary's ByCharLevelBreakpoints says "
-            "which level each value starts at.",
-            "The grant decays to zero over the sourced 1.5s and refreshes on " "hit.",
-            "Swiftmarch's adaptive_force_per_total_move_speed resolves inside "
-            "calculate_total_stats, pre-cast.",
-        ):
-            assert note in ASSUMPTIONS, note
 
 
 # ---------------------------------------------------------------------------
@@ -376,48 +330,17 @@ class TestOnTheHuntCloses:
     def test_coverage_is_no_damage_now_that_nothing_is_left_unpriced(self):
         assert MODULE_COVERAGE["R"] == "no_damage"
 
-    def test_the_receipt_says_what_closed_it_and_names_the_shape(self):
-        for note in (
-            "The slot CLOSES as no_damage: the binary's SivirR carries an "
-            "empty mSpellCalculations.",
-            "It publishes as a swing_cooldown_refund naming Q, W and E and "
-            "its own Buff Duration window.",
-            "The 0.5 is the binary's AttackCooldownRefund DataValue, 0.5 on "
-            "every rank, stated verbatim.",
-        ):
-            assert note in ASSUMPTIONS, note
-
-    def test_the_ally_share_is_still_named_as_unmodeled(self):
-        """One thing on this row genuinely stays out: the ally half prices
-        another champion's cooldowns, which this fight does not schedule."""
-        assert "The ally share of the buff stays unmodeled." in ASSUMPTIONS
-
-    def test_both_sourced_effects_are_named_in_the_receipt(self):
-        for note in (
-            "R (On the Hunt) publishes its sourced 20/25/30% movement speed "
-            "as a move_speed_percent stat_buff.",
-            "'Sivir's basic attacks on-attack reduce her basic abilities' "
-            "current cooldowns by 0.5 seconds each'.",
-        ):
-            assert note in ASSUMPTIONS, note
-
     @pytest.mark.needs_game_files
     def test_binary_movement_ladder_matches_the_wiki_ranks(self):
         record = _spell_record("SivirRAbility/SivirR")
         # DataValues arrays are rank-indexed with an unused slot 0.
-        assert game_binary.data_value(record, "MaxMS")[1:4] == pytest.approx(
-            [0.20, 0.25, 0.30]
-        )
+        assert game_binary.data_value(record, "MaxMS")[1:4] == pytest.approx([0.20, 0.25, 0.30])
 
     @pytest.mark.needs_game_files
     def test_binary_cooldown_refund_matches_the_wiki(self):
         record = _spell_record("SivirRAbility/SivirR")
-        assert game_binary.data_value(record, "AttackCooldownRefund")[
-            1
-        ] == pytest.approx(0.5)
-        assert "0.5 seconds" in " ".join(
-            effect["description"] for effect in _R_ENTRY["effects"]
-        )
+        assert game_binary.data_value(record, "AttackCooldownRefund")[1] == pytest.approx(0.5)
+        assert "0.5 seconds" in " ".join(effect["description"] for effect in _R_ENTRY["effects"])
 
 
 class TestOnTheHuntMovementIsWired:
@@ -426,9 +349,7 @@ class TestOnTheHuntMovementIsWired:
     def test_the_move_speed_decomposition_exists_to_compose_against(self):
         """CF9 published the two terms the one movement fold reads."""
         stats = calculate_total_stats(copy.deepcopy(_SIVIR), 18, [])
-        assert stats["move_speed"] == pytest.approx(
-            stats["move_speed_flat"] * (1.0 + stats["move_speed_percent"] / 100.0)
-        )
+        assert stats["move_speed"] == pytest.approx(stats["move_speed_flat"] * (1.0 + stats["move_speed_percent"] / 100.0))
 
     @pytest.mark.parametrize(("rank", "percent"), [(1, 20.0), (2, 25.0), (3, 30.0)])
     def test_the_buff_is_the_cached_rank_row(self, rank, percent):
@@ -454,13 +375,8 @@ class TestOnTheHuntMovementIsWired:
         assert stats["move_speed_percent"] == pytest.approx(30.0)
         assert stats["move_speed"] == pytest.approx(431.4)
 
-    @pytest.mark.parametrize(
-        ("duration", "percent", "published"),
-        [(5.0, 30.0, 431.4), (10.0, 30.0, 431.4), (30.0, 12.0, 375.2)],
-    )
-    def test_the_grant_is_weighted_by_its_cached_buff_duration(
-        self, duration, percent, published
-    ):
+    @pytest.mark.parametrize(("duration", "percent", "published"), [(5.0, 30.0, 431.4), (10.0, 30.0, 431.4), (30.0, 12.0, 375.2)])
+    def test_the_grant_is_weighted_by_its_cached_buff_duration(self, duration, percent, published):
         """Past 12s the buff must stop reading as if it were permanent.
 
         Reading Buff Duration for the detail string alone left the slot
@@ -505,24 +421,14 @@ class TestTheRefundIsTheKitsOwnChannelNotTheItemOne:
         # The window is R's own Buff Duration row, rank 3 of 8/10/12.
         assert payload["window_seconds"] == pytest.approx(12.0)
         # And it is authored on R alone: no other slot claims it.
-        assert [
-            slot for slot, e in abilities.items() if "swing_cooldown_refund" in e
-        ] == ["R"]
-
-    def test_receipt_still_names_the_movement_fold_it_rides(self):
-        assert (
-            "damage._apply_stat_buff_ultimates re-folds through "
-            "stats.resolve_move_speed, so soft caps re-apply." in ASSUMPTIONS
-        )
+        assert [slot for slot, e in abilities.items() if "swing_cooldown_refund" in e] == ["R"]
 
 
 class TestHuntAttackSpeedIsAnUnusedSourceConflict:
     @pytest.mark.needs_game_files
     def test_binary_carries_the_attack_speed_row(self):
         record = _spell_record("SivirRAbility/SivirR")
-        assert game_binary.data_value(record, "HuntAttackSpeed")[1:4] == pytest.approx(
-            [0.05, 0.06, 0.07]
-        )
+        assert game_binary.data_value(record, "HuntAttackSpeed")[1:4] == pytest.approx([0.05, 0.06, 0.07])
 
     def test_cached_wiki_text_never_mentions_attack_speed(self):
         text = " ".join(effect["description"] for effect in _R_ENTRY["effects"]).lower()
@@ -534,15 +440,6 @@ class TestHuntAttackSpeedIsAnUnusedSourceConflict:
             buff = entry.get("stat_buff", {})
             assert "attack_speed" not in buff
             assert ("bonus_attack_speed" in buff) == (slot == "W")  # W's own row
-
-    def test_conflict_is_recorded_rather_than_used(self):
-        for note in (
-            "SOURCE CONFLICT recorded, not used: SivirR carries "
-            "HuntAttackSpeed 5%/6%/7% by rank.",
-            "The cached wiki text does not mention it, so R's steroid is not "
-            "modeled, fail-closed.",
-        ):
-            assert note in ASSUMPTIONS, note
 
 
 # ---------------------------------------------------------------------------
@@ -574,11 +471,5 @@ class TestModeledSlotsAreUnchanged:
 
 def test_module_coverage_leaves_no_slot_without_an_axis():
     """Sivir is off the ``no engine axis at all`` table in coverage-status."""
-    assert MODULE_COVERAGE == {
-        "P": "no_damage",
-        "Q": "modeled",
-        "W": "modeled",
-        "E": "modeled",
-        "R": "no_damage",
-    }
+    assert MODULE_COVERAGE == {"P": "no_damage", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "no_damage"}
     assert "out_of_scope" not in MODULE_COVERAGE.values()

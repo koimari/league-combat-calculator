@@ -20,19 +20,8 @@ import pytest
 from src.calculator.ability_spec import DamageClass
 from src.calculator.interpreters import INTERPRETERS, resistance_shred
 from src.calculator.interpreters.interpretation_error import InterpretationError
-from src.calculator.item_behavior import (
-    EngineLane,
-    FightFacts,
-    RampModel,
-    Resistance,
-    ResistanceShredRule,
-    RuleFamily,
-)
-from src.calculator.item_behavior_catalog import (
-    ASSUMED_CARVE_LEADING_ABILITY_HITS,
-    NO_LEADING_STACKS,
-    behavior_rules,
-)
+from src.calculator.item_behavior import EngineLane, FightFacts, RampModel, Resistance, ResistanceShredRule, RuleFamily
+from src.calculator.item_behavior_catalog import ASSUMED_CARVE_LEADING_ABILITY_HITS, NO_LEADING_STACKS, behavior_rules
 from src.calculator.item_effects import numeric_effect_value
 
 CARVE_HOLDER = "Black Cleaver"
@@ -42,14 +31,7 @@ VILE_DECAY_HOLDER = "Bloodletter's Curse"
 def _slot(*owners: str, resistance: Resistance) -> "resistance_shred.ShredSlot | None":
     """Resolve one resistance's shred for a build."""
     return resistance_shred.resolve_slot(
-        owners,
-        resistance,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        owners, resistance, facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     )
 
 
@@ -70,11 +52,7 @@ def _magic() -> "resistance_shred.ShredSlot":
 def test_both_shreds_are_declared_and_act_on_the_target() -> None:
     """A reduction moves the target's resistance; nothing else has one."""
     for owner in (CARVE_HOLDER, VILE_DECAY_HOLDER):
-        rules = [
-            rule
-            for rule in behavior_rules(owner)
-            if rule.family is RuleFamily.RESISTANCE_SHRED
-        ]
+        rules = [rule for rule in behavior_rules(owner) if rule.family is RuleFamily.RESISTANCE_SHRED]
         assert len(rules) == 1
         payload = rules[0].payload
         assert isinstance(payload, ResistanceShredRule)
@@ -144,12 +122,8 @@ def test_the_damage_that_applies_a_stack_is_the_declarations_typing() -> None:
 
 def test_the_mixed_spelling_is_the_one_label_covering_two_classes() -> None:
     """Every other engine spelling is a DamageClass value, and this one is not."""
-    assert resistance_shred.event_damage_classes("mixed") == frozenset(
-        {DamageClass.MAGIC, DamageClass.PHYSICAL}
-    )
-    assert resistance_shred.event_damage_classes("true") == frozenset(
-        {DamageClass.TRUE}
-    )
+    assert resistance_shred.event_damage_classes("mixed") == frozenset({DamageClass.MAGIC, DamageClass.PHYSICAL})
+    assert resistance_shred.event_damage_classes("true") == frozenset({DamageClass.TRUE})
     assert resistance_shred.event_damage_classes("healing") == frozenset()
 
 
@@ -173,11 +147,5 @@ def test_a_question_the_declaration_does_not_answer_raises() -> None:
 
 def test_both_lanes_read_the_one_ramp_body() -> None:
     """The pair engine and the walk are registered on the same function."""
-    assert (
-        INTERPRETERS[(RuleFamily.RESISTANCE_SHRED, EngineLane.PAIR_ENGINE)]
-        is resistance_shred.ramp_fields
-    )
-    assert (
-        INTERPRETERS[(RuleFamily.RESISTANCE_SHRED, EngineLane.RECEIPT_WALK)]
-        is resistance_shred.ramp_fields
-    )
+    assert INTERPRETERS[(RuleFamily.RESISTANCE_SHRED, EngineLane.PAIR_ENGINE)] is resistance_shred.ramp_fields
+    assert INTERPRETERS[(RuleFamily.RESISTANCE_SHRED, EngineLane.RECEIPT_WALK)] is resistance_shred.ramp_fields

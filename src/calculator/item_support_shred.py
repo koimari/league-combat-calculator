@@ -9,6 +9,7 @@ from .support_context import SupportCtx
 from .support_event_view import _stack_triggers, _target_by_id
 from .survival.phases import TransitionRank
 
+
 def _unmake_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     unmake = ctx.producer(AllyProducer.UNMAKE)
     if unmake is None:
@@ -40,6 +41,7 @@ def _unmake_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     )
     return packets
 
+
 def _expose_weakness_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     expose_weakness = ctx.producer(AllyProducer.EXPOSE_WEAKNESS)
     if expose_weakness is None:
@@ -49,7 +51,7 @@ def _expose_weakness_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     damage_events = ctx.damage_events
     packets: list[dict[str, Any]] = []
     expose_weakness.declared(PacketKind.DAMAGE_MODIFIER)
-    expose_key = ("expose_weakness_melee" if bool(attacker.stats["is_melee"]) else "expose_weakness_ranged")
+    expose_key = "expose_weakness_melee" if bool(attacker.stats["is_melee"]) else "expose_weakness_ranged"
     spellblade_key = f"spellblade_{expose_weakness.owner}"
     for event in _stack_triggers(damage_events):
         if event.source_key != spellblade_key:
@@ -78,6 +80,7 @@ def _expose_weakness_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         )
     return packets
 
+
 def _resistance_shred_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     carve = ctx.producer(AllyProducer.CARVE)
     vile_decay = ctx.producer(AllyProducer.VILE_DECAY)
@@ -89,8 +92,8 @@ def _resistance_shred_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     damage_events = ctx.damage_events
     packets: list[dict[str, Any]] = []
     reduction_stacks: dict[tuple[str, str], int] = {}
-    armor_shred = (None if carve is None else _shred_ramp(attacker, names, Resistance.ARMOR, "carve"))
-    mr_shred = (None if vile_decay is None else _shred_ramp(attacker, names, Resistance.MAGIC_RESIST, "vile_decay"))
+    armor_shred = None if carve is None else _shred_ramp(attacker, names, Resistance.ARMOR, "carve")
+    mr_shred = None if vile_decay is None else _shred_ramp(attacker, names, Resistance.MAGIC_RESIST, "vile_decay")
     for event in _stack_triggers(damage_events):
         target = _target_by_id(all_actors, event.target_id)
         if target is None:
@@ -99,7 +102,7 @@ def _resistance_shred_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         source_id = event.event_id
         if armor_shred is not None and damage_type == "physical":
             key = (target.participant_id, "armor")
-            stacks = min(armor_shred.max_stacks, reduction_stacks.get(key, 0) + 1,)
+            stacks = min(armor_shred.max_stacks, reduction_stacks.get(key, 0) + 1)
             reduction_stacks[key] = stacks
             percent = stacks * armor_shred.per_stack
             packets.append(
@@ -123,7 +126,7 @@ def _resistance_shred_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
             )
         if mr_shred is not None and damage_type == "magic" and event.is_ability:
             key = (target.participant_id, "mr")
-            stacks = min(mr_shred.max_stacks, reduction_stacks.get(key, 0) + 1,)
+            stacks = min(mr_shred.max_stacks, reduction_stacks.get(key, 0) + 1)
             reduction_stacks[key] = stacks
             percent = stacks * mr_shred.per_stack
             packets.append(

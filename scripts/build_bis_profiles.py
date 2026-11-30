@@ -60,9 +60,7 @@ def _ratio_components(unit: str, attribute: str) -> dict[str, float]:
         result["bonusAd"] = 1.0 / 100.0
     elif ("% ad" in text or text.endswith(" ad")) and "per 100 ad" not in text:
         result["ad"] = 1.0 / 100.0
-    if ("target" in text and "maximum health" in text) or (
-        "target" in text and "max health" in text
-    ):
+    if ("target" in text and "maximum health" in text) or ("target" in text and "max health" in text):
         result["targetMaxHp"] = 1.0 / 100.0
     elif "target" in text and "current health" in text:
         result["targetCurrentHp"] = 1.0 / 100.0
@@ -117,9 +115,7 @@ def _cooldown_values(ability: Mapping[str, Any]) -> list[float]:
     return []
 
 
-def _base_and_ratios(
-    attribute: str, leveling: Mapping[str, Any]
-) -> tuple[list[float], dict[str, list[float]]] | None:
+def _base_and_ratios(attribute: str, leveling: Mapping[str, Any]) -> tuple[list[float], dict[str, list[float]]] | None:
     """One leveling row's base values and per-stat ratio tables, or None."""
     base: list[float] = []
     ratios: dict[str, list[float]] = {}
@@ -140,12 +136,8 @@ def _base_and_ratios(
     return base, ratios
 
 
-def _damage_packet(
-    attribute: str, leveling: Mapping[str, Any]
-) -> dict[str, Any] | None:
-    if not _DAMAGE_ATTRIBUTE.search(attribute) or _NON_DAMAGE_ATTRIBUTE.search(
-        attribute
-    ):
+def _damage_packet(attribute: str, leveling: Mapping[str, Any]) -> dict[str, Any] | None:
+    if not _DAMAGE_ATTRIBUTE.search(attribute) or _NON_DAMAGE_ATTRIBUTE.search(attribute):
         return None
     tables = _base_and_ratios(attribute, leveling)
     if tables is None:
@@ -161,17 +153,10 @@ def _damage_packet(
         priority += 1
     if "minimum" in lower:
         priority -= 2
-    return {
-        "attribute": attribute,
-        "base": base,
-        "ratios": ratios,
-        "priority": priority,
-    }
+    return {"attribute": attribute, "base": base, "ratios": ratios, "priority": priority}
 
 
-def _utility_packet(
-    attribute: str, leveling: Mapping[str, Any]
-) -> dict[str, Any] | None:
+def _utility_packet(attribute: str, leveling: Mapping[str, Any]) -> dict[str, Any] | None:
     """Extract shield/heal values without treating them as damage packets."""
     lower = attribute.lower()
     if not re.search(r"shield|barrier|\bheal(?:ing)?\b", lower):
@@ -185,9 +170,7 @@ def _utility_packet(
 
 def _form_profile(slot: str, ability: dict[str, Any]) -> dict[str, Any]:
     descriptions = [
-        str(effect.get("description", "")).strip()
-        for effect in ability.get("effects", [])
-        if str(effect.get("description", "")).strip()
+        str(effect.get("description", "")).strip() for effect in ability.get("effects", []) if str(effect.get("description", "")).strip()
     ]
     description = " ".join(dict.fromkeys(descriptions))
     packets: list[dict[str, Any]] = []
@@ -200,10 +183,7 @@ def _form_profile(slot: str, ability: dict[str, Any]) -> dict[str, Any]:
                 packets.append(packet)
             utility = _utility_packet(str(leveling.get("attribute", "")), leveling)
             if utility:
-                if (
-                    "shield" in str(leveling.get("attribute", "")).lower()
-                    or "barrier" in str(leveling.get("attribute", "")).lower()
-                ):
+                if "shield" in str(leveling.get("attribute", "")).lower() or "barrier" in str(leveling.get("attribute", "")).lower():
                     shields.append(utility)
                 else:
                     heals.append(utility)
@@ -213,11 +193,7 @@ def _form_profile(slot: str, ability: dict[str, Any]) -> dict[str, Any]:
     chosen: list[dict[str, Any]] = []
     families: dict[str, dict[str, Any]] = {}
     for packet in packets:
-        family = re.sub(
-            r"(?i)minimum|maximum|total|enhanced|per tick|per hit",
-            "",
-            packet["attribute"],
-        )
+        family = re.sub(r"(?i)minimum|maximum|total|enhanced|per tick|per hit", "", packet["attribute"])
         current = families.get(family)
         if current is None or packet["priority"] > current["priority"]:
             families[family] = packet
@@ -228,9 +204,7 @@ def _form_profile(slot: str, ability: dict[str, Any]) -> dict[str, Any]:
     def choose_utility(entries: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
         families: dict[str, dict[str, Any]] = {}
         for packet in entries:
-            family = re.sub(
-                r"(?i)minimum|maximum|total|per tick|per hit", "", packet["attribute"]
-            )
+            family = re.sub(r"(?i)minimum|maximum|total|per tick|per hit", "", packet["attribute"])
             current = families.get(family)
             if current is None or packet["priority"] > current["priority"]:
                 families[family] = packet
@@ -249,28 +223,11 @@ def _form_profile(slot: str, ability: dict[str, Any]) -> dict[str, Any]:
         "shields": choose_utility(shields),
         "heals": choose_utility(heals),
         "signals": {
-            "attack": bool(
-                re.search(
-                    r"basic attack|on-hit|on hit|next attack|empowered attack|per attack",
-                    text,
-                )
-            ),
-            "heal": bool(
-                re.search(r"\bheal(?:ing)?\b|lifesteal|omnivamp|regenerat", text)
-            ),
+            "attack": bool(re.search(r"basic attack|on-hit|on hit|next attack|empowered attack|per attack", text)),
+            "heal": bool(re.search(r"\bheal(?:ing)?\b|lifesteal|omnivamp|regenerat", text)),
             "shield": "shield" in text,
-            "control": bool(
-                re.search(
-                    r"stun|root|slow|knock|silence|immobil|suppress|charm|polymorph",
-                    text,
-                )
-            ),
-            "persistent": bool(
-                re.search(
-                    r"per tick|per second|damage over time|recast|bounce|detonat|each hit",
-                    text,
-                )
-            ),
+            "control": bool(re.search(r"stun|root|slow|knock|silence|immobil|suppress|charm|polymorph", text)),
+            "persistent": bool(re.search(r"per tick|per second|damage over time|recast|bounce|detonat|each hit", text)),
             "hasDamage": bool(chosen),
         },
     }
@@ -285,13 +242,9 @@ def _load_meraki_kits(path: Path | None) -> dict[str, Any]:
     return json.loads(text[start : text.rfind("}") + 1])
 
 
-def _merge_auxiliary_damage(
-    champions: Mapping[str, Any], kits: Mapping[str, Any]
-) -> int:
+def _merge_auxiliary_damage(champions: Mapping[str, Any], kits: Mapping[str, Any]) -> int:
     merged = 0
-    by_name = {
-        str(kit.get("name")): kit for kit in kits.values() if isinstance(kit, dict)
-    }
+    by_name = {str(kit.get("name")): kit for kit in kits.values() if isinstance(kit, dict)}
     for name, champion in champions.items():
         kit = by_name.get(name)
         if not kit:
@@ -307,8 +260,7 @@ def _merge_auxiliary_damage(
             ratios = {
                 ratio.get("stat"): ratio.get("values", [])
                 for ratio in damage.get("ratios", [])
-                if ratio.get("stat")
-                in {"ap", "ad", "bonusAd", "targetMaxHp", "targetMissingHp"}
+                if ratio.get("stat") in {"ap", "ad", "bonusAd", "targetMaxHp", "targetMissingHp"}
             }
             target["packets"] = [
                 {
@@ -326,20 +278,14 @@ def _merge_auxiliary_damage(
     return merged
 
 
-def build_profiles(
-    source: Path, patch: str, auxiliary_source: Path | None = None
-) -> dict[str, Any]:
+def build_profiles(source: Path, patch: str, auxiliary_source: Path | None = None) -> dict[str, Any]:
     raw = json.loads(source.read_text(encoding="utf-8"))
     champions: dict[str, Any] = {}
     for champion in catalog_champions(raw):
         abilities = champion.get("abilities", {})
         forms: dict[str, list[dict[str, Any]]] = {}
         for slot in BASE_CAST_SLOTS:
-            forms[slot] = [
-                _form_profile(slot, ability)
-                for ability in abilities.get(slot, [])
-                if isinstance(ability, dict)
-            ]
+            forms[slot] = [_form_profile(slot, ability) for ability in abilities.get(slot, []) if isinstance(ability, dict)]
         champions[champion.get("name", "")] = {
             "name": champion.get("name", ""),
             "key": champion.get("key", ""),
@@ -371,32 +317,20 @@ def main() -> None:
     root = Path(__file__).resolve().parents[1]
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--source", type=Path, default=root / "data" / "champions.json")
-    parser.add_argument(
-        "--output", type=Path, default=root / "static" / "bis-profiles.json"
-    )
+    parser.add_argument("--output", type=Path, default=root / "static" / "bis-profiles.json")
     parser.add_argument(
         "--auxiliary-source",
         type=Path,
-        default=root.parent
-        / "lol-strength-analysis"
-        / "src"
-        / "data"
-        / "generated"
-        / "merakiAbilityKits.ts",
+        default=root.parent / "lol-strength-analysis" / "src" / "data" / "generated" / "merakiAbilityKits.ts",
     )
     # Default derived from the cache, so a rebuild cannot stamp a stale patch.
     parser.add_argument("--patch", default=None)
     args = parser.parse_args()
     profiles = build_profiles(
-        args.source.resolve(),
-        args.patch or cache_patch(),
-        args.auxiliary_source.resolve() if args.auxiliary_source.exists() else None,
+        args.source.resolve(), args.patch or cache_patch(), args.auxiliary_source.resolve() if args.auxiliary_source.exists() else None
     )
     if not profiles["champions"]:
-        raise SystemExit(
-            "No champions in the cached source — refusing to write an empty "
-            "BIS profiles asset"
-        )
+        raise SystemExit("No champions in the cached source — refusing to write an empty " "BIS profiles asset")
     if args.output.exists() and "auxiliary_source" not in profiles:
         published = json.loads(args.output.read_text(encoding="utf-8"))
         if "auxiliary_source" in published:
@@ -408,10 +342,7 @@ def main() -> None:
                 f"them silently.  Clone the sibling repo, or pass "
                 f"--auxiliary-source explicitly."
             )
-    args.output.write_text(
-        json.dumps(profiles, ensure_ascii=False, separators=(",", ":")) + "\n",
-        encoding="utf-8",
-    )
+    args.output.write_text(json.dumps(profiles, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8")
     print(f"wrote {args.output} ({profiles['champion_count']} champions)")
 
 

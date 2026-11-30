@@ -19,6 +19,7 @@ _R_TICKS = 4
 _R_TICK_INTERVAL = 1.0
 _R_DOT_SECONDS = data_value(_TEEMO_R_SPELL, "DebuffDuration")
 
+
 def _shroom_detonations(ctx: SlotCtx) -> int:
     ability = ctx.ability()
     rank = ctx.rank_for()
@@ -26,6 +27,7 @@ def _shroom_detonations(ctx: SlotCtx) -> int:
     if ability is not None and rank >= 1:
         cap = max(1, int(extract_value(ability, "Maximum Charges", rank) or 5))
     return min(max(int(ctx.option("r_shrooms")), 1), cap)
+
 
 def _noxious_trap(packet_r):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -45,16 +47,17 @@ def _noxious_trap(packet_r):
         entry["detail"] = (
             f"{shrooms} shroom detonation(s), each poisoning for "
             f"{_R_DOT_SECONDS:g}s ({_R_TICKS} ticks at {_R_TICK_INTERVAL:g}s "
-            f"intervals) and slowing {slow:g}% for 4s."
-            + (f" {inherited}" if inherited else "")
+            f"intervals) and slowing {slow:g}% for 4s." + (f" {inherited}" if inherited else "")
         )
         return entry
 
     return parse
 
+
 PACKET_SHA256 = "82f4b06f86d7d9d576a27f3e9e4e639261e0bb5f50c969cd0592a0ff8459a2f4"
 
 _W_ACTIVE_SECONDS = data_value(spell_object("Teemo", "TeemoW"), "ActiveMoveSpeedBuffDuration")
+
 
 def _move_quick(packet_w):
     def body(ctx: SlotCtx, entry: dict[str, Any], ability: dict[str, Any], rank: int) -> dict[str, Any]:
@@ -77,9 +80,11 @@ def _move_quick(packet_w):
 
     return ranked_packet_slot(packet_w, body)
 
+
 _TEEMO_E_SPELL = spell_object("Teemo", "TeemoE")
 _E_POISON_SECONDS = data_value(_TEEMO_E_SPELL, "PoisonDuration")
 _E_POISON_TICK_SECONDS = data_value(_TEEMO_E_SPELL, "TickFrequency")
+
 
 @ranked_slot
 def _toxic_shot(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -87,10 +92,7 @@ def _toxic_shot(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
     on_hit = extract_named(ability, "Magic Damage On-Hit", rank, ctx.stats, ctx.target)
     poison = extract_named(ability, "Total Poison Damage", rank, ctx.stats, ctx.target)
     entry = ability_on_hit_entry(
-        ability_name(ability),
-        rank,
-        "magic",
-        {"name": "Toxic Shot (on-hit)", "damage_per_hit": on_hit, "damage_type": "magic"},
+        ability_name(ability), rank, "magic", {"name": "Toxic Shot (on-hit)", "damage_per_hit": on_hit, "damage_type": "magic"}
     )
     entry["stacking_dot"] = {
         "name": "Toxic Shot (poison)",
@@ -108,6 +110,7 @@ def _toxic_shot(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, A
         f"({_E_POISON_TICK_SECONDS:g}s ticks)"
     )
     return entry
+
 
 _guerrilla_warfare = with_detail(
     "Stealth (utility) plus Element of Surprise: 20% / 40% / 60% / "
@@ -149,12 +152,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     slot_parsers={
         "E": _toxic_shot,
         "R": repeat_damage_parser(
-            attr="Magic Damage per Tick",
-            dmg_type="magic",
-            count=4,
-            time_offset=1.0,
-            hit_interval=1.0,
-            dot_duration=4.0,
+            attr="Magic Damage per Tick", dmg_type="magic", count=4, time_offset=1.0, hit_interval=1.0, dot_duration=4.0
         ),
     },
     slot_wrappers={"R": _noxious_trap, "W": _move_quick, "P": _guerrilla_warfare},
@@ -163,23 +161,16 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
 )
 ASSUMPTIONS.extend(
     [
-        "R (Noxious Trap) is a summoned trap: one detonation prices the "
-        "full 4-second poison DoT (E2-3 ticks).",
-        "r_shrooms prices sequential R detonations: several shrooms "
-        "refresh the poison duration and never stack.",
+        "R (Noxious Trap) is a summoned trap: one detonation prices the " "full 4-second poison DoT (E2-3 ticks).",
+        "r_shrooms prices sequential R detonations: several shrooms " "refresh the poison duration and never stack.",
         "E (Toxic Shot) is an on-hit on every basic attack, plus the poison.",
-        "Rageblade phantom hits and spellblade re-application apply E's "
-        "on-hit again.",
-        "E's one-stack poison DoT refreshes on every attack rather than "
-        "stacking (wiki note).",
-        "It integrates over the fight's swing timeline, so the last "
-        "attack's full 4 seconds of ticks count.",
+        "Rageblade phantom hits and spellblade re-application apply E's " "on-hit again.",
+        "E's one-stack poison DoT refreshes on every attack rather than " "stacking (wiki note).",
+        "It integrates over the fight's swing timeline, so the last " "attack's full 4 seconds of ticks count.",
         "Only basic attacks poison; Blinding Dart does not.",
-        "The shroom slow, 30/40/50% by R rank for 4 seconds, is "
-        "crowd-control utility the fight model does not price.",
+        "The shroom slow, 30/40/50% by R rank for 4 seconds, is " "crowd-control utility the fight model does not price.",
         "The shroom reveal is vision utility the fight model does not price.",
-        "Trap placement, arm time, trigger radius and the shroom's 6-HP "
-        "trap health bar are state outside the damage model.",
+        "Trap placement, arm time, trigger radius and the shroom's 6-HP " "trap health bar are state outside the damage model.",
     ]
 )
 OPTIONS.append(
@@ -195,31 +186,20 @@ OPTIONS.append(
 )
 ASSUMPTIONS.extend(
     [
-        "W (Move Quick) deals no damage; its ACTIVE grant is "
-        "24/32/40/48/56% move speed for 3s.",
-        "W's grant is published as a move_speed_percent stat buff, "
-        "time-weighted by buff_window_share over that window.",
-        "A stat_buff is one scalar for the whole fight, so an unweighted "
-        "term would read the same at 5s and at 30s.",
-        "The 3-second window is cached PROSE, not an atom: the slot's one "
-        "timing.active_duration atom reads 5.0.",
+        "W (Move Quick) deals no damage; its ACTIVE grant is " "24/32/40/48/56% move speed for 3s.",
+        "W's grant is published as a move_speed_percent stat buff, " "time-weighted by buff_window_share over that window.",
+        "A stat_buff is one scalar for the whole fight, so an unweighted " "term would read the same at 5s and at 30s.",
+        "The 3-second window is cached PROSE, not an atom: the slot's one " "timing.active_duration atom reads 5.0.",
         "That atom is the PASSIVE's idle condition, not the cast's window.",
-        "The window is a HARDCODED module constant, the Udyr-E / "
-        "Singed-R cached-prose boundary.",
-        "W's passive branch is withheld: its 5s-undamaged condition is a "
-        "state a fight never enters.",
-        "Move-speed-reading item passives (Swiftmarch's adaptive force) "
-        "resolve from the build's stats before any cast.",
-        "They do not grow with the buff, the same fight-start boundary "
-        "every stat_buff has.",
+        "The window is a HARDCODED module constant, the Udyr-E / " "Singed-R cached-prose boundary.",
+        "W's passive branch is withheld: its 5s-undamaged condition is a " "state a fight never enters.",
+        "Move-speed-reading item passives (Swiftmarch's adaptive force) " "resolve from the build's stats before any cast.",
+        "They do not grow with the buff, the same fight-start boundary " "every stat_buff has.",
         "P (Guerrilla Warfare) stays out_of_scope, NOT no_damage: the Olaf-R rule.",
-        "Element of Surprise grants 20/40/60/80% (based on level) bonus "
-        "attack speed for 5s on breaking stealth.",
+        "Element of Surprise grants 20/40/60/80% (based on level) bonus " "attack speed for 5s on breaking stealth.",
         "That is a real sourced steroid that would change damage.",
-        "It is withheld because the stealth's 1.5s-idle entry condition "
-        "is a state the fight model never enters.",
-        "The cache carries no leveling row for the magnitude: wiki prose "
-        "and the game binary only.",
+        "It is withheld because the stealth's 1.5s-idle entry condition " "is a state the fight model never enters.",
+        "The cache carries no leveling row for the magnitude: wiki prose " "and the game binary only.",
     ]
 )
 MODULE_COVERAGE = coverage(no_damage="W", out_of_scope="P")

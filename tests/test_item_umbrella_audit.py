@@ -62,9 +62,5 @@ def test_the_receipt_gate_names_the_field_that_moved():
     entry["attacker"]["reason"] = "a reason nobody published"
 
     assert receipt_diff(committed, perturbed) == (
-        (
-            f"entries.{entry['name']}.attacker.reason",
-            committed["entries"][0]["attacker"]["reason"],
-            "a reason nobody published",
-        ),
+        (f"entries.{entry['name']}.attacker.reason", committed["entries"][0]["attacker"]["reason"], "a reason nobody published"),
     )

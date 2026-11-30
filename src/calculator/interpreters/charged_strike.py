@@ -4,12 +4,26 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..item_behavior import (
-    BehaviorRule, BuildContext, EmpoweredAutoBuffRule, EmpoweredHitRule, EngineLane, FightFacts, KernelField, RepeatingStrikeRule,
-    RuleFamily, ShapedChargeRule, SwingScheduleRule,
+    BehaviorRule,
+    BuildContext,
+    EmpoweredAutoBuffRule,
+    EmpoweredHitRule,
+    EngineLane,
+    FightFacts,
+    KernelField,
+    RepeatingStrikeRule,
+    RuleFamily,
+    ShapedChargeRule,
+    SwingScheduleRule,
 )
 from ..item_behavior_catalog import build_context
 from ..item_effects import (
-    CooldownProcEffect, DamageSource, FirstAutoEffect, StackingOnHitEffect, UltimateAutoBuffEffect, counter_trigger,
+    CooldownProcEffect,
+    DamageSource,
+    FirstAutoEffect,
+    StackingOnHitEffect,
+    UltimateAutoBuffEffect,
+    counter_trigger,
     row_presentation,
 )
 from ..value_ref import AnyValueRef, resolve
@@ -26,11 +40,14 @@ SHAPED_CHARGE_BREAKDOWN_PREFIX = "shaped_charge_"
 NO_SIBLING = 0.0
 NO_SIBLING_COUNT = 0
 
+
 def _sibling(reference: AnyValueRef | None, level: int) -> float:
     return NO_SIBLING if reference is None else resolve(reference, level)
 
+
 def _sibling_count(reference: AnyValueRef | None, level: int) -> int:
     return NO_SIBLING_COUNT if reference is None else int(resolve(reference, level))
+
 
 def strike_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
@@ -49,7 +66,8 @@ def strike_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tu
         raise InterpretationError(f"{rule.mechanic_id} is not a charged strike rule")
     if isinstance(payload, (EmpoweredHitRule, RepeatingStrikeRule, ShapedChargeRule)):
         damage_formula.compile_formula(payload.formula, ctx)
-    return (KernelField(name=CHARGE_COUNT_FIELD, value=_sibling(count, ctx.level), lane=lane, rule_id=rule.mechanic_id,),)
+    return (KernelField(name=CHARGE_COUNT_FIELD, value=_sibling(count, ctx.level), lane=lane, rule_id=rule.mechanic_id),)
+
 
 def strike_mechanic_id(owner: str) -> str:
     rules = [rule for rule in rules_of([owner], RuleFamily.CHARGED_STRIKE) if not isinstance(rule.payload, SwingScheduleRule)]
@@ -61,12 +79,14 @@ def strike_mechanic_id(owner: str) -> str:
         )
     return rules[0].mechanic_id
 
+
 def _payload_of(rule: BehaviorRule, shape: type) -> object:
     if not isinstance(rule.payload, shape):
         raise InterpretationError(f"{rule.mechanic_id} is not a {shape.__name__}")
     return rule.payload
 
-def _row(rule: BehaviorRule, ctx: BuildContext, *, derived: tuple[str, str] | None = None, basic_damage: bool = False,) -> DamageSource:
+
+def _row(rule: BehaviorRule, ctx: BuildContext, *, derived: tuple[str, str] | None = None, basic_damage: bool = False) -> DamageSource:
     payload = rule.payload
     declared = row_presentation(rule.owner)
     if declared is None and derived is None:
@@ -74,7 +94,7 @@ def _row(rule: BehaviorRule, ctx: BuildContext, *, derived: tuple[str, str] | No
             f"{rule.mechanic_id} names no breakdown row and its shape derives "
             "none; a row the engine publishes has to be somebody's statement"
         )
-    key, name = declared or (f"{derived[0]}{rule.owner}", f"{rule.owner} ({derived[1]})",)
+    key, name = declared or (f"{derived[0]}{rule.owner}", f"{rule.owner} ({derived[1]})")
     return DamageSource(
         item_name=rule.owner,
         breakdown_key=key,
@@ -84,6 +104,7 @@ def _row(rule: BehaviorRule, ctx: BuildContext, *, derived: tuple[str, str] | No
         mechanic_id=rule.mechanic_id,
         basic_damage=basic_damage,
     )
+
 
 def _first_auto_effect(rule: BehaviorRule, ctx: BuildContext) -> FirstAutoEffect:
     payload = _payload_of(rule, EmpoweredHitRule)
@@ -103,6 +124,7 @@ def _first_auto_effect(rule: BehaviorRule, ctx: BuildContext) -> FirstAutoEffect
         chain_targets_max=_sibling_count(None if chain is None else chain.maximum, ctx.level),
     )
 
+
 def _stacking_effect(rule: BehaviorRule, ctx: BuildContext) -> StackingOnHitEffect:
     payload = _payload_of(rule, RepeatingStrikeRule)
     return StackingOnHitEffect(
@@ -112,12 +134,13 @@ def _stacking_effect(rule: BehaviorRule, ctx: BuildContext) -> StackingOnHitEffe
         tracks_target_health=damage_formula.reads_target_current_health(payload.formula),
     )
 
+
 def _shaped_charge_effect(rule: BehaviorRule, ctx: BuildContext) -> CooldownProcEffect:
     payload = _payload_of(rule, ShapedChargeRule)
     return CooldownProcEffect(
-        _row(rule, ctx, derived=(SHAPED_CHARGE_BREAKDOWN_PREFIX, SHAPED_CHARGE_SUFFIX),),
-        resolve(payload.cooldown, ctx.level),
+        _row(rule, ctx, derived=(SHAPED_CHARGE_BREAKDOWN_PREFIX, SHAPED_CHARGE_SUFFIX)), resolve(payload.cooldown, ctx.level)
     )
+
 
 def _empowered_auto_buff(rule: BehaviorRule, ctx: BuildContext) -> UltimateAutoBuffEffect:
     payload = _payload_of(rule, EmpoweredAutoBuffRule)
@@ -130,6 +153,7 @@ def _empowered_auto_buff(rule: BehaviorRule, ctx: BuildContext) -> UltimateAutoB
         natural_crit_true_damage_ratio=resolve(payload.natural_crit_true_damage_ratio, ctx.level),
     )
 
+
 @dataclass(frozen=True, slots=True)
 class ChargedStrikeSlots:
     first_autos: tuple[FirstAutoEffect, ...]
@@ -138,7 +162,8 @@ class ChargedStrikeSlots:
     empowered_auto_buff: UltimateAutoBuffEffect | None
     swing_schedule: SwingSchedule | None
 
-def resolve_slots(owners: Sequence[str], *, facts: FightFacts,) -> ChargedStrikeSlots:
+
+def resolve_slots(owners: Sequence[str], *, facts: FightFacts) -> ChargedStrikeSlots:
     first_autos: list[FirstAutoEffect] = []
     stacking: list[StackingOnHitEffect] = []
     shaped: list[CooldownProcEffect] = []
@@ -171,7 +196,15 @@ def resolve_slots(owners: Sequence[str], *, facts: FightFacts,) -> ChargedStrike
         swing_schedule=_merged_schedule(schedules, facts.level),
     )
 
+
 __all__ = [
-    'CHARGE_COUNT_FIELD', 'NO_SIBLING', 'NO_SIBLING_COUNT', 'SHAPED_CHARGE_BREAKDOWN_PREFIX', 'SHAPED_CHARGE_SUFFIX',
-    'ChargedStrikeSlots', 'resolve_slots', 'strike_fields', 'strike_mechanic_id',
+    "CHARGE_COUNT_FIELD",
+    "NO_SIBLING",
+    "NO_SIBLING_COUNT",
+    "SHAPED_CHARGE_BREAKDOWN_PREFIX",
+    "SHAPED_CHARGE_SUFFIX",
+    "ChargedStrikeSlots",
+    "resolve_slots",
+    "strike_fields",
+    "strike_mechanic_id",
 ]

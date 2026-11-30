@@ -21,7 +21,7 @@ import pytest
 from src.calculator import rune_effects
 from src.calculator.calculate import calculate_payload
 from src.calculator.item_stat_block import item_stat_type_count
-from src.calculator.rune_parser import parse_rune_effects
+from scripts.data_pull.rune_parser import parse_rune_effects
 
 _RUNES = json.loads(Path("data/runes.json").read_text(encoding="utf-8"))
 
@@ -38,21 +38,11 @@ DISPOSITIONS = {
 
 def _biscuits(consumed):
     """A context carrying one Biscuit Delivery count and nothing else."""
-    return rune_effects.RuneStatContext(
-        level=18,
-        is_melee=True,
-        options={"Biscuit Delivery": {"biscuits_consumed": consumed}},
-    )
+    return rune_effects.RuneStatContext(level=18, is_melee=True, options={"Biscuit Delivery": {"biscuits_consumed": consumed}})
 
 
 def _request(**overrides):
-    payload = {
-        "champion": "Ahri",
-        "level": 11,
-        "items": ["Rabadon's Deathcap"],
-        "fight_mode": "time_based",
-        "fight_duration": 20.0,
-    }
+    payload = {"champion": "Ahri", "level": 11, "items": ["Rabadon's Deathcap"], "fight_mode": "time_based", "fight_duration": 20.0}
     payload.update(overrides)
     return payload
 
@@ -85,9 +75,7 @@ class TestMagicalFootwearPricesItsBootsGrant:
     """
 
     def test_the_parser_reads_the_flat_grant_into_the_cached_effects(self):
-        effects, _ = parse_rune_effects(
-            "Magical Footwear", _RUNES["Magical Footwear"]["description"]
-        )
+        effects, _ = parse_rune_effects("Magical Footwear", _RUNES["Magical Footwear"]["description"])
         assert effects == {"flat_bonus_move_speed": 10.0}
         assert _RUNES["Magical Footwear"]["effects"] == {"flat_bonus_move_speed": 10.0}
 
@@ -102,8 +90,7 @@ class TestMagicalFootwearPricesItsBootsGrant:
             for name, entry in _RUNES.items()
             if isinstance(entry, dict)
             and entry.get("description")
-            and "flat_bonus_move_speed"
-            in parse_rune_effects(name, entry["description"])[0]
+            and "flat_bonus_move_speed" in parse_rune_effects(name, entry["description"])[0]
         }
         assert granting == {"Magical Footwear", "Relentless Hunter"}
 
@@ -126,9 +113,7 @@ class TestMagicalFootwearPricesItsBootsGrant:
             "boots": "Swiftmarch",
             "role_quest_complete": True,
             "items": [],
-            "enemies": [
-                {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
-            ],
+            "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
             "fight_duration": 10,
             "fight_mode": "time_based",
             "include_auto_attacks": True,
@@ -138,20 +123,10 @@ class TestMagicalFootwearPricesItsBootsGrant:
         return calculate_payload(request, deterministic=True)
 
     def test_the_grant_moves_movement_speed_and_swiftmarch_damage(self):
-        bare = self._swiftmarch(
-            keystone="Grasp of the Undying", minor_runes=[], stat_shards=[]
-        )
-        held = self._swiftmarch(
-            keystone="Grasp of the Undying",
-            minor_runes=["Magical Footwear"],
-            stat_shards=[],
-        )
-        assert held["champion_stats"]["move_speed"] - bare["champion_stats"][
-            "move_speed"
-        ] == pytest.approx(10.0, abs=0.1)
-        assert held["total_damage"] - bare["total_damage"] == pytest.approx(
-            3.6, abs=0.1
-        )
+        bare = self._swiftmarch(keystone="Grasp of the Undying", minor_runes=[], stat_shards=[])
+        held = self._swiftmarch(keystone="Grasp of the Undying", minor_runes=["Magical Footwear"], stat_shards=[])
+        assert held["champion_stats"]["move_speed"] - bare["champion_stats"]["move_speed"] == pytest.approx(10.0, abs=0.1)
+        assert held["total_damage"] - bare["total_damage"] == pytest.approx(3.6, abs=0.1)
 
     def test_without_swiftmarch_the_speed_moves_and_damage_does_not(self):
         """The control the old receipt lacked: no damage row reads the stat."""
@@ -163,14 +138,7 @@ class TestMagicalFootwearPricesItsBootsGrant:
                 "role": "top",
                 "boots": "",
                 "items": [],
-                "enemies": [
-                    {
-                        "kind": "champion",
-                        "champion": "Darius",
-                        "level": 18,
-                        "role": "top",
-                    }
-                ],
+                "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
                 "fight_duration": 10,
                 "fight_mode": "time_based",
                 "include_auto_attacks": True,
@@ -180,20 +148,12 @@ class TestMagicalFootwearPricesItsBootsGrant:
             return calculate_payload(request, deterministic=True)
 
         bare = fight(keystone="Grasp of the Undying", minor_runes=[], stat_shards=[])
-        held = fight(
-            keystone="Grasp of the Undying",
-            minor_runes=["Magical Footwear"],
-            stat_shards=[],
-        )
-        assert held["champion_stats"]["move_speed"] - bare["champion_stats"][
-            "move_speed"
-        ] == pytest.approx(10.0, abs=0.1)
+        held = fight(keystone="Grasp of the Undying", minor_runes=["Magical Footwear"], stat_shards=[])
+        assert held["champion_stats"]["move_speed"] - bare["champion_stats"]["move_speed"] == pytest.approx(10.0, abs=0.1)
         assert held["total_damage"] == pytest.approx(bare["total_damage"])
 
     def test_it_discloses_the_withheld_boots_half(self):
-        disclosures = " ".join(
-            rune_effects.resolve_rune("Magical Footwear").disclosures
-        )
+        disclosures = " ".join(rune_effects.resolve_rune("Magical Footwear").disclosures)
         assert "free boots" in disclosures
         assert "request's own to list" in disclosures
         assert "no damage row reads movement speed itself" in disclosures
@@ -214,9 +174,7 @@ class TestBiscuitDeliveryPricesTheHealthItKeeps:
             "level": 18,
             "role": "top",
             "items": [],
-            "enemies": [
-                {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
-            ],
+            "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
             "fight_duration": 10,
             "fight_mode": "time_based",
             "include_auto_attacks": True,
@@ -227,15 +185,11 @@ class TestBiscuitDeliveryPricesTheHealthItKeeps:
         }
         if consumed is not None:
             payload["minor_runes"] = ["Biscuit Delivery"]
-            payload["rune_options"] = {
-                "Biscuit Delivery": {"biscuits_consumed": consumed}
-            }
+            payload["rune_options"] = {"Biscuit Delivery": {"biscuits_consumed": consumed}}
         return calculate_payload(payload, deterministic=True)
 
     def test_the_parser_reads_the_grant_and_the_number_of_biscuits(self):
-        effects, _ = parse_rune_effects(
-            "Biscuit Delivery", _RUNES["Biscuit Delivery"]["description"]
-        )
+        effects, _ = parse_rune_effects("Biscuit Delivery", _RUNES["Biscuit Delivery"]["description"])
         assert effects["max_health_per_consumable"] == 30.0
         assert effects["consumable_deliveries"] == 3
 
@@ -245,16 +199,11 @@ class TestBiscuitDeliveryPricesTheHealthItKeeps:
             key: sorted(
                 name
                 for name, entry in _RUNES.items()
-                if isinstance(entry, dict)
-                and entry.get("description")
-                and key in parse_rune_effects(name, entry["description"])[0]
+                if isinstance(entry, dict) and entry.get("description") and key in parse_rune_effects(name, entry["description"])[0]
             )
             for key in ("max_health_per_consumable", "consumable_deliveries")
         }
-        assert matched == {
-            "max_health_per_consumable": ["Biscuit Delivery"],
-            "consumable_deliveries": ["Biscuit Delivery"],
-        }
+        assert matched == {"max_health_per_consumable": ["Biscuit Delivery"], "consumable_deliveries": ["Biscuit Delivery"]}
 
     def test_it_grants_its_step_per_biscuit_and_stops_at_the_deliveries(self):
         effect = rune_effects.resolve_rune("Biscuit Delivery")
@@ -274,34 +223,24 @@ class TestBiscuitDeliveryPricesTheHealthItKeeps:
     def test_three_biscuits_are_ninety_maximum_health_in_the_fight(self):
         bare = self._fight("Garen")
         fed = self._fight("Garen", 3)
-        assert fed["champion_stats"]["health"] - bare["champion_stats"][
-            "health"
-        ] == pytest.approx(90.0)
+        assert fed["champion_stats"]["health"] - bare["champion_stats"]["health"] == pytest.approx(90.0)
         assert fed["champion_stats"]["bonus_health"] == pytest.approx(90.0)
 
-    def test_a_kit_that_reads_maximum_health_prices_it_and_one_that_does_not_does_not(
-        self,
-    ):
+    def test_a_kit_that_reads_maximum_health_prices_it_and_one_that_does_not_does_not(self):
         """The control and the case, one probe each.
 
         Garen's rotation reads no health of his own, so his total holds
         still while the stat moves; Cho'Gath's reads maximum health, so his
         moves with it.
         """
-        assert self._fight("Garen", 3)["total_damage"] == pytest.approx(
-            self._fight("Garen")["total_damage"]
-        )
+        assert self._fight("Garen", 3)["total_damage"] == pytest.approx(self._fight("Garen")["total_damage"])
         bare = self._fight("Cho'Gath")
         fed = self._fight("Cho'Gath", 3)
-        assert fed["champion_stats"]["health"] - bare["champion_stats"][
-            "health"
-        ] == pytest.approx(90.0)
+        assert fed["champion_stats"]["health"] - bare["champion_stats"]["health"] == pytest.approx(90.0)
         assert fed["total_damage"] - bare["total_damage"] == pytest.approx(9.0, abs=0.1)
 
     def test_it_discloses_the_default_and_the_withheld_restore(self):
-        disclosures = " ".join(
-            rune_effects.resolve_rune("Biscuit Delivery").disclosures
-        )
+        disclosures = " ".join(rune_effects.resolve_rune("Biscuit Delivery").disclosures)
         assert "whether the biscuit is drunk or sold" in disclosures
         assert "carries no clock" in disclosures
 
@@ -323,14 +262,7 @@ class TestCosmicInsightPricesItsItemHaste:
             "level": 18,
             "role": "top",
             "items": items,
-            "enemies": [
-                {
-                    "kind": "champion",
-                    "champion": "Darius",
-                    "level": 18,
-                    "role": "top",
-                }
-            ],
+            "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
             "fight_duration": duration,
             "fight_mode": "time_based",
             "include_auto_attacks": True,
@@ -342,14 +274,9 @@ class TestCosmicInsightPricesItsItemHaste:
         return calculate_payload(request, deterministic=True)
 
     def test_the_parser_reads_both_hastes_into_the_cached_effects(self):
-        effects, _ = parse_rune_effects(
-            "Cosmic Insight", _RUNES["Cosmic Insight"]["description"]
-        )
+        effects, _ = parse_rune_effects("Cosmic Insight", _RUNES["Cosmic Insight"]["description"])
         assert effects == {"summoner_spell_haste": 18.0, "item_haste": 10.0}
-        assert _RUNES["Cosmic Insight"]["effects"] == {
-            "summoner_spell_haste": 18.0,
-            "item_haste": 10.0,
-        }
+        assert _RUNES["Cosmic Insight"]["effects"] == {"summoner_spell_haste": 18.0, "item_haste": 10.0}
 
     def test_neither_rule_matches_another_rune(self):
         """Both hastes are section-anchored spellings only this rune writes."""
@@ -357,26 +284,17 @@ class TestCosmicInsightPricesItsItemHaste:
             key: sorted(
                 name
                 for name, entry in _RUNES.items()
-                if isinstance(entry, dict)
-                and entry.get("description")
-                and key in parse_rune_effects(name, entry["description"])[0]
+                if isinstance(entry, dict) and entry.get("description") and key in parse_rune_effects(name, entry["description"])[0]
             )
             for key in ("summoner_spell_haste", "item_haste")
         }
-        assert matched == {
-            "summoner_spell_haste": ["Cosmic Insight"],
-            "item_haste": ["Cosmic Insight"],
-        }
+        assert matched == {"summoner_spell_haste": ["Cosmic Insight"], "item_haste": ["Cosmic Insight"]}
 
     def test_it_compiles_into_the_item_haste_channel(self):
         effect = rune_effects.resolve_rune("Cosmic Insight")
         assert isinstance(effect, rune_effects.RuneStatGrantEffect)
         assert effect.stat is rune_effects.RuneStat.ITEM_HASTE
-        context = rune_effects.RuneStatContext(
-            level=18,
-            is_melee=True,
-            options={},
-        )
+        context = rune_effects.RuneStatContext(level=18, is_melee=True, options={})
         assert effect.amount(context) == pytest.approx(10.0)
 
     def test_the_haste_buys_a_crescent_proc_in_two_windows(self):
@@ -386,22 +304,17 @@ class TestCosmicInsightPricesItsItemHaste:
         here as a gap between the two deltas."""
         for duration, bare_count, held_count in ((20, 2, 3), (30, 3, 4)):
             bare = self._fight(duration, [], ["Titanic Hydra", "Dagger"])
-            held = self._fight(
-                duration, ["Cosmic Insight"], ["Titanic Hydra", "Dagger"]
-            )
+            held = self._fight(duration, ["Cosmic Insight"], ["Titanic Hydra", "Dagger"])
             assert held["champion_stats"]["item_haste"] == pytest.approx(10.0)
             assert bare["breakdown"]["active_Titanic Hydra"]["count"] == bare_count
             assert held["breakdown"]["active_Titanic Hydra"]["count"] == held_count
             row_delta = (
-                held["breakdown"]["active_Titanic Hydra"]["total_damage"]
-                - bare["breakdown"]["active_Titanic Hydra"]["total_damage"]
+                held["breakdown"]["active_Titanic Hydra"]["total_damage"] - bare["breakdown"]["active_Titanic Hydra"]["total_damage"]
             )
             assert row_delta == pytest.approx(45.8, abs=0.2)
             # All four numbers are published to 0.1, so the two deltas may
             # part by two rounding steps.
-            assert held["total_damage"] - bare["total_damage"] == pytest.approx(
-                row_delta, abs=0.2
-            )
+            assert held["total_damage"] - bare["total_damage"] == pytest.approx(row_delta, abs=0.2)
 
     def test_on_a_coarse_swing_grid_the_haste_buys_nothing(self):
         """The honest boundary: the shortened window reopens inside a 19.5s
@@ -436,10 +349,7 @@ class TestJackOfAllTrades:
         """1 ability haste per stack; 8 adaptive at 5 stacks, 20 at 10."""
         effect = rune_effects.resolve_rune("Jack Of All Trades")
         assert isinstance(effect, rune_effects.RuneMultiStatGrantEffect)
-        assert effect.stats == (
-            rune_effects.RuneStat.ABILITY_HASTE,
-            rune_effects.RuneStat.ADAPTIVE_FORCE,
-        )
+        assert effect.stats == (rune_effects.RuneStat.ABILITY_HASTE, rune_effects.RuneStat.ADAPTIVE_FORCE)
         haste = rune_effects.RuneStat.ABILITY_HASTE
         force = rune_effects.RuneStat.ADAPTIVE_FORCE
         assert effect.declared_amounts(_stat_context(4)) == {haste: 4.0, force: 0.0}
@@ -452,10 +362,7 @@ class TestJackOfAllTrades:
         movement speed rather than two."""
         assert item_stat_type_count({}) == 0
         assert item_stat_type_count({"attack_damage": 40.0, "health": 300.0}) == 2
-        assert (
-            item_stat_type_count({"move_speed_flat": 45.0, "move_speed_percent": 5.0})
-            == 1
-        )
+        assert item_stat_type_count({"move_speed_flat": 45.0, "move_speed_percent": 5.0}) == 1
         assert item_stat_type_count({"attack_damage": 0.0}) == 0
 
     def test_the_cache_carries_the_step_and_both_gates(self):
@@ -466,54 +373,35 @@ class TestJackOfAllTrades:
         conflicting with them.
         """
         jack = rune_effects.RUNE_EFFECTS["Jack Of All Trades"]
-        assert jack["effects"] == {
-            "ability_haste_per_stack": 1.0,
-            "adaptive_force_stack_gates": [[5, 8.0], [10, 12.0]],
-        }
+        assert jack["effects"] == {"ability_haste_per_stack": 1.0, "adaptive_force_stack_gates": [[5, 8.0], [10, 12.0]]}
         assert "parse_warnings" not in jack
         biscuit = rune_effects.RUNE_EFFECTS["Biscuit Delivery"]
-        assert biscuit["effects"] == {
-            "flat_gold": 5.0,
-            "max_health_per_consumable": 30.0,
-            "consumable_deliveries": 3,
-        }
+        assert biscuit["effects"] == {"flat_gold": 5.0, "max_health_per_consumable": 30.0, "consumable_deliveries": 3}
 
 
 class TestInspirationOverTheWholePipeline:
-    def test_a_refused_inspiration_rune_publishes_its_receipt_and_moves_nothing(
-        self,
-    ):
+    def test_a_refused_inspiration_rune_publishes_its_receipt_and_moves_nothing(self):
         bare = calculate_payload(_request())
         with_rune = calculate_payload(_request(minor_runes=["Triple Tonic"]))
         assert any("Triple Tonic is not priced" in note for note in with_rune["notes"])
         assert with_rune["champion_stats"] == bare["champion_stats"]
         assert with_rune["total_damage"] == pytest.approx(bare["total_damage"])
 
-    def test_a_full_inspiration_secondary_pair_is_legal_and_prices_only_cosmic(
-        self,
-    ):
+    def test_a_full_inspiration_secondary_pair_is_legal_and_prices_only_cosmic(self):
         """Two rows of one path is what a secondary path may hold. Cosmic
         books its stat into the card and, with no empowered-auto stream in
         this build, moves no total; Cash Back still refuses with its receipt."""
         bare = calculate_payload(_request())
-        paired = calculate_payload(
-            _request(minor_runes=["Cash Back", "Cosmic Insight"])
-        )
+        paired = calculate_payload(_request(minor_runes=["Cash Back", "Cosmic Insight"]))
         assert paired["champion_stats"]["item_haste"] == pytest.approx(10.0)
         assert paired["total_damage"] == pytest.approx(bare["total_damage"])
-        assert not any(
-            "Cosmic Insight is not priced" in note for note in paired["notes"]
-        )
+        assert not any("Cosmic Insight is not priced" in note for note in paired["notes"])
         assert any("Cash Back deals no damage" in note for note in paired["notes"])
 
 
 class TestInspirationCoverage:
     def test_every_inspiration_minor_compiles(self):
-        catalog = [
-            entry
-            for entry in rune_effects.rune_catalog()
-            if entry["path"] == "Inspiration" and entry["row"]
-        ]
+        catalog = [entry for entry in rune_effects.rune_catalog() if entry["path"] == "Inspiration" and entry["row"]]
         assert len(catalog) == 9
         assert all(entry["implemented"] is True for entry in catalog)
         assert {entry["name"] for entry in catalog} == set(DISPOSITIONS) | {
@@ -550,9 +438,4 @@ class TestInspirationCoverage:
 
 def _stat_context(item_stat_types):
     """A stat context at level 18 carrying a count of item stat types."""
-    return rune_effects.RuneStatContext(
-        level=18,
-        is_melee=False,
-        options={},
-        item_stat_types=item_stat_types,
-    )
+    return rune_effects.RuneStatContext(level=18, is_melee=False, options={}, item_stat_types=item_stat_types)

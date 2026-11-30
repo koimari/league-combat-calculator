@@ -5,14 +5,15 @@ from dataclasses import dataclass
 from typing import Final, NamedTuple
 
 from ..interpreters import amp_magnitude, delta_amp, part_amp
-from ..item_behavior import (AMP_CHAIN_ORDER, Comparison, FightFacts, LivePredicate, Probe, Subject,)
+from ..item_behavior import AMP_CHAIN_ORDER, Comparison, FightFacts, LivePredicate, Probe, Subject
 from ..survival.typed_action import LiveAmp, LiveProbe
 from ..trigger_stream import HolderStacking
 from .identity import MechanicId, PIdx
 
 ArmKey = tuple[int, str] | tuple[int, str, int]
 
-def arm_key(subject: PIdx, mechanic: MechanicId, holder: PIdx, stacking: HolderStacking,) -> ArmKey:
+
+def arm_key(subject: PIdx, mechanic: MechanicId, holder: PIdx, stacking: HolderStacking) -> ArmKey:
     if stacking is HolderStacking.IDEMPOTENT_AURA:
         return (int(subject), str(mechanic))
     if stacking is HolderStacking.PER_HOLDER:
@@ -22,6 +23,7 @@ def arm_key(subject: PIdx, mechanic: MechanicId, holder: PIdx, stacking: HolderS
         "(IDEMPOTENT_AURA | PER_HOLDER) and a mechanic without a declaration "
         "must fail to construct rather than inherit a guess (D-66)"
     )
+
 
 @dataclass(frozen=True, slots=True)
 class ArmingDrop:
@@ -36,6 +38,7 @@ class ArmingDrop:
             "holder_stacking": self.stacking.value,
             "first_holder": self.first_holder,
         }
+
 
 class ArmingLedger:
     def __init__(self, stacking_of: Mapping[str, tuple[MechanicId, HolderStacking]]) -> None:
@@ -53,7 +56,9 @@ class ArmingLedger:
             return None
         return ArmingDrop(mechanic=mechanic, stacking=stacking, first_holder=first)
 
+
 _KERNEL_PROBES: Mapping[tuple[Probe, Comparison], LiveProbe] = {(Probe.TARGET_HEALTH_FRACTION, Comparison.LT): LiveProbe.HEALTH_BELOW_RATIO}
+
 
 @dataclass(frozen=True, slots=True)
 class LiveAmpRider:
@@ -63,13 +68,16 @@ class LiveAmpRider:
     def rides(self, damage_type: str) -> bool:
         return damage_type in self.damage_types
 
+
 class AmpRiders(NamedTuple):
     live: Sequence[LiveAmpRider] = ()
     holder: part_amp.StaticHolderAmps | None = None
 
+
 NO_AMPS: Final = AmpRiders()
 
-def live_amp_riders(owners: Sequence[str], *, facts: FightFacts,) -> tuple[LiveAmpRider, ...]:
+
+def live_amp_riders(owners: Sequence[str], *, facts: FightFacts) -> tuple[LiveAmpRider, ...]:
     riders: list[LiveAmpRider] = []
     for slot_name in AMP_CHAIN_ORDER:
         slot = delta_amp.resolve_slot(owners, slot_name, facts=facts)
@@ -81,6 +89,7 @@ def live_amp_riders(owners: Sequence[str], *, facts: FightFacts,) -> tuple[LiveA
                 continue
             riders.append(_rider_for(slot, rule, index, activation))
     return tuple(riders)
+
 
 def live_amp_for(riders: Sequence[LiveAmpRider], damage_type: str) -> LiveAmp | None:
     claiming = [rider for rider in riders if rider.rides(damage_type)]
@@ -95,6 +104,7 @@ def live_amp_for(riders: Sequence[LiveAmpRider], damage_type: str) -> LiveAmp | 
             "undeclared"
         )
     return claiming[0].amp
+
 
 def _rider_for(slot, rule, index: int, activation: LivePredicate) -> LiveAmpRider:
     probe = _KERNEL_PROBES.get((activation.probe, activation.cmp))
@@ -122,7 +132,16 @@ def _rider_for(slot, rule, index: int, activation: LivePredicate) -> LiveAmpRide
         damage_types=frozenset(damage_class.value for damage_class in rule.payload.typing.damage_classes),
     )
 
+
 __all__ = [
-    'NO_AMPS', 'AmpRiders', 'ArmKey', 'ArmingDrop', 'ArmingLedger', 'HolderStacking', 'LiveAmpRider', 'arm_key', 'live_amp_for',
-    'live_amp_riders',
+    "NO_AMPS",
+    "AmpRiders",
+    "ArmKey",
+    "ArmingDrop",
+    "ArmingLedger",
+    "HolderStacking",
+    "LiveAmpRider",
+    "arm_key",
+    "live_amp_for",
+    "live_amp_riders",
 ]

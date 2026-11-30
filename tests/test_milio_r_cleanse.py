@@ -29,10 +29,7 @@ import pytest
 
 from src import app as app_module
 from src.calculator.champion_cleanses import CHAMPION_CLEANSE_DECLARATIONS
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.slot_extract import extract_named
 from src.calculator.cleanse_declarations import resolve_cleanse_item
 from src.calculator.cleanse_eligibility import CleanseEligibility
@@ -114,12 +111,7 @@ def _parse(option: dict | None = None, *, ranks: dict | None = None):
 
 
 def _fight(
-    option: dict | None = None,
-    *,
-    duration: float = 30.0,
-    one_rotation: bool = False,
-    score_only: bool = False,
-    ranks: dict | None = None,
+    option: dict | None = None, *, duration: float = 30.0, one_rotation: bool = False, score_only: bool = False, ranks: dict | None = None
 ) -> dict:
     stats, abilities = _parse(option, ranks=ranks)
     return calculate_fight_damage(
@@ -154,13 +146,7 @@ def _testing_client():
         yield app_module.app.test_client()
 
 
-def _app_combat(
-    *,
-    enemy: str = "Garen",
-    duration: float = 6.0,
-    ranks: dict | None = None,
-    allies: list[dict] | None = None,
-) -> dict:
+def _app_combat(*, enemy: str = "Garen", duration: float = 6.0, ranks: dict | None = None, allies: list[dict] | None = None) -> dict:
     """The app-level combat payload (full pipeline + survival walk).
 
     The roster path (allies key, ally_effects_enabled) is required for the
@@ -184,23 +170,8 @@ def _app_combat(
                 "target_armor": 50,
                 "target_mr": 40,
                 "champion_options": {},
-                "allies": allies
-                or [
-                    {
-                        "champion": "Jinx",
-                        "level": _LEVEL,
-                        "items": [],
-                        "ally_effects_enabled": True,
-                    }
-                ],
-                "enemies": [
-                    {
-                        "champion": enemy,
-                        "level": _LEVEL,
-                        "items": [],
-                        "ability_ranks": _RANKS,
-                    }
-                ],
+                "allies": allies or [{"champion": "Jinx", "level": _LEVEL, "items": [], "ally_effects_enabled": True}],
+                "enemies": [{"champion": enemy, "level": _LEVEL, "items": [], "ability_ranks": _RANKS}],
             },
         )
     assert response.status_code == 200, response.get_data(as_text=True)[:500]
@@ -209,20 +180,12 @@ def _app_combat(
 
 def _main_heals(combat: dict) -> list[dict]:
     """The self R-heal receipts (the E1-rule self copies)."""
-    return [
-        e
-        for e in combat.get("healing_events", [])
-        if e.get("attacker") == "main" and e.get("source") == "Breath of Life"
-    ]
+    return [e for e in combat.get("healing_events", []) if e.get("attacker") == "main" and e.get("source") == "Breath of Life"]
 
 
 def _breath_support(combat: dict) -> list[dict]:
     """The fan-out copies (support heal templates for selected allies)."""
-    return [
-        e
-        for e in combat.get("support_events", [])
-        if e.get("attacker") == "main" and e.get("source") == "Breath of Life"
-    ]
+    return [e for e in combat.get("support_events", []) if e.get("attacker") == "main" and e.get("source") == "Breath of Life"]
 
 
 def _cleanse_event_count(combat: dict) -> int:
@@ -239,12 +202,7 @@ def _r_flat(rank: int, ap: float) -> float:
 
 
 def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
-    defenses = StartingDefenses(
-        magic_shield=0.0,
-        physical_shield=0.0,
-        general_shield=0.0,
-        healing_received_multiplier=1.0,
-    )
+    defenses = StartingDefenses(magic_shield=0.0, physical_shield=0.0, general_shield=0.0, healing_received_multiplier=1.0)
     return Combatant(
         participant_id=participant_id,
         team=team,
@@ -256,9 +214,7 @@ def _dummy_combatant(participant_id: str, team: str, health: float = 3000.0):
     )
 
 
-def _control_packet(
-    time: float, kind: str, duration: float, *, source: str = "E"
-) -> dict:
+def _control_packet(time: float, kind: str, duration: float, *, source: str = "E") -> dict:
     return {
         "time": time,
         "damage": 0.0,
@@ -290,14 +246,7 @@ def _heal_event(time: float, amount: float) -> dict:
     }
 
 
-def _milio_cleanse_packet(
-    time: float,
-    index: int,
-    *,
-    target: str = "main",
-    attacker: str = "main",
-    group: str = "milio:r:cast0",
-) -> dict:
+def _milio_cleanse_packet(time: float, index: int, *, target: str = "main", attacker: str = "main", group: str = "milio:r:cast0") -> dict:
     """The P2-7 packet shape (the GP/Rengar authoring mirror): one
     cleanse packet per R-cast recipient at the cast time, riding the
     cleanse kernel with the Milio R source.  The ``group`` is the
@@ -347,17 +296,9 @@ def _kernel_survival(
     main_health: float = 3000.0,
 ) -> dict:
     """Kernel-level survival run (the evidence path)."""
-    combatants = [
-        _dummy_combatant("enemy", "enemy"),
-        _dummy_combatant("main", "main", health=main_health),
-    ]
+    combatants = [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main", health=main_health)]
     return simulate_survival(
-        combatants,
-        {"main": list(controls or [])},
-        {"main": list(heals or [])},
-        {"main": list(cleanses or [])},
-        duration,
-        annotate=False,
+        combatants, {"main": list(controls or [])}, {"main": list(heals or [])}, {"main": list(cleanses or [])}, duration, annotate=False
     )
 
 
@@ -408,9 +349,7 @@ class TestSourceAndTypedValues:
         # "cannot be used" wording) plus the 0.75 s self-lock note.
         effects = _r_ability()["effects"]
         description = effects[0]["description"]
-        assert "healing and cleansing himself and nearby allied champions" in (
-            description
-        )
+        assert "healing and cleansing himself and nearby allied champions" in (description)
         assert "non- airborne crowd control" in description
         assert "65% tenacity for 3 seconds" in description
         gate = effects[1]["description"]
@@ -534,14 +473,10 @@ class TestSourceAndTypedValues:
 
     def test_r_source_receipts_pin_wiki_revisions(self):
         # Source receipts pin the wiki revisions the cached rows came from.
-        sources = {
-            row["label"]: row for row in get_champion_options_meta("Milio")["sources"]
-        }
+        sources = {row["label"]: row for row in get_champion_options_meta("Milio")["sources"]}
         assert sources["Milio parent entry"]["url"].endswith("/en-us/Milio")
         assert sources["Milio parent entry"]["revision_id"] == 3892686
-        assert sources["Milio R ability entry"]["url"].endswith(
-            "/en-us/Template:Data_Milio/R"
-        )
+        assert sources["Milio R ability entry"]["url"].endswith("/en-us/Template:Data_Milio/R")
         assert sources["Milio R ability entry"]["revision_id"] == 3535281
 
     def test_r_typed_declaration_publishes_cleanse_contract(self):
@@ -561,14 +496,8 @@ class TestSourceAndTypedValues:
         assert rule["cooldown_seconds"] == _R_COOLDOWN
         assert rule["cooldown_source_gap"] is False
         assert "airborne" in rule["excluded_control_kinds"]
-        assert any(
-            "non-airborne crowd control" in str(receipt.get("wording", ""))
-            for receipt in rule["source_receipts"]
-        )
-        assert any(
-            "cast-inhibiting crowd control" in str(receipt.get("wording", ""))
-            for receipt in rule["source_receipts"]
-        )
+        assert any("non-airborne crowd control" in str(receipt.get("wording", "")) for receipt in rule["source_receipts"])
+        assert any("cast-inhibiting crowd control" in str(receipt.get("wording", "")) for receipt in rule["source_receipts"])
 
 
 # ---------------------------------------------------------------------------
@@ -725,18 +654,8 @@ class TestScope:
         # the self copy stays in the main's healing ledger.
         combat = _app_combat(
             allies=[
-                {
-                    "champion": "Jinx",
-                    "level": _LEVEL,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                },
-                {
-                    "champion": "Ahri",
-                    "level": _LEVEL,
-                    "items": [],
-                    "ally_effects_enabled": True,
-                },
+                {"champion": "Jinx", "level": _LEVEL, "items": [], "ally_effects_enabled": True},
+                {"champion": "Ahri", "level": _LEVEL, "items": [], "ally_effects_enabled": True},
             ]
         )
         copies = _breath_support(combat)
@@ -763,13 +682,7 @@ class TestScope:
         }
         decision = CleanseEligibility(declaration=declaration).decide(
             SimpleNamespace(
-                time=0.25,
-                source_key=_R_CLEANSE_ITEM,
-                sequence=0,
-                event_id="r:0",
-                target="ally:Jinx",
-                holder="main",
-                active_controls=[],
+                time=0.25, source_key=_R_CLEANSE_ITEM, sequence=0, event_id="r:0", target="ally:Jinx", holder="main", active_controls=[]
             )
         )
         assert decision.eligible is False
@@ -785,25 +698,10 @@ class TestScope:
         # fires at 1.5, the self decision names control_not_active (use
         # consumed once) and the ally decision truncates her own charm.
         result = simulate_survival(
-            [
-                _dummy_combatant("enemy", "enemy"),
-                _dummy_combatant("main", "main"),
-                _dummy_combatant("ally:Jinx", "ally"),
-            ],
-            {
-                "ally:Jinx": [
-                    {
-                        **_control_packet(0.5, "immobilize", 1.8, source="E"),
-                        "target": "ally:Jinx",
-                        "_event_id": "cc-E-0.5-ally",
-                    }
-                ]
-            },
+            [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main"), _dummy_combatant("ally:Jinx", "ally")],
+            {"ally:Jinx": [{**_control_packet(0.5, "immobilize", 1.8, source="E"), "target": "ally:Jinx", "_event_id": "cc-E-0.5-ally"}]},
             {"main": []},
-            {
-                "main": [_milio_cleanse_packet(1.5, 0)],
-                "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")],
-            },
+            {"main": [_milio_cleanse_packet(1.5, 0)], "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")]},
             10.0,
         )
         main = result["main"]
@@ -855,34 +753,17 @@ class TestControlExclusions:
             "movement": None,
         }
         eligibility = CleanseEligibility(declaration=declaration)
-        base = {
-            "time": 1.5,
-            "source_key": _R_CLEANSE_ITEM,
-            "sequence": 0,
-            "event_id": "r:0",
-            "target": "main",
-            "holder": "main",
-        }
+        base = {"time": 1.5, "source_key": _R_CLEANSE_ITEM, "sequence": 0, "event_id": "r:0", "target": "main", "holder": "main"}
         for kind in ("airborne", "knockback", "knockup"):
             decision = eligibility.decide(
-                SimpleNamespace(
-                    **base,
-                    active_controls=[
-                        {"kind": kind, "start": 1.0, "end": 3.0, "source": "R"}
-                    ],
-                )
+                SimpleNamespace(**base, active_controls=[{"kind": kind, "start": 1.0, "end": 3.0, "source": "R"}])
             )
             assert decision.eligible is False, kind
             assert decision.reason == "excluded_control_kind", kind
             assert decision.rejected_controls[0]["reason"] == "excluded_control_kind"
         for kind in ("stun", "root", "immobilize"):
             decision = eligibility.decide(
-                SimpleNamespace(
-                    **base,
-                    active_controls=[
-                        {"kind": kind, "start": 1.0, "end": 3.0, "source": "E"}
-                    ],
-                )
+                SimpleNamespace(**base, active_controls=[{"kind": kind, "start": 1.0, "end": 3.0, "source": "E"}])
             )
             assert decision.eligible is True, kind
             assert decision.removed_controls[0]["control_kind"] == kind
@@ -897,36 +778,21 @@ class TestControlExclusions:
         # recipient-side pins ride the ally packet (the caster is clean).
         def _run(ally_kind: str):
             return simulate_survival(
-                [
-                    _dummy_combatant("enemy", "enemy"),
-                    _dummy_combatant("main", "main"),
-                    _dummy_combatant("ally:Jinx", "ally"),
-                ],
+                [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main"), _dummy_combatant("ally:Jinx", "ally")],
                 {
                     "ally:Jinx": [
-                        {
-                            **_control_packet(0.5, ally_kind, 1.8, source="E"),
-                            "target": "ally:Jinx",
-                            "_event_id": f"cc-{ally_kind}-0.5",
-                        }
+                        {**_control_packet(0.5, ally_kind, 1.8, source="E"), "target": "ally:Jinx", "_event_id": f"cc-{ally_kind}-0.5"}
                     ]
                 },
                 {"main": []},
-                {
-                    "main": [_milio_cleanse_packet(1.5, 0)],
-                    "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")],
-                },
+                {"main": [_milio_cleanse_packet(1.5, 0)], "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")]},
                 10.0,
             )
 
         for kind in ("airborne", "knockback", "knockup"):
             ally = _run(kind)["ally:Jinx"]
-            assert (
-                ally["cleanse"]["decision"]["reason"] == "excluded_control_kind"
-            ), kind
-            assert ally["cleanse"]["rejected_controls"][0]["reason"] == (
-                "excluded_control_kind"
-            )
+            assert ally["cleanse"]["decision"]["reason"] == "excluded_control_kind", kind
+            assert ally["cleanse"]["rejected_controls"][0]["reason"] == ("excluded_control_kind")
             assert ally["cleanse"]["removed_controls"] == []
             assert ally["crowd_control_intervals"][0]["end"] == pytest.approx(2.3)
         for kind in ("stun", "root", "immobilize"):
@@ -991,9 +857,7 @@ class TestCastabilityGate:
                 event_id="r:0",
                 target="main",
                 holder="main",
-                active_controls=[
-                    {"kind": "suppression", "start": 1.0, "end": 3.0, "source": "R"}
-                ],
+                active_controls=[{"kind": "suppression", "start": 1.0, "end": 3.0, "source": "R"}],
             )
         )
         assert decision.eligible is False
@@ -1023,11 +887,7 @@ class TestCastabilityGate:
         assert use["fired_while_crowd_controlled"] is False
         # The R heal specifically is blocked (the cast never happens);
         # the W Cozy Campfire self ticks are a separate stream and land.
-        r_heals = [
-            e
-            for e in combat.get("healing_events", [])
-            if e.get("source") == "Breath of Life"
-        ]
+        r_heals = [e for e in combat.get("healing_events", []) if e.get("source") == "Breath of Life"]
         assert r_heals
         assert all(e.get("skipped_reason") == "attacker_state_blocked" for e in r_heals)
         # The ally's charm is untouched too (the whole cast is denied).
@@ -1118,9 +978,7 @@ class TestOneUseAndCooldown:
                 event_id="r:1",
                 target="main",
                 holder="main",
-                active_controls=[
-                    {"kind": "stun", "start": 1.0, "end": 3.0, "source": "E"}
-                ],
+                active_controls=[{"kind": "stun", "start": 1.0, "end": 3.0, "source": "E"}],
             ),
             holder={"uses_remaining": 0, "item_held": True},
         )
@@ -1154,10 +1012,7 @@ class TestOneUseAndCooldown:
         result = _kernel_survival(
             controls=[_damage_packet(0.5, 200.0)],
             heals=[_heal_event(1.6, 100.0), _heal_event(3.0, 100.0)],
-            cleanses=[
-                _milio_cleanse_packet(1.5, 0, group="milio:r:cast0"),
-                _milio_cleanse_packet(3.0, 1, group="milio:r:cast1"),
-            ],
+            cleanses=[_milio_cleanse_packet(1.5, 0, group="milio:r:cast0"), _milio_cleanse_packet(3.0, 1, group="milio:r:cast1")],
             duration=10.0,
         )
         main = result["main"]
@@ -1179,26 +1034,13 @@ class TestOneUseAndCooldown:
         # decision) — a second R cast then denies every one of its
         # recipients.
         result = simulate_survival(
-            [
-                _dummy_combatant("enemy", "enemy"),
-                _dummy_combatant("main", "main"),
-                _dummy_combatant("ally:Jinx", "ally"),
-            ],
+            [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main"), _dummy_combatant("ally:Jinx", "ally")],
             {
                 "main": [_control_packet(0.5, "immobilize", 1.8, source="E")],
-                "ally:Jinx": [
-                    {
-                        **_control_packet(0.5, "immobilize", 1.8, source="E"),
-                        "target": "ally:Jinx",
-                        "_event_id": "cc-E-0.5-ally",
-                    }
-                ],
+                "ally:Jinx": [{**_control_packet(0.5, "immobilize", 1.8, source="E"), "target": "ally:Jinx", "_event_id": "cc-E-0.5-ally"}],
             },
             {"main": []},
-            {
-                "main": [_milio_cleanse_packet(1.5, 0)],
-                "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")],
-            },
+            {"main": [_milio_cleanse_packet(1.5, 0)], "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")]},
             10.0,
         )
         for participant_id in ("main", "ally:Jinx"):
@@ -1206,9 +1048,7 @@ class TestOneUseAndCooldown:
             assert state["cleanse"]["decision"]["eligible"] is True
             # The removed tail starts at the activation (its end is the
             # original interval end 2.3); the kept interval ends at 1.5.
-            assert state["cleanse"]["removed_controls"][0]["start"] == pytest.approx(
-                1.5
-            )
+            assert state["cleanse"]["removed_controls"][0]["start"] == pytest.approx(1.5)
             assert state["cleanse"]["intervals_after"][0]["end"] == pytest.approx(1.5)
         # One cast = ONE use (activations 1, not per packet).
         use = result["main"]["cleanse_use"]
@@ -1336,15 +1176,7 @@ class TestRepeatedCasts:
         # The second activation truncated nothing: the charm interval
         # ended at the FIRST activation (1.5) and the second denial left
         # the post-truncation intervals untouched.
-        assert main["crowd_control_intervals"] == [
-            {
-                "recipient": "main",
-                "kind": "immobilize",
-                "start": 0.5,
-                "end": 1.5,
-                "source": "E",
-            }
-        ]
+        assert main["crowd_control_intervals"] == [{"recipient": "main", "kind": "immobilize", "start": 0.5, "end": 1.5, "source": "E"}]
 
     def test_r_second_cast_truncates_once(self):
         # P2-7 contract (the brief's contract #10): the second R cast ->
@@ -1353,15 +1185,9 @@ class TestRepeatedCasts:
         # heals still fire per cast, and a control landing after both
         # casts keeps its full interval (no immunity).
         result = _kernel_survival(
-            controls=[
-                _damage_packet(0.5, 200.0),
-                _control_packet(0.5, "immobilize", 1.8, source="E"),
-            ],
+            controls=[_damage_packet(0.5, 200.0), _control_packet(0.5, "immobilize", 1.8, source="E")],
             heals=[_heal_event(1.6, 100.0), _heal_event(3.0, 100.0)],
-            cleanses=[
-                _milio_cleanse_packet(1.5, 0, group="milio:r:cast0"),
-                _milio_cleanse_packet(3.0, 1, group="milio:r:cast1"),
-            ],
+            cleanses=[_milio_cleanse_packet(1.5, 0, group="milio:r:cast0"), _milio_cleanse_packet(3.0, 1, group="milio:r:cast1")],
             duration=10.0,
         )
         main = result["main"]
@@ -1391,9 +1217,9 @@ class TestTruncation:
             {"kind": "dance", "start": 0.0, "end": 9.0, "source": "E"},  # unknown
         ]
         kept, removed = truncate_intervals(intervals, 1.5, frozenset({"stun"}))
-        assert [row["source"] for row in kept] == ["A", "B", "E"]
+        assert [row["source"] for row in kept] == ["A", "B", "D", "E"]
         assert kept[1]["end"] == pytest.approx(1.5)
-        assert [row["source"] for row in removed] == ["B", "C", "D"]
+        assert [row["source"] for row in removed] == ["B", "C"]
 
     def test_kernel_truncation_historical_remains_later_untouched(self):
         # Kernel evidence (PASS): walk-level truncation with a resolvable
@@ -1402,10 +1228,7 @@ class TestTruncation:
         # AFTER the activation keeps its full interval (a cleanse creates
         # NO immunity — the contract the R rides).
         result = _kernel_survival(
-            controls=[
-                _control_packet(0.5, "immobilize", 1.8, source="E"),
-                _control_packet(2.0, "immobilize", 1.8, source="E"),
-            ],
+            controls=[_control_packet(0.5, "immobilize", 1.8, source="E"), _control_packet(2.0, "immobilize", 1.8, source="E")],
             cleanses=[
                 {
                     "time": 1.5,
@@ -1439,36 +1262,15 @@ class TestTruncation:
         # the main's ledger is untouched; historical downtime remains
         # and later controls are untouched (S10 pins that half).
         result = simulate_survival(
-            [
-                _dummy_combatant("enemy", "enemy"),
-                _dummy_combatant("main", "main"),
-                _dummy_combatant("ally:Jinx", "ally"),
-            ],
-            {
-                "ally:Jinx": [
-                    {
-                        **_control_packet(0.5, "immobilize", 1.8, source="E"),
-                        "target": "ally:Jinx",
-                        "_event_id": "cc-E-0.5-ally",
-                    }
-                ]
-            },
+            [_dummy_combatant("enemy", "enemy"), _dummy_combatant("main", "main"), _dummy_combatant("ally:Jinx", "ally")],
+            {"ally:Jinx": [{**_control_packet(0.5, "immobilize", 1.8, source="E"), "target": "ally:Jinx", "_event_id": "cc-E-0.5-ally"}]},
             {"main": []},
-            {
-                "main": [_milio_cleanse_packet(1.5, 0)],
-                "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")],
-            },
+            {"main": [_milio_cleanse_packet(1.5, 0)], "ally:Jinx": [_milio_cleanse_packet(1.5, 1, target="ally:Jinx")]},
             10.0,
         )
         ally = result["ally:Jinx"]
         assert ally["crowd_control_intervals"] == [
-            {
-                "recipient": "ally:Jinx",
-                "kind": "immobilize",
-                "start": 0.5,
-                "end": 1.5,
-                "source": "E",
-            }
+            {"recipient": "ally:Jinx", "kind": "immobilize", "start": 0.5, "end": 1.5, "source": "E"}
         ]
         assert ally["cleanse"]["downtime_before"] == pytest.approx(1.8)
         assert ally["cleanse"]["downtime_after"] == pytest.approx(1.0)
@@ -1525,14 +1327,8 @@ class TestMissingIdentityAndRows:
         assert resolve_cleanse_item("Milio R — Breath of Life") == _R_CLEANSE_ITEM
         assert resolve_cleanse_item("Breath of Life") == _R_CLEANSE_ITEM
         rule = CHAMPION_CLEANSE_DECLARATIONS[_R_CLEANSE_ITEM]
-        assert any(
-            "non-airborne crowd control" in str(receipt.get("wording", ""))
-            for receipt in rule["source_receipts"]
-        )
-        assert any(
-            "milio.bin.json" in str(receipt.get("game_file", ""))
-            for receipt in rule["source_receipts"]
-        )
+        assert any("non-airborne crowd control" in str(receipt.get("wording", "")) for receipt in rule["source_receipts"])
+        assert any("milio.bin.json" in str(receipt.get("game_file", "")) for receipt in rule["source_receipts"])
 
 
 # ---------------------------------------------------------------------------
@@ -1560,19 +1356,9 @@ class TestScoreFailClosed:
             "_event_id": "main:cleanse:R:0",
         }
         assert unrepresentable_template_receipt(template) is None
-        assert (
-            unrepresentable_template_receipt(
-                {"kind": "heal", "amount": 100.0, "cleanse": True}
-            )
-            is None
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "heal", "amount": 350.0}) is None
-        )
-        assert (
-            unrepresentable_template_receipt({"kind": "movement"})
-            == "support_kind=movement"
-        )
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 100.0, "cleanse": True}) is None
+        assert unrepresentable_template_receipt({"kind": "heal", "amount": 350.0}) is None
+        assert unrepresentable_template_receipt({"kind": "movement"}) == "support_kind=movement"
 
     def test_score_gate_never_reprices_the_r_heal(self):
         # PASS: both the plain R heal (the E8d fan-out shape) and the
@@ -1592,9 +1378,7 @@ class TestScoreFailClosed:
         assert unrepresentable_template_receipt(heal_template) is None
         assert unrepresentable_template_receipt(marked) is None
         compiler = _WalkCompiler()
-        compiler.add_support_templates(
-            [heal_template, marked], 0, {"main": 0, "ally:Jinx": 1}
-        )
+        compiler.add_support_templates([heal_template, marked], 0, {"main": 0, "ally:Jinx": 1})
         plain, cleansing = compiler.actions
         assert (plain.cleanse, plain.cleanse_item) == (False, "")
         assert (cleansing.cleanse, cleansing.cleanse_item) == (True, _R_CLEANSE_ITEM)

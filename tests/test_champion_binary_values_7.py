@@ -2,12 +2,7 @@
 
 import pytest
 
-from src.calculator.binary_roots import (
-    calculation_coefficient,
-    calculation_stat_coefficient,
-    data_value,
-    spell_object,
-)
+from src.calculator.binary_roots import calculation_coefficient, calculation_stat_coefficient, data_value, spell_object
 
 
 def test_pantheon_binary_coefficients_preserve_module_units():
@@ -15,12 +10,8 @@ def test_pantheon_binary_coefficients_preserve_module_units():
 
     q = spell_object("Pantheon", "PantheonQ")
     w = spell_object("Pantheon", "PantheonW")
-    assert calculation_coefficient(q, "EmpoweredDamageCalc") == pytest.approx(
-        pantheon._MORTAL_WILL_BONUS_AD_RATIO
-    )
-    assert calculation_stat_coefficient(
-        w, "MaxHealthDamageCalc", 12
-    ) * 10000.0 == pytest.approx(pantheon._W_BONUS_HEALTH_PER_100)
+    assert calculation_coefficient(q, "EmpoweredDamageCalc") == pytest.approx(pantheon._MORTAL_WILL_BONUS_AD_RATIO)
+    assert calculation_stat_coefficient(w, "MaxHealthDamageCalc", 12) * 10000.0 == pytest.approx(pantheon._W_BONUS_HEALTH_PER_100)
 
 
 def test_pyke_r_scaling_uses_threshold_and_reduced_damage_binary_terms():
@@ -48,12 +39,6 @@ def test_volibear_passive_attack_speed_terms_come_from_the_binary():
     from src.calculator.champions import volibear
 
     passive = spell_object("Volibear", "VolibearP")
-    assert data_value(passive, "BounceCounterMax") == pytest.approx(
-        volibear._RELENTLESS_STORM_MAX_STACKS
-    )
-    assert data_value(passive, "PAttackSpeed") * 100.0 == pytest.approx(
-        volibear._STORM_AS_PER_STACK
-    )
-    assert calculation_coefficient(
-        passive, "AttackSpeedCalc"
-    ) * 10000.0 == pytest.approx(volibear._STORM_AS_PER_100_AP)
+    assert data_value(passive, "BounceCounterMax") == pytest.approx(volibear._RELENTLESS_STORM_MAX_STACKS)
+    assert data_value(passive, "PAttackSpeed") * 100.0 == pytest.approx(volibear._STORM_AS_PER_STACK)
+    assert calculation_coefficient(passive, "AttackSpeedCalc") * 10000.0 == pytest.approx(volibear._STORM_AS_PER_100_AP)

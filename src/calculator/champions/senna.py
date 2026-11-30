@@ -26,6 +26,7 @@ _MIST_RANGE_PER_THRESHOLD = data_value(_SENNA_P_SPELL, "BonusRange")
 _MIST_CRIT_PER_THRESHOLD = 10.0
 _MARK_STACKS = 2
 
+
 class _MistRule(NamedTuple):
     per_stack_bonus_ad: float
     stacks_per_threshold: int
@@ -36,6 +37,7 @@ class _MistRule(NamedTuple):
 
     def public_receipt(self) -> dict[str, Any]:
         return state_receipt("Senna — Absolution (Mist souls)", self)
+
 
 SENNA_MIST_RULE = _MistRule(
     per_stack_bonus_ad=_MIST_AD_PER_STACK,
@@ -60,6 +62,7 @@ _SENNA_R_SPELL = spell_object("Senna", "SennaR")
 _DAWNING_SHADOW_SHIELD_DURATION_SECONDS = data_value(_SENNA_R_SPELL, "ShieldDuration")
 _DAWNING_SHADOW_MIST_RATIO = calculation_coefficient(_SENNA_R_SPELL, "TotalShield")
 
+
 @ability_slot()
 def _absolution(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     stacks = int(ctx.option(SENNA_MIST_STACKS))
@@ -71,7 +74,7 @@ def _absolution(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
 
     ctx.stats["bonus_attack_damage"] = ctx.stat("bonus_attack_damage") + bonus_ad
     ctx.stats["attack_damage"] = ctx.stat("base_attack_damage") + ctx.stat("bonus_attack_damage")
-    ctx.stats["critical_strike_chance"] = (ctx.stat("critical_strike_chance") + bonus_crit)
+    ctx.stats["critical_strike_chance"] = ctx.stat("critical_strike_chance") + bonus_crit
 
     percent = extract_value(ability, "Current Health Damage", ctx.level)
     max_health = ctx.target_stat("target_max_health")
@@ -98,7 +101,9 @@ def _absolution(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         ),
     }
 
+
 _absolution.phase = BUFF
+
 
 def _relic_cannon(ctx: SlotCtx) -> dict[str, Any] | None:
     per_hit = _RELIC_CANNON_AD_RATIO * ctx.stat("attack_damage")
@@ -110,12 +115,13 @@ def _relic_cannon(ctx: SlotCtx) -> dict[str, Any] | None:
         "parts": (),
         "on_hit": {"name": "Relic Cannon (on-hit)", "damage_per_hit": per_hit, "damage_type": _RELIC_CANNON_DAMAGE_TYPE},
         "detail": (
-            "Relic Cannon: 20% of total AD bonus physical damage per basic "
-            "attack on-hit (source receipt: SENNA_RELIC_CANNON_RULE)"
+            "Relic Cannon: 20% of total AD bonus physical damage per basic " "attack on-hit (source receipt: SENNA_RELIC_CANNON_RULE)"
         ),
     }
 
+
 _relic_cannon.phase = BUFF
+
 
 def _dawning_shadow(packet_r):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -141,6 +147,7 @@ def _dawning_shadow(packet_r):
 
     return parse
 
+
 MODULE_CC = {"Q": "slow", "W": "root", "R": "none", "P": "none", "E": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -150,7 +157,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     slot_parsers={"P": _absolution, "P2": _relic_cannon},
     slot_wrappers={
         "R": _dawning_shadow,
-        "Q": partial(with_item_on_hits, effectiveness=1.0, hits=1, triggers=("on_hit", "on_attack"),),
+        "Q": partial(with_item_on_hits, effectiveness=1.0, hits=1, triggers=("on_hit", "on_attack")),
         "W": partial(with_control, duration_attr="Root Duration"),
     },
     cc_kinds=MODULE_CC,
@@ -160,11 +167,6 @@ MODULE_COVERAGE = coverage(no_damage="E")
 
 SELF_HEALING_RULE = self_healing_rule("Senna")(
     lambda ctx: _healing.cast_heals(
-        "Q",
-        "Piercing Darkness",
-        ctx.damage_events,
-        ctx.cast_timeline,
-        amount=ctx.ranked_rows("Q", "Healing")[0],
-        link_to_damage=False,
+        "Q", "Piercing Darkness", ctx.damage_events, ctx.cast_timeline, amount=ctx.ranked_rows("Q", "Healing")[0], link_to_damage=False
     )
 )

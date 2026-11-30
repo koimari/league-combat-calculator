@@ -11,11 +11,13 @@ from .transitions import participant_pools
 _STATE_PROTO_MEMO: dict[tuple[Any, ...], tuple[dict[str, Any], list[str]]] = {}
 _STATE_PROTO_MEMO_LIMIT = 512
 
-_STATE_KEY_STATS = ("armor", "magic_resistance", "bonus_armor", "bonus_magic_resistance",)
+_STATE_KEY_STATS = ("armor", "magic_resistance", "bonus_armor", "bonus_magic_resistance")
+
 
 def _state_proto_key(combatant: CombatantFacts, below_half_healing_bonus: float) -> tuple[Any, ...]:
     stats = combatant.stats
-    return (data_version(), combatant.defenses, below_half_healing_bonus, *(stats.get(field) for field in _STATE_KEY_STATS),)
+    return (data_version(), combatant.defenses, below_half_healing_bonus, *(stats.get(field) for field in _STATE_KEY_STATS))
+
 
 def build_state(combatant: CombatantFacts, below_half_healing_bonus: float) -> dict[str, Any]:
     memo_key = _state_proto_key(combatant, below_half_healing_bonus)
@@ -36,6 +38,7 @@ def build_state(combatant: CombatantFacts, below_half_healing_bonus: float) -> d
     for key in container_keys:
         state[key] = proto[key].copy()
     return state
+
 
 def _build_state_uncached(combatant: CombatantFacts, below_half_healing_bonus: float) -> dict[str, Any]:
     defenses = combatant.defenses
@@ -128,8 +131,8 @@ def _build_state_uncached(combatant: CombatantFacts, below_half_healing_bonus: f
         "projectile_defense_blocked": [],
         "projectile_defense_event_id_matches": set(),
         "physical_damage_reduction": None,
-        "ichorshield_cap": max(0.0, float(defenses.bloodthirster_shield_cap),),
-        "ichorshield_current": max(0.0, float(defenses.bloodthirster_starting_shield),),
+        "ichorshield_cap": max(0.0, float(defenses.bloodthirster_shield_cap)),
+        "ichorshield_current": max(0.0, float(defenses.bloodthirster_starting_shield)),
         "reactive_shield_amount": max(0.0, float(defenses.reactive_shield_amount)),
         "reactive_shield_damage_type": str(defenses.reactive_shield_damage_type),
         "reactive_shield_duration": max(0.0, float(defenses.reactive_shield_duration)),
@@ -150,8 +153,8 @@ def _build_state_uncached(combatant: CombatantFacts, below_half_healing_bonus: f
         "incoming_damage_source": str(defenses.incoming_damage_source),
         "incoming_damage_until": (float("inf") if float(defenses.incoming_damage_multiplier) < 1.0 else 0.0),
         "incoming_damage_cooldown_until": 0.0,
-        "healing_received_multiplier": max(1.0, float(defenses.healing_received_multiplier),),
-        "maw_lifeline_omnivamp_percent": max(0.0, float(defenses.maw_lifeline_omnivamp_percent),),
+        "healing_received_multiplier": max(1.0, float(defenses.healing_received_multiplier)),
+        "maw_lifeline_omnivamp_percent": max(0.0, float(defenses.maw_lifeline_omnivamp_percent)),
         "maw_lifeline_omnivamp_active": False,
         "below_half_healing_bonus": below_half_healing_bonus,
         "first_death_time": None,
@@ -189,8 +192,9 @@ def _build_state_uncached(combatant: CombatantFacts, below_half_healing_bonus: f
         "base_armor": base_armor,
         "base_magic_resistance": base_magic_resistance,
         "bonus_armor": max(0.0, float(combatant.stats.get("bonus_armor", 0.0) or 0.0)),
-        "bonus_magic_resistance": max(0.0, float(combatant.stats.get("bonus_magic_resistance", 0.0) or 0.0),),
+        "bonus_magic_resistance": max(0.0, float(combatant.stats.get("bonus_magic_resistance", 0.0) or 0.0)),
     }
+
 
 def build_states(combatants: Sequence[CombatantFacts], below_half_healing_bonuses: Sequence[float]) -> list[dict[str, Any]]:
     if len(below_half_healing_bonuses) != len(combatants):
@@ -201,5 +205,6 @@ def build_states(combatants: Sequence[CombatantFacts], below_half_healing_bonuse
             "else's bonus to the wrong subject"
         )
     return [build_state(combatant, bonus) for combatant, bonus in zip(combatants, below_half_healing_bonuses, strict=False)]
+
 
 __all__ = ["build_state", "build_states"]

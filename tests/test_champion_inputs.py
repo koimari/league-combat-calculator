@@ -51,11 +51,7 @@ CHAMPIONS_ROOT = ROOT / "src" / "calculator" / "champions"
 # The names a champion input block is bound to.  Duplicating the frontier's
 # set here would be a second thing to maintain, so it is imported from the
 # instrument that gates it.
-from scripts.behavior_frontier import (
-    INPUT_BLOCK_NAMES,
-    _literal_default,
-    zero_policy_frontier,
-)
+from scripts.behavior_frontier import INPUT_BLOCK_NAMES, _literal_default, zero_policy_frontier
 
 
 def _input_fallback_sites(root: Path = CHAMPIONS_ROOT) -> list[str]:
@@ -84,11 +80,7 @@ def _input_fallback_sites(root: Path = CHAMPIONS_ROOT) -> list[str]:
             ):
                 continue
             receiver = node.func.value
-            names = {
-                inner.attr
-                for inner in ast.walk(receiver)
-                if isinstance(inner, ast.Attribute)
-            } | {
+            names = {inner.attr for inner in ast.walk(receiver) if isinstance(inner, ast.Attribute)} | {
                 inner.id for inner in ast.walk(receiver) if isinstance(inner, ast.Name)
             }
             if names & INPUT_BLOCK_NAMES:
@@ -108,9 +100,7 @@ def test_no_champion_module_defaults_an_input_to_a_literal() -> None:
 
 def test_the_gate_measures_the_same_population_this_file_does() -> None:
     """The instrument and the assertion are the same rule, not two rules."""
-    assert list(zero_policy_frontier().forbidden_input_fallbacks) == (
-        _input_fallback_sites()
-    )
+    assert list(zero_policy_frontier().forbidden_input_fallbacks) == (_input_fallback_sites())
 
 
 def test_the_assertion_sees_a_planted_site(tmp_path: Path) -> None:
@@ -119,9 +109,7 @@ def test_the_assertion_sees_a_planted_site(tmp_path: Path) -> None:
     planted_root.mkdir()
     planted = planted_root / "_zero_policy_negative_fixture.py"
     planted.write_text(
-        "def read(ctx):\n"
-        '    """A stack count nothing wired, defaulted to a literal."""\n'
-        '    return ctx.options.get("q_stacks", 4)\n',
+        "def read(ctx):\n" '    """A stack count nothing wired, defaulted to a literal."""\n' '    return ctx.options.get("q_stacks", 4)\n',
         encoding="utf-8",
     )
     sites = _input_fallback_sites(planted_root)
@@ -136,27 +124,16 @@ def test_every_build_stat_is_a_key_its_producer_really_emits() -> None:
     champions = fetch_champion_data()
     produced = set(calculate_total_stats(champions["Ashe"], 18, []))
     produced |= set(calculate_total_stats(champions["Kaisa"], 18, []))
-    declared = {
-        name
-        for name, default in CHAMPION_STATS.items()
-        if default.source in {"BUILD", "BUILD_CHAMPION"}
-    }
+    declared = {name for name, default in CHAMPION_STATS.items() if default.source in {"BUILD", "BUILD_CHAMPION"}}
     assert declared <= produced, sorted(declared - produced)
 
 
 def test_every_target_stat_is_a_key_its_producer_really_emits() -> None:
     """Same for the target block, whose producer is one method."""
     produced = set(
-        FightParams(
-            target_health=2000.0,
-            target_armor=100.0,
-            target_magic_resistance=50.0,
-            fight_duration_seconds=10.0,
-        ).target_stats()
+        FightParams(target_health=2000.0, target_armor=100.0, target_magic_resistance=50.0, fight_duration_seconds=10.0).target_stats()
     )
-    declared = {
-        name for name, default in TARGET_STATS.items() if default.source == "TARGET"
-    }
+    declared = {name for name, default in TARGET_STATS.items() if default.source == "TARGET"}
     assert declared <= produced, sorted(declared - produced)
 
 
@@ -164,9 +141,7 @@ def test_the_reserved_option_keys_are_the_pipeline_s_own_set() -> None:
     """One set of pipeline-owned keys, not two that can disagree."""
     # Imported here: champions/__init__ imports every champion module, and
     # this file's other assertions are source reads that must not need it.
-    from src.calculator.champions import (
-        RESERVED_OPTION_KEYS,
-    )
+    from src.calculator.champions import RESERVED_OPTION_KEYS
 
     assert set(RESERVED_OPTION_DEFAULTS) == set(RESERVED_OPTION_KEYS)
 
@@ -189,12 +164,7 @@ def test_a_declared_stat_reads_its_wired_value_or_its_declared_default() -> None
 
 def test_an_undeclared_option_raises_and_a_declared_one_falls_back() -> None:
     """An option nothing declared is unwired input, not a default."""
-    ctx = SlotCtx(
-        slot="Q",
-        champion_name="TestChamp",
-        options={"q_stacks": 2},
-        option_defaults={"q_stacks": 4, "q_empowered": True},
-    )
+    ctx = SlotCtx(slot="Q", champion_name="TestChamp", options={"q_stacks": 2}, option_defaults={"q_stacks": 4, "q_empowered": True})
     assert ctx.option("q_stacks") == 2
     assert ctx.option("q_empowered") is True
     with pytest.raises(KeyError, match="q_phantom"):
@@ -213,9 +183,7 @@ def test_the_registry_wires_the_options_rows_port() -> None:
     assert inputs._OPTIONS_ROWS is not None
 
 
-def test_option_defaults_refuse_to_answer_with_no_wired_source(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_option_defaults_refuse_to_answer_with_no_wired_source(monkeypatch: pytest.MonkeyPatch) -> None:
     """An unwired port names the registry that fills it, never a bare default."""
     monkeypatch.setattr(inputs, "_OPTIONS_ROWS", None)
     with pytest.raises(KeyError, match="champions/__init__"):

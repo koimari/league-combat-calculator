@@ -25,12 +25,11 @@ _PASSIVE_BONUS_AD = CachedSentence(
 )
 _PASSIVE_ENERGY_RESTORE = CachedSentence(
     re.compile(
-        r"restore\s+(?P<values>\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*/\s*"
-        r"\d+(?:\.\d+)?)\s*\(based on level\)\s*energy",
-        re.IGNORECASE,
+        r"restore\s+(?P<values>\d+(?:\.\d+)?\s*/\s*\d+(?:\.\d+)?\s*/\s*" r"\d+(?:\.\d+)?)\s*\(based on level\)\s*energy", re.IGNORECASE
     ),
     missing="Ambessa passive energy restoration is unavailable",
 )
+
 
 def _repudiation(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _packet_w(ctx)
@@ -47,11 +46,9 @@ def _repudiation(ctx: SlotCtx) -> dict[str, Any] | None:
         detail=(f"W also shields Ambessa for {shield:g} for " f"{_REPUDIATION_SHIELD_DURATION_SECONDS:g}s (self)"),
     )
 
+
 def _parse_passive_damage(
-    passive: dict[str, Any],
-    level: int,
-    champion_stats: dict[str, float] | None = None,
-    total_ability_power: float = 0.0,
+    passive: dict[str, Any], level: int, champion_stats: dict[str, float] | None = None, total_ability_power: float = 0.0
 ) -> float:
     stats_context = dict(champion_stats) if champion_stats else {}
     stats_context["ability_power"] = total_ability_power
@@ -68,22 +65,24 @@ def _parse_passive_damage(
     ratio = _PASSIVE_BONUS_AD.value(passive) / 100.0
     return damage + ratio * champion_stat(stats_context, "bonus_attack_damage")
 
+
 def _drakehounds_step_damage(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     return _parse_passive_damage(ability, ctx.level, ctx.stats, ctx.stat("ability_power"))
 
+
 _MAXIM_STACK = CachedSentence(
     re.compile(
-        r"generates a stack of Medarda Maxim[^.]*?for (?P<seconds>\d+(?:\.\d+)?) "
-        r"seconds[^.]*?stacking up to (?P<stacks>\d+) times"
+        r"generates a stack of Medarda Maxim[^.]*?for (?P<seconds>\d+(?:\.\d+)?) " r"seconds[^.]*?stacking up to (?P<stacks>\d+) times"
     ),
     missing=(
-        "Ambessa P: the cached innate no longer states the Medarda Maxim "
-        "stack life and cap ('for N seconds ... stacking up to N times')"
+        "Ambessa P: the cached innate no longer states the Medarda Maxim " "stack life and cap ('for N seconds ... stacking up to N times')"
     ),
 )
 
+
 def _maxim_stack_terms(ability: dict[str, Any] | None) -> tuple[float, int]:
     return _MAXIM_STACK.stack_terms(ability or {})
+
 
 def _drakehounds_step(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = proc_damage(_drakehounds_step_damage, "physical")(ctx)
@@ -106,6 +105,7 @@ def _drakehounds_step(ctx: SlotCtx) -> dict[str, Any] | None:
     entry["resource_restore_per_proc"] = values[index]
     return entry
 
+
 def _q_cast(index: int) -> SlotParser:
     return by_option(
         "sweetspot",
@@ -118,17 +118,15 @@ def _q_cast(index: int) -> SlotParser:
                 event_order_certified="single_hit",
             ),
             False: simple_damage(
-                attr="Physical Damage",
-                dmg_type="physical",
-                source=("Q", index),
-                cooldown_from=("Q", 0),
-                event_order_certified="single_hit",
+                attr="Physical Damage", dmg_type="physical", source=("Q", index), cooldown_from=("Q", 0), event_order_certified="single_hit"
             ),
         },
         default=True,
     )
 
+
 _q2_damage = _q_cast(1)
+
 
 def _sundering_slam(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _q2_damage(ctx)
@@ -137,14 +135,17 @@ def _sundering_slam(ctx: SlotCtx) -> dict[str, Any] | None:
     entry["recast_of"] = "Q"
     return entry
 
+
 _R_SUPPRESSION_S = 0.75
 
-_r_stat_buff = stat_buff("Armor Penetration", "armor_penetration_percent", damage_attr="Physical Damage",)
+_r_stat_buff = stat_buff("Armor Penetration", "armor_penetration_percent", damage_attr="Physical Damage")
+
 
 @ability_slot()
 def _public_execution(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     landing = extract_cast_time(ability) + _R_SUPPRESSION_S
     return delayed(_r_stat_buff, delay=landing)(ctx)
+
 
 _public_execution.phase = BUFF
 
@@ -164,12 +165,13 @@ MODULE_CC = {"Q": "none", "Q2": "none", "W": "none", "R": "stun", "P": "none", "
 
 parse_abilities = build_parser(SLOTS, "Ambessa", cc_kinds=MODULE_CC)
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     r_rank = int(ability_field(ability_payload(ctx.ability_damages, "R"), "rank"))
     ratio = _healing.leveling_value(_healing.ability_json(ctx.champion_data, "R"), "Healing Percentage", r_rank)
     if ratio > 0:
-        for payment in ctx.payments(_healing.HealAnchor.DAMAGING_HIT, lambda source: source in {"Q", "Q2", "W", "E", "R"},):
+        for payment in ctx.payments(_healing.HealAnchor.DAMAGING_HIT, lambda source: source in {"Q", "Q2", "W", "E", "R"}):
             event = payment.event
             amount = max(0.0, _row_damage(event)) * ratio / 100.0
             if amount > 0:
@@ -183,5 +185,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                     }
                 )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Ambessa")(derive_self_healing)

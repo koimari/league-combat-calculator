@@ -33,12 +33,7 @@ from pathlib import Path
 import pytest
 
 from src import app as app_module
-from src.calculator.champions.ivern import (
-    _DAISY_AD_AP_RATIO,
-    _DAISY_AD_BY_RANK,
-    _DAISY_SMASH_AP_RATIO,
-    _DAISY_SMASH_BY_RANK,
-)
+from src.calculator.champions.ivern import _DAISY_AD_AP_RATIO, _DAISY_AD_BY_RANK, _DAISY_SMASH_AP_RATIO, _DAISY_SMASH_BY_RANK
 from src.calculator.champions.yorick import (
     _MAIDEN_AD_RATIO,
     _MAIDEN_BASE_BY_RANK,
@@ -46,22 +41,12 @@ from src.calculator.champions.yorick import (
     _MIST_WALKER_DAMAGE_END,
     _MIST_WALKER_DAMAGE_START,
 )
-from src.calculator.champions.zyra import (
-    _PLANT_AP_RATIO,
-    _PLANT_DAMAGE_END,
-    _PLANT_DAMAGE_START,
-)
+from src.calculator.champions.zyra import _PLANT_AP_RATIO, _PLANT_DAMAGE_END, _PLANT_DAMAGE_START
 from src.calculator.data_fetcher import get_champion
 from src.calculator.stats import calculate_total_stats
 
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
-_ENEMY = {
-    "champion": "Ahri",
-    "level": 18,
-    "items": [],
-    "role": "mid",
-    "ability_ranks": {"Q": 5, "W": 5, "E": 0, "R": 3},
-}
+_ENEMY = {"champion": "Ahri", "level": 18, "items": [], "role": "mid", "ability_ranks": {"Q": 5, "W": 5, "E": 0, "R": 3}}
 _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 
@@ -138,18 +123,14 @@ def test_yorick_mist_walkers_attack_in_the_window():
     data = _fight("Yorick")
     bad = _bonus_ad(data)
     span = _MIST_WALKER_DAMAGE_END - _MIST_WALKER_DAMAGE_START
-    per = (_MIST_WALKER_DAMAGE_START + span * 17 / 17) * (
-        0.7025 + 0.0175 * 17
-    ) + _MIST_WALKER_AD_RATIO * bad
+    per = (_MIST_WALKER_DAMAGE_START + span * 17 / 17) * (0.7025 + 0.0175 * 17) + _MIST_WALKER_AD_RATIO * bad
     assert per == pytest.approx(100.0 + 0.20 * bad)
     events = _pet_events(data, "passive", per)
     assert len(events) == 20
     assert sum(e["raw_damage"] for e in events) == pytest.approx(per * 20, abs=1.0)
     row = data["breakdown"]["passive"]
     assert row["count"] == 20
-    assert row["total_damage"] == pytest.approx(
-        round(sum(e["damage"] for e in events), 1), abs=1.0
-    )
+    assert row["total_damage"] == pytest.approx(round(sum(e["damage"] for e in events), 1), abs=1.0)
 
 
 def test_yorick_maiden_attacks_in_the_window():
@@ -161,17 +142,12 @@ def test_yorick_maiden_attacks_in_the_window():
     events = _pet_events(data, "R", per)
     assert len(events) == 5
     assert sum(e["raw_damage"] for e in events) == pytest.approx(per * 5, abs=1.0)
-    assert data["breakdown"]["R"]["total_damage"] == pytest.approx(
-        round(sum(e["damage"] for e in events), 1), abs=0.2
-    )
+    assert data["breakdown"]["R"]["total_damage"] == pytest.approx(round(sum(e["damage"] for e in events), 1), abs=0.2)
 
 
 def test_yorick_pet_options_scale_the_counts():
     """mist_walkers / mist_walker_attacks / maiden_attacks are explicit."""
-    data = _fight(
-        "Yorick",
-        options={"mist_walkers": 2, "mist_walker_attacks": 3, "maiden_attacks": 2},
-    )
+    data = _fight("Yorick", options={"mist_walkers": 2, "mist_walker_attacks": 3, "maiden_attacks": 2})
     bad = _bonus_ad(data)
     per_walker = 100.0 + _MIST_WALKER_AD_RATIO * bad
     per_maiden = _MAIDEN_BASE_BY_RANK[2] + _MAIDEN_AD_RATIO * bad
@@ -195,9 +171,7 @@ def test_zyra_plant_attacks_in_the_window():
     assert len(events) == 4
     assert sum(e["raw_damage"] for e in events) == pytest.approx(per * 4, abs=1.0)
     row = data["breakdown"]["W"]
-    assert row["total_damage"] == pytest.approx(
-        round(sum(e["damage"] for e in events), 1), abs=1.0
-    )
+    assert row["total_damage"] == pytest.approx(round(sum(e["damage"] for e in events), 1), abs=1.0)
 
 
 def test_zyra_plant_count_multiplies_attacks():
@@ -227,10 +201,7 @@ def test_ivern_daisy_attacks_and_knockup_smash_in_the_window():
     assert len(smashes) == 2
     assert len(basics) + len(smashes) == 6
     row = data["breakdown"]["R"]
-    assert row["total_damage"] == pytest.approx(
-        round(sum(e["damage"] for e in basics) + sum(e["damage"] for e in smashes), 1),
-        abs=1.0,
-    )
+    assert row["total_damage"] == pytest.approx(round(sum(e["damage"] for e in basics) + sum(e["damage"] for e in smashes), 1), abs=1.0)
 
 
 def test_ivern_daisy_attack_option_scales_the_count():
@@ -255,9 +226,7 @@ def test_kindred_wolf_attacks_in_the_window():
     assert len(events) == 3
     assert sum(e["raw_damage"] for e in events) == pytest.approx(per * 3, abs=1.0)
     row = data["breakdown"]["W"]
-    assert row["total_damage"] == pytest.approx(
-        round(sum(e["damage"] for e in events), 1), abs=1.0
-    )
+    assert row["total_damage"] == pytest.approx(round(sum(e["damage"] for e in events), 1), abs=1.0)
 
 
 def test_kindred_wolf_marks_scale_the_current_health_term():
@@ -286,21 +255,13 @@ def test_maokai_empowered_sapling_prices_explosion_and_burn():
     assert per_instance == pytest.approx(100.0)
     events = _pet_events(data, "E", per_instance)
     assert len(events) == 3
-    assert sum(e["raw_damage"] for e in events) == pytest.approx(
-        per_instance * 3, abs=1.0
-    )
+    assert sum(e["raw_damage"] for e in events) == pytest.approx(per_instance * 3, abs=1.0)
     row = data["breakdown"]["E"]
-    assert row["total_damage"] == pytest.approx(
-        round(sum(e["damage"] for e in events), 1), abs=1.0
-    )
+    assert row["total_damage"] == pytest.approx(round(sum(e["damage"] for e in events), 1), abs=1.0)
     # The sourced totals: Total Attached Sapling Damage == 2 x per-instance,
     # Total Magic Damage == 3 x per-instance.
-    assert _value("Maokai", "E", "Total Attached Sapling Damage", 5) == pytest.approx(
-        per_instance * 2
-    )
-    assert _value("Maokai", "E", "Total Magic Damage", 5) == pytest.approx(
-        per_instance * 3
-    )
+    assert _value("Maokai", "E", "Total Attached Sapling Damage", 5) == pytest.approx(per_instance * 2)
+    assert _value("Maokai", "E", "Total Magic Damage", 5) == pytest.approx(per_instance * 3)
 
 
 def test_maokai_unempowered_sapling_prices_the_plain_explosion():
@@ -310,6 +271,4 @@ def test_maokai_unempowered_sapling_prices_the_plain_explosion():
     assert explosion == pytest.approx(150.0)
     events = _pet_events(data, "E", explosion)
     assert len(events) == 1
-    assert data["breakdown"]["E"]["total_damage"] == pytest.approx(
-        round(events[0]["damage"], 1), abs=1.0
-    )
+    assert data["breakdown"]["E"]["total_damage"] == pytest.approx(round(events[0]["damage"], 1), abs=1.0)

@@ -49,15 +49,7 @@ PRE_COMBAT_RECIPE_HOME = "calculator.stats.resolve_pre_combat_stats"
 PRE_COMBAT_PARAMS_READ = "calculator.fight_params.FightParams.pre_combat_stats"
 
 # The inputs that make a stat block a *build's* rather than a champion's.
-BUILD_CONTEXT_KEYWORDS = frozenset(
-    {
-        "item_options",
-        "role",
-        "role_quest_complete",
-        "external_stat_bonuses",
-        "rune_page",
-    }
-)
+BUILD_CONTEXT_KEYWORDS = frozenset({"item_options", "role", "role_quest_complete", "external_stat_bonuses", "rune_page"})
 
 # Every `calculate_total_stats` site that is deliberately NOT a participant's
 # pre-combat surface, with the reason it is narrower.  Declared, because the
@@ -75,26 +67,17 @@ BUILD_CONTEXT_KEYWORDS = frozenset(
 # move the golden's champion-baseline section on a change about neither.
 NARROWER_STAT_SURFACES: Mapping[str, str] = {
     "calculator.ability_dps_matrix._matrix_dps_rows": (
-        "the reference DPS matrix, cached on (champion, data version) and "
-        "explicitly independent of the request's level and build"
+        "the reference DPS matrix, cached on (champion, data version) and " "explicitly independent of the request's level and build"
     ),
     "calculator.champion_rotation_rule._canonical_kit_parse": (
-        "the canonical full-kit parse the derived cast order is read off: "
-        "level 11, no items, by construction"
+        "the canonical full-kit parse the derived cast order is read off: " "level 11, no items, by construction"
     ),
-    "cast_dependency_audit._parse": (
-        "one cell of the audit's fixed MATRIX_LEVELS x MATRIX_BUILDS sweep"
-    ),
+    "cast_dependency_audit._parse": ("one cell of the audit's fixed MATRIX_LEVELS x MATRIX_BUILDS sweep"),
     "golden_snapshot._parse_abilities_fresh": (
-        "the ability parse of the golden's champion-baseline section, whose "
-        "level and items are the section's own constants"
+        "the ability parse of the golden's champion-baseline section, whose " "level and items are the section's own constants"
     ),
-    "golden_snapshot.snapshot_champion_baselines": (
-        "the golden's champion-baseline stats at levels 1/11/18 with no items"
-    ),
-    "swing_stream_audit.scan": (
-        "the swing-stream gate's fixed parse: level 18, full ranks, no items"
-    ),
+    "golden_snapshot.snapshot_champion_baselines": ("the golden's champion-baseline stats at levels 1/11/18 with no items"),
+    "swing_stream_audit.scan": ("the swing-stream gate's fixed parse: level 18, full ranks, no items"),
 }
 
 # Every surface that composes a participant's stats as combat begins, and the
@@ -172,19 +155,14 @@ def recipe_drift() -> list[str]:
     sites = stat_sites()
     findings = []
     if sites.get(PRE_COMBAT_RECIPE_HOME) != [BUILD_CONTEXT_KEYWORDS]:
-        findings.append(
-            f"{PRE_COMBAT_RECIPE_HOME} composes "
-            f"{sites.get(PRE_COMBAT_RECIPE_HOME)} rather than every input"
-        )
+        findings.append(f"{PRE_COMBAT_RECIPE_HOME} composes " f"{sites.get(PRE_COMBAT_RECIPE_HOME)} rather than every input")
     findings.extend(
         f"{scope} composes a stat block and is neither the recipe nor declared"
         for scope in sorted(set(sites) - {PRE_COMBAT_RECIPE_HOME})
         if scope not in NARROWER_STAT_SURFACES
     )
     findings.extend(
-        f"{scope} is declared narrower but the tree no longer holds it"
-        for scope in sorted(NARROWER_STAT_SURFACES)
-        if scope not in sites
+        f"{scope} is declared narrower but the tree no longer holds it" for scope in sorted(NARROWER_STAT_SURFACES) if scope not in sites
     )
     return findings
 
@@ -193,8 +171,7 @@ def widened_surfaces() -> list[str]:
     """Every declared narrower surface that has started taking build context."""
     sites = stat_sites()
     return [
-        f"{scope} passes {sorted(supplied & BUILD_CONTEXT_KEYWORDS)}; "
-        "it has stopped being a reference parse"
+        f"{scope} passes {sorted(supplied & BUILD_CONTEXT_KEYWORDS)}; " "it has stopped being a reference parse"
         for scope in sorted(NARROWER_STAT_SURFACES)
         for supplied in sites.get(scope, ())
         if supplied & BUILD_CONTEXT_KEYWORDS
@@ -204,10 +181,7 @@ def widened_surfaces() -> list[str]:
 def request_read_inputs() -> frozenset[str]:
     """The keywords the `FightParams` read hands the recipe."""
     reads = [
-        call
-        for scope, call in scanned_scopes()
-        if scope == PRE_COMBAT_PARAMS_READ
-        and called_name(call) == "resolve_pre_combat_stats"
+        call for scope, call in scanned_scopes() if scope == PRE_COMBAT_PARAMS_READ and called_name(call) == "resolve_pre_combat_stats"
     ]
     if len(reads) != 1:
         return frozenset()
@@ -220,21 +194,14 @@ def unrouted_surfaces() -> list[str]:
     for scope, call in scanned_scopes():
         if scope in routed:
             routed[scope].add(called_name(call))
-    return [
-        f"{scope} never calls {helper}"
-        for scope, helper in PRE_COMBAT_SURFACES.items()
-        if helper not in routed[scope]
-    ]
+    return [f"{scope} never calls {helper}" for scope, helper in PRE_COMBAT_SURFACES.items() if helper not in routed[scope]]
 
 
 def check() -> list[str]:
     """Every finding across the four rules."""
     findings = [*recipe_drift(), *widened_surfaces(), *unrouted_surfaces()]
     if request_read_inputs() != BUILD_CONTEXT_KEYWORDS:
-        findings.append(
-            f"{PRE_COMBAT_PARAMS_READ} hands the recipe "
-            f"{sorted(request_read_inputs())}, not every input"
-        )
+        findings.append(f"{PRE_COMBAT_PARAMS_READ} hands the recipe " f"{sorted(request_read_inputs())}, not every input")
     return findings
 
 

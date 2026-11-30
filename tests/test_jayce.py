@@ -82,18 +82,11 @@ CANNON = {"hammer_stance": False}
 def _parse(data, level=18, options=None, ap=0.0, stats=None, target=None):
     """Parse at a champion level (Jayce ranks come from the skill order)."""
     return parse_abilities(
-        data,
-        level,
-        ap,
-        champion_options=options,
-        champion_stats=dict(stats or STATS_250_AD),
-        target_stats=dict(target or TARGET_2500),
+        data, level, ap, champion_options=options, champion_stats=dict(stats or STATS_250_AD), target_stats=dict(target or TARGET_2500)
     )
 
 
-def _fight(
-    stats, abilities, *, uptime=0.0, one_rotation=True, duration=5.0, items=None
-):
+def _fight(stats, abilities, *, uptime=0.0, one_rotation=True, duration=5.0, items=None):
     """Run the fight engine against a 0-resist target (raw == mitigated)."""
     return calculate_fight_damage(
         stats,
@@ -175,9 +168,7 @@ class TestQ:
 
     def test_hammer_q_cooldown(self, jayce_data) -> None:
         """16 at rank 1 down to 6 at rank 6."""
-        assert _parse(jayce_data, level=1, options=HAMMER)["Q"][
-            "cooldown"
-        ] == pytest.approx(16.0)
+        assert _parse(jayce_data, level=1, options=HAMMER)["Q"]["cooldown"] == pytest.approx(16.0)
         assert _parse(jayce_data, options=HAMMER)["Q"]["cooldown"] == pytest.approx(6.0)
 
     def test_cannon_q_gated_by_default(self, jayce_data) -> None:
@@ -195,9 +186,7 @@ class TestQ:
     def test_gated_q_is_exactly_1_4x_ungated(self, jayce_data) -> None:
         """ "Increased Damage" is a TOTAL, not an addition: 1.4x, never 2.4x."""
         gated = _parse(jayce_data)["Q"]["total_raw"]
-        plain = _parse(jayce_data, options={**CANNON, "accelerated_q": False})["Q"][
-            "total_raw"
-        ]
+        plain = _parse(jayce_data, options={**CANNON, "accelerated_q": False})["Q"]["total_raw"]
         assert gated == pytest.approx(plain * 1.4)
 
     def test_json_increased_damage_is_1_4x_at_every_rank(self, jayce_data) -> None:
@@ -243,9 +232,7 @@ class TestWHammer:
         neither it nor the per-tick line may reach the damage row."""
         lightning_field = jayce_data["abilities"]["W"][0]
         assert extract_value(lightning_field, "Mana Restored", 6) == pytest.approx(25.0)
-        assert _parse(jayce_data, level=2, options=HAMMER)["W"][
-            "total_raw"
-        ] == pytest.approx(140.0)
+        assert _parse(jayce_data, level=2, options=HAMMER)["W"]["total_raw"] == pytest.approx(140.0)
 
     def test_json_total_is_four_times_per_tick(self, jayce_data) -> None:
         """The 4-tick count is grounded in the data, not counted by hand."""
@@ -259,9 +246,7 @@ class TestWHammer:
         assert _parse(jayce_data, options=HAMMER)["W"]["dot_duration"] == 4.0
 
     def test_lightning_field_cooldown_flat_10(self, jayce_data) -> None:
-        assert _parse(jayce_data, options=HAMMER)["W"]["cooldown"] == pytest.approx(
-            10.0
-        )
+        assert _parse(jayce_data, options=HAMMER)["W"]["cooldown"] == pytest.approx(10.0)
 
     def test_hammer_w_has_no_attack_speed_buff(self, jayce_data) -> None:
         assert "stat_buff" not in _parse(jayce_data, options=HAMMER)["W"]
@@ -323,9 +308,7 @@ class TestWCannon:
         stats = dict(STATS_250_AD)
         abilities = _parse(jayce_data, stats=stats)
         result = _fight(stats, abilities, uptime=0.0)
-        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(
-            3 * 1.10 * 250.0
-        )
+        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(3 * 1.10 * 250.0)
 
     def test_one_rotation_row_at_rank1_is_below_three_autos(self, jayce_data) -> None:
         """Rank 1 (70% AD) must come out BELOW three plain autos — the
@@ -333,9 +316,7 @@ class TestWCannon:
         stats = dict(STATS_250_AD)
         abilities = _parse(jayce_data, level=2, stats=stats)
         result = _fight(stats, abilities, uptime=0.0)
-        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(
-            3 * 0.70 * 250.0
-        )
+        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(3 * 0.70 * 250.0)
 
     def test_timed_fight_moves_swings_without_double_counting(self, jayce_data) -> None:
         """With an auto stream the 3 attacks per cast ARE autos: the auto
@@ -373,9 +354,7 @@ class TestE:
         assert abilities["E"]["total_raw"] == pytest.approx(700.0)
 
     def test_thundering_blow_scales_with_target_health(self, jayce_data) -> None:
-        abilities = _parse(
-            jayce_data, options=HAMMER, target={"target_max_health": 4000.0}
-        )
+        abilities = _parse(jayce_data, options=HAMMER, target={"target_max_health": 4000.0})
         assert abilities["E"]["total_raw"] == pytest.approx(0.22 * 4000.0 + 150.0)
 
     def test_monster_cap_never_read_as_damage(self, jayce_data) -> None:
@@ -388,12 +367,8 @@ class TestE:
 
     def test_thundering_blow_cooldown(self, jayce_data) -> None:
         """20 at rank 1 down to 10 at rank 6."""
-        assert _parse(jayce_data, level=3, options=HAMMER)["E"][
-            "cooldown"
-        ] == pytest.approx(20.0)
-        assert _parse(jayce_data, options=HAMMER)["E"]["cooldown"] == pytest.approx(
-            10.0
-        )
+        assert _parse(jayce_data, level=3, options=HAMMER)["E"]["cooldown"] == pytest.approx(20.0)
+        assert _parse(jayce_data, options=HAMMER)["E"]["cooldown"] == pytest.approx(10.0)
 
     def test_acceleration_gate_emits_nothing(self, jayce_data) -> None:
         """Cannon E is a pure movement-speed zone — no damage row."""
@@ -437,10 +412,7 @@ class TestRHammer:
     def test_resists_stat_buff(self, jayce_data) -> None:
         """Level 18: 26 + 7.5% x 150 bonus AD = +37.25 armor AND MR."""
         buff = _parse(jayce_data, options=HAMMER)["R"]["stat_buff"]
-        assert buff == {
-            "armor": pytest.approx(37.25),
-            "magic_resistance": pytest.approx(37.25),
-        }
+        assert buff == {"armor": pytest.approx(37.25), "magic_resistance": pytest.approx(37.25)}
 
     def test_empowers_exactly_one_scheduled_auto(self, jayce_data) -> None:
         """ "Empowers his next basic attack": once per transform, and the
@@ -455,9 +427,7 @@ class TestRHammer:
         resists, auto_damage, _ = R_TIERS[level]
         abilities = _parse(jayce_data, level=level, options=HAMMER)
         assert abilities["R"]["total_raw"] == pytest.approx(auto_damage + 0.30 * 150.0)
-        assert abilities["R"]["stat_buff"]["armor"] == pytest.approx(
-            resists + 0.075 * 150.0
-        )
+        assert abilities["R"]["stat_buff"]["armor"] == pytest.approx(resists + 0.075 * 150.0)
 
     def test_tier_boundaries_step(self, jayce_data) -> None:
         """The 5->6, 10->11 and 15->16 steps are the whole point of the
@@ -470,9 +440,7 @@ class TestRHammer:
 
     def test_r_cooldown_flat_6(self, jayce_data) -> None:
         assert _parse(jayce_data, options=HAMMER)["R"]["cooldown"] == pytest.approx(6.0)
-        assert _parse(jayce_data, level=1, options=HAMMER)["R"][
-            "cooldown"
-        ] == pytest.approx(6.0)
+        assert _parse(jayce_data, level=1, options=HAMMER)["R"]["cooldown"] == pytest.approx(6.0)
 
     def test_no_target_debuff(self, jayce_data) -> None:
         """The shred is Cannon-only."""
@@ -533,9 +501,7 @@ class TestPassive:
         """P[0]/P[1] are a parser artifact, not two effects."""
         passives = jayce_data["abilities"]["P"]
         assert len(passives) == 2
-        assert [effect["description"] for effect in passives[0]["effects"]] == [
-            effect["description"] for effect in passives[1]["effects"]
-        ]
+        assert [effect["description"] for effect in passives[0]["effects"]] == [effect["description"] for effect in passives[1]["effects"]]
 
 
 # ---------------------------------------------------------------------------
@@ -608,9 +574,7 @@ class TestFightIntegration:
         )
         assert result["breakdown"]["R"]["total_damage"] == pytest.approx(125.0)
 
-    def test_cannon_shred_spares_the_stream_swing_that_delivers_it(
-        self, jayce_data
-    ) -> None:
+    def test_cannon_shred_spares_the_stream_swing_that_delivers_it(self, jayce_data) -> None:
         """With an auto stream R rides a stream swing, which the auto row
         still holds when the shred windows re-price it: that swing meets
         the UNSHREDDED 100 armor too, so R's row is the same 125."""
@@ -645,9 +609,7 @@ class TestFightIntegration:
         for options in (CANNON, HAMMER):
             stats = dict(STATS_250_AD)
             abilities = _parse(jayce_data, options=options, stats=stats)
-            result = _fight(
-                stats, abilities, uptime=1.0, one_rotation=False, duration=10.0
-            )
+            result = _fight(stats, abilities, uptime=1.0, one_rotation=False, duration=10.0)
             assert result["total_damage"] > 0
 
 
@@ -682,9 +644,7 @@ class TestHyperChargeBurstAttackSpeed:
         empower = _parse(jayce_data)["W"]["empowers_next_auto"]
         assert empower["attack_speed"] == pytest.approx(ATTACK_SPEED_CAP)
 
-    def test_burst_rate_is_base_plus_360_percent_when_under_the_cap(
-        self, jayce_data
-    ) -> None:
+    def test_burst_rate_is_base_plus_360_percent_when_under_the_cap(self, jayce_data) -> None:
         """Below the clamp the rate is the plain attack-speed formula."""
         stats = dict(STATS_250_AD, attack_speed=0.5, attack_speed_ratio=0.2)
         empower = _parse(jayce_data, stats=stats)["W"]["empowers_next_auto"]
@@ -709,9 +669,7 @@ class TestHyperChargeBurstAttackSpeed:
         assert breakdown["auto_attacks"]["count"] == 8
         assert breakdown["W"]["total_damage"] == pytest.approx(6 * 1.10 * 250.0)
 
-    def test_the_auto_row_keeps_every_swing_no_cast_claimed(
-        self, jayce_data, monkeypatch
-    ) -> None:
+    def test_the_auto_row_keeps_every_swing_no_cast_claimed(self, jayce_data, monkeypatch) -> None:
         """W's burst impacts and R's ride leave the auto row at their own
         times and prices, and every ordinary swing stays.
 
@@ -722,17 +680,9 @@ class TestHyperChargeBurstAttackSpeed:
         reattribute = damage._reattribute_empowered_swings
 
         def spy(state, cast_events):
-            seen["stream"] = {
-                event["time"]: event["damage"]
-                for event in state.breakdown["auto_attacks"]["damage_events"]
-            }
-            seen["claims"] = {
-                "W": state.burst_swings.by_ability["W"],
-                "R": state.empowered_ride_times["R"],
-            }
-            seen["own"] = {
-                key: state.breakdown[key]["total_damage"] for key in seen["claims"]
-            }
+            seen["stream"] = {event["time"]: event["damage"] for event in state.breakdown["auto_attacks"]["damage_events"]}
+            seen["claims"] = {"W": state.burst_swings.by_ability["W"], "R": state.empowered_ride_times["R"]}
+            seen["own"] = {key: state.breakdown[key]["total_damage"] for key in seen["claims"]}
             reattribute(state, cast_events)
 
         monkeypatch.setattr(damage, "_reattribute_empowered_swings", spy)
@@ -753,17 +703,10 @@ class TestHyperChargeBurstAttackSpeed:
         )
         breakdown = result["breakdown"]
         claimed = {time for times in seen["claims"].values() for time in times}
-        kept = {
-            event["time"]: event["damage"]
-            for event in breakdown["auto_attacks"]["damage_events"]
-        }
-        assert kept == {
-            time: dealt for time, dealt in seen["stream"].items() if time not in claimed
-        }
+        kept = {event["time"]: event["damage"] for event in breakdown["auto_attacks"]["damage_events"]}
+        assert kept == {time: dealt for time, dealt in seen["stream"].items() if time not in claimed}
         for key, times in seen["claims"].items():
-            assert breakdown[key]["total_damage"] == pytest.approx(
-                seen["own"][key] + sum(seen["stream"][time] for time in times)
-            )
+            assert breakdown[key]["total_damage"] == pytest.approx(seen["own"][key] + sum(seen["stream"][time] for time in times))
 
     def test_empowered_attacks_crit(self, jayce_data) -> None:
         """They are basic attacks: crit applies to their MODIFIED damage.
@@ -774,9 +717,7 @@ class TestHyperChargeBurstAttackSpeed:
         stats = dict(STATS_250_AD, critical_strike_chance=100.0)
         abilities = _parse(jayce_data, stats=stats)
         result = _fight(stats, abilities, uptime=0.0)
-        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(
-            3 * 1.10 * 250.0 * 2.0
-        )
+        assert result["breakdown"]["W"]["total_damage"] == pytest.approx(3 * 1.10 * 250.0 * 2.0)
 
     def test_empowered_attacks_feed_item_on_hit_counters(self, jayce_data) -> None:
         """Kraken fires every 3rd hit on ONE shared sequence, and the burst
@@ -789,14 +730,7 @@ class TestHyperChargeBurstAttackSpeed:
         kraken = get_item_by_name("Kraken Slayer")
         stats = dict(STATS_250_AD, critical_strike_chance=0.0)
         abilities = _parse(jayce_data, stats=stats)
-        result = _fight(
-            stats,
-            abilities,
-            uptime=1.0,
-            one_rotation=False,
-            duration=10.0,
-            items=[kraken],
-        )
+        result = _fight(stats, abilities, uptime=1.0, one_rotation=False, duration=10.0, items=[kraken])
         assert result["breakdown"]["on_hit_Kraken Slayer"]["count"] == 5
 
     def test_one_rotation_row_reports_its_attacks_and_crit(self, jayce_data) -> None:
@@ -983,22 +917,9 @@ class TestCannonShredDuration:
             "auto_attack_uptime": 0.0,
             "deterministic": True,
         }
-        r_first = calculate_fight_damage(
-            dict(self._STATS),
-            abilities,
-            [],
-            FightConfig(cast_order=["R", "Q", "W", "E"], **config),
-        )
-        r_last = calculate_fight_damage(
-            dict(self._STATS),
-            abilities,
-            [],
-            FightConfig(cast_order=["Q", "W", "E", "R"], **config),
-        )
-        assert (
-            r_first["breakdown"]["Q"]["total_damage"]
-            > r_last["breakdown"]["Q"]["total_damage"]
-        )
+        r_first = calculate_fight_damage(dict(self._STATS), abilities, [], FightConfig(cast_order=["R", "Q", "W", "E"], **config))
+        r_last = calculate_fight_damage(dict(self._STATS), abilities, [], FightConfig(cast_order=["Q", "W", "E", "R"], **config))
+        assert r_first["breakdown"]["Q"]["total_damage"] > r_last["breakdown"]["Q"]["total_damage"]
 
 
 # ---------------------------------------------------------------------------
@@ -1030,13 +951,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import jayce
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert jayce.MODULE_CC == {
-            "P": "none",
-            "Q": CC_PER_PART,
-            "W": "none",
-            "E": "knockback",
-            "R": "none",
-        }
+        assert jayce.MODULE_CC == {"P": "none", "Q": CC_PER_PART, "W": "none", "E": "knockback", "R": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["Q", "slow"], ["E", "knock"]]:
@@ -1060,12 +975,7 @@ class TestReviewedCrowdControl:
 
     def test_reviewed_kinds_follow_the_other_branch(self):
         """Hammer's To the Skies! slows and Thundering Blow knocks back."""
-        assert _CC.kinds(hammer_stance=True) == {
-            "Q": ["slow"],
-            "W": ["none"],
-            "E": ["knockback"],
-            "R": ["none"],
-        }
+        assert _CC.kinds(hammer_stance=True) == {"Q": ["slow"], "W": ["none"], "E": ["knockback"], "R": ["none"]}
 
     def test_the_whole_kit_is_reviewed_and_the_fight_certifies(self):
         assert cc_review.unreviewed_ability_slots(_CC_CHAMPION) == []

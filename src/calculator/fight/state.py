@@ -18,6 +18,7 @@ from .results import FerocityTimeline, ShredDeclaration, StackTimeline
 
 _LANDING_EPSILON = 1e-9
 
+
 @dataclass
 class FightState:
     champion_stats: dict[str, float]
@@ -118,9 +119,7 @@ class FightState:
 
     def ambient_impacts(self) -> tuple[float, ...]:
         return attack_cadence.stream_impacts(
-            self.attack_speed * self.auto_attack_uptime,
-            self.fight_duration_seconds,
-            self.impact_phase(self.attack_speed),
+            self.attack_speed * self.auto_attack_uptime, self.fight_duration_seconds, self.impact_phase(self.attack_speed)
         )
 
     def as_window_impacts(self) -> tuple[float, ...]:
@@ -128,18 +127,19 @@ class FightState:
         end = self.fight_duration_seconds
         opens, closes = min(self.as_window_start, end), min(self.as_window_end, end)
         return attack_cadence.impact_times(
-            ((0.0, opens, base_rate), (opens, closes, self.attack_speed * self.auto_attack_uptime), (closes, end, base_rate),),
+            ((0.0, opens, base_rate), (opens, closes, self.attack_speed * self.auto_attack_uptime), (closes, end, base_rate)),
             self.impact_phase(self.as_window_base_rate),
         )
 
     def lands_in_window(self, time: float) -> bool:
-        return (not self.clip_to_window or time <= self.fight_duration_seconds + _LANDING_EPSILON)
+        return not self.clip_to_window or time <= self.fight_duration_seconds + _LANDING_EPSILON
 
     @property
     def ledger_target_index(self) -> int:
         return 0 if self.combat_events is not None else self.roster_target_index
 
-def _damage_inputs(state: FightState, target_current_health: float | None = None,) -> item_effects.DamageInputs:
+
+def _damage_inputs(state: FightState, target_current_health: float | None = None) -> item_effects.DamageInputs:
     return item_effects.DamageInputs(
         champion_stats=state.champion_stats,
         level=state.level,
@@ -148,8 +148,10 @@ def _damage_inputs(state: FightState, target_current_health: float | None = None
         target_current_health=(state.target_health if target_current_health is None else target_current_health),
     )
 
+
 def _held_owners(state: FightState) -> list[str]:
     return [item_effects.resolved_item_name(item) for item in state.items]
+
 
 def _crit_profile(state: FightState) -> "crit_profile.CritProfile":
     return crit_profile.declared_crit_profile(_held_owners(state))

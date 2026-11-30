@@ -16,12 +16,13 @@ _R_BUFF_DURATION = data_value(_RIVEN_R_SPELL, "Duration")
 
 _RUNIC_BLADE_CRIT_EFFECTIVENESS = 1.0
 
+
 @ranked_at("R", 0)
 def _blade_of_the_exile(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     value = _R_BONUS_AD_RATIO * float(ctx.stat("bonus_attack_damage") or 0.0)
     ctx.stats["attack_damage"] = float(ctx.stat("attack_damage") or 0.0) + value
-    ctx.stats["bonus_attack_damage"] = (float(ctx.stat("bonus_attack_damage") or 0.0) + value)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical",)
+    ctx.stats["bonus_attack_damage"] = float(ctx.stat("bonus_attack_damage") or 0.0) + value
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical")
     entry["stat_buff"] = {"bonus_attack_damage": value}
     entry["detail"] = (
         f"+{value:g} bonus attack damage ({_R_BONUS_AD_RATIO * 100:g}% of "
@@ -30,13 +31,16 @@ def _blade_of_the_exile(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
     )
     return entry
 
+
 _blade_of_the_exile.phase = BUFF
+
 
 @ability_slot("P")
 def _runic_blade(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     percent = extract_named(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target)
     per_hit = float(ctx.stat("attack_damage") or 0.0) * percent / 100.0
-    return on_hit_entry(ability_name(ability), per_hit, "physical", crit_effectiveness=_RUNIC_BLADE_CRIT_EFFECTIVENESS,)
+    return on_hit_entry(ability_name(ability), per_hit, "physical", crit_effectiveness=_RUNIC_BLADE_CRIT_EFFECTIVENESS)
+
 
 _runic_blade.phase = ONHIT
 

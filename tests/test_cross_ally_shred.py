@@ -13,20 +13,12 @@ def _tank_enemy() -> dict:
         "champion": "Ornn",
         "level": 18,
         "role": "top",
-        "items": [
-            "Warmog's Armor",
-            "Sunfire Aegis",
-            "Thornmail",
-            "Frozen Heart",
-            "Kaenic Rookern",
-        ],
+        "items": ["Warmog's Armor", "Sunfire Aegis", "Thornmail", "Frozen Heart", "Kaenic Rookern"],
         "boots": "Plated Steelcaps",
     }
 
 
-def _last_live_main_event(
-    res: dict, damage_type: str, t_min: float, t_max: float
-) -> dict:
+def _last_live_main_event(res: dict, damage_type: str, t_min: float, t_max: float) -> dict:
     events = [
         e
         for e in res["combat"]["events"]
@@ -138,9 +130,7 @@ def test_two_black_cleavers_do_not_double_stack() -> None:
     e2 = _last_live_main_event(r2, "physical", 4.0, 8.0)
     assert len(e1["support_resistance_reduction"]) == 1
     assert len(e2["support_resistance_reduction"]) == 1
-    assert e2["support_resistance_reduction"][0]["factor"] == pytest.approx(
-        e1["support_resistance_reduction"][0]["factor"]
-    )
+    assert e2["support_resistance_reduction"][0]["factor"] == pytest.approx(e1["support_resistance_reduction"][0]["factor"])
 
 
 def test_corki_and_renekton_shreds_propagate_and_chain_in_league_order() -> None:
@@ -205,15 +195,8 @@ def test_corki_and_renekton_shreds_propagate_and_chain_in_league_order() -> None
 
     # Flat reduction must apply before percent reduction, chaining on reduced armor.
     shreds = e_both["support_resistance_reduction"]
-    assert [s["type"] for s in shreds] == [
-        "armor_reduction_flat",
-        "armor_reduction_percent",
-    ]
-    ornn_ar = next(
-        p["stats"]["armor"]
-        for p in r_both["combat"]["participants"]
-        if p["champion"] == "Ornn"
-    )
+    assert [s["type"] for s in shreds] == ["armor_reduction_flat", "armor_reduction_percent"]
+    ornn_ar = next(p["stats"]["armor"] for p in r_both["combat"]["participants"] if p["champion"] == "Ornn")
     after_flat = reduce_resistance(ornn_ar, 0.0, shreds[0]["flat"])
     after_pct = reduce_resistance(after_flat, shreds[1]["fraction"] * 100.0)
     expected_total = rescale_mitigated(1.0, ornn_ar, after_pct)

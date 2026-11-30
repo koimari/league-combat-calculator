@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from . import item_effects, rune_effects
 from .reference_vocabulary import VALUE_REGISTRIES, ValueRefError, ValueRegistry
 
+
 @dataclass(frozen=True, slots=True)
 class SourceReceipt:
     url: str
@@ -21,6 +22,7 @@ class SourceReceipt:
             raise ValueRefError("SourceReceipt revision_id must not be negative")
         if not self.revision_timestamp.strip():
             raise ValueRefError("SourceReceipt revision_timestamp must not be empty")
+
 
 def live_registry(registry: ValueRegistry) -> Mapping[str, Mapping[str, object]]:
     if registry == "ITEM_EFFECTS":

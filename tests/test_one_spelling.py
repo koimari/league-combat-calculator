@@ -8,14 +8,7 @@ import ast
 
 import pytest
 
-from scripts.one_spelling import (
-    ALLOWED,
-    NAME_ONLY,
-    RESPELLED,
-    ROOT,
-    defined_names,
-    scan,
-)
+from scripts.one_spelling import ALLOWED, NAME_ONLY, RESPELLED, ROOT, defined_names, scan
 from src.calculator import quantity
 
 #: A module that misspells both kinds of rule, so a rule silently dropped from

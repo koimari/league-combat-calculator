@@ -9,6 +9,7 @@ from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import proc_damage, simple_damage
 
+
 @ranked_slot
 def _twilight_shroud(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     duration = extract_value(ability, "Shroud Duration", rank)
@@ -24,6 +25,7 @@ def _twilight_shroud(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
         "resource_maximum_bonus_duration": duration,
         "detail": "Restores 100 energy and raises maximum energy by 100",
     }
+
 
 @ranked_slot
 def _perfect_execution(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -41,9 +43,10 @@ def _perfect_execution(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict
         "magic",
         parts=(
             DamagePart("magic", r1_damage, time_offset=0.25),
-            DamagePart("magic", hp_scaled_damage=lambda missing: r2_min + span * missing, time_offset=2.75,),
+            DamagePart("magic", hp_scaled_damage=lambda missing: r2_min + span * missing, time_offset=2.75),
         ),
     )
+
 
 SLOTS = {
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic"),
@@ -51,10 +54,7 @@ SLOTS = {
     "E": simple_damage(attr="Total Magic Damage", dmg_type="magic"),
     "R": _perfect_execution,
     "P": proc_damage(
-        per_proc=level_row("Bonus Magic Damage"),
-        dmg_type="magic",
-        count_option=PASSIVE_PROCS_OPTION,
-        phase_order_events=True,
+        per_proc=level_row("Bonus Magic Damage"), dmg_type="magic", count_option=PASSIVE_PROCS_OPTION, phase_order_events=True
     ),
 }
 

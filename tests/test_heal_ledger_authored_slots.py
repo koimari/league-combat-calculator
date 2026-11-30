@@ -29,10 +29,7 @@ from src.calculator.data_fetcher import get_champion
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.healing import derive_self_healing
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.stats import calculate_total_stats
 from src.calculator.support_effects import derive_ally_effects
 from src.calculator.support_scan import _MODULE_AUTHORED_HEAL_SLOTS
@@ -83,48 +80,22 @@ def _fight(
         },
         deterministic=True,
     )
-    enemies = [
-        ChampionLoadout(
-            champion="Ahri",
-            level=18,
-            role="mid",
-            ability_ranks={"E": 0},
-        ).resolve()
-    ]
-    allies = (
-        [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()]
-        if with_ally
-        else []
-    )
+    enemies = [ChampionLoadout(champion="Ahri", level=18, role="mid", ability_ranks={"E": 0}).resolve()]
+    allies = [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()] if with_ally else []
     stats = calculate_total_stats(data, 18, [], role="mid")
     defenses = resolve_starting_defenses(champion, 18, stats, [])
-    return build_participant_timeline(
-        data,
-        18,
-        [],
-        params,
-        main_stats=stats,
-        main_defenses=defenses,
-        enemies=enemies,
-        allies=allies,
-    )
+    return build_participant_timeline(data, 18, [], params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=allies)
 
 
 def _main_heals(res: dict, source: str) -> list[dict]:
-    return [
-        event
-        for event in res["healing_events"]
-        if event.get("attacker") == "main" and str(event.get("source", "")) == source
-    ]
+    return [event for event in res["healing_events"] if event.get("attacker") == "main" and str(event.get("source", "")) == source]
 
 
 def _support_heals(res: dict, source: str) -> list[dict]:
     return [
         event
         for event in res["support_events"]
-        if event.get("attacker") == "main"
-        and event.get("kind") == "heal"
-        and source in str(event.get("source", ""))
+        if event.get("attacker") == "main" and event.get("kind") == "heal" and source in str(event.get("source", ""))
     ]
 
 
@@ -145,24 +116,14 @@ def test_scanner_emits_no_heal_packet_for_registry_slots(champion, slot):
     """The mechanical acceptance gate: the generic scanner never re-derives
     a slot the champion heal rule owns.  Shields on the same slot stay
     scanner-owned (Sona W's Melody shield)."""
-    effects = derive_ally_effects(
-        get_champion(champion),
-        18,
-        {"ability_power": 0.0, "health": 2000.0},
-        [{"slot": slot, "time": 1.0}],
-    )
+    effects = derive_ally_effects(get_champion(champion), 18, {"ability_power": 0.0, "health": 2000.0}, [{"slot": slot, "time": 1.0}])
     assert [e for e in effects if e["kind"] == "heal" and e["slot"] == slot] == []
 
 
 def test_sona_w_melody_shield_stays_scanner_owned():
     """Sona W is in the heal registry but its Melody shield has no module
     author, so the scanner still emits the sourced shield packet."""
-    effects = derive_ally_effects(
-        get_champion("Sona"),
-        18,
-        {"ability_power": 0.0, "health": 2000.0},
-        [{"slot": "W", "time": 1.0}],
-    )
+    effects = derive_ally_effects(get_champion("Sona"), 18, {"ability_power": 0.0, "health": 2000.0}, [{"slot": "W", "time": 1.0}])
     shields = [e for e in effects if e["kind"] == "shield" and e["slot"] == "W"]
     assert len(shields) == 1
     assert shields[0]["amount"] == pytest.approx(105.0)
@@ -173,12 +134,7 @@ def test_rakan_q_scanner_packet_targets_allies_only():
     """Rakan Q's scanner packet stays at its own (rank-indexed) amount but
     targets ALLIES ONLY: the champion rule owns the self heal (per-level
     210), so the packet must not double-grant the self."""
-    effects = derive_ally_effects(
-        get_champion("Rakan"),
-        18,
-        {"ability_power": 0.0, "health": 2000.0},
-        [{"slot": "Q", "time": 1.0}],
-    )
+    effects = derive_ally_effects(get_champion("Rakan"), 18, {"ability_power": 0.0, "health": 2000.0}, [{"slot": "Q", "time": 1.0}])
     heals = [e for e in effects if e["kind"] == "heal" and e["slot"] == "Q"]
     assert len(heals) == 1
     assert heals[0]["amount"] == pytest.approx(80.0)
@@ -210,15 +166,11 @@ def test_sona_w_heals_self_once_and_fans_out_one_ally_clone():
     assert clone["time"] == self_heal["time"]
     assert clone["source_event_id"] == self_heal["event_id"]
     assert clone["event_id"] == f'{self_heal["event_id"]}:ally:1'
-    assert survival_of(res, "ally:Ashe")["healing_received"] == pytest.approx(
-        90.0, abs=0.06
-    )
+    assert survival_of(res, "ally:Ashe")["healing_received"] == pytest.approx(90.0, abs=0.06)
 
     res_1v1 = _fight("Sona")
     assert len(_main_heals(res_1v1, "Aria of Perseverance")) == 1
-    assert survival_of(res_1v1, "main")["healing_received"] == pytest.approx(
-        90.0, abs=0.06
-    )
+    assert survival_of(res_1v1, "main")["healing_received"] == pytest.approx(90.0, abs=0.06)
     assert _support_heals(res_1v1, "Aria of Perseverance") == []
 
 
@@ -242,16 +194,12 @@ def test_janna_r_heals_self_in_sourced_ticks_and_fans_out_every_tick():
         assert clone["source_event_id"] == self_event["event_id"]
         assert clone["event_id"] == f'{self_event["event_id"]}:ally:1'
     assert sum(clone["raw_amount"] for clone in clones) == pytest.approx(600.0, abs=0.6)
-    assert survival_of(res, "ally:Ashe")["healing_received"] == pytest.approx(
-        sum(clone["applied_amount"] for clone in clones), abs=0.6
-    )
+    assert survival_of(res, "ally:Ashe")["healing_received"] == pytest.approx(sum(clone["applied_amount"] for clone in clones), abs=0.6)
 
     res_1v1 = _fight("Janna")
     one_v_one_heals = _main_heals(res_1v1, "Monsoon")
     assert len(one_v_one_heals) == 12
-    assert sum(event["raw_amount"] for event in one_v_one_heals) == pytest.approx(
-        600.0, abs=0.6
-    )
+    assert sum(event["raw_amount"] for event in one_v_one_heals) == pytest.approx(600.0, abs=0.6)
     assert survival_of(res_1v1, "main")["healing_received"] == pytest.approx(
         sum(event["applied_amount"] for event in one_v_one_heals), abs=0.6
     )
@@ -290,18 +238,14 @@ def test_irelia_q_heals_self_once_at_the_sourced_ad_share():
     rank); the scanner's cast-time packet is gone, so one cast pays the
     self heal exactly once."""
     stats = calculate_total_stats(get_champion("Irelia"), 18, [], role="mid")
-    expected = extract_named(
-        get_champion("Irelia")["abilities"]["Q"][0], "Heal", 5, stats, {}
-    )
+    expected = extract_named(get_champion("Irelia")["abilities"]["Q"][0], "Heal", 5, stats, {})
     assert expected == pytest.approx(16.12)
 
     res = _fight("Irelia", with_ally=True)
     heals = _main_heals(res, "Bladesurge")
     assert len(heals) == 1
     assert heals[0]["amount"] == pytest.approx(expected, abs=0.06)
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Bladesurge") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -379,9 +323,7 @@ def test_ekko_r_heals_self_once_at_the_minimum_heal_row():
     heals = _main_heals(res, "Chronobreak")
     assert len(heals) == 1
     assert heals[0]["amount"] == pytest.approx(200.0, abs=0.06)
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Chronobreak") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -394,9 +336,7 @@ def test_gangplank_w_heals_self_once_with_the_missing_health_formula():
     heals = _main_heals(res, "Remove Scurvy")
     assert len(heals) == 1
     assert heals[0]["applied_amount"] >= 145.0
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Remove Scurvy") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -408,9 +348,7 @@ def test_khazix_w_heals_self_once_at_the_rank_row():
     heals = _main_heals(res, "Void Spike")
     assert len(heals) == 1
     assert heals[0]["amount"] == pytest.approx(135.0, abs=0.06)
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Void Spike") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -435,9 +373,7 @@ def test_sylas_w_heals_self_once_and_never_an_ally():
     heals = _main_heals(res, "Kingslayer")
     assert len(heals) == 1
     assert 100.0 <= heals[0]["applied_amount"] <= 200.0
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Kingslayer") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -449,9 +385,7 @@ def test_tryndamere_q_heals_self_once_at_the_zero_fury_row():
     heals = _main_heals(res, "Bloodlust")
     assert len(heals) == 1
     assert heals[0]["amount"] == pytest.approx(70.0, abs=0.06)
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Bloodlust") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -464,9 +398,7 @@ def test_talon_q_heals_self_once_at_the_per_level_row():
     heals = _main_heals(res, "Noxian Diplomacy")
     assert len(heals) == 1
     assert heals[0]["amount"] == pytest.approx(55.0, abs=0.06)
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Noxian Diplomacy") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -479,9 +411,7 @@ def test_yorick_q_heals_self_once_with_the_missing_health_formula():
     heals = _main_heals(res, "Last Rites")
     assert len(heals) == 1
     assert heals[0]["applied_amount"] > 0.0
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        heals[0]["applied_amount"], abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(heals[0]["applied_amount"], abs=0.06)
     assert _support_heals(res, "Last Rites") == []
     assert survival_of(res, "ally:Ashe")["healing_received"] == 0.0
 
@@ -501,14 +431,7 @@ def test_kindred_w_hunters_vigor_heals_self_on_the_next_auto_and_never_an_ally()
     # Lamb's Respite scanner packet — a separate consistent-split slot
     # outside this issue's scope)
 
-    sustained = _fight(
-        "Kindred",
-        with_ally=True,
-        duration=8.0,
-        auto_uptime=1.0,
-        include_autos=True,
-        options=full,
-    )
+    sustained = _fight("Kindred", with_ally=True, duration=8.0, auto_uptime=1.0, include_autos=True, options=full)
     vigors = _main_heals(sustained, "Hunter's Vigor")
     assert len(vigors) == 1
     assert vigors[0]["applied_amount"] > 0.0
@@ -521,35 +444,22 @@ def test_rakan_q_self_heal_wins_at_210_and_scanner_ally_branch_stays_at_80():
     branch stays at its own rank-indexed amount (80).  1v1: exactly one
     self heal at 210 and no scanner packet; roster: self 210 once and one
     80 ally packet."""
-    res = _fight(
-        "Rakan",
-        with_ally=True,
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-    )
+    res = _fight("Rakan", with_ally=True, ranks={"Q": 5, "W": 5, "E": 5, "R": 0})
     self_heals = _main_heals(res, "Gleaming Quill")
     assert len(self_heals) == 1
     assert self_heals[0]["amount"] == pytest.approx(210.0, abs=0.06)
     assert self_heals[0]["time"] == pytest.approx(3.0)
-    assert survival_of(res, "main")["healing_received"] == pytest.approx(
-        210.0, abs=0.06
-    )
+    assert survival_of(res, "main")["healing_received"] == pytest.approx(210.0, abs=0.06)
     ally_heals = _support_heals(res, "Gleaming Quill")
     assert len(ally_heals) == 1
     assert ally_heals[0]["amount"] == pytest.approx(80.0, abs=0.06)
     assert ally_heals[0]["target"] == "ally:Ashe"
     assert ally_heals[0]["target_scope"] == "all_teammates"
-    assert survival_of(res, "ally:Ashe")["healing_received"] == pytest.approx(
-        80.0, abs=0.06
-    )
+    assert survival_of(res, "ally:Ashe")["healing_received"] == pytest.approx(80.0, abs=0.06)
 
-    res_1v1 = _fight(
-        "Rakan",
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 0},
-    )
+    res_1v1 = _fight("Rakan", ranks={"Q": 5, "W": 5, "E": 5, "R": 0})
     assert len(_main_heals(res_1v1, "Gleaming Quill")) == 1
-    assert survival_of(res_1v1, "main")["healing_received"] == pytest.approx(
-        210.0, abs=0.06
-    )
+    assert survival_of(res_1v1, "main")["healing_received"] == pytest.approx(210.0, abs=0.06)
     assert _support_heals(res_1v1, "Gleaming Quill") == []
 
 
@@ -565,34 +475,16 @@ def test_compiled_score_path_matches_legacy_receipt(champion):
     roster."""
     for with_ally in (False, True):
         data = get_champion(champion)
-        params = FightParams.from_request(
-            {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-        )
+        params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
         enemies = [ChampionLoadout(champion="Ahri", level=18, role="mid").resolve()]
-        allies = (
-            [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()]
-            if with_ally
-            else []
-        )
+        allies = [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()] if with_ally else []
         stats = calculate_total_stats(data, 18, [], role="mid")
         defenses = resolve_starting_defenses(champion, 18, stats, [])
 
         timeline = partial(
-            build_participant_timeline,
-            data,
-            18,
-            [],
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=enemies,
-            allies=allies,
+            build_participant_timeline, data, 18, [], params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=allies
         )
 
         legacy_score = timeline(include_receipt=False)
-        fast = timeline(
-            pair_result_cache={},
-            include_receipt=False,
-            search_context=CoupledSearchContext(),
-        )
+        fast = timeline(pair_result_cache={}, include_receipt=False, search_context=CoupledSearchContext())
         assert fast == legacy_score

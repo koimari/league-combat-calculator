@@ -15,11 +15,7 @@ SAMPLE = ("Sion", "Vi", "Karthus", "Garen", "Kog'Maw")
 
 @pytest.mark.parametrize("champion", SAMPLE)
 def test_the_sample_obeys_every_property(champion: str) -> None:
-    unexplained = [
-        violation
-        for violation in sweep.sweep_champion(champion)
-        if violation.key not in sweep.ACKNOWLEDGED
-    ]
+    unexplained = [violation for violation in sweep.sweep_champion(champion) if violation.key not in sweep.ACKNOWLEDGED]
     assert unexplained == []
 
 

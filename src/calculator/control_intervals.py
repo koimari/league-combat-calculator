@@ -7,19 +7,23 @@ from .crowd_control_eligibility import KNOWN_CONTROL_KINDS
 
 _EPS = 1e-9
 
+
 def _interval_bounds(interval: Mapping[str, Any]) -> tuple[float, float]:
     start = float(interval.get("start", 0.0) or 0.0)
     end = float(interval.get("end", 0.0) or 0.0)
     return start, end
 
+
 def _interval_kind(interval: Mapping[str, Any]) -> str:
     return str(interval.get("kind", "") or "").strip().lower()
+
 
 def interval_active(interval: Mapping[str, Any], at: float) -> bool:
     start, end = _interval_bounds(interval)
     return start <= at + _EPS and end > at + _EPS
 
-def merged_spans(spans: Iterable[tuple[float, float]],) -> tuple[tuple[float, float], ...]:
+
+def merged_spans(spans: Iterable[tuple[float, float]]) -> tuple[tuple[float, float], ...]:
     merged: list[list[float]] = []
     for start, end in sorted(spans):
         if merged and start <= merged[-1][1]:
@@ -27,6 +31,7 @@ def merged_spans(spans: Iterable[tuple[float, float]],) -> tuple[tuple[float, fl
         else:
             merged.append([start, end])
     return tuple((start, end) for start, end in merged)
+
 
 def held_span(intervals: Sequence[Mapping[str, Any]], at: float, *, began_before: bool = False) -> tuple[float, float] | None:
     if not intervals:
@@ -37,9 +42,11 @@ def held_span(intervals: Sequence[Mapping[str, Any]], at: float, *, began_before
             return start, end
     return None
 
+
 def free_at(intervals: Sequence[Mapping[str, Any]], at: float) -> float | None:
     span = held_span(intervals, at)
     return None if span is None else span[1]
+
 
 def merged_interval_duration(intervals: Sequence[Mapping[str, Any]]) -> float:
     if not intervals:
@@ -50,6 +57,7 @@ def merged_interval_duration(intervals: Sequence[Mapping[str, Any]]) -> float:
         if end > 0.0:
             total += end - max(0.0, start)
     return max(0.0, total)
+
 
 def movement_entry(declaration: Mapping[str, Any]) -> dict[str, Any] | None:
     movement = declaration.get("movement")
@@ -62,10 +70,9 @@ def movement_entry(declaration: Mapping[str, Any]) -> dict[str, Any] | None:
         "source_atoms": [dict(atom) for atom in movement.get("source_atoms", ())],
     }
 
+
 def truncate_intervals(
-    intervals: Iterable[Mapping[str, Any]],
-    activation_time: float,
-    eligible_kinds: Iterable[str],
+    intervals: Iterable[Mapping[str, Any]], activation_time: float, eligible_kinds: Iterable[str]
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     activation = float(activation_time)
     eligible = frozenset(str(kind) for kind in eligible_kinds)

@@ -11,10 +11,9 @@ from ..ability_atoms import declared_payload, required_declaration
 from ..ability_prose import CachedSentence
 
 _STACK_SENTENCE = re.compile(
-    r"apply a stack of [^.]*?for (?P<seconds>\d+(?:\.\d+)?) seconds"
-    r"[^.]*?stacking up to (?P<stacks>\d+) times",
-    re.IGNORECASE,
+    r"apply a stack of [^.]*?for (?P<seconds>\d+(?:\.\d+)?) seconds" r"[^.]*?stacking up to (?P<stacks>\d+) times", re.IGNORECASE
 )
+
 
 def cached_stack_terms(ability: Mapping[str, Any], *, owner: str) -> tuple[float, int]:
     return CachedSentence(
@@ -24,6 +23,7 @@ def cached_stack_terms(ability: Mapping[str, Any], *, owner: str) -> tuple[float
             "('apply a stack of ... for N seconds ... stacking up to N times')"
         ),
     ).stack_terms(ability)
+
 
 @dataclass(frozen=True)
 class ArmedProcRule:
@@ -54,25 +54,24 @@ class ArmedProcRule:
             )
         if self.hits_required > 0 and not (self.stacks_from_swings or self.stacks_from_ability_hits):
             raise ValueError(
-                "ArmedProcRule counts hits but names no stream to count them "
-                "from; a counter with no input never reaches its threshold"
+                "ArmedProcRule counts hits but names no stream to count them " "from; a counter with no input never reaches its threshold"
             )
         if self.retained_at_threshold and self.hits_required <= 0:
             raise ValueError(
-                "ArmedProcRule retains its stacks at a threshold but names no "
-                "hits_required, so there is no threshold to stand at"
+                "ArmedProcRule retains its stacks at a threshold but names no " "hits_required, so there is no threshold to stand at"
             )
         if self.hits_required > self.max_stacks:
             raise ValueError(
-                f"ArmedProcRule needs {self.hits_required} stacks to proc but "
-                f"holds at most {self.max_stacks}, so it never procs"
+                f"ArmedProcRule needs {self.hits_required} stacks to proc but " f"holds at most {self.max_stacks}, so it never procs"
             )
+
 
 def _optional(payload: Mapping[str, Any], key: str) -> float:
     value = payload.get(key)
     return 0.0 if value is None else float(value)
 
-def declared_rule(ability_damages: Mapping[str, Any],) -> tuple[str, ArmedProcRule] | None:
+
+def declared_rule(ability_damages: Mapping[str, Any]) -> tuple[str, ArmedProcRule] | None:
     declared = declared_payload(ability_damages, "armed_procs", one="one swing stream has one empowering innate")
     if declared is None:
         return None
@@ -96,10 +95,9 @@ def declared_rule(ability_damages: Mapping[str, Any],) -> tuple[str, ArmedProcRu
         armed_at_start=bool(required("armed_at_start")),
     )
 
+
 def _held_stack_spans(
-    rule: ArmedProcRule,
-    swing_times: Sequence[float],
-    ability_hit_times: Sequence[float],
+    rule: ArmedProcRule, swing_times: Sequence[float], ability_hit_times: Sequence[float]
 ) -> tuple[tuple[float, float], ...]:
     events: list[float] = []
     if rule.stacks_from_swings:
@@ -124,11 +122,9 @@ def _held_stack_spans(
         spans.append((reached, stacks[0] if stacks else float("inf")))
     return tuple(spans)
 
+
 def counted_hit_times(
-    rule: ArmedProcRule,
-    swing_times: Sequence[float],
-    ability_hit_times: Sequence[float],
-    cast_times: Sequence[tuple[str, float]] = (),
+    rule: ArmedProcRule, swing_times: Sequence[float], ability_hit_times: Sequence[float], cast_times: Sequence[tuple[str, float]] = ()
 ) -> tuple[float, ...]:
     if rule.arming_slots:
         return _marked_counted_hit_times(rule, swing_times, ability_hit_times, cast_times)
@@ -156,11 +152,9 @@ def counted_hit_times(
             stacks.clear()
     return tuple(procs)
 
+
 def _marked_counted_hit_times(
-    rule: ArmedProcRule,
-    swing_times: Sequence[float],
-    ability_hit_times: Sequence[float],
-    cast_times: Sequence[tuple[str, float]],
+    rule: ArmedProcRule, swing_times: Sequence[float], ability_hit_times: Sequence[float], cast_times: Sequence[tuple[str, float]]
 ) -> tuple[float, ...]:
     marks = sorted(time for slot, time in cast_times if slot in rule.arming_slots)
     hits: list[float] = []
@@ -188,11 +182,9 @@ def _marked_counted_hit_times(
             marked_until = -1.0
     return tuple(procs)
 
+
 def stack_levels_for_casts(
-    rule: ArmedProcRule,
-    cast_times: Sequence[float],
-    swing_times: Sequence[float],
-    ability_hit_times: Sequence[float],
+    rule: ArmedProcRule, cast_times: Sequence[float], swing_times: Sequence[float], ability_hit_times: Sequence[float]
 ) -> tuple[int, ...]:
     hits: list[float] = []
     if rule.stacks_from_swings:
@@ -203,19 +195,17 @@ def stack_levels_for_casts(
     levels: list[int] = []
     for cast in cast_times:
         if rule.collects_after_cast:
-            end = (cast + rule.stack_seconds if rule.stack_seconds > 0.0 else float("inf"))
+            end = cast + rule.stack_seconds if rule.stack_seconds > 0.0 else float("inf")
             landed = sum(1 for hit in hits if cast < hit <= end)
         else:
-            start = (cast - rule.stack_seconds if rule.stack_seconds > 0.0 else -float("inf"))
+            start = cast - rule.stack_seconds if rule.stack_seconds > 0.0 else -float("inf")
             landed = sum(1 for hit in hits if start <= hit < cast)
         levels.append(min(landed, rule.max_stacks))
     return tuple(levels)
 
+
 def armed_swing_times(
-    rule: ArmedProcRule,
-    cast_times: Sequence[tuple[str, float]],
-    swing_times: Sequence[float],
-    ability_hit_times: Sequence[float] = (),
+    rule: ArmedProcRule, cast_times: Sequence[tuple[str, float]], swing_times: Sequence[float], ability_hit_times: Sequence[float] = ()
 ) -> tuple[float, ...]:
     if rule.retained_at_threshold:
         spans = _held_stack_spans(rule, swing_times, ability_hit_times)
@@ -253,10 +243,8 @@ def armed_swing_times(
             empowered.append(swing)
     return tuple(empowered)
 
+
 def armed_swing_count(
-    rule: ArmedProcRule,
-    cast_times: Sequence[tuple[str, float]],
-    swing_times: Sequence[float],
-    ability_hit_times: Sequence[float] = (),
+    rule: ArmedProcRule, cast_times: Sequence[tuple[str, float]], swing_times: Sequence[float], ability_hit_times: Sequence[float] = ()
 ) -> int:
     return len(armed_swing_times(rule, cast_times, swing_times, ability_hit_times))

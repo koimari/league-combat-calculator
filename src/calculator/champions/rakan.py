@@ -16,12 +16,14 @@ _P_SHIELD_BASE_LEVEL_18 = 247.94
 _P_SHIELD_AP_RATIO = 0.95
 _P_SHIELD_DURATION_SECONDS = 10.0
 
+
 def _p_shield_amount(level: int, ability_power: float) -> float:
     base = _P_SHIELD_BASE_LEVEL_1 + (_P_SHIELD_BASE_LEVEL_18 - _P_SHIELD_BASE_LEVEL_1) * ((level - 1) / 17.0)
     return base + _P_SHIELD_AP_RATIO * ability_power
 
+
 def _q_with_p_shield(ctx: Any) -> dict[str, Any] | None:
-    entry = simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit",)(ctx)
+    entry = simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit")(ctx)
     if entry is None or int(entry.get("rank", 0) or 0) < 1:
         return entry
     shield = _p_shield_amount(ctx.level, ctx.stat("ability_power"))
@@ -37,17 +39,15 @@ def _q_with_p_shield(ctx: Any) -> dict[str, Any] | None:
         ),
     )
 
+
 SLOTS = {
     "Q": _q_with_p_shield,
     "W": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": with_control(
-        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
-        duration_attr="Disable Duration",
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"), duration_attr="Disable Duration"
     ),
     "E": support_cast(
-        default_name="Battle Dance",
-        detail="Ally shield (sourced by the support scanner); the free "
-        "recast within 5s is not modeled.",
+        default_name="Battle Dance", detail="Ally shield (sourced by the support scanner); the free " "recast within 5s is not modeled."
     ),
 }
 
@@ -57,6 +57,7 @@ parse_abilities = build_parser(SLOTS, "Rakan", cc_kinds=MODULE_CC)
 
 MODULE_COVERAGE = coverage()
 COVERAGE_CHANNELS = {"P": ("self_shield_events",)}
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -69,5 +70,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 {"time": _row_time(event) + 3.0, "amount": heal, "source": "Gleaming Quill", "kind": "champion_ability", "actor_wide": True}
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Rakan")(derive_self_healing)

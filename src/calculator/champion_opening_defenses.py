@@ -16,14 +16,16 @@ _CHAMPION_REVIVE_SOURCES = {"Anivia": "Rebirth", "Zac": "Cell Division", "Zilean
 
 _GALIO = "Galio"
 
+
 def _apply_galio(ledger: _DefenseLedger, champion_name: str, level: int, stats: Mapping[str, float]) -> None:
     if champion_name != _GALIO or get_ability_rank("W", level, _GALIO) < 1:
         return
     maximum_health = float(stats["health"])
-    percent = (_GALIO_SHIELD_MIN_PERCENT + (_GALIO_SHIELD_MAX_PERCENT - _GALIO_SHIELD_MIN_PERCENT) * (level - 1) / 17.0)
+    percent = _GALIO_SHIELD_MIN_PERCENT + (_GALIO_SHIELD_MAX_PERCENT - _GALIO_SHIELD_MIN_PERCENT) * (level - 1) / 17.0
     ledger.write(DefenseField.MAGIC_SHIELD, maximum_health * percent / 100.0)
     ledger.notes.append(_GALIO_NOTE)
-    ledger.cite(DefenseMechanic.SHIELD_OF_DURAND, _GALIO, DEFENSE_RECEIPTS[DefenseMechanic.SHIELD_OF_DURAND],)
+    ledger.cite(DefenseMechanic.SHIELD_OF_DURAND, _GALIO, DEFENSE_RECEIPTS[DefenseMechanic.SHIELD_OF_DURAND])
+
 
 def _champion_starting_revive(champion_name: str, level: int, stats: dict[str, float]) -> dict[str, float]:
 
@@ -35,11 +37,12 @@ def _champion_starting_revive(champion_name: str, level: int, stats: dict[str, f
         return {}
     return resolver(level, stats)
 
+
 def _apply_champion_revive(ledger: _DefenseLedger, champion_name: str, level: int, stats: dict[str, float]) -> None:
     fields = _champion_starting_revive(champion_name, level, stats)
     if not fields:
         return
-    ledger.write(DefenseField.REVIVE_HEALTH_AMOUNT, float(fields["revive_health_amount"]),)
+    ledger.write(DefenseField.REVIVE_HEALTH_AMOUNT, float(fields["revive_health_amount"]))
     ledger.write(DefenseField.REVIVE_DELAY, float(fields["revive_delay"]))
     ledger.write(DefenseField.REVIVE_COOLDOWN, float(fields["revive_cooldown"]))
     ledger.write(DefenseField.REVIVE_SOURCE, _CHAMPION_REVIVE_SOURCES[champion_name])

@@ -4,8 +4,23 @@ from collections.abc import Callable, Sequence
 from functools import partial
 
 from ..item_behavior import (
-    AbsoluteWindow, BehaviorRule, BuildContext, DeltaAmpRule, EngineLane, Fixed, KernelField, LivePredicate, Magnitude,
-    MeleeRangedSplit, PartAmpRule, RampModel, RampPerSecond, RampPerStack, StatScaled, TargetBonusHealthScaled, TriggerWindow,
+    AbsoluteWindow,
+    BehaviorRule,
+    BuildContext,
+    DeltaAmpRule,
+    EngineLane,
+    Fixed,
+    KernelField,
+    LivePredicate,
+    Magnitude,
+    MeleeRangedSplit,
+    PartAmpRule,
+    RampModel,
+    RampPerSecond,
+    RampPerStack,
+    StatScaled,
+    TargetBonusHealthScaled,
+    TriggerWindow,
     compiled_value,
 )
 from ..value_ref import resolve
@@ -24,6 +39,7 @@ WINDOW_END_FIELD = "window_end"
 WINDOW_DURATION_FIELD = "window_duration"
 
 LIVE_THRESHOLD_FIELD = "live_threshold"
+
 
 def magnitude_fraction(magnitude: Magnitude, ctx: BuildContext) -> float:
     match magnitude:
@@ -47,13 +63,14 @@ def magnitude_fraction(magnitude: Magnitude, ctx: BuildContext) -> float:
             )
         case _:
             raise InterpretationError(
-                f"{type(magnitude).__name__} has no delta-amp arithmetic yet; the "
-                "slice that declares a rule with it owns the branch"
+                f"{type(magnitude).__name__} has no delta-amp arithmetic yet; the " "slice that declares a rule with it owns the branch"
             )
+
 
 def _melee_ranged_split(magnitude: MeleeRangedSplit, ctx: BuildContext) -> float:
     reference = magnitude.melee if ctx.holder_is_melee else magnitude.ranged
     return resolve(reference, ctx.level)
+
 
 def _ramp_per_second(magnitude: RampPerSecond, ctx: BuildContext) -> float:
     per_second = resolve(magnitude.per_second, ctx.level)
@@ -61,15 +78,16 @@ def _ramp_per_second(magnitude: RampPerSecond, ctx: BuildContext) -> float:
     stacks = min(ctx.fight_duration_seconds, maximum / per_second)
     return per_second * stacks / 2.0
 
+
 def _target_bonus_health_scaled(magnitude: TargetBonusHealthScaled, ctx: BuildContext) -> float:
     maximum = resolve(magnitude.maximum, ctx.level)
     cap = resolve(magnitude.bonus_health_cap, ctx.level)
     if cap <= 0.0:
         raise InterpretationError(
-            f"{ctx.owner}: a target-bonus-health cap must be positive; a "
-            "non-positive one is a registry defect, not a full-strength amp"
+            f"{ctx.owner}: a target-bonus-health cap must be positive; a " "non-positive one is a registry defect, not a full-strength amp"
         )
     return max(0.0, maximum) * min(max(0.0, ctx.target_bonus_health) / cap, 1.0)
+
 
 def _ramp_per_stack(magnitude: RampPerStack, ctx: BuildContext) -> float:
     if magnitude.model is not RampModel.EXACT:
@@ -84,13 +102,15 @@ def _ramp_per_stack(magnitude: RampPerStack, ctx: BuildContext) -> float:
     stacks = min(max_stacks, max(1, int(ctx.fight_duration_seconds / seconds_per_stack)))
     return per_stack * stacks
 
-def _magnitude_fields(magnitude: Magnitude, ctx: BuildContext, field: Callable[[str, float], KernelField],) -> tuple[KernelField, ...]:
+
+def _magnitude_fields(magnitude: Magnitude, ctx: BuildContext, field: Callable[[str, float], KernelField]) -> tuple[KernelField, ...]:
     if isinstance(magnitude, StatScaled):
         return (
             field(AMP_BASE_FRACTION_FIELD, resolve(magnitude.base, ctx.level)),
             field(AMP_PER_HUNDRED_STAT_FIELD, resolve(magnitude.per_hundred, ctx.level)),
         )
     return (field(AMP_FRACTION_FIELD, magnitude_fraction(magnitude, ctx)),)
+
 
 def amp_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
@@ -109,6 +129,7 @@ def amp_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple
         fields.append(field(WINDOW_DURATION_FIELD, resolve(payload.activation.duration, ctx.level)))
     return tuple(fields)
 
+
 def _declared_field(rule: BehaviorRule, fields: Sequence[KernelField], name: str) -> float:
-    missing = (f"{rule.mechanic_id} compiles no {name!r} field; the " "engine asked its declaration a question it does not answer")
+    missing = f"{rule.mechanic_id} compiles no {name!r} field; the " "engine asked its declaration a question it does not answer"
     return compiled_value(fields, name, InterpretationError, missing)

@@ -5,8 +5,9 @@ from .module_helpers import ability_slot, ranked_slot
 from .shared_mechanics import reduced_secondary_hits
 from .slot_control import with_control
 from .slot_entries import damage_entry, on_hit_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers
 from .slotlib import simple_damage
+
 
 @ability_slot()
 def _clockwork_windup(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -36,7 +37,9 @@ def _clockwork_windup(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] |
     entry["on_hit"]["stack_ramp"] = {"damage_per_stack": per_stack, "max_stacks": max_stacks}
     return entry
 
+
 _clockwork_windup.phase = ONHIT
+
 
 @ranked_slot
 def _command_attack(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -54,13 +57,15 @@ def _command_attack(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         certify_single_hit=False,
     )
 
+
 @ranked_slot
 def _command_protect(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     total = 0.0
     if ctx.option("e_passes_through_target"):
         total = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit",)
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit")
+
 
 SLOTS = {
     "Q": _command_attack,
@@ -69,7 +74,7 @@ SLOTS = {
     "R": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "P": _clockwork_windup,
 }
-SLOTS["R"] = with_control(SLOTS["R"], duration_attr="Stun Duration",)
+SLOTS["R"] = with_control(SLOTS["R"], duration_attr="Stun Duration")
 
 MODULE_CC = {"Q": "none", "W": "slow", "E": "none", "R": "stun", "P": "none"}
 

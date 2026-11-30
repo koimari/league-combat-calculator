@@ -45,11 +45,7 @@ sys.path.insert(0, str(REPO_ROOT))
 
 # The sys.path bootstrap above forces every first-party import below it.
 from src.calculator.data_fetcher import fetch_item_data
-from src.calculator.item_coverage import (
-    ATTACKER_LANES,
-    item_model_coverage,
-    target_item_model_coverage,
-)
+from src.calculator.item_coverage import ATTACKER_LANES, item_model_coverage, target_item_model_coverage
 
 RECEIPT_PATH = REPO_ROOT / "docs" / "receipts" / "item-coverage-classification.json"
 
@@ -61,9 +57,7 @@ SNAPSHOT_KIND = "item_coverage_classification"
 # support_packet and utility lanes are claim lanes with no classifier of their
 # own.
 CLASSIFIERS: Mapping[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
-    "attacker": lambda item: item_model_coverage(
-        str(item.get("name", "")), ATTACKER_LANES
-    ).as_payload(),
+    "attacker": lambda item: item_model_coverage(str(item.get("name", "")), ATTACKER_LANES).as_payload(),
     "target": target_item_model_coverage,
 }
 
@@ -77,21 +71,14 @@ CLASSIFIERS: Mapping[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
 # it keeps a rename of ``item_model_coverage`` from leaving the receipt citing
 # a symbol the tree does not have.  A test asserts both names resolve on the
 # module.
-CLASSIFIER_FUNCTIONS: Mapping[str, Callable[..., Any]] = {
-    "attacker": item_model_coverage,
-    "target": target_item_model_coverage,
-}
+CLASSIFIER_FUNCTIONS: Mapping[str, Callable[..., Any]] = {"attacker": item_model_coverage, "target": target_item_model_coverage}
 
-CLASSIFIER_NAMES: Mapping[str, str] = {
-    lane: function.__name__ for lane, function in CLASSIFIER_FUNCTIONS.items()
-}
+CLASSIFIER_NAMES: Mapping[str, str] = {lane: function.__name__ for lane, function in CLASSIFIER_FUNCTIONS.items()}
 
 # Metadata keys ``compare`` ignores: ``git_head`` moves every commit and the
 # fetch stamp moves on every data pull.  ``item_count`` is deliberately absent
 # from this set — it is the gate, not provenance.
-COMPARE_EXCLUDED_PROVENANCE: frozenset[str] = frozenset(
-    {"git_head", "items_fetched_at"}
-)
+COMPARE_EXCLUDED_PROVENANCE: frozenset[str] = frozenset({"git_head", "items_fetched_at"})
 
 # How a record present on one side only is rendered in a diff.
 ABSENT = "<absent>"
@@ -100,13 +87,7 @@ ABSENT = "<absent>"
 def _git_head() -> str:
     """The current commit, or ``unknown`` outside a work tree."""
     try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=REPO_ROOT,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
+        result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=True)
     except (OSError, subprocess.CalledProcessError):
         return "unknown"
     return result.stdout.strip()
@@ -118,14 +99,8 @@ def capture() -> dict[str, Any]:
     items = sorted(cached.values(), key=lambda item: str(item.get("name", "")))
     names = [str(item.get("name", "")) for item in items]
     if len(set(names)) != len(names):
-        raise ValueError(
-            "cached items do not have distinct names; the receipt keys on name "
-            "and cannot represent a collision"
-        )
-    records = {
-        lane: {name: classify(item) for name, item in zip(names, items, strict=False)}
-        for lane, classify in CLASSIFIERS.items()
-    }
+        raise ValueError("cached items do not have distinct names; the receipt keys on name " "and cannot represent a collision")
+    records = {lane: {name: classify(item) for name, item in zip(names, items, strict=False)} for lane, classify in CLASSIFIERS.items()}
     return {
         "metadata": {
             "schema_version": SCHEMA_VERSION,
@@ -134,10 +109,7 @@ def capture() -> dict[str, Any]:
             "items_fetched_at": _items_fetched_at(),
             "item_count": len(items),
             "lanes": sorted(CLASSIFIERS),
-            "classifiers": {
-                lane: f"src.calculator.item_coverage.{name}"
-                for lane, name in sorted(CLASSIFIER_NAMES.items())
-            },
+            "classifiers": {lane: f"src.calculator.item_coverage.{name}" for lane, name in sorted(CLASSIFIER_NAMES.items())},
         },
         "records": records,
     }
@@ -158,9 +130,7 @@ def record_count(snapshot: Mapping[str, Any]) -> int:
     return int(metadata["item_count"]) * len(metadata["lanes"])
 
 
-def differing_leaves(
-    old: object, new: object, path: str = ""
-) -> tuple[tuple[str, object, object], ...]:
+def differing_leaves(old: object, new: object, path: str = "") -> tuple[tuple[str, object, object], ...]:
     """Every ``(path, old, new)`` where two snapshots disagree on a leaf.
 
     A record present on one side only is reported whole, as one diff against
@@ -216,9 +186,7 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "capture":
         snapshot = capture()
-        Path(args.outfile).write_text(
-            json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        Path(args.outfile).write_text(json.dumps(snapshot, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(f"wrote {record_count(snapshot)} coverage records -> {args.outfile}")
         return 0
     return compare(args.baseline)

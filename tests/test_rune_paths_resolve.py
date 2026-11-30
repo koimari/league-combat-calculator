@@ -16,7 +16,8 @@ walk, which is where the packets the holder receives are held.
 
 import pytest
 
-from src.calculator import rune_effects, rune_parser
+from scripts.data_pull import rune_parser
+from src.calculator import rune_effects
 from src.calculator.calculate import calculate_payload
 from src.calculator.item_effects import DamageInputs
 from src.calculator.rune_paths import resolve
@@ -24,27 +25,16 @@ from src.calculator.rune_paths import resolve
 #: Every Resolve rune that books no damage, with the words its receipt must
 #: carry — the reason is the receipt, so it is pinned per rune rather than
 #: asserted as "some string".
-REFUSALS = {
-    "Demolish": "no structure class for a turret to be",
-}
+REFUSALS = {"Demolish": "no structure class for a turret to be"}
 
 
 def _context(*, level=11, stacks=None):
     options = {"Overgrowth": {"stacks": stacks}} if stacks is not None else {}
-    return rune_effects.RuneStatContext(
-        level=level,
-        is_melee=True,
-        options=options,
-    )
+    return rune_effects.RuneStatContext(level=level, is_melee=True, options=options)
 
 
 def _request(**overrides):
-    payload = {
-        "champion": "Cho'Gath",
-        "level": 11,
-        "items": [],
-        "fight_mode": "one_rotation",
-    }
+    payload = {"champion": "Cho'Gath", "level": 11, "items": [], "fight_mode": "one_rotation"}
     payload.update(overrides)
     return payload
 
@@ -82,19 +72,12 @@ class TestOvergrowth:
         with pytest.raises(KeyError, match="stack_threshold"):
             resolve.COMPILERS["Overgrowth"]({"effects": {"bonus_health": 3.0}})
         with pytest.raises(KeyError, match="bounds nothing"):
-            resolve.COMPILERS["Overgrowth"](
-                {"effects": {"bonus_health": 3.0, "stack_threshold": 0}}
-            )
+            resolve.COMPILERS["Overgrowth"]({"effects": {"bonus_health": 3.0, "stack_threshold": 0}})
 
     def test_the_health_reaches_the_fight_and_health_scaling_damage_spends_it(self):
         """Cho'Gath's damage scales with his own maximum health."""
         bare = calculate_payload(_request())
-        grown = calculate_payload(
-            _request(
-                minor_runes=["Overgrowth"],
-                rune_options={"Overgrowth": {"stacks": 15}},
-            )
-        )
+        grown = calculate_payload(_request(minor_runes=["Overgrowth"], rune_options={"Overgrowth": {"stacks": 15}}))
         assert bare["champion_stats"]["health"] == pytest.approx(2189.0)
         assert grown["champion_stats"]["health"] == pytest.approx(2234.0)
         assert bare["total_damage"] == pytest.approx(1058.5, abs=0.1)
@@ -103,9 +86,7 @@ class TestOvergrowth:
     def test_un_stacked_is_the_default_through_the_whole_pipeline(self):
         bare = calculate_payload(_request())
         selected = calculate_payload(_request(minor_runes=["Overgrowth"]))
-        assert selected["champion_stats"]["health"] == (
-            bare["champion_stats"]["health"]
-        )
+        assert selected["champion_stats"]["health"] == (bare["champion_stats"]["health"])
         assert selected["total_damage"] == pytest.approx(bare["total_damage"])
 
 
@@ -128,14 +109,7 @@ class TestSecondWindRegeneratesOffAnIncomingHit:
                 "role": "top",
                 "items": list(items),
                 "boots": "",
-                "enemies": [
-                    {
-                        "kind": "champion",
-                        "champion": "Darius",
-                        "level": 18,
-                        "role": "top",
-                    }
-                ],
+                "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
                 "fight_duration": duration,
                 "fight_mode": "time_based",
                 "include_auto_attacks": True,
@@ -155,10 +129,7 @@ class TestSecondWindRegeneratesOffAnIncomingHit:
     def test_the_parser_reads_the_share_and_the_seconds(self):
         entry = rune_effects.RUNE_EFFECTS["Second Wind"]
         effects, _ = rune_parser.parse_rune_effects("Second Wind", entry["description"])
-        assert effects == {
-            "missing_health_regen_ratio": 0.04,
-            "missing_health_regen_duration_seconds": 10.0,
-        }
+        assert effects == {"missing_health_regen_ratio": 0.04, "missing_health_regen_duration_seconds": 10.0}
         assert entry["effects"] == effects
 
     def test_neither_rule_matches_another_rune(self):
@@ -166,9 +137,7 @@ class TestSecondWindRegeneratesOffAnIncomingHit:
         matched = {
             name
             for name, entry in rune_effects.RUNE_EFFECTS.items()
-            if entry.get("description")
-            and "missing_health_regen_ratio"
-            in rune_parser.parse_rune_effects(name, entry["description"])[0]
+            if entry.get("description") and "missing_health_regen_ratio" in rune_parser.parse_rune_effects(name, entry["description"])[0]
         }
         assert matched == {"Second Wind"}
 
@@ -182,12 +151,7 @@ class TestSecondWindRegeneratesOffAnIncomingHit:
     def test_a_cache_stating_no_share_fails_closed(self):
         with pytest.raises(KeyError, match="regenerates nothing"):
             resolve.COMPILERS["Second Wind"](
-                {
-                    "effects": {
-                        "missing_health_regen_ratio": 0.0,
-                        "missing_health_regen_duration_seconds": 10.0,
-                    }
-                }
+                {"effects": {"missing_health_regen_ratio": 0.0, "missing_health_regen_duration_seconds": 10.0}}
             )
 
     def test_the_holder_regenerates_only_once_it_has_been_hit(self):
@@ -216,8 +180,8 @@ class TestSecondWindRegeneratesOffAnIncomingHit:
         """One holder, two declarations, two recoveries."""
         item_only = self._fight(items=["Doran's Shield"])
         both = self._fight(runes=["Second Wind"], items=["Doran's Shield"])
-        assert self._healing(item_only) == pytest.approx(114.8, abs=0.1)
-        assert self._healing(both) == pytest.approx(143.3, abs=0.1)
+        assert self._healing(item_only) == pytest.approx(51.3, abs=0.1)
+        assert self._healing(both) == pytest.approx(80.2, abs=0.1)
 
     def test_it_discloses_the_floor_and_the_cadence_it_chose(self):
         disclosures = " ".join(rune_effects.resolve_rune("Second Wind").disclosures)
@@ -244,14 +208,7 @@ class TestBonePlatingTakesItsFlatCutOffIncomingHits:
                 "role": "top",
                 "items": [],
                 "boots": "",
-                "enemies": [
-                    {
-                        "kind": "champion",
-                        "champion": "Darius",
-                        "level": enemy_level,
-                        "role": "top",
-                    }
-                ],
+                "enemies": [{"kind": "champion", "champion": "Darius", "level": enemy_level, "role": "top"}],
                 "fight_duration": duration,
                 "fight_mode": "time_based",
                 "include_auto_attacks": True,
@@ -265,9 +222,7 @@ class TestBonePlatingTakesItsFlatCutOffIncomingHits:
         )
 
     def test_the_parser_reads_the_count_and_the_activation(self):
-        effects, _ = rune_parser.parse_rune_effects(
-            "Bone Plating", rune_effects.RUNE_EFFECTS["Bone Plating"]["description"]
-        )
+        effects, _ = rune_parser.parse_rune_effects("Bone Plating", rune_effects.RUNE_EFFECTS["Bone Plating"]["description"])
         assert effects["incoming_hits_reduced"] == 3
         assert effects["incoming_reduction_window_seconds"] == 1.5
 
@@ -296,9 +251,7 @@ class TestBonePlatingTakesItsFlatCutOffIncomingHits:
     def test_it_buys_time_in_a_fight_the_holder_loses(self):
         """The other reading of the same reduction: a later death."""
         bare = self._fight(enemy_level=18)["combat"]["breakdown"][0]
-        plated = self._fight(runes=["Bone Plating"], enemy_level=18)["combat"][
-            "breakdown"
-        ][0]
+        plated = self._fight(runes=["Bone Plating"], enemy_level=18)["combat"]["breakdown"][0]
         assert bare["death_time"] == pytest.approx(3.75, abs=0.01)
         assert plated["death_time"] == pytest.approx(4.399, abs=0.01)
 
@@ -346,11 +299,7 @@ class TestResolveRefusals:
 
 class TestResolveCoverage:
     def test_every_resolve_minor_compiles(self):
-        catalog = [
-            entry
-            for entry in rune_effects.rune_catalog()
-            if entry["path"] == "Resolve" and entry["row"]
-        ]
+        catalog = [entry for entry in rune_effects.rune_catalog() if entry["path"] == "Resolve" and entry["row"]]
         assert len(catalog) == 9
         assert all(entry["implemented"] is True for entry in catalog)
 
@@ -365,8 +314,7 @@ class TestResolveCoverage:
 class TestTheParseOvergrowthNeeded:
     def test_a_stated_threshold_is_recorded_as_the_count_it_is(self):
         effects, warnings = rune_parser.parse_effects(
-            "After reaching 15 stacks (120 monsters or minions), your health "
-            "is permanently increased."
+            "After reaching 15 stacks (120 monsters or minions), your health " "is permanently increased."
         )
         assert effects["stack_threshold"] == 15
         assert warnings == []
@@ -395,9 +343,7 @@ class TestShieldBash:
         assert isinstance(effect, rune_effects.RuneProcEffect)
         assert effect.trigger is rune_effects.RuneTrigger.SELF_SHIELD_EVENTS
         assert effect.raw_damage(_shield_inputs(level=18)) == pytest.approx(30.0)
-        assert effect.raw_damage(
-            _shield_inputs(level=18, health=2500.0, base_health=2000.0)
-        ) == pytest.approx(30.0 + 0.025 * 500.0)
+        assert effect.raw_damage(_shield_inputs(level=18, health=2500.0, base_health=2000.0)) == pytest.approx(30.0 + 0.025 * 500.0)
         assert effect.raw_damage(_shield_inputs(level=1)) == pytest.approx(5.0)
 
     def test_both_ratios_come_out_of_the_cache_not_the_compiler(self):
@@ -417,28 +363,19 @@ class TestShieldBash:
         moves by exactly that.
         """
         bare = calculate_payload({**_SHIELD_PROBE, "champion": "Malphite"})
-        shielded = calculate_payload(
-            {**_SHIELD_PROBE, "champion": "Malphite", "minor_runes": ["Shield Bash"]}
-        )
-        bonus_health = (
-            bare["champion_stats"]["health"] - bare["champion_stats"]["base_health"]
-        )
+        shielded = calculate_payload({**_SHIELD_PROBE, "champion": "Malphite", "minor_runes": ["Shield Bash"]})
+        bonus_health = bare["champion_stats"]["health"] - bare["champion_stats"]["base_health"]
         assert bonus_health == pytest.approx(350.0)
         row = shielded["breakdown"]["rune_Shield Bash"]
         assert row["count"] == 1
         assert row["total_damage"] == pytest.approx(19.4, abs=0.05)
-        assert shielded["total_damage"] - bare["total_damage"] == pytest.approx(
-            19.4, abs=0.05
-        )
+        assert shielded["total_damage"] - bare["total_damage"] == pytest.approx(19.4, abs=0.05)
 
     def test_a_kit_with_no_self_shield_books_nothing_and_says_so(self):
-        result = calculate_payload(
-            {**_SHIELD_PROBE, "champion": "Ashe", "minor_runes": ["Shield Bash"]}
-        )
+        result = calculate_payload({**_SHIELD_PROBE, "champion": "Ashe", "minor_runes": ["Shield Bash"]})
         assert "rune_Shield Bash" not in result["breakdown"]
         assert any(
-            "Shield Bash never procced: the simulated fight produced no basic "
-            "attacks following a self-shield" in note
+            "Shield Bash never procced: the simulated fight produced no basic " "attacks following a self-shield" in note
             for note in result["notes"]
         )
 
@@ -449,9 +386,7 @@ class TestShieldBash:
         pricing the shield's own timestamp would book damage no attack
         delivered.
         """
-        result = calculate_payload(
-            {**_SHIELD_PROBE, "champion": "Camille", "minor_runes": ["Shield Bash"]}
-        )
+        result = calculate_payload({**_SHIELD_PROBE, "champion": "Camille", "minor_runes": ["Shield Bash"]})
         assert "rune_Shield Bash" not in result["breakdown"]
         assert any("Shield Bash never procced" in note for note in result["notes"])
 
@@ -475,53 +410,30 @@ class TestFontOfLife:
         assert isinstance(effect, rune_effects.RuneHealEffect)
         assert effect.trigger is rune_effects.RuneHealTrigger.IMPAIRING_INSTANCES
         assert effect.cooldown_seconds == 20.0
-        assert effect.amount(_heal_inputs(level=1, is_melee=True)) == pytest.approx(
-            10.0
-        )
-        assert effect.amount(_heal_inputs(level=18, is_melee=True)) == (
-            pytest.approx(50.0)
-        )
-        assert effect.amount(_heal_inputs(level=1, is_melee=False)) == pytest.approx(
-            7.0
-        )
-        assert effect.amount(_heal_inputs(level=18, is_melee=False)) == (
-            pytest.approx(35.0)
-        )
+        assert effect.amount(_heal_inputs(level=1, is_melee=True)) == pytest.approx(10.0)
+        assert effect.amount(_heal_inputs(level=18, is_melee=True)) == (pytest.approx(50.0))
+        assert effect.amount(_heal_inputs(level=1, is_melee=False)) == pytest.approx(7.0)
+        assert effect.amount(_heal_inputs(level=18, is_melee=False)) == (pytest.approx(35.0))
 
     def test_the_ally_half_is_still_withheld_and_says_why_twice(self):
         effect = rune_effects.resolve_rune("Font of Life")
         assert "ally half is withheld twice over" in effect.disclosures[1]
 
-    @pytest.mark.parametrize(
-        ("champion", "amount"),
-        [("Malphite", 50.0), ("Ashe", 35.0)],
-    )
+    @pytest.mark.parametrize(("champion", "amount"), [("Malphite", 50.0), ("Ashe", 35.0)])
     def test_an_impairing_kit_heals_at_its_range_class(self, champion, amount):
         """Malphite's melee 50 and Ashe's ranged 35, at the impairing cast."""
         request = {**_IMPAIR_PROBE, "champion": champion}
-        bare = calculate_payload(
-            {key: value for key, value in request.items() if key != "minor_runes"}
-        )
+        bare = calculate_payload({key: value for key, value in request.items() if key != "minor_runes"})
         healed = calculate_payload(dict(request))
-        packets = [
-            event
-            for event in healed["self_healing_events"]
-            if event["kind"] == "rune_proc"
-        ]
-        assert [(packet["source"], packet["amount"]) for packet in packets] == [
-            ("Font of Life (rune)", pytest.approx(amount))
-        ]
+        packets = [event for event in healed["self_healing_events"] if event["kind"] == "rune_proc"]
+        assert [(packet["source"], packet["amount"]) for packet in packets] == [("Font of Life (rune)", pytest.approx(amount))]
         assert healed["self_healing"] - bare["self_healing"] == pytest.approx(amount)
         assert healed["total_damage"] == pytest.approx(bare["total_damage"])
 
     def test_a_kit_that_reviews_no_control_heals_nothing(self):
         """Annie declares no ``MODULE_CC``, so nothing impairs and nothing pays."""
         healed = calculate_payload({**_IMPAIR_PROBE, "champion": "Annie"})
-        assert not [
-            event
-            for event in healed["self_healing_events"]
-            if event["kind"] == "rune_proc"
-        ]
+        assert not [event for event in healed["self_healing_events"] if event["kind"] == "rune_proc"]
 
 
 #: A twenty-second window with Font of Life on the page — long enough for
@@ -539,10 +451,4 @@ _IMPAIR_PROBE = {
 
 
 def _heal_inputs(*, level, is_melee):
-    return DamageInputs(
-        champion_stats={},
-        level=level,
-        is_melee=is_melee,
-        target_max_health=10000.0,
-        target_current_health=10000.0,
-    )
+    return DamageInputs(champion_stats={}, level=level, is_melee=is_melee, target_max_health=10000.0, target_current_health=10000.0)

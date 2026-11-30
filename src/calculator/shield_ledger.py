@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from typing import Any, NamedTuple
 
-from .shield_pools import (GENERAL, LIFELINE, MAGIC, PHYSICAL, Absorption, ShieldPools, _read_pool, _write_pool, expire_timed, grant,)
+from .shield_pools import GENERAL, LIFELINE, MAGIC, PHYSICAL, Absorption, ShieldPools, _read_pool, _write_pool, expire_timed, grant
+
 
 def _apply_to_health(pools: Any, amount: float) -> tuple[float, float]:
     applied_to_health = min(amount, pools.health)
@@ -12,7 +13,8 @@ def _apply_to_health(pools: Any, amount: float) -> tuple[float, float]:
     pools.overkill += overkill
     return applied_to_health, overkill
 
-def absorb(pools: ShieldPools, damage: float, damage_type: str, event_time: float, *, healing_factor: float = 1.0,) -> Absorption:
+
+def absorb(pools: ShieldPools, damage: float, damage_type: str, event_time: float, *, healing_factor: float = 1.0) -> Absorption:
     if (
         not pools.timed
         and pools.threshold_shield is None
@@ -88,6 +90,7 @@ def absorb(pools: ShieldPools, damage: float, damage_type: str, event_time: floa
         threshold_health_reduced=armed.health_reduced,
     )
 
+
 class _Armed(NamedTuple):
     shield_pool: str | None = None
     shield_expires_at: float | None = None
@@ -96,9 +99,11 @@ class _Armed(NamedTuple):
     health_healed: float = 0.0
     health_reduced: float = 0.0
 
+
 _NOTHING_ARMED = _Armed()
 
-def _arm_thresholds(pools: ShieldPools, remaining: float, damage_type: str, event_time: float, *, healing_factor: float = 1.0,) -> _Armed:
+
+def _arm_thresholds(pools: ShieldPools, remaining: float, damage_type: str, event_time: float, *, healing_factor: float = 1.0) -> _Armed:
     shield = pools.threshold_shield
     health = pools.threshold_health
     shield_due = (
@@ -129,7 +134,7 @@ def _arm_thresholds(pools: ShieldPools, remaining: float, damage_type: str, even
         shield.triggered = True
         shield.amount = 0.0
         shield_pool = GENERAL if shield.damage_type == "all" else shield.damage_type
-        expires_at = (event_time + shield.duration if shield.duration > 0.0 else float("inf"))
+        expires_at = event_time + shield.duration if shield.duration > 0.0 else float("inf")
         shield.expired_at = expires_at
         grant(pools, granted, pool=shield_pool, expires_at=expires_at, source=LIFELINE)
 
@@ -153,6 +158,7 @@ def _arm_thresholds(pools: ShieldPools, remaining: float, damage_type: str, even
         health_healed=healed,
         health_reduced=reduced,
     )
+
 
 def _drain(pools: ShieldPools, pool: str, remaining: float) -> float:
     total, credited = _read_pool(pools, pool)

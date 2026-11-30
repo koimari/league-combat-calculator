@@ -2,29 +2,21 @@
 
 import pytest
 
-from src.calculator.binary_roots import (
-    calculation_coefficient,
-    data_value,
-    spell_object,
-)
+from src.calculator.binary_roots import calculation_coefficient, data_value, spell_object
 
 
 def test_senna_r_mist_shield_ratio_comes_from_the_binary():
     from src.calculator.champions import senna
 
     r = spell_object("Senna", "SennaR")
-    assert calculation_coefficient(r, "TotalShield") == pytest.approx(
-        senna._DAWNING_SHADOW_MIST_RATIO
-    )
+    assert calculation_coefficient(r, "TotalShield") == pytest.approx(senna._DAWNING_SHADOW_MIST_RATIO)
 
 
 def test_xin_zhao_w_thrust_crit_amp_comes_from_the_binary():
     from src.calculator.champions import xin_zhao
 
     w = spell_object("Xin Zhao", "XinZhaoW")
-    assert data_value(w, "CritChanceAmp") == pytest.approx(
-        xin_zhao._W_THRUST_CRIT_CHANCE_AMP
-    )
+    assert data_value(w, "CritChanceAmp") == pytest.approx(xin_zhao._W_THRUST_CRIT_CHANCE_AMP)
 
 
 def test_zac_revive_cooldown_comes_from_the_binary():
@@ -38,6 +30,4 @@ def test_zed_death_mark_duration_comes_from_the_binary():
     from src.calculator.champions import zed
 
     r = spell_object("Zed", "ZedR")
-    assert data_value(r, "RDeathMarkDuration") == pytest.approx(
-        zed._DEATH_MARK_DETONATION_DELAY
-    )
+    assert data_value(r, "RDeathMarkDuration") == pytest.approx(zed._DEATH_MARK_DETONATION_DELAY)

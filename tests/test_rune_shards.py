@@ -35,13 +35,7 @@ from src.calculator.rune_paths import shards
 def _grant(row: int, name: str, level: int = 9, **context) -> float:
     """Compile one shard and price its grant at one level."""
     effect = rune_effects.resolve_shard(row, name)
-    return effect.amount(
-        rune_effects.RuneStatContext(
-            level=level,
-            is_melee=context.get("is_melee", False),
-            options={},
-        )
-    )
+    return effect.amount(rune_effects.RuneStatContext(level=level, is_melee=context.get("is_melee", False), options={}))
 
 
 def _description(row: int, name: str) -> str:
@@ -64,22 +58,14 @@ class TestEachShardCompilesFromItsCachedEntry:
         ("row", "name", "stat", "amount", "quoted"),
         [
             (1, "Adaptive Force", rune_effects.RuneStat.ADAPTIVE_FORCE, 9.0, "9"),
-            (
-                1,
-                "Attack Speed",
-                rune_effects.RuneStat.ATTACK_SPEED_PERCENT,
-                10.0,
-                "10%",
-            ),
+            (1, "Attack Speed", rune_effects.RuneStat.ATTACK_SPEED_PERCENT, 10.0, "10%"),
             (1, "Cooldown Reduction", rune_effects.RuneStat.ABILITY_HASTE, 8.0, "8"),
             (2, "Adaptive Force", rune_effects.RuneStat.ADAPTIVE_FORCE, 9.0, "9"),
             (2, "Movement Speed", rune_effects.RuneStat.MOVE_SPEED_PERCENT, 2.5, "2.5"),
             (3, "Health", rune_effects.RuneStat.BONUS_HEALTH, 65.0, "65"),
         ],
     )
-    def test_a_flat_shard_grants_the_number_its_description_states(
-        self, row, name, stat, amount, quoted
-    ):
+    def test_a_flat_shard_grants_the_number_its_description_states(self, row, name, stat, amount, quoted):
         effect = rune_effects.resolve_shard(row, name)
         assert isinstance(effect, rune_effects.RuneStatGrantEffect)
         assert effect.stat is stat
@@ -89,9 +75,7 @@ class TestEachShardCompilesFromItsCachedEntry:
         assert quoted in _description(row, name)
 
     @pytest.mark.parametrize("row", [2, 3])
-    @pytest.mark.parametrize(
-        ("level", "health"), [(1, 10.0), (9, 90.0), (18, 180.0), (20, 200.0)]
-    )
+    @pytest.mark.parametrize(("level", "health"), [(1, 10.0), (9, 90.0), (18, 180.0), (20, 200.0)])
     def test_health_scaling_reads_its_level_table(self, row, level, health):
         """``{{pp|10 * x for 20}}``: 10 bonus health per level, 200 at the cap."""
         effect = rune_effects.resolve_shard(row, "Health Scaling")
@@ -114,9 +98,7 @@ class TestEachShardCompilesFromItsCachedEntry:
         assert effect.zero_policy.disposition is Disposition.WITHHELD
         assert "crowd control" in effect.receipts[0]
         assert "Defense shard: Tenacity and Slow Resist" in effect.receipts[0]
-        assert not any(
-            stat.value == "tenacity_percent" for stat in rune_effects.RuneStat
-        )
+        assert not any(stat.value == "tenacity_percent" for stat in rune_effects.RuneStat)
 
     def test_movement_speed_grants_the_stat_and_discloses_what_it_cannot_move(self):
         effect = rune_effects.resolve_shard(2, "Movement Speed")
@@ -162,12 +144,7 @@ class TestTheShardCatalogThePickerRenders:
 
 def _fight(**overrides):
     """Ahri at level 9 with one plain rod — an AP build, one rotation."""
-    payload = {
-        "champion": "Ahri",
-        "level": 9,
-        "items": ["Needlessly Large Rod"],
-        "fight_mode": "one_rotation",
-    }
+    payload = {"champion": "Ahri", "level": 9, "items": ["Needlessly Large Rod"], "fight_mode": "one_rotation"}
     payload.update(overrides)
     return calculate_payload(payload)
 
@@ -204,13 +181,8 @@ class TestTheShardsMoveTheFightTheyAreOn:
         assert page["champion_stats"]["bonus_attack_damage"] == 15
         assert page["champion_stats"]["ability_power"] == 0
 
-    @pytest.mark.parametrize(
-        ("champion", "bonus_attack_damage", "ability_power"),
-        [("Veigar", 0, 18), ("Caitlyn", 11, 0)],
-    )
-    def test_with_no_items_the_force_follows_the_adaptive_type(
-        self, champion, bonus_attack_damage, ability_power
-    ):
+    @pytest.mark.parametrize(("champion", "bonus_attack_damage", "ability_power"), [("Veigar", 0, 18), ("Caitlyn", 11, 0)])
+    def test_with_no_items_the_force_follows_the_adaptive_type(self, champion, bonus_attack_damage, ability_power):
         """Adaptive_force's worked example: Veigar's two shards are 18 AP."""
         page = calculate_payload(
             {
@@ -254,13 +226,7 @@ class TestTheShardsMoveTheFightTheyAreOn:
 
     def test_the_haste_shard_buys_a_cast(self):
         """8 ability haste over a 12s window is a seventh cast for Ahri."""
-        base = {
-            "champion": "Ahri",
-            "level": 9,
-            "items": [],
-            "fight_mode": "timed",
-            "fight_duration": 12.0,
-        }
+        base = {"champion": "Ahri", "level": 9, "items": [], "fight_mode": "timed", "fight_duration": 12.0}
         bare = calculate_payload(dict(base))
         page = calculate_payload(dict(base, stat_shards=["Cooldown Reduction"]))
         assert page["champion_stats"]["ability_haste"] == 8.0
@@ -286,10 +252,7 @@ class TestTheShardsMoveTheFightTheyAreOn:
         assert tenacity["total_damage"] == pytest.approx(bare["total_damage"])
         assert not bare["notes"]
         assert any("movement speed shard" in note for note in speed["notes"])
-        assert any(
-            "Tenacity and Slow Resist is not priced" in note
-            for note in tenacity["notes"]
-        )
+        assert any("Tenacity and Slow Resist is not priced" in note for note in tenacity["notes"])
 
     def test_a_request_with_no_shards_is_the_fight_unchanged(self):
         """The page is opt-in: an absent shard list prices exactly as before."""
@@ -303,22 +266,12 @@ class TestThePageRulesTheShardsObey:
             (["Health"], "names shard row 1"),
             (["Adaptive Force", "Attack Speed"], "names shard row 2"),
             (["Fake Shard"], "names shard row 1"),
-            (
-                ["Adaptive Force", "Adaptive Force", "Health", "Health"],
-                "at most 3",
-            ),
+            (["Adaptive Force", "Adaptive Force", "Health", "Health"], "at most 3"),
         ],
     )
     def test_an_illegal_shard_selection_is_refused_by_name(self, shard_list, rule):
         response = app_module.app.test_client().post(
-            "/api/calculate",
-            json={
-                "champion": "Ahri",
-                "level": 9,
-                "items": [],
-                "fight_mode": "one_rotation",
-                "stat_shards": shard_list,
-            },
+            "/api/calculate", json={"champion": "Ahri", "level": 9, "items": [], "fight_mode": "one_rotation", "stat_shards": shard_list}
         )
         assert response.status_code == 400
         assert rule in response.get_json()["error"]
@@ -346,11 +299,7 @@ class TestTheLoadoutStatCardCarriesTheRunePage:
     def test_the_card_shows_what_the_page_grants(self):
         """Absolute Focus's +16 and the adaptive shard's +9 are both AP here."""
         bare = _card()
-        page = _card(
-            keystone="Arcane Comet",
-            minor_runes=["Absolute Focus"],
-            stat_shards=["Adaptive Force", "Movement Speed", "Health"],
-        )
+        page = _card(keystone="Arcane Comet", minor_runes=["Absolute Focus"], stat_shards=["Adaptive Force", "Movement Speed", "Health"])
         assert bare["ability_power"] == 65
         assert page["ability_power"] == 90
         assert bare["health"] == 1291
@@ -369,17 +318,13 @@ class TestTheLoadoutStatCardCarriesTheRunePage:
         assert _card(keystone="", minor_runes=[], stat_shards=[]) == _card()
 
     def test_the_card_refuses_an_illegal_page_the_way_the_fight_does(self):
-        response = app_module.app.test_client().post(
-            "/api/loadout-stats",
-            json={"champion": "Ahri", "level": 9, "stat_shards": ["Health"]},
-        )
+        response = app_module.app.test_client().post("/api/loadout-stats", json={"champion": "Ahri", "level": 9, "stat_shards": ["Health"]})
         assert response.status_code == 400
         assert "names shard row 1" in response.get_json()["error"]
 
     def test_a_practice_dummy_holds_no_rune_page(self):
         response = app_module.app.test_client().post(
-            "/api/loadout-stats",
-            json={"kind": "practice_dummy", "stat_shards": ["Adaptive Force"]},
+            "/api/loadout-stats", json={"kind": "practice_dummy", "stat_shards": ["Adaptive Force"]}
         )
         assert response.status_code == 400
         assert "practice dummies have no runes" in response.get_json()["error"]
@@ -421,12 +366,7 @@ def shard_page_ui(tmp_path_factory):
     }
     path = tmp_path_factory.mktemp("shards") / "fixture.json"
     path.write_text(json.dumps(fixture), encoding="utf-8")
-    result = subprocess.run(
-        ["node", str(RUNE_HARNESS), str(APP_JS), str(path)],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
+    result = subprocess.run(["node", str(RUNE_HARNESS), str(APP_JS), str(path)], capture_output=True, text=True, check=True)
     return json.loads(result.stdout)
 
 
@@ -451,9 +391,7 @@ class TestThePickerFillsThreeRowsAndTellsTheStatCard:
     @pytest.mark.needs_node
     def test_what_the_picker_builds_is_a_page_the_server_prices(self, shard_page_ui):
         card = shard_page_ui["statCard"]
-        page = rune_effects.validate_rune_page(
-            card["keystone"], card["minor_runes"], card["stat_shards"]
-        )
+        page = rune_effects.validate_rune_page(card["keystone"], card["minor_runes"], card["stat_shards"])
         grants = rune_effects.rune_stat_grants(page, level=9, is_melee=False)
         # The shard's 9 plus Absolute Focus's own 15.71 at level 9, both
         # adaptive force the build's totals split later.

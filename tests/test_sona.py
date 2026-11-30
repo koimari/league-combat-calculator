@@ -28,13 +28,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Sona")
-        assert sona.MODULE_CC == {
-            "Q": "none",
-            "R": "stun",
-            "P": "per_part",
-            "W": "none",
-            "E": "none",
-        }
+        assert sona.MODULE_CC == {"Q": "none", "R": "stun", "P": "per_part", "W": "none", "E": "none"}
         # Power Chord's Tempo slow rides the passive's empowered attack,
         # not Q, so Q's own text carries no control at all.
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
@@ -99,10 +93,7 @@ class TestSongOfCelerityIsASourcedZeroDamageRow:
                     assert "Movement Speed" in row["attribute"]
 
     def test_e_atom_catalog_is_movement_and_timing_only(self):
-        ids = [
-            atom["atom_id"]
-            for atom in _ability_atoms("Sona", get_champion("Sona"))["E"]
-        ]
+        ids = [atom["atom_id"] for atom in _ability_atoms("Sona", get_champion("Sona"))["E"]]
 
         assert not [atom_id for atom_id in ids if atom_id.startswith("damage")]
         assert any("movement" in atom_id.replace(" ", "") for atom_id in ids)
@@ -151,12 +142,7 @@ class TestSongOfCelerityIsASourcedZeroDamageRow:
         build = calculate_total_stats(get_champion("Sona"), 18, [])
         buffed = self._fight_move_speed(10.0)
 
-        assert buffed == pytest.approx(
-            resolve_move_speed(
-                build["move_speed_flat"],
-                build["move_speed_percent"] + 20.0 * (3.0 / 10.0),
-            )
-        )
+        assert buffed == pytest.approx(resolve_move_speed(build["move_speed_flat"], build["move_speed_percent"] + 20.0 * (3.0 / 10.0)))
         assert buffed > build["move_speed"]
 
     def test_the_grant_is_weighted_by_the_casts_window(self):
@@ -179,10 +165,6 @@ class TestSongOfCelerityIsASourcedZeroDamageRow:
         assert "3 seconds have elapsed" in active
         assert sona._celerity_grant(_WIKI["abilities"]["E"][0]) == (20.0, 2.0, 3.0)
 
-        atoms = [
-            atom
-            for atom in _ability_atoms("Sona", get_champion("Sona"))["E"]
-            if atom["atom_id"] == "timing.active_duration"
-        ]
+        atoms = [atom for atom in _ability_atoms("Sona", get_champion("Sona"))["E"] if atom["atom_id"] == "timing.active_duration"]
         assert [atom["values"] for atom in atoms] == [[7.0]]
         assert atoms[0]["source"] == "Sona.E[0].effects[0].description"

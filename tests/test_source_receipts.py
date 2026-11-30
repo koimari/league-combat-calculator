@@ -18,12 +18,8 @@ VALID_ROW = {
 def fixture_receipt_root(tmp_path, monkeypatch, cold_memo):
     """Point the loader at a temporary static root, isolating its cache."""
     monkeypatch.setattr(source_receipts, "_STATIC_ROOT", tmp_path)
-    monkeypatch.setattr(
-        source_receipts, "_RECEIPT_ASSET", tmp_path / "champion-source-receipts.json"
-    )
-    monkeypatch.setattr(
-        source_receipts, "_PACKET_MANIFEST", tmp_path / "reviewed-packets.json"
-    )
+    monkeypatch.setattr(source_receipts, "_RECEIPT_ASSET", tmp_path / "champion-source-receipts.json")
+    monkeypatch.setattr(source_receipts, "_PACKET_MANIFEST", tmp_path / "reviewed-packets.json")
     cold_memo(source_receipts, "_source_index")
     return tmp_path
 
@@ -61,11 +57,7 @@ def test_malformed_receipt_rows_fail_closed(receipt_root, broken):
 def test_malformed_manifest_fallback_rows_are_skipped(receipt_root):
     """Manifest fallback rows are optional evidence: invalid rows never load."""
     _write(receipt_root, "champion-source-receipts.json", {})
-    _write(
-        receipt_root,
-        "reviewed-packets.json",
-        {"champions": {"Fixture": {"sources": [{**VALID_ROW, "revision_id": "123"}]}}},
-    )
+    _write(receipt_root, "reviewed-packets.json", {"champions": {"Fixture": {"sources": [{**VALID_ROW, "revision_id": "123"}]}}})
 
     with pytest.raises(RuntimeError, match="No source receipts"):
         source_receipts.load_champion_sources("Fixture")
@@ -73,10 +65,7 @@ def test_malformed_manifest_fallback_rows_are_skipped(receipt_root):
 
 def test_every_registered_champion_reads_its_receipt_from_the_asset():
     """One home: no module spells its own rows, whatever shape it compiles in."""
-    from src.calculator.champions import (
-        _CHAMPION_MODULES,
-        get_champion_module_contract,
-    )
+    from src.calculator.champions import _CHAMPION_MODULES, get_champion_module_contract
 
     for name in _CHAMPION_MODULES:
         contract = get_champion_module_contract(name)

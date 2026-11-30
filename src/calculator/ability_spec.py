@@ -3,6 +3,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 from typing import Any
 
+
 class DamageClass(Enum):
     MAGIC = "magic"
     PHYSICAL = "physical"
@@ -28,16 +29,19 @@ class DamageClass(Enum):
             return armor
         return magic_resistance if self is DamageClass.MAGIC else None
 
+
 class AttackClass(Enum):
     BASIC_ATTACK = "basic_attack"
     ABILITY = "ability"
     OTHER = "other"
+
 
 class Disposition(Enum):
     MEASURED = "MEASURED"
     STRUCTURAL_ZERO = "STRUCTURAL_ZERO"
     WITHHELD = "WITHHELD"
     STARVED = "STARVED"
+
 
 @dataclass(frozen=True, slots=True)
 class ZeroPolicy:
@@ -48,6 +52,7 @@ class ZeroPolicy:
         if not self.reason.strip():
             raise ValueError("zero_policy needs a reason")
 
+
 class Authority(Enum):
     PAIR_ONLY = "PAIR_ONLY"
     SPLIT = "SPLIT"
@@ -55,14 +60,17 @@ class Authority(Enum):
     COUPLED_AUTHORITATIVE_WITH_PAIR_PREVIEW = "COUPLED_AUTHORITATIVE_WITH_PAIR_PREVIEW"
     COUPLED_ONLY = "COUPLED_ONLY"
 
+
 _DAMAGE_CLASSES = {member.value: member for member in DamageClass}
 
 _MITIGATING_RESISTANCE = {DamageClass.PHYSICAL: "armor", DamageClass.MAGIC: "magic_resistance"}
 
 _PART_DAMAGE_TYPES = frozenset(_DAMAGE_CLASSES)
 
+
 def part_damage_types() -> frozenset[str]:
     return _PART_DAMAGE_TYPES
+
 
 @dataclass(frozen=True)
 class DamagePart:

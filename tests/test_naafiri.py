@@ -14,18 +14,10 @@ class TestReviewedCrowdControl:
         # P (We Are More) prices the pack's share of Hounds' Pursuit, so
         # it authors damage parts and declares its kind like any other
         # damaging slot.
-        assert naafiri.MODULE_CC == {
-            "P": "none",
-            "Q": "none",
-            "E": "none",
-            "R": "slow",
-            "W": "none",
-        }
+        assert naafiri.MODULE_CC == {"P": "none", "Q": "none", "E": "none", "R": "slow", "W": "none"}
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Naafiri")
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
-        assert "slows the target by 99% for 0.25 seconds" in (
-            cc_review.slot_text(data, "R")
-        )
+        assert "slows the target by 99% for 0.25 seconds" in (cc_review.slot_text(data, "R"))

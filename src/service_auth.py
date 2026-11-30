@@ -22,6 +22,7 @@ SERVICE_ROUTES = frozenset(
     }
 )
 
+
 def authorize_service_request(authorization: str, *, method: str, path: str, configured_token: str) -> bool | None:
     scheme, _, supplied = authorization.partition(" ")
     if scheme.lower() != "bearer":

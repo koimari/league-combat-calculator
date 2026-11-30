@@ -21,17 +21,7 @@ from src.calculator.item_behavior import FightFacts
 from tests import cc_review
 
 
-def _parse(
-    ezreal_data,
-    level,
-    *,
-    ap=0.0,
-    ad=100.0,
-    bonus_ad=0.0,
-    haste=0.0,
-    options=None,
-    ranks=None,
-):
+def _parse(ezreal_data, level, *, ap=0.0, ad=100.0, bonus_ad=0.0, haste=0.0, options=None, ranks=None):
     """Parse with a hand-crafted stats context for exact wiki math."""
     stats = {
         "attack_damage": ad,
@@ -74,31 +64,21 @@ def _fight(stats, abilities, items=None, **overrides):
 def _declared_per_hits(*owners: str, level: int = 18):
     """The on-hit strikes a build declares, through their own rules."""
     return on_hit_strike.per_hit_effects(
-        owners,
-        facts=FightFacts(
-            level=level,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        owners, facts=FightFacts(level=level, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     )
 
 
 def _per_hit_raw(item, stats, target_health, current_health=None):
     """One item on-hit application's raw damage, from the item source
     of truth (the same compiled spec the fight engine reads)."""
-    effects = _declared_per_hits(
-        str(item.get("name", "")), level=int(stats.get("level", 18))
-    )
+    effects = _declared_per_hits(str(item.get("name", "")), level=int(stats.get("level", 18)))
     assert effects, "expected an on-hit item"
     inputs = item_effects.DamageInputs(
         champion_stats=stats,
         level=int(stats.get("level", 18)),
         is_melee=True,
         target_max_health=target_health,
-        target_current_health=(
-            target_health if current_health is None else current_health
-        ),
+        target_current_health=(target_health if current_health is None else current_health),
     )
     return sum(effect.source.raw_damage(inputs) for effect in effects)
 
@@ -141,13 +121,9 @@ class TestPassiveRisingSpellForce:
         passive = _parse(ezreal_data, 9, options={"passive_stacks": 12})["passive"]
         assert passive["stat_buff"]["bonus_attack_speed"] == pytest.approx(50.0)
 
-    def test_stat_buff_feeds_fight_attack_speed(
-        self, ezreal_data, attacker_stats
-    ) -> None:
+    def test_stat_buff_feeds_fight_attack_speed(self, ezreal_data, attacker_stats) -> None:
         """The 50% bonus AS applies through the champion's AS ratio."""
-        abilities = _parse(
-            ezreal_data, 18, ranks=_ALL_MAX, options={"passive_stacks": 5}
-        )
+        abilities = _parse(ezreal_data, 18, ranks=_ALL_MAX, options={"passive_stacks": 5})
         stats = attacker_stats()  # attack_speed 1.0, ratio 0.625
         _fight(stats, abilities)
         assert stats["attack_speed"] == pytest.approx(1.0 + 0.625 * 0.5)
@@ -174,11 +150,7 @@ class TestQMysticShot:
     def test_applies_item_on_hits_full_effectiveness(self, ezreal_data) -> None:
         """One hit per cast at 100%, triggering on-hit AND on-attack."""
         q = _parse(ezreal_data, 18, ranks=_ALL_MAX)["Q"]
-        assert q["applies_item_on_hits"] == {
-            "effectiveness": 1.0,
-            "hits": 1,
-            "triggers": ("on_hit", "on_attack"),
-        }
+        assert q["applies_item_on_hits"] == {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")}
 
     def test_other_slots_do_not_apply_item_on_hits(self, ezreal_data) -> None:
         abilities = _parse(ezreal_data, 18, ranks=_ALL_MAX)
@@ -227,9 +199,7 @@ class TestWEssenceFlux:
 
     def test_damage_rank5(self, ezreal_data) -> None:
         """Rank 5 at 50 bonus AD, 100 AP: 300 + 50 + 90 = 440 magic."""
-        w = _parse(ezreal_data, 18, ad=150.0, bonus_ad=50.0, ap=100.0, ranks=_ALL_MAX)[
-            "W"
-        ]
+        w = _parse(ezreal_data, 18, ad=150.0, bonus_ad=50.0, ap=100.0, ranks=_ALL_MAX)["W"]
         assert w["damage_type"] == "magic"
         assert w["total_raw"] == pytest.approx(440.0)
 
@@ -245,9 +215,7 @@ class TestEArcaneShift:
 
     def test_scalings(self, ezreal_data) -> None:
         """50 bonus AD and 100 AP add 30 + 75."""
-        e = _parse(ezreal_data, 18, ad=150.0, bonus_ad=50.0, ap=100.0, ranks=_ALL_MAX)[
-            "E"
-        ]
+        e = _parse(ezreal_data, 18, ad=150.0, bonus_ad=50.0, ap=100.0, ranks=_ALL_MAX)["E"]
         assert e["total_raw"] == pytest.approx(280.0 + 30.0 + 75.0)
 
 
@@ -256,9 +224,7 @@ class TestRTrueshotBarrage:
 
     def test_damage_rank3(self, ezreal_data) -> None:
         """Rank 3 at 100 bonus AD, 200 AP: 750 + 100 + 220 = 1070 magic."""
-        r = _parse(ezreal_data, 18, ad=200.0, bonus_ad=100.0, ap=200.0, ranks=_ALL_MAX)[
-            "R"
-        ]
+        r = _parse(ezreal_data, 18, ad=200.0, bonus_ad=100.0, ap=200.0, ranks=_ALL_MAX)["R"]
         assert r["damage_type"] == "magic"
         assert r["total_raw"] == pytest.approx(1070.0)
 
@@ -274,9 +240,7 @@ class TestRTrueshotBarrage:
 class TestAbilityItemOnHits:
     """Q's on-hit application in the fight engine."""
 
-    def test_nashors_applied_once_at_full_effectiveness(
-        self, ezreal_data, attacker_stats
-    ) -> None:
+    def test_nashors_applied_once_at_full_effectiveness(self, ezreal_data, attacker_stats) -> None:
         """One rotation, no autos, 0 MR: Q's single application deals
         Nashor's full per-hit damage exactly once."""
         nashors = get_item_by_name("Nashor's Tooth")
@@ -285,9 +249,7 @@ class TestAbilityItemOnHits:
         result = _fight(stats, abilities, [nashors], target_health=100000.0)
         row = result["breakdown"]["on_hit_items_Q"]
         assert row["count"] == 1
-        assert row["total_damage"] == pytest.approx(
-            _per_hit_raw(nashors, stats, 100000.0)
-        )
+        assert row["total_damage"] == pytest.approx(_per_hit_raw(nashors, stats, 100000.0))
 
     def test_muramana_not_double_counted(self, ezreal_data, attacker_stats) -> None:
         """Muramana procs through the per-cast Shock path only: Q's
@@ -299,9 +261,7 @@ class TestAbilityItemOnHits:
         assert "muramana_ability" in result["breakdown"]
         assert "on_hit_items_Q" not in result["breakdown"]
 
-    def test_q_consumes_spellblade_one_rotation_no_autos(
-        self, ezreal_data, attacker_stats
-    ) -> None:
+    def test_q_consumes_spellblade_one_rotation_no_autos(self, ezreal_data, attacker_stats) -> None:
         """Q consumes spellblade itself (wiki: the proc can be "applied
         by an ability that triggers on-hit effects"). One rotation, no
         autos: casts arm charges and Q's single on-hit application
@@ -313,26 +273,14 @@ class TestAbilityItemOnHits:
         row = result["breakdown"]["spellblade_Trinity Force"]
         assert row["count"] == 1
         effect = spellblade.resolve_slot(
-            ["Trinity Force"],
-            facts=FightFacts(
-                level=18,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=False,
-            ),
+            ["Trinity Force"], facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=False)
         )
         inputs = item_effects.DamageInputs(
-            champion_stats=stats,
-            level=18,
-            is_melee=True,
-            target_max_health=100000.0,
-            target_current_health=100000.0,
+            champion_stats=stats, level=18, is_melee=True, target_max_health=100000.0, target_current_health=100000.0
         )
         assert row["damage_per_hit"] == pytest.approx(effect.source.raw_damage(inputs))
 
-    def test_q_procs_spellblade_in_timed_fight_without_autos(
-        self, ezreal_data, attacker_stats
-    ) -> None:
+    def test_q_procs_spellblade_in_timed_fight_without_autos(self, ezreal_data, attacker_stats) -> None:
         """The reported case: timed fight with auto uptime 0 must show
         Trinity procs on Q hits — one per Q cast (Q's 3.0s period
         clears Sheen's internal cooldown)."""
@@ -340,43 +288,27 @@ class TestAbilityItemOnHits:
         abilities = _parse(ezreal_data, 18, ranks=_ALL_MAX)
         stats = attacker_stats()
         result = _fight(
-            stats,
-            abilities,
-            [trinity],
-            one_rotation=False,
-            fight_duration_seconds=9.0,
-            auto_attack_uptime=0.0,
-            target_health=100000.0,
+            stats, abilities, [trinity], one_rotation=False, fight_duration_seconds=9.0, auto_attack_uptime=0.0, target_health=100000.0
         )
         row = result["breakdown"]["spellblade_Trinity Force"]
         assert row["count"] == result["breakdown"]["Q"]["casts"]
         assert row["count"] >= 2
 
-    def test_muramana_still_applies_on_real_autos(
-        self, ezreal_data, attacker_stats
-    ) -> None:
+    def test_muramana_still_applies_on_real_autos(self, ezreal_data, attacker_stats) -> None:
         """The suppression is scoped to ability-carried applications —
         basic attacks still deal Muramana's on-hit component."""
         muramana = get_item_by_name("Muramana")
         abilities = _parse(ezreal_data, 18, ranks={"Q": 5, "W": 0, "E": 0, "R": 0})
         stats = attacker_stats()
         no_autos = _fight(dict(stats), abilities, [muramana])
-        with_autos = _fight(
-            dict(stats),
-            abilities,
-            [muramana],
-            auto_attack_uptime=1.0,
-            one_rotation=False,
-        )
+        with_autos = _fight(dict(stats), abilities, [muramana], auto_attack_uptime=1.0, one_rotation=False)
         assert with_autos["breakdown"]["auto_attacks"]["count"] > 0
         # Q's application contributes zero on-hit Muramana damage; the
         # auto stream contributes one application per auto.
         no_autos_row = no_autos["breakdown"].get("on_hit_Muramana", {})
         assert no_autos_row.get("total_damage", 0.0) == 0.0
         with_autos_row = with_autos["breakdown"]["on_hit_Muramana"]
-        assert with_autos_row["count"] == (
-            with_autos["breakdown"]["auto_attacks"]["count"]
-        )
+        assert with_autos_row["count"] == (with_autos["breakdown"]["auto_attacks"]["count"])
         assert with_autos_row["total_damage"] > 0.0
 
 
@@ -401,23 +333,11 @@ class TestReviewedCrowdControl:
     def test_module_cc_is_the_declaration_the_parser_wired(self):
         from src.calculator.champions import ezreal
 
-        assert ezreal.MODULE_CC == {
-            "Q": "none",
-            "W": "none",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert ezreal.MODULE_CC == {"Q": "none", "W": "none", "E": "none", "R": "none", "P": "none"}
 
     def test_control_free_slots_name_every_word_their_text_contains(self):
         for slot, expected in [["P", []], ["Q", []], ["W", []], ["E", []], ["R", []]]:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "passive": ["none"],
-            "Q": ["none"],
-            "W": ["none"],
-            "E": ["none"],
-            "R": ["none"],
-        }
+        assert _CC.kinds() == {"passive": ["none"], "Q": ["none"], "W": ["none"], "E": ["none"], "R": ["none"]}

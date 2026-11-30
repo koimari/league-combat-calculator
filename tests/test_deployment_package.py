@@ -75,9 +75,7 @@ _ROUTE_DEPENDENCIES = [
 
 def _ignored(rel_path: Path) -> bool:
     """Apply the .vercelignore semantics used by the production build."""
-    return any(
-        part in _IGNORED_NAMES for part in rel_path.parts
-    ) or rel_path.name.endswith(_IGNORED_SUFFIXES)
+    return any(part in _IGNORED_NAMES for part in rel_path.parts) or rel_path.name.endswith(_IGNORED_SUFFIXES)
 
 
 def _build_package(destination: Path) -> None:
@@ -89,11 +87,7 @@ def _build_package(destination: Path) -> None:
         if _ignored(rel):
             continue
         if child.is_dir():
-            shutil.copytree(
-                child,
-                destination / rel,
-                ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
-            )
+            shutil.copytree(child, destination / rel, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
         else:
             shutil.copy2(child, destination / rel)
     # Guard: the deployed shape must really be missing scripts/.
@@ -116,15 +110,7 @@ def _run_in_package(package: Path, code: str) -> str:
     env["PYTHONPATH"] = str(package)
     # cwd is a scratch dir outside the repo; sys.path[0] is that cwd.
     cwd = package.parent
-    result = subprocess.run(
-        [sys.executable, "-c", code],
-        capture_output=True,
-        text=True,
-        cwd=cwd,
-        env=env,
-        timeout=180,
-        check=False,
-    )
+    result = subprocess.run([sys.executable, "-c", code], capture_output=True, text=True, cwd=cwd, env=env, timeout=180, check=False)
     assert result.returncode == 0, result.stderr
     return result.stdout
 
@@ -155,9 +141,7 @@ print("ALL-IMPORTS-OK")
     assert "ALL-IMPORTS-OK" in output
 
 
-def test_deployment_package_metrics_endpoint_returns_scorecard(
-    deployment_package,
-):
+def test_deployment_package_metrics_endpoint_returns_scorecard(deployment_package):
     """GET /api/metrics in the deployed shape returns the scorecard — never
     the "Metrics module unavailable" 503 that shipped before the fix."""
     code = """
@@ -177,9 +161,7 @@ print("METRICS-OK", json.dumps(body))
     assert "METRICS-OK" in output
 
 
-def test_deployment_package_cli_and_endpoint_share_the_gate(
-    deployment_package,
-):
+def test_deployment_package_cli_and_endpoint_share_the_gate(deployment_package):
     """The CLI and the endpoint serve byte-identical criteria/receipts from
     the same ``metrics.compute_scorecard`` (modulo the generated timestamp)."""
     code = """

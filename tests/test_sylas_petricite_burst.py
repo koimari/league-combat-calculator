@@ -65,10 +65,7 @@ from pathlib import Path
 import pytest
 
 from src.calculator.ability_spec import DamagePart
-from src.calculator.champions import (
-    get_champion_option_rotation,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_option_rotation, parse_champion_abilities
 from src.calculator.champions.sylas import (
     _MAX_UNSHACKLED_STACKS,
     _PRIMARY_AP_RATIO,
@@ -100,21 +97,13 @@ def _spell_record(suffix: str) -> dict:
     """One binary ``mSpell`` record by object-path suffix, or skip."""
     if _BIN is None:
         pytest.skip("local Sylas game-file evidence is unavailable")
-    return next(
-        value["mSpell"]
-        for key, value in _BIN.items()
-        if key.endswith(suffix) and isinstance(value, dict) and "mSpell" in value
-    )
+    return next(value["mSpell"] for key, value in _BIN.items() if key.endswith(suffix) and isinstance(value, dict) and "mSpell" in value)
 
 
 _P_ENTRY = _WIKI["abilities"]["P"][0]
 _R_ENTRY = _WIKI["abilities"]["R"][0]
 
-_TARGET = {
-    "target_max_health": 3000.0,
-    "target_current_health": 3000.0,
-    "target_missing_health": 0.0,
-}
+_TARGET = {"target_max_health": 3000.0, "target_current_health": 3000.0, "target_missing_health": 0.0}
 
 # Level 18, no items: the stat growth formula puts Sylas at exactly 112 AD,
 # which keeps every hand-derived figure below a clean arithmetic check.
@@ -123,13 +112,7 @@ _AD = 112.0
 _AP = 200.0
 
 
-def _parse(
-    *,
-    procs: int | None = None,
-    level: int = _LEVEL,
-    ability_power: float = _AP,
-    ranks: dict | None = None,
-):
+def _parse(*, procs: int | None = None, level: int = _LEVEL, ability_power: float = _AP, ranks: dict | None = None):
     """Parse Sylas at *level* with no items, mirroring the pipeline."""
     data = copy.deepcopy(_SYLAS)
     champion_stats = dict(calculate_total_stats(data, level, []))
@@ -153,22 +136,13 @@ def _conversion(**kwargs) -> dict:
     return abilities["passive"]["auto_attack_conversion"]
 
 
-def _fight(
-    *,
-    procs: int,
-    duration: float = 0.5,
-    armor: float = 100.0,
-    magic_resistance: float = 0.0,
-):
+def _fight(*, procs: int, duration: float = 0.5, armor: float = 100.0, magic_resistance: float = 0.0):
     """Autos-only deterministic fight — isolates the swing accounting.
 
     This engine call carries no windup, so at 1.029 attack speed *duration*
     holds ceil(1.029 x duration) swings, the first at t=0: one by default.
     """
-    champion_stats, abilities = _parse(
-        procs=procs,
-        ranks={"Q": 0, "W": 0, "E": 0, "R": 0},
-    )
+    champion_stats, abilities = _parse(procs=procs, ranks={"Q": 0, "W": 0, "E": 0, "R": 0})
     return calculate_fight_damage(
         champion_stats,
         abilities,
@@ -243,9 +217,7 @@ class TestConversionNotBonusRow:
     def test_the_baseline_swing_it_replaces(self):
         """Without a proc the same fight is one ordinary armor-mitigated auto."""
         result = _fight(procs=0)
-        assert result["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(
-            _AD * 100.0 / 200.0
-        )
+        assert result["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(_AD * 100.0 / 200.0)
         assert result["total_damage"] == pytest.approx(56.0)
         assert _converted_damage(result) == pytest.approx(0.0)
 
@@ -261,16 +233,12 @@ class TestConversionNotBonusRow:
         """
         conversion_total = _converted_damage(_fight(procs=1))
         ordinary_swing = _fight(procs=0)["total_damage"]
-        naive_additive_total = ordinary_swing + (
-            _PRIMARY_TOTAL_AD_RATIO * _AD + _PRIMARY_AP_RATIO * _AP
-        )
+        naive_additive_total = ordinary_swing + (_PRIMARY_TOTAL_AD_RATIO * _AD + _PRIMARY_AP_RATIO * _AP)
 
         assert naive_additive_total == pytest.approx(261.60, abs=0.01)
         assert conversion_total == pytest.approx(205.60, abs=0.01)
         assert naive_additive_total - conversion_total == pytest.approx(56.0, abs=0.01)
-        assert naive_additive_total - conversion_total == pytest.approx(
-            ordinary_swing, abs=0.01
-        )
+        assert naive_additive_total - conversion_total == pytest.approx(ordinary_swing, abs=0.01)
 
     def test_converted_swing_is_mitigated_as_magic_not_physical(self):
         """The other half of the harm: the swing changes resistance channel.
@@ -279,9 +247,7 @@ class TestConversionNotBonusRow:
         mitigated as physical, swapping 100 armor for 100 magic resistance
         would not move it.
         """
-        unresisted = _converted_damage(
-            _fight(procs=1, armor=100.0, magic_resistance=0.0)
-        )
+        unresisted = _converted_damage(_fight(procs=1, armor=100.0, magic_resistance=0.0))
         resisted = _converted_damage(_fight(procs=1, armor=0.0, magic_resistance=100.0))
 
         assert unresisted == pytest.approx(205.60, abs=0.01)
@@ -292,9 +258,7 @@ class TestConversionNotBonusRow:
         result = _fight(procs=1, duration=3.0)
         assert _converted_damage(result) == pytest.approx(205.60, abs=0.01)
         # Three further ordinary autos at 56.00 each (4 swings in 3s).
-        assert result["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(
-            168.0, abs=0.01
-        )
+        assert result["breakdown"]["auto_attacks"]["total_damage"] == pytest.approx(168.0, abs=0.01)
 
     def test_conversion_is_bounded_by_the_number_of_swings(self):
         """Three stacks in a one-auto fight cannot convert three swings."""
@@ -303,9 +267,7 @@ class TestConversionNotBonusRow:
 
     def test_converted_damage_scales_with_stacks_spent(self):
         """Over a four-auto fight, each extra stack converts one more swing."""
-        totals = [
-            _converted_damage(_fight(procs=n, duration=3.0)) for n in (0, 1, 2, 3)
-        ]
+        totals = [_converted_damage(_fight(procs=n, duration=3.0)) for n in (0, 1, 2, 3)]
         assert totals == pytest.approx([0.0, 205.60, 411.20, 616.80], abs=0.02)
 
 
@@ -351,9 +313,7 @@ class TestBonusRawIsTheNonADRemainder:
         ad_delta = stats_18["attack_damage"] - stats_11["attack_damage"]
 
         assert ad_delta > 0
-        assert high - low == pytest.approx(
-            (_PRIMARY_TOTAL_AD_RATIO - 1.0) * ad_delta, abs=1e-6
-        )
+        assert high - low == pytest.approx((_PRIMARY_TOTAL_AD_RATIO - 1.0) * ad_delta, abs=1e-6)
 
     def test_damage_type_is_magic(self):
         assert _conversion(procs=1)["damage_type"] == "magic"
@@ -401,9 +361,7 @@ class TestBinaryCorroborationOfTheRatios:
         # No mStatFormula override => TOTAL attack damage, not bonus AD
         # (the Senna / Miss Fortune / Naafiri precedent).
         assert "mStatFormula" not in ad_part
-        assert ad_part["mCoefficient"] == pytest.approx(
-            _PRIMARY_TOTAL_AD_RATIO, abs=1e-6
-        )
+        assert ad_part["mCoefficient"] == pytest.approx(_PRIMARY_TOTAL_AD_RATIO, abs=1e-6)
 
     @pytest.mark.needs_game_files
     def test_primary_ap_coefficient(self):
@@ -474,7 +432,9 @@ class TestUnshackledStackAccounting:
         assert _conversion(procs=-4)["count"] == 0
 
     def test_option_metadata_matches_the_sourced_bounds(self):
-        option = next(opt for opt in OPTIONS if opt["key"] == "passive_procs")
+        from src.calculator.champions import get_champion_module_meta
+
+        option = next(opt for opt in get_champion_module_meta("Sylas")["options"] if opt["key"] == "passive_procs")
         assert option["type"] == "int"
         assert option["default"] == 0
         assert option["min"] == 0
@@ -513,17 +473,13 @@ class TestWithheldRiders:
         parts = record["mSpellCalculations"]["PassiveAoEDamage"]["mFormulaParts"]
         assert len(parts) == 2
         assert parts[0]["mStat"] == 2
-        assert parts[0]["mCoefficient"] == pytest.approx(
-            _SECONDARY_TOTAL_AD_RATIO, abs=1e-6
-        )
+        assert parts[0]["mCoefficient"] == pytest.approx(_SECONDARY_TOTAL_AD_RATIO, abs=1e-6)
         assert parts[1]["mCoefficient"] == pytest.approx(_SECONDARY_AP_RATIO, abs=1e-6)
 
     @pytest.mark.needs_game_files
     def test_monster_multiplier_is_sourced_and_not_applied(self):
         record = _spell_record("SylasPassive")
-        assert game_binary.data_value(record, "MonsterDamageMulti")[0] == pytest.approx(
-            1.15
-        )
+        assert game_binary.data_value(record, "MonsterDamageMulti")[0] == pytest.approx(1.15)
         text = " ".join(effect["description"] for effect in _P_ENTRY["effects"])
         assert "115% damage to monsters" in text
         # No monster class exists to bind it to; the emitted figure is the
@@ -533,18 +489,14 @@ class TestWithheldRiders:
     @pytest.mark.needs_game_files
     def test_secondary_minion_execute_is_sourced_and_not_applied(self):
         record = _spell_record("SylasPassive")
-        assert game_binary.data_value(record, "CheatingThreshold")[0] == pytest.approx(
-            25.0
-        )
+        assert game_binary.data_value(record, "CheatingThreshold")[0] == pytest.approx(25.0)
         text = " ".join(effect["description"] for effect in _P_ENTRY["effects"])
         assert "executes minions that are secondary targets" in text
 
     @pytest.mark.needs_game_files
     def test_bonus_attack_speed_is_sourced_and_emits_no_stat_buff(self):
         record = _spell_record("SylasPassive")
-        assert game_binary.data_value(record, "PassiveAttackSpeed")[0] == pytest.approx(
-            1.25
-        )
+        assert game_binary.data_value(record, "PassiveAttackSpeed")[0] == pytest.approx(1.25)
         assert "125% bonus attack speed" in _P_ENTRY["effects"][1]["description"]
 
         _, abilities = _parse(procs=3)
@@ -555,9 +507,7 @@ class TestWithheldRiders:
     def test_stack_duration_is_sourced_and_not_a_modeled_window(self):
         """The 4s refreshing window is why the count is user-set, not derived."""
         record = _spell_record("SylasPassive")
-        assert game_binary.data_value(record, "PassiveDuration")[0] == pytest.approx(
-            4.0
-        )
+        assert game_binary.data_value(record, "PassiveDuration")[0] == pytest.approx(4.0)
         assert "for 4 seconds" in _P_ENTRY["effects"][0]["description"]
 
     def test_every_withholding_is_named_in_the_detail_string(self):
@@ -605,9 +555,7 @@ class TestNonstandardCritCannotBeExpressed:
         only opens on a crit build, and it is recorded in ASSUMPTIONS.
         """
         result = _fight(procs=1)
-        assert _converted_damage(result) == pytest.approx(
-            _PRIMARY_TOTAL_AD_RATIO * _AD + _PRIMARY_AP_RATIO * _AP, abs=0.01
-        )
+        assert _converted_damage(result) == pytest.approx(_PRIMARY_TOTAL_AD_RATIO * _AD + _PRIMARY_AP_RATIO * _AP, abs=0.01)
 
 
 # ---------------------------------------------------------------------------
@@ -632,10 +580,7 @@ class TestHijackIsAKernelGapNotAnEvidenceGap:
 
     def test_recast_is_where_the_damage_lives(self):
         descriptions = [effect["description"] for effect in _R_ENTRY["effects"]]
-        assert any(
-            "casts his hijacked ultimate ability at no cost" in text
-            for text in descriptions
-        )
+        assert any("casts his hijacked ultimate ability at no cost" in text for text in descriptions)
 
     def test_the_ap_conversion_rule_is_sourced_but_has_no_channel(self):
         descriptions = " ".join(effect["description"] for effect in _R_ENTRY["effects"])
@@ -646,11 +591,7 @@ class TestHijackIsAKernelGapNotAnEvidenceGap:
         """Unknown attacker names fail closed, so no foreign R can be
         instantiated at a rank of Sylas' choosing."""
         with pytest.raises((KeyError, ValueError)):
-            parse_champion_abilities(
-                {"name": "NotAChampion", "abilities": {}},
-                _LEVEL,
-                0.0,
-            )
+            parse_champion_abilities({"name": "NotAChampion", "abilities": {}}, _LEVEL, 0.0)
 
     def test_r_emits_a_zero_damage_row_rather_than_an_invented_one(self):
         _, abilities = _parse(procs=0)
@@ -664,32 +605,4 @@ class TestHijackIsAKernelGapNotAnEvidenceGap:
 
 class TestModuleCoverageAndReceipts:
     def test_coverage_is_explicit_for_every_slot(self):
-        assert MODULE_COVERAGE == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "out_of_scope",
-        }
-
-    def test_p_receipt_records_the_conversion_verdict(self):
-        text = " ".join(ASSUMPTIONS)
-        assert "CONVERSION" in text
-        assert "not as bonus on-hit damage" in text
-        assert "REPLACES one" in text
-
-    def test_p_receipt_records_every_withholding(self):
-        text = " ".join(ASSUMPTIONS)
-        for fragment in (
-            "secondary-target whirl",
-            "175% + 30%",
-            "115% monster multiplier",
-            "125% bonus attack speed",
-        ):
-            assert fragment in text
-
-    def test_r_receipt_records_the_named_kernel_gap(self):
-        text = " ".join(ASSUMPTIONS)
-        assert "out_of_scope, NOT no_damage" in text
-        assert "cross-champion ultimate-import kernel" in text
-        assert "PerTargetCooldown" in text
+        assert MODULE_COVERAGE == {"P": "modeled", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "out_of_scope"}

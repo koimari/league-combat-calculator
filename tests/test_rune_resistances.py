@@ -29,14 +29,10 @@ import pytest
 
 from src.calculator.calculate import calculate_payload
 from src.calculator.rune_effects import RuneStat, resolve_rune
-from src.calculator.rune_parser import parse_rune_effects
+from scripts.data_pull.rune_parser import parse_rune_effects
 
 _RUNES = json.loads(Path("data/runes.json").read_text(encoding="utf-8"))
-_PAGE = {
-    "keystone": "Grasp of the Undying",
-    "minor_runes": ["Conditioning"],
-    "stat_shards": [],
-}
+_PAGE = {"keystone": "Grasp of the Undying", "minor_runes": ["Conditioning"], "stat_shards": []}
 
 
 def _fight(champion: str, minute: float) -> dict:
@@ -47,9 +43,7 @@ def _fight(champion: str, minute: float) -> dict:
             "role": "top",
             "items": [],
             "boots": "",
-            "enemies": [
-                {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
-            ],
+            "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
             "fight_duration": 10,
             "fight_mode": "time_based",
             "include_auto_attacks": True,
@@ -72,14 +66,8 @@ class TestTheNumbersComeFromTheCache:
         assert "are increased by 3%" in text
 
     def test_the_parser_reads_them_into_the_cached_effects(self):
-        effects, _ = parse_rune_effects(
-            "Conditioning", _RUNES["Conditioning"]["description"]
-        )
-        assert effects == {
-            "flat_bonus_armor": 8.0,
-            "flat_bonus_magic_resistance": 8.0,
-            "total_resist_percent": 0.03,
-        }
+        effects, _ = parse_rune_effects("Conditioning", _RUNES["Conditioning"]["description"])
+        assert effects == {"flat_bonus_armor": 8.0, "flat_bonus_magic_resistance": 8.0, "total_resist_percent": 0.03}
 
     def test_the_committed_cache_already_holds_that_parse(self):
         """The reparse landed, so the compiler reads structure not prose."""
@@ -116,18 +104,13 @@ class TestTheChannelReachesTheHolder:
         disagree with the scaling units that read the bonus half."""
         armed = _fight("Malphite", 12)["champion_stats"]
         base = _fight("Malphite", 0)["champion_stats"]
-        assert armed["armor"] - base["armor"] == (
-            armed["bonus_armor"] - base["bonus_armor"]
-        )
+        assert armed["armor"] - base["armor"] == (armed["bonus_armor"] - base["bonus_armor"])
 
 
 class TestWhatTheResistancesBuyAndWhatTheyDoNot:
     """Both halves, because only the pair is an honest receipt."""
 
-    @pytest.mark.parametrize(
-        ("champion", "expected"),
-        [("Malphite", 11.4), ("Rammus", 10.7), ("K'Sante", 6.6)],
-    )
+    @pytest.mark.parametrize(("champion", "expected"), [("Malphite", 11.4), ("Rammus", 10.7), ("K'Sante", 6.6)])
     def test_an_armor_scaling_kit_prices_more_damage(self, champion, expected):
         before = _fight(champion, 0)["total_damage"]
         armed = _fight(champion, 12)["total_damage"]
@@ -135,9 +118,7 @@ class TestWhatTheResistancesBuyAndWhatTheyDoNot:
 
     def test_a_kit_that_reads_bonus_armor_for_a_shield_prices_no_damage(self):
         """Braum's 36% of bonus armor is a shield, so his damage is flat."""
-        assert _fight("Braum", 12)["total_damage"] == pytest.approx(
-            _fight("Braum", 0)["total_damage"]
-        )
+        assert _fight("Braum", 12)["total_damage"] == pytest.approx(_fight("Braum", 0)["total_damage"])
 
     def test_the_holders_own_damage_taken_carries_no_resistance_term(self):
         """The half the rune still discloses, measured on a pure-armor item.
@@ -151,9 +132,7 @@ class TestWhatTheResistancesBuyAndWhatTheyDoNot:
             "level": 18,
             "role": "top",
             "boots": "",
-            "enemies": [
-                {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
-            ],
+            "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
             "fight_duration": 10,
             "fight_mode": "time_based",
             "include_auto_attacks": True,
@@ -161,18 +140,12 @@ class TestWhatTheResistancesBuyAndWhatTheyDoNot:
             "enemies_attack": True,
         }
         bare = calculate_payload({**request, "items": []}, deterministic=True)
-        armored = calculate_payload(
-            {**request, "items": ["Chain Vest"]}, deterministic=True
-        )
-        assert (
-            armored["champion_stats"]["armor"] - bare["champion_stats"]["armor"] == 40
-        )
+        armored = calculate_payload({**request, "items": ["Chain Vest"]}, deterministic=True)
+        assert armored["champion_stats"]["armor"] - bare["champion_stats"]["armor"] == 40
         bare_row = bare["combat"]["breakdown"][0]
         armored_row = armored["combat"]["breakdown"][0]
         assert armored_row["health_damage"] == pytest.approx(bare_row["health_damage"])
-        assert armored_row["effective_health"] == pytest.approx(
-            bare_row["effective_health"]
-        )
+        assert armored_row["effective_health"] == pytest.approx(bare_row["effective_health"])
 
     def test_the_rune_discloses_the_half_it_does_not_price(self):
         disclosures = " ".join(resolve_rune("Conditioning").disclosures)
@@ -196,9 +169,7 @@ class TestRevitalizeReachesEveryRecovery:
         assert "below 40% of their '''maximum''' health" in text
 
     def test_the_parser_reads_all_three_numbers(self):
-        effects, _ = parse_rune_effects(
-            "Revitalize", _RUNES["Revitalize"]["description"]
-        )
+        effects, _ = parse_rune_effects("Revitalize", _RUNES["Revitalize"]["description"])
         assert effects == {
             "heal_and_shield_power_percent": 5.0,
             "low_health_recovery_amp_ratio": 0.1,
@@ -211,8 +182,7 @@ class TestRevitalizeReachesEveryRecovery:
             for name, entry in _RUNES.items()
             if isinstance(entry, dict)
             and entry.get("description")
-            and "heal_and_shield_power_percent"
-            in parse_rune_effects(name, entry["description"])[0]
+            and "heal_and_shield_power_percent" in parse_rune_effects(name, entry["description"])[0]
         }
         assert granting == {"Revitalize"}
 
@@ -228,9 +198,7 @@ class TestRevitalizeReachesEveryRecovery:
             "role": "top",
             "items": [],
             "boots": "",
-            "enemies": [
-                {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
-            ],
+            "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
             "fight_duration": 10,
             "fight_mode": "time_based",
             "include_auto_attacks": True,
@@ -238,20 +206,12 @@ class TestRevitalizeReachesEveryRecovery:
         }
         bare = calculate_payload(request, deterministic=True)
         held = calculate_payload(
-            {
-                **request,
-                "keystone": "Grasp of the Undying",
-                "minor_runes": ["Revitalize"],
-                "stat_shards": [],
-            },
-            deterministic=True,
+            {**request, "keystone": "Grasp of the Undying", "minor_runes": ["Revitalize"], "stat_shards": []}, deterministic=True
         )
         assert bare["champion_stats"]["heal_and_shield_power_percent"] == 0.0
         assert held["champion_stats"]["heal_and_shield_power_percent"] == 5.0
         assert held["self_healing"] > bare["self_healing"]
-        assert held["self_healing"] - bare["self_healing"] == pytest.approx(
-            327.3, abs=0.1
-        )
+        assert held["self_healing"] - bare["self_healing"] == pytest.approx(327.3, abs=0.1)
 
     def test_the_conditional_half_is_disclosed_not_folded_in(self):
         """Folding it in would credit it against a full-health target."""
@@ -278,9 +238,7 @@ class TestApproachVelocityReachesDamageThroughSwiftmarch:
             "boots": "Swiftmarch",
             "role_quest_complete": True,
             "items": [],
-            "enemies": [
-                {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
-            ],
+            "enemies": [{"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}],
             "fight_duration": 10,
             "fight_mode": "time_based",
             "include_auto_attacks": True,
@@ -293,24 +251,14 @@ class TestApproachVelocityReachesDamageThroughSwiftmarch:
         """One key, two spellings, because one channel reads it."""
         assert _RUNES["Approach Velocity"]["effects"]["move_speed_percent"] == 7.5
         assert _RUNES["Celerity"]["effects"]["move_speed_percent"] == 1.0
-        effects, _ = parse_rune_effects(
-            "Approach Velocity", _RUNES["Approach Velocity"]["description"]
-        )
+        effects, _ = parse_rune_effects("Approach Velocity", _RUNES["Approach Velocity"]["description"])
         assert effects == {"move_speed_percent": 7.5}
 
     def test_movement_speed_does_reach_damage_on_a_swiftmarch_build(self):
         """The fact the old receipt got wrong, measured on Celerity."""
-        bare = self._swiftmarch(
-            keystone="Grasp of the Undying", minor_runes=[], stat_shards=[]
-        )
-        celerity = self._swiftmarch(
-            keystone="Grasp of the Undying",
-            minor_runes=["Celerity"],
-            stat_shards=[],
-        )
-        assert celerity["champion_stats"]["move_speed"] > (
-            bare["champion_stats"]["move_speed"]
-        )
+        bare = self._swiftmarch(keystone="Grasp of the Undying", minor_runes=[], stat_shards=[])
+        celerity = self._swiftmarch(keystone="Grasp of the Undying", minor_runes=["Celerity"], stat_shards=[])
+        assert celerity["champion_stats"]["move_speed"] > (bare["champion_stats"]["move_speed"])
         assert celerity["total_damage"] > bare["total_damage"]
 
     def test_the_gate_prices_it_and_the_default_grants_nothing(self):

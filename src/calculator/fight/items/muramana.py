@@ -6,10 +6,11 @@ from typing import Any
 from ...ability_atoms import ability_field
 from ...state_lifecycle import InstanceCadence
 from ..ledger.breakdown import source_total_damage
-from ..ledger.event_rows import (_CAST_TIME_RESOLUTION, _finite_numeric_receipt, _item_proc_precision,)
+from ..ledger.event_rows import _CAST_TIME_RESOLUTION, _finite_numeric_receipt, _item_proc_precision
 from ..resists import _mitigate, _resistance_met_fields
 from ..results import RotationResult
 from ..state import FightState, _damage_inputs
+
 
 @dataclass(frozen=True, slots=True)
 class _MuramanaCastReceipt:
@@ -21,12 +22,9 @@ class _MuramanaCastReceipt:
     authored_events: list[dict[str, Any]] | None
     proc_precision: str
 
+
 def _muramana_cast_receipt(
-    state: FightState,
-    cast_event: Any,
-    breakdown: Mapping[str, Any],
-    *,
-    require_identity: bool,
+    state: FightState, cast_event: Any, breakdown: Mapping[str, Any], *, require_identity: bool
 ) -> _MuramanaCastReceipt | None:
     if not isinstance(cast_event, Mapping):
         return None
@@ -68,8 +66,7 @@ def _muramana_cast_receipt(
             authored_events
             if isinstance(authored_events, list)
             and any(
-                isinstance(candidate, Mapping)
-                and (_finite_numeric_receipt(candidate.get("damage")) or 0.0) > 0.0
+                isinstance(candidate, Mapping) and (_finite_numeric_receipt(candidate.get("damage")) or 0.0) > 0.0
                 for candidate in authored_events
             )
             else None
@@ -77,7 +74,8 @@ def _muramana_cast_receipt(
         proc_precision=_item_proc_precision(state, slot),
     )
 
-def _muramana_identity_fields(receipt: _MuramanaCastReceipt, instance_index: int, *, enabled: bool,) -> dict[str, str]:
+
+def _muramana_identity_fields(receipt: _MuramanaCastReceipt, instance_index: int, *, enabled: bool) -> dict[str, str]:
     if not enabled:
         return {}
     cast_id = receipt.cast_id
@@ -85,11 +83,9 @@ def _muramana_identity_fields(receipt: _MuramanaCastReceipt, instance_index: int
         cast_id = f"{cast_id}:{instance_index + 1}"
     return {"cast_id": str(cast_id), "target_id": str(receipt.target_id)}
 
+
 def _muramana_authored_events(
-    receipt: _MuramanaCastReceipt,
-    cursor: int,
-    *,
-    include_identity: bool,
+    receipt: _MuramanaCastReceipt, cursor: int, *, include_identity: bool
 ) -> tuple[list[dict[str, Any]], int] | None:
     authored_events = receipt.authored_events
     if authored_events is None:
@@ -125,6 +121,7 @@ def _muramana_authored_events(
             return None
     return events, cursor
 
+
 def _muramana_boundary_events(receipt: _MuramanaCastReceipt, *, include_identity: bool) -> list[dict[str, Any]]:
     return [
         {
@@ -136,17 +133,16 @@ def _muramana_boundary_events(receipt: _MuramanaCastReceipt, *, include_identity
         for instance_index in range(receipt.raw_instances)
     ]
 
+
 def _apply_muramana_lockout(events: list[dict[str, Any]], lockout_seconds: float | None) -> list[dict[str, Any]]:
     if lockout_seconds is None:
         return events
     cadence = InstanceCadence(interval_seconds=lockout_seconds)
-    return [event for event in events if cadence.allow(float(event["time"]), f"{event['target_id']}|cast:{event['cast_id']}",)]
+    return [event for event in events if cadence.allow(float(event["time"]), f"{event['target_id']}|cast:{event['cast_id']}")]
+
 
 def _muramana_proc_events(
-    state: FightState,
-    rotation: RotationResult,
-    *,
-    lockout_seconds: float | None = None,
+    state: FightState, rotation: RotationResult, *, lockout_seconds: float | None = None
 ) -> list[dict[str, Any]] | None:
     if rotation.total_muramana_procs <= 0:
         return []
@@ -165,7 +161,7 @@ def _muramana_proc_events(
         if receipt.raw_instances == 0:
             continue
         if receipt.authored_events is not None:
-            authored = _muramana_authored_events(receipt, event_cursors.get(receipt.slot, 0), include_identity=gate_enabled,)
+            authored = _muramana_authored_events(receipt, event_cursors.get(receipt.slot, 0), include_identity=gate_enabled)
             if authored is None:
                 return None
             event_cursors[receipt.slot] = authored[1]
@@ -175,6 +171,7 @@ def _muramana_proc_events(
     if len(events) != rotation.total_muramana_procs:
         return None
     return _apply_muramana_lockout(events, lockout_seconds)
+
 
 def _add_per_ability_hit_damage(state: FightState, rotation: RotationResult) -> None:
     resists = state.resists
@@ -186,7 +183,7 @@ def _add_per_ability_hit_damage(state: FightState, rotation: RotationResult) -> 
         per_proc = _mitigate(raw, source.damage_type, resists, state.magic_amp)
         total_damage = per_proc * rotation.total_muramana_procs
         breakdown[source.breakdown_key] = {"name": source.display_name, "total_damage": total_damage, "damage_type": source.damage_type}
-        proc_events = _muramana_proc_events(state, rotation, lockout_seconds=source.same_target_cast_lockout_seconds,)
+        proc_events = _muramana_proc_events(state, rotation, lockout_seconds=source.same_target_cast_lockout_seconds)
         if proc_events is None:
             breakdown[source.breakdown_key]["event_phase"] = "coarse"
             breakdown[source.breakdown_key]["withheld_reason"] = "malformed_proc_receipt"

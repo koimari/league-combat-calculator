@@ -2,27 +2,14 @@
 
 import pytest
 
-from src.calculator import (
-    build_evaluation,
-    build_receipts,
-    economy,
-    item_coverage,
-    optimizer_candidates,
-    purchase_plans,
-)
+from src.calculator import build_evaluation, build_receipts, economy, item_coverage, optimizer_candidates, purchase_plans
 from src.calculator.build_evaluation import evaluate_build
 from src.calculator.build_search import _hill_climb
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.fight_params import FightParams
 from src.calculator.item_effects import manaflow_items
-from src.calculator.loadout_rules import (
-    ITEM_EXCLUSIVITY_GROUPS,
-    exclusivity_groups,
-    role_scoped_shop_items,
-)
-from src.calculator.optimizer import (
-    optimize_build as _optimize_build,
-)
+from src.calculator.loadout_rules import ITEM_EXCLUSIVITY_GROUPS, exclusivity_groups, role_scoped_shop_items
+from src.calculator.optimizer import optimize_build as _optimize_build
 from src.calculator.optimizer_candidates import (
     get_eligible_boots,
     get_eligible_legendaries,
@@ -53,16 +40,9 @@ _FIGHT_PARAM_KEYS = {
 
 def optimize_build(_champion_name, champion_data, level, **kwargs):
     """Keep scenarios readable while exercising the public FightParams seam."""
-    request_values = {
-        key: kwargs.pop(key) for key in tuple(kwargs) if key in _FIGHT_PARAM_KEYS
-    }
+    request_values = {key: kwargs.pop(key) for key in tuple(kwargs) if key in _FIGHT_PARAM_KEYS}
     fight_params = FightParams.from_request(request_values, deterministic=True)
-    return _optimize_build(
-        champion_data,
-        level,
-        fight_params=fight_params,
-        **kwargs,
-    )
+    return _optimize_build(champion_data, level, fight_params=fight_params, **kwargs)
 
 
 class TestItemPools:
@@ -122,30 +102,18 @@ class TestItemPools:
 
     def test_pool_excludes_quest_transforms_that_are_never_sold(self):
         """Bounty of Worlds only exists once the support quest transforms it."""
-        pools = (
-            get_selectable_items()
-            + get_eligible_legendaries()
-            + get_eligible_boots(None)
-        )
+        pools = get_selectable_items() + get_eligible_legendaries() + get_eligible_boots(None)
         assert "Bounty of Worlds" not in {item["name"] for item in pools}
 
     def test_every_pool_item_is_available_on_summoners_rift(self):
-        pools = (
-            get_selectable_items()
-            + get_eligible_legendaries()
-            + get_eligible_boots(None)
-        )
-        off_rift = [
-            item["name"] for item in pools if not item["modes"].get("classic sr 5v5")
-        ]
+        pools = get_selectable_items() + get_eligible_legendaries() + get_eligible_boots(None)
+        off_rift = [item["name"] for item in pools if not item["modes"].get("classic sr 5v5")]
         assert off_rift == []
 
     def test_main_optimizer_uses_the_sourced_role_shop_scope(self):
         candidates = get_eligible_legendaries()
         top = {item["name"] for item in role_scoped_shop_items(candidates, "top")}
-        support = {
-            item["name"] for item in role_scoped_shop_items(candidates, "support")
-        }
+        support = {item["name"] for item in role_scoped_shop_items(candidates, "support")}
 
         assert "Shurelya's Battlesong" not in top
         assert "Shurelya's Battlesong" in support
@@ -159,13 +127,7 @@ class TestItemPools:
 
         monkeypatch.setattr(build_evaluation, "evaluate_build", fake_evaluate)
         params = FightParams.from_request({"role": "top"}, deterministic=True)
-        result = _optimize_build(
-            get_champion("Aatrox"),
-            6,
-            fight_params=params,
-            max_legendary_slots=1,
-            include_boots=False,
-        )
+        result = _optimize_build(get_champion("Aatrox"), 6, fight_params=params, max_legendary_slots=1, include_boots=False)
 
         assert "Shurelya's Battlesong" not in result["items"]
 
@@ -175,15 +137,7 @@ def test_evaluate_build_sums_objective_across_target_roster(monkeypatch):
 
     def fake_run_fight(_champion, _level, _items, params):
         damage = params.target_health / 10
-        return {
-            "total_damage": damage,
-            "breakdown": {
-                "spell": {
-                    "damage_type": "magic",
-                    "total_damage": damage,
-                }
-            },
-        }
+        return {"total_damage": damage, "breakdown": {"spell": {"damage_type": "magic", "total_damage": damage}}}
 
     monkeypatch.setattr(build_evaluation, "run_fight", fake_run_fight)
     first = FightParams.from_request({"target_health": 1000}, deterministic=True)
@@ -195,11 +149,7 @@ def test_evaluate_build_sums_objective_across_target_roster(monkeypatch):
 
 
 def test_hill_climb_reuses_greedy_score_without_duplicate_evaluation(monkeypatch):
-    monkeypatch.setattr(
-        build_evaluation,
-        "evaluate_build",
-        lambda *_args, **_kwargs: pytest.fail("duplicate initial evaluation"),
-    )
+    monkeypatch.setattr(build_evaluation, "evaluate_build", lambda *_args, **_kwargs: pytest.fail("duplicate initial evaluation"))
     item = {"name": "Rabadon's Deathcap"}
     legendaries, boots, score, evals = _hill_climb(
         {},
@@ -210,10 +160,7 @@ def test_hill_climb_reuses_greedy_score_without_duplicate_evaluation(monkeypatch
         locked_boots=True,
         pool=[],
         boots_pool=[],
-        eval_kwargs={
-            "fight_params": FightParams.from_request({}, deterministic=True),
-            "objective": "total_damage",
-        },
+        eval_kwargs={"fight_params": FightParams.from_request({}, deterministic=True), "objective": "total_damage"},
         max_iterations=0,
         initial_score=42.0,
     )
@@ -231,26 +178,15 @@ def test_coupled_total_damage_does_not_add_effective_health_twice(monkeypatch):
         "build_participant_timeline",
         lambda *args, **kwargs: {
             "breakdown": [{"participant_id": "main", "total_damage": 125.0}],
-            "participants": [
-                {"participant_id": "main", "survival": {"effective_health": 4000.0}}
-            ],
+            "participants": [{"participant_id": "main", "survival": {"effective_health": 4000.0}}],
             "events": [],
-            "timeline_coverage": {
-                "complete": True,
-                "exact_sources": [],
-                "coarse_sources": [],
-            },
+            "timeline_coverage": {"complete": True, "exact_sources": [], "coarse_sources": []},
         },
     )
     params = FightParams.from_request({}, deterministic=True)
 
     score = evaluate_build(
-        get_champion("Aatrox"),
-        18,
-        [],
-        params,
-        objective="total_damage",
-        combat_context={"enemies": [object()], "allies": []},
+        get_champion("Aatrox"), 18, [], params, objective="total_damage", combat_context={"enemies": [object()], "allies": []}
     )
 
     assert score == 125.0
@@ -259,22 +195,12 @@ def test_coupled_total_damage_does_not_add_effective_health_twice(monkeypatch):
 def test_coupled_equal_damage_uses_event_health_only_as_tie_break(monkeypatch):
     def fake_timeline(*_args, **kwargs):
         items = kwargs.get("items") or _args[2]
-        health = (
-            2_000.0
-            if any(item["name"] == "Warmog's Armor" for item in items)
-            else 1_000.0
-        )
+        health = 2_000.0 if any(item["name"] == "Warmog's Armor" for item in items) else 1_000.0
         return {
             "breakdown": [{"participant_id": "main", "total_damage": 500.0}],
-            "participants": [
-                {"participant_id": "main", "survival": {"effective_health": health}}
-            ],
+            "participants": [{"participant_id": "main", "survival": {"effective_health": health}}],
             "events": [],
-            "timeline_coverage": {
-                "complete": True,
-                "exact_sources": [],
-                "coarse_sources": [],
-            },
+            "timeline_coverage": {"complete": True, "exact_sources": [], "coarse_sources": []},
         }
 
     monkeypatch.setattr(build_evaluation, "build_participant_timeline", fake_timeline)
@@ -326,16 +252,8 @@ def test_coupled_optimizer_rejects_partial_candidates_before_ranking(monkeypatch
     assert "Unending Despair" not in result["items"]
     withheld = result["timeline_withheld_candidates"]
     assert any("Unending Despair" in row["items"] for row in withheld)
-    assert all(
-        row["timeline_coverage"]["complete"] is False
-        for row in withheld
-        if "Unending Despair" in row["items"]
-    )
-    assert all(
-        row["reason"] == "candidate_withheld_partial_event_order"
-        for row in withheld
-        if "Unending Despair" in row["items"]
-    )
+    assert all(row["timeline_coverage"]["complete"] is False for row in withheld if "Unending Despair" in row["items"])
+    assert all(row["reason"] == "candidate_withheld_partial_event_order" for row in withheld if "Unending Despair" in row["items"])
 
 
 def test_coupled_optimizer_excludes_audited_item_timing_before_ranking(monkeypatch):
@@ -374,17 +292,9 @@ def test_coupled_optimizer_excludes_audited_item_timing_before_ranking(monkeypat
     assert coverage["excluded_evaluations"] > 0
     assert result["timeline_withheld_evaluations"] == 0
     assert result["timeline_excluded_evaluations"] > 0
-    excluded = [
-        row
-        for row in result["timeline_withheld_candidates"]
-        if "Eclipse" in row["items"]
-    ]
+    excluded = [row for row in result["timeline_withheld_candidates"] if "Eclipse" in row["items"]]
     assert excluded
-    assert all(
-        row["reason"] == "candidate_excluded_unresolved_timing"
-        and row["exclusion_type"] == "applicability"
-        for row in excluded
-    )
+    assert all(row["reason"] == "candidate_excluded_unresolved_timing" and row["exclusion_type"] == "applicability" for row in excluded)
 
 
 def test_uncoupled_optimizer_drops_partial_candidates_with_disclosed_rows(monkeypatch):
@@ -404,25 +314,14 @@ def test_uncoupled_optimizer_drops_partial_candidates_with_disclosed_rows(monkey
 
     monkeypatch.setattr(build_evaluation, "run_fight", fake_run_fight)
     result = optimize_build(
-        "Aatrox",
-        get_champion("Aatrox"),
-        level=6,
-        max_legendary_slots=1,
-        locked_boots="Sorcerer's Shoes",
-        require_complete_timeline=True,
+        "Aatrox", get_champion("Aatrox"), level=6, max_legendary_slots=1, locked_boots="Sorcerer's Shoes", require_complete_timeline=True
     )
 
     assert "Unending Despair" not in result["items"]
-    withheld = [
-        row
-        for row in result["timeline_withheld_candidates"]
-        if "Unending Despair" in row["items"]
-    ]
+    withheld = [row for row in result["timeline_withheld_candidates"] if "Unending Despair" in row["items"]]
     assert withheld
     assert all(
-        row["reason"] == "candidate_withheld_partial_event_order"
-        and row["timeline_coverage"]["complete"] is False
-        for row in withheld
+        row["reason"] == "candidate_withheld_partial_event_order" and row["timeline_coverage"]["complete"] is False for row in withheld
     )
 
 
@@ -432,9 +331,7 @@ def test_coupled_ranked_build_uses_its_participant_timeline_receipt(monkeypatch)
     def coupled_timeline(*_args, **_kwargs):
         return {
             "breakdown": [{"participant_id": "main", "total_damage": 900.0}],
-            "participants": [
-                {"participant_id": "main", "survival": {"effective_health": 1.0}}
-            ],
+            "participants": [{"participant_id": "main", "survival": {"effective_health": 1.0}}],
             "events": [],
             "timeline_coverage": {
                 "complete": True,
@@ -444,9 +341,7 @@ def test_coupled_ranked_build_uses_its_participant_timeline_receipt(monkeypatch)
             },
         }
 
-    monkeypatch.setattr(
-        build_evaluation, "build_participant_timeline", coupled_timeline
-    )
+    monkeypatch.setattr(build_evaluation, "build_participant_timeline", coupled_timeline)
     monkeypatch.setattr(
         build_evaluation,
         "run_fight",
@@ -486,11 +381,7 @@ def test_coupled_evaluate_withholds_partial_timeline(monkeypatch):
             "breakdown": [{"participant_id": "main", "total_damage": 125.0}],
             "participants": [],
             "events": [],
-            "timeline_coverage": {
-                "complete": False,
-                "exact_sources": [],
-                "coarse_sources": ["periodic_item"],
-            },
+            "timeline_coverage": {"complete": False, "exact_sources": [], "coarse_sources": ["periodic_item"]},
         },
     )
     params = FightParams.from_request({}, deterministic=True)
@@ -523,20 +414,11 @@ def test_audit_less_memo_entry_cannot_mute_a_dropped_candidate(monkeypatch):
             "breakdown": [{"participant_id": "main", "total_damage": 125.0}],
             "participants": [],
             "events": [],
-            "timeline_coverage": {
-                "complete": False,
-                "exact_sources": [],
-                "coarse_sources": ["periodic_Unending Despair"],
-            },
+            "timeline_coverage": {"complete": False, "exact_sources": [], "coarse_sources": ["periodic_Unending Despair"]},
         },
     )
     params = FightParams.from_request({}, deterministic=True)
-    combat_context = {
-        "enemies": [object()],
-        "allies": [],
-        "pair_result_cache": {},
-        "score_memo": {},
-    }
+    combat_context = {"enemies": [object()], "allies": [], "pair_result_cache": {}, "score_memo": {}}
     owned = [get_item_by_name("Unending Despair")]
     baseline = evaluate_build(
         get_champion("Aatrox"),
@@ -579,13 +461,7 @@ def test_audit_less_memo_entry_cannot_mute_a_dropped_candidate(monkeypatch):
 
 
 def test_optimizer_respects_gold_budget():
-    result = optimize_build(
-        "Ahri",
-        get_champion("Ahri"),
-        level=18,
-        max_legendary_slots=2,
-        gold_budget=7_000,
-    )
+    result = optimize_build("Ahri", get_champion("Ahri"), level=18, max_legendary_slots=2, gold_budget=7_000)
 
     assert result["ranked_builds"]
     assert all(build["gold"] <= 7_000 for build in result["ranked_builds"])
@@ -593,12 +469,7 @@ def test_optimizer_respects_gold_budget():
 
 def test_one_open_slot_is_exhaustive_for_modeled_items_and_has_runner_up():
     result = optimize_build(
-        "Ahri",
-        get_champion("Ahri"),
-        level=18,
-        max_legendary_slots=2,
-        locked_items=["Rabadon's Deathcap"],
-        locked_boots="Sorcerer's Shoes",
+        "Ahri", get_champion("Ahri"), level=18, max_legendary_slots=2, locked_items=["Rabadon's Deathcap"], locked_boots="Sorcerer's Shoes"
     )
 
     # Both halves of the conjunction hold: every legal candidate is
@@ -611,9 +482,7 @@ def test_one_open_slot_is_exhaustive_for_modeled_items_and_has_runner_up():
     assert result["ranked_builds"][0]["items"] != result["ranked_builds"][1]["items"]
 
 
-def test_candidate_coverage_alone_does_not_certify_a_coarse_search(
-    monkeypatch,
-):
+def test_candidate_coverage_alone_does_not_certify_a_coarse_search(monkeypatch):
     """Certification is a conjunction, and this is the half that fails.
 
     Candidate coverage is complete here by construction, but one candidate
@@ -659,9 +528,7 @@ def test_candidate_coverage_alone_does_not_certify_a_coarse_search(
     assert coverage["coarse_sources"] == ["fimbulwinter_everlasting"]
 
 
-def test_one_open_slot_is_certified_when_candidates_and_timelines_are_complete(
-    monkeypatch,
-):
+def test_one_open_slot_is_certified_when_candidates_and_timelines_are_complete(monkeypatch):
     monkeypatch.setattr(
         item_coverage,
         "optimizer_candidate_coverage",
@@ -691,20 +558,13 @@ def test_one_open_slot_is_certified_when_candidates_and_timelines_are_complete(
 
     monkeypatch.setattr(build_evaluation, "run_fight", exact_fight)
     result = optimize_build(
-        "Ahri",
-        get_champion("Ahri"),
-        level=18,
-        max_legendary_slots=2,
-        locked_items=["Rabadon's Deathcap"],
-        locked_boots="Sorcerer's Shoes",
+        "Ahri", get_champion("Ahri"), level=18, max_legendary_slots=2, locked_items=["Rabadon's Deathcap"], locked_boots="Sorcerer's Shoes"
     )
 
     assert result["is_certified_best"] is True
     assert result["search_timeline_coverage"]["complete"] is True
     assert result["timeline_coverage"]["complete"] is True
-    assert all(
-        build["timeline_coverage"]["complete"] for build in result["ranked_builds"]
-    )
+    assert all(build["timeline_coverage"]["complete"] for build in result["ranked_builds"])
 
 
 def test_optimizer_is_champion_specific_for_orianna_auto_uptime():
@@ -724,10 +584,7 @@ def test_optimizer_is_champion_specific_for_orianna_auto_uptime():
     aatrox = optimize_build("Aatrox", get_champion("Aatrox"), **shared)
 
     orianna_items = [get_item_by_name(name) for name in orianna["items"]]
-    ap_items = sum(
-        item.get("stats", {}).get("abilityPower", {}).get("flat", 0) > 0
-        for item in orianna_items
-    )
+    ap_items = sum(item.get("stats", {}).get("abilityPower", {}).get("flat", 0) > 0 for item in orianna_items)
 
     assert ap_items >= 3
     assert orianna["items"] != aatrox["items"]
@@ -738,24 +595,11 @@ class TestOptimizerBasic:
 
     def test_optimizer_returns_correct_keys(self):
         champ_data = get_champion("Ahri")
-        result = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            max_legendary_slots=5,
-        )
+        result = optimize_build("Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, max_legendary_slots=5)
 
         assert len(result["ranked_builds"]) == 2
-        assert (
-            result["ranked_builds"][0]["items"] != result["ranked_builds"][1]["items"]
-        )
-        assert (
-            result["ranked_builds"][0]["total_damage"]
-            >= result["ranked_builds"][1]["total_damage"]
-        )
+        assert result["ranked_builds"][0]["items"] != result["ranked_builds"][1]["items"]
+        assert result["ranked_builds"][0]["total_damage"] >= result["ranked_builds"][1]["total_damage"]
         assert result["ranked_builds"][0]["dps"] > 0
         assert result["is_certified_best"] is False
         assert "items" in result
@@ -769,13 +613,7 @@ class TestOptimizerBasic:
     def test_optimizer_fills_correct_slot_count(self, slot_count):
         champ_data = get_champion("Ahri")
         result = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            max_legendary_slots=slot_count,
+            "Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, max_legendary_slots=slot_count
         )
         assert len(result["items"]) == slot_count
         assert result["boots"] is not None
@@ -800,15 +638,7 @@ class TestOptimizerBasic:
 
     def test_optimizer_positive_damage(self):
         champ_data = get_champion("Ahri")
-        result = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            max_legendary_slots=5,
-        )
+        result = optimize_build("Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, max_legendary_slots=5)
         assert result["total_damage"] > 0
 
 
@@ -865,14 +695,7 @@ class TestLockedItems:
         champ_data = get_champion("Ahri")
         locked = ["Luden's Echo", "Rabadon's Deathcap"]
         result = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            locked_items=locked,
-            max_legendary_slots=2,
+            "Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, locked_items=locked, max_legendary_slots=2
         )
         assert sorted(result["items"]) == sorted(locked)
 
@@ -886,13 +709,7 @@ class TestLockedItems:
             target_health=2000,
             target_armor=50,
             target_mr=40,
-            locked_items=[
-                "Luden's Echo",
-                "Rabadon's Deathcap",
-                "Shadowflame",
-                "Void Staff",
-                "Stormsurge",
-            ],
+            locked_items=["Luden's Echo", "Rabadon's Deathcap", "Shadowflame", "Void Staff", "Stormsurge"],
             locked_boots="Sorcerer's Shoes",
             max_legendary_slots=5,
         )
@@ -905,15 +722,7 @@ class TestExclusivityGroupsAccessor:
 
     def test_all_groups_present(self):
         groups = exclusivity_groups()
-        assert set(groups) == {
-            "Glory",
-            "Spellblade",
-            "Hydra",
-            "Blight",
-            "Fatality",
-            "Immolate",
-            "Manaflow",
-        }
+        assert set(groups) == {"Glory", "Spellblade", "Hydra", "Blight", "Fatality", "Immolate", "Manaflow"}
 
     def test_manaflow_group_holds_every_charge_ledger_item(self):
         """One named unique passive, so a build benefits from one holder."""
@@ -957,14 +766,8 @@ class TestExclusivityGroups:
             auto_attack_uptime=0.7,
             max_legendary_slots=6,
         )
-        spellblades_in_build = [
-            name
-            for name in result["items"]
-            if name in ITEM_EXCLUSIVITY_GROUPS["Spellblade"]
-        ]
-        assert (
-            len(spellblades_in_build) <= 1
-        ), f"Multiple spellblades: {spellblades_in_build}"
+        spellblades_in_build = [name for name in result["items"] if name in ITEM_EXCLUSIVITY_GROUPS["Spellblade"]]
+        assert len(spellblades_in_build) <= 1, f"Multiple spellblades: {spellblades_in_build}"
 
     def test_no_two_hydra_items(self):
         champ_data = get_champion("Aatrox")
@@ -981,34 +784,14 @@ class TestExclusivityGroups:
             auto_attack_uptime=0.7,
             max_legendary_slots=6,
         )
-        hydra_group = {
-            "Tiamat",
-            "Profane Hydra",
-            "Ravenous Hydra",
-            "Stridebreaker",
-            "Titanic Hydra",
-        }
+        hydra_group = {"Tiamat", "Profane Hydra", "Ravenous Hydra", "Stridebreaker", "Titanic Hydra"}
         hydras = [n for n in result["items"] if n in hydra_group]
         assert len(hydras) <= 1, f"Multiple Hydra items: {hydras}"
 
     def test_no_two_blight_items(self):
         champ_data = get_champion("Ahri")
-        result = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            max_legendary_slots=6,
-        )
-        blight_group = {
-            "Blighting Jewel",
-            "Bloodletter's Curse",
-            "Cryptbloom",
-            "Terminus",
-            "Void Staff",
-        }
+        result = optimize_build("Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, max_legendary_slots=6)
+        blight_group = {"Blighting Jewel", "Bloodletter's Curse", "Cryptbloom", "Terminus", "Void Staff"}
         blights = [n for n in result["items"] if n in blight_group]
         assert len(blights) <= 1, f"Multiple Blight items: {blights}"
 
@@ -1028,14 +811,7 @@ class TestExclusivityGroups:
             objective="physical_damage",
             max_legendary_slots=6,
         )
-        fatality_group = {
-            "Last Whisper",
-            "Black Cleaver",
-            "Lord Dominik's Regards",
-            "Mortal Reminder",
-            "Serylda's Grudge",
-            "Terminus",
-        }
+        fatality_group = {"Last Whisper", "Black Cleaver", "Lord Dominik's Regards", "Mortal Reminder", "Serylda's Grudge", "Terminus"}
         fatalities = [n for n in result["items"] if n in fatality_group]
         assert len(fatalities) <= 1, f"Multiple Fatality items: {fatalities}"
 
@@ -1046,14 +822,7 @@ class TestObjectives:
     def test_ap_champion_magic_objective(self):
         champ_data = get_champion("Ahri")
         result = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            objective="magic_damage",
-            max_legendary_slots=5,
+            "Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, objective="magic_damage", max_legendary_slots=5
         )
         assert result["objective"] == "magic_damage"
         assert result["total_damage"] > 0
@@ -1083,24 +852,8 @@ class TestSixVsFiveSlots:
 
     def test_six_slots_at_least_as_good_as_five(self):
         champ_data = get_champion("Ahri")
-        result_5 = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            max_legendary_slots=5,
-        )
-        result_6 = optimize_build(
-            "Ahri",
-            champ_data,
-            level=18,
-            target_health=2000,
-            target_armor=50,
-            target_mr=40,
-            max_legendary_slots=6,
-        )
+        result_5 = optimize_build("Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, max_legendary_slots=5)
+        result_6 = optimize_build("Ahri", champ_data, level=18, target_health=2000, target_armor=50, target_mr=40, max_legendary_slots=6)
         assert result_6["total_damage"] >= result_5["total_damage"]
 
 
@@ -1110,14 +863,7 @@ def test_coupled_optimizer_caches_do_not_change_results(monkeypatch):
     from src.calculator.champion_loadout import ChampionLoadout
 
     real_supported = item_coverage.optimizer_supported_items
-    keep = {
-        "Rabadon's Deathcap",
-        "Void Staff",
-        "Rylai's Crystal Scepter",
-        "Stormsurge",
-        "Sorcerer's Shoes",
-        "Ionian Boots of Lucidity",
-    }
+    keep = {"Rabadon's Deathcap", "Void Staff", "Rylai's Crystal Scepter", "Stormsurge", "Sorcerer's Shoes", "Ionian Boots of Lucidity"}
 
     def small_pool(items):
         supported = real_supported(items)
@@ -1128,28 +874,20 @@ def test_coupled_optimizer_caches_do_not_change_results(monkeypatch):
 
     enemies = [
         ChampionLoadout(
-            champion="Alistar",
-            level=13,
-            role="support",
-            boots="Plated Steelcaps",
-            items=("Randuin's Omen", "Bramble Vest"),
-        ).resolve(),
+            champion="Alistar", level=13, role="support", boots="Plated Steelcaps", items=("Randuin's Omen", "Bramble Vest")
+        ).resolve()
     ]
     common = {
         "champion_data": get_champion("Cassiopeia"),
         "level": 13,
-        "fight_params": FightParams.from_request(
-            {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-        ),
+        "fight_params": FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True),
         "max_legendary_slots": 2,
         "require_complete_timeline": True,
         "enemy_loadouts": enemies,
     }
     baseline = _optimize_build(**common)
 
-    monkeypatch.setattr(
-        build_evaluation, "evaluate_build", build_evaluation._evaluate_build_uncached
-    )
+    monkeypatch.setattr(build_evaluation, "evaluate_build", build_evaluation._evaluate_build_uncached)
     real_timeline = build_evaluation.build_participant_timeline
 
     def no_cache_timeline(*args, **kwargs):
@@ -1157,9 +895,7 @@ def test_coupled_optimizer_caches_do_not_change_results(monkeypatch):
         kwargs["search_context"] = None
         return real_timeline(*args, **kwargs)
 
-    monkeypatch.setattr(
-        build_evaluation, "build_participant_timeline", no_cache_timeline
-    )
+    monkeypatch.setattr(build_evaluation, "build_participant_timeline", no_cache_timeline)
     uncached = _optimize_build(**common)
 
     baseline.pop("optimization_time_ms")
@@ -1187,11 +923,7 @@ def _patch_purchase_prices(monkeypatch, pool):
     """
     real = economy.sourced_total
     rows = {int(item["id"]): int(item["shop"]["prices"]["total"]) for item in pool}
-    monkeypatch.setattr(
-        economy,
-        "sourced_total",
-        lambda item: rows.get(int(item.get("id") or 0), real(item)),
-    )
+    monkeypatch.setattr(economy, "sourced_total", lambda item: rows.get(int(item.get("id") or 0), real(item)))
 
 
 def _purchase_item(name, rank, price):
@@ -1205,35 +937,17 @@ def _purchase_item(name, rank, price):
     }
 
 
-def test_purchase_optimizer_can_prefer_two_components_to_one_completed_item(
-    monkeypatch,
-):
+def test_purchase_optimizer_can_prefer_two_components_to_one_completed_item(monkeypatch):
     completed = _purchase_item("Large Rod", "LEGENDARY", 1000)
     wand = _purchase_item("Blasting Wand", "EPIC", 500)
     tome = _purchase_item("Amplifying Tome", "BASIC", 500)
     _patch_purchase_prices(monkeypatch, [completed, wand, tome])
-    monkeypatch.setattr(
-        optimizer_candidates,
-        "get_purchase_items",
-        lambda _role="": [completed, wand, tome],
-    )
+    monkeypatch.setattr(optimizer_candidates, "get_purchase_items", lambda _role="": [completed, wand, tome])
     monkeypatch.setattr(optimizer_candidates, "get_eligible_boots", lambda tier=2: [])
     monkeypatch.setattr(item_coverage, "optimizer_supported_items", list)
-    monkeypatch.setattr(
-        item_coverage,
-        "optimizer_candidate_coverage",
-        lambda _items: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_receipts,
-        "public_search_timeline_coverage",
-        lambda _audit: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_evaluation,
-        "build_timeline_coverage",
-        lambda *_args, **_kwargs: {"complete": True},
-    )
+    monkeypatch.setattr(item_coverage, "optimizer_candidate_coverage", lambda _items: {"complete": True})
+    monkeypatch.setattr(build_receipts, "public_search_timeline_coverage", lambda _audit: {"complete": True})
+    monkeypatch.setattr(build_evaluation, "build_timeline_coverage", lambda *_args, **_kwargs: {"complete": True})
 
     def score(_champion, _level, items, **_kwargs):
         names = {item["name"] for item in items}
@@ -1244,12 +958,7 @@ def test_purchase_optimizer_can_prefer_two_components_to_one_completed_item(
         return 50.0
 
     monkeypatch.setattr(build_evaluation, "evaluate_build", score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=1000,
-        include_boots=False,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=1000, include_boots=False)
 
     assert result["purchase_items"] == ["Blasting Wand", "Amplifying Tome"]
     assert result["recommendation_type"] == "component_set"
@@ -1261,28 +970,12 @@ def test_purchase_optimizer_can_prefer_two_components_to_one_completed_item(
 def _patch_purchase_world(monkeypatch, pool, score):
     """Point the purchase search at a synthetic pool with a scripted scorer."""
     _patch_purchase_prices(monkeypatch, pool)
-    monkeypatch.setattr(
-        optimizer_candidates,
-        "get_purchase_items",
-        lambda _role="": list(pool),
-    )
+    monkeypatch.setattr(optimizer_candidates, "get_purchase_items", lambda _role="": list(pool))
     monkeypatch.setattr(optimizer_candidates, "get_eligible_boots", lambda tier=2: [])
     monkeypatch.setattr(item_coverage, "optimizer_supported_items", list)
-    monkeypatch.setattr(
-        item_coverage,
-        "optimizer_candidate_coverage",
-        lambda _items: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_receipts,
-        "public_search_timeline_coverage",
-        lambda _audit: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_evaluation,
-        "build_timeline_coverage",
-        lambda *_args, **_kwargs: {"complete": True},
-    )
+    monkeypatch.setattr(item_coverage, "optimizer_candidate_coverage", lambda _items: {"complete": True})
+    monkeypatch.setattr(build_receipts, "public_search_timeline_coverage", lambda _audit: {"complete": True})
+    monkeypatch.setattr(build_evaluation, "build_timeline_coverage", lambda *_args, **_kwargs: {"complete": True})
     monkeypatch.setattr(build_evaluation, "evaluate_build", score)
 
 
@@ -1298,18 +991,9 @@ def test_purchase_optimizer_fills_more_than_two_slots_when_gold_allows(monkeypat
         return sum(values[name] for name in {item["name"] for item in items})
 
     _patch_purchase_world(monkeypatch, [wand, tome, ruby], score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=1500,
-        include_boots=False,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=1500, include_boots=False)
 
-    assert sorted(result["purchase_items"]) == [
-        "Amplifying Tome",
-        "Blasting Wand",
-        "Ruby Crystal",
-    ]
+    assert sorted(result["purchase_items"]) == ["Amplifying Tome", "Blasting Wand", "Ruby Crystal"]
     assert result["spent_gold"] == 1500
     assert result["remaining_gold"] == 0
     assert result["is_certified_best"] is True
@@ -1336,13 +1020,7 @@ def test_purchase_optimizer_falls_back_to_local_search_beyond_the_cap(monkeypatc
         return 0.0
 
     _patch_purchase_world(monkeypatch, [rod, wand, tome], score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=1000,
-        include_boots=False,
-        candidate_cap=1,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=1000, include_boots=False, candidate_cap=1)
 
     assert sorted(result["purchase_items"]) == ["Amplifying Tome", "Blasting Wand"]
     assert result["is_certified_best"] is False
@@ -1351,9 +1029,7 @@ def test_purchase_optimizer_falls_back_to_local_search_beyond_the_cap(monkeypatc
     assert result["spent_gold"] == 1000
 
 
-def test_purchase_search_returns_best_found_when_time_budget_expires_early(
-    monkeypatch,
-):
+def test_purchase_search_returns_best_found_when_time_budget_expires_early(monkeypatch):
     """Enumeration overrunning the clock must never blank the result: the
     scoring loop always evaluates real purchase plans before it honors the
     deadline, so the user gets a best-found plan instead of an error."""
@@ -1375,22 +1051,14 @@ def test_purchase_search_returns_best_found_when_time_budget_expires_early(
         return result
 
     monkeypatch.setattr(purchase_plans, "enumerate_affordable_shapes", slow_enumerate)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=1000,
-        include_boots=False,
-        time_budget_ms=100,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=1000, include_boots=False, time_budget_ms=100)
 
     assert result["truncated"] is True
     assert result["purchase_items"]
     assert result["is_certified_best"] is False
 
 
-def test_purchase_search_keeps_plans_affordable_only_through_component_credit(
-    monkeypatch,
-):
+def test_purchase_search_keeps_plans_affordable_only_through_component_credit(monkeypatch):
     """Affordability pruning must price with component credit: a legendary
     whose list price exceeds the gold is still buyable when owned components
     cover the difference, and must win, certified."""
@@ -1399,35 +1067,17 @@ def test_purchase_search_keeps_plans_affordable_only_through_component_credit(
     rabadon = get_item_by_name("Rabadon's Deathcap")
     component_ids = set(recipe_demand(rabadon))
     assert component_ids, "fixture assumes Rabadon's Deathcap has a recipe"
-    components = [
-        item for item in get_selectable_items() if int(item["id"]) in component_ids
-    ]
+    components = [item for item in get_selectable_items() if int(item["id"]) in component_ids]
     assert components, "fixture assumes recipe components are shop items"
     credit = sum(item_total(item) for item in components)
     net_cost = item_total(rabadon) - credit
     assert net_cost < item_total(rabadon)
 
-    monkeypatch.setattr(
-        optimizer_candidates,
-        "get_purchase_items",
-        lambda _role="": [rabadon],
-    )
+    monkeypatch.setattr(optimizer_candidates, "get_purchase_items", lambda _role="": [rabadon])
     monkeypatch.setattr(optimizer_candidates, "get_eligible_boots", lambda tier=2: [])
-    monkeypatch.setattr(
-        item_coverage,
-        "optimizer_candidate_coverage",
-        lambda _items: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_receipts,
-        "public_search_timeline_coverage",
-        lambda _audit: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_evaluation,
-        "build_timeline_coverage",
-        lambda *_args, **_kwargs: {"complete": True},
-    )
+    monkeypatch.setattr(item_coverage, "optimizer_candidate_coverage", lambda _items: {"complete": True})
+    monkeypatch.setattr(build_receipts, "public_search_timeline_coverage", lambda _audit: {"complete": True})
+    monkeypatch.setattr(build_evaluation, "build_timeline_coverage", lambda *_args, **_kwargs: {"complete": True})
 
     def score(_champion, _level, items, **_kwargs):
         names = {item["name"] for item in items}
@@ -1435,11 +1085,7 @@ def test_purchase_search_keeps_plans_affordable_only_through_component_credit(
 
     monkeypatch.setattr(build_evaluation, "evaluate_build", score)
     result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=net_cost,
-        locked_items=[item["name"] for item in components],
-        include_boots=False,
+        {"name": "Test Champion"}, 18, available_gold=net_cost, locked_items=[item["name"] for item in components], include_boots=False
     )
 
     assert result["purchase_items"] == ["Rabadon's Deathcap"]
@@ -1458,13 +1104,7 @@ def test_purchase_local_search_never_claims_exhaustive_certification(monkeypatch
         return 42.0
 
     _patch_purchase_world(monkeypatch, [wand, tome], score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=1000,
-        include_boots=False,
-        candidate_cap=1,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=1000, include_boots=False, candidate_cap=1)
 
     assert result["recommendation_type"] != "no_affordable_purchase"
     assert result["is_certified_best"] is False
@@ -1472,9 +1112,7 @@ def test_purchase_local_search_never_claims_exhaustive_certification(monkeypatch
     assert result["purchase_items"] == []
 
 
-def test_purchase_exhaustive_walk_can_hold_a_component_and_its_legendary(
-    monkeypatch,
-):
+def test_purchase_exhaustive_walk_can_hold_a_component_and_its_legendary(monkeypatch):
     """Buying Thornmail then Bramble Vest keeps both; component-first buy
     order would force the vest into the Thornmail recipe and make the
     two-item loadout unreachable, silently narrowing the certified claim."""
@@ -1484,28 +1122,12 @@ def test_purchase_exhaustive_walk_can_hold_a_component_and_its_legendary(
     thornmail = get_item_by_name("Thornmail")
     gold = item_total(vest) + item_total(thornmail)
 
-    monkeypatch.setattr(
-        optimizer_candidates,
-        "get_purchase_items",
-        lambda _role="": [vest, thornmail],
-    )
+    monkeypatch.setattr(optimizer_candidates, "get_purchase_items", lambda _role="": [vest, thornmail])
     monkeypatch.setattr(optimizer_candidates, "get_eligible_boots", lambda tier=2: [])
     monkeypatch.setattr(item_coverage, "optimizer_supported_items", list)
-    monkeypatch.setattr(
-        item_coverage,
-        "optimizer_candidate_coverage",
-        lambda _items: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_receipts,
-        "public_search_timeline_coverage",
-        lambda _audit: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_evaluation,
-        "build_timeline_coverage",
-        lambda *_args, **_kwargs: {"complete": True},
-    )
+    monkeypatch.setattr(item_coverage, "optimizer_candidate_coverage", lambda _items: {"complete": True})
+    monkeypatch.setattr(build_receipts, "public_search_timeline_coverage", lambda _audit: {"complete": True})
+    monkeypatch.setattr(build_evaluation, "build_timeline_coverage", lambda *_args, **_kwargs: {"complete": True})
 
     def score(_champion, _level, items, **_kwargs):
         names = {item["name"] for item in items}
@@ -1516,12 +1138,7 @@ def test_purchase_exhaustive_walk_can_hold_a_component_and_its_legendary(
         return 10.0
 
     monkeypatch.setattr(build_evaluation, "evaluate_build", score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=gold,
-        include_boots=False,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=gold, include_boots=False)
 
     assert sorted(result["items"]) == ["Bramble Vest", "Thornmail"]
     assert result["spent_gold"] == gold
@@ -1538,12 +1155,7 @@ def test_purchase_non_improving_buys_are_reported_as_keep_gold(monkeypatch):
         return 42.0
 
     _patch_purchase_world(monkeypatch, [wand, tome], score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=1000,
-        include_boots=False,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=1000, include_boots=False)
 
     assert result["recommendation_type"] == "keep_gold"
     assert result["purchase_items"] == []
@@ -1559,12 +1171,7 @@ def test_purchase_below_cheapest_item_is_no_affordable_purchase(monkeypatch):
         return 42.0
 
     _patch_purchase_world(monkeypatch, [wand], score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=100,
-        include_boots=False,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=100, include_boots=False)
 
     assert result["recommendation_type"] == "no_affordable_purchase"
     assert result["is_certified_best"] is True
@@ -1627,20 +1234,14 @@ def test_coupled_scorer_prefers_faster_kill_over_bystander_tankiness():
             combat_context=context,
         )
 
-    fast_kill = coupled_score(
-        ["Actualizer", "Rabadon's Deathcap", "Shadowflame", "Stormsurge"]
-    )
-    tanky_kill = coupled_score(
-        ["Actualizer", "Spear of Shojin", "Warmog's Armor", "Winter's Approach"]
-    )
+    fast_kill = coupled_score(["Actualizer", "Rabadon's Deathcap", "Shadowflame", "Stormsurge"])
+    tanky_kill = coupled_score(["Actualizer", "Spear of Shojin", "Warmog's Armor", "Winter's Approach"])
 
     assert int(fast_kill) == int(tanky_kill), "both builds must cap at the kill"
     assert fast_kill > tanky_kill
 
 
-def test_purchase_greedy_first_slot_is_argmax_even_when_deadline_expired(
-    monkeypatch,
-):
+def test_purchase_greedy_first_slot_is_argmax_even_when_deadline_expired(monkeypatch):
     """A search whose budget was eaten upstream must still recommend the
     best single buy, not the first pool item that beat the baseline — the
     regression that recommended Overlord's Bloodmail on Syndra."""
@@ -1654,15 +1255,8 @@ def test_purchase_greedy_first_slot_is_argmax_even_when_deadline_expired(
         return sum(values.get(item["name"], 0.0) for item in items) + 1.0
 
     _patch_purchase_world(monkeypatch, [weak, strong], score)
-    monkeypatch.setattr(
-        "src.calculator.purchase_plans.PurchaseSearch.expired", lambda self: True
-    )
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=500,
-        include_boots=False,
-    )
+    monkeypatch.setattr("src.calculator.purchase_plans.PurchaseSearch.expired", lambda self: True)
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=500, include_boots=False)
 
     assert result["purchase_items"] == ["Blasting Wand"]
     assert result["truncated"] is True
@@ -1675,27 +1269,11 @@ def test_purchase_winner_receipt_still_reports_incomplete_combine(monkeypatch):
     from src.calculator.economy import item_total
 
     ruby = get_item_by_name("Ruby Crystal")
-    monkeypatch.setattr(
-        optimizer_candidates,
-        "get_purchase_items",
-        lambda _role="": [ruby],
-    )
+    monkeypatch.setattr(optimizer_candidates, "get_purchase_items", lambda _role="": [ruby])
     monkeypatch.setattr(optimizer_candidates, "get_eligible_boots", lambda tier=2: [])
-    monkeypatch.setattr(
-        item_coverage,
-        "optimizer_candidate_coverage",
-        lambda _items: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_receipts,
-        "public_search_timeline_coverage",
-        lambda _audit: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_evaluation,
-        "build_timeline_coverage",
-        lambda *_args, **_kwargs: {"complete": True},
-    )
+    monkeypatch.setattr(item_coverage, "optimizer_candidate_coverage", lambda _items: {"complete": True})
+    monkeypatch.setattr(build_receipts, "public_search_timeline_coverage", lambda _audit: {"complete": True})
+    monkeypatch.setattr(build_evaluation, "build_timeline_coverage", lambda *_args, **_kwargs: {"complete": True})
 
     def score(_champion, _level, items, **_kwargs):
         names = [item["name"] for item in items]
@@ -1703,11 +1281,7 @@ def test_purchase_winner_receipt_still_reports_incomplete_combine(monkeypatch):
 
     monkeypatch.setattr(build_evaluation, "evaluate_build", score)
     result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=item_total(ruby),
-        locked_items=["Bramble Vest", "Chain Vest"],
-        include_boots=False,
+        {"name": "Test Champion"}, 18, available_gold=item_total(ruby), locked_items=["Bramble Vest", "Chain Vest"], include_boots=False
     )
 
     assert result["purchase_items"] == ["Ruby Crystal"]
@@ -1720,38 +1294,17 @@ def test_purchase_never_recommends_duplicate_items(monkeypatch):
     app then refuses to display is broken end to end (the double-Kindlegem
     regression)."""
     kindlegem = get_item_by_name("Kindlegem")
-    monkeypatch.setattr(
-        optimizer_candidates,
-        "get_purchase_items",
-        lambda _role="": [kindlegem],
-    )
+    monkeypatch.setattr(optimizer_candidates, "get_purchase_items", lambda _role="": [kindlegem])
     monkeypatch.setattr(optimizer_candidates, "get_eligible_boots", lambda tier=2: [])
-    monkeypatch.setattr(
-        item_coverage,
-        "optimizer_candidate_coverage",
-        lambda _items: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_receipts,
-        "public_search_timeline_coverage",
-        lambda _audit: {"complete": True},
-    )
-    monkeypatch.setattr(
-        build_evaluation,
-        "build_timeline_coverage",
-        lambda *_args, **_kwargs: {"complete": True},
-    )
+    monkeypatch.setattr(item_coverage, "optimizer_candidate_coverage", lambda _items: {"complete": True})
+    monkeypatch.setattr(build_receipts, "public_search_timeline_coverage", lambda _audit: {"complete": True})
+    monkeypatch.setattr(build_evaluation, "build_timeline_coverage", lambda *_args, **_kwargs: {"complete": True})
 
     def score(_champion, _level, items, **_kwargs):
         return 10.0 * len(items) + 1.0
 
     monkeypatch.setattr(build_evaluation, "evaluate_build", score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=5000,
-        include_boots=False,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=5000, include_boots=False)
 
     assert result["purchase_items"] == ["Kindlegem"]
     assert len(result["items"]) == len(set(result["items"]))
@@ -1763,26 +1316,14 @@ def test_purchase_reserves_the_boots_slot_when_boots_are_enabled(monkeypatch):
     silently loses its sixth item in the interface."""
     pool = [
         _purchase_item(name, "EPIC", 500)
-        for name in (
-            "Blasting Wand",
-            "Amplifying Tome",
-            "Ruby Crystal",
-            "Aether Wisp",
-            "Large Rod",
-            "Doran's Ring",
-        )
+        for name in ("Blasting Wand", "Amplifying Tome", "Ruby Crystal", "Aether Wisp", "Large Rod", "Doran's Ring")
     ]
 
     def score(_champion, _level, items, **_kwargs):
         return 10.0 * len(items) + 1.0
 
     _patch_purchase_world(monkeypatch, pool, score)
-    result = optimize_purchase(
-        {"name": "Test Champion"},
-        18,
-        available_gold=3000,
-        include_boots=True,
-    )
+    result = optimize_purchase({"name": "Test Champion"}, 18, available_gold=3000, include_boots=True)
 
     assert len(result["items"]) <= 5
 
@@ -1801,20 +1342,12 @@ def test_purchase_pool_includes_components_but_not_starters(monkeypatch):
     monkeypatch.setattr(optimizer_candidates, "_ordinary_sr_items", lambda: items)
     monkeypatch.setattr(item_coverage, "optimizer_supported_items", list)
 
-    assert [item["name"] for item in get_purchase_items("top")] == [
-        "Ruby Crystal",
-        "Aether Wisp",
-    ]
+    assert [item["name"] for item in get_purchase_items("top")] == ["Ruby Crystal", "Aether Wisp"]
 
 
 def test_optimize_build_rejects_consumable_locked_items():
     with pytest.raises(ValueError, match="not an ordinary non-boots shop item"):
-        optimize_build(
-            "Ahri",
-            get_champion("Ahri"),
-            level=13,
-            locked_items=["Health Potion"],
-        )
+        optimize_build("Ahri", get_champion("Ahri"), level=13, locked_items=["Health Potion"])
 
 
 def test_role_scope_keeps_multiclass_lane_items_available():

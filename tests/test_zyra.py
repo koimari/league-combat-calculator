@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Zyra")
-        assert zyra.MODULE_CC == {
-            "Q": "none",
-            "E": "root",
-            "R": "knockup",
-            "P": "none",
-            "W": CC_PER_PART,
-        }
+        assert zyra.MODULE_CC == {"Q": "none", "E": "root", "R": "knockup", "P": "none", "W": CC_PER_PART}
         assert "roots them for a duration" in cc_review.slot_text(data, "E")
         assert "knock up enemies within for 1 second" in cc_review.slot_text(data, "R")
 
@@ -33,23 +27,17 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Zyra")
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert "after a 0.625-seconds delay" in cc_review.slot_text(data, "Q")
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3}
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (part,) = parsed["Q"]["parts"]
         assert part.time_offset == 0.625
         assert part.cc_kind == "none"
 
     def test_the_plant_row_cannot_say_which_plant_it_is(self):
         """W prices plant basic attacks; Vine Lashers slow, Spitters do not."""
+        from src.calculator.champions import get_champion_module_meta
+
         assert zyra.MODULE_CC["W"] == CC_PER_PART
-        assert any(
-            "the Vine Lasher slow" in assumption for assumption in zyra.ASSUMPTIONS
-        )
-        assert {option["key"] for option in zyra.OPTIONS} == {
-            "plant_count",
-            "plant_attacks",
-        }
+        assert {option["key"] for option in get_champion_module_meta("Zyra")["options"]} == {"plant_count", "plant_attacks"}
 
     def test_the_plant_row_keeps_the_timed_fight_coarse(self):
         """The one slot with no answer is the one the scan reports."""

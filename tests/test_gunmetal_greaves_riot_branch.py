@@ -101,13 +101,7 @@ from src.calculator.champions import parse_champion_abilities
 from src.calculator.damage import calculate_fight_damage
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.fight.config import FightConfig
-from src.calculator.interpreters import (
-    active_cast,
-    cast_proc,
-    charged_strike,
-    damage_routing,
-    on_hit_strike,
-)
+from src.calculator.interpreters import active_cast, cast_proc, charged_strike, damage_routing, on_hit_strike
 from src.calculator.item_behavior import FightFacts
 from src.calculator.item_effects import (
     ITEM_EFFECTS,
@@ -140,12 +134,8 @@ REVISION_ID = 4013706
 PAGE_ID = 1675881
 SOURCE_URL = "https://wiki.leagueoflegends.com/en-us/Gunmetal_Greaves"
 
-AUDIT_PATH = (
-    Path(__file__).resolve().parent.parent / "docs" / "wiki-full-entry-audit.json"
-)
-BINARY_ITEMS_PATH = (
-    Path(__file__).resolve().parent.parent / "data" / "bin" / "items.bin.json"
-)
+AUDIT_PATH = Path(__file__).resolve().parent.parent / "docs" / "wiki-full-entry-audit.json"
+BINARY_ITEMS_PATH = Path(__file__).resolve().parent.parent / "data" / "bin" / "items.bin.json"
 
 
 def _boots() -> dict:
@@ -185,26 +175,17 @@ def _champion_fight(stats, abilities=None, *, items=(), **overrides) -> dict:
         "deterministic": True,
     }
     config.update(overrides)
-    return calculate_fight_damage(
-        stats, abilities or {}, list(items), FightConfig(**config)
-    )
+    return calculate_fight_damage(stats, abilities or {}, list(items), FightConfig(**config))
 
 
 def _ahri_abilities(ahri_data, stats):
     """Ahri Q/W/E/R at rank 5/5/5/3 for the timed parity pins."""
-    return parse_champion_abilities(
-        ahri_data,
-        18,
-        stats.get("ability_power", 0.0),
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-    )
+    return parse_champion_abilities(ahri_data, 18, stats.get("ability_power", 0.0), ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3})
 
 
 def _stat_deltas(base: dict, equipped: dict) -> dict[str, float]:
     """Every stat that changed between two total-stat bundles."""
-    return {
-        key: equipped[key] - base[key] for key in equipped if equipped[key] != base[key]
-    }
+    return {key: equipped[key] - base[key] for key in equipped if equipped[key] != base[key]}
 
 
 def _recursive_keys(obj, path=""):
@@ -226,8 +207,7 @@ def _movement_keys(fight: dict) -> list[str]:
     return [
         key
         for key in _recursive_keys(fight)
-        if any(needle in key.lower() for needle in needles)
-        and not key.startswith(".item_state_receipts")
+        if any(needle in key.lower() for needle in needles) and not key.startswith(".item_state_receipts")
     ]
 
 
@@ -314,9 +294,7 @@ def test_typed_lifesteal_reads_exactly_5_and_aggregates_into_stats():
     value = numeric_effect_value(BOOTS, "lifesteal_percent")
     assert value == pytest.approx(5.0)
     assert not isinstance(value, bool)
-    assert grouped_sustain_stat_percent(
-        [_boots()], "lifesteal_percent"
-    ) == pytest.approx(5.0)
+    assert grouped_sustain_stat_percent([_boots()], "lifesteal_percent") == pytest.approx(5.0)
     stats = calculate_total_stats(get_champion("Ahri"), 18, [_boots()])
     assert stats["lifesteal_percent"] == pytest.approx(5.0)
 
@@ -370,15 +348,11 @@ def test_equipping_the_boots_yields_exactly_the_three_sourced_stats(ahri_data):
         # sourced grant, published as both its component and its total.
         "move_speed_flat": 45.0,
     }
-    assert stats["attack_speed"] - base["attack_speed"] == pytest.approx(
-        base["attack_speed_ratio"] * ATTACK_SPEED_FLAT / 100.0
-    )
+    assert stats["attack_speed"] - base["attack_speed"] == pytest.approx(base["attack_speed_ratio"] * ATTACK_SPEED_FLAT / 100.0)
     assert stats["ability_haste"] == base["ability_haste"]
 
 
-def test_fights_are_bit_identical_against_a_synthetic_build_with_those_stats(
-    ahri_data,
-):
+def test_fights_are_bit_identical_against_a_synthetic_build_with_those_stats(ahri_data):
     """THE CORE PIN: a fight whose stats come from the real boots is
     BIT-IDENTICAL (total_damage, breakdown, cast_timeline, damage_events,
     receipts) to a fight whose stats were built by adding exactly the
@@ -403,27 +377,17 @@ def test_fights_are_bit_identical_against_a_synthetic_build_with_those_stats(
         ("timed_abilities", {}),
         ("timed_autos", {"auto_attack_uptime": 1.0}),
     ):
-        with_item = _champion_fight(
-            with_boots, abilities, items=(_boots(),), **overrides
-        )
+        with_item = _champion_fight(with_boots, abilities, items=(_boots(),), **overrides)
         without_item = _champion_fight(synthetic, abilities, items=(), **overrides)
         assert with_item["total_damage"] == without_item["total_damage"], label
         assert with_item["breakdown"] == without_item["breakdown"], label
         assert with_item["cast_timeline"] == without_item["cast_timeline"], label
         assert with_item["damage_events"] == without_item["damage_events"], label
         # The ONLY receipt delta is the Gunmetal noxian_gait_boundary row.
-        without_receipts = [
-            row
-            for row in without_item["item_state_receipts"]
-            if row.get("item") != BOOTS
-        ]
-        with_receipts = [
-            row for row in with_item["item_state_receipts"] if row.get("item") != BOOTS
-        ]
+        without_receipts = [row for row in without_item["item_state_receipts"] if row.get("item") != BOOTS]
+        with_receipts = [row for row in with_item["item_state_receipts"] if row.get("item") != BOOTS]
         assert with_receipts == without_receipts, label
-        gait_rows = [
-            row for row in with_item["item_state_receipts"] if row.get("item") == BOOTS
-        ]
+        gait_rows = [row for row in with_item["item_state_receipts"] if row.get("item") == BOOTS]
         assert len(gait_rows) == 1
         assert gait_rows[0]["state"] == "noxian_gait_boundary"
         assert gait_rows[0]["noxian_gait_magnitude_unsourced"] is True
@@ -443,35 +407,17 @@ def test_noxian_gait_adds_no_direct_damage_beyond_the_ordinary_stats(ahri_data):
     with_boots = calculate_total_stats(ahri_data, 18, [_boots()])
     abilities = _ahri_abilities(ahri_data, with_boots)
     fights = [
-        _champion_fight(
-            with_boots,
-            abilities,
-            items=(_boots(),),
-            one_rotation=True,
-            fight_duration_seconds=5.0,
-            auto_attack_uptime=1.0,
-        ),
-        _champion_fight(
-            with_boots,
-            abilities,
-            items=(_boots(),),
-            auto_attack_uptime=1.0,
-        ),
+        _champion_fight(with_boots, abilities, items=(_boots(),), one_rotation=True, fight_duration_seconds=5.0, auto_attack_uptime=1.0),
+        _champion_fight(with_boots, abilities, items=(_boots(),), auto_attack_uptime=1.0),
     ]
     for fight in fights:
-        assert not [
-            key
-            for key in fight["breakdown"]
-            if "Noxian" in key or "Gait" in key or "movement" in key.lower()
-        ]
+        assert not [key for key in fight["breakdown"] if "Noxian" in key or "Gait" in key or "movement" in key.lower()]
         # The receipt row carries the boundary field names; everything
         # else (breakdown, events, timeline) stays movement-clean.
         assert _movement_keys(fight) == [], _movement_keys(fight)
         # The only sustain surface is the typed lifesteal row (healing,
         # not damage) — the boots add no damage packet.
-        assert (
-            fight["breakdown"].get("heal_lifesteal", {}).get("total_amount", 0.0) > 0.0
-        )
+        assert fight["breakdown"].get("heal_lifesteal", {}).get("total_amount", 0.0) > 0.0
 
 
 # ---------------------------------------------------------------------------
@@ -488,17 +434,9 @@ def test_the_passive_is_not_compiled_into_any_damage_packet():
     with nothing saying so -- so each family is asked its own resolver.
     """
     owners = (_boots()["name"],)
-    resolution = FightFacts(
-        level=18,
-        fight_duration_seconds=5.0,
-        target_bonus_health=0.0,
-        holder_is_melee=True,
-    )
+    resolution = FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     assert on_hit_strike.per_hit_effects(owners, facts=resolution) == ()
-    assert (
-        on_hit_strike.class_restricted_per_hit_effects(owners, target_class="minion")
-        == ()
-    )
+    assert on_hit_strike.class_restricted_per_hit_effects(owners, target_class="minion") == ()
     assert active_cast.active_sources(owners, facts=resolution) == ()
     charged = charged_strike.resolve_slots(owners, facts=resolution)
     assert charged.shaped_charges == ()
@@ -554,16 +492,8 @@ def test_the_movement_magnitude_is_unsourced_and_the_registry_invents_none():
     assert not [
         key
         for key in effect
-        if any(
-            needle in key.lower()
-            for needle in ("move_speed", "speed_percent", "bonus_move", "gait_")
-        )
-        and key
-        not in {
-            "noxian_gait_decay_seconds",
-            "noxian_gait_champions_only",
-            "noxian_gait_magnitude_unsourced",
-        }
+        if any(needle in key.lower() for needle in ("move_speed", "speed_percent", "bonus_move", "gait_"))
+        and key not in {"noxian_gait_decay_seconds", "noxian_gait_champions_only", "noxian_gait_magnitude_unsourced"}
     ]
     with pytest.raises(KeyError) as excinfo:
         required_effect_value(BOOTS, "noxian_gait_move_speed_percent")
@@ -607,9 +537,7 @@ def test_named_boundary_receipt_row_pins_the_3o_surface():
     missing magnitude + the absent movement model, and revision 4013706.
     Implemented and pinned today: the row already exists on every
     resolved receipt ledger."""
-    receipts = item_state_receipts(
-        [_boots()], {}, fight_duration_seconds=5.0, is_melee=True
-    )
+    receipts = item_state_receipts([_boots()], {}, fight_duration_seconds=5.0, is_melee=True)
     rows = _gunmetal_receipt_rows(receipts)
     assert len(rows) == 1
     row = rows[0]
@@ -635,22 +563,11 @@ def test_absent_state_authors_no_fight_claim_today(ahri_data):
     with_boots = calculate_total_stats(ahri_data, 18, [_boots()])
     abilities = _ahri_abilities(ahri_data, with_boots)
     for fight in (
-        _champion_fight(
-            with_boots,
-            abilities,
-            items=(_boots(),),
-            one_rotation=True,
-            fight_duration_seconds=5.0,
-            auto_attack_uptime=1.0,
-        ),
+        _champion_fight(with_boots, abilities, items=(_boots(),), one_rotation=True, fight_duration_seconds=5.0, auto_attack_uptime=1.0),
         _champion_fight(with_boots, abilities, items=(_boots(),)),
     ):
         assert _movement_keys(fight) == [], _movement_keys(fight)
-        assert not [
-            event
-            for event in fight.get("control_events", [])
-            if "movement" in str(event).lower()
-        ]
+        assert not [event for event in fight.get("control_events", []) if "movement" in str(event).lower()]
         rows = _gunmetal_receipt_rows(fight["item_state_receipts"])
         # The named boundary row, never an invented magnitude claim.
         assert len(rows) == 1
@@ -686,9 +603,7 @@ def test_fabricated_input_options_are_rejected_fail_closed():
     assert "Gunmetal Greaves" in str(excinfo.value)
     # Empty options for the source-only item are the absent state: the
     # no-op parse succeeds and authors no control.
-    assert validate_item_input_options({"Gunmetal Greaves": {}}) == {
-        "Gunmetal Greaves": {}
-    }
+    assert validate_item_input_options({"Gunmetal Greaves": {}}) == {"Gunmetal Greaves": {}}
     with pytest.raises(ValueError) as excinfo:
         validate_item_input_options({"Dark Seal": {"noxian_gait_seconds": 2}})
     assert "Unknown option" in str(excinfo.value)
@@ -714,12 +629,8 @@ def test_coverage_posture_keeps_the_boots_eligible():
     assert coverage["optimizer_eligible"] is True
     assert coverage["calculation_eligible"] is True
     assert coverage["outcome_dimensions"] == ["movement"]
-    assert any(
-        item["name"] == BOOTS for item in get_eligible_boots(tier=None)
-    ), "Gunmetal Greaves must stay in the optimizer boots pool"
-    assert any(
-        item["name"] == BOOTS for item in get_eligible_boots(tier=3)
-    ), "Gunmetal Greaves must stay in the tier-3 quest boots pool"
+    assert any(item["name"] == BOOTS for item in get_eligible_boots(tier=None)), "Gunmetal Greaves must stay in the optimizer boots pool"
+    assert any(item["name"] == BOOTS for item in get_eligible_boots(tier=3)), "Gunmetal Greaves must stay in the tier-3 quest boots pool"
 
 
 def test_coverage_wording_names_the_mechanic_and_the_boundary():
@@ -728,10 +639,7 @@ def test_coverage_wording_names_the_mechanic_and_the_boundary():
     rules and the boundary off the ``*_unsourced`` key that declares it."""
     coverage = item_probe.attacker_coverage(_boots())
     assert "Noxian Gait" in coverage["reason"]
-    assert any(
-        token in coverage["reason"]
-        for token in ("Riot-only", "out of scope", "no movement model")
-    )
+    assert any(token in coverage["reason"] for token in ("Riot-only", "out of scope", "no movement model"))
 
 
 # ---------------------------------------------------------------------------
@@ -739,9 +647,7 @@ def test_coverage_wording_names_the_mechanic_and_the_boundary():
 # ---------------------------------------------------------------------------
 
 
-def test_a_champion_targeted_auto_grants_no_movement_state_the_magnitude_is_unsourced(
-    ahri_data,
-):
+def test_a_champion_targeted_auto_grants_no_movement_state_the_magnitude_is_unsourced(ahri_data):
     """A documented boundary: a champion-targeted basic
     attack grants NO movement event today, because a decaying-movement
     model would need a move-speed magnitude that is unsourced by every
@@ -755,18 +661,8 @@ def test_a_champion_targeted_auto_grants_no_movement_state_the_magnitude_is_unso
     movement-speed number."""
     with_boots = calculate_total_stats(ahri_data, 18, [_boots()])
     abilities = _ahri_abilities(ahri_data, with_boots)
-    fight = _champion_fight(
-        with_boots,
-        abilities,
-        items=(_boots(),),
-        fight_duration_seconds=5.0,
-        auto_attack_uptime=1.0,
-    )
-    movement = [
-        event
-        for event in fight.get("control_events", [])
-        if "movement" in str(event).lower()
-    ]
+    fight = _champion_fight(with_boots, abilities, items=(_boots(),), fight_duration_seconds=5.0, auto_attack_uptime=1.0)
+    movement = [event for event in fight.get("control_events", []) if "movement" in str(event).lower()]
     assert movement == [], "no movement-state model exists; the boots grant no event"
     assert _movement_keys(fight) == [], _movement_keys(fight)
     # The magnitude rides the P3-3O receipt only, and it is unsourced —
@@ -774,9 +670,7 @@ def test_a_champion_targeted_auto_grants_no_movement_state_the_magnitude_is_unso
     receipts = _gunmetal_receipt_rows(fight["item_state_receipts"])
     assert len(receipts) == 1
     assert receipts[0]["noxian_gait_magnitude_unsourced"] is True
-    assert receipts[0]["noxian_gait_decay_seconds"] == pytest.approx(
-        NOXIAN_GAIT_DECAY_SECONDS
-    )
+    assert receipts[0]["noxian_gait_decay_seconds"] == pytest.approx(NOXIAN_GAIT_DECAY_SECONDS)
     assert receipts[0]["noxian_gait_champions_only"] is True
 
 
@@ -820,21 +714,13 @@ def test_app_boots_slot_and_picker_stay_green():
             return response.get_json()
 
         plain = _calculate(base)
-        with_boots = _calculate(
-            {**base, "role": "mid", "role_quest_complete": True, "boots": BOOTS}
-        )
-        assert with_boots["champion_stats"]["attack_speed"] == pytest.approx(
-            plain["champion_stats"]["attack_speed"] + 0.28125
-        )
-        assert with_boots["champion_stats"]["move_speed"] == pytest.approx(
-            plain["champion_stats"]["move_speed"] + MOVE_SPEED_FLAT
-        )
+        with_boots = _calculate({**base, "role": "mid", "role_quest_complete": True, "boots": BOOTS})
+        assert with_boots["champion_stats"]["attack_speed"] == pytest.approx(plain["champion_stats"]["attack_speed"] + 0.28125)
+        assert with_boots["champion_stats"]["move_speed"] == pytest.approx(plain["champion_stats"]["move_speed"] + MOVE_SPEED_FLAT)
         assert with_boots["champion_stats"]["lifesteal_percent"] == pytest.approx(
             plain["champion_stats"]["lifesteal_percent"] + LIFESTEAL_PERCENT
         )
-        assert with_boots["champion_stats"]["ability_haste"] == pytest.approx(
-            plain["champion_stats"]["ability_haste"]
-        )
+        assert with_boots["champion_stats"]["ability_haste"] == pytest.approx(plain["champion_stats"]["ability_haste"])
         assert with_boots["total_damage"] == pytest.approx(plain["total_damage"])
         # The utility-outcomes ledger is the ONLY movement surface in the
         # combat path, and it is a declared-but-unapplied dimension: zero
@@ -852,8 +738,4 @@ def test_app_boots_slot_and_picker_stay_green():
         # No actual movement mechanic fires in damage events or the score
         # path: the engine result (pinned elsewhere) has zero movement keys,
         # and the combat damage events carry none either.
-        assert not [
-            event
-            for event in with_boots["combat"].get("damage_events", [])
-            if "movement" in str(event).lower()
-        ]
+        assert not [event for event in with_boots["combat"].get("damage_events", []) if "movement" in str(event).lower()]

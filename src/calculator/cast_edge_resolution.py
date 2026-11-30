@@ -4,10 +4,11 @@ from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from .cast_dependency import (CastDependency, CastDependencyError, ConflictingInferenceError, SuppressedInference, active_dependencies,)
+from .cast_dependency import CastDependency, CastDependencyError, ConflictingInferenceError, SuppressedInference, active_dependencies
 from .cast_edge_inference import detect_setup_consume_edges
 from .cast_edge_markers import _Edge
 from .champions import get_champion_cast_dependencies
+
 
 @dataclass(frozen=True)
 class DependencyReceipt:
@@ -18,20 +19,20 @@ class DependencyReceipt:
     confirmed_by_inference: tuple[str, ...] = ()
     conflicts: tuple[str, ...] = ()
 
+
 def _declaration_sentence(dep: CastDependency) -> str:
-    return (f"{dep.slot} requires {dep.requires} (declared {dep.kind}): " f"{dep.reason} [source: {dep.source}]")
+    return f"{dep.slot} requires {dep.requires} (declared {dep.kind}): " f"{dep.reason} [source: {dep.source}]"
+
 
 def _matching_suppression(dep: CastDependency, edge: _Edge) -> SuppressedInference | None:
     for suppression in dep.suppresses:
-        if suppression.triple == (edge.setup, edge.consume, edge.kind,):
+        if suppression.triple == (edge.setup, edge.consume, edge.kind):
             return suppression
     return None
 
+
 def merge_declared_edges(
-    champion_name: str,
-    inferred: Sequence[_Edge],
-    declarations: Sequence[CastDependency],
-    live_slots: Collection[str],
+    champion_name: str, inferred: Sequence[_Edge], declarations: Sequence[CastDependency], live_slots: Collection[str]
 ) -> tuple[list[_Edge], DependencyReceipt]:
     if not declarations:
         return list(inferred), DependencyReceipt()
@@ -39,8 +40,7 @@ def merge_declared_edges(
     active = active_dependencies(declarations, live_slots)
     active_pairs = {(dep.slot, dep.requires) for dep in active}
     inactive_rows = [
-        f"{dep.slot} requires {dep.requires} ({dep.kind}) is inactive — "
-        f"{_absent_endpoints(dep, live_slots)} not in this parse"
+        f"{dep.slot} requires {dep.requires} ({dep.kind}) is inactive — " f"{_absent_endpoints(dep, live_slots)} not in this parse"
         for dep in declarations
         if (dep.slot, dep.requires) not in active_pairs
     ]
@@ -75,8 +75,7 @@ def merge_declared_edges(
                 )
             matched.add(suppression.triple)
             suppressed_rows.append(
-                f"{edge.setup} -> {edge.consume} ({edge.kind}) suppressed by "
-                f"{dep.slot} requires {dep.requires}: {suppression.reason}"
+                f"{edge.setup} -> {edge.consume} ({edge.kind}) suppressed by " f"{dep.slot} requires {dep.requires}: {suppression.reason}"
             )
             conflict_rows.append(
                 f"{edge.setup} -> {edge.consume} ({edge.kind}) opposes "
@@ -98,19 +97,17 @@ def merge_declared_edges(
                     "names the wrong kind."
                 )
             latent_rows.append(
-                f"{suppression.setup} -> {suppression.consume} "
-                f"({suppression.kind}) is latent: {suppression.latent_reason}"
+                f"{suppression.setup} -> {suppression.consume} " f"({suppression.kind}) is latent: {suppression.latent_reason}"
             )
 
         confirmed_rows.extend(
-            f"{dep.slot} requires {dep.requires} is confirmed by the "
-            f"inferred {edge.setup} -> {edge.consume} ({edge.kind})"
+            f"{dep.slot} requires {dep.requires} is confirmed by the " f"inferred {edge.setup} -> {edge.consume} ({edge.kind})"
             for edge in confirmations
         )
 
         dropped = {id(edge) for edge in oppositions + confirmations}
         surviving = [edge for edge in surviving if id(edge) not in dropped]
-        declared.append(_Edge(dep.requires, dep.slot, dep.kind, _declaration_sentence(dep), origin="declared",))
+        declared.append(_Edge(dep.requires, dep.slot, dep.kind, _declaration_sentence(dep), origin="declared"))
         active_rows.append(_declaration_sentence(dep))
 
     return declared + surviving, DependencyReceipt(
@@ -122,9 +119,11 @@ def merge_declared_edges(
         conflicts=tuple(conflict_rows),
     )
 
+
 def _absent_endpoints(dep: CastDependency, live_slots: Collection[str]) -> str:
     absent = [slot for slot in (dep.slot, dep.requires) if slot not in live_slots]
     return " and ".join(absent) if absent else "no endpoint"
+
 
 def resolved_edges(
     champion_name: str,
@@ -140,6 +139,7 @@ def resolved_edges(
     live_slots = {slot for slot in ability_damages if isinstance(ability_damages[slot], Mapping)}
     merged, receipt = merge_declared_edges(champion_name, inferred, declarations, live_slots)
     return tuple(merged), receipt
+
 
 def _kahn_order(slots: list[str], edges: Iterable[_Edge], tie_key: Any) -> list[str] | None:
     successors: dict[str, list[str]] = {s: [] for s in slots}

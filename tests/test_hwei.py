@@ -27,13 +27,7 @@ class TestReviewedCrowdControl:
         from src.calculator.champions import hwei
         from src.calculator.champions.slot_cc import CC_PER_PART
 
-        assert hwei.MODULE_CC == {
-            "P": "none",
-            "Q": CC_PER_PART,
-            "E": CC_PER_PART,
-            "R": CC_PER_PART,
-            "W": "none",
-        }
+        assert hwei.MODULE_CC == {"P": "none", "Q": CC_PER_PART, "E": CC_PER_PART, "R": CC_PER_PART, "W": "none"}
 
     def test_each_declared_kind_is_the_word_its_slot_text_uses(self):
         for slot, word in [["E", "fear"], ["R", "slow"]]:
@@ -44,30 +38,15 @@ class TestReviewedCrowdControl:
             assert _CC.control_hits(slot) == list(expected), slot
 
     def test_every_reviewed_part_carries_its_kind(self):
-        assert _CC.kinds() == {
-            "passive": ["none"],
-            "Q": ["none"],
-            "E": ["fear"],
-            "R": ["none", "slow"],
-        }
+        assert _CC.kinds() == {"passive": ["none"], "Q": ["none"], "E": ["fear"], "R": ["none", "slow"]}
 
     def test_reviewed_kinds_follow_the_second_branch(self):
         """Molten Fissure's fissure slows, Gaze of the Abyss roots."""
-        assert _CC.kinds(q_variant=2, e_variant=1) == {
-            "passive": ["none"],
-            "Q": ["none", "slow"],
-            "E": ["root"],
-            "R": ["none", "slow"],
-        }
+        assert _CC.kinds(q_variant=2, e_variant=1) == {"passive": ["none"], "Q": ["none", "slow"], "E": ["root"], "R": ["none", "slow"]}
 
     def test_reviewed_kinds_follow_the_third_branch(self):
         """Crushing Maw slows everything it damages."""
-        assert _CC.kinds(e_variant=2) == {
-            "passive": ["none"],
-            "Q": ["none"],
-            "E": ["slow"],
-            "R": ["none", "slow"],
-        }
+        assert _CC.kinds(e_variant=2) == {"passive": ["none"], "Q": ["none"], "E": ["slow"], "R": ["none", "slow"]}
 
 
 def test_the_signature_passive_is_not_silently_dropped():

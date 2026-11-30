@@ -20,7 +20,7 @@ from src.calculator.item_source import (
     source_audit,
     sr_availability,
 )
-from src.calculator.item_source_merge import merge_item_sources
+from scripts.data_pull.item_source_merge import merge_item_sources
 
 
 def _wiki_entry(**overrides):
@@ -31,9 +31,7 @@ def _wiki_entry(**overrides):
         "type": ["Legendary"],
         "modes": {"classic sr 5v5": True, "aram": True, "nb": True, "ar": True},
         "stats": {"ad": 40},
-        "effects": {
-            "pass": {"name": "Carve", "description": "First branch."},
-        },
+        "effects": {"pass": {"name": "Carve", "description": "First branch."}},
     }
     entry.update(overrides)
     return entry
@@ -69,51 +67,25 @@ class TestBranchAccessors:
         assert effect_text({"name": "Nothing"}) == ""
 
     def test_effect_entries_pairs_passives_and_actives_with_their_kind(self) -> None:
-        item = {
-            "passives": [{"name": "Carve", "branches": ["a"]}],
-            "active": [{"name": "Supersonic", "branches": ["b"]}],
-        }
-        assert effect_entries(item) == (
-            ("passive", item["passives"][0]),
-            ("active", item["active"][0]),
-        )
+        item = {"passives": [{"name": "Carve", "branches": ["a"]}], "active": [{"name": "Supersonic", "branches": ["b"]}]}
+        assert effect_entries(item) == (("passive", item["passives"][0]), ("active", item["active"][0]))
 
 
 class TestMergeItemSources:
     def test_records_mode_availability_verbatim(self) -> None:
-        merged = merge_item_sources(
-            {"1": _cached_item()}, {"Test Item": _wiki_entry()}, {}
-        )
-        assert merged["1"]["modes"] == {
-            "classic sr 5v5": True,
-            "aram": True,
-            "nb": True,
-            "ar": True,
-        }
+        merged = merge_item_sources({"1": _cached_item()}, {"Test Item": _wiki_entry()}, {})
+        assert merged["1"]["modes"] == {"classic sr 5v5": True, "aram": True, "nb": True, "ar": True}
 
     def test_records_every_effect_branch_not_just_the_first(self) -> None:
         wiki = {
-            "Test Item": _wiki_entry(
-                effects={
-                    "pass": {
-                        "name": "Carve",
-                        "description": "First branch.",
-                        "description2": "Second branch.",
-                    }
-                }
-            )
+            "Test Item": _wiki_entry(effects={"pass": {"name": "Carve", "description": "First branch.", "description2": "Second branch."}})
         }
         merged = merge_item_sources({"1": _cached_item()}, wiki, {})
 
-        assert merged["1"]["passives"][0]["branches"] == [
-            "First branch.",
-            "Second branch.",
-        ]
+        assert merged["1"]["passives"][0]["branches"] == ["First branch.", "Second branch."]
 
     def test_branch_list_replaces_the_truncated_effects_string(self) -> None:
-        merged = merge_item_sources(
-            {"1": _cached_item()}, {"Test Item": _wiki_entry()}, {}
-        )
+        merged = merge_item_sources({"1": _cached_item()}, {"Test Item": _wiki_entry()}, {})
         assert "effects" not in merged["1"]["passives"][0]
 
     def test_records_champion_restriction_from_the_wiki_and_riot(self) -> None:
@@ -130,51 +102,31 @@ class TestMergeItemSources:
         assert merged["1"]["acquisitionNote"] == "Requires the support quest."
 
     def test_records_the_special_stat_line(self) -> None:
-        wiki = {
-            "Test Item": _wiki_entry(
-                stats={"ad": 7, "spec": "+3 [[health]] [[on-hit]]"}
-            )
-        }
+        wiki = {"Test Item": _wiki_entry(stats={"ad": 7, "spec": "+3 [[health]] [[on-hit]]"})}
         merged = merge_item_sources({"1": _cached_item()}, wiki, {})
 
         assert merged["1"]["specialStats"] == "+3 [[health]] [[on-hit]]"
 
     def test_records_the_riot_description_for_offline_verification(self) -> None:
         merged = merge_item_sources(
-            {"1": _cached_item()},
-            {"Test Item": _wiki_entry()},
-            {1: "<mainText><passive>Carve</passive></mainText>"},
+            {"1": _cached_item()}, {"Test Item": _wiki_entry()}, {1: "<mainText><passive>Carve</passive></mainText>"}
         )
-        assert merged["1"]["riotDescription"] == (
-            "<mainText><passive>Carve</passive></mainText>"
-        )
+        assert merged["1"]["riotDescription"] == ("<mainText><passive>Carve</passive></mainText>")
 
     def test_resolves_inherited_fields_from_the_parent_item(self) -> None:
         wiki = {
             "Manamune": _wiki_entry(id=2),
             "Muramana": _wiki_entry(
-                id=1,
-                modes="=>Manamune",
-                effects={
-                    "pass": "=>Manamune",
-                    "pass2": {"name": "Shock", "description": "shock"},
-                },
+                id=1, modes="=>Manamune", effects={"pass": "=>Manamune", "pass2": {"name": "Shock", "description": "shock"}}
             ),
         }
         item = _cached_item(
-            name="Muramana",
-            passives=[
-                {"name": "Carve", "effects": "First branch."},
-                {"name": "Shock", "effects": "shock"},
-            ],
+            name="Muramana", passives=[{"name": "Carve", "effects": "First branch."}, {"name": "Shock", "effects": "shock"}]
         )
         merged = merge_item_sources({"1": item}, wiki, {})
 
         assert merged["1"]["modes"]["classic sr 5v5"] is True
-        assert [p["branches"] for p in merged["1"]["passives"]] == [
-            ["First branch."],
-            ["shock"],
-        ]
+        assert [p["branches"] for p in merged["1"]["passives"]] == [["First branch."], ["shock"]]
 
     def test_unmatched_item_keeps_its_text_and_warns(self) -> None:
         merged = merge_item_sources({"1": _cached_item()}, {}, {})
@@ -187,10 +139,7 @@ class TestMergeItemSources:
     def test_source_side_effect_the_vendor_dropped_is_warned_not_lost(self) -> None:
         wiki = {
             "Test Item": _wiki_entry(
-                effects={
-                    "pass": {"name": "Carve", "description": "First branch."},
-                    "consume": {"description": "Consume for a reroll."},
-                }
+                effects={"pass": {"name": "Carve", "description": "First branch."}, "consume": {"description": "Consume for a reroll."}}
             )
         }
         merged = merge_item_sources({"1": _cached_item()}, wiki, {})
@@ -229,9 +178,7 @@ class TestSrAvailability:
         assert availability.acquisition == "unknown_source"
 
     def test_champion_granted_item_is_withheld(self) -> None:
-        item = _cached_item(
-            modes={"classic sr 5v5": True}, championRestriction=["Kalista"]
-        )
+        item = _cached_item(modes={"classic sr 5v5": True}, championRestriction=["Kalista"])
         availability = sr_availability(item)
 
         assert availability.acquisition == "champion_granted"
@@ -251,20 +198,12 @@ class TestSrAvailability:
 
     def test_recipe_upgrade_without_a_quest_stays_selectable(self) -> None:
         """Muramana is not purchasable but is reached by upgrading Manamune."""
-        item = _cached_item(
-            modes={"classic sr 5v5": True},
-            acquisitionNote="",
-            shop={"purchasable": False, "prices": {"total": 2900}},
-        )
+        item = _cached_item(modes={"classic sr 5v5": True}, acquisitionNote="", shop={"purchasable": False, "prices": {"total": 2900}})
         assert sr_availability(item).selectable is True
 
     @pytest.mark.parametrize("rank", ["TURRET", "TRINKET", "DISTRIBUTED"])
     def test_map_and_system_rank_is_not_a_player_shop_purchase(self, rank: str) -> None:
-        item = _cached_item(
-            modes={"classic sr 5v5": True},
-            rank=[rank],
-            shop={"purchasable": False, "prices": {"total": 0}},
-        )
+        item = _cached_item(modes={"classic sr 5v5": True}, rank=[rank], shop={"purchasable": False, "prices": {"total": 0}})
         availability = sr_availability(item)
 
         assert availability.on_summoners_rift is True
@@ -273,11 +212,7 @@ class TestSrAvailability:
         assert "not a player shop purchase" in availability.reason
 
     def test_zero_price_non_purchasable_record_fails_closed(self) -> None:
-        item = _cached_item(
-            modes={"classic sr 5v5": True},
-            rank=["UNKNOWN"],
-            shop={"purchasable": False, "prices": {"total": 0}},
-        )
+        item = _cached_item(modes={"classic sr 5v5": True}, rank=["UNKNOWN"], shop={"purchasable": False, "prices": {"total": 0}})
         availability = sr_availability(item)
 
         assert availability.acquisition == "map_or_system"
@@ -315,9 +250,7 @@ class TestTrackedCacheAvailability:
             assert is_ordinary_sr_item(get_item_by_name(name)) is True
 
     def test_every_cached_item_carries_a_mode_table(self) -> None:
-        missing = [
-            item["name"] for item in fetch_item_data().values() if not item.get("modes")
-        ]
+        missing = [item["name"] for item in fetch_item_data().values() if not item.get("modes")]
         assert missing == []
 
     def test_every_ordinary_sr_item_has_no_unaccounted_source_warning(self) -> None:
@@ -334,27 +267,20 @@ class TestSourceAudit:
     def test_riot_declared_effect_names_are_extracted(self) -> None:
         item = {
             "riotDescription": (
-                "<mainText><passive>Reap</passive><br>"
-                " <active>Active -</active> <active>Soul Anchor's</active></mainText>"
+                "<mainText><passive>Reap</passive><br>" " <active>Active -</active> <active>Soul Anchor's</active></mainText>"
             )
         }
         assert riot_declared_effects(item) == ("Reap", "Soul Anchor")
 
     def test_effect_present_in_both_sources_is_parsed(self) -> None:
-        item = _cached_item(
-            passives=[{"name": "Carve", "branches": ["text"]}],
-            riotDescription="<passive>Carve</passive>",
-        )
+        item = _cached_item(passives=[{"name": "Carve", "branches": ["text"]}], riotDescription="<passive>Carve</passive>")
         audit = item_source_audit(item)
 
         assert audit["conflicts"] == []
         assert audit["parsed"] == ["Carve"]
 
     def test_effect_only_riot_declares_is_a_source_conflict(self) -> None:
-        item = _cached_item(
-            passives=[],
-            riotDescription="<passive>Unrecorded Gait</passive>",
-        )
+        item = _cached_item(passives=[], riotDescription="<passive>Unrecorded Gait</passive>")
         audit = item_source_audit(item)
 
         assert [entry["effect"] for entry in audit["conflicts"]] == ["Unrecorded Gait"]
@@ -364,12 +290,7 @@ class TestSourceAudit:
     def test_reviewed_conflict_carries_its_status_and_note(self, table) -> None:
         name, effects = next(iter(table.items()))
         effect, note = next(iter(effects.items()))
-        item = _cached_item(
-            name=name,
-            passives=[],
-            active=[],
-            riotDescription=f"<passive>{effect}</passive>",
-        )
+        item = _cached_item(name=name, passives=[], active=[], riotDescription=f"<passive>{effect}</passive>")
         conflict = item_source_audit(item)["conflicts"][0]
 
         assert conflict["status"] == "explained"
@@ -385,11 +306,7 @@ class TestSourceAudit:
 
     def test_tracked_cache_has_no_unacknowledged_source_conflict(self) -> None:
         audit = source_audit(fetch_item_data().values())
-        unreviewed = [
-            f"{entry['item']} / {entry['effect']}"
-            for entry in audit["conflicts"]
-            if not entry["acknowledged"]
-        ]
+        unreviewed = [f"{entry['item']} / {entry['effect']}" for entry in audit["conflicts"] if not entry["acknowledged"]]
         assert unreviewed == []
 
     def test_acknowledgements_do_not_outlive_their_conflict(self) -> None:

@@ -18,20 +18,9 @@ from src.calculator.champions.armed_procs import (
 from src.calculator.data_fetcher import get_champion
 
 # Galio's shape: a timer, brought forward by every arming cast.
-_TIMER = ArmedProcRule(
-    arming_slots=frozenset({"Q", "W", "E", "R"}),
-    max_stacks=1,
-    cooldown=5.0,
-    cooldown_reduction_per_cast=3.0,
-)
+_TIMER = ArmedProcRule(arming_slots=frozenset({"Q", "W", "E", "R"}), max_stacks=1, cooldown=5.0, cooldown_reduction_per_cast=3.0)
 # Sylas' shape: a stack per cast, three held, four seconds each.
-_STACKS = ArmedProcRule(
-    arming_slots=frozenset({"Q", "W", "E", "R"}),
-    max_stacks=3,
-    per_cast=1,
-    stack_seconds=4.0,
-    armed_at_start=False,
-)
+_STACKS = ArmedProcRule(arming_slots=frozenset({"Q", "W", "E", "R"}), max_stacks=3, per_cast=1, stack_seconds=4.0, armed_at_start=False)
 
 
 class TestTheTimerShape:
@@ -78,21 +67,11 @@ class TestTheStackShape:
 
 #: Akshan's and Ekko's shape: both streams stack, the third application procs.
 _BOTH_STREAMS = ArmedProcRule(
-    arming_slots=frozenset(),
-    max_stacks=3,
-    hits_required=3,
-    stacks_from_swings=True,
-    stacks_from_ability_hits=True,
-    stack_seconds=4.0,
+    arming_slots=frozenset(), max_stacks=3, hits_required=3, stacks_from_swings=True, stacks_from_ability_hits=True, stack_seconds=4.0
 )
 #: Talon's shape: abilities stack, a basic attack spends three.
 _ABILITY_STACKS = ArmedProcRule(
-    arming_slots=frozenset(),
-    max_stacks=3,
-    hits_required=3,
-    stacks_from_ability_hits=True,
-    consumed_by_swing=True,
-    stack_seconds=6.0,
+    arming_slots=frozenset(), max_stacks=3, hits_required=3, stacks_from_ability_hits=True, consumed_by_swing=True, stack_seconds=6.0
 )
 
 
@@ -126,12 +105,7 @@ class TestTheHitCounterShape:
 
     def test_a_counter_that_can_never_reach_its_threshold_is_refused(self) -> None:
         with pytest.raises(ValueError, match="never procs"):
-            ArmedProcRule(
-                arming_slots=frozenset(),
-                max_stacks=2,
-                hits_required=3,
-                stacks_from_swings=True,
-            )
+            ArmedProcRule(arming_slots=frozenset(), max_stacks=2, hits_required=3, stacks_from_swings=True)
 
 
 # Volibear's shape: a stack per attack or ability, five held for six
@@ -159,14 +133,7 @@ class TestTheRetainedThresholdShape:
         assert armed_swing_times(_THRESHOLD, (), self.SWINGS) == (5.0, 6.0, 7.0, 8.0)
 
     def test_ability_hits_bring_the_threshold_forward(self) -> None:
-        assert armed_swing_times(_THRESHOLD, (), self.SWINGS, (0.5, 1.5)) == (
-            3.0,
-            4.0,
-            5.0,
-            6.0,
-            7.0,
-            8.0,
-        )
+        assert armed_swing_times(_THRESHOLD, (), self.SWINGS, (0.5, 1.5)) == (3.0, 4.0, 5.0, 6.0, 7.0, 8.0)
 
     def test_a_stream_too_slow_to_fill_it_empowers_nothing(self) -> None:
         assert armed_swing_times(_THRESHOLD, (), (0.0, 7.0, 14.0)) == ()
@@ -178,33 +145,20 @@ class TestTheRetainedThresholdShape:
 
     def test_a_retained_rule_with_no_threshold_is_refused(self) -> None:
         with pytest.raises(ValueError, match="no threshold to stand at"):
-            ArmedProcRule(
-                arming_slots=frozenset(),
-                max_stacks=5,
-                per_cast=1,
-                retained_at_threshold=True,
-            )
+            ArmedProcRule(arming_slots=frozenset(), max_stacks=5, per_cast=1, retained_at_threshold=True)
 
 
 class TestTheStackTermsComeFromTheCache:
     """One cached sentence shape, read for every kit that writes it."""
 
-    @pytest.mark.parametrize(
-        ("champion", "expected"),
-        [("Akshan", (5.0, 3)), ("Ekko", (4.0, 3)), ("Talon", (6.0, 3))],
-    )
-    def test_the_cached_sentence_states_the_life_and_the_cap(
-        self, champion: str, expected: tuple[float, int]
-    ) -> None:
+    @pytest.mark.parametrize(("champion", "expected"), [("Akshan", (5.0, 3)), ("Ekko", (4.0, 3)), ("Talon", (6.0, 3))])
+    def test_the_cached_sentence_states_the_life_and_the_cap(self, champion: str, expected: tuple[float, int]) -> None:
         ability = get_champion(champion)["abilities"]["P"][0]
         assert cached_stack_terms(ability, owner=f"{champion} P") == expected
 
     def test_a_cache_that_stops_saying_it_raises(self) -> None:
         with pytest.raises(ValueError, match="stack life and cap"):
-            cached_stack_terms(
-                {"effects": [{"description": "Innate: nothing."}]},
-                owner="a kit under test",
-            )
+            cached_stack_terms({"effects": [{"description": "Innate: nothing."}]}, owner="a kit under test")
 
 
 class TestTheDeclaration:
@@ -216,20 +170,9 @@ class TestTheDeclaration:
             ArmedProcRule(arming_slots=frozenset({"Q"}), max_stacks=1)
 
     def test_two_declarations_are_refused(self) -> None:
-        payload = {
-            "arming_slots": ("Q",),
-            "max_stacks": 1,
-            "cooldown": 5.0,
-            "armed_at_start": True,
-            "requested": False,
-        }
+        payload = {"arming_slots": ("Q",), "max_stacks": 1, "cooldown": 5.0, "armed_at_start": True, "requested": False}
         with pytest.raises(ValueError, match="one empowering innate"):
-            declared_rule(
-                {
-                    "P": {"name": "one", "armed_procs": payload},
-                    "Q": {"name": "two", "armed_procs": dict(payload)},
-                }
-            )
+            declared_rule({"P": {"name": "one", "armed_procs": payload}, "Q": {"name": "two", "armed_procs": dict(payload)}})
 
     def test_a_rule_missing_a_number_is_refused(self) -> None:
         with pytest.raises(ValueError, match="declares no 'max_stacks'"):
@@ -237,12 +180,7 @@ class TestTheDeclaration:
                 {
                     "P": {
                         "name": "half a rule",
-                        "armed_procs": {
-                            "arming_slots": ("Q",),
-                            "cooldown": 5.0,
-                            "armed_at_start": True,
-                            "requested": False,
-                        },
+                        "armed_procs": {"arming_slots": ("Q",), "cooldown": 5.0, "armed_at_start": True, "requested": False},
                     }
                 }
             )
@@ -267,9 +205,7 @@ class TestTheKitsThatDeclareIt:
     @staticmethod
     def _procs(payload: dict) -> int:
         """The empowered-swing count, whichever row this kit publishes it on."""
-        row = payload["breakdown"].get("on_hit_ability_passive") or payload[
-            "breakdown"
-        ].get("passive")
+        row = payload["breakdown"].get("on_hit_ability_passive") or payload["breakdown"].get("passive")
         return 0 if row is None else int(row["count"])
 
     def test_galio_smashes_more_often_in_a_longer_fight(self) -> None:
@@ -307,9 +243,7 @@ class TestTheKitsThatDeclareIt:
             ("Talon", 1, 2),
         ],
     )
-    def test_each_counting_kit_scales_with_the_fight(
-        self, champion: str, short: int, long: int
-    ) -> None:
+    def test_each_counting_kit_scales_with_the_fight(self, champion: str, short: int, long: int) -> None:
         assert self._procs(self._fight(champion, 5.0)) == short
         assert self._procs(self._fight(champion, 20.0)) == long
 

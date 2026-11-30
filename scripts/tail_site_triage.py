@@ -133,19 +133,11 @@ ADJUDICATED: dict[str, dict[str, str]] = {
             "action, heals included, so three agreeing damage corpora do not "
             "speak for this input"
         ),
-        'action.event.get("damage", 0.0) or 0.0': (
-            "the same 705 of 1,075 site, reported twice by the scanner"
-        ),
+        'action.event.get("damage", 0.0) or 0.0': ("the same 705 of 1,075 site, reported twice by the scanner"),
     },
-    "survival/outcome_state.py": {
-        "heal_event.get('source_key', '')": "0 of 909 heal rows carry source_key at all",
-    },
-    "support_champion_packets.py": {
-        'heal_event.get("target_selection_key", "")': "61 of 70 support rows",
-    },
-    "ledger_adequacy.py": {
-        'event.get("cc_duration", 0.0)': "54 of 2,458 published rows; overwhelmingly absent",
-    },
+    "survival/outcome_state.py": {"heal_event.get('source_key', '')": "0 of 909 heal rows carry source_key at all"},
+    "support_champion_packets.py": {'heal_event.get("target_selection_key", "")': "61 of 70 support rows"},
+    "ledger_adequacy.py": {'event.get("cc_duration", 0.0)': "54 of 2,458 published rows; overwhelmingly absent"},
 }
 
 
@@ -165,9 +157,7 @@ def _module_file(dotted: str) -> str:
     return dotted.replace(".", "/") + ".py"
 
 
-_FROM_CALCULATOR_IMPORT = re.compile(
-    r"from src\.calculator((?:\.[a-z_]+)*) import (\([^)]*\)|[^\n]+)"
-)
+_FROM_CALCULATOR_IMPORT = re.compile(r"from src\.calculator((?:\.[a-z_]+)*) import (\([^)]*\)|[^\n]+)")
 
 
 def _imported_modules(package: str, names: str) -> set[str]:
@@ -214,11 +204,7 @@ def _tolerance_modules() -> set[str]:
             continue
         for match in _FROM_CALCULATOR_IMPORT.finditer(source):
             found.update(_imported_modules(match.group(1), match.group(2)))
-    return found | {
-        _module_file(leaf)
-        for leaf, source in SPLIT_LEAVES.items()
-        if _module_file(source) in found
-    }
+    return found | {_module_file(leaf) for leaf, source in SPLIT_LEAVES.items() if _module_file(source) in found}
 
 
 def _receiver(expression: str) -> str | None:
@@ -251,11 +237,7 @@ def triage() -> dict[str, Any]:
         by_module.setdefault(rel, Counter())[bucket] += 1
     return {
         "totals": dict(sorted(buckets.items())),
-        "candidates_by_module": {
-            module: counts["CANDIDATE"]
-            for module, counts in sorted(by_module.items())
-            if counts["CANDIDATE"]
-        },
+        "candidates_by_module": {module: counts["CANDIDATE"] for module, counts in sorted(by_module.items()) if counts["CANDIDATE"]},
     }
 
 
@@ -266,9 +248,7 @@ def main() -> int:
     action = parser.parse_args().action
     result = triage()
     if action == "write":
-        RECEIPT.write_text(
-            json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        RECEIPT.write_text(json.dumps(result, indent=1, sort_keys=True) + "\n", encoding="utf-8")
         print(f"Wrote {RECEIPT}")
     total = sum(result["totals"].values())
     for bucket, count in result["totals"].items():

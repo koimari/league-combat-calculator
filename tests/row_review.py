@@ -38,11 +38,7 @@ STATS = {
     "max_mana": 1000.0,
     "bonus_mana": 400.0,
 }
-TARGET = {
-    "target_max_health": 2500.0,
-    "target_current_health": 2500.0,
-    "target_missing_health": 0.0,
-}
+TARGET = {"target_max_health": 2500.0, "target_current_health": 2500.0, "target_missing_health": 0.0}
 RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 

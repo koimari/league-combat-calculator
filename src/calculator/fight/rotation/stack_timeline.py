@@ -5,13 +5,13 @@ from ..autos.swing_schedule import _auto_attack_timestamps
 from ..results import CastPlan, StackApplication, StackTimeline
 from ..state import FightState
 
+
 def _find_stacking_dot(state: FightState) -> tuple[str, dict[str, Any]] | None:
-    return next(((key, info["stacking_dot"]) for key, info in state.ability_damages.items() if "stacking_dot" in info), None,)
+    return next(((key, info["stacking_dot"]) for key, info in state.ability_damages.items() if "stacking_dot" in info), None)
+
 
 def _stack_application_times(
-    state: FightState,
-    plan: CastPlan,
-    spec: dict[str, Any],
+    state: FightState, plan: CastPlan, spec: dict[str, Any]
 ) -> list[tuple[float, tuple[str, int] | None, int | None]]:
     applications: list[tuple[float, tuple[str, int] | None, int | None]] = []
     for ability_key in state.cast_order:
@@ -23,22 +23,21 @@ def _stack_application_times(
         for ordinal, cast_time in enumerate(plan.times[ability_key]):
             applications.append((cast_time, (ability_key, ordinal), None))
 
-    if (ability_field(spec, "applied_by_autos", form="stacking_dot") and state.num_auto_attacks > 0):
+    if ability_field(spec, "applied_by_autos", form="stacking_dot") and state.num_auto_attacks > 0:
         applications.extend((time, None, index) for index, time in enumerate(_auto_attack_timestamps(state)))
 
     applications.sort(key=lambda application: application[0])
     return applications
 
+
 def _build_stack_timeline(state: FightState, plan: CastPlan) -> StackTimeline | None:
     found = _find_stacking_dot(state)
-    buff = next((info["stack_triggered_buff"] for info in state.ability_damages.values() if "stack_triggered_buff" in info), None,)
+    buff = next((info["stack_triggered_buff"] for info in state.ability_damages.values() if "stack_triggered_buff" in info), None)
     if found is None:
         if buff is not None:
             buff_name = ability_field(buff, "name", form="stack_triggered_buff")
             raise ValueError(
-                f"stack_triggered_buff {buff_name!r} declared "
-                "without a stacking_dot to trigger it — the buff has no "
-                "stack source"
+                f"stack_triggered_buff {buff_name!r} declared " "without a stacking_dot to trigger it — the buff has no " "stack source"
             )
         return None
     dot_key, spec = found

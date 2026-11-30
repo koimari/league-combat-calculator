@@ -14,6 +14,7 @@ _BLAST_DELAY_SECONDS = 0.528
 
 _R_BARRAGE_INTERVAL_SECONDS = 0.627
 
+
 @ranked_slot
 def _rite_of_the_arcane(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     recasts = round(extract_named(ability, "Number of Recasts", rank))
@@ -27,9 +28,9 @@ def _rite_of_the_arcane(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         for index in range(recasts):
             shot_stacks = min(index, stacks, maximum_stacks)
             amount = per_shot + shot_stacks * per_stack
-            parts.append(DamagePart("magic", amount, time_offset=_R_BARRAGE_INTERVAL_SECONDS * (index + 1),))
+            parts.append(DamagePart("magic", amount, time_offset=_R_BARRAGE_INTERVAL_SECONDS * (index + 1)))
             total += amount
-        entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+        entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
         entry["parts"] = tuple(parts)
         entry["detail"] = (
             f"{recasts} Arcane Barrages at the sourced 0.627s cadence with "
@@ -39,12 +40,13 @@ def _rite_of_the_arcane(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dic
         )
         return entry
     total = per_shot * recasts
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (
-        DamagePart("magic", per_shot, count=recasts, time_offset=_R_BARRAGE_INTERVAL_SECONDS, hit_interval=_R_BARRAGE_INTERVAL_SECONDS,),
+        DamagePart("magic", per_shot, count=recasts, time_offset=_R_BARRAGE_INTERVAL_SECONDS, hit_interval=_R_BARRAGE_INTERVAL_SECONDS),
     )
-    entry["detail"] = (f"{recasts} Arcane Barrages x {per_shot:.2f} == Total Magic Damage " f"{total:.2f} at rank {rank} (0.627s cadence)")
+    entry["detail"] = f"{recasts} Arcane Barrages x {per_shot:.2f} == Total Magic Damage " f"{total:.2f} at rank {rank} (0.627s cadence)"
     return entry
+
 
 MODULE_CC = {"Q": "none", "W": "slow", "E": "stun", "R": "none", "P": "none"}
 

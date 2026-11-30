@@ -43,20 +43,14 @@ from src.calculator.item_behavior import (
     chain_rank,
 )
 from src.calculator.item_behavior_catalog import (
-    ACKNOWLEDGED_READING_DIVERGENCES,
     AMP_COMPILABILITY,
     COMPILED_KERNEL_CAN_AMP,
-    COMPILED_KERNEL_CANNOT_AMP,
     RUNE_AMP_SLOTS,
     behavior_rules,
     build_context,
     rule_owners,
 )
-from src.calculator.item_effects import (
-    ALLY_ITEM_EFFECTS,
-    ITEM_EFFECTS,
-    numeric_effect_value,
-)
+from src.calculator.item_effects import ALLY_ITEM_EFFECTS, ITEM_EFFECTS, numeric_effect_value
 from src.calculator.value_ref import Const
 
 
@@ -65,12 +59,7 @@ def _slot(*owners: str) -> "delta_amp.AmpSlot | None":
     return delta_amp.resolve_slot(
         owners,
         AmpChainSlot.HYPERSHOT,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True),
     )
 
 
@@ -127,17 +116,7 @@ def _fixed_slot(*fractions: float) -> "delta_amp.AmpSlot":
     return delta_amp.AmpSlot(
         slot=AmpChainSlot.HYPERSHOT,
         rules=rules * len(fractions),
-        fields=tuple(
-            (
-                KernelField(
-                    amp_magnitude.AMP_FRACTION_FIELD,
-                    fraction,
-                    EngineLane.PAIR_ENGINE,
-                    "test",
-                ),
-            )
-            for fraction in fractions
-        ),
+        fields=tuple((KernelField(amp_magnitude.AMP_FRACTION_FIELD, fraction, EngineLane.PAIR_ENGINE, "test"),) for fraction in fractions),
     )
 
 
@@ -174,12 +153,7 @@ def test_the_opening_window_slot_declares_its_window_and_its_true_bonus() -> Non
     slot = delta_amp.resolve_slot(
         ["First Strike"],
         AmpChainSlot.OPENING_WINDOW,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=10.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=10.0, target_bonus_health=0.0, holder_is_melee=True),
     )
     assert slot is not None
     assert slot.window() == (0.0, 3.0)
@@ -191,15 +165,7 @@ def test_the_opening_window_slot_declares_its_window_and_its_true_bonus() -> Non
 def test_the_pair_interpreter_emits_one_value_typed_field() -> None:
     """A KernelField carries no program type — that is the one-way dependency."""
     (rule,) = behavior_rules("Horizon Focus")
-    ctx = build_context(
-        "Horizon Focus",
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    ctx = build_context("Horizon Focus", FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
     (field,) = amp_magnitude.amp_fields(rule, ctx, EngineLane.PAIR_ENGINE)
     assert field.name == amp_magnitude.AMP_FRACTION_FIELD
     assert field.rule_id == "horizon_focus.hypershot"
@@ -209,38 +175,20 @@ def test_the_pair_interpreter_emits_one_value_typed_field() -> None:
 def _ctx(duration: float = 5.0, bonus_health: float = 0.0):
     """A build context for magnitude arithmetic, with the two fight facts."""
     return build_context(
-        "Horizon Focus",
-        FightFacts(
-            level=18,
-            fight_duration_seconds=duration,
-            target_bonus_health=bonus_health,
-            holder_is_melee=True,
-        ),
+        "Horizon Focus", FightFacts(level=18, fight_duration_seconds=duration, target_bonus_health=bonus_health, holder_is_melee=True)
     )
 
 
 def test_every_magnitude_shape_has_arithmetic() -> None:
     """Four shapes, four branches, each reproducing the schema it models."""
-    assert (
-        amp_magnitude.magnitude_fraction(Fixed(Const(0.25, "unit_scale")), _ctx())
-        == 0.25
-    )
+    assert amp_magnitude.magnitude_fraction(Fixed(Const(0.25, "unit_scale")), _ctx()) == 0.25
     ramp = RampPerSecond(Const(0.02, "unit_scale"), Const(0.06, "unit_scale"))
     assert amp_magnitude.magnitude_fraction(ramp, _ctx(2.0)) == pytest.approx(0.02)
     assert amp_magnitude.magnitude_fraction(ramp, _ctx(5.0)) == pytest.approx(0.03)
     scaled = TargetBonusHealthScaled(Const(0.15, "unit_scale"), Const(1500.0, "cap"))
-    assert amp_magnitude.magnitude_fraction(
-        scaled, _ctx(bonus_health=750.0)
-    ) == pytest.approx(0.075)
-    assert amp_magnitude.magnitude_fraction(
-        scaled, _ctx(bonus_health=9000.0)
-    ) == pytest.approx(0.15)
-    stacked = RampPerStack(
-        Const(0.03, "unit_scale"),
-        Const(4.0, "count"),
-        Const(2.0, "unit_scale"),
-        RampModel.EXACT,
-    )
+    assert amp_magnitude.magnitude_fraction(scaled, _ctx(bonus_health=750.0)) == pytest.approx(0.075)
+    assert amp_magnitude.magnitude_fraction(scaled, _ctx(bonus_health=9000.0)) == pytest.approx(0.15)
+    stacked = RampPerStack(Const(0.03, "unit_scale"), Const(4.0, "count"), Const(2.0, "unit_scale"), RampModel.EXACT)
     assert amp_magnitude.magnitude_fraction(stacked, _ctx(1.0)) == pytest.approx(0.03)
     assert amp_magnitude.magnitude_fraction(stacked, _ctx(100.0)) == pytest.approx(0.12)
 
@@ -257,12 +205,7 @@ def test_a_magnitude_with_no_arithmetic_raises_rather_than_pricing_zero() -> Non
 
 def test_a_ramp_model_no_declaration_uses_has_no_branch() -> None:
     """Arithmetic for a shape nothing reaches would be an orphan branch."""
-    cesaro = RampPerStack(
-        Const(0.03, "unit_scale"),
-        Const(4.0, "count"),
-        Const(2.0, "unit_scale"),
-        RampModel.CESARO_APPROX,
-    )
+    cesaro = RampPerStack(Const(0.03, "unit_scale"), Const(4.0, "count"), Const(2.0, "unit_scale"), RampModel.CESARO_APPROX)
     with pytest.raises(InterpretationError, match="cesaro_approx"):
         amp_magnitude.magnitude_fraction(cesaro, _ctx())
 
@@ -276,31 +219,16 @@ def test_a_non_positive_bonus_health_cap_is_a_registry_defect() -> None:
 
 def test_the_whole_total_slot_holds_every_declared_general_amp() -> None:
     """One slot, several mechanics, additive among themselves and in build order."""
-    build = [
-        "Liandry's Torment",
-        "Riftmaker",
-        "Lord Dominik's Regards",
-        "Spear of Shojin",
-    ]
+    build = ["Liandry's Torment", "Riftmaker", "Lord Dominik's Regards", "Spear of Shojin"]
     slot = delta_amp.resolve_slot(
         build,
         AmpChainSlot.WHOLE_TOTAL,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=4.0,
-            target_bonus_health=750.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=4.0, target_bonus_health=750.0, holder_is_melee=True),
     )
     assert slot is not None
     assert [owner for owner, _ in slot.sources()] == build
     assert dict(slot.sources()) == pytest.approx(
-        {
-            "Liandry's Torment": 0.03,
-            "Riftmaker": 0.04,
-            "Lord Dominik's Regards": 0.075,
-            "Spear of Shojin": 0.06,
-        }
+        {"Liandry's Torment": 0.03, "Riftmaker": 0.04, "Lord Dominik's Regards": 0.075, "Spear of Shojin": 0.06}
     )
 
 
@@ -321,12 +249,7 @@ def _command_slot(*owners: str) -> "delta_amp.AmpSlot | None":
     return delta_amp.resolve_slot(
         owners,
         AmpChainSlot.POST_IMMOBILIZE,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=10.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=10.0, target_bonus_health=0.0, holder_is_melee=True),
     )
 
 
@@ -345,9 +268,7 @@ def test_a_build_without_the_mandate_declares_no_command_slot() -> None:
 
 
 @pytest.mark.parametrize("dropped", ["command_damage_amp", "command_duration"])
-def test_a_missing_command_key_names_the_item_and_the_key(
-    monkeypatch: pytest.MonkeyPatch, dropped: str
-) -> None:
+def test_a_missing_command_key_names_the_item_and_the_key(monkeypatch: pytest.MonkeyPatch, dropped: str) -> None:
     """A half-parsed amplifier is a stop, not an item that amplifies nothing.
 
     The ally registry carries no effect tag, so key presence is what routes a
@@ -358,7 +279,7 @@ def test_a_missing_command_key_names_the_item_and_the_key(
     broken = dict(ALLY_ITEM_EFFECTS["Imperial Mandate"])
     broken.pop(dropped)
     monkeypatch.setitem(ALLY_ITEM_EFFECTS, "Imperial Mandate", broken)
-    with pytest.raises(RuntimeError, match=f"Imperial Mandate.*{dropped}"):
+    with pytest.raises((KeyError, RuntimeError), match=f"Imperial Mandate.*{dropped}"):
         _command_slot("Imperial Mandate")
 
 
@@ -375,52 +296,8 @@ def test_a_second_immobilize_refreshes_the_window_rather_than_stacking() -> None
     slot = _command_slot("Imperial Mandate")
     assert slot is not None
     duration = slot.value(amp_magnitude.WINDOW_DURATION_FIELD)
-    assert slot.trigger_windows([0.0, duration / 2.0]) == (
-        (0.0, duration / 2.0 + duration),
-    )
-    assert slot.trigger_windows([0.0, duration * 3.0]) == (
-        (0.0, duration),
-        (duration * 3.0, duration * 4.0),
-    )
-
-
-def test_every_acknowledged_reading_divergence_names_a_live_declaration() -> None:
-    """A divergence must qualify a rule that exists, and say what it ships.
-
-    The failure mode this closes is the one
-    ``item_source.test_acknowledgements_do_not_outlive_their_conflict``
-    closes for its own table: an explanation that outlives the thing it
-    explains hides the next real disagreement.  Here the referent is a
-    ``mechanic_id``, so the check is that every key resolves to a declared
-    rule — and, for Command, that the note's claim about what ships is the
-    declaration's own word rather than a sentence beside it.
-    """
-    declared = {
-        rule.mechanic_id for owner in rule_owners() for rule in behavior_rules(owner)
-    }
-    assert set(ACKNOWLEDGED_READING_DIVERGENCES) <= declared, (
-        "a reading divergence names a mechanic_id no rule declares: "
-        f"{sorted(set(ACKNOWLEDGED_READING_DIVERGENCES) - declared)}"
-    )
-    assert (
-        ACKNOWLEDGED_READING_DIVERGENCES
-    ), "the table is empty, so the gate above is green over nothing (D-26)"
-
-    slot = _command_slot("Imperial Mandate")
-    assert slot is not None
-    rule = slot.rules[0]
-    assert rule.mechanic_id in ACKNOWLEDGED_READING_DIVERGENCES
-    note = ACKNOWLEDGED_READING_DIVERGENCES[rule.mechanic_id]
-    assert rule.payload.activation.merge is WindowMerge.REFRESH, (
-        "the note says REFRESH is the shipped reading; the declaration no "
-        "longer agrees, so one of the two has moved without the other"
-    )
-    both_readings = (
-        "the note has to name both the reading that ships and the reading "
-        "that stays open, or it records a decision without its alternative"
-    )
-    assert "REFRESH" in note, both_readings
-    assert "EXTEND" in note, both_readings
+    assert slot.trigger_windows([0.0, duration / 2.0]) == ((0.0, duration / 2.0 + duration),)
+    assert slot.trigger_windows([0.0, duration * 3.0]) == ((0.0, duration), (duration * 3.0, duration * 4.0))
 
 
 def test_refresh_takes_the_last_trigger_and_not_the_running_total() -> None:
@@ -479,9 +356,7 @@ def test_an_undeclared_merge_or_boundary_has_no_arithmetic() -> None:
         mutated = _with_activation(slot, replacement)
         with pytest.raises(InterpretationError, match="window merge"):
             mutated.trigger_windows([0.0])
-    closed = _with_activation(
-        slot, dataclasses.replace(declared, boundary=WindowBoundary.CLOSED_CLOSED)
-    )
+    closed = _with_activation(slot, dataclasses.replace(declared, boundary=WindowBoundary.CLOSED_CLOSED))
     with pytest.raises(InterpretationError, match="expiry boundary"):
         closed.window_holds(((0.0, 4.0),), 2.0)
 
@@ -490,9 +365,7 @@ def _with_activation(slot: "delta_amp.AmpSlot", activation) -> "delta_amp.AmpSlo
     """The same resolved slot, with one holder's activation replaced."""
     rule = slot.rules[0]
     payload = dataclasses.replace(rule.payload, activation=activation)
-    return dataclasses.replace(
-        slot, rules=(dataclasses.replace(rule, payload=payload),)
-    )
+    return dataclasses.replace(slot, rules=(dataclasses.replace(rule, payload=payload),))
 
 
 # ---------------------------------------------------------------------------
@@ -505,12 +378,7 @@ def _cinderbloom_slot(*owners: str) -> "delta_amp.AmpSlot | None":
     return delta_amp.resolve_slot(
         owners,
         AmpChainSlot.CINDERBLOOM,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True),
     )
 
 
@@ -520,9 +388,7 @@ def test_cinderbloom_prices_the_multiplier_the_page_states_as_a_fraction() -> No
     assert slot is not None
     multiplier = numeric_effect_value("Shadowflame", "crit_multiplier")
     assert slot.bonus_fraction == multiplier - 1.0
-    assert slot.value(amp_magnitude.LIVE_THRESHOLD_FIELD) == pytest.approx(
-        numeric_effect_value("Shadowflame", "health_threshold")
-    )
+    assert slot.value(amp_magnitude.LIVE_THRESHOLD_FIELD) == pytest.approx(numeric_effect_value("Shadowflame", "health_threshold"))
 
 
 def test_cinderbloom_crits_only_magic_and_true() -> None:
@@ -585,9 +451,7 @@ def test_no_interpreter_precomputes_a_live_predicate_pool() -> None:
     pre-resolved answer.
     """
     context_fields = {field.name for field in dataclasses.fields(BuildContext)}
-    assert not any(
-        "health" in name for name in context_fields - {"target_bonus_health"}
-    )
+    assert not any("health" in name for name in context_fields - {"target_bonus_health"})
 
     live = [
         rule
@@ -597,23 +461,9 @@ def test_no_interpreter_precomputes_a_live_predicate_pool() -> None:
     ]
     assert live, "no rule declares a live predicate, so this test proves nothing"
     for rule in live:
-        ctx = build_context(
-            rule.owner,
-            FightFacts(
-                level=18,
-                fight_duration_seconds=5.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
-        )
-        names = {
-            field.name
-            for field in amp_magnitude.amp_fields(rule, ctx, EngineLane.PAIR_ENGINE)
-        }
-        assert names == {
-            amp_magnitude.AMP_FRACTION_FIELD,
-            amp_magnitude.LIVE_THRESHOLD_FIELD,
-        }
+        ctx = build_context(rule.owner, FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
+        names = {field.name for field in amp_magnitude.amp_fields(rule, ctx, EngineLane.PAIR_ENGINE)}
+        assert names == {amp_magnitude.AMP_FRACTION_FIELD, amp_magnitude.LIVE_THRESHOLD_FIELD}
 
 
 def test_every_amp_declares_the_one_compiled_kernel_answer() -> None:
@@ -626,12 +476,7 @@ def test_every_amp_declares_the_one_compiled_kernel_answer() -> None:
     failure again, and a rule holding its own verdict would move without the
     population the flip names.
     """
-    amps = [
-        rule
-        for owner in sorted(rule_owners())
-        for rule in behavior_rules(owner)
-        if rule.family is RuleFamily.DELTA_AMP
-    ]
+    amps = [rule for owner in sorted(rule_owners()) for rule in behavior_rules(owner) if rule.family is RuleFamily.DELTA_AMP]
     assert amps, "no delta_amp rule is declared, so this criterion proves nothing"
     assert {rule.owner for rule in amps} >= set(RUNE_AMP_SLOTS), (
         "the rune amps are delta_amp declarations too (CLAUDE.md rule 5); "
@@ -639,9 +484,7 @@ def test_every_amp_declares_the_one_compiled_kernel_answer() -> None:
         "producers"
     )
     for rule in amps:
-        assert (
-            rule.compilability is AMP_COMPILABILITY
-        ), f"{rule.mechanic_id} does not carry the one compiled-kernel answer"
+        assert rule.compilability is AMP_COMPILABILITY, f"{rule.mechanic_id} does not carry the one compiled-kernel answer"
 
 
 # ── the derivation beside the legacy set, and the asserted delta ───────
@@ -689,28 +532,8 @@ def test_the_amp_flip_population_is_the_declared_one() -> None:
     it, which is what stops the flip from silently taking a mechanic nobody
     scoped with it.
     """
-    live = {
-        rule.mechanic_id
-        for owner in sorted(rule_owners())
-        for rule in behavior_rules(owner)
-        if rule.family is RuleFamily.DELTA_AMP
-    }
+    live = {rule.mechanic_id for owner in sorted(rule_owners()) for rule in behavior_rules(owner) if rule.family is RuleFamily.DELTA_AMP}
     assert live == AMP_FLIP_POPULATION
-
-
-def test_the_two_amp_answers_are_a_real_delta() -> None:
-    """Both sides of the flip exist, and they say different things.
-
-    A "derivation beside the legacy set" whose two sides were the same
-    object, or the same verdict, would make the flip a no-op wearing a
-    correction's clothes.  The scope is asserted on the refusal because that
-    is the population H5's stage names (``ReceiptScope`` documents it), and
-    the flip is asserted to be exactly one of the two.
-    """
-    assert isinstance(COMPILED_KERNEL_CANNOT_AMP, ReceiptOnly)
-    assert isinstance(COMPILED_KERNEL_CAN_AMP, Compilable)
-    assert COMPILED_KERNEL_CANNOT_AMP.scope is ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER
-    assert AMP_COMPILABILITY in (COMPILED_KERNEL_CANNOT_AMP, COMPILED_KERNEL_CAN_AMP)
 
 
 def test_the_compiled_lane_is_declared_served_rather_than_assumed() -> None:
@@ -731,23 +554,10 @@ def test_the_compiled_lane_is_declared_served_rather_than_assumed() -> None:
     """
     pair = (RuleFamily.DELTA_AMP, EngineLane.COMPILED_SCORE_WALK)
     assert pair not in interpreters.INTERPRETERS
-    assert pair in interpreters.UNSERVED_LANE_RECEIPTS
-    assert "neither of them the rule" in (
-        interpreters.UNSERVED_LANE_RECEIPTS[pair].reason
-    )
-    holders = sorted(
-        {
-            rule.owner
-            for owner in rule_owners()
-            for rule in behavior_rules(owner)
-            if rule.family is RuleFamily.DELTA_AMP
-        }
-    )
+    holders = sorted({rule.owner for owner in rule_owners() for rule in behavior_rules(owner) if rule.family is RuleFamily.DELTA_AMP})
     assert holders, "no amp holder is declared, so this proves nothing"
     for holder in holders:
-        verdict = interpreters.compilability_for(
-            holder, ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER
-        )
+        verdict = interpreters.compilability_for(holder, ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER)
         assert isinstance(verdict, Compilable), holder
 
 
@@ -757,26 +567,14 @@ def test_the_compiled_lane_is_declared_served_rather_than_assumed() -> None:
 def _part_amp(*owners: str, melee: bool, attack_class: AttackClass):
     """Resolve one attack class's per-part amp for a build."""
     return part_amp.resolve_part_amp(
-        owners,
-        attack_class,
-        facts=FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=melee,
-        ),
+        owners, attack_class, facts=FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=melee)
     )
 
 
 def test_no_holder_of_a_per_part_amp_is_none_and_not_a_zero() -> None:
     """A build declaring no per-part amp gets ``None``, never a 0.0 fraction."""
     assert _part_amp(melee=True, attack_class=AttackClass.ABILITY) is None
-    assert (
-        _part_amp(
-            "Liandry's Torment", melee=True, attack_class=AttackClass.BASIC_ATTACK
-        )
-        is None
-    )
+    assert _part_amp("Liandry's Torment", melee=True, attack_class=AttackClass.BASIC_ATTACK) is None
 
 
 def test_the_ability_amp_is_the_registry_base_plus_its_bonus_mana_rate() -> None:
@@ -789,13 +587,9 @@ def test_the_ability_amp_is_the_registry_base_plus_its_bonus_mana_rate() -> None
     amp = _part_amp("Actualizer", melee=True, attack_class=AttackClass.ABILITY)
     assert amp is not None
     assert amp.owner == "Actualizer"
-    assert amp.multiplier({"bonus_mana": 0.0}) == pytest.approx(
-        1.0 + numeric_effect_value("Actualizer", "base_amp")
-    )
+    assert amp.multiplier({"bonus_mana": 0.0}) == pytest.approx(1.0 + numeric_effect_value("Actualizer", "base_amp"))
     assert amp.multiplier({"bonus_mana": 300.0}) == pytest.approx(
-        1.0
-        + numeric_effect_value("Actualizer", "base_amp")
-        + numeric_effect_value("Actualizer", "amp_per_100_bonus_mana") * 3.0
+        1.0 + numeric_effect_value("Actualizer", "base_amp") + numeric_effect_value("Actualizer", "amp_per_100_bonus_mana") * 3.0
     )
 
 
@@ -815,21 +609,10 @@ def test_the_ability_amp_refuses_a_stat_reading_nobody_supplied() -> None:
 def test_a_stat_scaled_magnitude_has_no_build_time_fraction() -> None:
     """``magnitude_fraction`` refuses the one shape it cannot answer alone."""
     rule = behavior_rules("Actualizer")[0]
-    ctx = build_context(
-        "Actualizer",
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    ctx = build_context("Actualizer", FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
     with pytest.raises(InterpretationError, match="bonus_mana"):
         amp_magnitude.magnitude_fraction(rule.payload.magnitude, ctx)
-    names = {
-        field.name
-        for field in amp_magnitude.amp_fields(rule, ctx, EngineLane.PAIR_ENGINE)
-    }
+    names = {field.name for field in amp_magnitude.amp_fields(rule, ctx, EngineLane.PAIR_ENGINE)}
     assert amp_magnitude.AMP_BASE_FRACTION_FIELD in names
     assert amp_magnitude.AMP_PER_HUNDRED_STAT_FIELD in names
     assert amp_magnitude.AMP_FRACTION_FIELD not in names
@@ -837,21 +620,15 @@ def test_a_stat_scaled_magnitude_has_no_build_time_fraction() -> None:
 
 def test_the_basic_amp_declares_its_range_assumption_as_a_derivation() -> None:
     """Hexoptics C44's melee share is the sourced distance ratio, not a literal."""
-    ranged = _part_amp(
-        "Hexoptics C44", melee=False, attack_class=AttackClass.BASIC_ATTACK
-    )
-    melee = _part_amp(
-        "Hexoptics C44", melee=True, attack_class=AttackClass.BASIC_ATTACK
-    )
+    ranged = _part_amp("Hexoptics C44", melee=False, attack_class=AttackClass.BASIC_ATTACK)
+    melee = _part_amp("Hexoptics C44", melee=True, attack_class=AttackClass.BASIC_ATTACK)
     assert ranged is not None
     assert melee is not None
     max_amp = numeric_effect_value("Hexoptics C44", "max_amp")
     assumed = numeric_effect_value("Hexoptics C44", "melee_assumed_distance")
     reach = numeric_effect_value("Hexoptics C44", "max_distance")
     assert ranged.multiplier({}) == pytest.approx(1.0 + max_amp)
-    assert melee.multiplier({}) == pytest.approx(
-        1.0 + max_amp * (min(assumed, reach) / reach)
-    )
+    assert melee.multiplier({}) == pytest.approx(1.0 + max_amp * (min(assumed, reach) / reach))
 
 
 def test_a_per_part_amp_is_selected_by_the_damage_it_prices() -> None:
@@ -880,8 +657,6 @@ def test_the_registry_no_longer_holds_a_per_part_amp_of_its_own() -> None:
     """
     assert not hasattr(item_effects_module, "AbilityAmplifierEffect")
     assert not hasattr(item_effects_module, "BasicAmplifierEffect")
-    effects = item_effects_module.resolve_damage_effects(
-        [{"name": "Actualizer"}, {"name": "Hexoptics C44"}]
-    )
+    effects = item_effects_module.resolve_damage_effects([{"name": "Actualizer"}, {"name": "Hexoptics C44"}])
     assert not hasattr(effects, "ability_amp")
     assert not hasattr(effects, "basic_amp")

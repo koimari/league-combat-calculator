@@ -2,7 +2,7 @@ from collections.abc import Mapping
 from dataclasses import replace
 from typing import Any
 
-from ..ability_atoms import (AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom,)
+from ..ability_atoms import AbilityAtomQuery, ranked_ability_atom_value, required_ability_atom
 from ..binary_roots import data_value_at_rank, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
@@ -12,7 +12,8 @@ from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, sum_modifiers
 from .slotlib import simple_damage
 
-def _bonus_magic_damage_levelings(ability: Mapping[str, Any],) -> tuple[dict[str, Any], dict[str, Any]]:
+
+def _bonus_magic_damage_levelings(ability: Mapping[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
     matches = [
         leveling
         for effect in ability.get("effects", [])
@@ -20,6 +21,7 @@ def _bonus_magic_damage_levelings(ability: Mapping[str, Any],) -> tuple[dict[str
         if leveling.get("attribute") == "Bonus Magic Damage"
     ]
     return matches[0], matches[1]
+
 
 @ranked_slot
 def _twin_fang(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -29,7 +31,8 @@ def _twin_fang(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, An
     if ctx.option("target_poisoned"):
         total += sum_modifiers(poison_leveling, rank, ctx.stats, ctx.target)
 
-    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit",)
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit")
+
 
 _CASSIOPEIA_Q_SPELL = spell_object("Cassiopeia", "CassiopeiaQ")
 _CASSIOPEIA_W_SPELL = spell_object("Cassiopeia", "CassiopeiaW")
@@ -61,6 +64,7 @@ _miasma = named_damage(
     detail="5 per-second zone ticks over the 5s duration",
 )
 
+
 def _petrifying_gaze(ctx: SlotCtx) -> dict[str, Any] | None:
     parser = simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit")
     entry = parser(ctx)
@@ -71,7 +75,7 @@ def _petrifying_gaze(ctx: SlotCtx) -> dict[str, Any] | None:
         ctx.champion_name,
         {"name": ctx.champion_name, "abilities": ctx.abilities},
         "R",
-        query=AbilityAtomQuery(source=source, behavior="timing", evidence_prefix="control duration@",),
+        query=AbilityAtomQuery(source=source, behavior="timing", evidence_prefix="control duration@"),
     )
     duration = ranked_ability_atom_value(atom, 1, source=source)
     if atom.get("units") != ["s"]:
@@ -85,12 +89,13 @@ def _petrifying_gaze(ctx: SlotCtx) -> dict[str, Any] | None:
             cc_duration=duration,
             control_source_atoms=(
                 *part.control_source_atoms,
-                {key: atom[key] for key in ("atom_id", "behavior", "source", "values", "units", "evidence", "hash",)},
+                {key: atom[key] for key in ("atom_id", "behavior", "source", "values", "units", "evidence", "hash")},
             ),
         ),
     )
     entry["detail"] = f"Petrifying Gaze facing branch: {kind} for {duration:g}s"
     return entry
+
 
 SLOTS = {
     "P": lambda ctx: no_damage(

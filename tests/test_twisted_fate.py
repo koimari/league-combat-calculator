@@ -11,9 +11,7 @@ from tests import cc_review
 def _w_parts(card: int):
     """Pick a Card's parts for one card selection, through the module."""
     data = cc_review.kit("Twisted Fate")
-    results = twisted_fate.parse_abilities(
-        data, 18, 0.0, champion_options={"w_card": card}
-    )
+    results = twisted_fate.parse_abilities(data, 18, 0.0, champion_options={"w_card": card})
     return results["W"]["parts"]
 
 
@@ -22,13 +20,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Twisted Fate")
-        assert twisted_fate.MODULE_CC == {
-            "Q": "none",
-            "W": CC_PER_PART,
-            "E": "none",
-            "P": "none",
-            "R": "none",
-        }
+        assert twisted_fate.MODULE_CC == {"Q": "none", "W": CC_PER_PART, "E": "none", "P": "none", "R": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
 
@@ -38,8 +30,4 @@ class TestReviewedCrowdControl:
         assert "all targets hit are slowed for 2.5 seconds" in text
         assert twisted_fate.MODULE_CC["W"] == CC_PER_PART
         # The module's card order is gold, red, blue.
-        assert [_w_parts(card)[0].cc_kind for card in (0, 1, 2)] == [
-            "stun",
-            "slow",
-            "none",
-        ]
+        assert [_w_parts(card)[0].cc_kind for card in (0, 1, 2)] == ["stun", "slow", "none"]

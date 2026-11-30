@@ -7,15 +7,8 @@ from src.calculator.champion_growth import get_champion_base_stats
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.item_effects import resolve_stat_effects, swiftmarch_adaptive_force
 from src.calculator.item_stat_block import get_item_stats, item_mana_reaches_pool
-from src.calculator.rune_effects import (
-    adaptive_force_attack_damage_ratio,
-    validate_rune_page,
-)
-from src.calculator.stat_formulas import (
-    apply_movement_speed_soft_caps,
-    calculate_attack_speed,
-    growth_stat,
-)
+from src.calculator.rune_effects import adaptive_force_attack_damage_ratio, validate_rune_page
+from src.calculator.stat_formulas import apply_movement_speed_soft_caps, calculate_attack_speed, growth_stat
 from src.calculator.stats import calculate_total_stats
 
 
@@ -54,24 +47,16 @@ class TestOneMovementSpeed:
         return validate_rune_page("Arcane Comet", ["Celerity"], None)
 
     @pytest.mark.parametrize("with_runes", [False, True])
-    def test_the_conversion_reads_the_published_speed(
-        self, ahri_data: dict, with_runes: bool
-    ):
+    def test_the_conversion_reads_the_published_speed(self, ahri_data: dict, with_runes: bool):
         swiftmarch = [get_item_by_name("Swiftmarch")]
-        stats = calculate_total_stats(
-            ahri_data, 18, swiftmarch, rune_page=self._page() if with_runes else None
-        )
-        assert stats["ability_power"] == round(
-            swiftmarch_adaptive_force(swiftmarch, total_move_speed=stats["move_speed"])
-        )
+        stats = calculate_total_stats(ahri_data, 18, swiftmarch, rune_page=self._page() if with_runes else None)
+        assert stats["ability_power"] == round(swiftmarch_adaptive_force(swiftmarch, total_move_speed=stats["move_speed"]))
 
     def test_a_rune_movement_speed_grant_moves_the_conversion(self, ahri_data: dict):
         swiftmarch = [get_item_by_name("Swiftmarch")]
         quest = {"role": "mid", "role_quest_complete": True}
         bare = calculate_total_stats(ahri_data, 18, swiftmarch, **quest)
-        celerity = calculate_total_stats(
-            ahri_data, 18, swiftmarch, rune_page=self._page(), **quest
-        )
+        celerity = calculate_total_stats(ahri_data, 18, swiftmarch, rune_page=self._page(), **quest)
         assert (bare["move_speed"], bare["ability_power"]) == (395.0, 21)
         assert (celerity["move_speed"], celerity["ability_power"]) == (398.95, 22)
 
@@ -85,40 +70,25 @@ class TestSwiftmarchIsAdaptiveForce:
 
     def _force(self, stats: dict) -> float:
         swiftmarch = [get_item_by_name("Swiftmarch")]
-        return swiftmarch_adaptive_force(
-            swiftmarch, total_move_speed=stats["move_speed"]
-        )
+        return swiftmarch_adaptive_force(swiftmarch, total_move_speed=stats["move_speed"])
 
     def test_an_attack_damage_build_takes_bonus_ad_at_the_adaptive_ratio(self):
         sword = get_item_by_name("Long Sword")
-        stats = calculate_total_stats(
-            get_champion("Caitlyn"), 18, [get_item_by_name("Swiftmarch"), sword]
-        )
+        stats = calculate_total_stats(get_champion("Caitlyn"), 18, [get_item_by_name("Swiftmarch"), sword])
         ratio = adaptive_force_attack_damage_ratio()
-        assert stats["bonus_attack_damage"] == round(
-            get_item_stats(sword)["attack_damage"] + ratio * self._force(stats)
-        )
+        assert stats["bonus_attack_damage"] == round(get_item_stats(sword)["attack_damage"] + ratio * self._force(stats))
         assert stats["ability_power"] == 0
 
     def test_the_build_not_the_champion_picks_the_stat(self):
         """Caitlyn is a physical champion, and a rod still makes the force AP."""
         rod = get_item_by_name("Needlessly Large Rod")
-        stats = calculate_total_stats(
-            get_champion("Caitlyn"), 18, [get_item_by_name("Swiftmarch"), rod]
-        )
-        assert stats["ability_power"] == round(
-            get_item_stats(rod)["ability_power"] + self._force(stats)
-        )
+        stats = calculate_total_stats(get_champion("Caitlyn"), 18, [get_item_by_name("Swiftmarch"), rod])
+        assert stats["ability_power"] == round(get_item_stats(rod)["ability_power"] + self._force(stats))
         assert stats["bonus_attack_damage"] == 0
 
-    @pytest.mark.parametrize(
-        ("champion", "stat", "ratio"),
-        [("Caitlyn", "bonus_attack_damage", 0.6), ("Ahri", "ability_power", 1.0)],
-    )
+    @pytest.mark.parametrize(("champion", "stat", "ratio"), [("Caitlyn", "bonus_attack_damage", 0.6), ("Ahri", "ability_power", 1.0)])
     def test_a_tie_goes_to_the_champion_adaptive_type(self, champion, stat, ratio):
-        stats = calculate_total_stats(
-            get_champion(champion), 18, [get_item_by_name("Swiftmarch")]
-        )
+        stats = calculate_total_stats(get_champion(champion), 18, [get_item_by_name("Swiftmarch")])
         assert stats[stat] == round(ratio * self._force(stats))
 
 
@@ -131,11 +101,7 @@ class TestAdaptiveForceBasis:
     """
 
     def _build(self, *names: str) -> dict:
-        return calculate_total_stats(
-            get_champion("Caitlyn"),
-            18,
-            [get_item_by_name(name) for name in ("Swiftmarch", *names)],
-        )
+        return calculate_total_stats(get_champion("Caitlyn"), 18, [get_item_by_name(name) for name in ("Swiftmarch", *names)])
 
     def test_rapids_does_not_win_the_choice_for_ability_power(self):
         stats = self._build("Staff of Flowing Water", "B. F. Sword")
@@ -152,17 +118,11 @@ class TestAdaptiveForceBasis:
         rapids = bonuses.adaptive_excluded_ap
         assert rapids > 0
         sword_ad = get_item_stats(get_item_by_name("B. F. Sword"))["attack_damage"]
-        staff_ap = get_item_stats(get_item_by_name("Staff of Flowing Water"))[
-            "ability_power"
-        ]
+        staff_ap = get_item_stats(get_item_by_name("Staff of Flowing Water"))["ability_power"]
         # Bonus AD beats the counted AP (35) but not AP with Rapids (75).
         assert staff_ap < sword_ad < staff_ap + rapids
-        force = swiftmarch_adaptive_force(
-            [get_item_by_name("Swiftmarch")], total_move_speed=stats["move_speed"]
-        )
-        assert stats["bonus_attack_damage"] == round(
-            sword_ad + adaptive_force_attack_damage_ratio() * force
-        )
+        force = swiftmarch_adaptive_force([get_item_by_name("Swiftmarch")], total_move_speed=stats["move_speed"])
+        assert stats["bonus_attack_damage"] == round(sword_ad + adaptive_force_attack_damage_ratio() * force)
         assert stats["ability_power"] == round(staff_ap + rapids)
 
     def test_the_excluded_passives_are_the_pages_list(self):
@@ -192,15 +152,11 @@ class TestResourcePoolKind:
     def test_mana_items_do_not_grow_an_energy_pool(self):
         akali = get_champion("Akali")
         bare = calculate_total_stats(akali, 18, [])
-        toothed = calculate_total_stats(
-            akali, 18, [get_item_by_name("Tear of the Goddess")]
-        )
+        toothed = calculate_total_stats(akali, 18, [get_item_by_name("Tear of the Goddess")])
         assert bare["max_mana"] == 200
         assert toothed["max_mana"] == 200
         assert toothed["bonus_mana"] == 0
-        assert toothed["resource_regen_per_second"] == pytest.approx(
-            bare["resource_regen_per_second"]
-        )
+        assert toothed["resource_regen_per_second"] == pytest.approx(bare["resource_regen_per_second"])
 
     def test_awe_converts_nothing_on_an_energy_pool(self):
         akali = get_champion("Akali")
@@ -213,9 +169,7 @@ class TestResourcePoolKind:
         tear = get_item_by_name("Tear of the Goddess")
         bare = calculate_total_stats(ahri_data, 18, [])
         stats = calculate_total_stats(ahri_data, 18, [tear])
-        assert stats["max_mana"] == bare["max_mana"] + round(
-            get_item_stats(tear)["mana"]
-        )
+        assert stats["max_mana"] == bare["max_mana"] + round(get_item_stats(tear)["mana"])
         assert stats["bonus_mana"] == round(get_item_stats(tear)["mana"])
 
     @pytest.mark.parametrize(
@@ -238,24 +192,14 @@ class TestStatefulItemStats:
     def test_heartsteel_health_state_increases_max_health(self, ahri_data: dict):
         item = get_item_by_name("Heartsteel")
         base = calculate_total_stats(ahri_data, 18, [item])
-        stacked = calculate_total_stats(
-            ahri_data,
-            18,
-            [item],
-            item_options={"Heartsteel": {"bonus_health": 500}},
-        )
+        stacked = calculate_total_stats(ahri_data, 18, [item], item_options={"Heartsteel": {"bonus_health": 500}})
         assert stacked["health"] == base["health"] + 500
         assert stacked["bonus_health"] == base["bonus_health"] + 500
 
     def test_rod_of_ages_timeless_state_adds_all_three_stats(self, ahri_data: dict):
         item = get_item_by_name("Rod of Ages")
         base = calculate_total_stats(ahri_data, 18, [item])
-        stacked = calculate_total_stats(
-            ahri_data,
-            18,
-            [item],
-            item_options={"Rod of Ages": {"timeless_stacks": 10}},
-        )
+        stacked = calculate_total_stats(ahri_data, 18, [item], item_options={"Rod of Ages": {"timeless_stacks": 10}})
         assert stacked["ability_power"] == base["ability_power"] + 30
         assert stacked["health"] == base["health"] + 100
         assert stacked["max_mana"] == base["max_mana"] + 300
@@ -265,16 +209,9 @@ class TestStatefulItemStats:
         stats = calculate_total_stats(ahri_data, 18, [item])
         assert stats["ability_power"] == 77
 
-    def test_cp13_tiered_mana_state_and_ultimate_haste_flow_into_stats(
-        self, ahri_data: dict
-    ):
+    def test_cp13_tiered_mana_state_and_ultimate_haste_flow_into_stats(self, ahri_data: dict):
         manamune = get_item_by_name("Manamune")
-        stats = calculate_total_stats(
-            ahri_data,
-            18,
-            [manamune],
-            item_options={"Manamune": {"manaflow_bonus_mana": 360}},
-        )
+        stats = calculate_total_stats(ahri_data, 18, [manamune], item_options={"Manamune": {"manaflow_bonus_mana": 360}})
         assert stats["bonus_mana"] == get_item_stats(manamune)["mana"] + 360
         assert stats["attack_damage"] > get_item_stats(manamune)["attack_damage"]
 
@@ -288,19 +225,12 @@ class TestStatefulItemStats:
     def test_cp13_feast_state_adds_only_when_explicitly_active(self, ahri_data: dict):
         item = get_item_by_name("Endless Hunger")
         inactive = calculate_total_stats(ahri_data, 18, [item])
-        active = calculate_total_stats(
-            ahri_data,
-            18,
-            [item],
-            item_options={"Endless Hunger": {"feast_active_seconds": 8}},
-        )
+        active = calculate_total_stats(ahri_data, 18, [item], item_options={"Endless Hunger": {"feast_active_seconds": 8}})
         assert inactive["omnivamp_percent"] < active["omnivamp_percent"]
         assert active["omnivamp_percent"] == inactive["omnivamp_percent"] + 15
 
     @pytest.mark.parametrize("item_name", ["Fimbulwinter", "Winter's Approach"])
-    def test_awe_converts_bonus_mana_to_bonus_health(
-        self, ahri_data: dict, item_name: str
-    ) -> None:
+    def test_awe_converts_bonus_mana_to_bonus_health(self, ahri_data: dict, item_name: str) -> None:
         item = get_item_by_name(item_name)
         baseline = calculate_total_stats(ahri_data, 18, [item])
         item_stats = get_item_stats(item)
@@ -309,43 +239,18 @@ class TestStatefulItemStats:
 
     @pytest.mark.parametrize(
         ("champion_name", "stacks", "expected_crit"),
-        [
-            ("Ahri", 0, 0.0),
-            ("Ahri", 50, 10.0),
-            ("Ahri", 125, 25.0),
-            ("Aatrox", 50, 20.0),
-            ("Aatrox", 125, 25.0),
-        ],
+        [("Ahri", 0, 0.0), ("Ahri", 50, 10.0), ("Ahri", 125, 25.0), ("Aatrox", 50, 20.0), ("Aatrox", 125, 25.0)],
     )
-    def test_yun_tal_permanent_crit_state_is_applied_by_melee_split(
-        self, champion_name: str, stacks: int, expected_crit: float
-    ) -> None:
+    def test_yun_tal_permanent_crit_state_is_applied_by_melee_split(self, champion_name: str, stacks: int, expected_crit: float) -> None:
         champion = get_champion(champion_name)
         item = get_item_by_name("Yun Tal Wildarrows")
-        stats = calculate_total_stats(
-            champion,
-            18,
-            [item],
-            item_options={"Yun Tal Wildarrows": {"crit_stacks": stacks}},
-        )
+        stats = calculate_total_stats(champion, 18, [item], item_options={"Yun Tal Wildarrows": {"crit_stacks": stacks}})
         assert stats["critical_strike_chance"] == pytest.approx(expected_crit)
 
-    def test_yun_tal_crit_state_does_not_duplicate_flurry_attack_speed(
-        self, ahri_data: dict
-    ) -> None:
+    def test_yun_tal_crit_state_does_not_duplicate_flurry_attack_speed(self, ahri_data: dict) -> None:
         item = get_item_by_name("Yun Tal Wildarrows")
-        zero = calculate_total_stats(
-            ahri_data,
-            18,
-            [item],
-            item_options={"Yun Tal Wildarrows": {"crit_stacks": 0}},
-        )
-        capped = calculate_total_stats(
-            ahri_data,
-            18,
-            [item],
-            item_options={"Yun Tal Wildarrows": {"crit_stacks": 125}},
-        )
+        zero = calculate_total_stats(ahri_data, 18, [item], item_options={"Yun Tal Wildarrows": {"crit_stacks": 0}})
+        capped = calculate_total_stats(ahri_data, 18, [item], item_options={"Yun Tal Wildarrows": {"crit_stacks": 125}})
         assert capped["critical_strike_chance"] > zero["critical_strike_chance"]
         assert capped["attack_speed"] == zero["attack_speed"]
 
@@ -414,22 +319,14 @@ class TestMovementSpeed:
         # Ahri 330 base + 55 flat, then Cosmic Drive's 4% = 400.4.
         assert stats["move_speed"] == pytest.approx(400.4)
 
-    @pytest.mark.parametrize(
-        ("raw", "displayed"),
-        [(200, 210), (415, 415), (450, 443), (500, 480)],
-    )
+    @pytest.mark.parametrize(("raw", "displayed"), [(200, 210), (415, 415), (450, 443), (500, 480)])
     def test_soft_caps(self, raw: float, displayed: float) -> None:
         assert apply_movement_speed_soft_caps(raw) == displayed
 
     def test_mejais_ten_stacks_add_ap_and_move_speed(self, ahri_data: dict) -> None:
         mejais = get_item_by_name("Mejai's Soulstealer")
 
-        stats = calculate_total_stats(
-            ahri_data,
-            18,
-            [mejais],
-            item_options={"Mejai's Soulstealer": {"glory_stacks": 10}},
-        )
+        stats = calculate_total_stats(ahri_data, 18, [mejais], item_options={"Mejai's Soulstealer": {"glory_stacks": 10}})
 
         assert stats["ability_power"] == 70
         assert stats["move_speed"] == pytest.approx(363)
@@ -438,12 +335,7 @@ class TestMovementSpeed:
         dark_seal = get_item_by_name("Dark Seal")
         rabadons = get_item_by_name("Rabadon's Deathcap")
 
-        stats = calculate_total_stats(
-            ahri_data,
-            18,
-            [dark_seal, rabadons],
-            item_options={"Dark Seal": {"glory_stacks": 10}},
-        )
+        stats = calculate_total_stats(ahri_data, 18, [dark_seal, rabadons], item_options={"Dark Seal": {"glory_stacks": 10}})
 
         # (15 base item AP + 40 Glory AP + 130 Deathcap AP) * 1.3.
         assert stats["ability_power"] == 240
@@ -475,9 +367,7 @@ class TestCalculateTotalStats:
         stats = calculate_total_stats(ahri_data, 6, [liandrys])
         assert stats["magic_resistance"] == 35
 
-    def test_level_11_three_items(
-        self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict
-    ) -> None:
+    def test_level_11_three_items(self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict) -> None:
         stats = calculate_total_stats(ahri_data, 11, [liandrys, malignance, rylais])
         assert stats["health"] == 2203
         assert stats["attack_damage"] == 79
@@ -486,14 +376,7 @@ class TestCalculateTotalStats:
         assert stats["magic_resistance"] == 41
 
     def test_rabadons_multiplies_ap(
-        self,
-        ahri_data: dict,
-        liandrys: dict,
-        malignance: dict,
-        rylais: dict,
-        rabadons: dict,
-        sorc_shoes: dict,
-        void_staff: dict,
+        self, ahri_data: dict, liandrys: dict, malignance: dict, rylais: dict, rabadons: dict, sorc_shoes: dict, void_staff: dict
     ) -> None:
         items = [liandrys, malignance, rylais, sorc_shoes, void_staff, rabadons]
         stats = calculate_total_stats(ahri_data, 18, items)
@@ -535,14 +418,7 @@ class TestCalculateTotalStats:
         # Ahri is ranged, so 20% bonus AS from Fanfare
         base_as = ahri_data["stats"]["attackSpeed"]["flat"]
         expected_diff = base_as * 20.0 / 100.0
-        assert (
-            abs(
-                stats_with["attack_speed"]
-                - stats_without["attack_speed"]
-                - expected_diff
-            )
-            < 0.01
-        )
+        assert abs(stats_with["attack_speed"] - stats_without["attack_speed"] - expected_diff) < 0.01
 
     def test_hexplate_overdrive_attack_speed(self, ahri_data: dict) -> None:
         """Overdrive is a melee/ranged split: Ahri is ranged, so 35%."""
@@ -551,11 +427,7 @@ class TestCalculateTotalStats:
         hexplate = get_item_by_name("Experimental Hexplate")
         stats_with = calculate_total_stats(ahri_data, 18, [hexplate])
         stats_without = calculate_total_stats(ahri_data, 18, [])
-        as_ratio = (
-            ahri_data["stats"]
-            .get("attackSpeedRatio", {})
-            .get("flat", ahri_data["stats"]["attackSpeed"]["flat"])
-        )
+        as_ratio = ahri_data["stats"].get("attackSpeedRatio", {}).get("flat", ahri_data["stats"]["attackSpeed"]["flat"])
         # 35% ranged bonus AS from Overdrive + any AS from item stats
         hexplate_item_as = get_item_stats(hexplate).get("attack_speed_percent", 0.0)
         expected_bonus_as = as_ratio * (35.0 + hexplate_item_as) / 100.0
@@ -603,9 +475,7 @@ class TestCalculateTotalStats:
 class TestStatsUsesItemEffectsRegistry:
     """Verify stats.py reads values from ITEM_EFFECTS, not hardcoded."""
 
-    def test_rabadons_reads_from_registry(
-        self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_rabadons_reads_from_registry(self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch) -> None:
         """Patching Rabadon's ap_percent_increase changes the result."""
         from src.calculator import item_effects
         from src.calculator.data_fetcher import get_item_by_name
@@ -625,9 +495,7 @@ class TestStatsUsesItemEffectsRegistry:
         assert stats_patched["ability_power"] == round(base_ap * 1.50)
         assert stats_patched["ability_power"] != stats_default["ability_power"]
 
-    def test_seraphs_reads_from_registry(
-        self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_seraphs_reads_from_registry(self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch) -> None:
         """Patching Seraph's bonus_mana_to_ap_ratio changes the result."""
         from src.calculator import item_effects
         from src.calculator.data_fetcher import get_item_by_name
@@ -645,9 +513,7 @@ class TestStatsUsesItemEffectsRegistry:
         expected_ap = round(base_ap + 0.05 * bonus_mana)
         assert stats["ability_power"] == expected_ap
 
-    def test_muramana_reads_from_registry(
-        self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch
-    ) -> None:
+    def test_muramana_reads_from_registry(self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch) -> None:
         """Patching Muramana max_mana_to_ad_ratio changes the result."""
         from src.calculator import item_effects
         from src.calculator.data_fetcher import get_item_by_name
@@ -681,11 +547,7 @@ class TestNewItemStats:
         stats = calculate_total_stats(ahri_data, 18, [staff])
         assert stats["ability_power"] == 75
 
-    def test_flowing_water_reads_from_registry(
-        self,
-        ahri_data: dict,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
+    def test_flowing_water_reads_from_registry(self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch) -> None:
         """Patching rapids_bonus_ap changes the AP result."""
         from src.calculator import item_effects
         from src.calculator.data_fetcher import get_item_by_name
@@ -693,9 +555,7 @@ class TestNewItemStats:
         staff = get_item_by_name("Staff of Flowing Water")
         patched = dict(item_effects.ITEM_EFFECTS.get("Staff of Flowing Water", {}))
         patched["rapids_bonus_ap"] = 100.0
-        monkeypatch.setitem(
-            item_effects.ITEM_EFFECTS, "Staff of Flowing Water", patched
-        )
+        monkeypatch.setitem(item_effects.ITEM_EFFECTS, "Staff of Flowing Water", patched)
         stats = calculate_total_stats(ahri_data, 18, [staff])
         assert stats["ability_power"] == 135  # 35 base + 100 bonus
 
@@ -713,11 +573,7 @@ class TestNewItemStats:
         stats = calculate_total_stats(ahri_data, 18, [steraks])
         assert stats["attack_damage"] == 156
 
-    def test_steraks_reads_from_registry(
-        self,
-        ahri_data: dict,
-        monkeypatch: pytest.MonkeyPatch,
-    ) -> None:
+    def test_steraks_reads_from_registry(self, ahri_data: dict, monkeypatch: pytest.MonkeyPatch) -> None:
         """Patching base_ad_to_bonus_ad_ratio changes the AD result."""
         from src.calculator import item_effects
         from src.calculator.data_fetcher import get_item_by_name
@@ -750,7 +606,7 @@ class TestNewItemStats:
     def test_stormrazor_parsed_values(self) -> None:
         """Parser extracts base=100 and damage_type=magic."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Stormrazor", items)
@@ -763,7 +619,7 @@ class TestNewItemStats:
         """Parser extracts the reworked Electrospark: ONE empowered attack
         dealing 60 magic damage, chain-lightning to 4-8 targets by level."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Statikk Shiv", items)
@@ -778,7 +634,7 @@ class TestNewItemStats:
     def test_titanic_hydra_active_parsed(self) -> None:
         """Parser extracts active_max_hp_ratio_melee=0.04, ranged=0.02."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Titanic Hydra", items)
@@ -791,7 +647,7 @@ class TestNewItemStats:
 
     def test_ravenous_hydra_cleave_secondary_ad_parsed(self) -> None:
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         parsed = parse_item_effect("Ravenous Hydra", fetch_item_data())
         assert parsed["secondary_ad_ratio_melee"] == 0.40
@@ -807,17 +663,10 @@ class TestNewItemStats:
         # AS should be higher with Yun Tal Flurry
         assert stats_with["attack_speed"] > base_stats["attack_speed"]
 
-    def test_bloodmail_starting_missing_health_adds_retribution_ad(
-        self, ahri_data: dict
-    ) -> None:
+    def test_bloodmail_starting_missing_health_adds_retribution_ad(self, ahri_data: dict) -> None:
         item = get_item_by_name("Overlord's Bloodmail")
         full = calculate_total_stats(ahri_data, 18, [item])
-        hurt = calculate_total_stats(
-            ahri_data,
-            18,
-            [item],
-            item_options={"Overlord's Bloodmail": {"missing_health_percent": 50}},
-        )
+        hurt = calculate_total_stats(ahri_data, 18, [item], item_options={"Overlord's Bloodmail": {"missing_health_percent": 50}})
         assert hurt["attack_damage"] > full["attack_damage"]
         assert hurt["bonus_attack_damage"] > full["bonus_attack_damage"]
 
@@ -868,7 +717,7 @@ class TestNewItemStats:
     def test_terminus_parsed_light_resist(self) -> None:
         """Parser extracts light_resist_min and light_resist_max."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Terminus", items)
@@ -879,7 +728,7 @@ class TestNewItemStats:
     def test_yun_tal_parsed_values(self) -> None:
         """Parser extracts bonus_attack_speed_percent, duration, cooldown."""
         from src.calculator.data_fetcher import fetch_item_data
-        from src.calculator.passive_parser import parse_item_effect
+        from scripts.data_pull.passive_parser import parse_item_effect
 
         items = fetch_item_data()
         parsed = parse_item_effect("Yun Tal Wildarrows", items)
@@ -928,10 +777,7 @@ class TestHealthComponents:
         assert built["health"] > naked["health"]
 
     def test_warmogs_vitality_multiplies_all_item_health(self, ahri_data: dict) -> None:
-        items = [
-            get_item_by_name("Warmog's Armor"),
-            get_item_by_name("Ruby Crystal"),
-        ]
+        items = [get_item_by_name("Warmog's Armor"), get_item_by_name("Ruby Crystal")]
         raw_item_health = sum(get_item_stats(item)["health"] for item in items)
 
         stats = calculate_total_stats(ahri_data, 18, items)
@@ -939,38 +785,22 @@ class TestHealthComponents:
         assert stats["bonus_health"] == round(raw_item_health * 1.12)
         assert stats["health"] == stats["base_health"] + stats["bonus_health"]
 
-    def test_bloodmail_reads_warmogs_effective_bonus_health(
-        self, ahri_data: dict
-    ) -> None:
-        items = [
-            get_item_by_name("Warmog's Armor"),
-            get_item_by_name("Overlord's Bloodmail"),
-        ]
+    def test_bloodmail_reads_warmogs_effective_bonus_health(self, ahri_data: dict) -> None:
+        items = [get_item_by_name("Warmog's Armor"), get_item_by_name("Overlord's Bloodmail")]
         raw_item_health = sum(get_item_stats(item)["health"] for item in items)
         raw_item_ad = sum(get_item_stats(item)["attack_damage"] for item in items)
 
         stats = calculate_total_stats(ahri_data, 18, items)
 
-        assert stats["bonus_attack_damage"] == round(
-            raw_item_ad + raw_item_health * 1.12 * 0.025
-        )
+        assert stats["bonus_attack_damage"] == round(raw_item_ad + raw_item_health * 1.12 * 0.025)
 
     @pytest.mark.parametrize("level", [1, 6, 11, 18, 20])
     def test_invariant_holds_across_levels(self, ahri_data: dict, level: int) -> None:
         stats = calculate_total_stats(ahri_data, level, [])
         assert stats["health"] == stats["base_health"] + stats["bonus_health"]
 
-    @pytest.mark.parametrize(
-        "item_names",
-        [
-            ["Warmog's Armor"],
-            ["Heartsteel"],
-            ["Warmog's Armor", "Heartsteel", "Sunfire Aegis"],
-        ],
-    )
-    def test_invariant_holds_with_items(
-        self, ahri_data: dict, item_names: list[str]
-    ) -> None:
+    @pytest.mark.parametrize("item_names", [["Warmog's Armor"], ["Heartsteel"], ["Warmog's Armor", "Heartsteel", "Sunfire Aegis"]])
+    def test_invariant_holds_with_items(self, ahri_data: dict, item_names: list[str]) -> None:
         items = [get_item_by_name(name) for name in item_names]
         stats = calculate_total_stats(ahri_data, 18, items)
         assert stats["health"] == stats["base_health"] + stats["bonus_health"]
@@ -982,13 +812,7 @@ class TestMidRoleQuestStats:
     def test_mid_quest_ap_stacks_additively_with_rabadon(self, ahri_data: dict) -> None:
         rabadon = get_item_by_name("Rabadon's Deathcap")
         normal = calculate_total_stats(ahri_data, 18, [rabadon])
-        quest = calculate_total_stats(
-            ahri_data,
-            18,
-            [rabadon],
-            role="mid",
-            role_quest_complete=True,
-        )
+        quest = calculate_total_stats(ahri_data, 18, [rabadon], role="mid", role_quest_complete=True)
 
         assert normal["ability_power"] == round(130 * 1.30)
         assert quest["ability_power"] == round(130 * 1.38)
@@ -996,17 +820,9 @@ class TestMidRoleQuestStats:
     def test_mid_quest_multiplies_only_bonus_ad(self, ahri_data: dict) -> None:
         sword = get_item_by_name("B. F. Sword")
         normal = calculate_total_stats(ahri_data, 18, [sword])
-        quest = calculate_total_stats(
-            ahri_data,
-            18,
-            [sword],
-            role="mid",
-            role_quest_complete=True,
-        )
+        quest = calculate_total_stats(ahri_data, 18, [sword], role="mid", role_quest_complete=True)
 
-        assert quest["bonus_attack_damage"] == round(
-            normal["bonus_attack_damage"] * 1.08
-        )
+        assert quest["bonus_attack_damage"] == round(normal["bonus_attack_damage"] * 1.08)
         assert quest["base_attack_damage"] == normal["base_attack_damage"]
 
 
@@ -1014,9 +830,7 @@ def test_item_sustain_and_economy_stats_are_exposed_from_cached_source() -> None
     blade = get_item_by_name("Blade of the Ruined King")
     item_stats = get_item_stats(blade)
     assert item_stats["lifesteal_percent"] == pytest.approx(10.0)
-    assert get_item_stats(get_item_by_name("Ardent Censer"))[
-        "heal_and_shield_power_percent"
-    ] == pytest.approx(10.0)
+    assert get_item_stats(get_item_by_name("Ardent Censer"))["heal_and_shield_power_percent"] == pytest.approx(10.0)
 
     totals = calculate_total_stats(get_champion("Vayne"), 11, [blade])
     assert totals["lifesteal_percent"] == pytest.approx(10.0)

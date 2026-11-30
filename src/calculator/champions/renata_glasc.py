@@ -20,6 +20,7 @@ _W_DURATION_SECONDS = data_value(spell_object("Renata", "RenataW"), "Duration")
 _W_SELF_CAST = "self"
 _W_ALLY_CAST = "ally"
 
+
 def _leverage_per_proc(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     percent = extract_value(ability, "Per-Level Scaling", ctx.level, 0)
     ap = float(ctx.stat("ability_power") or 0.0)
@@ -27,14 +28,11 @@ def _leverage_per_proc(ctx: SlotCtx, ability: dict[str, Any]) -> float:
     target_max = float(ctx.target_stat("target_max_health") or 0.0)
     return percent / 100.0 * target_max
 
+
 _leverage = proc_damage(
-    _leverage_per_proc,
-    "magic",
-    count_option="p_leverage_procs",
-    default_count=1,
-    name="Leverage",
-    phase_order_events=True,
+    _leverage_per_proc, "magic", count_option="p_leverage_procs", default_count=1, name="Leverage", phase_order_events=True
 )
+
 
 @ranked_slot
 def _bailout(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -44,7 +42,7 @@ def _bailout(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
     ramp_mean = (start + end) / 2.0
     share = buff_window_share(ctx, _W_DURATION_SECONDS) if on_self else 0.0
     bonus_as = ramp_mean * share
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     entry["detail"] = (
         f"+{start:g}% ramping to +{end:g}% bonus attack speed over "
@@ -55,7 +53,9 @@ def _bailout(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
     )
     return entry
 
+
 _bailout.phase = BUFF
+
 
 def _loyalty_program(packet_e):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -82,7 +82,7 @@ def _loyalty_program(packet_e):
         )
         ability = ctx.ability("E", 0)
         rank = ctx.rank_for("E")
-        shield = (extract_named(ability, "Shield Strength", rank, ctx.stats, {}) if ability is not None else 0.0)
+        shield = extract_named(ability, "Shield Strength", rank, ctx.stats, {}) if ability is not None else 0.0
         if shield > 0.0:
             return attach_self_shield(
                 entry,
@@ -99,6 +99,7 @@ def _loyalty_program(packet_e):
 
     return parse
 
+
 MODULE_CC = {"Q": "root", "E": "slow", "R": "berserk", "P": "none", "W": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -106,7 +107,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     PACKET_SHA256,
     single_hit_slots=frozenset({"Q"}),
     slot_parsers={"P": _leverage, "W": _bailout},
-    slot_wrappers={"E": _loyalty_program, "R": lambda parser: with_control_event(parser, duration_attr="Berserk Duration",)},
+    slot_wrappers={"E": _loyalty_program, "R": lambda parser: with_control_event(parser, duration_attr="Berserk Duration")},
     cc_kinds=MODULE_CC,
 )
 

@@ -4,15 +4,14 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from functools import partial
 
-from ..item_behavior import (
-    BehaviorRule, BuildContext, CompiledSlot, EngineLane, FightFacts, KernelField, RuleFamily, SecondaryTargetRule,
-)
+from ..item_behavior import BehaviorRule, BuildContext, CompiledSlot, EngineLane, FightFacts, KernelField, RuleFamily, SecondaryTargetRule
 from ..item_behavior_catalog import behavior_rules, build_context
 from ..value_ref import resolve
 from .interpretation_error import InterpretationError
 
 MAX_TARGETS_FIELD = "secondary_max_targets"
 DAMAGE_SHARE_FIELD = "secondary_damage_share"
+
 
 def routing_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
@@ -26,12 +25,13 @@ def routing_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> t
         field(DAMAGE_SHARE_FIELD, resolve(payload.damage_share, ctx.level)),
     )
 
+
 @dataclass(frozen=True, slots=True)
 class SecondaryTargetSlot(CompiledSlot):
     rule: BehaviorRule
     fields: tuple[KernelField, ...]
     stop = InterpretationError
-    missing = ("{mechanic_id} compiles no {name!r} field; the engine asked its " "declaration a question it does not answer")
+    missing = "{mechanic_id} compiles no {name!r} field; the engine asked its " "declaration a question it does not answer"
 
     def bolt_count(self, roster_target_count: int) -> int:
         if roster_target_count <= 1:
@@ -69,7 +69,8 @@ class SecondaryTargetSlot(CompiledSlot):
     def mechanic_id(self) -> str:
         return self.rule.mechanic_id
 
-def resolve_slot(owners: Sequence[str], *, facts: FightFacts,) -> SecondaryTargetSlot | None:
+
+def resolve_slot(owners: Sequence[str], *, facts: FightFacts) -> SecondaryTargetSlot | None:
     rules = tuple(rule for owner in owners for rule in behavior_rules(owner) if rule.family is RuleFamily.SECONDARY_TARGET)
     if not rules:
         return None
@@ -80,6 +81,7 @@ def resolve_slot(owners: Sequence[str], *, facts: FightFacts,) -> SecondaryTarge
             "declares a second one owns the fold"
         )
     rule = rules[0]
-    return SecondaryTargetSlot(rule=rule, fields=routing_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE,),)
+    return SecondaryTargetSlot(rule=rule, fields=routing_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE))
+
 
 __all__ = ["DAMAGE_SHARE_FIELD", "MAX_TARGETS_FIELD", "SecondaryTargetSlot", "resolve_slot", "routing_fields"]

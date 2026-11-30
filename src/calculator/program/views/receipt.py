@@ -17,12 +17,15 @@ from .view_tag import ViewTag
 
 __all__ = ["receipt"]
 
+
 def _outcome(leaf: LeafBlock, key: str, value: float, refusal: str | None) -> None:
     leaf.put(key, outcome_quantity(value, refusal))
+
 
 def _refusal(event: Mapping[str, Any]) -> str | None:
     reason = event.get("skipped_reason")
     return str(reason) if reason else None
+
 
 _SUPPORT_QUANTITY_KEYS = (
     "bonus_attack_speed_percent",
@@ -112,32 +115,61 @@ _SUPPORT_LABEL_KEYS = (
     "cc_scope_disclosure",
 )
 
-def _event_row(writer: LeafWriter, prefix: str, index: int, event: Mapping[str, Any], *, family: str,) -> tuple[dict[str, Any], Any, Any]:
+
+def _event_row(writer: LeafWriter, prefix: str, index: int, event: Mapping[str, Any], *, family: str) -> tuple[dict[str, Any], Any, Any]:
     row: dict[str, Any] = {}
     leaf = writer.block(row, f"{prefix}[{index}]")
     leaf.measured("time", round_field(f"{family}.time", float(event["time"])))
     leaf.raw("attacker", event.get("attacker"))
     return row, leaf, _refusal(event)
 
-_EV_TIME_D = ROUNDING["events.time"]
-_EV_DMG_D = ROUNDING["events.damage"]
-_EV_RAW_D = ROUNDING["events.raw_damage"]
-_EV_PAIR_D = ROUNDING["events.pair_damage"]
-_EV_OVER_D = ROUNDING["events.overkill"]
-_EV_OPT_KEYS = frozenset({
-    "cc_kind", "cc_duration", "cc_magnitude", "control_source_atoms", "damage_over_time",
-    "skillshot", "area_damage", "_event_id", "_trigger_event_id", "sequence", "_reactive",
-    "spell_shield_source", "threshold_shield_triggered", "reactive_shield_triggered",
-    "maw_lifeline_omnivamp_activated", "threshold_shield_expires_at", "threshold_health_triggered",
-    "live_amp_source", "execute_triggered", "_redirected_amount", "_redirected_from",
-    "_redirect_fraction", "redirect_source", "redirect_pre_mitigation", "redirect_attributed_to",
-    "redirect_range_units", "redirect_skipped_reason", "incoming_damage_multiplier",
-    "incoming_damage_source", "incoming_damage_reduction", "support_damage_multiplier",
-    "support_damage_reduction", "support_resistance_reduction", "support_on_hit_magic",
-    "crowd_control", "crowd_control_blocked", "projectile_defense", "targeting", "_deferred_from",
-    "_wound_source", "grievous_duration", "healing_reduction", "venom", "skipped_reason",
-    "grey_health_stored",
-})
+
+_EV_RARE_KEYS = frozenset(
+    {
+        "cc_duration",
+        "cc_magnitude",
+        "control_source_atoms",
+        "damage_over_time",
+        "skillshot",
+        "area_damage",
+        "_trigger_event_id",
+        "_reactive",
+        "spell_shield_source",
+        "threshold_shield_triggered",
+        "reactive_shield_triggered",
+        "maw_lifeline_omnivamp_activated",
+        "threshold_shield_expires_at",
+        "threshold_health_triggered",
+        "live_amp_source",
+        "execute_triggered",
+        "_redirected_amount",
+        "_redirected_from",
+        "_redirect_fraction",
+        "redirect_source",
+        "redirect_pre_mitigation",
+        "redirect_attributed_to",
+        "redirect_range_units",
+        "redirect_skipped_reason",
+        "incoming_damage_multiplier",
+        "incoming_damage_source",
+        "incoming_damage_reduction",
+        "support_damage_multiplier",
+        "support_damage_reduction",
+        "support_resistance_reduction",
+        "support_on_hit_magic",
+        "crowd_control",
+        "crowd_control_blocked",
+        "projectile_defense",
+        "targeting",
+        "_deferred_from",
+        "_wound_source",
+        "grievous_duration",
+        "healing_reduction",
+        "venom",
+        "skipped_reason",
+        "grey_health_stored",
+    }
+)
 
 
 def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, prefix: str) -> list[dict[str, Any]]:
@@ -151,21 +183,21 @@ def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, 
         refusal = _refusal(event)
         p = f"{prefix}[{index}]"
         row: dict[str, Any] = {
-            "time": round(float(event["time"]), _EV_TIME_D),
+            "time": round_field("events.time", float(event["time"])),
             "attacker": get("attacker"),
             "target": get("target"),
             "source": str(event["source_key"]),
             "damage_type": str(event["damage_type"]),
-            "raw_damage": round(float(get("raw_damage", dmg_f)), _EV_RAW_D),
-            "pair_damage": round(float(get("pair_damage", dmg_f)), _EV_PAIR_D),
+            "raw_damage": round_field("events.raw_damage", float(get("raw_damage", dmg_f))),
+            "pair_damage": round_field("events.pair_damage", float(get("pair_damage", dmg_f))),
             "event_precision": get("event_precision", "exact"),
         }
         if records:
             entries[f"{p}.time"] = measured_entry
             entries[f"{p}.raw_damage"] = measured_entry
             entries[f"{p}.pair_damage"] = measured_entry
-        dmg_r = round(dmg_f, _EV_DMG_D)
-        over_r = round(float(get("overkill", 0.0)), _EV_OVER_D)
+        dmg_r = round_field("events.damage", dmg_f)
+        over_r = round_field("events.overkill", float(get("overkill", 0.0)))
         if refusal is None:
             row["damage"] = dmg_r
             row["overkill"] = over_r
@@ -177,7 +209,6 @@ def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, 
             _outcome(leaf, "damage", dmg_r, refusal)
             _outcome(leaf, "overkill", over_r, refusal)
 
-        # Fast-path common optional keys
         v = get("_event_id")
         if v is not None:
             row["event_id"] = str(v)
@@ -188,9 +219,7 @@ def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, 
         if v is not None:
             row["cc_kind"] = str(v)
 
-        # Only inspect rare optional keys if present
-        extra_present = event.keys() & _EV_OPT_KEYS
-        if len(extra_present) > (("_event_id" in extra_present) + ("sequence" in extra_present) + ("cc_kind" in extra_present)):
+        if not _EV_RARE_KEYS.isdisjoint(event):
             leaf = writer.block(row, p)
             if get("cc_duration") is not None:
                 leaf.measured("cc_duration", round_field("events.cc_duration", float(event["cc_duration"])))
@@ -215,9 +244,15 @@ def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, 
             if get("reactive_shield_triggered"):
                 leaf.structure("reactive_shield_triggered", dict(event["reactive_shield_triggered"]))
             if get("maw_lifeline_omnivamp_activated") is not None:
-                leaf.measured("maw_lifeline_omnivamp_activated", round_field("events.maw_lifeline_omnivamp_activated", float(event["maw_lifeline_omnivamp_activated"])))
+                leaf.measured(
+                    "maw_lifeline_omnivamp_activated",
+                    round_field("events.maw_lifeline_omnivamp_activated", float(event["maw_lifeline_omnivamp_activated"])),
+                )
             if get("threshold_shield_expires_at") is not None:
-                leaf.measured("threshold_shield_expires_at", round_field("events.threshold_shield_expires_at", float(event["threshold_shield_expires_at"])))
+                leaf.measured(
+                    "threshold_shield_expires_at",
+                    round_field("events.threshold_shield_expires_at", float(event["threshold_shield_expires_at"])),
+                )
             if get("threshold_health_triggered"):
                 row["threshold_health_triggered"] = True
             if get("live_amp_source"):
@@ -243,11 +278,16 @@ def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, 
             if get("redirect_skipped_reason"):
                 row["redirect_skipped_reason"] = str(event["redirect_skipped_reason"])
             if get("incoming_damage_multiplier") is not None:
-                leaf.measured("incoming_damage_multiplier", round_field("events.incoming_damage_multiplier", float(event["incoming_damage_multiplier"])))
+                leaf.measured(
+                    "incoming_damage_multiplier",
+                    round_field("events.incoming_damage_multiplier", float(event["incoming_damage_multiplier"])),
+                )
             if get("incoming_damage_source"):
                 row["incoming_damage_source"] = str(event["incoming_damage_source"])
             if get("incoming_damage_reduction") is not None:
-                leaf.measured("incoming_damage_reduction", round_field("events.incoming_damage_reduction", float(event["incoming_damage_reduction"])))
+                leaf.measured(
+                    "incoming_damage_reduction", round_field("events.incoming_damage_reduction", float(event["incoming_damage_reduction"]))
+                )
             if get("support_damage_multiplier"):
                 leaf.structure("support_damage_multiplier", dict(event["support_damage_multiplier"]))
             if get("support_damage_reduction"):
@@ -282,15 +322,6 @@ def _damage_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, 
         rows.append(row)
     return rows
 
-_HEAL_TIME_D = ROUNDING["healing_events.time"]
-_HEAL_AMT_D = ROUNDING["healing_events.amount"]
-_HEAL_RAW_D = ROUNDING["healing_events.raw_amount"]
-_HEAL_APP_D = ROUNDING["healing_events.applied_amount"]
-_HEAL_OVR_D = ROUNDING["healing_events.overheal"]
-_HEAL_TMP_D = ROUNDING["healing_events.temporary_health"]
-_HEAL_RED_D = ROUNDING["healing_events.reduced_amount"]
-_HEAL_FAC_D = ROUNDING["healing_events.healing_reduction_factor"]
-
 
 def _healing_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, prefix: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
@@ -303,15 +334,15 @@ def _healing_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
         refusal = _refusal(event)
         p = f"{prefix}[{index}]"
         row: dict[str, Any] = {
-            "time": round(float(event["time"]), _HEAL_TIME_D),
+            "time": round_field("healing_events.time", float(event["time"])),
             "attacker": get("attacker"),
             "source": str(event["source"]),
-            "amount": round(amt_f, _HEAL_AMT_D),
-            "raw_amount": round(float(get("raw_amount", amt_f)), _HEAL_RAW_D),
-            "overheal": round(float(event["overheal"]), _HEAL_OVR_D),
-            "temporary_health": round(float(get("temporary_health", 0.0)), _HEAL_TMP_D),
-            "reduced_amount": round(float(get("reduced_amount", amt_f)), _HEAL_RED_D),
-            "healing_reduction_factor": round(float(get("healing_reduction_factor", 1.0)), _HEAL_FAC_D),
+            "amount": round_field("healing_events.amount", amt_f),
+            "raw_amount": round_field("healing_events.raw_amount", float(get("raw_amount", amt_f))),
+            "overheal": round_field("healing_events.overheal", float(event["overheal"])),
+            "temporary_health": round_field("healing_events.temporary_health", float(get("temporary_health", 0.0))),
+            "reduced_amount": round_field("healing_events.reduced_amount", float(get("reduced_amount", amt_f))),
+            "healing_reduction_factor": round_field("healing_events.healing_reduction_factor", float(get("healing_reduction_factor", 1.0))),
         }
         if records:
             entries[f"{p}.time"] = measured_entry
@@ -321,7 +352,7 @@ def _healing_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
             entries[f"{p}.temporary_health"] = measured_entry
             entries[f"{p}.reduced_amount"] = measured_entry
             entries[f"{p}.healing_reduction_factor"] = measured_entry
-        app_r = round(float(get("applied_amount", amt_f)), _HEAL_APP_D)
+        app_r = round_field("healing_events.applied_amount", float(get("applied_amount", amt_f)))
         if refusal is None:
             row["applied_amount"] = app_r
             if records:
@@ -338,7 +369,7 @@ def _healing_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
             row["temporary_health_expires_at"] = round_field("healing_events.temporary_health_expires_at", float(v))
             if records:
                 entries[f"{p}.temporary_health_expires_at"] = measured_entry
-        if (v := get("skipped_reason")):
+        if v := get("skipped_reason"):
             row["skipped_reason"] = str(v)
         if get("_grey_health"):
             row["grey_health"] = True
@@ -355,6 +386,7 @@ def _healing_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
         rows.append(row)
     return rows
 
+
 def _support_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter, prefix: str) -> list[dict[str, Any]]:
     rows: list[dict[str, Any]] = []
     for index, event in enumerate(events):
@@ -369,26 +401,24 @@ def _support_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
             leaf.raw("source_event_id", str(event["_source_event_id"]))
         leaf.raw("source", event.get("source", ""))
         leaf.raw("kind", event.get("kind", ""))
-        leaf.measured("amount", round_field("support_events.amount", float(event.get("amount", 0.0))),)
-        leaf.measured("raw_amount", round_field("support_events.raw_amount", float(event.get("raw_amount", event.get("amount", 0.0))),),)
+        leaf.measured("amount", round_field("support_events.amount", float(event.get("amount", 0.0))))
+        leaf.measured("raw_amount", round_field("support_events.raw_amount", float(event.get("raw_amount", event.get("amount", 0.0)))))
         _outcome(
             leaf,
             "applied_amount",
-            round_field("support_events.applied_amount", float(event.get("applied_amount", event.get("amount", 0.0))),),
+            round_field("support_events.applied_amount", float(event.get("applied_amount", event.get("amount", 0.0)))),
             refusal,
         )
         if event.get("dedupe"):
             leaf.raw("dedupe", event["dedupe"])
         leaf.measured(
-            "reduced_amount",
-            round_field("support_events.reduced_amount", float(event.get("reduced_amount", event.get("amount", 0.0))),),
+            "reduced_amount", round_field("support_events.reduced_amount", float(event.get("reduced_amount", event.get("amount", 0.0))))
         )
         if event.get("overheal") is not None:
-            leaf.measured("overheal", round_field("support_events.overheal", float(event["overheal"])),)
+            leaf.measured("overheal", round_field("support_events.overheal", float(event["overheal"])))
         if event.get("healing_reduction_factor") is not None:
             leaf.measured(
-                "healing_reduction_factor",
-                round_field("support_events.healing_reduction_factor", float(event["healing_reduction_factor"]),),
+                "healing_reduction_factor", round_field("support_events.healing_reduction_factor", float(event["healing_reduction_factor"]))
             )
         leaf.raw("target_scope", event.get("target_scope", ""))
         leaf.raw("target_policy", event.get("target_policy", ""))
@@ -397,7 +427,7 @@ def _support_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
             leaf.raw("shield_pool", str(event["shield_pool"]))
         if event.get("crowd_control_immunity_while_shield"):
             leaf.raw("crowd_control_immunity_while_shield", True)
-            leaf.raw("crowd_control_immunity_source", str(event.get("crowd_control_immunity_source", event.get("source", ""))),)
+            leaf.raw("crowd_control_immunity_source", str(event.get("crowd_control_immunity_source", event.get("source", ""))))
         for key in ("source_atom", "duration_atom", "activation_delay_atom"):
             if event.get(key) is not None:
                 leaf.structure(key, dict(event[key]))
@@ -411,7 +441,7 @@ def _support_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
             leaf.structure("crowd_control_blocked", dict(event["crowd_control_blocked"]))
         for key in _SUPPORT_QUANTITY_KEYS:
             if event.get(key) is not None:
-                leaf.measured(key, round_field(f"support_events.{key}", float(event[key])),)
+                leaf.measured(key, round_field(f"support_events.{key}", float(event[key])))
         for key in _SUPPORT_FLAG_KEYS:
             if event.get(key) is not None:
                 leaf.raw(key, bool(event[key]))
@@ -421,9 +451,9 @@ def _support_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
             if event.get(key) is not None:
                 leaf.raw(key, str(event[key]))
         if event.get("duration") is not None:
-            leaf.measured("duration", round_field("support_events.duration", float(event["duration"])),)
+            leaf.measured("duration", round_field("support_events.duration", float(event["duration"])))
         if event.get("expires_at") is not None:
-            leaf.measured("expires_at", round_field("support_events.expires_at", float(event["expires_at"])),)
+            leaf.measured("expires_at", round_field("support_events.expires_at", float(event["expires_at"])))
         if event.get("venom") is not None:
             leaf.structure("venom", dict(event["venom"]))
         if event.get("source_revision_id") is not None:
@@ -432,6 +462,7 @@ def _support_event_rows(events: Sequence[Mapping[str, Any]], writer: LeafWriter,
             leaf.raw("skipped_reason", str(event["skipped_reason"]))
         rows.append(row)
     return rows
+
 
 def receipt(program: Program, result: WalkResult) -> dict[str, Any]:
     writer = LeafWriter()
@@ -454,13 +485,14 @@ def receipt(program: Program, result: WalkResult) -> dict[str, Any]:
         "item_denial_receipts",
         sorted(
             (dict(receipt) for receipt in result.item_denial_receipts),
-            key=lambda row: (float(row.get("time", 0.0) or 0.0), str(row.get("reason", "")),),
+            key=lambda row: (float(row.get("time", 0.0) or 0.0), str(row.get("reason", ""))),
         ),
     )
     root.raw("objective", tdd_leaves(program, result, writer, rows))
     root.structure("timeline_coverage", result.timeline_coverage)
     payload["dispositions"] = writer.entries()
     return payload
+
 
 def _participant_rows(program: Program, rows: Mapping[str, dict[str, Any]], writer: LeafWriter) -> list[dict[str, Any]]:
     published: list[dict[str, Any]] = []
@@ -478,11 +510,12 @@ def _participant_rows(program: Program, rows: Mapping[str, dict[str, Any]], writ
         block.raw("survival", rows[actor.participant_id])
     return published
 
+
 def _utility_block(program: Program, result: WalkResult, writer: LeafWriter) -> dict[str, Any]:
     block: dict[str, Any] = {}
     leaf = writer.block(block, "utility_outcomes")
     leaf.raw("contract", "utility_outcomes_v1")
-    leaf.structure("participants", {actor.participant_id: result.utility_by_actor[actor.participant_id] for actor in program.actors},)
+    leaf.structure("participants", {actor.participant_id: result.utility_by_actor[actor.participant_id] for actor in program.actors})
     leaf.structure("focus", result.utility_by_actor.get(program.focus, {}))
     leaf.raw(
         "metric_note",

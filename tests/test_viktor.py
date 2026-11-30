@@ -23,13 +23,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Viktor")
         # A cc-only slot states its kind in MODULE_CC like any other and
         # publishes the sourced interval as a ControlEvent (CF8).
-        assert viktor.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert viktor.MODULE_CC == {"Q": "none", "W": "slow", "E": "none", "R": "none", "P": "none"}
         for slot in ("Q", "E", "R"):
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == [], slot
 

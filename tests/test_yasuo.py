@@ -8,11 +8,7 @@ from functools import partial
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_module_contract,
-    parse_champion_abilities,
-    yasuo,
-)
+from src.calculator.champions import get_champion_module_contract, parse_champion_abilities, yasuo
 from src.calculator.champions.slot_cc import CC_PER_PART
 from src.calculator.data_fetcher import get_champion
 from src.calculator.stats import calculate_total_stats
@@ -24,9 +20,7 @@ _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 def _q_parts(**options):
     """Steel Tempest's parts for one option state."""
-    parsed = parse_champion_abilities(
-        cc_review.kit("Yasuo"), 18, 100.0, _RANKS, champion_options=options or None
-    )
+    parsed = parse_champion_abilities(cc_review.kit("Yasuo"), 18, 100.0, _RANKS, champion_options=options or None)
     return parsed["Q"]["parts"]
 
 
@@ -38,16 +32,8 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Yasuo")
-        assert yasuo.MODULE_CC == {
-            "Q": CC_PER_PART,
-            "E": "none",
-            "R": "knockup",
-            "P": "none",
-            "W": "none",
-        }
-        assert "knocks up all nearby airborne enemy champions" in cc_review.slot_text(
-            data, "R"
-        )
+        assert yasuo.MODULE_CC == {"Q": CC_PER_PART, "E": "none", "R": "knockup", "P": "none", "W": "none"}
+        assert "knocks up all nearby airborne enemy champions" in cc_review.slot_text(data, "R")
         # E's only control word is the knock-down Yasuo himself suffers.
         e_text = cc_review.slot_text(data, "E")
         assert cc_review.control_words(e_text) == ["immobiliz", "knock"]
@@ -67,9 +53,7 @@ class TestReviewedCrowdControl:
         """
         data = cc_review.kit("Yasuo")
         assert yasuo.MODULE_CC["Q"] == CC_PER_PART
-        assert "additionally knocks up enemies hit for 0.9 seconds" in (
-            cc_review.slot_text(data, "Q")
-        )
+        assert "additionally knocks up enemies hit for 0.9 seconds" in (cc_review.slot_text(data, "Q"))
         thrust = _q_parts()
         assert [part.cc_kind for part in thrust] == ["none", None]
         assert thrust[0].cc_duration == 0.0
@@ -110,28 +94,17 @@ class TestCoverageMap:
         kit = cc_review.kit("Yasuo")["abilities"]
         for slot in ("P", "W"):
             attributes = {
-                level["attribute"]
-                for ability in kit[slot]
-                for effect in ability["effects"]
-                for level in effect["leveling"] or []
+                level["attribute"] for ability in kit[slot] for effect in ability["effects"] for level in effect["leveling"] or []
             }
             assert not any("Damage" in name for name in attributes - {"Bonus Damage"})
         # P's one "Bonus Damage" row is the Flow shield, not enemy damage.
-        assert "grant himself a shield" in cc_review.slot_text(
-            cc_review.kit("Yasuo"), "P"
-        )
+        assert "grant himself a shield" in cc_review.slot_text(cc_review.kit("Yasuo"), "P")
 
 
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 
@@ -167,8 +140,7 @@ def test_yasuo_no_items_auto_damage_has_no_crits():
     enemy_stats = closure.enemy_stats(combat)
     _, stats, _ = _closure_parse("Yasuo")
     assert sum(e["damage"] for e in events) == pytest.approx(
-        stats["attack_damage"] * 100.0 / (100.0 + enemy_stats["armor"]) * len(events),
-        rel=1e-3,
+        stats["attack_damage"] * 100.0 / (100.0 + enemy_stats["armor"]) * len(events), rel=1e-3
     )
 
 
@@ -181,14 +153,8 @@ def test_yasuo_crit_conversion_doubles_chance_and_reduces_crit_damage():
     assert events
     from src.calculator.data_fetcher import get_item_by_name
 
-    stats = calculate_total_stats(
-        get_champion("Yasuo"),
-        18,
-        [get_item_by_name("Infinity Edge"), get_item_by_name("Phantom Dancer")],
-    )
+    stats = calculate_total_stats(get_champion("Yasuo"), 18, [get_item_by_name("Infinity Edge"), get_item_by_name("Phantom Dancer")])
     assert stats["critical_strike_chance"] == pytest.approx(50.0)
     mitigation = 100.0 / (100.0 + enemy_stats["armor"])
     per_hit = sum(e["damage"] for e in events) / len(events)
-    assert per_hit == pytest.approx(
-        stats["attack_damage"] * 2.07 * mitigation, rel=0.01
-    )
+    assert per_hit == pytest.approx(stats["attack_damage"] * 2.07 * mitigation, rel=0.01)

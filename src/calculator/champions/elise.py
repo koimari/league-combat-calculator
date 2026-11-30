@@ -13,6 +13,7 @@ _SPIDER_FORM_LEVELS = (1, 6, 11, 16)
 _SPIDER_BONUS_DAMAGE = (12.0, 22.0, 32.0, 42.0)
 _SPIDER_HEAL = (6.0, 8.0, 10.0, 12.0)
 
+
 @ability_slot()
 def _spider_queen(ctx: SlotCtx, _ability: dict[str, Any]) -> dict[str, Any] | None:
     if not bool(ctx.option("spider_form")):
@@ -20,20 +21,18 @@ def _spider_queen(ctx: SlotCtx, _ability: dict[str, Any]) -> dict[str, Any] | No
     tier = min(sum(ctx.level >= threshold for threshold in _SPIDER_FORM_LEVELS) - 1, 3)
     bonus = _SPIDER_BONUS_DAMAGE[tier] + 0.15 * ctx.stat("ability_power")
     entry = no_damage(
-        ctx,
-        name="Spider Queen",
-        reason="Spider Form basic attacks carry the sourced bonus magic on-hit and heal Elise.",
-        slot="P",
+        ctx, name="Spider Queen", reason="Spider Form basic attacks carry the sourced bonus magic on-hit and heal Elise.", slot="P"
     )
     if entry is not None:
         entry["on_hit"] = {"name": "Spider Queen on-hit", "damage_per_hit": bonus, "damage_type": "magic"}
         entry["detail"] = (
-            f"Spider Form: {bonus:g} bonus magic damage per attack; "
-            f"heal {_SPIDER_HEAL[tier]:g} + 8% AP is recorded as non-TDD sustain."
+            f"Spider Form: {bonus:g} bonus magic damage per attack; " f"heal {_SPIDER_HEAL[tier]:g} + 8% AP is recorded as non-TDD sustain."
         )
     return entry
 
+
 _spider_queen.phase = ONHIT
+
 
 def _neurotoxin_or_bite(ctx: SlotCtx) -> dict[str, Any] | None:
     form = int(ctx.option("q_form"))
@@ -44,13 +43,14 @@ def _neurotoxin_or_bite(ctx: SlotCtx) -> dict[str, Any] | None:
     ability, rank = ranked
     name = "Neurotoxin" if form == 0 else "Venomous Bite"
     value = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(name, rank, extract_cooldown(ctx.ability("Q"), rank), value, "magic", event_order_certified="single_hit",)
+    entry = damage_entry(name, rank, extract_cooldown(ctx.ability("Q"), rank), value, "magic", event_order_certified="single_hit")
     entry["parts"] = (entry["parts"][0],)
-    entry["detail"] = ("Human-form Q reads target current health; spider-form Q reads target missing health.")
+    entry["detail"] = "Human-form Q reads target current health; spider-form Q reads target missing health."
     entry["target_max_health_sensitive"] = True
     if form == 1:
         entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
     return entry
+
 
 _volatile_spiderling = named_damage(
     "Magic Damage",
@@ -59,7 +59,8 @@ _volatile_spiderling = named_damage(
     detail="One untargetable spider explosion; target selection is a sourced proximity branch.",
 )
 
-_cocoon = no_damage_slot("Stun/reveal only; the parent entry has no outgoing damage formula.", name="Cocoon",)
+_cocoon = no_damage_slot("Stun/reveal only; the parent entry has no outgoing damage formula.", name="Cocoon")
+
 
 def _form_toggle(ctx: SlotCtx) -> dict[str, Any] | None:
     form = "Spider" if bool(ctx.option("spider_form")) else "Human"
@@ -69,11 +70,12 @@ def _form_toggle(ctx: SlotCtx) -> dict[str, Any] | None:
         reason=(f"Explicit {form} form selected; transformation and spiderling state are " f"not outgoing damage."),
     )
 
+
 SLOTS = {
     "P": _spider_queen,
     "Q": _neurotoxin_or_bite,
     "W": _volatile_spiderling,
-    "E": with_control_event(_cocoon, duration_attr="Stun Duration", scope=ControlScope.ONE_TARGET,),
+    "E": with_control_event(_cocoon, duration_attr="Stun Duration", scope=ControlScope.ONE_TARGET),
     "R": _form_toggle,
 }
 MODULE_CC = {"Q": "none", "W": "none", "E": "stun", "P": "none", "R": "none"}

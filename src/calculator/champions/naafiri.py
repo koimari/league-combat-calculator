@@ -28,18 +28,20 @@ _PACKMATE_CAP_BY_LEVEL = ((15, 5, 7), (12, 4, 6), (9, 3, 5), (1, 2, 4))
 _R_CHANNEL_TIME = 0.75
 _PACKMATE_DAMAGE_ATTR = "Physical Damage per Packmate"
 
+
 def _packmate_count(level: int, *, hunt: bool) -> int:
     for threshold, base_cap, hunt_cap in _PACKMATE_CAP_BY_LEVEL:
         if level >= threshold:
             return hunt_cap if hunt else base_cap
     raise ValueError(f"Naafiri: no sourced Packmate cap for level {level!r}")
 
+
 @ranked_slot
 def _call_of_the_pack(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO)
     if not bool(ctx.option("w_hunt")):
-        entry["detail"] = ("Hunt not priced (w_hunt off): the 20% AD bonus attack damage " "and the raised Packmate cap are both withheld.")
+        entry["detail"] = "Hunt not priced (w_hunt off): the 20% AD bonus attack damage " "and the raised Packmate cap are both withheld."
         return entry
 
     share = buff_window_share(ctx, _HUNT_DURATION)
@@ -62,7 +64,9 @@ def _call_of_the_pack(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
     )
     return entry
 
+
 _call_of_the_pack.phase = BUFF
+
 
 @ability_slot("P")
 def _we_are_more(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -89,7 +93,7 @@ def _we_are_more(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None
         "name": name,
         "damage_type": "physical",
         "total_raw": per_packmate * count,
-        "parts": (DamagePart("physical", per_packmate, count=1, time_offset=_R_CHANNEL_TIME, hit_interval=0.0,),),
+        "parts": (DamagePart("physical", per_packmate, count=1, time_offset=_R_CHANNEL_TIME, hit_interval=0.0),),
         "proc_count": count,
         "unit": "Packmate hits",
         "event_phase": "effect",
@@ -100,12 +104,11 @@ def _we_are_more(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None
         "detail": (
             f"{count} Packmate(s) land Hounds' Pursuit with her at "
             f"{per_packmate:.2f} physical each (sourced 'Physical Damage per "
-            f"Packmate' row at R rank {r_rank}); the count is the "
-            + ("hunt-raised" if hunt else "We Are More")
-            + " cap at level "
+            f"Packmate' row at R rank {r_rank}); the count is the " + ("hunt-raised" if hunt else "We Are More") + " cap at level "
             f"{ctx.level}.  Packmate basic attacks are not priced."
         ),
     }
+
 
 @ranked_slot
 def _darkin_daggers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -114,7 +117,7 @@ def _darkin_daggers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
     per_tick = extract_named(ability, "Bleed Physical Damage per Tick", rank, ctx.stats, ctx.target)
     parts: list[DamagePart] = [
         DamagePart("physical", initial, time_offset=0.0),
-        DamagePart("physical", per_tick, count=_BLEED_TICKS, time_offset=_BLEED_FIRST_TICK, hit_interval=_BLEED_TICK_INTERVAL,),
+        DamagePart("physical", per_tick, count=_BLEED_TICKS, time_offset=_BLEED_FIRST_TICK, hit_interval=_BLEED_TICK_INTERVAL),
     ]
     total = initial + per_tick * _BLEED_TICKS
 
@@ -125,10 +128,10 @@ def _darkin_daggers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         def recast_bonus(missing_ratio: float) -> float:
             return minimum + (maximum - minimum) * missing_ratio
 
-        parts.append(DamagePart("physical", hp_scaled_damage=recast_bonus, time_offset=_RECAST_TIME_OFFSET,))
+        parts.append(DamagePart("physical", hp_scaled_damage=recast_bonus, time_offset=_RECAST_TIME_OFFSET))
         total += minimum
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     entry["parts"] = tuple(parts)
     entry["dot_duration"] = _BLEED_DURATION
     entry["detail"] = (
@@ -136,20 +139,19 @@ def _darkin_daggers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         f"(Bleed Physical Damage per Tick x{_BLEED_TICKS} = Total Bleed "
         "Physical Damage)"
         + (
-            "; recast bonus damage interpolated between the Minimum/Maximum "
-            "Bonus Physical Damage rows by target missing health"
+            "; recast bonus damage interpolated between the Minimum/Maximum " "Bonus Physical Damage rows by target missing health"
             if bool(ctx.option("q_recast"))
             else "; recast bonus not priced (q_recast off)"
         )
     )
     return entry
 
+
 _eviscerate = multi_pass_damage(
     "physical",
     passes=(("Dash Physical Damage", 0.0), ("Flurry Physical Damage", 0.5)),
     detail=(
-        "Dash Physical Damage + Flurry Physical Damage == Total Physical "
-        "Damage (the flurry explodes on arrival, 0.5s cadence authored)."
+        "Dash Physical Damage + Flurry Physical Damage == Total Physical " "Damage (the flurry explodes on arrival, 0.5s cadence authored)."
     ),
 )
 
@@ -176,12 +178,14 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     cc_kinds=MODULE_CC,
 )
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     q_rank = _healing.parsed_rank(ctx.ability_damages, "Q")
-    q_heal = extract_named(_healing.ability_json(ctx.champion_data, "Q"), "Heal", q_rank, ctx.champion_stats,)
+    q_heal = extract_named(_healing.ability_json(ctx.champion_data, "Q"), "Heal", q_rank, ctx.champion_stats)
     for payment in ctx.payments(_healing.HealAnchor.CAST, "Q"):
-        _healing.heal_from_damage(healing, payment.event, q_heal, "Darkin Daggers", link_to_damage=False,)
+        _healing.heal_from_damage(healing, payment.event, q_heal, "Darkin Daggers", link_to_damage=False)
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Naafiri")(derive_self_healing)

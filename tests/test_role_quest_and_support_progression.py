@@ -29,27 +29,17 @@ from src.calculator.data_fetcher import get_champion
 from src.calculator.fight_params import FightParams
 from src.calculator.item_coverage import optimizer_supported_items
 from src.calculator.loadout_rules import role_quest_legal_items
-from src.calculator.optimizer import (
-    optimize_build as _optimize_build,
-)
+from src.calculator.optimizer import optimize_build as _optimize_build
 from src.calculator.optimizer import role_scoped_shop_items
 from src.calculator.optimizer_candidates import get_eligible_legendaries
-from src.calculator.role_quests import (
-    BOOT_UPGRADES,
-    SUPPORT_QUEST_ITEM_STAGES,
-    support_quest_item_stage,
-)
+from src.calculator.role_quests import BOOT_UPGRADES, SUPPORT_QUEST_ITEM_STAGES, support_quest_item_stage
 from tests.app_config import app_config
 
 ROOT = Path(__file__).resolve().parent.parent
 APP_JS = ROOT / "static" / "js" / "app.js"
 
-SUPPORT_UPGRADES = sorted(
-    name for name, stage in SUPPORT_QUEST_ITEM_STAGES.items() if stage == "upgraded"
-)
-SUPPORT_STARTERS = sorted(
-    name for name, stage in SUPPORT_QUEST_ITEM_STAGES.items() if stage != "upgraded"
-)
+SUPPORT_UPGRADES = sorted(name for name, stage in SUPPORT_QUEST_ITEM_STAGES.items() if stage == "upgraded")
+SUPPORT_STARTERS = sorted(name for name, stage in SUPPORT_QUEST_ITEM_STAGES.items() if stage != "upgraded")
 UPGRADED_BY_BASE = {upgraded: base for base, upgraded in BOOT_UPGRADES.items()}
 
 
@@ -70,11 +60,7 @@ def _calculate(payload):
 
 
 def _main_survival(body):
-    return next(
-        row["survival"]
-        for row in body["combat"]["participants"]
-        if row["participant_id"] == "main"
-    )
+    return next(row["survival"] for row in body["combat"]["participants"] if row["participant_id"] == "main")
 
 
 # --------------------------------------------------------------------------
@@ -103,15 +89,8 @@ class TestMidQuestBootTierContract:
             ("Gunmetal Greaves", "", False, 400),
         ],
     )
-    def test_boot_tier_legal_exactly_for_mid_quest_state(
-        self, boots, role, complete, expected
-    ):
-        payload = {
-            "champion": "Jinx",
-            "level": 12,
-            "boots": boots,
-            "items": [],
-        }
+    def test_boot_tier_legal_exactly_for_mid_quest_state(self, boots, role, complete, expected):
+        payload = {"champion": "Jinx", "level": 12, "boots": boots, "items": []}
         if role:
             payload["role"] = role
         if complete:
@@ -125,14 +104,7 @@ class TestMidQuestBootTierContract:
         """The tier-3 boot stays legal across levels (18 is the pre-top cap)."""
         for level in (1, 12, 18):
             status, _ = _calculate(
-                {
-                    "champion": "Jinx",
-                    "level": level,
-                    "role": "mid",
-                    "role_quest_complete": True,
-                    "boots": "Gunmetal Greaves",
-                    "items": [],
-                }
+                {"champion": "Jinx", "level": level, "role": "mid", "role_quest_complete": True, "boots": "Gunmetal Greaves", "items": []}
             )
             assert status == 200
 
@@ -161,16 +133,10 @@ class TestMidQuestBootTierContract:
 
         # Quest toggle (both the prototype #questToggle and the analyst
         # [data-role-quest] handler) normalizes the attacker boot.
-        assert (
-            "state.attacker.roleQuestComplete = !state.attacker.roleQuestComplete;\n"
-            "    normalizeAttackerBootsForRole();"
-        ) in source
+        assert ("state.attacker.roleQuestComplete = !state.attacker.roleQuestComplete;\n" "    normalizeAttackerBootsForRole();") in source
 
         # Role change normalizes the attacker boot.
-        assert (
-            "state.attacker.role = roleButton.dataset.role;\n"
-            "    normalizeAttackerBootsForRole();"
-        ) in source
+        assert ("state.attacker.role = roleButton.dataset.role;\n" "    normalizeAttackerBootsForRole();") in source
         assert (
             "state.attacker.role = roleSelect.value || null;\n"
             "    if (!state.attacker.role) state.attacker.roleQuestComplete = false;\n"
@@ -182,17 +148,12 @@ class TestMidQuestBootTierContract:
         assert "normalizeRosterRoleState(loadout);" in source
 
         # Copy A->B carries the upgraded boot into the other build column.
-        assert (
-            "state.attacker[`questBoot${to}`] = state.attacker[`questBoot${from}`];"
-        ) in source
+        assert ("state.attacker[`questBoot${to}`] = state.attacker[`questBoot${from}`];") in source
 
         # Rerender reads the quest boot straight from state on the duel
         # canvas — its own slot row, keyed by side; nothing resets it.
         assert "state.attacker[`questBoot${side}`]" in source
-        assert (
-            "rows.push(duelRowHtml(state.attacker[`questBoot${side}`], "
-            "questBootPath(side)));"
-        ) in source
+        assert ("rows.push(duelRowHtml(state.attacker[`questBoot${side}`], " "questBootPath(side)));") in source
 
         # The picker only offers the tier the current quest state allows.
         assert "return bootIdsForTier(" in source
@@ -201,9 +162,7 @@ class TestMidQuestBootTierContract:
         # The level handler clamps against the role cap but never rewrites
         # the quest boot (level changes must keep the selected pair).
         level_block = re.search(
-            r"const levelButton = event\.target\.closest\(\"[^\"]*data-level-delta[^\"]*\"\);.*?\n  \}",
-            source,
-            re.DOTALL,
+            r"const levelButton = event\.target\.closest\(\"[^\"]*data-level-delta[^\"]*\"\);.*?\n  \}", source, re.DOTALL
         )
         assert level_block is not None
         assert "normalizeAttackerBootsForRole" not in level_block.group(0)
@@ -228,22 +187,8 @@ class TestTierThreeBootStatsAffectCalculation:
             "auto_attack_uptime_mode": "explicit",
             "fight_duration": 10,
         }
-        _, tier_two = _calculate(
-            {
-                **base,
-                "role": "mid",
-                "role_quest_complete": False,
-                "boots": "Sorcerer's Shoes",
-            }
-        )
-        _, tier_three = _calculate(
-            {
-                **base,
-                "role": "mid",
-                "role_quest_complete": True,
-                "boots": "Spellslinger's Shoes",
-            }
-        )
+        _, tier_two = _calculate({**base, "role": "mid", "role_quest_complete": False, "boots": "Sorcerer's Shoes"})
+        _, tier_three = _calculate({**base, "role": "mid", "role_quest_complete": True, "boots": "Spellslinger's Shoes"})
 
         assert tier_two["champion_stats"]["magic_penetration_flat"] == 12.0
         assert tier_three["champion_stats"]["magic_penetration_flat"] == 20.0
@@ -262,22 +207,8 @@ class TestTierThreeBootStatsAffectCalculation:
             "fight_duration": 10,
             "enemies": [{"champion": "Galio", "level": 12, "role": "mid"}],
         }
-        _, tier_two = _calculate(
-            {
-                **base,
-                "role": "mid",
-                "role_quest_complete": False,
-                "boots": "Berserker's Greaves",
-            }
-        )
-        _, tier_three = _calculate(
-            {
-                **base,
-                "role": "mid",
-                "role_quest_complete": True,
-                "boots": "Gunmetal Greaves",
-            }
-        )
+        _, tier_two = _calculate({**base, "role": "mid", "role_quest_complete": False, "boots": "Berserker's Greaves"})
+        _, tier_three = _calculate({**base, "role": "mid", "role_quest_complete": True, "boots": "Gunmetal Greaves"})
 
         two_ehp = _main_survival(tier_two)["effective_health"]
         three_ehp = _main_survival(tier_three)["effective_health"]
@@ -296,12 +227,7 @@ class TestSupportQuestStageContract:
 
     @pytest.mark.parametrize("item", SUPPORT_UPGRADES)
     def test_upgraded_support_item_requires_completed_quest(self, item):
-        payload = {
-            "champion": "Nami",
-            "level": 12,
-            "role": "support",
-            "items": [item],
-        }
+        payload = {"champion": "Nami", "level": 12, "role": "support", "items": [item]}
         status, body = _calculate(payload)
         assert status == 400
         assert "not legal for this support quest state" in body["error"]
@@ -311,12 +237,7 @@ class TestSupportQuestStageContract:
 
     @pytest.mark.parametrize("item", SUPPORT_STARTERS)
     def test_starter_and_intermediate_stages_are_incomplete_quest_only(self, item):
-        payload = {
-            "champion": "Nami",
-            "level": 12,
-            "role": "support",
-            "items": [item],
-        }
+        payload = {"champion": "Nami", "level": 12, "role": "support", "items": [item]}
         status, body = _calculate({**payload, "role_quest_complete": True})
         assert status == 400
         assert "not legal for this support quest state" in body["error"]
@@ -326,14 +247,7 @@ class TestSupportQuestStageContract:
 
     @pytest.mark.parametrize("role", ["top", "jungle", "mid", "bottom"])
     def test_support_quest_items_require_the_support_role(self, role):
-        status, body = _calculate(
-            {
-                "champion": "Nami",
-                "level": 12,
-                "role": role,
-                "items": ["Bloodsong"],
-            }
-        )
+        status, body = _calculate({"champion": "Nami", "level": 12, "role": role, "items": ["Bloodsong"]})
         assert status == 400
         assert "require the support role" in body["error"]
 
@@ -344,15 +258,7 @@ class TestSupportQuestStageContract:
                 json={
                     "champion": "Ziggs",
                     "level": 12,
-                    root: [
-                        {
-                            "champion": "Nami",
-                            "level": 12,
-                            "role": "support",
-                            "role_quest_complete": True,
-                            "items": ["Bloodsong"],
-                        }
-                    ],
+                    root: [{"champion": "Nami", "level": 12, "role": "support", "role_quest_complete": True, "items": ["Bloodsong"]}],
                 },
             )
             assert legal.status_code == 200
@@ -362,21 +268,11 @@ class TestSupportQuestStageContract:
                 json={
                     "champion": "Ziggs",
                     "level": 12,
-                    root: [
-                        {
-                            "champion": "Nami",
-                            "level": 12,
-                            "role": "support",
-                            "role_quest_complete": False,
-                            "items": ["Bloodsong"],
-                        }
-                    ],
+                    root: [{"champion": "Nami", "level": 12, "role": "support", "role_quest_complete": False, "items": ["Bloodsong"]}],
                 },
             )
             assert illegal.status_code == 400
-            assert (
-                "not legal for this support quest state" in illegal.get_json()["error"]
-            )
+            assert "not legal for this support quest state" in illegal.get_json()["error"]
 
 
 class TestSupportQuestStageOptimizer:
@@ -386,21 +282,11 @@ class TestSupportQuestStageOptimizer:
         candidates = get_eligible_legendaries()
         supported = optimizer_supported_items(candidates)
         scoped = role_scoped_shop_items(supported, "support")
-        return role_quest_legal_items(
-            scoped, role="support", role_quest_complete=role_quest_complete
-        )
+        return role_quest_legal_items(scoped, role="support", role_quest_complete=role_quest_complete)
 
     def test_pool_keeps_upgraded_stages_only_with_completed_quest(self):
-        incomplete = {
-            item["name"]
-            for item in self._pool(False)
-            if support_quest_item_stage(item["name"]) is not None
-        }
-        complete = {
-            item["name"]
-            for item in self._pool(True)
-            if support_quest_item_stage(item["name"]) is not None
-        }
+        incomplete = {item["name"] for item in self._pool(False) if support_quest_item_stage(item["name"]) is not None}
+        complete = {item["name"] for item in self._pool(True) if support_quest_item_stage(item["name"]) is not None}
 
         assert incomplete == set()
         assert complete == set(SUPPORT_UPGRADES)
@@ -413,26 +299,15 @@ class TestSupportQuestStageOptimizer:
             return 1.0
 
         monkeypatch.setattr(build_evaluation, "evaluate_build", recording_evaluate)
-        params = FightParams.from_request(
-            {"role": "support", "role_quest_complete": False},
-            deterministic=True,
-        )
-        _optimize_build(
-            get_champion("Nami"),
-            18,
-            fight_params=params,
-            max_legendary_slots=1,
-            include_boots=False,
-        )
+        params = FightParams.from_request({"role": "support", "role_quest_complete": False}, deterministic=True)
+        _optimize_build(get_champion("Nami"), 18, fight_params=params, max_legendary_slots=1, include_boots=False)
 
         assert evaluated
         for name in evaluated:
             if support_quest_item_stage(name) is not None:
                 assert support_quest_item_stage(name) != "upgraded"
 
-    def test_optimizer_reaches_all_five_upgrades_with_completed_quest(
-        self, monkeypatch
-    ):
+    def test_optimizer_reaches_all_five_upgrades_with_completed_quest(self, monkeypatch):
         evaluated = []
 
         def recording_evaluate(_champion, _level, items, **_kwargs):
@@ -440,17 +315,8 @@ class TestSupportQuestStageOptimizer:
             return 1.0
 
         monkeypatch.setattr(build_evaluation, "evaluate_build", recording_evaluate)
-        params = FightParams.from_request(
-            {"role": "support", "role_quest_complete": True},
-            deterministic=True,
-        )
-        _optimize_build(
-            get_champion("Nami"),
-            18,
-            fight_params=params,
-            max_legendary_slots=1,
-            include_boots=False,
-        )
+        params = FightParams.from_request({"role": "support", "role_quest_complete": True}, deterministic=True)
+        _optimize_build(get_champion("Nami"), 18, fight_params=params, max_legendary_slots=1, include_boots=False)
 
         assert set(SUPPORT_UPGRADES) <= set(evaluated)
 
@@ -473,9 +339,7 @@ class TestBisSupportSweep:
             "target_health": 2_000,
             "target_armor": 100,
             "target_mr": 100,
-            "enemies": [
-                {"champion": "Jhin", "level": 12, "role": "bottom", "items": []}
-            ],
+            "enemies": [{"champion": "Jhin", "level": 12, "role": "bottom", "items": []}],
         }
 
     def test_all_five_upgrades_certify_with_completed_quest(self):
@@ -487,10 +351,7 @@ class TestBisSupportSweep:
         withheld = {candidate["name"] for candidate in body["withheld_candidates"]}
         assert set(SUPPORT_UPGRADES) <= certified
         assert not (set(SUPPORT_UPGRADES) & withheld)
-        assert all(
-            candidate["timeline_coverage"]["complete"]
-            for candidate in body["candidates"]
-        )
+        assert all(candidate["timeline_coverage"]["complete"] for candidate in body["candidates"])
 
     def test_upgrades_are_excluded_without_completed_quest(self):
         response = _client().post("/api/bis", json=self._bis_payload(False))
@@ -519,14 +380,9 @@ class TestFrontendSupportStageWiring:
             '        && (state.attacker.roleQuestComplete ? stage === "upgraded" : stage !== "upgraded")'
         ) in source
         assert (
-            'loadout.role === "support"\n'
-            '      && (loadout.roleQuestComplete ? stage === "upgraded" : stage !== "upgraded")'
+            'loadout.role === "support"\n' '      && (loadout.roleQuestComplete ? stage === "upgraded" : stage !== "upgraded")'
         ) in source
 
     def test_shared_build_restore_normalizes_the_quest_contract(self):
         source = APP_JS.read_text(encoding="utf-8")
-        assert (
-            "normalizeAttackerBootsForRole();\n"
-            "  normalizeAttackerSupportItemsForRole();\n"
-            "  render();"
-        ) in source
+        assert ("normalizeAttackerBootsForRole();\n" "  normalizeAttackerSupportItemsForRole();\n" "  render();") in source

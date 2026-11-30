@@ -20,6 +20,7 @@ OptionValue = bool | int | float | str | list[str]
 
 PENDING_CONTROL_EVENTS = "_pending_control_events"
 
+
 @dataclass(slots=True)
 class SlotCtx:
     slot: str
@@ -37,8 +38,7 @@ class SlotCtx:
     def impact_phase(self, attack_speed: float) -> float:
         if self.champion_data is None:
             raise ValueError(
-                f"{self.champion_name or 'a synthetic slot context'} carries no "
-                "cached champion row, so its windup cannot place a swing"
+                f"{self.champion_name or 'a synthetic slot context'} carries no " "cached champion row, so its windup cannot place a swing"
             )
         return attack_cadence.champion_windup(self.champion_data).phase(attack_speed)
 

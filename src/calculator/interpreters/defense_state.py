@@ -2,8 +2,15 @@ from __future__ import annotations
 
 from .. import item_effects
 from ..item_behavior import (
-    DEFENSE_PAYLOAD_TYPES, BehaviorRule, BuildContext, DefenseExclusivity, DefenseField, DefenseMechanic, DefensePayload,
-    EngineLane, KernelField,
+    DEFENSE_PAYLOAD_TYPES,
+    BehaviorRule,
+    BuildContext,
+    DefenseExclusivity,
+    DefenseField,
+    DefenseMechanic,
+    DefensePayload,
+    EngineLane,
+    KernelField,
 )
 from ..item_behavior_catalog import behavior_rules
 from ..value_ref import DeclaredNumbers, LateLevelValueRef, LevelValueRef
@@ -11,17 +18,19 @@ from .interpretation_error import InterpretationError
 
 DEFENSE_VALUE_COUNT_FIELD = "defense_values"
 
+
 def payload(rule: BehaviorRule) -> DefensePayload:
     candidate = rule.payload
     if isinstance(candidate, DEFENSE_PAYLOAD_TYPES):
         return candidate
     raise InterpretationError(f"{rule.mechanic_id} is not a defence rule")
 
+
 class DefenseSlot:
     __slots__ = ("_numbers", "rule")
 
     def __init__(self, rule: BehaviorRule) -> None:
-        self._numbers = DeclaredNumbers(payload(rule).values, rule.mechanic_id, InterpretationError, "a defence",)
+        self._numbers = DeclaredNumbers(payload(rule).values, rule.mechanic_id, InterpretationError, "a defence")
         self.rule = rule
 
     @property
@@ -51,8 +60,7 @@ class DefenseSlot:
         reference = getattr(payload(self.rule), name, None)
         if reference is None:
             raise InterpretationError(
-                f"{self.rule.mechanic_id} declares no {name}; it is a defence "
-                "of a different shape than the one asking"
+                f"{self.rule.mechanic_id} declares no {name}; it is a defence " "of a different shape than the one asking"
             )
         return reference.get()
 
@@ -63,7 +71,8 @@ class DefenseSlot:
                 f"{field.value}; a defence writes the state its declaration "
                 "names and no other"
             )
-        return KernelField(name=field.value, value=value, lane=EngineLane.DEFENSE_RESOLVER, rule_id=self.rule.mechanic_id,)
+        return KernelField(name=field.value, value=value, lane=EngineLane.DEFENSE_RESOLVER, rule_id=self.rule.mechanic_id)
+
 
 def declared_defenses(names: frozenset[str]) -> dict[DefenseMechanic, BehaviorRule]:
     selected: dict[DefenseMechanic, BehaviorRule] = {}
@@ -82,6 +91,7 @@ def declared_defenses(names: frozenset[str]) -> dict[DefenseMechanic, BehaviorRu
             selected.setdefault(rule.payload.mechanic, rule)
     return selected
 
+
 def compiled_shape(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     references = payload(rule).values
     for reference in references:
@@ -89,6 +99,7 @@ def compiled_shape(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> t
             reference.get(ctx.level)
         else:
             reference.get()
-    return (KernelField(name=DEFENSE_VALUE_COUNT_FIELD, value=len(references), lane=lane, rule_id=rule.mechanic_id,),)
+    return (KernelField(name=DEFENSE_VALUE_COUNT_FIELD, value=len(references), lane=lane, rule_id=rule.mechanic_id),)
+
 
 __all__ = ["DEFENSE_VALUE_COUNT_FIELD", "DefenseSlot", "compiled_shape", "declared_defenses", "payload"]

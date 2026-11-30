@@ -18,6 +18,7 @@ _ROOT = Path(__file__).resolve().parents[3]
 
 _PACKET_PATH = _ROOT / "static" / "reviewed-packets.json"
 
+
 @lru_cache(maxsize=1)
 def _packet_specs() -> dict[str, dict[str, Any]]:
     try:
@@ -29,18 +30,22 @@ def _packet_specs() -> dict[str, dict[str, Any]]:
         raise RuntimeError("Reviewed packet asset has no champion map")
     return champions
 
+
 def _ranked(values: list[float], rank: int) -> float:
     if not values:
         return 0.0
     return float(values[min(max(rank, 1) - 1, len(values) - 1)])
+
 
 def _packet_cooldown(ctx: SlotCtx, spec: Mapping[str, Any], slot: str, rank: int) -> float:
     source = tuple(spec["source"]) if spec.get("source") else (slot, 0)
     ability = ctx.ability(*source)
     return extract_cooldown(ability, rank, level=ctx.level) if ability else 0.0
 
+
 def _one_hit(spec: Mapping[str, Any]) -> bool:
     return int(spec.get("count", 1)) == 1
+
 
 def _packet_parser(
     spec: dict[str, Any],
@@ -100,11 +105,7 @@ def _packet_parser(
             total_raw = static
 
         entry = damage_entry(
-            ability.get("name", spec.get("name", f"Ability {slot}")),
-            rank,
-            _packet_cooldown(ctx, spec, slot, rank),
-            total_raw,
-            damage_type,
+            ability.get("name", spec.get("name", f"Ability {slot}")), rank, _packet_cooldown(ctx, spec, slot, rank), total_raw, damage_type
         )
         entry["parts"] = parts
         entry["total_raw"] = total_raw
@@ -127,7 +128,7 @@ def _packet_parser(
             entry["cast_time"] = float(spec["cast_time"])
         if not _one_hit(spec):
             entry["parts"] = tuple(
-                DamagePart(part.damage_type, amount=part.amount, count=int(spec["count"]), hp_scaled_damage=part.hp_scaled_damage,)
+                DamagePart(part.damage_type, amount=part.amount, count=int(spec["count"]), hp_scaled_damage=part.hp_scaled_damage)
                 for part in parts
             )
         if tick_fix is not None:
@@ -136,6 +137,7 @@ def _packet_parser(
 
     parse.phase = "damage"
     return parse
+
 
 def _override_packet_static(ctx: SlotCtx, fix: Mapping[str, Any], rank: int) -> float:
     base = _ranked(list(fix.get("base", [])), rank)
@@ -156,6 +158,7 @@ def _override_packet_static(ctx: SlotCtx, fix: Mapping[str, Any], rank: int) -> 
             static += value * float(ctx.stat(stat_key))
     return static
 
+
 def _apply_packet_tick_fix(ctx: SlotCtx, entry: dict[str, Any], spec: Mapping[str, Any], fix: dict[str, Any]) -> dict[str, Any]:
     rank = ctx.level if spec.get("ranks") == "level" else ctx.rank_for()
     if "base" in fix:
@@ -167,12 +170,10 @@ def _apply_packet_tick_fix(ctx: SlotCtx, entry: dict[str, Any], spec: Mapping[st
     if extra is not None:
         ability = ctx.ability()
         extra_per_tick = (
-            extract_named(ability, str(extra["attribute"]), rank, ctx.stats, ctx.target, level=ctx.level,)
-            if ability is not None
-            else 0.0
+            extract_named(ability, str(extra["attribute"]), rank, ctx.stats, ctx.target, level=ctx.level) if ability is not None else 0.0
         )
         parts = (
-            DamagePart(str(entry.get("damage_type", "magic")), amount=per_tick, time_offset=fix.get("initial_tick"),),
+            DamagePart(str(entry.get("damage_type", "magic")), amount=per_tick, time_offset=fix.get("initial_tick")),
             DamagePart(
                 str(extra.get("damage_type", "magic")),
                 amount=extra_per_tick,
@@ -196,11 +197,7 @@ def _apply_packet_tick_fix(ctx: SlotCtx, entry: dict[str, Any], spec: Mapping[st
         tick_interval = fix.get("tick_interval")
         parts = (
             DamagePart(
-                str(entry.get("damage_type", "magic")),
-                amount=per_tick,
-                count=count,
-                time_offset=first_tick,
-                hit_interval=tick_interval,
+                str(entry.get("damage_type", "magic")), amount=per_tick, count=count, time_offset=first_tick, hit_interval=tick_interval
             ),
         )
         total = per_tick * count
@@ -216,6 +213,7 @@ def _apply_packet_tick_fix(ctx: SlotCtx, entry: dict[str, Any], spec: Mapping[st
     entry["total_raw"] = total
     return entry
 
+
 def _ticked_wiki_attribute_parser(spec: Mapping[str, Any], fix: Mapping[str, Any]):
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         source = tuple(spec["source"]) if spec.get("source") else (ctx.slot, 0)
@@ -225,7 +223,7 @@ def _ticked_wiki_attribute_parser(spec: Mapping[str, Any], fix: Mapping[str, Any
         rank = ctx.level if spec.get("ranks") == "level" else ctx.rank_for(source[0])
         if rank < 1:
             return None
-        per_tick = extract_named(ability, str(spec["attribute"]), rank, ctx.stats, ctx.target, level=ctx.level,)
+        per_tick = extract_named(ability, str(spec["attribute"]), rank, ctx.stats, ctx.target, level=ctx.level)
         count = int(fix.get("count", 1))
         total = per_tick * count
         dmg_type = str(spec.get("damage_type", "auto"))
@@ -239,7 +237,7 @@ def _ticked_wiki_attribute_parser(spec: Mapping[str, Any], fix: Mapping[str, Any
             dmg_type,
         )
         entry["parts"] = (
-            DamagePart(dmg_type, amount=per_tick, count=count, time_offset=fix.get("first_tick"), hit_interval=fix.get("tick_interval"),),
+            DamagePart(dmg_type, amount=per_tick, count=count, time_offset=fix.get("first_tick"), hit_interval=fix.get("tick_interval")),
         )
         entry["total_raw"] = total
         entry["detail"] = (
@@ -254,6 +252,7 @@ def _ticked_wiki_attribute_parser(spec: Mapping[str, Any], fix: Mapping[str, Any
     parse.phase = "damage"
     return parse
 
+
 def _single_hit_row(spec: dict[str, Any] | None, *, ticked: bool) -> bool:
     if not spec:
         return False
@@ -264,6 +263,7 @@ def _single_hit_row(spec: dict[str, Any] | None, *, ticked: bool) -> bool:
         return not ticked
     return kind == "packet" and _one_hit(spec)
 
+
 @dataclass(frozen=True, slots=True)
 class SlotOverrides:
     single_hit_slots: frozenset[str]
@@ -271,6 +271,7 @@ class SlotOverrides:
     packet_tick_fixes: dict[str, dict[str, Any]]
     wiki_attribute_tick_fixes: dict[str, dict[str, Any]]
     packet_part_timings: dict[str, dict[str, Any]]
+
 
 def _variant_parsers(variants: list[dict[str, Any]], slot: str, overrides: SlotOverrides) -> list[Any]:
     parsers: list[Any] = []
@@ -298,15 +299,16 @@ def _variant_parsers(variants: list[dict[str, Any]], slot: str, overrides: SlotO
                 )
             )
         else:
-            parsers.append(no_damage_parser(slot, reason=str(variant.get("reason", "No enemy damage is listed for this variant.",)),))
+            parsers.append(no_damage_parser(slot, reason=str(variant.get("reason", "No enemy damage is listed for this variant."))))
     return parsers
+
 
 def _variant_slot(spec: Mapping[str, Any], slot: str, overrides: SlotOverrides) -> tuple[Any, dict[str, Any]]:
     variants = spec["variants"]
     parsers = _variant_parsers(variants, slot, overrides)
     option_key = f"{slot.lower()}_variant"
 
-    def select_variant(ctx: SlotCtx, parsers=tuple(parsers), key=option_key, default=spec.get("default", 0),):
+    def select_variant(ctx: SlotCtx, parsers=tuple(parsers), key=option_key, default=spec.get("default", 0)):
         try:
             index = int(ctx.options.get(key, default))
         except (TypeError, ValueError):

@@ -25,10 +25,7 @@ from src.calculator.survival.pricing import NO_RESISTANCE_PUBLISHED
 
 #: Which refusal stands in for which column, read off the names the trace
 #: itself refuses by, so the table cannot print a token no line carries.
-_REFUSAL_PER_COLUMN = {
-    "raw": NO_RAW_PUBLISHED,
-    "resistance_met": NO_RESISTANCE_PUBLISHED,
-}
+_REFUSAL_PER_COLUMN = {"raw": NO_RAW_PUBLISHED, "resistance_met": NO_RESISTANCE_PUBLISHED}
 
 #: The column widths the table prints at, in order.
 _COLUMNS = (
@@ -54,9 +51,7 @@ def _traces(payload: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
     if "trace" in payload:
         return [("manual target", payload["trace"])]
     return [
-        (f"{index}:{row['target']['champion']}", row["trace"])
-        for index, row in enumerate(payload.get("targets", []))
-        if "trace" in row
+        (f"{index}:{row['target']['champion']}", row["trace"]) for index, row in enumerate(payload.get("targets", [])) if "trace" in row
     ]
 
 
@@ -105,9 +100,7 @@ def main() -> None:
         raise SystemExit("the request produced no traceable fight")
     if args.capture:
         captured = {"request": request, "traces": dict(traces)}
-        Path(args.capture).write_text(
-            json.dumps(captured, indent=2, sort_keys=True) + "\n", encoding="utf-8"
-        )
+        Path(args.capture).write_text(json.dumps(captured, indent=2, sort_keys=True) + "\n", encoding="utf-8")
         print(f"wrote {args.capture}")
         return
     for name, trace in traces:

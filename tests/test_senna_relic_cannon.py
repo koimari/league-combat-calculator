@@ -93,15 +93,9 @@ from src.calculator.stats import calculate_total_stats
 from tests.parse_stats import parse_stats
 
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
-_ABILITIES_ATOMS = json.loads(
-    Path("data/atoms/abilities.json").read_text(encoding="utf-8")
-)["objects"]
+_ABILITIES_ATOMS = json.loads(Path("data/atoms/abilities.json").read_text(encoding="utf-8"))["objects"]
 _SENNA_BIN_PATH = Path("data/bin/characters/senna.bin.json")
-_SENNA_BIN = (
-    json.loads(_SENNA_BIN_PATH.read_text(encoding="utf-8"))
-    if _SENNA_BIN_PATH.exists()
-    else None
-)
+_SENNA_BIN = json.loads(_SENNA_BIN_PATH.read_text(encoding="utf-8")) if _SENNA_BIN_PATH.exists() else None
 _ITEMS = json.loads(Path("data/items.json").read_text(encoding="utf-8"))
 _GOLDEN = json.loads(Path("scripts/golden_baseline.json").read_text(encoding="utf-8"))
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
@@ -278,9 +272,7 @@ class TestSourceEvidence:
         effects = _p_effects()
         assert len(effects) == 4
         assert "Weakened Soul" in effects[0]["description"]
-        assert "1% : 10% (based on level) of the target's current health" in (
-            effects[0]["description"]
-        )
+        assert "1% : 10% (based on level) of the target's current health" in (effects[0]["description"])
         assert "Mist Wraith" in effects[1]["description"]
         assert "0.75 bonus attack damage" in effects[2]["description"]
         assert "20 bonus attack range" in effects[2]["description"]
@@ -310,16 +302,10 @@ class TestSourceEvidence:
 
     def test_notes_relevant_lines_pinned(self):
         notes = _p_notes()
-        assert (
-            "Relic Cannon is only applied if the attack deals more than 0 damage."
-            in notes
-        )
+        assert "Relic Cannon is only applied if the attack deals more than 0 damage." in notes
         assert "not applied if the target is  invulnerable" in notes
         assert "The bonus damage is also not applied against  structures" in notes
-        assert (
-            "The bonus on-hit damage applies an additional stack of  Black Cleaver's Carve."
-            in notes
-        )
+        assert "The bonus on-hit damage applies an additional stack of  Black Cleaver's Carve." in notes
         assert "Attacking structures is special-cased to not grant it at all" in notes
         assert "Dealing 0 damage is valid for marking and collecting Mist" in notes
 
@@ -329,8 +315,7 @@ class TestSourceEvidence:
         atom = next(
             a
             for a in senna_atoms
-            if a["atom_id"] == "ability.current _health _damage"
-            and a["source"] == "Senna.P[0].effects[0].leveling[0].modifiers[0]"
+            if a["atom_id"] == "ability.current _health _damage" and a["source"] == "Senna.P[0].effects[0].leveling[0].modifiers[0]"
         )
         assert atom["hash"] == "154193655afce7e0"
         assert atom["values"] == [1.0, 2.0, 3.0, 4.0, 5.0, 6.0, 7.0, 8.0, 9.0, 10.0]
@@ -342,12 +327,8 @@ class TestSourceEvidence:
         # It must enter through the module-constant-with-receipt pattern
         # (the Mist constants precedent) — never a silent literal.
         senna_atoms = _ABILITIES_ATOMS["Senna"]
-        assert not any(
-            "Relic" in json.dumps(a) or "Cannon" in json.dumps(a) for a in senna_atoms
-        )
-        assert not any(
-            a["source"].startswith("Senna.P[0].effects[3]") for a in senna_atoms
-        )
+        assert not any("Relic" in json.dumps(a) or "Cannon" in json.dumps(a) for a in senna_atoms)
+        assert not any(a["source"].startswith("Senna.P[0].effects[3]") for a in senna_atoms)
 
     @pytest.mark.needs_game_files
     def test_binary_evidence_ms_steal_present_ratio_absent(self):
@@ -361,10 +342,7 @@ class TestSourceEvidence:
         passive = _SENNA_BIN["Characters/Senna/Spells/SennaPassiveAbility/SennaPassive"]
         values = {dv["name"]: dv["values"] for dv in passive["mSpell"]["DataValues"]}
         assert values["MSStealDuration"] == [0.5] * 7
-        assert not any(
-            "OnHit" in name or "ADRatio" in name or "OnHitPercent" in name
-            for name in values
-        )
+        assert not any("OnHit" in name or "ADRatio" in name or "OnHitPercent" in name for name in values)
         calcs = passive["mSpell"].get("mSpellCalculations", {})
         bonus = calcs.get("BonusOnHitDamage", {})
         parts = bonus.get("mFormulaParts", [])
@@ -375,15 +353,8 @@ class TestSourceEvidence:
 
     def test_module_declaration_names_the_gap(self):
         meta = get_champion_options_meta("Senna")
-        assert any(
-            "MODELED as 20% of TOTAL AD" in text and "SENNA_RELIC_CANNON_RULE" in text
-            for text in meta["assumptions"]
-        )
-        assert not any(
-            "Relic Cannon's on-hit 20% AD bonus physical damage is not "
-            "modeled" in text
-            for text in meta["assumptions"]
-        )
+        assert any("MODELED as 20% of TOTAL AD" in text and "SENNA_RELIC_CANNON_RULE" in text for text in meta["assumptions"])
+        assert not any("Relic Cannon's on-hit 20% AD bonus physical damage is not " "modeled" in text for text in meta["assumptions"])
         sources = {row["label"]: row for row in meta["sources"]}
         assert sources["Senna P ability entry"]["revision_id"] == 2864157
         # Only the mist option is declared today (S9's API surface).
@@ -394,31 +365,11 @@ class TestSourceEvidence:
         # Relic Cannon rider its own P2 entry (the smallest safe extension).
         _, abilities = _parse({"senna_mist_stacks": 40})
         passive = abilities["passive"]
-        assert set(passive) == {
-            "name",
-            "rank",
-            "damage_type",
-            "total_raw",
-            "parts",
-            "stat_buff",
-            "on_hit",
-            "detail",
-            "cc_reviewed",
-        }
-        assert set(passive["on_hit"]) == {
-            "name",
-            "damage_per_hit",
-            "damage_type",
-            "stacks_required",
-            "count_ability_hits",
-        }
+        assert set(passive) == {"name", "rank", "damage_type", "total_raw", "parts", "stat_buff", "on_hit", "detail", "cc_reviewed"}
+        assert set(passive["on_hit"]) == {"name", "damage_per_hit", "damage_type", "stacks_required", "count_ability_hits"}
         assert passive["on_hit"]["name"] == "Weakened Soul (mark consume)"
         assert "P2" in abilities
-        assert set(abilities["P2"]["on_hit"]) == {
-            "name",
-            "damage_per_hit",
-            "damage_type",
-        }
+        assert set(abilities["P2"]["on_hit"]) == {"name", "damage_per_hit", "damage_type"}
 
     def test_default_surface_is_rider_free_today(self):
         # The rider is INHERENT (source-backed — no option): every
@@ -432,36 +383,20 @@ class TestSourceEvidence:
             assert row is not None
             assert row["count"] == 8
             assert result["breakdown"]["auto_attacks"]["count"] == 8
-            assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == (
-                pytest.approx(104.0)
-            )
+            assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == (pytest.approx(104.0))
         assert absent["breakdown"] == empty["breakdown"]
-        seeded = _fight(
-            {"senna_mist_stacks": 40},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            one_rotation=True,
-        )
+        seeded = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0, one_rotation=True)
         assert set(seeded["breakdown"]) - set(absent["breakdown"]) == {"mist"}
         assert seeded["breakdown"]["mist"]["starting_stacks"] == 40
         # The default already seeds 40 Mist stacks, so absent vs seeded
         # carry the SAME rider per-hit; a ZERO-stack config (AD 100) vs
         # the 40-stack config (AD 130) proves the rider reads the
         # Mist-buffed parse-time total AD.
-        zero = _fight(
-            {"senna_mist_stacks": 0},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            one_rotation=True,
-        )
+        zero = _fight({"senna_mist_stacks": 0}, duration=10.0, auto_attack_uptime=1.0, one_rotation=True)
         rider_zero = _rider_row(zero)
         rider_seeded = _rider_row(seeded)
-        assert rider_zero["damage_per_hit"] == pytest.approx(
-            0.2 * 100.0 * 100.0 / 150.0
-        )
-        assert rider_seeded["damage_per_hit"] == pytest.approx(
-            rider_zero["damage_per_hit"] * 1.3
-        )
+        assert rider_zero["damage_per_hit"] == pytest.approx(0.2 * 100.0 * 100.0 / 150.0)
+        assert rider_seeded["damage_per_hit"] == pytest.approx(rider_zero["damage_per_hit"] * 1.3)
 
     def test_registered_golden_senna_fights_match_current_pipeline(self):
         # The registered Senna fights in scripts/golden_baseline.json are
@@ -470,30 +405,15 @@ class TestSourceEvidence:
         # includes the inherent rider in sustained fights.
         builds = {
             "no_items": [],
-            "physical_build": [
-                _item(n)
-                for n in ("Kraken Slayer", "Infinity Edge", "Lord Dominik's Regards")
-            ],
-            "magic_build": [
-                _item(n) for n in ("Luden's Echo", "Shadowflame", "Rabadon's Deathcap")
-            ],
-            "spellblade_build": [
-                _item(n)
-                for n in ("Trinity Force", "Infinity Edge", "Berserker's Greaves")
-            ],
+            "physical_build": [_item(n) for n in ("Kraken Slayer", "Infinity Edge", "Lord Dominik's Regards")],
+            "magic_build": [_item(n) for n in ("Luden's Echo", "Shadowflame", "Rabadon's Deathcap")],
+            "spellblade_build": [_item(n) for n in ("Trinity Force", "Infinity Edge", "Berserker's Greaves")],
         }
         registered = _GOLDEN["registered_champion_fights"]["Senna"]
         for level in (11, 18):
             for build_name, build_items in builds.items():
-                for scenario, uptime, one_rotation in (
-                    (build_name, 0.0, True),
-                    ("sustained", 1.0, False),
-                ):
-                    want = (
-                        registered[str(level)][build_name]
-                        if scenario == build_name
-                        else registered[str(level)]["sustained"][build_name]
-                    )
+                for scenario, uptime, one_rotation in ((build_name, 0.0, True), ("sustained", 1.0, False)):
+                    want = registered[str(level)][build_name] if scenario == build_name else registered[str(level)]["sustained"][build_name]
                     data = json.loads(json.dumps(_CHAMPION_DATA["Senna"]))
                     calculate_total_stats(data, level, build_items)
                     result = run_fight(
@@ -521,14 +441,10 @@ class TestSourceEvidence:
                         for key, row in result["breakdown"].items()
                         if isinstance(row, dict)
                     }
-                    got = {
-                        "breakdown_totals": totals,
-                        "total_damage": round(float(result["total_damage"]), 2),
-                    }
+                    got = {"breakdown_totals": totals, "total_damage": round(float(result["total_damage"]), 2)}
                     rider = round(float(totals.get("on_hit_ability_P2", 0.0)), 2)
                     assert got == want, (
-                        f"Senna {level} {scenario}/{build_name} golden drift "
-                        f"(re-capture baseline and explain every delta)"
+                        f"Senna {level} {scenario}/{build_name} golden drift " f"(re-capture baseline and explain every delta)"
                     )
                     if scenario == build_name:
                         # Burst fights have no autos, so the rider row is absent.
@@ -544,16 +460,8 @@ class TestSourceEvidence:
         # keeps the single mark on_hit payload, and the snapshot now also
         # carries the P2 entry with the rider payload, because the Relic
         # Cannon rides its own BUFF-phase slot with its own on_hit.
-        snapshot = _GOLDEN["champion_baselines"]["Senna"]["abilities_level_11"][
-            "passive"
-        ]
-        assert set(snapshot["on_hit"]) == {
-            "name",
-            "damage_per_hit",
-            "damage_type",
-            "stacks_required",
-            "count_ability_hits",
-        }
+        snapshot = _GOLDEN["champion_baselines"]["Senna"]["abilities_level_11"]["passive"]
+        assert set(snapshot["on_hit"]) == {"name", "damage_per_hit", "damage_type", "stacks_required", "count_ability_hits"}
         assert snapshot["on_hit"]["name"] == "Weakened Soul (mark consume)"
         # The live parse includes the P2 rider entry; the checked-in
         # baseline does not (pre-rider) — the compare gate enumerates it.
@@ -580,17 +488,9 @@ class TestSourceEvidence:
         # exists, so the formula cannot be satisfied.
         builds = {
             "no_items": [],
-            "physical_build": [
-                _item(n)
-                for n in ("Kraken Slayer", "Infinity Edge", "Lord Dominik's Regards")
-            ],
-            "magic_build": [
-                _item(n) for n in ("Luden's Echo", "Shadowflame", "Rabadon's Deathcap")
-            ],
-            "spellblade_build": [
-                _item(n)
-                for n in ("Trinity Force", "Infinity Edge", "Berserker's Greaves")
-            ],
+            "physical_build": [_item(n) for n in ("Kraken Slayer", "Infinity Edge", "Lord Dominik's Regards")],
+            "magic_build": [_item(n) for n in ("Luden's Echo", "Shadowflame", "Rabadon's Deathcap")],
+            "spellblade_build": [_item(n) for n in ("Trinity Force", "Infinity Edge", "Berserker's Greaves")],
         }
         for level in (11, 18):
             for build_name, build_items in builds.items():
@@ -626,11 +526,7 @@ class TestSourceEvidence:
                     stats["ability_power"],
                     ability_ranks=None,
                     champion_stats=stats,
-                    target_stats={
-                        "target_max_health": 2000.0,
-                        "target_current_health": 2000.0,
-                        "target_missing_health": 0.0,
-                    },
+                    target_stats={"target_max_health": 2000.0, "target_current_health": 2000.0, "target_missing_health": 0.0},
                     champion_options=None,
                 )
                 raw_per_hit = abilities["P2"]["on_hit"]["damage_per_hit"]
@@ -652,9 +548,7 @@ class TestRiderAutoPath:
         # 8 autos + Q/W/R (11 shared mark hits): the rider count is the
         # AUTO count (8), never the mark's every-2nd count (5) — the mark
         # cadence is a separate counter.
-        result = _fight(
-            {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0
-        )
+        result = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0)
         row = _rider_row(result)
         assert row is not None
         assert row["count"] == result["breakdown"]["auto_attacks"]["count"] == 8
@@ -665,9 +559,7 @@ class TestRiderAutoPath:
         # mStatFormula = total; the wiki prose "20% AD" unqualified) —
         # Mist-buffed 130 = 60 base + 40 bonus + 30 Mist, physical,
         # mitigated at the fight's effective armor.
-        result = _fight(
-            {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0
-        )
+        result = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0)
         row = _rider_row(result)
         assert row is not None
         armor = float(result["effective_armor"])
@@ -688,24 +580,18 @@ class TestRiderAutoPath:
         assert "on_hit_extra" not in passive
         assert "on_hits" not in passive
         assert passive["on_hit"]["name"] == "Weakened Soul (mark consume)"
-        result = _fight(
-            {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0
-        )
+        result = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0)
         row = _rider_row(result)
         assert row is not None
 
     def test_weakened_soul_cadence_unaffected(self):
         # The mark: 8 autos + Q/W/R = 11 shared hits -> 5 procs at the
         # per-hit share (10% of max health / 2), mitigated physical.
-        result = _fight(
-            {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0
-        )
+        result = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0)
         mark = result["breakdown"]["on_hit_ability_passive"]
         assert mark["name"] == "Weakened Soul (mark consume)"
         assert mark["count"] == 5
-        assert mark["damage_per_hit"] == pytest.approx(
-            _mitigate(0.10 * 2000.0, float(result["effective_armor"]))
-        )
+        assert mark["damage_per_hit"] == pytest.approx(_mitigate(0.10 * 2000.0, float(result["effective_armor"])))
         _, abilities = _parse({"senna_mist_stacks": 40})
         assert abilities["passive"]["on_hit"]["stacks_required"] == 2
         assert abilities["passive"]["on_hit"]["count_ability_hits"] is True
@@ -718,9 +604,7 @@ class TestRiderAutoPath:
         no_autos = _fight({"senna_mist_stacks": 40}, one_rotation=True)
         assert no_autos["breakdown"]["on_hit_ability_passive"]["count"] == 1
         assert _rider_row(no_autos) is None
-        with_autos = _fight(
-            {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0
-        )
+        with_autos = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0)
         row = _rider_row(with_autos)
         assert row is not None
         assert row["count"] == 8  # never 8 + 3 ability hits
@@ -729,12 +613,7 @@ class TestRiderAutoPath:
         # Q applies item on-hits (applies_item_on_hits: 1 hit per cast),
         # feeding the shared Kraken counter — the rider is a basic-attack
         # on-hit and must NOT add applications on Q casts.
-        result = _fight(
-            {"senna_mist_stacks": 40},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            items=[_item("Kraken Slayer")],
-        )
+        result = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0, items=[_item("Kraken Slayer")])
         row = _rider_row(result)
         assert row is not None
         assert row["count"] == result["breakdown"]["auto_attacks"]["count"]
@@ -765,8 +644,7 @@ class TestTargetAndStructureBoundaries:
         # an explicit no-structure-target flag, never silent application.
         meta = get_champion_options_meta("Senna")
         assert any(
-            "structure" in text.lower() or "0 damage" in text.lower()
-            for text in meta["assumptions"]
+            "structure" in text.lower() or "0 damage" in text.lower() for text in meta["assumptions"]
         ), "no named structure/zero-damage boundary for the rider"
 
 
@@ -778,18 +656,12 @@ class TestTargetAndStructureBoundaries:
 class TestMultipleAutos:
     def test_n_autos_n_rider_procs(self):
         for duration, want_autos in ((5.0, 4), (10.0, 8)):
-            result = _fight(
-                {"senna_mist_stacks": 40},
-                duration=duration,
-                auto_attack_uptime=1.0,
-            )
+            result = _fight({"senna_mist_stacks": 40}, duration=duration, auto_attack_uptime=1.0)
             assert result["breakdown"]["auto_attacks"]["count"] == want_autos
             row = _rider_row(result)
             assert row is not None
             assert row["count"] == want_autos
-            assert row["total_damage"] == pytest.approx(
-                row["damage_per_hit"] * want_autos
-            )
+            assert row["total_damage"] == pytest.approx(row["damage_per_hit"] * want_autos)
 
 
 # ---------------------------------------------------------------------------
@@ -801,12 +673,7 @@ class TestOneRotation:
     def test_rider_in_one_rotation_with_stream(self):
         # one_rotation keeps the auto stream (uptime 1.0 -> 8 autos): the
         # rider rides it; the mark still shares the Q/W/R hits.
-        result = _fight(
-            {"senna_mist_stacks": 40},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            one_rotation=True,
-        )
+        result = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0, one_rotation=True)
         row = _rider_row(result)
         assert row is not None
         assert row["count"] == 8
@@ -845,17 +712,10 @@ class TestApiValidation:
     def test_unknown_rider_option_keys_rejected_today(self):
         # No rider option is declared: any spelling fails closed with the
         # named 400 receipt (never silently accepted).
-        for key in (
-            "senna_relic_cannon",
-            "relic_cannon",
-            "senna_rider",
-            "relic_cannon_model",
-        ):
+        for key in ("senna_relic_cannon", "relic_cannon", "senna_rider", "relic_cannon_model"):
             response = _api({key: True})
             assert response.status_code == 400
-            assert response.get_json()["error"] == (
-                f"champion_options contains unknown option {key}"
-            )
+            assert response.get_json()["error"] == (f"champion_options contains unknown option {key}")
         response = _api({"senna_mist_stacks": 40})
         assert response.status_code == 200
 
@@ -883,40 +743,18 @@ class TestApiValidation:
         # No-takedown fight (target survives): full and score_only agree
         # byte-for-byte across the breakdown, totals, and resource ledger
         # — the surface the rider row must join without divergence.
-        full = _fight(
-            {"senna_mist_stacks": 40},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            one_rotation=True,
-            target_health=5000.0,
-        )
+        full = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0, one_rotation=True, target_health=5000.0)
         scored = _fight(
-            {"senna_mist_stacks": 40},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            one_rotation=True,
-            score_only=True,
-            target_health=5000.0,
+            {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0, one_rotation=True, score_only=True, target_health=5000.0
         )
         assert full["breakdown"] == scored["breakdown"]
         assert full["total_damage"] == scored["total_damage"]
         assert full["resource_ledger"] == scored["resource_ledger"]
 
     def test_rider_row_score_parity(self):
-        full = _fight(
-            {"senna_mist_stacks": 40},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            one_rotation=True,
-            target_health=5000.0,
-        )
+        full = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0, one_rotation=True, target_health=5000.0)
         scored = _fight(
-            {"senna_mist_stacks": 40},
-            duration=10.0,
-            auto_attack_uptime=1.0,
-            one_rotation=True,
-            score_only=True,
-            target_health=5000.0,
+            {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=1.0, one_rotation=True, score_only=True, target_health=5000.0
         )
         assert _rider_row(full) is not None
         assert _rider_row(full) == _rider_row(scored)
@@ -932,9 +770,7 @@ class TestUnchangedBoundaries:
         # The souls ledger (P3) rides beside the rider: seeded 40,
         # kind souls, mana account intact — with and without autos.
         for uptime in (0.0, 1.0):
-            result = _fight(
-                {"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=uptime
-            )
+            result = _fight({"senna_mist_stacks": 40}, duration=10.0, auto_attack_uptime=uptime)
             ledger = result["resource_ledger"]
             assert ledger["kind"] == "mana"
             souls = ledger.get("souls")
@@ -953,10 +789,7 @@ class TestUnchangedBoundaries:
             "count_ability_hits": True,
         }
         # The mist stat buff is unchanged: +30 AD / +20% crit / +40 range.
-        assert abilities["passive"]["stat_buff"] == {
-            "bonus_attack_damage": 30.0,
-            "critical_strike_chance": 20.0,
-        }
+        assert abilities["passive"]["stat_buff"] == {"bonus_attack_damage": 30.0, "critical_strike_chance": 20.0}
 
     def test_q_w_r_damage_unchanged(self):
         # Rank-5 Q/W/R at 40 Mist stacks (bonus AD 70): the rider adds no
@@ -964,23 +797,17 @@ class TestUnchangedBoundaries:
         _, abilities = _parse({"senna_mist_stacks": 40})
         assert (
             abilities["Q"]["total_raw"]
-            == pytest.approx(
-                _resolve("Q", "Physical Damage", 4, {"bonus_attack_damage": 70.0})
-            )
+            == pytest.approx(_resolve("Q", "Physical Damage", 4, {"bonus_attack_damage": 70.0}))
             == pytest.approx(172.0)
         )
         assert (
             abilities["W"]["total_raw"]
-            == pytest.approx(
-                _resolve("W", "Physical Damage", 4, {"bonus_attack_damage": 70.0})
-            )
+            == pytest.approx(_resolve("W", "Physical Damage", 4, {"bonus_attack_damage": 70.0}))
             == pytest.approx(293.0)
         )
         assert (
             abilities["R"]["total_raw"]
-            == pytest.approx(
-                _resolve("R", "Physical Damage", 2, {"bonus_attack_damage": 70.0})
-            )
+            == pytest.approx(_resolve("R", "Physical Damage", 2, {"bonus_attack_damage": 70.0}))
             == pytest.approx(630.5)
         )
 
@@ -988,22 +815,13 @@ class TestUnchangedBoundaries:
         # Kraken: the shared counter (4 autos + 1 Q application = 5 hits)
         # procs once; the mark still counts ability hits.  The rider (once
         # modeled) must not feed the item counter.
-        result = _fight(
-            {"senna_mist_stacks": 40},
-            duration=5.0,
-            auto_attack_uptime=1.0,
-            items=[_item("Kraken Slayer")],
-        )
+        result = _fight({"senna_mist_stacks": 40}, duration=5.0, auto_attack_uptime=1.0, items=[_item("Kraken Slayer")])
         assert result["breakdown"]["on_hit_Kraken Slayer"]["count"] == 1
         assert result["breakdown"]["on_hit_Kraken Slayer"]["damage_type"] == "physical"
         assert result["breakdown"]["on_hit_ability_passive"]["count"] == 3
         # Q's applies_item_on_hits declaration is unchanged.
         _, abilities = _parse({"senna_mist_stacks": 40})
-        assert abilities["Q"]["applies_item_on_hits"] == {
-            "effectiveness": 1.0,
-            "hits": 1,
-            "triggers": ("on_hit", "on_attack"),
-        }
+        assert abilities["Q"]["applies_item_on_hits"] == {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")}
 
     def test_vayne_w_consumer_untouched(self):
         # The engine's every-3rd-hit consumer (Vayne W) prices the same

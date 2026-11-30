@@ -18,8 +18,10 @@ COVERAGE_CHANNELS = frozenset({"starting_revive_defense", "self_shield_events", 
 
 _RESTATED_FACTS = ("REVIEW_STATUS", "PACKET_SPEC")
 
+
 def default_coverage(slots: Mapping[str, Any]) -> dict[str, str]:
     return {slot: ("modeled" if slot in slots else "out_of_scope") for slot in REQUIRED_CHAMPION_SLOTS}
+
 
 def coverage(*, no_damage: str = "", out_of_scope: str = "") -> dict[str, str]:
     named = no_damage + out_of_scope
@@ -31,6 +33,7 @@ def coverage(*, no_damage: str = "", out_of_scope: str = "") -> dict[str, str]:
     stated = dict.fromkeys(no_damage, "no_damage")
     stated.update(dict.fromkeys(out_of_scope, "out_of_scope"))
     return {slot: stated.get(slot, "modeled") for slot in REQUIRED_CHAMPION_SLOTS}
+
 
 @dataclass(frozen=True, slots=True)
 class ChampionModuleContract:
@@ -51,6 +54,7 @@ class ChampionModuleContract:
     cc_kinds: dict[str, str] = field(default_factory=dict)
     ultimate_recasts: bool = False
     stat_conversion: BonusHealthConversion | None = None
+
 
 class DeclarationSites(NamedTuple):
     module: ModuleType

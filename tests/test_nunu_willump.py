@@ -12,13 +12,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Nunu & Willump")
-        assert nunu_willump.MODULE_CC == {
-            "Q": "none",
-            "W": "immobilize",
-            "E": "slow",
-            "R": "slow",
-            "P": "none",
-        }
+        assert nunu_willump.MODULE_CC == {"Q": "none", "W": "immobilize", "E": "slow", "R": "slow", "P": "none"}
         # Q's devour stun-and-pull is gated on killing a minion or a
         # small/medium monster; against the fight's champion target it
         # "deals magic damage and the heal is reduced to 60%".
@@ -29,9 +23,7 @@ class TestReviewedCrowdControl:
         # un-narrowed "immobilize" states.
         assert "knocking them up for 0.5 : 0.75" in cc_review.slot_text(data, "W")
         assert "subsequently stunning them" in cc_review.slot_text(data, "W")
-        assert "enemies hit 3 times are slowed for 1 second" in cc_review.slot_text(
-            data, "E"
-        )
+        assert "enemies hit 3 times are slowed for 1 second" in cc_review.slot_text(data, "E")
         assert "will remain slowed" in cc_review.slot_text(data, "R")
         # P is absent: Call of the Freljord is an attack-speed buff with no
         # damage row of its own.

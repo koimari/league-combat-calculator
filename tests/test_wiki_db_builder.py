@@ -38,10 +38,7 @@ def test_the_built_database_answers_the_readers_query(tmp_path, monkeypatch):
     db = tmp_path / "league-wiki.sqlite3"
     batches = [
         [_page(7, "Fixture", 123, "2026-01-01T00:00:00Z")],
-        [
-            _page(8, "Other", 456, "2026-02-02T00:00:00Z"),
-            _page(9, "Revisionless", None),
-        ],
+        [_page(8, "Other", 456, "2026-02-02T00:00:00Z"), _page(9, "Revisionless", None)],
     ]
     with _stub_wiki_api(batches) as client:
         written = decompose_wiki.build_wiki_db(db, client)
@@ -61,10 +58,7 @@ def test_a_failed_fetch_leaves_no_database_behind(tmp_path):
     def handler(request: httpx.Request) -> httpx.Response:
         return httpx.Response(503)
 
-    with (
-        httpx.Client(transport=httpx.MockTransport(handler)) as client,
-        pytest.raises(httpx.HTTPStatusError),
-    ):
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client, pytest.raises(httpx.HTTPStatusError):
         decompose_wiki.build_wiki_db(db, client)
 
     assert not db.exists()

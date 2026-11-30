@@ -7,13 +7,15 @@ from ..ability_prose import CachedSentence
 from .engine import BUFF, SlotCtx, build_parser
 from .module_helpers import ability_slot, named_damage, no_damage, ranked_slot
 from .shared_mechanics import multi_pass_damage
-from .slot_extract import (ability_name, extract_named, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_named, find_named_leveling, sum_modifiers
 
-def _level_scaling(ability: dict[str, Any], occurrence: int, level: int, stats: dict[str, float], *, target: dict[str, float],) -> float:
+
+def _level_scaling(ability: dict[str, Any], occurrence: int, level: int, stats: dict[str, float], *, target: dict[str, float]) -> float:
     leveling = find_named_leveling(ability, "Per-Level Scaling", occurrence)
     if leveling is None:
         return 0.0
     return sum_modifiers(leveling, level, stats, target)
+
 
 @ability_slot()
 def _new_destiny(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -33,11 +35,9 @@ def _new_destiny(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None
             "damage_ratio": total_ratio / 100.0,
             "damage_type": "physical",
         }
-        entry["detail"] = (
-            f"{total_ratio:g}% AD across the authored pellet cone; critical pellet "
-            f"branch={'on' if critical else 'off'}."
-        )
+        entry["detail"] = f"{total_ratio:g}% AD across the authored pellet cone; critical pellet " f"branch={'on' if critical else 'off'}."
     return entry
+
 
 _end_of_line = multi_pass_damage(
     "physical",
@@ -46,10 +46,7 @@ _end_of_line = multi_pass_damage(
 )
 
 _smoke_screen = named_damage(
-    "Magic Damage",
-    "magic",
-    time_offset=0.25,
-    detail="Impact damage plus 4-second nearsight cloud; slow/vision are utility.",
+    "Magic Damage", "magic", time_offset=0.25, detail="Impact damage plus 4-second nearsight cloud; slow/vision are utility."
 )
 
 _TRUE_GRIT = CachedSentence(
@@ -59,6 +56,7 @@ _TRUE_GRIT = CachedSentence(
         "and cap ('a stack of True Grit for N seconds, stacking up to N times')"
     ),
 )
+
 
 @ranked_slot
 def _quickdraw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -98,6 +96,7 @@ def _quickdraw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, An
     if entry is not None:
         entry["stat_buff"] = {"armor": armor, "magic_resistance": mr}
     return entry
+
 
 _quickdraw.phase = BUFF
 

@@ -7,8 +7,10 @@ from typing import Any
 
 from .. import healing_helpers as _healing
 
+
 def heal_receipt_order(event: dict[str, Any]) -> tuple[float, str]:
     return (event["time"], event["source"])
+
 
 @dataclass(frozen=True, slots=True)
 class SelfHealCtx:
@@ -23,9 +25,11 @@ class SelfHealCtx:
         return _healing.payments(anchor, source, self.damage_events, self.cast_timeline)
 
     def ranked_rows(self, slot: str, *attributes: str) -> tuple[float, ...]:
-        return _healing.ranked_rows(self.champion_data, self.ability_damages, self.champion_stats, slot, *attributes,)
+        return _healing.ranked_rows(self.champion_data, self.ability_damages, self.champion_stats, slot, *attributes)
+
 
 SelfHealResolver = Callable[[SelfHealCtx], list[dict[str, Any]]]
+
 
 @dataclass(frozen=True, slots=True)
 class ChampionHealingRule:
@@ -37,12 +41,14 @@ class ChampionHealingRule:
             raise RuntimeError(f"{self.champion_name} has no champion-local healing resolver")
         return self.resolver(ctx)
 
-def declare_healing_rule(champion_name: str, resolver: SelfHealResolver,) -> ChampionHealingRule:
+
+def declare_healing_rule(champion_name: str, resolver: SelfHealResolver) -> ChampionHealingRule:
     if resolver is None:
         raise RuntimeError(f"{champion_name!r} declares SELF_HEALING_RULE without a resolver")
     return ChampionHealingRule(champion_name=champion_name, resolver=resolver)
 
-def self_healing_rule(champion_name: str,) -> Callable[[SelfHealResolver], ChampionHealingRule]:
+
+def self_healing_rule(champion_name: str) -> Callable[[SelfHealResolver], ChampionHealingRule]:
 
     def declare(resolver: SelfHealResolver) -> ChampionHealingRule:
         @functools.wraps(resolver)

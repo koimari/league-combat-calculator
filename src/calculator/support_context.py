@@ -11,6 +11,7 @@ from .roster_composition import Combatant
 from .support_event_view import _bus_streams, _support_triggers, require_event_view
 from .trigger_stream import Trigger
 
+
 @dataclass(frozen=True)
 class SupportCtx:
     attacker: Combatant
@@ -27,6 +28,7 @@ class SupportCtx:
     def producer(self, mechanic: AllyProducer) -> AllyPacketSlot | None:
         return _producer(self.slots, mechanic)
 
+
 @dataclass(frozen=True)
 class _TriggerMoment:
     ctx: SupportCtx
@@ -34,17 +36,16 @@ class _TriggerMoment:
     target: Combatant
     time: float
 
+
 @dataclass(frozen=True)
 class _ControlMoment:
     ctx: SupportCtx
     cc: Trigger
     time: float
 
+
 def _context(
-    attacker: Combatant,
-    result: Mapping[str, Any],
-    all_actors: list[Combatant],
-    trigger_effects: Iterable[Mapping[str, Any]],
+    attacker: Combatant, result: Mapping[str, Any], all_actors: list[Combatant], trigger_effects: Iterable[Mapping[str, Any]]
 ) -> SupportCtx:
     names = _item_names(attacker)
     require_event_view(result, names)

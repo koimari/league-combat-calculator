@@ -87,21 +87,12 @@ def build_commands(
 def _backup_files(out_dir: str | Path) -> list[Path]:
     """Existing backup files in the output directory, newest first."""
     matches = []
-    matches.extend(
-        path
-        for path in Path(out_dir).glob(f"{BACKUP_PREFIX}-*")
-        if _TIMESTAMP_PATTERN.match(path.name)
-    )
+    matches.extend(path for path in Path(out_dir).glob(f"{BACKUP_PREFIX}-*") if _TIMESTAMP_PATTERN.match(path.name))
     matches.sort(key=lambda p: p.name, reverse=True)
     return matches
 
 
-def apply_retention(
-    out_dir: str | Path,
-    retention: int,
-    *,
-    dry_run: bool = False,
-) -> list[Path]:
+def apply_retention(out_dir: str | Path, retention: int, *, dry_run: bool = False) -> list[Path]:
     """Prune backups beyond the newest ``retention``; returns deleted paths."""
     if retention < 0:
         raise ValueError("retention must be >= 0")
@@ -119,35 +110,18 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--database-url", default=os.environ.get("DATABASE_URL", ""))
     parser.add_argument("--redis-url", default=os.environ.get("REDIS_URL", ""))
     parser.add_argument("--out-dir", default="backups", help="backup output directory")
-    parser.add_argument(
-        "--retention", type=int, default=7, help="keep this many newest backups"
-    )
-    parser.add_argument(
-        "--include-redis",
-        action="store_true",
-        help="also run `redis-cli SAVE` when REDIS_URL is configured",
-    )
-    parser.add_argument(
-        "--dry-run",
-        action="store_true",
-        help="print the plan without executing anything",
-    )
+    parser.add_argument("--retention", type=int, default=7, help="keep this many newest backups")
+    parser.add_argument("--include-redis", action="store_true", help="also run `redis-cli SAVE` when REDIS_URL is configured")
+    parser.add_argument("--dry-run", action="store_true", help="print the plan without executing anything")
     args = parser.parse_args(argv)
 
     out_dir = Path(args.out_dir)
-    commands = build_commands(
-        args.database_url,
-        out_dir,
-        include_redis=args.include_redis,
-        redis_url=args.redis_url,
-    )
+    commands = build_commands(args.database_url, out_dir, include_redis=args.include_redis, redis_url=args.redis_url)
     kind, source = _resolve_target(args.database_url)
     print(f"[backup_db] kind={kind} source={source}")
     if kind == "sqlite" and not Path(source).exists():
         print(
-            f"[backup_db] warning: SQLite source {source} does not exist yet; "
-            "the backup will produce an empty database",
-            file=sys.stderr,
+            f"[backup_db] warning: SQLite source {source} does not exist yet; " "the backup will produce an empty database", file=sys.stderr
         )
     for command in commands:
         print(f"[backup_db] {'dry-run' if args.dry_run else 'run'}: {command}")
@@ -164,13 +138,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.retention > 0 or not commands:
         doomed = apply_retention(out_dir, args.retention, dry_run=args.dry_run)
         for path in doomed:
-            print(
-                f"[backup_db] {'would delete' if args.dry_run else 'deleted'}: {path}"
-            )
-    print(
-        f"[backup_db] {'planned' if args.dry_run else 'completed'}: "
-        f"{len(commands)} command(s), {args.retention} retained"
-    )
+            print(f"[backup_db] {'would delete' if args.dry_run else 'deleted'}: {path}")
+    print(f"[backup_db] {'planned' if args.dry_run else 'completed'}: " f"{len(commands)} command(s), {args.retention} retained")
     if args.include_redis and args.redis_url:
         print(
             "[backup_db] note: the Redis result cache is derived/rebuildable; "

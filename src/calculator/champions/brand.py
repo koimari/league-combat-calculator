@@ -7,15 +7,16 @@ from .engine import SlotCtx, build_parser
 from .module_helpers import ability_slot, delayed_damage, ranked_slot
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, pct_health_per_hit,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, pct_health_per_hit
 from .slotlib import simple_damage
 
-_ABLAZE_DOT_PCT_MAX_HP = (data_value(spell_object("Brand", "BrandPassive"), "PercentHealthDamage") / 100.0)
+_ABLAZE_DOT_PCT_MAX_HP = data_value(spell_object("Brand", "BrandPassive"), "PercentHealthDamage") / 100.0
 
 _ABLAZE_DURATION_S = 4.0
 _ABLAZE_MAX_STACKS = 3
 
 _W_ERUPTION_FROM_CAST_START_S = 0.891
+
 
 def _r_bounces(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> int:
     ratio = extract_value(ability, "Total Single-Target Damage", rank) / (extract_value(ability, "Magic Damage", rank))
@@ -24,13 +25,15 @@ def _r_bounces(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> int:
         raise ValueError(f"Brand R: single-target total over per-bounce damage is {ratio}, " "not a whole bounce count")
     return max(1, min(cap, int(ctx.option("r_bounces"))))
 
+
 @ranked_slot
 def _pyroclasm(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     per_bounce = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     total = per_bounce * _r_bounces(ctx, ability, rank)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
-    entry["parts"] = (DamagePart("magic", per_bounce, count=_r_bounces(ctx, ability, rank), time_offset=0.0, hit_interval=0.15,),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
+    entry["parts"] = (DamagePart("magic", per_bounce, count=_r_bounces(ctx, ability, rank), time_offset=0.0, hit_interval=0.15),)
     return entry
+
 
 @ability_slot()
 def _blaze(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -48,12 +51,7 @@ def _blaze(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
 
     if applications >= _ABLAZE_MAX_STACKS:
         detonation = pct_health_per_hit(
-            ability,
-            "Max Health Damage",
-            ctx.level,
-            ctx.target,
-            ap=ctx.stat("ability_power"),
-            ap_ratio_per_100=True,
+            ability, "Max Health Damage", ctx.level, ctx.target, ap=ctx.stat("ability_power"), ap_ratio_per_100=True
         )
         if detonation is None:
             raise ValueError("Brand P: 'Max Health Damage' is missing from the ability " "JSON — cannot compute the Blaze detonation")
@@ -73,11 +71,12 @@ def _blaze(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         "dot_stack_count": stacks,
     }
 
+
 MODULE_CC = {"E": "none", "W": "none", "P": "none", "Q": CC_PER_PART, "R": CC_PER_PART}
 
 SLOTS = {
     "Q": simple_damage(attr="Magic Damage", dmg_type="magic"),
-    "W": delayed_damage(delay=_W_ERUPTION_FROM_CAST_START_S, attr="Increased Damage", dmg_type="magic",),
+    "W": delayed_damage(delay=_W_ERUPTION_FROM_CAST_START_S, attr="Increased Damage", dmg_type="magic"),
     "E": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": _pyroclasm,
     "P": _blaze,

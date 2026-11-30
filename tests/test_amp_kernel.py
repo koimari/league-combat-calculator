@@ -42,22 +42,10 @@ import pytest
 
 from src.calculator.ally_packet_shape import _declared_authorities, producer_item
 from src.calculator.program.capability import arming_stacking
-from src.calculator.program.compile import (
-    WalkCompiler,
-    action_from_event,
-    modifier_delivery_receipt,
-    pair_resistance_baselines,
-)
-from src.calculator.survival import (
-    ActionKind,
-    support_transition_rank,
-)
+from src.calculator.program.compile import WalkCompiler, action_from_event, modifier_delivery_receipt, pair_resistance_baselines
+from src.calculator.survival import ActionKind, support_transition_rank
 from src.calculator.survival.action_families import DamageAction
-from src.calculator.survival.compile import (
-    UncompilableActionError,
-    unrepresentable_modifier_receipt,
-    unrepresentable_template_receipt,
-)
+from src.calculator.survival.compile import UncompilableActionError, unrepresentable_modifier_receipt, unrepresentable_template_receipt
 from src.calculator.trigger_stream import HolderStacking
 from tests.kernel_coverage import _reached_keys
 from tests.kernel_fixtures import Holder, KernelFixture, _differing_leaves
@@ -82,11 +70,7 @@ def aura_armed_producers() -> frozenset[str]:
     evaluation — so it refuses instead of arming a second curse the walk
     would have dropped.
     """
-    return frozenset(
-        source
-        for source, (_mechanic, stacking) in arming_stacking().items()
-        if stacking is HolderStacking.IDEMPOTENT_AURA
-    )
+    return frozenset(source for source, (_mechanic, stacking) in arming_stacking().items() if stacking is HolderStacking.IDEMPOTENT_AURA)
 
 
 def compilable_producers() -> frozenset[str]:
@@ -145,14 +129,7 @@ class AmpFixture:
             champion="Ahri",
             items=(),
             enemies=enemies,
-            allies=(
-                Holder(
-                    self.champion,
-                    items=self.items,
-                    role=self.role,
-                    ally_effects=True,
-                ),
-            ),
+            allies=(Holder(self.champion, items=self.items, role=self.role, ally_effects=True),),
         )
 
 
@@ -175,39 +152,10 @@ AMP_FIXTURES = (
     AmpFixture("command_ally", _COMMAND_BUILD, "ally", "Pantheon", "support"),
     AmpFixture("scan_candidate", _SCAN_BUILD, "candidate", "Ahri"),
     AmpFixture("scan_ally", _SCAN_BUILD, "ally", "Pantheon", "support"),
-    AmpFixture(
-        "bubble_candidate",
-        _BUBBLE_BUILD,
-        "candidate",
-        "Lulu",
-        "support",
-        expected_receipts=_ON_HIT_REFUSAL,
-    ),
-    AmpFixture(
-        "bubble_ally",
-        _BUBBLE_BUILD,
-        "ally",
-        "Lulu",
-        "support",
-        expected_receipts=_ON_HIT_REFUSAL,
-        invariant=True,
-    ),
-    AmpFixture(
-        "aura_candidate",
-        _AURA_BUILD,
-        "candidate",
-        "Ahri",
-        expected_receipts=_AURA_REFUSAL,
-    ),
-    AmpFixture(
-        "aura_ally",
-        _AURA_BUILD,
-        "ally",
-        "Pantheon",
-        "support",
-        expected_receipts=_AURA_REFUSAL,
-        invariant=True,
-    ),
+    AmpFixture("bubble_candidate", _BUBBLE_BUILD, "candidate", "Lulu", "support", expected_receipts=_ON_HIT_REFUSAL),
+    AmpFixture("bubble_ally", _BUBBLE_BUILD, "ally", "Lulu", "support", expected_receipts=_ON_HIT_REFUSAL, invariant=True),
+    AmpFixture("aura_candidate", _AURA_BUILD, "candidate", "Ahri", expected_receipts=_AURA_REFUSAL),
+    AmpFixture("aura_ally", _AURA_BUILD, "ally", "Pantheon", "support", expected_receipts=_AURA_REFUSAL, invariant=True),
 )
 
 
@@ -240,9 +188,7 @@ def _walk_both_capturing(fixture: AmpFixture):
     return legacy, fast, context, frozenset(raised)
 
 
-@pytest.mark.parametrize(
-    "fixture", AMP_FIXTURES, ids=[fixture.name for fixture in AMP_FIXTURES]
-)
+@pytest.mark.parametrize("fixture", AMP_FIXTURES, ids=[fixture.name for fixture in AMP_FIXTURES])
 def test_the_compiled_amp_lane_equals_the_receipt_walk(fixture):
     """The whole scoring receipt, both walks, for every amp fixture.
 
@@ -253,13 +199,11 @@ def test_the_compiled_amp_lane_equals_the_receipt_walk(fixture):
     """
     legacy, fast, context, receipts = _walk_both_capturing(fixture)
     assert _differing_leaves(legacy, fast) == (), (
-        f"{fixture.name}: the compiled lane diverged from the receipt walk. "
-        "A divergent compiled lane may not ship (H5)."
+        f"{fixture.name}: the compiled lane diverged from the receipt walk. " "A divergent compiled lane may not ship (H5)."
     )
     assert fast == legacy
     assert receipts == fixture.expected_receipts, (
-        f"{fixture.name}: the score path's named refusals moved. "
-        f"expected {sorted(fixture.expected_receipts)}, got {sorted(receipts)}"
+        f"{fixture.name}: the score path's named refusals moved. " f"expected {sorted(fixture.expected_receipts)}, got {sorted(receipts)}"
     )
     assert context.uncompilable is fixture.invariant
 
@@ -282,10 +226,7 @@ def test_every_modifier_producer_is_reached_from_both_sides():
         candidate |= reached_candidate
         ally |= reached_ally
     missing = sorted(
-        (producer, side)
-        for producer in required
-        for side, reached in (("candidate", candidate), ("ally", ally))
-        if producer not in reached
+        (producer, side) for producer in required for side, reached in (("candidate", candidate), ("ally", ally)) if producer not in reached
     )
     assert not missing, f"producers no amp fixture reaches: {missing}"
 
@@ -309,9 +250,7 @@ def test_the_aura_is_the_only_producer_the_compiled_lane_refuses():
     assert refused == aura
     # And the item every one of those producers hangs on has a fixture on
     # both sides, so the refusal is exercised rather than merely declared.
-    assert {producer_item(source) for source in aura} <= {
-        name for fixture in AMP_FIXTURES for name in fixture.items
-    }
+    assert {producer_item(source) for source in aura} <= {name for fixture in AMP_FIXTURES for name in fixture.items}
 
 
 # ---------------------------------------------------------------------------
@@ -353,19 +292,10 @@ def test_the_template_refusal_admits_the_kind_and_still_names_its_own():
     """
     assert unrepresentable_template_receipt(_template()) is None
     assert unrepresentable_template_receipt(_template(persistent=True)) is None
-    assert (
-        unrepresentable_template_receipt(_template(amount_formula=lambda *_: 1.0))
-        == "modifier_amount_formula"
-    )
-    assert (
-        unrepresentable_template_receipt(_template(_deferred=True))
-        == "deferred_transition"
-    )
+    assert unrepresentable_template_receipt(_template(amount_formula=lambda *_: 1.0)) == "modifier_amount_formula"
+    assert unrepresentable_template_receipt(_template(_deferred=True)) == "deferred_transition"
     # Every other kind is still refused, and a shield's duration still is.
-    assert (
-        unrepresentable_template_receipt(_template(kind="on_hit_magic"))
-        == "support_kind=on_hit_magic"
-    )
+    assert unrepresentable_template_receipt(_template(kind="on_hit_magic")) == "support_kind=on_hit_magic"
     assert unrepresentable_modifier_receipt(_template()) is None
 
 
@@ -387,11 +317,7 @@ def test_the_compiled_modifier_action_matches_the_receipt_builder():
     compiler.add_support_templates([template], 1, index_of)
     (compiled,) = compiler.actions
     receipted = action_from_event(
-        template,
-        support_transition_rank(template),
-        index_of["enemy:Subject"],
-        index_of,
-        subject_id="enemy:Subject",
+        template, support_transition_rank(template), index_of["enemy:Subject"], index_of, subject_id="enemy:Subject"
     )
     assert compiled.kind is ActionKind.DAMAGE_MODIFIER
     assert receipted.kind is ActionKind.DAMAGE_MODIFIER
@@ -463,10 +389,7 @@ def test_a_light_ledger_row_cannot_carry_a_modifier():
     assert modifier_delivery_receipt((plain,)) is None
     assert modifier_delivery_receipt((modifier_only,)) is None
     assert modifier_delivery_receipt((light_only,)) is None
-    assert (
-        modifier_delivery_receipt((modifier_only, light_only))
-        == "modifier_over_light_ledger"
-    )
+    assert modifier_delivery_receipt((modifier_only, light_only)) == "modifier_over_light_ledger"
     both = WalkCompiler()
     both.staged_modifier = True
     both.unclassified_delivery = True
@@ -484,10 +407,6 @@ def test_the_resistance_baselines_have_one_home():
     ``support_resistance_reduction_unavailable`` rather than inventing a
     ratio — and a non-finite figure is an absence too.
     """
-    assert pair_resistance_baselines(
-        {"effective_armor": 80.0, "effective_mr": 45.5}
-    ) == (80.0, 45.5)
+    assert pair_resistance_baselines({"effective_armor": 80.0, "effective_mr": 45.5}) == (80.0, 45.5)
     assert pair_resistance_baselines({}) == (None, None)
-    assert pair_resistance_baselines(
-        {"effective_armor": float("inf"), "effective_mr": "not a number"}
-    ) == (None, None)
+    assert pair_resistance_baselines({"effective_armor": float("inf"), "effective_mr": "not a number"}) == (None, None)

@@ -5,8 +5,20 @@ from typing import Protocol
 
 from ..champions.inputs import champion_stat
 from ..item_behavior import (
-    AtLeast, Basis, BehaviorRule, BuildContext, DamageFormula, EngineLane, KernelField, LevelSteppedRate, MeleeRangedSplit,
-    NoFloor, NoScaling, Term, TimesMissingHealth, TimesValue,
+    AtLeast,
+    Basis,
+    BehaviorRule,
+    BuildContext,
+    DamageFormula,
+    EngineLane,
+    KernelField,
+    LevelSteppedRate,
+    MeleeRangedSplit,
+    NoFloor,
+    NoScaling,
+    Term,
+    TimesMissingHealth,
+    TimesValue,
 )
 from ..item_effects import DamageInputs
 from ..value_ref import resolve
@@ -23,6 +35,7 @@ _STAT_BASES: Mapping[Basis, str] = {
     Basis.HOLDER_BONUS_HEALTH: "bonus_health",
 }
 
+
 def basis_value(basis: Basis, inputs: DamageInputs) -> float:
     stat = _STAT_BASES.get(basis)
     if stat is not None:
@@ -32,7 +45,7 @@ def basis_value(basis: Basis, inputs: DamageInputs) -> float:
     if basis is Basis.PER_LEVEL:
         return float(inputs.level)
     if basis is Basis.HOLDER_CRIT_FRACTION:
-        return min(float(champion_stat(inputs.champion_stats, "critical_strike_chance")) / 100.0, 1.0,)
+        return min(float(champion_stat(inputs.champion_stats, "critical_strike_chance")) / 100.0, 1.0)
     if basis is Basis.TARGET_MAX_HEALTH:
         return float(inputs.target_max_health)
     if basis is Basis.TARGET_CURRENT_HEALTH:
@@ -41,11 +54,13 @@ def basis_value(basis: Basis, inputs: DamageInputs) -> float:
         return max(0.0, float(inputs.target_max_health - inputs.target_current_health))
     raise InterpretationError(f"{basis.value} has no reading in DamageInputs; a new basis is a new " "branch here, never a silent zero")
 
+
 def _split_rates(coefficient: object, ctx: BuildContext) -> tuple[float, float]:
     if isinstance(coefficient, MeleeRangedSplit):
-        return (resolve(coefficient.melee, ctx.level), resolve(coefficient.ranged, ctx.level),)
+        return (resolve(coefficient.melee, ctx.level), resolve(coefficient.ranged, ctx.level))
     rate = resolve(coefficient, ctx.level)
     return (rate, rate)
+
 
 def _stepped_rates(stepped: LevelSteppedRate, ctx: BuildContext) -> tuple[float, float]:
     threshold = int(resolve(stepped.from_level, ctx.level))
@@ -56,12 +71,15 @@ def _stepped_rates(stepped: LevelSteppedRate, ctx: BuildContext) -> tuple[float,
     per_level = _split_rates(stepped.per_level, ctx)
     return (bases[0] + per_level[0] * steps, bases[1] + per_level[1] * steps)
 
+
 def _resolved_coefficient(term: Term, ctx: BuildContext) -> tuple[float, float]:
     if isinstance(term.coefficient, LevelSteppedRate):
         return _stepped_rates(term.coefficient, ctx)
     return _split_rates(term.coefficient, ctx)
 
-_PROBE_INPUTS = DamageInputs(champion_stats={}, level=1, is_melee=True, target_max_health=0.0, target_current_health=0.0,)
+
+_PROBE_INPUTS = DamageInputs(champion_stats={}, level=1, is_melee=True, target_max_health=0.0, target_current_health=0.0)
+
 
 def compile_formula(formula: DamageFormula, ctx: BuildContext) -> Callable[[DamageInputs], float]:
     resolved: tuple[tuple[float, float, Basis], ...] = tuple((*_resolved_coefficient(term, ctx), term.basis) for term in formula.terms)
@@ -73,9 +91,7 @@ def compile_formula(formula: DamageFormula, ctx: BuildContext) -> Callable[[Dama
         raise InterpretationError(f"{ctx.owner}: {type(floor).__name__} is not a declared floor shape")
     factor = _scaling_factor(formula, ctx)
     missing_health_bonus = (
-        resolve(formula.scaling.bonus_at_full_missing, ctx.level)
-        if isinstance(formula.scaling, TimesMissingHealth)
-        else None
+        resolve(formula.scaling.bonus_at_full_missing, ctx.level) if isinstance(formula.scaling, TimesMissingHealth) else None
     )
 
     def raw(inputs: DamageInputs) -> float:
@@ -94,6 +110,7 @@ def compile_formula(formula: DamageFormula, ctx: BuildContext) -> Callable[[Dama
 
     return raw
 
+
 def _scaling_factor(formula: DamageFormula, ctx: BuildContext) -> float | None:
     scaling = formula.scaling
     if isinstance(scaling, (NoScaling, TimesMissingHealth)):
@@ -105,30 +122,26 @@ def _scaling_factor(formula: DamageFormula, ctx: BuildContext) -> float | None:
         "a new member is a new branch here, never a silently unscaled sum"
     )
 
+
 def reads_target_current_health(formula: DamageFormula) -> bool:
     if isinstance(formula.scaling, TimesMissingHealth):
         return True
     return any(term.basis is Basis.TARGET_CURRENT_HEALTH for term in formula.terms)
 
+
 class FormulaPayload(Protocol):
     formula: DamageFormula
 
+
 def compiled_field(
-    payload: FormulaPayload,
-    attribute: str,
-    name: str,
-    rule: BehaviorRule,
-    *,
-    ctx: BuildContext,
-    lane: EngineLane,
+    payload: FormulaPayload, attribute: str, name: str, rule: BehaviorRule, *, ctx: BuildContext, lane: EngineLane
 ) -> tuple[KernelField, ...]:
     compile_formula(payload.formula, ctx)
-    return (KernelField(name=name, value=resolve(getattr(payload, attribute), ctx.level), lane=lane, rule_id=rule.mechanic_id,),)
+    return (KernelField(name=name, value=resolve(getattr(payload, attribute), ctx.level), lane=lane, rule_id=rule.mechanic_id),)
+
 
 def field_reading(
-    payload_type: type,
-    attribute: str,
-    name: str,
+    payload_type: type, attribute: str, name: str
 ) -> Callable[[BehaviorRule, BuildContext, EngineLane], tuple[KernelField, ...]]:
 
     def read(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
@@ -138,5 +151,6 @@ def field_reading(
         return compiled_field(payload, attribute, name, rule, ctx=ctx, lane=lane)
 
     return read
+
 
 __all__ = ["basis_value", "compile_formula", "compiled_field", "field_reading", "reads_target_current_health"]

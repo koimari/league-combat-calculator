@@ -12,5 +12,6 @@ class ApplicationError(ValueError):
         payload.update(self.context)
         return payload
 
+
 class NoCompleteEventOrder(ApplicationError):
     error_code = "no_complete_event_order"

@@ -8,11 +8,9 @@ from ..results import RotationResult
 from ..state import FightState
 from .account import StackEvent, _resource_ledger, _StackAccount, walks_for
 
+
 def _add_senna_souls(
-    state: FightState,
-    rotation: RotationResult,
-    shield_outcome: Mapping[str, Any],
-    damage_events: Iterable[dict[str, Any]],
+    state: FightState, rotation: RotationResult, shield_outcome: Mapping[str, Any], damage_events: Iterable[dict[str, Any]]
 ) -> None:
     if not walks_for(state, "Senna"):
         return
@@ -26,7 +24,7 @@ def _add_senna_souls(
     raw_ending = shield_outcome.get("target_ending_health")
     target_health = float(raw_ending if raw_ending is not None else 1.0)
     if target_health <= 0.0:
-        kill_time = max((float(event["time"]) for event in damage_events), default=0.0,)
+        kill_time = max((float(event["time"]) for event in damage_events), default=0.0)
         account.add(
             StackEvent(
                 "gain",
@@ -39,7 +37,7 @@ def _add_senna_souls(
             )
         )
     else:
-        account.add(StackEvent("gain", 0.0, 0.0, "champion takedown", accepted=False, reason="no_takedown_event",))
+        account.add(StackEvent("gain", 0.0, 0.0, "champion takedown", accepted=False, reason="no_takedown_event"))
     for source in ("minion_drop", "wraith_farm", "mark_consume"):
         account.add(
             StackEvent(
@@ -52,7 +50,7 @@ def _add_senna_souls(
                 fields={"event": source, "event_time": 0.0},
             )
         )
-    account.add(StackEvent("gain", 0.0, 0.0, "soul_event_without_identity", accepted=False, reason="missing_identity",))
+    account.add(StackEvent("gain", 0.0, 0.0, "soul_event_without_identity", accepted=False, reason="missing_identity"))
 
     threshold_value = seeded // 20 * 20
     while threshold_value <= account.current:

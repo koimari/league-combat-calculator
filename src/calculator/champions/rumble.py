@@ -10,7 +10,7 @@ from .engine import DAMAGE, ONHIT, SlotCtx, SlotParser
 from .module_helpers import ability_slot
 from .packet_module import build_packet_module
 from .slot_entries import on_hit_entry
-from .slot_extract import (ability_name, extract_named, extract_value, find_named_leveling,)
+from .slot_extract import ability_name, extract_named, extract_value, find_named_leveling
 from .slotlib import simple_damage
 
 PACKET_SHA256 = "c18c1e6e7005c17066acf180ec68a2013bb656c20a88655a536f0a2bc9a078f5"
@@ -24,8 +24,7 @@ _MAX_HEAT = CachedSentence(
 _HEAT_GENERATOR_SLOTS = ("Q", "W", "E")
 _HEAT_PER_CAST = {
     slot: CachedSentence(
-        _HEAT_PER_CAST_RE,
-        missing=(f"Rumble {slot}: the cached entry no longer states its Heat " "generation ('Rumble generates N Heat')"),
+        _HEAT_PER_CAST_RE, missing=(f"Rumble {slot}: the cached entry no longer states its Heat " "generation ('Rumble generates N Heat')")
     )
     for slot in _HEAT_GENERATOR_SLOTS
 }
@@ -44,12 +43,14 @@ _HEAT_DECAY = CachedSentence(
     ),
 )
 
+
 def _heat_decay(ctx: SlotCtx) -> tuple[float, float, float]:
     passive = ctx.ability("P")
     if passive is None:
         raise ValueError("Rumble P: the cached Junkyard Titan entry is missing")
     match = _HEAT_DECAY.match(passive)
-    return (float(match.group("rate")), float(match.group("basic")), float(match.group("ultimate")),)
+    return (float(match.group("rate")), float(match.group("basic")), float(match.group("ultimate")))
+
 
 def _heat_mechanics(ctx: SlotCtx) -> tuple[float, float, float]:
     passive = ctx.ability("P")
@@ -69,10 +70,12 @@ def _heat_mechanics(ctx: SlotCtx) -> tuple[float, float, float]:
         raise ValueError("Rumble P: the cached Overheated effect no longer states its " "duration ('decays back down to 0 over N seconds')")
     return ceiling, gains.pop(), float(window)
 
+
 _Q_TICKS = 15
 _Q_TICK_INTERVAL = data_value(spell_object("Rumble", "RumbleFlameThrower"), "TickRate")
 
 _flamespitter = simple_damage(attr="Maximum Magic Damage", dmg_type="magic")
+
 
 def _flamespitter_dot(ctx: SlotCtx) -> dict[str, Any] | None:
     entry = _flamespitter(ctx)
@@ -89,14 +92,15 @@ def _flamespitter_dot(ctx: SlotCtx) -> dict[str, Any] | None:
             "equals 'Maximum Magic Damage' - the 15-tick DoT pinned "
             "here has changed upstream"
         )
-    entry["parts"] = (DamagePart("magic", total / _Q_TICKS, count=_Q_TICKS, time_offset=0.0, hit_interval=_Q_TICK_INTERVAL,),)
+    entry["parts"] = (DamagePart("magic", total / _Q_TICKS, count=_Q_TICKS, time_offset=0.0, hit_interval=_Q_TICK_INTERVAL),)
     entry["detail"] = (
-        f"{_Q_TICKS} ticks at {_Q_TICK_INTERVAL:g}-second intervals "
-        "(3-second flamethrower plus the last flame's 0.6-second scorch)"
+        f"{_Q_TICKS} ticks at {_Q_TICK_INTERVAL:g}-second intervals " "(3-second flamethrower plus the last flame's 0.6-second scorch)"
     )
     return entry
 
+
 _flamespitter_dot.phase = "damage"
+
 
 def _overheat_attack_speed(ability: dict[str, Any], level: int) -> float:
     leveling = find_named_leveling(ability, "Per-Level Scaling")
@@ -112,10 +116,10 @@ def _overheat_attack_speed(ability: dict[str, Any], level: int) -> float:
     granted = extract_value(ability, "Per-Level Scaling", level)
     if granted <= 0:
         raise ValueError(
-            "Rumble P: the cached 'Per-Level Scaling' row prices the "
-            f"Overheated bonus attack speed at {granted} for level {level}"
+            "Rumble P: the cached 'Per-Level Scaling' row prices the " f"Overheated bonus attack speed at {granted} for level {level}"
         )
     return granted
+
 
 @ability_slot("P")
 def _junkyard_titan(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -152,10 +156,12 @@ def _junkyard_titan(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | N
     )
     return entry
 
+
 _junkyard_titan.phase = ONHIT
 
 _E_SHRED_DURATION = data_value(spell_object("Rumble", "RumbleGrenade"), "ShredDuration")
 _E_SHRED_ROW = "Magic Resistance Reduction"
+
 
 def _with_harpoon_shred(compiled: SlotParser) -> SlotParser:
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
@@ -173,6 +179,7 @@ def _with_harpoon_shred(compiled: SlotParser) -> SlotParser:
     parse.phase = getattr(compiled, "phase", DAMAGE)
     return parse
 
+
 MODULE_CC = {"E": "slow", "Q": "none", "R": "slow", "P": "none", "W": "none"}
 
 CHARGE_RULES = {
@@ -182,7 +189,7 @@ CHARGE_RULES = {
             "rechargeRate and its cached stock is 2; the 0.5s cooldown is "
             "only the gap between two banked harpoons, so the Heat walk "
             "counts the harpoons the recharge allows."
-        ),
+        )
     )
 }
 

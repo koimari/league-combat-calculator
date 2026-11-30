@@ -4,16 +4,38 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from ..item_behavior import (
-    AfterTrigger, AmpChainSlot, BehaviorRule, BonusTyping, Comparison, DeltaAmpRule, EngineLane, ExcludeTrigger, FightFacts,
-    Isolation, KernelField, LivePredicate, Probe, RuleFamily, TriggerWindow, WindowBoundary, WindowMerge, chain_rank,
+    AfterTrigger,
+    AmpChainSlot,
+    BehaviorRule,
+    BonusTyping,
+    Comparison,
+    DeltaAmpRule,
+    EngineLane,
+    ExcludeTrigger,
+    FightFacts,
+    Isolation,
+    KernelField,
+    LivePredicate,
+    Probe,
+    RuleFamily,
+    TriggerWindow,
+    WindowBoundary,
+    WindowMerge,
+    chain_rank,
 )
 from ..item_behavior_catalog import build_context
 from .amp_magnitude import (
-    AMP_FRACTION_FIELD, LIVE_THRESHOLD_FIELD, WINDOW_DURATION_FIELD, WINDOW_END_FIELD, WINDOW_START_FIELD, _declared_field,
+    AMP_FRACTION_FIELD,
+    LIVE_THRESHOLD_FIELD,
+    WINDOW_DURATION_FIELD,
+    WINDOW_END_FIELD,
+    WINDOW_START_FIELD,
+    _declared_field,
     amp_fields,
 )
 from .interpretation_error import InterpretationError
 from .rule_selection import rules_of
+
 
 @dataclass(frozen=True, slots=True)
 class AmpSlot:
@@ -51,8 +73,7 @@ class AmpSlot:
         activation = self.rules[index].payload.activation
         if not isinstance(activation, TriggerWindow):
             raise InterpretationError(
-                f"{self.rules[index].mechanic_id} declares no trigger window, so "
-                "it has no answer for when a trigger opens one"
+                f"{self.rules[index].mechanic_id} declares no trigger window, so " "it has no answer for when a trigger opens one"
             )
         return activation
 
@@ -74,7 +95,7 @@ class AmpSlot:
                 windows.append([time, time + duration])
         return tuple((start, end) for start, end in windows)
 
-    def window_holds(self, windows: Sequence[tuple[float, float]], time: float, index: int = 0,) -> bool:
+    def window_holds(self, windows: Sequence[tuple[float, float]], time: float, index: int = 0) -> bool:
         boundary = self._trigger_activation(index).boundary
         if boundary is not WindowBoundary.OPEN_CLOSED:
             raise InterpretationError(
@@ -89,8 +110,7 @@ class AmpSlot:
         activation = self.rules[index].payload.activation
         if not isinstance(activation, ExcludeTrigger):
             raise InterpretationError(
-                f"{self.rules[index].mechanic_id} declares no exclusion, so it "
-                "has no answer for what an amp leaves out"
+                f"{self.rules[index].mechanic_id} declares no exclusion, so it " "has no answer for what an amp leaves out"
             )
         return activation.isolation
 
@@ -98,8 +118,7 @@ class AmpSlot:
         activation = self.rules[index].payload.activation
         if not isinstance(activation, LivePredicate):
             raise InterpretationError(
-                f"{self.rules[index].mechanic_id} declares no live predicate, "
-                "so it has no side of a threshold to arm on"
+                f"{self.rules[index].mechanic_id} declares no live predicate, " "so it has no side of a threshold to arm on"
             )
         return activation.cmp
 
@@ -107,13 +126,11 @@ class AmpSlot:
         activation = self.rules[index].payload.activation
         if not isinstance(activation, LivePredicate):
             raise InterpretationError(
-                f"{self.rules[index].mechanic_id} declares no live predicate, "
-                "so it has no answer for a pool reading"
+                f"{self.rules[index].mechanic_id} declares no live predicate, " "so it has no answer for a pool reading"
             )
         if activation.probe is not probe:
             raise InterpretationError(
-                f"{self.rules[index].mechanic_id} reads {activation.probe.value} "
-                f"and the engine offered {probe.value}"
+                f"{self.rules[index].mechanic_id} reads {activation.probe.value} " f"and the engine offered {probe.value}"
             )
         if activation.cmp not in (Comparison.LT, Comparison.GT):
             raise InterpretationError(
@@ -137,8 +154,7 @@ class AmpSlot:
         typing = self.rules[index].payload.bonus_typing
         if typing is BonusTyping.SAME_AS_SOURCE:
             raise InterpretationError(
-                f"{self.rules[index].mechanic_id} declares a bonus that follows "
-                "its source, so it has no single aggregate damage type"
+                f"{self.rules[index].mechanic_id} declares a bonus that follows " "its source, so it has no single aggregate damage type"
             )
         return typing.value
 
@@ -157,15 +173,18 @@ class AmpSlot:
     def sources(self) -> tuple[tuple[str, float], ...]:
         return tuple((rule.owner, fraction) for rule, fraction in zip(self.rules, self.fractions, strict=False))
 
+
 def slot_rules(owners: Sequence[str], slot: AmpChainSlot) -> tuple[BehaviorRule, ...]:
     rank = chain_rank(slot)
     return tuple(rule for rule in rules_of(owners, RuleFamily.DELTA_AMP, DeltaAmpRule) if rule.payload.lane_chain_rank == rank)
 
-def resolve_slot(owners: Sequence[str], slot: AmpChainSlot, *, facts: FightFacts,) -> AmpSlot | None:
+
+def resolve_slot(owners: Sequence[str], slot: AmpChainSlot, *, facts: FightFacts) -> AmpSlot | None:
     rules = slot_rules(owners, slot)
     if not rules:
         return None
-    compiled = tuple(amp_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE,) for rule in rules)
+    compiled = tuple(amp_fields(rule, build_context(rule.owner, facts), EngineLane.PAIR_ENGINE) for rule in rules)
     return AmpSlot(slot=slot, rules=rules, fields=compiled)
+
 
 __all__ = ["AmpSlot", "resolve_slot", "slot_rules"]

@@ -17,26 +17,14 @@ from src.calculator.champion_loadout import ChampionLoadout
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    UncompilableActionError,
-    _WalkCompiler,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, UncompilableActionError, _WalkCompiler, build_participant_timeline
 from src.calculator.program.compile import PairFight, WalkSlots
 from src.calculator.stats import calculate_total_stats
 from tests.fight_result_stub import fight_result
 
 _APHELIOS_ITEMS = [
     get_item_by_name(name)
-    for name in (
-        "Infinity Edge",
-        "Rapid Firecannon",
-        "Phantom Dancer",
-        "Essence Reaver",
-        "Lord Dominik's Regards",
-        "Berserker's Greaves",
-    )
+    for name in ("Infinity Edge", "Rapid Firecannon", "Phantom Dancer", "Essence Reaver", "Lord Dominik's Regards", "Berserker's Greaves")
 ]
 
 
@@ -58,15 +46,7 @@ def _aphelios_timeline(items, **kwargs):
     stats = calculate_total_stats(champion, 18, items, role="bottom")
     defenses = resolve_starting_defenses("Aphelios", 18, stats, items)
     return build_participant_timeline(
-        champion,
-        18,
-        items,
-        params,
-        main_stats=stats,
-        main_defenses=defenses,
-        enemies=enemies,
-        allies=[],
-        **kwargs,
+        champion, 18, items, params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=[], **kwargs
     )
 
 
@@ -86,12 +66,7 @@ def test_aphelios_severum_score_path_matches_receipt():
     fixture)."""
     for items in ([], _APHELIOS_ITEMS):
         legacy_score = _aphelios_timeline(items, include_receipt=False)
-        fast = _aphelios_timeline(
-            items,
-            pair_result_cache={},
-            include_receipt=False,
-            search_context=CoupledSearchContext(),
-        )
+        fast = _aphelios_timeline(items, pair_result_cache={}, include_receipt=False, search_context=CoupledSearchContext())
         assert fast == legacy_score
         main = next(p for p in fast["participants"] if p["participant_id"] == "main")
         _assert_severum_conversion_present(main["survival"])
@@ -111,13 +86,10 @@ def test_compiler_fails_closed_on_overheal_to_shield():
                 "overheal_shield_cap": 300.0,
                 "overheal_shield_duration": 30.0,
             }
-        ],
+        ]
     )
     with pytest.raises(UncompilableActionError) as exc:
-        compiler.add_engine_result(
-            PairFight(result, "main", "enemy:X", 0),
-            WalkSlots(0, 1, {}, 10.0, {}, []),
-        )
+        compiler.add_engine_result(PairFight(result, "main", "enemy:X", 0), WalkSlots(0, 1, {}, 10.0, {}, []))
     assert exc.value.receipt == "overheal_to_shield"
     assert exc.value.source == "Severum"
     assert exc.value.invariant is False
@@ -128,20 +100,8 @@ def test_compiler_carries_vamp_healing_category():
     kernel's carve-outs — the received-healing multiplier exemption and the
     ichor conversion — read the same field either adapter supplies."""
     compiler = _WalkCompiler()
-    result = fight_result(
-        self_healing_events=[
-            {
-                "time": 1.0,
-                "amount": 50.0,
-                "source": "Life steal",
-                "healing_category": "vamp",
-            }
-        ],
-    )
-    compiler.add_engine_result(
-        PairFight(result, "main", "enemy:X", 0),
-        WalkSlots(0, 1, {}, 10.0, {}, []),
-    )
+    result = fight_result(self_healing_events=[{"time": 1.0, "amount": 50.0, "source": "Life steal", "healing_category": "vamp"}])
+    compiler.add_engine_result(PairFight(result, "main", "enemy:X", 0), WalkSlots(0, 1, {}, 10.0, {}, []))
     heal = next(action for action in compiler.actions if action.kind.name == "HEAL")
     assert heal.healing_category == "vamp"
 
@@ -149,16 +109,7 @@ def test_compiler_carries_vamp_healing_category():
 def test_compiler_carries_timed_support_shield():
     compiler = _WalkCompiler()
     compiler.add_support_templates(
-        [
-            {
-                "time": 1.0,
-                "kind": "shield",
-                "amount": 100.0,
-                "duration": 2.5,
-                "source": "Locket of the Iron Solari",
-                "target": "ally:X",
-            }
-        ],
+        [{"time": 1.0, "kind": "shield", "amount": 100.0, "duration": 2.5, "source": "Locket of the Iron Solari", "target": "ally:X"}],
         0,
         {"ally:X": 1},
     )
@@ -171,17 +122,7 @@ def test_compiler_fails_closed_on_stat_buff_template():
     compiler = _WalkCompiler()
     with pytest.raises(UncompilableActionError) as exc:
         compiler.add_support_templates(
-            [
-                {
-                    "time": 1.0,
-                    "kind": "stat_buff",
-                    "amount": 25.0,
-                    "source": "Ardent Censer",
-                    "target": "ally:X",
-                }
-            ],
-            0,
-            {"ally:X": 1},
+            [{"time": 1.0, "kind": "stat_buff", "amount": 25.0, "source": "Ardent Censer", "target": "ally:X"}], 0, {"ally:X": 1}
         )
     assert exc.value.receipt == "support_kind=stat_buff"
 
@@ -200,13 +141,10 @@ def test_compiler_fails_closed_on_execute_threshold_damage():
                 "execute_threshold_ratio": 0.05,
                 "execute_source": "The Collector",
             }
-        ],
+        ]
     )
     with pytest.raises(UncompilableActionError) as exc:
-        compiler.add_engine_result(
-            PairFight(result, "main", "enemy:X", 0),
-            WalkSlots(0, 1, {}, 10.0, {}, []),
-        )
+        compiler.add_engine_result(PairFight(result, "main", "enemy:X", 0), WalkSlots(0, 1, {}, 10.0, {}, []))
     assert exc.value.receipt == "execute_threshold=The Collector"
 
 
@@ -217,17 +155,11 @@ def test_uncompilable_roster_poisons_context_and_falls_back():
     evaluations skip the compiled path entirely, and every score receipt
     deep-equals the legacy one."""
     champion = get_champion("Cassiopeia")
-    params = FightParams.from_request(
-        {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-    )
+    params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
     enemies = [
         ChampionLoadout(
-            champion="Dr. Mundo",
-            level=18,
-            role="top",
-            boots="Plated Steelcaps",
-            items=("Death's Dance", "Heartsteel", "Randuin's Omen"),
-        ).resolve(),
+            champion="Dr. Mundo", level=18, role="top", boots="Plated Steelcaps", items=("Death's Dance", "Heartsteel", "Randuin's Omen")
+        ).resolve()
     ]
     items = [get_item_by_name("Rabadon's Deathcap")]
     stats = calculate_total_stats(champion, 13, items, role="mid")
@@ -235,31 +167,15 @@ def test_uncompilable_roster_poisons_context_and_falls_back():
 
     def timeline(**kwargs):
         return build_participant_timeline(
-            champion,
-            13,
-            items,
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=enemies,
-            allies=[],
-            **kwargs,
+            champion, 13, items, params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=[], **kwargs
         )
 
     legacy_score = timeline(include_receipt=False)
     context = CoupledSearchContext()
-    first = timeline(
-        pair_result_cache={},
-        include_receipt=False,
-        search_context=context,
-    )
+    first = timeline(pair_result_cache={}, include_receipt=False, search_context=context)
     assert first == legacy_score
     assert context.uncompilable is True
-    second = timeline(
-        pair_result_cache={},
-        include_receipt=False,
-        search_context=context,
-    )
+    second = timeline(pair_result_cache={}, include_receipt=False, search_context=context)
     assert second == legacy_score
     assert context.panels == {}
 
@@ -269,42 +185,20 @@ def test_inactive_warmog_stays_compilable():
     walk, so the compiled path remains usable (the legacy ``_has_active_warmog``
     precision)."""
     champion = get_champion("Cassiopeia")
-    params = FightParams.from_request(
-        {"fight_mode": "one_rotation", "role": "mid"}, deterministic=True
-    )
-    enemies = [
-        ChampionLoadout(
-            champion="Dr. Mundo",
-            level=13,
-            role="top",
-            boots="Plated Steelcaps",
-            items=("Warmog's Armor",),
-        ).resolve(),
-    ]
+    params = FightParams.from_request({"fight_mode": "one_rotation", "role": "mid"}, deterministic=True)
+    enemies = [ChampionLoadout(champion="Dr. Mundo", level=13, role="top", boots="Plated Steelcaps", items=("Warmog's Armor",)).resolve()]
     items = [get_item_by_name("Rabadon's Deathcap")]
     stats = calculate_total_stats(champion, 13, items, role="mid")
     defenses = resolve_starting_defenses("Cassiopeia", 13, stats, items)
 
     def timeline(**kwargs):
         return build_participant_timeline(
-            champion,
-            13,
-            items,
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=enemies,
-            allies=[],
-            **kwargs,
+            champion, 13, items, params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=[], **kwargs
         )
 
     legacy_score = timeline(include_receipt=False)
     context = CoupledSearchContext()
-    fast = timeline(
-        pair_result_cache={},
-        include_receipt=False,
-        search_context=context,
-    )
+    fast = timeline(pair_result_cache={}, include_receipt=False, search_context=context)
     assert fast == legacy_score
     assert context.uncompilable is False
     assert context.panels, "the compiled path should have been used"

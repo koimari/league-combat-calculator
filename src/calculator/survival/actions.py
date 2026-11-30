@@ -6,12 +6,14 @@ from typing import Any
 
 from .phases import TransitionRank, ordering_slot
 
+
 def event_sequence(event: Mapping[str, Any]) -> int:
     value = event.get("sequence", event.get("_trigger_sequence", 0))
     try:
         return int(value or 0)
     except (TypeError, ValueError):
         return 0
+
 
 def event_timestamp(event: Mapping[str, Any]) -> float:
     value = event.get("time", 0.0)
@@ -23,6 +25,7 @@ def event_timestamp(event: Mapping[str, Any]) -> float:
         raise ValueError("event time must be finite")
     return parsed
 
+
 def participant_order(participant_id: object) -> tuple[int, str]:
     text = str(participant_id or "")
     if text == "main":
@@ -33,7 +36,9 @@ def participant_order(participant_id: object) -> tuple[int, str]:
         return (2, text)
     return (3, text)
 
+
 ActionSortKey = tuple[float, TransitionRank, int, int, str, str, str, str]
+
 
 def scheduled_heal_time(heal_event: Mapping[str, Any]) -> float:
     time = heal_event.get("time")
@@ -45,7 +50,8 @@ def scheduled_heal_time(heal_event: Mapping[str, Any]) -> float:
         )
     return float(time)
 
-def action_key(event_time: float, phase: TransitionRank, participant_id: str, event: Mapping[str, Any],) -> ActionSortKey:
+
+def action_key(event_time: float, phase: TransitionRank, participant_id: str, event: Mapping[str, Any]) -> ActionSortKey:
     time_value = float(event_time)
     if not math.isfinite(time_value):
         raise ValueError(
@@ -63,5 +69,6 @@ def action_key(event_time: float, phase: TransitionRank, participant_id: str, ev
         str(event.get("_event_id", "")),
         str(event.get("source", event.get("source_key", ""))),
     )
+
 
 __all__ = ["action_key", "event_sequence", "event_timestamp", "participant_order"]

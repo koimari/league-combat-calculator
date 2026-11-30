@@ -9,7 +9,7 @@ from .engine import SlotCtx, build_parser
 from .module_helpers import ability_slot, named_damage, ranked_slot
 from .shared_option_keys import PASSIVE_PROCS_OPTION
 from .slot_entries import damage_entry
-from .slot_extract import (ability_name, extract_cast_time, extract_cooldown, extract_named,)
+from .slot_extract import ability_name, extract_cast_time, extract_cooldown, extract_named
 
 _Q_TORNADO_FIRST_TICK = 0.75
 _W_DAMAGE_CAP_TIME = 1.25
@@ -19,7 +19,7 @@ _E_DASH_SPEED = 2300.0
 
 _GALIO_Q_SPELL = spell_object("Galio", "GalioQ")
 _Q_TORNADO_TICKS = int(data_value(_GALIO_Q_SPELL, "TornadoTicks"))
-_Q_TORNADO_TICK_INTERVAL = (data_value(_GALIO_Q_SPELL, "SuperQDuration") / _Q_TORNADO_TICKS)
+_Q_TORNADO_TICK_INTERVAL = data_value(_GALIO_Q_SPELL, "SuperQDuration") / _Q_TORNADO_TICKS
 _W_MAX_CHARGE = data_value(spell_object("Galio", "GalioW"), "MaxChargeDuration")
 _R_LANDING_TIME = uniform_spell_field(spell_object("Galio", "GalioR"), "mChannelDuration")
 
@@ -28,10 +28,11 @@ _SMASH_REDUCTION = CachedSentence(
     missing=("Galio P: the cached innate no longer states Colossal Smash's " "cooldown reduction ('cooldown is reduced by N seconds')"),
 )
 
+
 @ability_slot()
 def _colossal_smash(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     conversions = max(0, int(ctx.option(PASSIVE_PROCS_OPTION)))
-    total_modified_raw = extract_named(ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target,)
+    total_modified_raw = extract_named(ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target)
     total_ad = float(ctx.stat("attack_damage"))
     return {
         "name": ability_name(ability),
@@ -51,6 +52,7 @@ def _colossal_smash(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | N
         },
     }
 
+
 @ranked_slot
 def _winds_of_war(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -60,12 +62,12 @@ def _winds_of_war(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     target_max_health = float(ctx.target_stat("target_max_health"))
     per_tick = target_max_health * (0.02 + ap * 0.0001)
 
-    def max_health_tick(_missing_ratio: float, live_target_max_health: float | None = None,) -> float:
-        live_max = (target_max_health if live_target_max_health is None else live_target_max_health)
+    def max_health_tick(_missing_ratio: float, live_target_max_health: float | None = None) -> float:
+        live_max = target_max_health if live_target_max_health is None else live_target_max_health
         return live_max * (0.02 + ap * 0.0001)
 
     total = gust + per_tick * _Q_TORNADO_TICKS
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (
         DamagePart("magic", gust, time_offset=cast_time),
         DamagePart(
@@ -82,33 +84,36 @@ def _winds_of_war(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     entry["detail"] = "1 gust + 4 tornado ticks over 2 seconds"
     return entry
 
+
 @ranked_slot
 def _shield_of_durand(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    charge = min(_W_MAX_CHARGE, max(0.0, float(ctx.options.get("w_charge_seconds", _W_DAMAGE_CAP_TIME))),)
+    charge = min(_W_MAX_CHARGE, max(0.0, float(ctx.options.get("w_charge_seconds", _W_DAMAGE_CAP_TIME))))
     if charge >= _W_DAMAGE_CAP_TIME - 1e-9:
         steps = 8
     else:
         steps = min(7, math.floor((charge + 1e-9) / _W_DAMAGE_STEP))
     multiplier = 1.0 + 0.25 * steps
-    minimum = extract_named(ability, "Minimum Magic Damage", rank, ctx.stats, ctx.target,)
+    minimum = extract_named(ability, "Minimum Magic Damage", rank, ctx.stats, ctx.target)
     total = minimum * multiplier
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (DamagePart("magic", total, time_offset=charge),)
     entry["cast_time"] = charge + _W_RECAST_LOCKOUT
     entry["detail"] = f"{charge:g}s charge · {multiplier:g}× minimum damage"
     return entry
 
+
 @ranked_slot
 def _justice_punch(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
-    distance = min(650.0, max(250.0, float(ctx.option("e_dash_distance"))),)
+    distance = min(650.0, max(250.0, float(ctx.option("e_dash_distance"))))
     hit_delay = extract_cast_time(ability) + distance / _E_DASH_SPEED
     total = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = (DamagePart("magic", total, time_offset=hit_delay),)
     entry["cast_time"] = hit_delay
     entry["detail"] = f"champion hit after {hit_delay:.2f}s"
     return entry
+
 
 _heros_entrance = named_damage(
     "Magic Damage",

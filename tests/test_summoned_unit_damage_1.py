@@ -93,19 +93,11 @@ def _leveling(champion: str, slot: str, attribute: str) -> dict:
     ability = _CHAMPION_DATA[_CACHE_KEY_BY_DISPLAY[champion]]["abilities"][slot][0]
     leveling = find_named_leveling(ability, attribute)
     if leveling is None:
-        raise AssertionError(
-            f"{champion} {slot} has no leveling attribute {attribute!r}"
-        )
+        raise AssertionError(f"{champion} {slot} has no leveling attribute {attribute!r}")
     return leveling
 
 
-def _resolve(
-    champion: str,
-    slot: str,
-    attribute: str,
-    rank: int,
-    stats: dict,
-) -> float:
+def _resolve(champion: str, slot: str, attribute: str, rank: int, stats: dict) -> float:
     """Sum one leveling entry at rank against the fight's own stats.
 
     Handles exactly the unit vocabularies the tested abilities use; an
@@ -130,9 +122,7 @@ def _resolve(
         elif unit == "% bonus AD":
             total += value / 100.0 * float(stats.get("bonus_attack_damage", 0.0))
         else:
-            raise AssertionError(
-                f"unhandled unit {unit!r} for {champion} {slot} {attribute}"
-            )
+            raise AssertionError(f"unhandled unit {unit!r} for {champion} {slot} {attribute}")
     return total
 
 
@@ -150,9 +140,7 @@ class TestAnnieTibbers:
         row = data["breakdown"]["tibbers_attacks"]
         assert row["count"] == 8
         assert row["damage_per_hit"] == pytest.approx(
-            annie._TIBBERS_AUTO_BASE[2]
-            + annie._TIBBERS_AUTO_AP_RATIO
-            * float(data["champion_stats"].get("ability_power", 0.0))
+            annie._TIBBERS_AUTO_BASE[2] + annie._TIBBERS_AUTO_AP_RATIO * float(data["champion_stats"].get("ability_power", 0.0))
         )
         assert row["total_damage"] == pytest.approx(row["damage_per_hit"] * 8)
         assert row["total_damage"] == pytest.approx(480.0)
@@ -192,9 +180,7 @@ class TestAnnieTibbers:
         """
         data = _fight("Annie", auto_only=True, include_autos=True)
         assert "tibbers_attacks" not in data["breakdown"]
-        forced = _fight(
-            "Annie", auto_only=True, include_autos=True, options={"tibbers_attacks": 5}
-        )
+        forced = _fight("Annie", auto_only=True, include_autos=True, options={"tibbers_attacks": 5})
         assert "tibbers_attacks" not in forced["breakdown"]
 
 
@@ -231,10 +217,7 @@ class TestHeimerdingerTurrets:
 
     def test_turret_and_attack_options(self) -> None:
         """2 turrets x 2 shots, no beam: 4 x 23 = 92."""
-        data = _fight(
-            "Heimerdinger",
-            options={"q_turrets": 2, "q_turret_attacks": 2, "q_beams": 0},
-        )
+        data = _fight("Heimerdinger", options={"q_turrets": 2, "q_turret_attacks": 2, "q_beams": 0})
         q_row = data["breakdown"]["Q"]
         assert q_row["casts"] == 1
         assert q_row["total_damage"] == pytest.approx(92.0)
@@ -258,20 +241,10 @@ class TestMalzaharVoidlings:
         stats = data["champion_stats"]
         leveling = _leveling("Malzahar", "W", "Magic Damage")
         expected = _modifier_value(leveling, 0, 18) + _modifier_value(leveling, 1, 5)
-        expected += (
-            _modifier_value(leveling, 2, 5)
-            / 100.0
-            * float(stats.get("bonus_attack_damage", 0.0))
-        )
-        expected += (
-            _modifier_value(leveling, 3, 5)
-            / 100.0
-            * float(stats.get("ability_power", 0.0))
-        )
+        expected += _modifier_value(leveling, 2, 5) / 100.0 * float(stats.get("bonus_attack_damage", 0.0))
+        expected += _modifier_value(leveling, 3, 5) / 100.0 * float(stats.get("ability_power", 0.0))
         assert expected == pytest.approx(84.5)
-        assert data["breakdown"]["voidling_attacks"]["damage_per_hit"] == (
-            pytest.approx(expected)
-        )
+        assert data["breakdown"]["voidling_attacks"]["damage_per_hit"] == (pytest.approx(expected))
 
     def test_voidling_swarm_ten_second_window(self) -> None:
         """3 Voidlings in 10s: staggered summons (0.5/1.0/1.5s) at ~1.122s
@@ -319,12 +292,7 @@ class TestMalzaharVoidlings:
         """
         data = _fight("Malzahar", auto_only=True, include_autos=True)
         assert "voidling_attacks" not in data["breakdown"]
-        forced = _fight(
-            "Malzahar",
-            auto_only=True,
-            include_autos=True,
-            options={"voidling_count": 4, "voidling_attacks": 6},
-        )
+        forced = _fight("Malzahar", auto_only=True, include_autos=True, options={"voidling_count": 4, "voidling_attacks": 6})
         assert "voidling_attacks" not in forced["breakdown"]
 
     def test_voidling_cadence_constant_matches_wiki(self) -> None:
@@ -349,11 +317,7 @@ class TestAzirSandSoldiers:
         stats = data["champion_stats"]
         leveling = _leveling("Azir", "W", "Magic Damage")
         expected = _modifier_value(leveling, 0, 18) + _modifier_value(leveling, 1, 5)
-        expected += (
-            _modifier_value(leveling, 2, 5)
-            / 100.0
-            * float(stats.get("ability_power", 0.0))
-        )
+        expected += _modifier_value(leveling, 2, 5) / 100.0 * float(stats.get("ability_power", 0.0))
         assert expected == pytest.approx(182.0)
         auto = data["breakdown"]["auto_attacks"]
         # Magic vs physical is proven by mitigation in test_azir.py; here
@@ -365,9 +329,7 @@ class TestAzirSandSoldiers:
     def test_soldier_attacks_ride_the_auto_stream(self) -> None:
         data = _fight("Azir", include_autos=True)
         auto = data["breakdown"]["auto_attacks"]
-        assert auto["total_damage"] == pytest.approx(
-            auto["damage_per_hit"] * auto["count"]
-        )
+        assert auto["total_damage"] == pytest.approx(auto["damage_per_hit"] * auto["count"])
         assert auto["count"] > 0
 
     def test_q_dash_damage_once_per_cast(self) -> None:
@@ -391,10 +353,7 @@ class TestAzirSandSoldiers:
         data = _fight("Azir", one_rotation=True)
         assert data["breakdown"]["Q"]["total_damage"] == pytest.approx(155.0)
         assert data["breakdown"]["W"]["total_damage"] == 0.0
-        assert (
-            data["breakdown"]["W"]["detail"]
-            == "Soldier attacks replace autos: 182 magic per attack"
-        )
+        assert data["breakdown"]["W"]["detail"] == "Soldier attacks replace autos: 182 magic per attack"
 
 
 # ---------------------------------------------------------------------------
@@ -416,9 +375,7 @@ class TestIllaoiTentacles:
         assert row["count"] == 1  # default p_tentacles
         assert row["damage_per_hit"] == pytest.approx(expected)
         assert row["total_damage"] == pytest.approx(expected)
-        assert per_strike == pytest.approx(
-            180.0 + 1.1 * float(stats.get("attack_damage", 0.0))
-        )
+        assert per_strike == pytest.approx(180.0 + 1.1 * float(stats.get("attack_damage", 0.0)))
 
     def test_tentacle_count_option(self) -> None:
         """p_tentacles=3 -> three commanded slams."""
@@ -431,9 +388,7 @@ class TestIllaoiTentacles:
         """Q's active commands a tentacle; its damage lives on the P row."""
         data = _fight("Illaoi")
         assert data["breakdown"]["Q"]["total_damage"] == 0.0
-        assert "represented by the explicit Tentacle proc count" in str(
-            data["breakdown"]["Q"].get("detail", "")
-        )
+        assert "represented by the explicit Tentacle proc count" in str(data["breakdown"]["Q"].get("detail", ""))
 
     def test_one_rotation(self) -> None:
         data = _fight("Illaoi", one_rotation=True)

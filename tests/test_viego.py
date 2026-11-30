@@ -16,13 +16,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Viego")
-        assert viego.MODULE_CC == {
-            "Q": "none",
-            "W": "stun",
-            "R": "slow",
-            "P": "none",
-            "E": "none",
-        }
+        assert viego.MODULE_CC == {"Q": "none", "W": "stun", "R": "slow", "P": "none", "E": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "Q")) == []
         assert "stuns them for" in cc_review.slot_text(data, "W")
         # R's slow lands on the champion it strikes; the knockback is for

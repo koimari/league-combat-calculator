@@ -48,25 +48,11 @@ def _parse(champion: str, options: dict | None = None) -> dict:
 def _fight(champion: str, options: dict, duration: float, items: list[str]) -> dict:
     """One timed fight at full auto uptime, deterministic."""
     request = parse_scenario_request(
-        {
-            "champion": champion,
-            "level": 13,
-            "role": "bottom",
-            "items": items,
-            "champion_options": options,
-        },
-        deterministic=True,
+        {"champion": champion, "level": 13, "role": "bottom", "items": items, "champion_options": options}, deterministic=True
     )
     resolved = resolve_scenario(request)
-    params = replace(
-        resolved.fight_params,
-        fight_duration_seconds=duration,
-        one_rotation=False,
-        auto_attack_uptime=1.0,
-    )
-    return run_fight(
-        resolved.champion_data, request.level, list(resolved.items), params
-    )
+    params = replace(resolved.fight_params, fight_duration_seconds=duration, one_rotation=False, auto_attack_uptime=1.0)
+    return run_fight(resolved.champion_data, request.level, list(resolved.items), params)
 
 
 def _autos(result: dict) -> int:
@@ -78,18 +64,12 @@ class TestTheRampRecord:
 
     def test_every_stack_is_worth_the_same_when_no_first_stack_is_declared(self):
         ramp = rs.DecayingStackRamp(per_stack=0.05, max_stacks=4, stack_duration=3.0)
-        assert [ramp.bonus_percent(n) for n in range(6)] == [
-            pytest.approx(value) for value in (0.0, 5.0, 10.0, 15.0, 20.0, 20.0)
-        ]
+        assert [ramp.bonus_percent(n) for n in range(6)] == [pytest.approx(value) for value in (0.0, 5.0, 10.0, 15.0, 20.0, 20.0)]
 
     def test_a_declared_first_stack_prices_only_the_first_one(self):
         """Jinx: 15% on the first stack and 7.5% on each of the two after it."""
-        ramp = rs.DecayingStackRamp(
-            per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15
-        )
-        assert [ramp.bonus_percent(n) for n in range(5)] == [
-            pytest.approx(value) for value in (0.0, 15.0, 22.5, 30.0, 30.0)
-        ]
+        ramp = rs.DecayingStackRamp(per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15)
+        assert [ramp.bonus_percent(n) for n in range(5)] == [pytest.approx(value) for value in (0.0, 15.0, 22.5, 30.0, 30.0)]
         # The cap is the cached "Maximum Attack Speed" row, reached at the
         # cached stack count and never passed.
         assert ramp.bonus_percent(99) == pytest.approx(30.0)
@@ -102,36 +82,26 @@ class TestTheWalkerMergesTwoRamps:
     RATE = {"attack_speed": 0.625, "attack_speed_ratio": 0.668}
 
     def _times(self, phase: float = 0.0, **kwargs) -> tuple[float, ...]:
-        return rs.swing_times(
-            self.SCHEDULE, duration_seconds=8.0, phase=phase, **self.RATE, **kwargs
-        )
+        return rs.swing_times(self.SCHEDULE, duration_seconds=8.0, phase=phase, **self.RATE, **kwargs)
 
     def test_the_windup_delays_the_first_swing_and_the_ramp_follows_it(self):
         """The first impact lands a phase of a bare cycle after the command;
         every stack clock runs from the swings, so the walk shifts whole."""
-        kit = rs.DecayingStackRamp(
-            per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15
-        )
+        kit = rs.DecayingStackRamp(per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15)
         at_command = self._times(kit_ramp=kit)
         at_windup = self._times(phase=0.25, kit_ramp=kit)
         shift = 0.25 / self.RATE["attack_speed"]
         assert at_windup[0] == pytest.approx(shift)
-        assert [t - shift for t in at_windup] == pytest.approx(
-            at_command[: len(at_windup)]
-        )
+        assert [t - shift for t in at_windup] == pytest.approx(at_command[: len(at_windup)])
 
     def test_a_kit_ramp_shortens_the_gap_between_successive_swings(self):
-        kit = rs.DecayingStackRamp(
-            per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15
-        )
+        kit = rs.DecayingStackRamp(per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15)
         times = self._times(kit_ramp=kit)
         gaps = [after - before for before, after in zip(times, times[1:])]
         # Non-increasing rather than strictly sorted: once the ramp caps, two
         # consecutive gaps are the same number up to float noise, and an
         # equality-sensitive sort compares them at 1e-16.
-        assert all(
-            later <= earlier + 1e-9 for earlier, later in zip(gaps, gaps[1:])
-        ), gaps
+        assert all(later <= earlier + 1e-9 for earlier, later in zip(gaps, gaps[1:])), gaps
         assert gaps[-1] < gaps[0]
         assert len(times) > len(self._times())
 
@@ -142,19 +112,11 @@ class TestTheWalkerMergesTwoRamps:
         one attack lands a stack on each, so the pair beats either alone.
         """
         item = rs.DecayingStackRamp(per_stack=0.08, max_stacks=4, stack_duration=3.0)
-        kit = rs.DecayingStackRamp(
-            per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15
-        )
+        kit = rs.DecayingStackRamp(per_stack=0.075, max_stacks=3, stack_duration=2.5, first_stack=0.15)
         both = rs.SwingSchedule(ramp=item, window=None, schedules_single_rotation=False)
         kit_only = len(self._times(kit_ramp=kit))
-        item_only = len(
-            rs.swing_times(both, duration_seconds=8.0, phase=0.0, **self.RATE)
-        )
-        merged = len(
-            rs.swing_times(
-                both, duration_seconds=8.0, phase=0.0, kit_ramp=kit, **self.RATE
-            )
-        )
+        item_only = len(rs.swing_times(both, duration_seconds=8.0, phase=0.0, **self.RATE))
+        merged = len(rs.swing_times(both, duration_seconds=8.0, phase=0.0, kit_ramp=kit, **self.RATE))
         assert merged > kit_only
         assert merged > item_only
 
@@ -167,37 +129,20 @@ class TestAnAbilityStackedRamp:
     RATE = {"attack_speed": 0.625, "attack_speed_ratio": 0.668}
 
     def _times(self, **kwargs) -> tuple[float, ...]:
-        return rs.swing_times(
-            self.SCHEDULE, duration_seconds=10.0, phase=0.0, **self.RATE, **kwargs
-        )
+        return rs.swing_times(self.SCHEDULE, duration_seconds=10.0, phase=0.0, **self.RATE, **kwargs)
 
     def test_with_no_ability_stream_it_never_stacks(self):
         """The swings do not stack it, so an empty cast stream leaves it flat."""
-        assert (
-            self._times(kit_ramp=self.RAMP, kit_ramp_stacks_swings=False)
-            == self._times()
-        )
+        assert self._times(kit_ramp=self.RAMP, kit_ramp_stacks_swings=False) == self._times()
 
     def test_each_cast_admitted_at_its_instant_speeds_the_swings_after_it(self):
-        ramped = self._times(
-            kit_ramp=self.RAMP,
-            kit_ramp_stacks_swings=False,
-            kit_ability_stack_times=(0.0, 1.0, 2.0, 3.0, 4.0),
-        )
+        ramped = self._times(kit_ramp=self.RAMP, kit_ramp_stacks_swings=False, kit_ability_stack_times=(0.0, 1.0, 2.0, 3.0, 4.0))
         assert len(ramped) > len(self._times())
 
     def test_a_stack_expires_on_its_own_clock(self):
         """Five casts in the first second, then nothing: the ramp decays."""
-        early = self._times(
-            kit_ramp=self.RAMP,
-            kit_ramp_stacks_swings=False,
-            kit_ability_stack_times=(0.0, 0.2, 0.4, 0.6, 0.8),
-        )
-        spread = self._times(
-            kit_ramp=self.RAMP,
-            kit_ramp_stacks_swings=False,
-            kit_ability_stack_times=(0.0, 2.0, 4.0, 6.0, 8.0),
-        )
+        early = self._times(kit_ramp=self.RAMP, kit_ramp_stacks_swings=False, kit_ability_stack_times=(0.0, 0.2, 0.4, 0.6, 0.8))
+        spread = self._times(kit_ramp=self.RAMP, kit_ramp_stacks_swings=False, kit_ability_stack_times=(0.0, 2.0, 4.0, 6.0, 8.0))
         gaps = [after - before for before, after in zip(early, early[1:])]
         # The last gap is wider than the first: by then the early stacks
         # have run out their six seconds and nothing replaced them.
@@ -235,14 +180,9 @@ class TestAStackLevelThatFeedsTwoMechanics:
 
     @pytest.mark.parametrize(
         ("champion", "slot", "stacks", "option"),
-        [
-            ("Volibear", "passive", 5, "relentless_storm_stacks"),
-            ("Irelia", "passive", 4, "p_stacks"),
-        ],
+        [("Volibear", "passive", 5, "relentless_storm_stacks"), ("Irelia", "passive", 4, "p_stacks")],
     )
-    def test_unset_declares_a_ramp_and_a_retained_threshold(
-        self, champion, slot, stacks, option
-    ):
+    def test_unset_declares_a_ramp_and_a_retained_threshold(self, champion, slot, stacks, option):
         row = _parse(champion)[slot]
         assert row["swing_ramp"]["max_stacks"] == stacks
         assert row["swing_ramp"]["stacks_from_swings"] is True
@@ -254,16 +194,8 @@ class TestAStackLevelThatFeedsTwoMechanics:
         assert row["on_hit"]["damage_per_hit"] > 0.0
         assert "stat_buff" not in row
 
-    @pytest.mark.parametrize(
-        ("champion", "stacks", "option"),
-        [
-            ("Volibear", 5, "relentless_storm_stacks"),
-            ("Irelia", 4, "p_stacks"),
-        ],
-    )
-    def test_a_stated_level_keeps_the_flat_grant_and_the_all_or_nothing_rider(
-        self, champion, stacks, option
-    ):
+    @pytest.mark.parametrize(("champion", "stacks", "option"), [("Volibear", 5, "relentless_storm_stacks"), ("Irelia", 4, "p_stacks")])
+    def test_a_stated_level_keeps_the_flat_grant_and_the_all_or_nothing_rider(self, champion, stacks, option):
         full = _parse(champion, {option: stacks})["passive"]
         assert full["stat_buff"]["bonus_attack_speed"] > 0.0
         assert "swing_ramp" not in full
@@ -274,16 +206,8 @@ class TestAStackLevelThatFeedsTwoMechanics:
         one_short = _parse(champion, {option: stacks - 1})["passive"]
         assert one_short.get("on_hit", {}).get("damage_per_hit", 0.0) == 0.0
 
-    @pytest.mark.parametrize(
-        ("champion", "stacks", "option"),
-        [
-            ("Volibear", 5, "relentless_storm_stacks"),
-            ("Irelia", 4, "p_stacks"),
-        ],
-    )
-    def test_the_ramp_is_worth_less_than_a_declared_full_level(
-        self, champion, stacks, option
-    ):
+    @pytest.mark.parametrize(("champion", "stacks", "option"), [("Volibear", 5, "relentless_storm_stacks"), ("Irelia", 4, "p_stacks")])
+    def test_the_ramp_is_worth_less_than_a_declared_full_level(self, champion, stacks, option):
         full = _fight(champion, {option: stacks}, 20.0, [RAGEBLADE])
         ramped = _fight(champion, {}, 20.0, [RAGEBLADE])
         none = _fight(champion, {option: 0}, 20.0, [RAGEBLADE])
@@ -303,12 +227,8 @@ class TestTheReaderFailsClosed:
         return _State()
 
     def test_a_slot_declaring_a_complete_ramp_resolves_it(self):
-        kit = stat_buff_ultimates._kit_swing_ramp(
-            self._state({"P": {"name": "Some Passive", "swing_ramp": dict(self.RAMP)}})
-        )
-        assert kit.ramp == rs.DecayingStackRamp(
-            per_stack=0.05, max_stacks=3, stack_duration=2.0
-        )
+        kit = stat_buff_ultimates._kit_swing_ramp(self._state({"P": {"name": "Some Passive", "swing_ramp": dict(self.RAMP)}}))
+        assert kit.ramp == rs.DecayingStackRamp(per_stack=0.05, max_stacks=3, stack_duration=2.0)
         # Silence means the swings the ramp re-rates, the shape that existed
         # before an ability stream reached here.
         assert kit.stacks_from_swings is True
@@ -317,19 +237,11 @@ class TestTheReaderFailsClosed:
     def test_a_ramp_that_stacks_on_neither_stream_raises(self):
         payload = {**self.RAMP, "stacks_from_swings": False}
         with pytest.raises(ValueError, match="stacks on neither"):
-            stat_buff_ultimates._kit_swing_ramp(
-                self._state({"P": {"name": "Some Passive", "swing_ramp": payload}})
-            )
+            stat_buff_ultimates._kit_swing_ramp(self._state({"P": {"name": "Some Passive", "swing_ramp": payload}}))
 
     def test_an_ability_stacked_ramp_says_so(self):
-        payload = {
-            **self.RAMP,
-            "stacks_from_swings": False,
-            "stacks_from_ability_casts": True,
-        }
-        kit = stat_buff_ultimates._kit_swing_ramp(
-            self._state({"P": {"name": "Some Passive", "swing_ramp": payload}})
-        )
+        payload = {**self.RAMP, "stacks_from_swings": False, "stacks_from_ability_casts": True}
+        kit = stat_buff_ultimates._kit_swing_ramp(self._state({"P": {"name": "Some Passive", "swing_ramp": payload}}))
         assert kit.stacks_from_swings is False
         assert kit.stacks_from_ability_casts is True
 
@@ -338,19 +250,12 @@ class TestTheReaderFailsClosed:
         payload = dict(self.RAMP)
         payload[field] = None
         with pytest.raises(ValueError, match=f"Some Passive.*{field}"):
-            stat_buff_ultimates._kit_swing_ramp(
-                self._state({"P": {"name": "Some Passive", "swing_ramp": payload}})
-            )
+            stat_buff_ultimates._kit_swing_ramp(self._state({"P": {"name": "Some Passive", "swing_ramp": payload}}))
 
     def test_two_declaring_slots_raise_rather_than_pick_one(self):
         with pytest.raises(ValueError, match="one swing stream carries one kit ramp"):
             stat_buff_ultimates._kit_swing_ramp(
-                self._state(
-                    {
-                        "P": {"name": "First", "swing_ramp": dict(self.RAMP)},
-                        "Q": {"name": "Second", "swing_ramp": dict(self.RAMP)},
-                    }
-                )
+                self._state({"P": {"name": "First", "swing_ramp": dict(self.RAMP)}, "Q": {"name": "Second", "swing_ramp": dict(self.RAMP)}})
             )
 
     def test_no_declaring_slot_is_no_ramp(self):
@@ -403,9 +308,7 @@ class TestJinxRevdUp:
         assert "swing_ramp" not in row
 
     def test_the_ramp_buys_fewer_swings_than_a_full_stack_level(self):
-        full = _fight(
-            "Jinx", {**self.POW_POW, "jinx_rev_up_stacks": 3}, 5.0, [RAGEBLADE]
-        )
+        full = _fight("Jinx", {**self.POW_POW, "jinx_rev_up_stacks": 3}, 5.0, [RAGEBLADE])
         ramped = _fight("Jinx", dict(self.POW_POW), 5.0, [RAGEBLADE])
         # Two swings, not one: BOTH ramps now open empty, so the build ramp
         # and the kit ramp each cost the stream a stack over this window.
@@ -421,7 +324,4 @@ class TestJinxRevdUp:
         """
         full = _fight("Jinx", {**self.POW_POW, "jinx_rev_up_stacks": 3}, 5.0, [])
         ramped = _fight("Jinx", dict(self.POW_POW), 5.0, [])
-        assert (
-            ramped["champion_stats"]["attack_speed"]
-            < full["champion_stats"]["attack_speed"]
-        )
+        assert ramped["champion_stats"]["attack_speed"] < full["champion_stats"]["attack_speed"]

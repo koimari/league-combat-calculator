@@ -3,11 +3,9 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from ..item_behavior import (
-    BehaviorRule, BuildContext, CooldownProcRule, EngineLane, FightFacts, KernelField, RuleFamily, UltimateProcRule,
-)
+from ..item_behavior import BehaviorRule, BuildContext, CooldownProcRule, EngineLane, FightFacts, KernelField, RuleFamily, UltimateProcRule
 from ..item_behavior_catalog import build_context
-from ..item_effects import (CooldownProcEffect, DamageSource, UltimateProcEffect, row_presentation,)
+from ..item_effects import CooldownProcEffect, DamageSource, UltimateProcEffect, row_presentation
 from ..value_ref import AnyValueRef, resolve
 from . import damage_formula
 from .interpretation_error import InterpretationError
@@ -25,8 +23,10 @@ NO_SIBLING = 0.0
 NO_CHARGES = 0
 UNSPLIT_MULTIPLIER = 1.0
 
+
 def _sibling(reference: AnyValueRef | None, level: int) -> float:
     return NO_SIBLING if reference is None else resolve(reference, level)
+
 
 def proc_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     payload = rule.payload
@@ -37,15 +37,17 @@ def proc_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tupl
     else:
         raise InterpretationError(f"{rule.mechanic_id} is not a cast-triggered proc rule")
     damage_formula.compile_formula(payload.formula, ctx)
-    return (KernelField(name=PROC_COOLDOWN_FIELD, value=resolve(clock, ctx.level), lane=lane, rule_id=rule.mechanic_id,),)
+    return (KernelField(name=PROC_COOLDOWN_FIELD, value=resolve(clock, ctx.level), lane=lane, rule_id=rule.mechanic_id),)
+
 
 def repeated_target_multiplier(charges: int, single_target: float) -> float:
     return (single_target - UNSPLIT_MULTIPLIER) / max(1, charges - 1)
 
-def _row(rule: BehaviorRule, ctx: BuildContext, *, prefix: str, suffix: str, **fields: object,) -> DamageSource:
+
+def _row(rule: BehaviorRule, ctx: BuildContext, *, prefix: str, suffix: str, **fields: object) -> DamageSource:
     payload = rule.payload
     declared = row_presentation(rule.owner)
-    key, name = declared or (f"{prefix}{rule.owner}", f"{rule.owner} ({suffix})",)
+    key, name = declared or (f"{prefix}{rule.owner}", f"{rule.owner} ({suffix})")
     return DamageSource(
         item_name=rule.owner,
         breakdown_key=key,
@@ -55,6 +57,7 @@ def _row(rule: BehaviorRule, ctx: BuildContext, *, prefix: str, suffix: str, **f
         mechanic_id=rule.mechanic_id,
         **fields,
     )
+
 
 def cooldown_proc_effect(rule: BehaviorRule, ctx: BuildContext) -> CooldownProcEffect:
     payload = rule.payload
@@ -99,25 +102,29 @@ def cooldown_proc_effect(rule: BehaviorRule, ctx: BuildContext) -> CooldownProcE
         self_shield_duration=_sibling(None if shield is None else shield.duration, ctx.level),
     )
 
+
 def ultimate_proc_effect(rule: BehaviorRule, ctx: BuildContext) -> UltimateProcEffect:
     payload = rule.payload
     if not isinstance(payload, UltimateProcRule):
         raise InterpretationError(f"{rule.mechanic_id} is not an ultimate proc rule")
     return UltimateProcEffect(
-        _row(rule, ctx, prefix=ULTIMATE_PROC_BREAKDOWN_PREFIX, suffix=ULTIMATE_PROC_SUFFIX,),
+        _row(rule, ctx, prefix=ULTIMATE_PROC_BREAKDOWN_PREFIX, suffix=ULTIMATE_PROC_SUFFIX),
         resolve(payload.duration, ctx.level),
         _sibling(payload.mr_reduction, ctx.level),
     )
+
 
 @dataclass(frozen=True, slots=True)
 class CastProcSlots:
     cooldown_procs: tuple[CooldownProcEffect, ...]
     ultimate_procs: tuple[UltimateProcEffect, ...]
 
+
 def self_shield_owners(owners: Sequence[str]) -> tuple[str, ...]:
     return tuple(rule.owner for rule in rules_of(owners, RuleFamily.CAST_PROC) if getattr(rule.payload, "self_shield", None) is not None)
 
-def resolve_slots(owners: Sequence[str], *, facts: FightFacts,) -> CastProcSlots:
+
+def resolve_slots(owners: Sequence[str], *, facts: FightFacts) -> CastProcSlots:
     cooldown_procs: list[CooldownProcEffect] = []
     ultimate_procs: list[UltimateProcEffect] = []
     for rule in rules_of(owners, RuleFamily.CAST_PROC):
@@ -126,10 +133,23 @@ def resolve_slots(owners: Sequence[str], *, facts: FightFacts,) -> CastProcSlots
             ultimate_procs.append(ultimate_proc_effect(rule, ctx))
         else:
             cooldown_procs.append(cooldown_proc_effect(rule, ctx))
-    return CastProcSlots(cooldown_procs=tuple(cooldown_procs), ultimate_procs=tuple(ultimate_procs),)
+    return CastProcSlots(cooldown_procs=tuple(cooldown_procs), ultimate_procs=tuple(ultimate_procs))
+
 
 __all__ = [
-    'NO_CHARGES', 'NO_SIBLING', 'PROC_BREAKDOWN_PREFIX', 'PROC_COOLDOWN_FIELD', 'PROC_SUFFIX', 'ULTIMATE_PROC_BREAKDOWN_PREFIX',
-    'ULTIMATE_PROC_SUFFIX', 'UNSPLIT_MULTIPLIER', 'CastProcSlots', 'cooldown_proc_effect', 'proc_fields',
-    'repeated_target_multiplier', 'resolve_slots', 'self_shield_owners', 'ultimate_proc_effect',
+    "NO_CHARGES",
+    "NO_SIBLING",
+    "PROC_BREAKDOWN_PREFIX",
+    "PROC_COOLDOWN_FIELD",
+    "PROC_SUFFIX",
+    "ULTIMATE_PROC_BREAKDOWN_PREFIX",
+    "ULTIMATE_PROC_SUFFIX",
+    "UNSPLIT_MULTIPLIER",
+    "CastProcSlots",
+    "cooldown_proc_effect",
+    "proc_fields",
+    "repeated_target_multiplier",
+    "resolve_slots",
+    "self_shield_owners",
+    "ultimate_proc_effect",
 ]

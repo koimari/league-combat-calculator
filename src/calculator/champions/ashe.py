@@ -34,6 +34,7 @@ ASHE_FOCUS_STACK_RULE = StackRule(
     ),
 )
 
+
 def _require_q_rows(ability: Mapping[str, Any]) -> None:
     for attribute in ("Bonus Attack Speed", "Total Damage Per Flurry"):
         for effect in ability.get("effects", []):
@@ -46,13 +47,14 @@ def _require_q_rows(ability: Mapping[str, Any]) -> None:
         else:
             raise KeyError(f"Ashe Ranger's Focus has no {attribute!r} leveling row")
 
+
 def _rangers_focus(ctx: SlotCtx) -> dict[str, Any] | None:
     if not bool(ctx.option(ASHE_FOCUS_ACTIVE)):
         return None
     requested = ctx.options.get(ASHE_FOCUS_STACKS)
     rule = ASHE_FOCUS_STACK_RULE
     if requested is not None:
-        focus = TimedStackState(rule, starting_stacks=max(0, min(int(requested), rule.max_stacks)),)
+        focus = TimedStackState(rule, starting_stacks=max(0, min(int(requested), rule.max_stacks)))
         if focus.stacks < rule.max_stacks:
             return None
     ranked = ctx.ranked()
@@ -85,7 +87,9 @@ def _rangers_focus(ctx: SlotCtx) -> dict[str, Any] | None:
         }
     return entry
 
+
 _rangers_focus.phase = BUFF
+
 
 @ability_slot()
 def _frost_shot(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -93,6 +97,7 @@ def _frost_shot(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     if "Q" not in ctx.results:
         entry["auto_attack_override"] = {"ad_ratio": 1.0, "crit_as_bonus": True}
     return entry
+
 
 _hawkshot = no_damage_slot(
     "Hawkshot is pure vision utility with no enemy-damage "
@@ -103,7 +108,7 @@ _hawkshot = no_damage_slot(
 SLOTS = {
     "Q": _rangers_focus,
     "P": _frost_shot,
-    "W": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
+    "W": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit"),
     "R": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "E": _hawkshot,
 }
@@ -116,7 +121,7 @@ CHARGE_RULES = {
             "E (Hawkshot) banks shots on its cached rechargeRate (50s "
             "at rank 5), not on the 5s gap between two banked casts, "
             "and its cached stock is 2."
-        ),
+        )
     )
 }
 parse_abilities = build_parser(SLOTS, "Ashe", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES)

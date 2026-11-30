@@ -15,6 +15,7 @@ from ..results import RotationResult
 from ..state import FightState
 from .streams import _record_rune_proc_row
 
+
 def _aery_trigger_times(state: FightState, rotation: RotationResult) -> list[float]:
     times = _damaging_cast_times(state, rotation)
     times.extend(_auto_attack_timestamps(state))
@@ -34,6 +35,7 @@ def _aery_trigger_times(state: FightState, rotation: RotationResult) -> list[flo
             continue
         times.append(float(event["time"]))
     return sorted(times)
+
 
 def _add_keystone_aery_damage(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
@@ -56,6 +58,7 @@ def _add_keystone_aery_damage(state: FightState, rotation: RotationResult) -> No
         f"damage flight and {effect.linger_seconds:g}-second linger; return travel "
         "is movement-dependent, so the next signal uses the sourced linger boundary."
     )
+
 
 def _aftershock_trigger_events(state: FightState, rotation: RotationResult) -> list[dict[str, Any]]:
     triggers: list[dict[str, Any]] = []
@@ -101,6 +104,7 @@ def _aftershock_trigger_events(state: FightState, rotation: RotationResult) -> l
         add(event)
     return sorted(triggers, key=lambda event: (event["time"], event["sequence"]))
 
+
 def _add_keystone_aftershock_damage(state: FightState, rotation: RotationResult) -> None:
     effect = state.keystone_effect
     if not isinstance(effect, rune_effects.KeystoneAftershockEffect):
@@ -132,8 +136,7 @@ def _add_keystone_aftershock_damage(state: FightState, rotation: RotationResult)
         gate.arm(trigger_time)
     if not proc_events:
         state.notes.append(
-            f"{effect.rune_name} never procced: every immobilizing event "
-            f"landed during its {effect.cooldown_seconds:g}-second cooldown."
+            f"{effect.rune_name} never procced: every immobilizing event " f"landed during its {effect.cooldown_seconds:g}-second cooldown."
         )
         return
     state.breakdown[effect.breakdown_key] = {

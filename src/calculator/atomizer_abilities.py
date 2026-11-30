@@ -4,8 +4,12 @@ from collections.abc import Mapping
 from typing import Any
 
 from .ability_prose import (
-    extract_description_control_durations, extract_description_damage_reduction, extract_description_damage_reduction_cap,
-    extract_description_duration, extract_description_invulnerability_timing, extract_description_shield_duration,
+    extract_description_control_durations,
+    extract_description_damage_reduction,
+    extract_description_damage_reduction_cap,
+    extract_description_duration,
+    extract_description_invulnerability_timing,
+    extract_description_shield_duration,
 )
 from .atom_spelling import _snake
 from .atomizer import Atomizer
@@ -14,7 +18,8 @@ _FOCUS_WINDOW_EFFECTS = frozenset({("Ashe", "Q", 0)})
 
 _FOCUS_WINDOW_ACTIVE_EFFECTS = {"Ashe": {"Q": 1}}
 
-def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[str, list[dict[str, Any]]]:
+
+def atomize_abilities(champion_name: str, champion: Mapping[str, Any]) -> dict[str, list[dict[str, Any]]]:
     out: dict[str, list[dict[str, Any]]] = {}
     for slot, entries in champion["abilities"].items():
         a = Atomizer("abilities", source_ref=f"{champion_name}.{slot}")
@@ -38,14 +43,13 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
             for effect_index, effect in enumerate(entry["effects"]):
                 if not isinstance(effect, dict):
                     continue
-                prose_duration = (extract_description_duration(entry, effect_index) if effect_index == 0 else None)
-                focus_window_effect = (champion_name, slot, entry_index,) in _FOCUS_WINDOW_EFFECTS and effect_index == 0
+                prose_duration = extract_description_duration(entry, effect_index) if effect_index == 0 else None
+                focus_window_effect = (champion_name, slot, entry_index) in _FOCUS_WINDOW_EFFECTS and effect_index == 0
                 if prose_duration is not None and focus_window_effect:
                     a.add(
                         "timing.stack_duration",
                         "timing",
-                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                        ".description",
+                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description",
                         ability_name,
                         values=[prose_duration],
                         units=["s"],
@@ -55,8 +59,7 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
                     a.add(
                         "timing.active_duration",
                         "timing",
-                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                        ".description",
+                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description",
                         ability_name,
                         values=[prose_duration],
                         units=["s"],
@@ -65,16 +68,14 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
                 if (
                     champion_name in _FOCUS_WINDOW_ACTIVE_EFFECTS
                     and slot in _FOCUS_WINDOW_ACTIVE_EFFECTS[champion_name]
-                    and effect_index
-                    == _FOCUS_WINDOW_ACTIVE_EFFECTS[champion_name][slot]
+                    and effect_index == _FOCUS_WINDOW_ACTIVE_EFFECTS[champion_name][slot]
                 ):
                     active_duration = extract_description_duration(entry, effect_index)
                     if active_duration is not None:
                         a.add(
                             "timing.active_duration",
                             "timing",
-                            f"{champion_name}.{slot}[{entry_index}].effects"
-                            f"[{effect_index}].description",
+                            f"{champion_name}.{slot}[{entry_index}].effects" f"[{effect_index}].description",
                             ability_name,
                             values=[active_duration],
                             units=["s"],
@@ -85,8 +86,7 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
                     a.add(
                         "timing.shield_duration",
                         "timing",
-                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                        ".description",
+                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description",
                         ability_name,
                         values=[shield_duration],
                         units=["s"],
@@ -99,8 +99,7 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
                     a.add(
                         "timing.control_duration",
                         "timing",
-                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                        ".description",
+                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description",
                         ability_name,
                         values=[control_duration],
                         units=["s"],
@@ -110,8 +109,7 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
                     a.add(
                         "timing.control_duration_sequence",
                         "timing",
-                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                        ".description",
+                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description",
                         ability_name,
                         values=control_durations,
                         units=["s"] * len(control_durations),
@@ -122,8 +120,7 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
                     a.add(
                         "ability.damage_reduction",
                         "ability",
-                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                        ".description",
+                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description",
                         ability_name,
                         values=[damage_reduction],
                         units=["%"],
@@ -134,15 +131,14 @@ def atomize_abilities(champion_name: str, champion: Mapping[str, Any],) -> dict[
                     a.add(
                         "ability.damage_reduction_cap",
                         "ability",
-                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                        ".description",
+                        f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description",
                         ability_name,
                         values=[damage_reduction_cap],
                         units=["%"],
                         evidence=[f"damage reduction cap@effects[{effect_index}].description"],
                     )
-                invulnerability_delay, invulnerability_duration = (extract_description_invulnerability_timing(entry, effect_index))
-                source = (f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description")
+                invulnerability_delay, invulnerability_duration = extract_description_invulnerability_timing(entry, effect_index)
+                source = f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" ".description"
                 if invulnerability_delay is not None:
                     a.add(
                         "timing.invulnerability_delay",

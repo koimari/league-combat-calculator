@@ -70,17 +70,9 @@ from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.item_behavior import DefenseMechanic
 from src.calculator.item_coverage import target_item_model_coverage
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    ITEM_INPUT_OPTIONS,
-    required_effect_value,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, ITEM_INPUT_OPTIONS, required_effect_value
 from src.calculator.optimizer_candidates import get_eligible_legendaries
-from src.calculator.participant_timeline import (
-    Combatant,
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import Combatant, CoupledSearchContext, build_participant_timeline
 from src.calculator.starting_defenses import StartingDefenses, defense_source
 from src.calculator.stats import calculate_total_stats
 from tests import item_probe
@@ -116,42 +108,17 @@ def _params(**overrides):
 
 
 def _roster(champion, level=18, items=(), role="mid", item_options=None):
-    return ChampionLoadout(
-        champion=champion,
-        level=level,
-        role=role,
-        items=items,
-        item_options=item_options or {},
-    ).resolve()
+    return ChampionLoadout(champion=champion, level=level, role=role, items=items, item_options=item_options or {}).resolve()
 
 
-def _timeline(
-    champion_name,
-    level,
-    items,
-    params,
-    enemies,
-    *,
-    role="mid",
-    **kwargs,
-):
+def _timeline(champion_name, level, items, params, enemies, *, role="mid", **kwargs):
     champion = get_champion(champion_name)
     stats = calculate_total_stats(champion, level, items, role=role)
     # Production seam mirror (src/calculator/calculate.py:_combat_receipt):
     # item options are wired into the starting defenses.
-    defenses = resolve_starting_defenses(
-        champion_name, level, stats, items, item_options=params.item_options
-    )
+    defenses = resolve_starting_defenses(champion_name, level, stats, items, item_options=params.item_options)
     return build_participant_timeline(
-        champion,
-        level,
-        items,
-        params,
-        main_stats=stats,
-        main_defenses=defenses,
-        enemies=list(enemies),
-        allies=[],
-        **kwargs,
+        champion, level, items, params, main_stats=stats, main_defenses=defenses, enemies=list(enemies), allies=[], **kwargs
     )
 
 
@@ -159,18 +126,13 @@ def _zhonya_defenses(item_options=None, champion="Ahri"):
     """Resolve one Zhonya build's starting defenses (option-aware)."""
     zhonya = get_item_by_name(ZHONYA)
     stats = calculate_total_stats(get_champion(champion), 18, [zhonya], role="mid")
-    return resolve_starting_defenses(
-        champion, 18, stats, [zhonya], item_options=item_options
-    )
+    return resolve_starting_defenses(champion, 18, stats, [zhonya], item_options=item_options)
 
 
 def _stasis_fight(seconds=2.0, duration=8.0, champion="Ahri"):
     """The canonical clean stasis fight: Zhonya holder vs Janna, no charm."""
     zhonya = get_item_by_name(ZHONYA)
-    params = _params(
-        fight_duration=duration,
-        item_options={ZHONYA: {"stasis_active_seconds": seconds}},
-    )
+    params = _params(fight_duration=duration, item_options={ZHONYA: {"stasis_active_seconds": seconds}})
     return _timeline(champion, 18, [zhonya], params, [_roster("Janna")])
 
 
@@ -184,8 +146,7 @@ def _events(result, attacker=None, target=None):
     return [
         event
         for event in result["events"]
-        if (attacker is None or event.get("attacker") == attacker)
-        and (target is None or event.get("target") == target)
+        if (attacker is None or event.get("attacker") == attacker) and (target is None or event.get("target") == target)
     ]
 
 
@@ -199,23 +160,13 @@ def test_typed_stasis_duration_and_option_schema():
     option is a float in [0, 2.5] with step 0.5, default 0.0."""
     assert required_effect_value(ZHONYA, "stasis_duration") == 2.5
     option = ITEM_INPUT_OPTIONS[ZHONYA]["options"]["stasis_active_seconds"]
-    assert option == {
-        "type": "float",
-        "label": "Time Stop active seconds",
-        "default": 0.0,
-        "min": 0.0,
-        "max": 2.5,
-        "step": 0.5,
-    }
+    assert option == {"type": "float", "label": "Time Stop active seconds", "default": 0.0, "min": 0.0, "max": 2.5, "step": 0.5}
 
 
 def test_option_block_carries_wiki_source_and_revision():
     """The option registry names the wiki page and revision 3902922."""
     block = ITEM_INPUT_OPTIONS[ZHONYA]
-    assert (
-        block["source_url"]
-        == "https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass"
-    )
+    assert block["source_url"] == "https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass"
     assert block["source_revision_id"] == REVISION_ID
 
 
@@ -245,11 +196,7 @@ def test_a_recompiled_entry_missing_its_signature_key_raises(monkeypatch):
     claimed by no defence, and before the compile-time claim check it compiled
     to nothing: stasis 0.0 with no note.
     """
-    rebuilt = {
-        key: value
-        for key, value in ITEM_EFFECTS[ZHONYA].items()
-        if key != "stasis_duration"
-    }
+    rebuilt = {key: value for key, value in ITEM_EFFECTS[ZHONYA].items() if key != "stasis_duration"}
     monkeypatch.setitem(ITEM_EFFECTS, ZHONYA, rebuilt)
 
     with pytest.raises(KeyError, match="stasis_duration"):
@@ -264,17 +211,12 @@ def test_a_recompiled_entry_missing_its_signature_key_raises(monkeypatch):
 @pytest.mark.parametrize("seconds", [0.0, 0.5, 1.0, 2.0, 2.5])
 def test_activation_seconds_map_proportionally(seconds):
     """0 -> no stasis; 0.5/1.0/2.0 -> proportional; 2.5 -> exactly 2.5."""
-    defenses = _zhonya_defenses(
-        item_options={ZHONYA: {"stasis_active_seconds": seconds}}
-    )
+    defenses = _zhonya_defenses(item_options={ZHONYA: {"stasis_active_seconds": seconds}})
     assert defenses.starting_stasis_duration == pytest.approx(seconds)
     if seconds > 0.0:
         assert defenses.starting_stasis_source == STASIS_SOURCE_LABEL
         assert any("explicitly active" in note for note in defenses.assumptions)
-        assert any(
-            "never assumed active by item presence alone" in note
-            for note in defenses.assumptions
-        )
+        assert any("never assumed active by item presence alone" in note for note in defenses.assumptions)
     else:
         assert defenses.starting_stasis_source == ""
         assert not any("Time Stop" in note for note in defenses.assumptions)
@@ -283,25 +225,17 @@ def test_activation_seconds_map_proportionally(seconds):
 @pytest.mark.parametrize("seconds", [2.5001, 3.0, 10.0])
 def test_validation_rejects_values_above_max(seconds):
     """Above 2.5 the schema layer raises; there is no clamp path today."""
-    with pytest.raises(
-        ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"
-    ):
+    with pytest.raises(ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"):
         _params(item_options={ZHONYA: {"stasis_active_seconds": seconds}})
-    with pytest.raises(
-        ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"
-    ):
+    with pytest.raises(ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"):
         _zhonya_defenses(item_options={ZHONYA: {"stasis_active_seconds": seconds}})
 
 
 @pytest.mark.parametrize("seconds", [-0.5, -1.0, -2.5])
 def test_validation_rejects_negative_values(seconds):
-    with pytest.raises(
-        ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"
-    ):
+    with pytest.raises(ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"):
         _params(item_options={ZHONYA: {"stasis_active_seconds": seconds}})
-    with pytest.raises(
-        ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"
-    ):
+    with pytest.raises(ValueError, match=r"stasis_active_seconds must be between 0.0 and 2.5"):
         _zhonya_defenses(item_options={ZHONYA: {"stasis_active_seconds": seconds}})
 
 
@@ -333,9 +267,7 @@ def test_numeric_strings_are_accepted_and_coerced():
 def test_unknown_option_name_rejected_at_request_layer():
     """The request schema rejects unknown option names; the resolver treats
     a missing known option as 0.0 (fail-closed no activation)."""
-    with pytest.raises(
-        ValueError, match=r"Unknown option for Zhonya's Hourglass: stasis_start_time"
-    ):
+    with pytest.raises(ValueError, match=r"Unknown option for Zhonya's Hourglass: stasis_start_time"):
         _params(item_options={ZHONYA: {"stasis_start_time": 1.0}})
     defenses = _zhonya_defenses(item_options={ZHONYA: {"stasis_start_time": 1.0}})
     assert defenses.starting_stasis_duration == 0.0
@@ -370,8 +302,7 @@ def test_item_presence_alone_never_activates_stasis():
     for coverage in (item_probe.attacker_coverage(get_item_by_name(ZHONYA)),):
         assert (
             "Time Stop is priced only from the explicit bounded active-seconds "
-            "scenario input; item presence alone never assumes stasis."
-            in coverage["reason"]
+            "scenario input; item presence alone never assumes stasis." in coverage["reason"]
         )
 
 
@@ -390,13 +321,7 @@ def test_stasis_interval_and_action_downtime_receipt():
     assert survival["stasis_source"] == STASIS_SOURCE_LABEL
     assert survival["action_downtime"] >= 2.0 - 1e-9
     assert survival["action_downtime_intervals"] == [
-        {
-            "recipient": "main",
-            "kind": "stasis",
-            "start": 0.0,
-            "end": 2.0,
-            "source": STASIS_SOURCE_LABEL,
-        }
+        {"recipient": "main", "kind": "stasis", "start": 0.0, "end": 2.0, "source": STASIS_SOURCE_LABEL}
     ]
 
 
@@ -406,9 +331,7 @@ def test_incoming_damage_blocked_during_stasis_and_lands_after():
     damage delta vs the no-option fight."""
     stasis = _stasis_fight(seconds=2.0)
     plain = _no_option_fight()
-    blocked = [
-        event for event in _events(plain, attacker="enemy:Janna") if event["time"] < 2.0
-    ]
+    blocked = [event for event in _events(plain, attacker="enemy:Janna") if event["time"] < 2.0]
     assert blocked
     for event in blocked:
         assert event["damage"] > 0.0  # these land without stasis
@@ -437,9 +360,7 @@ def test_holder_outgoing_actions_blocked_during_stasis():
     plain = _no_option_fight()
 
     blocked_holder_events = [
-        event
-        for event in _events(stasis, attacker="main")
-        if event["time"] < 2.0 and event["damage_type"] in {"physical", "magic", "true"}
+        event for event in _events(stasis, attacker="main") if event["time"] < 2.0 and event["damage_type"] in {"physical", "magic", "true"}
     ]
     assert blocked_holder_events
     for event in blocked_holder_events:
@@ -452,15 +373,9 @@ def test_holder_outgoing_actions_blocked_during_stasis():
         if event["time"] < 2.0
     }
     assert any(
-        plain_holder.get(
-            (event["time"], event.get("source"), event.get("damage_type")), 0.0
-        )
-        > 0.0
-        for event in blocked_holder_events
+        plain_holder.get((event["time"], event.get("source"), event.get("damage_type")), 0.0) > 0.0 for event in blocked_holder_events
     )
-    landed = [
-        event for event in _events(stasis, attacker="main") if event["time"] >= 2.0
-    ]
+    landed = [event for event in _events(stasis, attacker="main") if event["time"] >= 2.0]
     assert landed
     assert any(event["damage"] > 0.0 for event in landed)
 
@@ -485,13 +400,7 @@ def _kernel_combatant(participant_id, team, stasis=0.0, health=5000.0):
         champion_data={"name": participant_id},
         level=18,
         items=(),
-        stats={
-            "health": health,
-            "armor": 50.0,
-            "magic_resistance": 50.0,
-            "base_health": 2000.0,
-            "is_melee": False,
-        },
+        stats={"health": health, "armor": 50.0, "magic_resistance": 50.0, "base_health": 2000.0, "is_melee": False},
         defenses=defenses,
     )
 
@@ -516,10 +425,7 @@ def test_same_time_ordering_stasis_wins_and_expiry_is_exclusive():
     """At t=0 stasis beats both incoming damage and the holder's own
     outgoing actions; a packet at exactly t=2.0 (the expiry) lands —
     the window is [0, 2.0) exclusive of the end."""
-    combatants = [
-        _kernel_combatant("main", "blue", stasis=2.0),
-        _kernel_combatant("enemy", "red"),
-    ]
+    combatants = [_kernel_combatant("main", "blue", stasis=2.0), _kernel_combatant("enemy", "red")]
     incoming = {
         "main": [
             _kernel_packet(0.0, 500.0, "enemy", "main", source="Q0"),
@@ -542,13 +448,7 @@ def test_same_time_ordering_stasis_wins_and_expiry_is_exclusive():
     assert main["stasis_source"] == STASIS_SOURCE_LABEL
     assert main["action_downtime"] == pytest.approx(2.0)
     assert main["action_downtime_intervals"] == [
-        {
-            "recipient": "main",
-            "kind": "stasis",
-            "start": 0.0,
-            "end": 2.0,
-            "source": STASIS_SOURCE_LABEL,
-        }
+        {"recipient": "main", "kind": "stasis", "start": 0.0, "end": 2.0, "source": STASIS_SOURCE_LABEL}
     ]
     # holder outgoing: t=0 and t=1.0 blocked, t=2.0 lands
     assert result["enemy"]["health_damage"] == pytest.approx(300.0)
@@ -567,10 +467,7 @@ def test_stasis_source_receipt_carries_label_and_wiki_revision():
 
     defenses = _zhonya_defenses(item_options={ZHONYA: {"stasis_active_seconds": 2.0}})
     summary = defenses.public_summary()
-    assert summary["combat_state"]["starting_stasis"] == {
-        "duration": 2.0,
-        "source": STASIS_SOURCE_LABEL,
-    }
+    assert summary["combat_state"]["starting_stasis"] == {"duration": 2.0, "source": STASIS_SOURCE_LABEL}
     assert summary["sources"] == [
         {
             "label": "Zhonya's Hourglass / Seeker's Armguard — Time Stop",
@@ -609,29 +506,11 @@ def test_stasis_atom_exists_in_item_3157_catalog():
 # ---------------------------------------------------------------------------
 
 
-def _assert_compiled_parity(
-    name, champion_name, items, params, enemies, role="mid", stasis_participant="main"
-):
-    legacy = _timeline(
-        champion_name,
-        18,
-        items,
-        params,
-        enemies,
-        role=role,
-        include_receipt=False,
-    )
+def _assert_compiled_parity(name, champion_name, items, params, enemies, role="mid", stasis_participant="main"):
+    legacy = _timeline(champion_name, 18, items, params, enemies, role=role, include_receipt=False)
     context = CoupledSearchContext()
     fast = _timeline(
-        champion_name,
-        18,
-        items,
-        params,
-        enemies,
-        role=role,
-        include_receipt=False,
-        pair_result_cache={},
-        search_context=context,
+        champion_name, 18, items, params, enemies, role=role, include_receipt=False, pair_result_cache={}, search_context=context
     )
     assert fast == legacy, f"{name}: compiled walk diverged from the receipt walk"
     assert context.uncompilable is False, f"{name}: expected compiled path usable"
@@ -639,15 +518,10 @@ def _assert_compiled_parity(
     # Guard against a weak pin (test_survival_kernel.py:314's helper never
     # wires item_options into defenses, so its "stasis" parity runs with no
     # active stasis): here the receipt walk must carry the real stasis.
-    stasis_row = next(
-        row
-        for row in legacy["participants"]
-        if row["participant_id"] == stasis_participant
-    )
+    stasis_row = next(row for row in legacy["participants"] if row["participant_id"] == stasis_participant)
     assert stasis_row["survival"]["stasis_until"] == pytest.approx(2.0)
     assert any(
-        row["kind"] == "stasis" and row["start"] == 0.0 and row["end"] == 2.0
-        for row in stasis_row["survival"]["action_downtime_intervals"]
+        row["kind"] == "stasis" and row["start"] == 0.0 and row["end"] == 2.0 for row in stasis_row["survival"]["action_downtime_intervals"]
     )
 
 
@@ -667,9 +541,7 @@ def test_zhonya_not_optimizer_blocked_by_stasis():
     # The reviewed sentence is derived from the declaration's own bounded
     # gate now, not typed into a per-item table.
     assert "Time Stop" in coverage["reason"]
-    assert get_item_by_name(ZHONYA)["name"] in {
-        item["name"] for item in get_eligible_legendaries()
-    }
+    assert get_item_by_name(ZHONYA)["name"] in {item["name"] for item in get_eligible_legendaries()}
 
 
 def test_stasis_dimension_not_target_blocked_and_no_stale_bis_entry():
@@ -683,9 +555,7 @@ def test_stasis_dimension_not_target_blocked_and_no_stale_bis_entry():
     # per-item refusal table is gone, and a refusal would show up here.
     assert target["status"] not in {"withheld", "review_pending"}
 
-    bis_source = (
-        Path(__file__).resolve().parent.parent / "src" / "calculator" / "bis.py"
-    ).read_text(encoding="utf-8")
+    bis_source = (Path(__file__).resolve().parent.parent / "src" / "calculator" / "bis.py").read_text(encoding="utf-8")
     assert "Zhonya" not in bis_source
 
 
@@ -703,9 +573,7 @@ def test_identical_fights_produce_identical_stasis_receipts():
     survival = survival_of(first)
     assert survival["stasis_until"] == pytest.approx(2.0)
     assert len(survival["action_downtime_intervals"]) == 1
-    assert [
-        row for row in survival["action_downtime_intervals"] if row["kind"] == "stasis"
-    ] == survival["action_downtime_intervals"]
+    assert [row for row in survival["action_downtime_intervals"] if row["kind"] == "stasis"] == survival["action_downtime_intervals"]
 
 
 # ---------------------------------------------------------------------------
@@ -722,10 +590,7 @@ def test_input_never_authors_midfight_stasis_packet():
     assert all(row["start"] == 0.0 for row in survival["action_downtime_intervals"])
     assert all(row["kind"] == "stasis" for row in survival["action_downtime_intervals"])
     assert set(ITEM_INPUT_OPTIONS[ZHONYA]["options"]) == {"stasis_active_seconds"}
-    assert all(
-        "start_time" not in key and "time" not in key
-        for key in ITEM_INPUT_OPTIONS[ZHONYA]["options"]
-    )
+    assert all("start_time" not in key and "time" not in key for key in ITEM_INPUT_OPTIONS[ZHONYA]["options"])
 
 
 def test_zhonya_cooldown_is_not_modeled():
@@ -733,21 +598,10 @@ def test_zhonya_cooldown_is_not_modeled():
     # P3-3F: the registry record also carries the code-owned wiki revision
     # receipt (page 43052, rev 3902922) as static keys; the stasis value
     # itself stays the only numeric key.
-    assert set(ITEM_EFFECTS[ZHONYA]) == {
-        "type",
-        "stasis_duration",
-        "source_url",
-        "source_revision_id",
-    }
-    assert ITEM_EFFECTS[ZHONYA]["source_url"] == (
-        "https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass"
-    )
+    assert set(ITEM_EFFECTS[ZHONYA]) == {"type", "stasis_duration", "source_url", "source_revision_id"}
+    assert ITEM_EFFECTS[ZHONYA]["source_url"] == ("https://wiki.leagueoflegends.com/en-us/Zhonya's_Hourglass")
     assert ITEM_EFFECTS[ZHONYA]["source_revision_id"] == 3902922
-    assert set(ITEM_INPUT_OPTIONS[ZHONYA]) == {
-        "options",
-        "source_url",
-        "source_revision_id",
-    }
+    assert set(ITEM_INPUT_OPTIONS[ZHONYA]) == {"options", "source_url", "source_revision_id"}
     assert "cooldown" not in ITEM_EFFECTS[ZHONYA]
     assert "cooldown" not in ITEM_INPUT_OPTIONS[ZHONYA]
 
@@ -761,17 +615,11 @@ def test_step_validation_rejects_non_multiple_values():
     for bad in (1.3, 2.25, 0.7):
         with pytest.raises(ValueError, match=re.escape("multiple of 0.5")):
             FightParams.from_request(
-                {
-                    "fight_mode": "one_rotation",
-                    "item_options": {ZHONYA: {"stasis_active_seconds": bad}},
-                },
-                deterministic=True,
+                {"fight_mode": "one_rotation", "item_options": {ZHONYA: {"stasis_active_seconds": bad}}}, deterministic=True
             )
         with pytest.raises(ValueError, match=re.escape("multiple of 0.5")):
             _zhonya_defenses(item_options={ZHONYA: {"stasis_active_seconds": bad}})
     # Multiples still pass through both layers.
     for good in (0.0, 0.5, 1.0, 2.0, 2.5):
-        defenses = _zhonya_defenses(
-            item_options={ZHONYA: {"stasis_active_seconds": good}}
-        )
+        defenses = _zhonya_defenses(item_options={ZHONYA: {"stasis_active_seconds": good}})
         assert defenses.starting_stasis_duration == pytest.approx(good)

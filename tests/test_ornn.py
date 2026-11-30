@@ -5,11 +5,7 @@ import copy
 import pytest
 
 from src.calculator.calculate import calculate_payload
-from src.calculator.champions import (
-    get_champion_module_contract,
-    ornn,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_module_contract, ornn, parse_champion_abilities
 from src.calculator.champions.slot_cc import CC_PER_PART
 from src.calculator.data_fetcher import get_champion
 from tests import cc_review, row_review
@@ -30,11 +26,7 @@ def _r_row(level, **options):
 def _w_total(target_max_health):
     """Ornn's priced Bellows Breath total against one dummy's maximum health."""
     return parse_champion_abilities(
-        get_champion("Ornn"),
-        18,
-        0.0,
-        ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        target_stats={"target_max_health": target_max_health},
+        get_champion("Ornn"), 18, 0.0, ability_ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, target_stats={"target_max_health": target_max_health}
     )["W"]["total_raw"]
 
 
@@ -46,12 +38,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Ornn")
-        assert ornn.MODULE_CC == {
-            "Q": "slow",
-            "W": "none",
-            "E": "none",
-            "R": CC_PER_PART,
-        }
+        assert ornn.MODULE_CC == {"Q": "slow", "W": "none", "E": "none", "R": CC_PER_PART}
         assert "slows them by 40% for 2 seconds" in cc_review.slot_text(data, "Q")
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         # E's priced row is the charge's pass-through damage; the knock-up
@@ -67,13 +54,8 @@ class TestReviewedCrowdControl:
         assert "slows them for 2 seconds" in r_text
         assert "knocks them up and stuns them for 1 second" in r_text
         assert ornn.MODULE_CC["R"] == CC_PER_PART
-        abilities = parse_champion_abilities(
-            get_champion("Ornn"), 18, 0.0, ability_ranks={"R": 3}
-        )
-        assert [part.cc_kind for part in abilities["R"]["parts"]] == [
-            "slow",
-            "immobilize",
-        ]
+        abilities = parse_champion_abilities(get_champion("Ornn"), 18, 0.0, ability_ranks={"R": 3})
+        assert [part.cc_kind for part in abilities["R"]["parts"]] == ["slow", "immobilize"]
 
 
 class TestTemperBrittleConsume:
@@ -99,9 +81,7 @@ class TestTemperBrittleConsume:
             assert part.amount == pytest.approx(expected)
             assert part.damage_type == "magic"
         # 2000 x 17% = 340, the game file's own level-18 value.
-        assert _r_row(18)["post_hit_proc"]["parts"][0].amount == pytest.approx(
-            340.0, abs=0.03
-        )
+        assert _r_row(18)["post_hit_proc"]["parts"][0].amount == pytest.approx(340.0, abs=0.03)
 
     def test_the_consume_rides_the_recast_pass_that_immobilises(self):
         row = _r_row(18)
@@ -114,9 +94,7 @@ class TestTemperBrittleConsume:
         assert proc["parts"][0].time_offset == ornn._R_RECAST_DELAY
         assert row["parts"][1].time_offset == ornn._R_RECAST_DELAY
         assert row["target_max_health_sensitive"] is True
-        assert "applies brittle to targets for 3 seconds" in cc_review.slot_text(
-            cc_review.kit("Ornn"), "R"
-        )
+        assert "applies brittle to targets for 3 seconds" in cc_review.slot_text(cc_review.kit("Ornn"), "R")
 
     def test_a_single_pass_consumes_nothing(self):
         """One pass only slows, and a slow is not an immobilise."""
@@ -126,47 +104,21 @@ class TestTemperBrittleConsume:
         stripped = copy.deepcopy(get_champion("Ornn"))
         temper = stripped["abilities"]["P"][0]["effects"][2]
         temper["description"] = temper["description"].replace("9% : 17.94%", "lots")
-        monkeypatch.setattr(
-            "src.calculator.data_fetcher.get_champion", lambda *a, **k: stripped
-        )
+        monkeypatch.setattr("src.calculator.data_fetcher.get_champion", lambda *a, **k: stripped)
         with pytest.raises(ValueError, match=r"Ornn P .Temper."):
-            parse_champion_abilities(
-                stripped,
-                18,
-                0.0,
-                ability_ranks={"R": 3},
-                target_stats={"target_max_health": 2000.0},
-            )
+            parse_champion_abilities(stripped, 18, 0.0, ability_ranks={"R": 3}, target_stats={"target_max_health": 2000.0})
 
     def test_prose_that_disagrees_with_the_game_file_raises(self, monkeypatch):
         drifted = copy.deepcopy(get_champion("Ornn"))
         temper = drifted["abilities"]["P"][0]["effects"][2]
-        temper["description"] = temper["description"].replace(
-            "9% : 17.94%", "12% : 17.94%"
-        )
-        monkeypatch.setattr(
-            "src.calculator.data_fetcher.get_champion", lambda *a, **k: drifted
-        )
+        temper["description"] = temper["description"].replace("9% : 17.94%", "12% : 17.94%")
+        monkeypatch.setattr("src.calculator.data_fetcher.get_champion", lambda *a, **k: drifted)
         with pytest.raises(ValueError, match=r"BrittlePercentMaxHPCalc|game file"):
-            parse_champion_abilities(
-                drifted,
-                18,
-                0.0,
-                ability_ranks={"R": 3},
-                target_stats={"target_max_health": 2000.0},
-            )
+            parse_champion_abilities(drifted, 18, 0.0, ability_ranks={"R": 3}, target_stats={"target_max_health": 2000.0})
 
     def test_the_passive_publishes_its_own_row_through_the_whole_pipeline(self):
         """A real request pays the consume as the passive's breakdown row."""
-        payload = calculate_payload(
-            {
-                "champion": "Ornn",
-                "level": 18,
-                "items": [],
-                "fight_mode": "one_rotation",
-            },
-            deterministic=True,
-        )
+        payload = calculate_payload({"champion": "Ornn", "level": 18, "items": [], "fight_mode": "one_rotation"}, deterministic=True)
         row = payload["breakdown"]["passive_temper_brittle"]
         # The default dummy is 1000 maximum health behind 100 magic
         # resistance: 17% of 1000 = 170 raw, halved to 85.0.

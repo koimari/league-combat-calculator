@@ -26,9 +26,7 @@ def _proc_times(champion: str) -> list[float]:
     champ = get_champion(champion)
     item = get_item_by_name(TRINITY)
     stats = calculate_total_stats(champ, 18, [item])
-    abilities = parse_champion_abilities(
-        champ, 18, stats["ability_power"], champion_stats=stats
-    )
+    abilities = parse_champion_abilities(champ, 18, stats["ability_power"], champion_stats=stats)
     fight = calculate_fight_damage(
         dict(stats),
         abilities,
@@ -63,15 +61,7 @@ def test_the_charge_waits_for_an_on_hit_ability_it_can_reach():
     effect = SimpleNamespace(cooldown=1.5, weave_delay=1.5)
     rotation = RotationResult(
         cast_events=[{"slot": "Q", "time": 4.0}],
-        ability_item_applications=[
-            AbilityItemApplication(
-                effectiveness=1.0,
-                target_hp=3000.0,
-                on_hit=True,
-                on_attack=False,
-                time=1.0,
-            )
-        ],
+        ability_item_applications=[AbilityItemApplication(effectiveness=1.0, target_hp=3000.0, on_hit=True, on_attack=False, time=1.0)],
     )
 
     assert _spellblade_proc_times(rotation, effect, 1) == [5.5]

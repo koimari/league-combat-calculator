@@ -21,13 +21,14 @@ _GANGPLANK_R_SPELL = spell_object("Gangplank", "GangplankR")
 
 _P_MAX_PROCS = 10
 
+
 @ability_slot()
 def _trial_proc(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     procs = min(max(int(ctx.option("p_procs")), 0), 10)
     requested = ctx.options.get("p_procs") is not None
     if procs <= 0 and requested:
-        return no_damage(ctx, name="Trial by Fire", reason="The request asked for no empowered attack.", slot="P",)
-    per_tick = (extract_named(ability, "Bonus True Damage", ctx.level, ctx.stats, ctx.target) / 10.0)
+        return no_damage(ctx, name="Trial by Fire", reason="The request asked for no empowered attack.", slot="P")
+    per_tick = extract_named(ability, "Bonus True Damage", ctx.level, ctx.stats, ctx.target) / 10.0
     return {
         "name": "Trial by Fire",
         "damage_type": "true",
@@ -49,6 +50,7 @@ def _trial_proc(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         ),
     }
 
+
 _parrrley = named_damage(
     "Physical Damage",
     "physical",
@@ -56,8 +58,7 @@ _parrrley = named_damage(
     basic_damage=True,
     applies_item_on_hits={"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")},
     event_order_certified="single_hit",
-    detail="Ranged attack: applies on-hit/on-attack effects and may critically strike "
-    "for the sourced 230% modifier.",
+    detail="Ranged attack: applies on-hit/on-attack effects and may critically strike " "for the sourced 230% modifier.",
 )
 
 _W_HEAL_FLAT = tuple(data_value_at_rank(_GANGPLANK_W_SPELL, "BaseHeal", rank) for rank in range(1, 6))
@@ -66,6 +67,7 @@ _W_HEAL_MISSING_HEALTH_PERCENT = data_value(_GANGPLANK_W_SPELL, "PercentHeal")
 _W_COOLDOWN = (22.0, 20.0, 18.0, 16.0, 14.0)
 _W_COST = (60.0, 70.0, 80.0, 90.0, 100.0)
 _W_EXCLUDED_CONTROL_KINDS = ("airborne", "knockback", "knockup")
+
 
 class _RemoveScurvyRule(NamedTuple):
     heal: Mapping[str, Any]
@@ -77,6 +79,7 @@ class _RemoveScurvyRule(NamedTuple):
 
     def public_receipt(self) -> dict[str, Any]:
         return state_receipt("Gangplank — Remove Scurvy (W)", self)
+
 
 REMOVE_SCURVY_RULE = _RemoveScurvyRule(
     heal=MappingProxyType(
@@ -103,11 +106,11 @@ REMOVE_SCURVY_RULE = _RemoveScurvyRule(
                 "ability.heal.modifier_2 a89abd1a84627e06",
                 "timing.cooldown 3cab27d68bef338c",
             ),
-            "note": "cleanse scope is CC-only, wiki-prose; the airborne "
-            "displacement override needs a blink/dash (named boundary).",
+            "note": "cleanse scope is CC-only, wiki-prose; the airborne " "displacement override needs a blink/dash (named boundary).",
         }
     ),
 )
+
 
 def _require_w_rows(ability: Mapping[str, Any]) -> None:
     for effect in ability.get("effects", []):
@@ -120,24 +123,26 @@ def _require_w_rows(ability: Mapping[str, Any]) -> None:
             return
     raise KeyError("Gangplank Remove Scurvy has no 'Heal' leveling row")
 
+
 @ability_slot()
 def _remove_scurvy(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     _require_w_rows(ability)
-    return no_damage(ctx, name="Remove Scurvy", reason="Heal and cleanse only; no outgoing damage is listed.",)
+    return no_damage(ctx, name="Remove Scurvy", reason="Heal and cleanse only; no outgoing damage is listed.")
+
 
 _powder_keg = named_damage(
     "Bonus Champion Damage",
     "physical",
     event_order_certified="single_hit",
-    detail="Champion keg branch: triggering attack plus the sourced bonus; 40% "
-    "armor-ignore is retained in provenance.",
+    detail="Champion keg branch: triggering attack plus the sourced bonus; 40% " "armor-ignore is retained in provenance.",
 )
+
 
 @ranked_slot
 def _cannon_barrage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     fire_at_will = bool(ctx.option("r_fire_at_will"))
     deaths_daughter = bool(ctx.option("r_deaths_daughter"))
-    waves = (18 if fire_at_will else int(data_value(_GANGPLANK_R_SPELL, "TotalWavesTooltip")))
+    waves = 18 if fire_at_will else int(data_value(_GANGPLANK_R_SPELL, "TotalWavesTooltip"))
     magic_attr = "Magic Damage Per Wave"
     per_wave = extract_named(ability, magic_attr, rank, ctx.stats, ctx.target)
     total = per_wave * waves
@@ -146,13 +151,13 @@ def _cannon_barrage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         true = extract_named(ability, "True Damage with Death's Daughter", rank, ctx.stats, ctx.target)
         total += true
         parts.append(DamagePart("true", true, time_offset=2.25))
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
     entry["parts"] = tuple(parts)
     entry["detail"] = (
-        f"{waves} wave(s); Fire at Will={'on' if fire_at_will else 'off'}, Death's "
-        f"Daughter={'on' if deaths_daughter else 'off'}."
+        f"{waves} wave(s); Fire at Will={'on' if fire_at_will else 'off'}, Death's " f"Daughter={'on' if deaths_daughter else 'off'}."
     )
     return entry
+
 
 SLOTS = {"P": _trial_proc, "Q": _parrrley, "W": _remove_scurvy, "E": _powder_keg, "R": _cannon_barrage}
 MODULE_CC = {"P": "none", "Q": "none", "E": "slow", "R": "slow", "W": "none"}
@@ -171,6 +176,7 @@ CHARGE_RULES = {
     )
 }
 parse_abilities = build_parser(SLOTS, "Gangplank", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES)
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -193,5 +199,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             }
         )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Gangplank")(derive_self_healing)

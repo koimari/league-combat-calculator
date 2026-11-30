@@ -85,10 +85,7 @@ import pytest
 
 from src import app as app_module
 from src.calculator import state_timeline, timed_stacks
-from src.calculator.champions import (
-    get_champion_options_meta,
-    parse_champion_abilities,
-)
+from src.calculator.champions import get_champion_options_meta, parse_champion_abilities
 from src.calculator.champions.ashe import ASHE_FOCUS_STACK_RULE
 from src.calculator.champions.rengar import RENGAR_FEROCITY_STACK_RULE
 from src.calculator.damage import calculate_fight_damage
@@ -98,11 +95,7 @@ from tests.parse_stats import parse_stats
 
 _CHAMPION_DATA = json.loads(Path("data/champions.json").read_text(encoding="utf-8"))
 _GAME_FILE_PATH = Path("data/bin/characters/ashe.bin.json")
-_GAME_FILE = (
-    json.loads(_GAME_FILE_PATH.read_text(encoding="utf-8"))
-    if _GAME_FILE_PATH.exists()
-    else None
-)
+_GAME_FILE = json.loads(_GAME_FILE_PATH.read_text(encoding="utf-8")) if _GAME_FILE_PATH.exists() else None
 _RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 _LEVEL = 18
 
@@ -223,11 +216,7 @@ def _strip_q_rows(attrs: set[str]):
     data = copy.deepcopy(get_champion("Ashe"))
     ability = data["abilities"]["Q"][0]
     for effect in ability.get("effects", []):
-        effect["leveling"] = [
-            leveling
-            for leveling in effect.get("leveling", [])
-            if leveling.get("attribute") not in attrs
-        ]
+        effect["leveling"] = [leveling for leveling in effect.get("leveling", []) if leveling.get("attribute") not in attrs]
     return data
 
 
@@ -256,10 +245,7 @@ def _focus_row(result: dict) -> dict | None:
 
 def _auto_swing_times(result: dict) -> list[float]:
     """The engine's per-swing auto event stream (public times)."""
-    return [
-        float(event.get("time", 0.0) or 0.0)
-        for event in result["breakdown"]["auto_attacks"]["damage_events"]
-    ]
+    return [float(event.get("time", 0.0) or 0.0) for event in result["breakdown"]["auto_attacks"]["damage_events"]]
 
 
 # ---------------------------------------------------------------------------
@@ -317,12 +303,7 @@ class TestSourceAndTypedValues:
         # only timed fields are the stack duration + the 1s falloff timer.
         if _GAME_FILE is None:
             pytest.skip("local Ashe game-file evidence is unavailable")
-        names = {
-            entry.get("name")
-            for entry in _GAME_FILE["Characters/Ashe/Spells/AsheQAbility/AsheQ"][
-                "mSpell"
-            ]["DataValues"]
-        }
+        names = {entry.get("name") for entry in _GAME_FILE["Characters/Ashe/Spells/AsheQAbility/AsheQ"]["mSpell"]["DataValues"]}
         assert "CombatExtension" not in names
         assert "OutOfCombatDuration" not in names
 
@@ -355,10 +336,8 @@ class TestSourceAndTypedValues:
         assert state["expiry"] == "step_down"
         assert state["source"]["revision_id"] == 4015971
         for note in (
-            "Q (Ranger's Focus) builds Focus on attack: cap 4, 4s window, "
-            "refreshing per attack, then expiring one per second.",
-            "q_focus_stacks seeds the fight: the rotation resolver feeds no "
-            "per-swing events into champion parses.",
+            "Q (Ranger's Focus) builds Focus on attack: cap 4, 4s window, " "refreshing per attack, then expiring one per second.",
+            "q_focus_stacks seeds the fight: the rotation resolver feeds no " "per-swing events into champion parses.",
         ):
             assert note in meta["assumptions"], note
         assert meta["sources"][0]["url"].endswith("/en-us/Ashe")
@@ -374,14 +353,9 @@ class TestQGate:
     def test_rank_zero_no_q_no_focus_surface(self):
         # Q rank 0 -> no Q entry even at a full seeded stack state; the
         # options are unchanged (the passive carries the 1.0 override).
-        _, abilities = _parse(
-            {"q_focus_stacks": 4}, ranks={"Q": 0, "W": 5, "E": 5, "R": 3}
-        )
+        _, abilities = _parse({"q_focus_stacks": 4}, ranks={"Q": 0, "W": 5, "E": 5, "R": 3})
         assert "Q" not in abilities
-        assert abilities["passive"]["auto_attack_override"] == {
-            "ad_ratio": 1.0,
-            "crit_as_bonus": True,
-        }
+        assert abilities["passive"]["auto_attack_override"] == {"ad_ratio": 1.0, "crit_as_bonus": True}
 
     def test_partial_stacks_gate_the_flurry(self):
         # The Q gate is a full 4-stack state: 0/1/2/3 seeds price the
@@ -389,9 +363,7 @@ class TestQGate:
         for seed in (0, 1, 2, 3):
             _, abilities = _parse({"q_focus_stacks": seed})
             assert "Q" not in abilities
-            assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (
-                pytest.approx(1.0)
-            )
+            assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (pytest.approx(1.0))
 
     def test_full_stacks_open_the_flurry(self):
         _, abilities = _parse({"q_focus_stacks": 4})
@@ -405,9 +377,7 @@ class TestQGate:
         for stacks in (0, 4):
             _, abilities = _parse({"q_focus_stacks": stacks, "q_active": False})
             assert "Q" not in abilities
-            assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (
-                pytest.approx(1.0)
-            )
+            assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (pytest.approx(1.0))
 
     def test_default_options_are_full_stacks_active(self):
         # No options at all -> the module defaults (4 stacks, active).
@@ -454,9 +424,7 @@ class TestPerAttackGains:
         result = _fight({}, duration=10.0, auto_attack_uptime=1.0)
         account = _focus_account(result)
         assert account is not None
-        gains = [
-            r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]
-        ]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         assert gains
         assert all(g["amount"] == 1.0 for g in gains)
         assert all(g["owner"] == "main" for g in gains)
@@ -464,9 +432,7 @@ class TestPerAttackGains:
         assert swing_times
         assert all(any(abs(g["time"] - t) < 1e-3 for t in swing_times) for g in gains)
         assert all(g["time"] >= 6.0 for g in gains)
-        assert all(
-            g["source"] or (g.get("detail") or {}).get("event_id") for g in gains
-        )
+        assert all(g["source"] or (g.get("detail") or {}).get("event_id") for g in gains)
         # The Q activation consumes the seeded 4; the post-window
         # swings (6.0, 7.25, 8.5) rebuild to 3 (the in-window swings
         # are denied — the P1-11 inactive clause).
@@ -480,11 +446,7 @@ class TestPerAttackGains:
         result = _fight({}, duration=20.0, auto_attack_uptime=1.0)
         account = _focus_account(result)
         assert account is not None
-        denials = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "gain" and r["reason"] == "at_cap"
-        ]
+        denials = [r for r in account["receipts"] if r["operation"] == "gain" and r["reason"] == "at_cap"]
         assert denials
         assert all(d["reason"] == "at_cap" for d in denials)
         assert account["closing_current"] <= account["closing_maximum"]
@@ -507,9 +469,7 @@ class TestPerAttackGains:
         result = _fight({"q_active": False}, duration=10.0, auto_attack_uptime=0.0)
         account = _focus_account(result)
         assert account is not None
-        gains = [
-            r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]
-        ]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         assert gains == []
         # The seeded 4 stacks expire one-by-one (the no-attack fight has
         # no refresh): the closing drains to 0 by the fight end.
@@ -524,13 +484,9 @@ class TestPerAttackGains:
 class TestExpiryWindow:
     def test_kernel_window_is_four_seconds_from_the_last_gain(self):
         state = timed_stacks.TimedStackState(ASHE_FOCUS_STACK_RULE)
-        state.apply_gain(
-            state_timeline.EventStamp(0.0, 0), kind="auto_attack", packet="auto_attack"
-        )
+        state.apply_gain(state_timeline.EventStamp(0.0, 0), kind="auto_attack", packet="auto_attack")
         assert state.public_receipt()["expires_at"] == pytest.approx(4.0)
-        state.apply_gain(
-            state_timeline.EventStamp(3.0, 1), kind="auto_attack", packet="auto_attack"
-        )
+        state.apply_gain(state_timeline.EventStamp(3.0, 1), kind="auto_attack", packet="auto_attack")
         # A later auto refreshes the shared deadline to 3 + 4 = 7.
         assert state.public_receipt()["expires_at"] == pytest.approx(7.0)
         kinds = [t.kind for t in state.timeline.transitions()]
@@ -542,9 +498,7 @@ class TestExpiryWindow:
         # total order: expiry before gain at one timestamp).
         state = timed_stacks.TimedStackState(ASHE_FOCUS_STACK_RULE, starting_stacks=4)
         assert state.public_receipt()["expires_at"] == pytest.approx(4.0)
-        transitions = state.apply_gain(
-            state_timeline.EventStamp(4.0, 1), kind="auto_attack", packet="auto_attack"
-        )
+        transitions = state.apply_gain(state_timeline.EventStamp(4.0, 1), kind="auto_attack", packet="auto_attack")
         kinds = [t.kind for t in transitions]
         assert kinds == ["expire", "refresh"]
         assert transitions[0].detail["stacks_before"] == 4
@@ -557,9 +511,7 @@ class TestExpiryWindow:
         # deadline stays exactly where it was.
         state = timed_stacks.TimedStackState(ASHE_FOCUS_STACK_RULE, starting_stacks=4)
         deadline_before = state.public_receipt()["expires_at"]
-        denied = state.apply_gain(
-            state_timeline.EventStamp(2.0, 1), kind="auto_attack", packet="auto_attack"
-        )
+        denied = state.apply_gain(state_timeline.EventStamp(2.0, 1), kind="auto_attack", packet="auto_attack")
         assert state.stacks == 4
         assert denied[-1].kind == "gain_denied"
         assert denied[-1].detail["reason"] == "at_cap"
@@ -574,18 +526,12 @@ class TestExpiryWindow:
         result = _fight({}, duration=15.0, auto_attack_uptime=1.0)
         account = _focus_account(result)
         assert account is not None
-        expires = [
-            t for t in account.get("state_transitions", []) if t["kind"] == "expire"
-        ]
-        gains = [
-            r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]
-        ]
+        expires = [t for t in account.get("state_transitions", []) if t["kind"] == "expire"]
+        gains = [r for r in account["receipts"] if r["operation"] == "gain" and r["accepted"]]
         assert expires
         assert gains
         first_expire = min(float(t["time"]) for t in expires)
-        last_gain_before = max(
-            float(g["time"]) for g in gains if float(g["time"]) <= first_expire + 1e-6
-        )
+        last_gain_before = max(float(g["time"]) for g in gains if float(g["time"]) <= first_expire + 1e-6)
         # The expiry materializes at the next trigger time; its scheduled
         # deadline is the last gain + the 4s window (the detail carries
         # the scheduled expires_at).
@@ -603,15 +549,8 @@ class TestStepDownDrain:
         # every second (4 -> 3 -> 2 -> 1 -> 0 at 4/5/6/7s from a t=0
         # seed).
         state = timed_stacks.TimedStackState(ASHE_FOCUS_STACK_RULE, starting_stacks=4)
-        for time, before, after in (
-            (4.0, 4, 3),
-            (5.0, 3, 2),
-            (6.0, 2, 1),
-            (7.0, 1, 0),
-        ):
-            transitions = state._materialize_expiries(
-                state_timeline.EventStamp(time, 99)
-            )
+        for time, before, after in ((4.0, 4, 3), (5.0, 3, 2), (6.0, 2, 1), (7.0, 1, 0)):
+            transitions = state._materialize_expiries(state_timeline.EventStamp(time, 99))
             assert transitions, f"expected an expiry at t={time}"
             assert transitions[-1].detail["stacks_before"] == before
             assert transitions[-1].detail["stacks_after"] == after
@@ -638,17 +577,10 @@ class TestStepDownDrain:
     def test_fight_receipts_show_one_per_second_steps(self):
         # Once wired, consecutive expire receipts land 1s apart with
         # decayed == 1 (the rule's expiry_step_seconds).
-        result = _fight(
-            {"q_focus_stacks": 4, "q_active": False},
-            duration=14.0,
-            auto_attack_uptime=0.0,
-        )
+        result = _fight({"q_focus_stacks": 4, "q_active": False}, duration=14.0, auto_attack_uptime=0.0)
         account = _focus_account(result)
         assert account is not None
-        expires = sorted(
-            (t for t in account.get("state_transitions", []) if t["kind"] == "expire"),
-            key=lambda t: t["time"],
-        )
+        expires = sorted((t for t in account.get("state_transitions", []) if t["kind"] == "expire"), key=lambda t: t["time"])
         assert len(expires) >= 2
         assert all(t["detail"].get("decayed") == 1 for t in expires)
         # The kernel records the steps at the materialization trigger
@@ -672,19 +604,13 @@ class TestCombatExtension:
         # duration and the 1s falloff timer.  The rule ships 0.0 — unlike
         # Rengar's 10s in-combat freeze.
         assert ASHE_FOCUS_STACK_RULE.public_receipt()["combat_extension_seconds"] == 0.0
-        assert (
-            RENGAR_FEROCITY_STACK_RULE.public_receipt()["combat_extension_seconds"]
-            == 10.0
-        )
+        assert RENGAR_FEROCITY_STACK_RULE.public_receipt()["combat_extension_seconds"] == 10.0
 
     def test_kernel_note_activity_is_a_noop_for_the_module_rule(self):
         # combat_extension_seconds <= 0: damage activity never freezes
         # the expiry; note_activity returns None and records nothing.
         state = timed_stacks.TimedStackState(ASHE_FOCUS_STACK_RULE, starting_stacks=4)
-        assert (
-            state.note_activity(state_timeline.EventStamp(1.0, 9), kind="damage_dealt")
-            is None
-        )
+        assert state.note_activity(state_timeline.EventStamp(1.0, 9), kind="damage_dealt") is None
         assert state.timeline.transitions()[-1].kind == "gain"  # only the seed
         # Expiry is NOT suppressed at the deadline by the damage event.
         assert state._materialize_expiries(state_timeline.EventStamp(4.0, 99))
@@ -729,9 +655,7 @@ class TestRepeatedCasts:
         # prose alone lacks the consume language (a cache gap), so the
         # cost-box receipt is the binding evidence.
         ability = _CHAMPION_DATA["Ashe"]["abilities"]["Q"][0]
-        prose = " ".join(
-            effect.get("description", "") for effect in ability.get("effects", [])
-        )
+        prose = " ".join(effect.get("description", "") for effect in ability.get("effects", []))
         assert "inactive" in prose
         # The module rule + the walk consume at the activation.
         receipt = ASHE_FOCUS_STACK_RULE.public_receipt()
@@ -739,11 +663,7 @@ class TestRepeatedCasts:
         result = _fight({}, duration=10.0, auto_attack_uptime=1.0)
         account = _focus_account(result)
         assert account is not None
-        consumes = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "consume" and r["accepted"]
-        ]
+        consumes = [r for r in account["receipts"] if r["operation"] == "consume" and r["accepted"]]
         assert consumes
         assert consumes[0]["amount"] == -4.0
 
@@ -758,11 +678,7 @@ class TestRepeatedCasts:
         assert account["opening_current"] == 4
         # The activation at the Q cast (t=0, the gate open) consumes the
         # seeded 4 stacks; the autos then rebuild (the closing <= 4).
-        consumes = [
-            r
-            for r in account["receipts"]
-            if r["operation"] == "consume" and r["accepted"]
-        ]
+        consumes = [r for r in account["receipts"] if r["operation"] == "consume" and r["accepted"]]
         assert consumes
         assert consumes[0]["amount"] == -4.0
         assert consumes[0]["time"] == pytest.approx(0.0)
@@ -779,21 +695,13 @@ class TestRankZero:
         # Q rank 0 -> no Focus surface anywhere: no Q entry, no focus
         # account, no focus breakdown row, no focus text beyond the
         # module receipts; W/R and the mana ledger are untouched.
-        result = _fight(
-            {"q_focus_stacks": 4},
-            duration=10.0,
-            ranks={"Q": 0, "W": 5, "E": 5, "R": 3},
-        )
+        result = _fight({"q_focus_stacks": 4}, duration=10.0, ranks={"Q": 0, "W": 5, "E": 5, "R": 3})
         assert _focus_account(result) is None
         assert _focus_row(result) is None
         assert [c for c in result["cast_timeline"] if c["slot"] == "Q"] == []
         assert result["resource_ledger"]["kind"] == "mana"
-        _, abilities = _parse(
-            {"q_focus_stacks": 4}, ranks={"Q": 0, "W": 5, "E": 5, "R": 3}
-        )
-        assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (
-            pytest.approx(1.0)
-        )
+        _, abilities = _parse({"q_focus_stacks": 4}, ranks={"Q": 0, "W": 5, "E": 5, "R": 3})
+        assert abilities["passive"]["auto_attack_override"]["ad_ratio"] == (pytest.approx(1.0))
 
     def test_rank_zero_option_surface_is_unchanged(self):
         # The options metadata is rank-independent (the parse gate is the
@@ -827,10 +735,7 @@ class TestOptionsAndApiValidation:
         for bad in (5, -1):
             response = _api({"q_focus_stacks": bad})
             assert response.status_code == 400
-            assert (
-                response.get_json()["error"]
-                == "champion_options.q_focus_stacks must be between 0 and 4"
-            )
+            assert response.get_json()["error"] == "champion_options.q_focus_stacks must be between 0 and 4"
         for good in (0, 4):
             assert _api({"q_focus_stacks": good}).status_code == 200
 
@@ -839,22 +744,13 @@ class TestOptionsAndApiValidation:
         # 400s at the API; the parse path raises (no invented stacks).
         response = _api({"q_focus_stacks": "abc"})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.q_focus_stacks must be a number"
-        )
+        assert response.get_json()["error"] == "champion_options.q_focus_stacks must be a number"
         response = _api({"q_focus_stacks": 2.5})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.q_focus_stacks must be an integer"
-        )
+        assert response.get_json()["error"] == "champion_options.q_focus_stacks must be an integer"
         response = _api({"q_active": "yes"})
         assert response.status_code == 400
-        assert (
-            response.get_json()["error"]
-            == "champion_options.q_active must be true or false"
-        )
+        assert response.get_json()["error"] == "champion_options.q_active must be true or false"
         with pytest.raises(ValueError):
             _parse({"q_focus_stacks": "abc"})
 
@@ -870,13 +766,9 @@ class TestOptionsAndApiValidation:
         # Q surface, seeding 3 closes it, and the fight prices the
         # parse-time seed (never a live build-up).
         result = _fight({"q_focus_stacks": 4}, duration=6.0, auto_attack_uptime=1.0)
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == (
-            pytest.approx(100.0 * 1.30 / 1.5, rel=1e-9)
-        )
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == (pytest.approx(100.0 * 1.30 / 1.5, rel=1e-9))
         result = _fight({"q_focus_stacks": 0}, duration=6.0, auto_attack_uptime=1.0)
-        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == (
-            pytest.approx(100.0 * 1.0 / 1.5, rel=1e-9)
-        )
+        assert result["breakdown"]["auto_attacks"]["damage_per_hit"] == (pytest.approx(100.0 * 1.0 / 1.5, rel=1e-9))
 
 
 # ---------------------------------------------------------------------------
@@ -892,10 +784,7 @@ class TestMissingRows:
         # named fail-closed receipt.  Flips when the P1-10 completion
         # lands.
         try:
-            _, abilities = _parse(
-                {},
-                data=_strip_q_rows({"Bonus Attack Speed", "Total Damage Per Flurry"}),
-            )
+            _, abilities = _parse({}, data=_strip_q_rows({"Bonus Attack Speed", "Total Damage Per Flurry"}))
         except (ValueError, KeyError, AssertionError):
             return  # fail-closed raise is contract-compliant
         q = abilities.get("Q")
@@ -912,16 +801,9 @@ class TestScoreFallbackParity:
         # score_only models the SAME seeded surface: breakdown, total,
         # resource ledger, and resource totals are byte-identical — never
         # a silent re-price of the Q/passive override.
-        for option in (
-            {},
-            {"q_focus_stacks": 0},
-            {"q_focus_stacks": 2},
-            {"q_active": False},
-        ):
+        for option in ({}, {"q_focus_stacks": 0}, {"q_focus_stacks": 2}, {"q_active": False}):
             full = _fight(option, duration=6.0, auto_attack_uptime=1.0)
-            scored = _fight(
-                option, duration=6.0, auto_attack_uptime=1.0, score_only=True
-            )
+            scored = _fight(option, duration=6.0, auto_attack_uptime=1.0, score_only=True)
             assert full["breakdown"] == scored["breakdown"]
             assert full["total_damage"] == scored["total_damage"]
             assert full["resource_ledger"] == scored["resource_ledger"]
@@ -935,15 +817,8 @@ class TestScoreFallbackParity:
         full = _fight({}, duration=6.0, auto_attack_uptime=1.0)
         full0 = _fight({"q_focus_stacks": 0}, duration=6.0, auto_attack_uptime=1.0)
         scored = _fight({}, duration=6.0, auto_attack_uptime=1.0, score_only=True)
-        scored0 = _fight(
-            {"q_focus_stacks": 0},
-            duration=6.0,
-            auto_attack_uptime=1.0,
-            score_only=True,
-        )
-        assert full["total_damage"] - full0["total_damage"] == pytest.approx(
-            scored["total_damage"] - scored0["total_damage"]
-        )
+        scored0 = _fight({"q_focus_stacks": 0}, duration=6.0, auto_attack_uptime=1.0, score_only=True)
+        assert full["total_damage"] - full0["total_damage"] == pytest.approx(scored["total_damage"] - scored0["total_damage"])
 
     def test_score_mode_trims_only_the_engine_public_cast_rows(self):
         # The engine-wide score trim (not a Focus re-price): score mode
@@ -952,17 +827,10 @@ class TestScoreFallbackParity:
         # stay identical.
         full = _fight({})
         scored = _fight({}, score_only=True)
-        assert [
-            (c["slot"], c["time"], c["name"], c["ordinal"], c["resource_cost"])
-            for c in full["cast_timeline"]
-        ] == [
-            (c["slot"], c["time"], c["name"], c["ordinal"], c["resource_cost"])
-            for c in scored["cast_timeline"]
+        assert [(c["slot"], c["time"], c["name"], c["ordinal"], c["resource_cost"]) for c in full["cast_timeline"]] == [
+            (c["slot"], c["time"], c["name"], c["ordinal"], c["resource_cost"]) for c in scored["cast_timeline"]
         ]
-        assert all(
-            "resource_before" not in c and "resource_after" not in c
-            for c in scored["cast_timeline"]
-        )
+        assert all("resource_before" not in c and "resource_after" not in c for c in scored["cast_timeline"])
 
     def test_live_focus_surface_score_parity(self):
         # Once wired, the live focus account + breakdown row must be
@@ -995,10 +863,7 @@ class TestUnchangedBoundaries:
         # The P crit-as-bonus override is byte-identical whichever entry
         # carries it (Q inactive -> P carries 1.0).
         _, abilities = _parse({"q_focus_stacks": 0})
-        assert abilities["passive"]["auto_attack_override"] == {
-            "ad_ratio": 1.0,
-            "crit_as_bonus": True,
-        }
+        assert abilities["passive"]["auto_attack_override"] == {"ad_ratio": 1.0, "crit_as_bonus": True}
         _, abilities = _parse({})
         assert "auto_attack_override" not in abilities["passive"]
 
@@ -1015,13 +880,9 @@ class TestUnchangedBoundaries:
         assert full["breakdown"]["R"] == zero["breakdown"]["R"]
         # W casts 3x in the 10s window (rank-5 cd 4s): 3 x 240 raw,
         # mitigated at 50 armor -> 720 / 1.5 = 480 post-mitigation.
-        assert full["breakdown"]["W"]["total_damage"] == pytest.approx(
-            3 * abilities_full["W"]["total_raw"] / 1.5
-        )
+        assert full["breakdown"]["W"]["total_damage"] == pytest.approx(3 * abilities_full["W"]["total_raw"] / 1.5)
         # R casts once (rank-3 cd 60s), mitigated at 40 MR -> 600 / 1.4.
-        assert full["breakdown"]["R"]["total_damage"] == pytest.approx(
-            abilities_full["R"]["total_raw"] / 1.4
-        )
+        assert full["breakdown"]["R"]["total_damage"] == pytest.approx(abilities_full["R"]["total_raw"] / 1.4)
 
     def test_mana_ledger_untouched(self):
         # The mana account stays the only resource account and prices the
@@ -1043,21 +904,14 @@ class TestUnchangedBoundaries:
         zero = _fight({"q_focus_stacks": 0}, duration=6.0, auto_attack_uptime=1.0)
         assert len(_auto_swing_times(full)) == 8
         assert len(_auto_swing_times(zero)) == 5
-        assert full["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            100.0 * 1.30 / 1.5, rel=1e-9
-        )
-        assert zero["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(
-            100.0 * 1.0 / 1.5, rel=1e-9
-        )
+        assert full["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(100.0 * 1.30 / 1.5, rel=1e-9)
+        assert zero["breakdown"]["auto_attacks"]["damage_per_hit"] == pytest.approx(100.0 * 1.0 / 1.5, rel=1e-9)
 
     def test_ferocity_grey_health_cleanse_packages_untouched(self):
         # The sibling packages' rules are untouched by the Focus matrix:
         # Rengar still ships its 10s combat freeze + all-at-once expiry
         # and the cleanse/grey-health declarations still import cleanly.
-        assert (
-            RENGAR_FEROCITY_STACK_RULE.public_receipt()["combat_extension_seconds"]
-            == 10.0
-        )
+        assert RENGAR_FEROCITY_STACK_RULE.public_receipt()["combat_extension_seconds"] == 10.0
         for module in ("cleanse_eligibility", "defensive_effects", "healing"):
             assert importlib.import_module(f"src.calculator.{module}")
 

@@ -12,14 +12,17 @@ from ..champions import get_champion_options_meta
 
 BASE_CRIT_MULTIPLIER = 2.0
 
+
 def _declared_options(meta: Mapping[str, Any], owner: str) -> Mapping[str, Any]:
     return meta[owner]["options"] if owner in meta else {}
+
 
 _OPTION_SPECS: dict[str, Callable[[str], Mapping[str, Any]]] = {
     "champion": lambda owner: {str(option["key"]): option for option in get_champion_options_meta(owner)["options"]},
     "item": lambda owner: _declared_options(item_effects.item_input_options_meta(), owner),
     "keystone": lambda owner: _declared_options(rune_effects.keystone_input_options_meta(), owner),
 }
+
 
 @cache
 def declared_option_spec(family: str, owner: str, key: str) -> Mapping[str, Any]:
@@ -28,8 +31,10 @@ def declared_option_spec(family: str, owner: str, key: str) -> Mapping[str, Any]
         raise KeyError(f"{family} option {owner}.{key} declares no default")
     return spec
 
+
 def declared_option_default(family: str, owner: str, key: str) -> Any:
     return declared_option_spec(family, owner, key)["default"]
+
 
 def _seeded_option_stacks(options: Mapping[str, Any], family: str, owner: str, key: str) -> int:
     spec = declared_option_spec(family, owner, key)
@@ -40,15 +45,18 @@ def _seeded_option_stacks(options: Mapping[str, Any], family: str, owner: str, k
         seeded = int(default)
     return max(int(spec["min"]), min(seeded, int(spec["max"])))
 
+
 MINION_SOURCED_TARGET_FIELDS: Mapping[str, str | None] = MappingProxyType(
     {"target_health": "health", "target_armor": "armor", "target_bonus_health": None, "target_bonus_armor": None}
 )
+
 
 def sourced_minion_target(minion_type: str) -> dict[str, float]:
     return {
         field_name: (0.0 if stat is None else minion_stats.sourced_stat(minion_type, stat))
         for field_name, stat in MINION_SOURCED_TARGET_FIELDS.items()
     }
+
 
 @dataclass(frozen=True)
 class FightConfig:
@@ -144,8 +152,7 @@ class FightConfig:
             cited = (
                 f"{stat}={sourced!r}, {minion_stats.SOURCE_FIELDS[stat]} in {record}"
                 if stat is not None
-                else f"{sourced!r}, since all of a spawn-time minion's "
-                f"durability is base ({record} states no bonus)"
+                else f"{sourced!r}, since all of a spawn-time minion's " f"durability is base ({record} states no bonus)"
             )
             raise ValueError(
                 f"{field_name}={supplied!r} contradicts the sourced "

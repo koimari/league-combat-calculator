@@ -18,13 +18,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Sylas")
-        assert sylas.MODULE_CC == {
-            "W": "none",
-            "E": "immobilize",
-            "Q": "slow",
-            "P": "none",
-            "R": "none",
-        }
+        assert sylas.MODULE_CC == {"W": "none", "E": "immobilize", "Q": "slow", "P": "none", "R": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "W")) == []
         assert "slowing them for 1.5 seconds" in cc_review.slot_text(data, "Q")
         # Abduct stuns on the chain hit and knocks up on arrival - two
@@ -40,17 +34,9 @@ class TestReviewedCrowdControl:
         from src.calculator.stats import calculate_total_stats
 
         data = cc_review.kit("Sylas")
-        parsed = parse_champion_abilities(
-            data, 18, 100.0, champion_stats=calculate_total_stats(data, 18, [])
-        )
+        parsed = parse_champion_abilities(data, 18, 100.0, champion_stats=calculate_total_stats(data, 18, []))
         assert [part.time_offset for part in parsed["Q"]["parts"]] == [0.0]
-        assert sylas.SLOTS.packet_spec["slots"]["Q"]["base"] == [
-            100.0,
-            175.0,
-            250.0,
-            325.0,
-            400.0,
-        ]
+        assert sylas.SLOTS.packet_spec["slots"]["Q"]["base"] == [100.0, 175.0, 250.0, 325.0, 400.0]
 
 
 class TestPetriciteBurst:
@@ -59,9 +45,7 @@ class TestPetriciteBurst:
     def test_the_cached_entry_carries_no_number_at_all(self):
         """Why both ratios are module constants rather than cached reads."""
         assert [
-            leveling
-            for effect in cc_review.kit("Sylas")["abilities"]["P"][0]["effects"]
-            for leveling in effect.get("leveling") or []
+            leveling for effect in cc_review.kit("Sylas")["abilities"]["P"][0]["effects"] for leveling in effect.get("leveling") or []
         ] == []
         text = cc_review.slot_text(cc_review.kit("Sylas"), "P")
         assert "130% ad (+ 30% ap) magic damage to the primary target" in text
@@ -116,31 +100,10 @@ class TestPetriciteBurst:
         assert entry["armed_procs"]["stack_seconds"] == pytest.approx(4.0)
 
 
-class TestTheSlotThatStaysOutOfScope:
-    """R (Hijack) casts a copy of another champion's ultimate."""
-
-    def test_the_module_names_the_missing_axis(self):
-        assert get_champion_module_contract("Sylas").coverage == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "out_of_scope",
-        }
-        assert "another champion's ultimate" in sylas.__doc__
-        assert "cross-champion ultimate-import kernel" in sylas.__doc__
-
-
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 

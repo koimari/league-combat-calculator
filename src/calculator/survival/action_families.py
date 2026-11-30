@@ -23,8 +23,8 @@ CORE = (
     "redirected",
 )
 
-_GATED = frozenset(("rebinds_on_ability_hit", "defy_trigger_slot", "cast_blocked_by_attacker_control", "cast_while_disabled",))
-_LATE = frozenset(("deferred", "deferred_batch_slot", "reactive", "cleanse", "cleanse_item", "cleanse_group",))
+_GATED = frozenset(("rebinds_on_ability_hit", "defy_trigger_slot", "cast_blocked_by_attacker_control", "cast_while_disabled"))
+_LATE = frozenset(("deferred", "deferred_batch_slot", "reactive", "cleanse", "cleanse_item", "cleanse_group"))
 _DELIVERY = frozenset(
     (
         "is_ability",
@@ -38,7 +38,8 @@ _DELIVERY = frozenset(
         "damage_over_time",
     )
 )
-_PACKET = frozenset(("damage_type", "declared", "live_amp", "baseline_effective_armor", "baseline_effective_mr",))
+_PACKET = frozenset(("damage_type", "declared", "live_amp", "baseline_effective_armor", "baseline_effective_mr"))
+
 
 def _record(name: str, kind: ActionKind, extras: frozenset[str]) -> type:
     unknown = extras.difference(ACTION_FIELDS)
@@ -47,6 +48,7 @@ def _record(name: str, kind: ActionKind, extras: frozenset[str]) -> type:
     fields = CORE + tuple(f for f in ACTION_FIELDS if f in extras and f not in CORE)
     defaults = [kind if f == "kind" else getattr(SurvivalAction, f) for f in fields]
     return namedtuple(name, fields, defaults=defaults)
+
 
 class DamageAction(
     _record(
@@ -75,6 +77,7 @@ class DamageAction(
 
     __slots__ = ()
     kinds = frozenset({ActionKind.PLAIN_DAMAGE, ActionKind.DAMAGE, ActionKind.EXECUTE, ActionKind.DEFER, ActionKind.REDIRECT})
+
 
 class HealAction(
     _record(
@@ -109,6 +112,7 @@ class HealAction(
     __slots__ = ()
     kinds = frozenset({ActionKind.HEAL, ActionKind.OVERHEAL_SHIELD, ActionKind.ICHOR_CONVERT})
 
+
 class BarrierAction(
     _record(
         "BarrierRecord",
@@ -117,13 +121,14 @@ class BarrierAction(
         | _LATE
         | _DELIVERY
         | _PACKET
-        | frozenset(("amount_formula", "duration", "shield_pool", "crowd_control_immunity_while_shield", "crowd_control_immunity_source",)),
+        | frozenset(("amount_formula", "duration", "shield_pool", "crowd_control_immunity_while_shield", "crowd_control_immunity_source")),
     ),
     SurvivalAction,
 ):
 
     __slots__ = ()
     kinds = frozenset({ActionKind.SHIELD, ActionKind.TEMP_HEALTH})
+
 
 class StatBuffAction(
     _record(
@@ -149,6 +154,7 @@ class StatBuffAction(
 
     __slots__ = ()
     kinds = frozenset({ActionKind.STAT_BUFF})
+
 
 class ModifierAction(
     _record(
@@ -181,18 +187,19 @@ class ModifierAction(
     __slots__ = ()
     kinds = frozenset({ActionKind.DAMAGE_MODIFIER})
 
+
 class UtilityAction(
     _record(
         "UtilityRecord",
         ActionKind.UTILITY,
-        _GATED
-        | frozenset(("cleanse", "cleanse_item", "cleanse_group", "duration", "duration_set", "next_event_only", "utility_kind",)),
+        _GATED | frozenset(("cleanse", "cleanse_item", "cleanse_group", "duration", "duration_set", "next_event_only", "utility_kind")),
     ),
     SurvivalAction,
 ):
 
     __slots__ = ()
     kinds = frozenset({ActionKind.ON_HIT_MAGIC, ActionKind.UTILITY})
+
 
 class ControlAction(
     _record(
@@ -201,7 +208,7 @@ class ControlAction(
         _GATED
         | _LATE
         | _DELIVERY
-        | frozenset(("damage_type", "baseline_effective_armor", "baseline_effective_mr", "cc_duration", "duration",)),
+        | frozenset(("damage_type", "baseline_effective_armor", "baseline_effective_mr", "cc_duration", "duration")),
     ),
     SurvivalAction,
 ):
@@ -209,17 +216,19 @@ class ControlAction(
     __slots__ = ()
     kinds = frozenset({ActionKind.CROWD_CONTROL, ActionKind.CROWD_CONTROL_RESIST})
 
+
 class StateAction(
     _record(
         "StateRecord",
         ActionKind.STASIS,
-        frozenset(("duration", "delay", "health_ratio", "on_block_heal_amount", "on_block_heal_delay", "on_block_heal_source",)),
+        frozenset(("duration", "delay", "health_ratio", "on_block_heal_amount", "on_block_heal_delay", "on_block_heal_source")),
     ),
     SurvivalAction,
 ):
 
     __slots__ = ()
     kinds = frozenset({ActionKind.REVIVE, ActionKind.STASIS, ActionKind.INVULNERABLE, ActionKind.UNTARGETABLE, ActionKind.SPELL_SHIELD})
+
 
 FAMILIES: tuple[type[SurvivalAction], ...] = (
     DamageAction,

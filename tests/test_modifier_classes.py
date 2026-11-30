@@ -12,16 +12,9 @@ import pytest
 from src.calculator.ability_spec import AttackClass, DamageClass
 from src.calculator.program.compile import action_from_event
 from src.calculator.survival.action_families import DamageAction, ModifierAction
-from src.calculator.survival.classify import (
-    attack_class_of,
-    damage_class_of,
-    declared_modifier_classes,
-)
+from src.calculator.survival.classify import attack_class_of, damage_class_of, declared_modifier_classes
 from src.calculator.survival.phases import TransitionRank
-from src.calculator.survival.transitions import (
-    _apply_damage_modifier,
-    _modifier_applies,
-)
+from src.calculator.survival.transitions import _apply_damage_modifier, _modifier_applies
 from src.calculator.survival.typed_action import ACTION_FIELDS
 
 ALL_DAMAGE = frozenset(DamageClass)
@@ -77,13 +70,7 @@ class TestPacketClasses:
 
     @pytest.mark.parametrize(
         ("damage_type", "expected"),
-        [
-            ("magic", DamageClass.MAGIC),
-            ("physical", DamageClass.PHYSICAL),
-            ("true", DamageClass.TRUE),
-            ("", None),
-            ("unknown", None),
-        ],
+        [("magic", DamageClass.MAGIC), ("physical", DamageClass.PHYSICAL), ("true", DamageClass.TRUE), ("", None), ("unknown", None)],
     )
     def test_damage_class_of_reads_the_engine_spelling(self, damage_type, expected):
         assert damage_class_of(_packet(damage_type=damage_type)) is expected
@@ -113,13 +100,8 @@ class TestTheDeclarationIsRequired:
     """Both axes, no default, empty banned — enforced where it arms."""
 
     def test_a_complete_declaration_is_returned_unchanged(self):
-        action = _arming(
-            damage_classes=frozenset({DamageClass.MAGIC}), attack_classes=ALL_ATTACK
-        )
-        assert declared_modifier_classes(action) == (
-            frozenset({DamageClass.MAGIC}),
-            ALL_ATTACK,
-        )
+        action = _arming(damage_classes=frozenset({DamageClass.MAGIC}), attack_classes=ALL_ATTACK)
+        assert declared_modifier_classes(action) == (frozenset({DamageClass.MAGIC}), ALL_ATTACK)
 
     @pytest.mark.parametrize("axis", ["damage_classes", "attack_classes"])
     def test_an_empty_axis_raises_at_arming(self, axis):
@@ -137,24 +119,14 @@ class TestTheDeclarationIsRequired:
 
     def test_an_event_without_a_declaration_fails_closed_to_empty(self):
         """Absent metadata is the neutral value, never a guessed set."""
-        action = action_from_event(
-            {"kind": "damage_modifier", "time": 0.0},
-            TransitionRank.DEBUFF_ARM,
-            0,
-            {},
-        )
+        action = action_from_event({"kind": "damage_modifier", "time": 0.0}, TransitionRank.DEBUFF_ARM, 0, {})
         assert action.damage_classes == frozenset()
         assert action.attack_classes == frozenset()
 
     def test_an_event_declaring_strings_raises(self):
         """A spelling that looks like a class is the drift the enum retires."""
         with pytest.raises(TypeError, match="DamageClass members are required"):
-            action_from_event(
-                {"kind": "damage_modifier", "damage_classes": ["magic"]},
-                TransitionRank.DEBUFF_ARM,
-                0,
-                {},
-            )
+            action_from_event({"kind": "damage_modifier", "damage_classes": ["magic"]}, TransitionRank.DEBUFF_ARM, 0, {})
 
     def test_the_armed_modifier_carries_the_declaration(self):
         armed = []
@@ -187,19 +159,13 @@ class TestOnePredicateDecidesApplicability:
 
     def test_a_from_all_sources_amp_prices_every_class(self):
         for damage_type in ("magic", "physical", "true"):
-            assert _applies(
-                _modifier(damage_classes=ALL_DAMAGE),
-                _packet(damage_type=damage_type),
-            )
+            assert _applies(_modifier(damage_classes=ALL_DAMAGE), _packet(damage_type=damage_type))
 
     def test_the_attack_axis_is_live_and_not_decorative(self):
         """No shipped producer restricts to one attack class, so the
         branch is proven with a synthetic declaration rather than left
         untested because nothing reaches it today."""
-        basic_only = _modifier(
-            damage_classes=ALL_DAMAGE,
-            attack_classes=frozenset({AttackClass.BASIC_ATTACK}),
-        )
+        basic_only = _modifier(damage_classes=ALL_DAMAGE, attack_classes=frozenset({AttackClass.BASIC_ATTACK}))
         assert _applies(basic_only, _packet(is_ability=False, basic_attack=True))
         assert not _applies(basic_only, _packet())
 
@@ -227,10 +193,7 @@ class TestTheHolderIsARosterSlot:
     def test_a_packet_owner_resolves_to_its_roster_slot(self):
         """The packet declares a participant id; the kernel stores the index."""
         action = action_from_event(
-            {"kind": "damage_modifier", "owner": "ally:Lulu"},
-            TransitionRank.DEBUFF_ARM,
-            0,
-            {"main": _MAIN, "ally:Lulu": _OTHER},
+            {"kind": "damage_modifier", "owner": "ally:Lulu"}, TransitionRank.DEBUFF_ARM, 0, {"main": _MAIN, "ally:Lulu": _OTHER}
         )
         assert action.holder == _OTHER
 
@@ -238,12 +201,7 @@ class TestTheHolderIsARosterSlot:
         """Byte-identical to the string compare: an unresolvable id matched
         nothing then and is ``-1`` now, which the predicate reads as
         "declares no holder"."""
-        action = action_from_event(
-            {"kind": "damage_modifier", "owner": "enemy:Ghost"},
-            TransitionRank.DEBUFF_ARM,
-            0,
-            {"main": _MAIN},
-        )
+        action = action_from_event({"kind": "damage_modifier", "owner": "enemy:Ghost"}, TransitionRank.DEBUFF_ARM, 0, {"main": _MAIN})
         assert action.holder == -1
         assert _applies(_modifier(holder=action.holder), _packet())
 

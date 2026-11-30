@@ -16,15 +16,7 @@ import pytest
 
 from src.calculator.cast_event_row import cast_ordinal, cast_slot, cast_time
 
-STAMPED = {
-    "time": 3.25,
-    "slot": "Q",
-    "name": "Rampage",
-    "ordinal": 2,
-    "cast_id": "Q:2",
-    "target_id": "target:0",
-    "resource_cost": 30.0,
-}
+STAMPED = {"time": 3.25, "slot": "Q", "name": "Rampage", "ordinal": 2, "cast_id": "Q:2", "target_id": "target:0", "resource_cost": 30.0}
 
 
 class TestAStampedRowReadsItsOwnFields:
@@ -43,10 +35,7 @@ class TestAStampedRowReadsItsOwnFields:
 
 
 class TestAnUnstampedRowIsRefused:
-    @pytest.mark.parametrize(
-        ("field", "reader"),
-        [("time", cast_time), ("slot", cast_slot), ("ordinal", cast_ordinal)],
-    )
+    @pytest.mark.parametrize(("field", "reader"), [("time", cast_time), ("slot", cast_slot), ("ordinal", cast_ordinal)])
     def test_a_missing_field_raises_and_names_itself(self, field, reader):
         row = {key: value for key, value in STAMPED.items() if key != field}
         with pytest.raises(ValueError, match=field):
@@ -66,13 +55,9 @@ def test_the_producer_still_stamps_every_field_this_module_reads():
     """
     from pathlib import Path
 
-    source = Path("src/calculator/fight/rotation/ability_rotation.py").read_text(
-        encoding="utf-8"
-    )
+    source = Path("src/calculator/fight/rotation/ability_rotation.py").read_text(encoding="utf-8")
     # To the comprehension's own `for`, not to the first "),": the row
     # literal contains one, and cutting there hid every field after it.
-    block = source.split("result.cast_events = sorted(", 1)[1].split(
-        "for ability_key, times in", 1
-    )[0]
+    block = source.split("result.cast_events = sorted(", 1)[1].split("for ability_key, times in", 1)[0]
     for field in ("time", "slot", "name", "ordinal", "cast_id"):
         assert f'"{field}":' in block, field

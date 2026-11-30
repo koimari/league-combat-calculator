@@ -13,9 +13,7 @@ def test_free_ultimate_does_not_spend_the_first_point(champion):
     ranks = {"Q": 1, "W": 0, "E": 0, "R": 1}
     params = FightParams.from_request({"ability_ranks": ranks})
     params.validate_for_champion(champion, 1)
-    ChampionLoadout.from_request(
-        {"champion": champion, "level": 1, "ability_ranks": ranks}, field="ally"
-    ).resolve()
+    ChampionLoadout.from_request({"champion": champion, "level": 1, "ability_ranks": ranks}, field="ally").resolve()
     assert params.ability_ranks == ranks
 
 
@@ -35,9 +33,7 @@ def test_special_rank_unlock(champion, level, ranks):
 
 
 def test_standard_champion_keeps_rank_caps():
-    params = FightParams.from_request(
-        {"ability_ranks": {"Q": 6, "W": 0, "E": 0, "R": 0}}
-    )
+    params = FightParams.from_request({"ability_ranks": {"Q": 6, "W": 0, "E": 0, "R": 0}})
     with pytest.raises(ValueError, match="Q rank must be 0-5"):
         params.validate_for_champion("Ashe", 18)
 
@@ -45,14 +41,7 @@ def test_standard_champion_keeps_rank_caps():
 def test_contract_exposes_manual_point_rules():
     contract = rank_allocation_contract()
     assert set(contract["by_champion"].values()) == {"manual"}
-    assert contract["rules_by_champion"]["Udyr"]["rank_unlock_levels"]["R"] == [
-        1,
-        3,
-        5,
-        7,
-        9,
-        16,
-    ]
+    assert contract["rules_by_champion"]["Udyr"]["rank_unlock_levels"]["R"] == [1, 3, 5, 7, 9, 16]
     assert contract["rules_by_champion"]["Jayce"]["free_ranks"]["R"] == 1
 
 

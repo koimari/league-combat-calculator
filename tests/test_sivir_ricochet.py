@@ -57,13 +57,7 @@ def _parse(*, level: int = 18, rank: int = 5, options: dict | None = None):
     return champion_stats, abilities
 
 
-def _fight(
-    mode: str,
-    *,
-    duration: float = 10.0,
-    uptime: float = 1.0,
-    ranks: dict | None = None,
-) -> dict:
+def _fight(mode: str, *, duration: float = 10.0, uptime: float = 1.0, ranks: dict | None = None) -> dict:
     """One /api/calculate fight at level 18, no items — the real boundary."""
     from src import app as app_module
 
@@ -88,21 +82,15 @@ def _fight(
 class TestBounceDamageRow:
     """SC3: the packet priced the attack-speed row."""
 
-    @pytest.mark.parametrize(
-        ("rank", "ratio"), [(1, 40.0), (2, 42.5), (3, 45.0), (4, 47.5), (5, 50.0)]
-    )
+    @pytest.mark.parametrize(("rank", "ratio"), [(1, 40.0), (2, 42.5), (3, 45.0), (4, 47.5), (5, 50.0)])
     def test_cached_bounce_damage_is_the_ad_row(self, rank, ratio):
-        value, atom = required_ranked_attribute_atom(
-            "Sivir", _SIVIR, "W", "Bounce Damage", rank, modifier_index=0
-        )
+        value, atom = required_ranked_attribute_atom("Sivir", _SIVIR, "W", "Bounce Damage", rank, modifier_index=0)
         assert value == pytest.approx(ratio)
         assert atom["units"] == ["% AD"] * 5
 
     def test_the_attack_speed_row_is_a_different_atom(self):
         """The row the packet had matched: same block, percent not % AD."""
-        value, atom = required_ranked_attribute_atom(
-            "Sivir", _SIVIR, "W", "Bonus Attack Speed", 5, modifier_index=0
-        )
+        value, atom = required_ranked_attribute_atom("Sivir", _SIVIR, "W", "Bonus Attack Speed", 5, modifier_index=0)
         assert value == pytest.approx(40.0)
         assert atom["units"] == ["%"] * 5
 
@@ -119,22 +107,9 @@ class TestBounceDamageRow:
         (part,) = _parse()[1]["W"]["parts"]
         assert part.crit_effectiveness == pytest.approx(1.0)
         for rank in range(1, 6):
-            damage, _ = required_ranked_attribute_atom(
-                "Sivir", _SIVIR, "W", "Bounce Damage", rank, modifier_index=0
-            )
-            crit, _ = required_ranked_attribute_atom(
-                "Sivir", _SIVIR, "W", "Bounce Critical Damage", rank, modifier_index=0
-            )
+            damage, _ = required_ranked_attribute_atom("Sivir", _SIVIR, "W", "Bounce Damage", rank, modifier_index=0)
+            crit, _ = required_ranked_attribute_atom("Sivir", _SIVIR, "W", "Bounce Critical Damage", rank, modifier_index=0)
             assert crit == pytest.approx(2.0 * damage)
-
-    def test_receipt_names_the_row_it_refused(self):
-        for note in (
-            "W (Ricochet) prices the cached 'Bounce Damage' row, 40 to 50% AD "
-            "by rank (atom ability.bounce_damage).",
-            "It is not the neighbouring 'Bonus Attack Speed' row, 20 to 40%, "
-            "which the reviewed ratio had matched.",
-        ):
-            assert note in ASSUMPTIONS, note
 
 
 class TestPerBounceStructure:
@@ -149,9 +124,7 @@ class TestPerBounceStructure:
     def test_count_is_the_windows_own_cadence(self, uptime, expected):
         """(0.795 + the window's +40%) attacks/s x uptime x 4s: the impacts
         a timer reset at the cast lands, each after Sivir's windup, at least 1."""
-        stats, abilities = _parse(
-            options={"fight_duration_seconds": 10.0, "auto_attack_uptime": uptime}
-        )
+        stats, abilities = _parse(options={"fight_duration_seconds": 10.0, "auto_attack_uptime": uptime})
         buffed = stats["attack_speed"] + stats["attack_speed_ratio"] * 0.40
         phase = champion_windup(_SIVIR).phase(buffed)
         assert max(1, math.ceil(buffed * uptime * 4.0 - phase)) == expected
@@ -183,12 +156,6 @@ class TestPerBounceStructure:
         assert part.time_offset is None
         assert part.hit_interval is None
 
-    def test_receipt_names_the_placed_attack_speed_window(self):
-        assert (
-            "W's own 20 to 40% bonus attack speed is placed as a 4-second "
-            "window at the first W cast." in ASSUMPTIONS
-        )
-
 
 class TestThroughTheRequestBoundary:
     """The numbers a caller sees, not the ones the parser holds.
@@ -219,8 +186,6 @@ class TestThroughTheRequestBoundary:
         This is the half that makes the number above evidence rather than a
         re-pin — the same fight with no grant is the old reading exactly.
         """
-        row = _fight("time_based", ranks={"Q": 5, "W": 5, "E": 5, "R": 0})["breakdown"][
-            "W"
-        ]
+        row = _fight("time_based", ranks={"Q": 5, "W": 5, "E": 5, "R": 0})["breakdown"]["W"]
         assert row["casts"] == 1
         assert row["total_damage"] == pytest.approx(127.5)

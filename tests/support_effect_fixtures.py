@@ -9,9 +9,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import packet_declarations
 
 from src.calculator import ally_packet_shape, trigger_stream
-from src.calculator import (
-    item_behavior_catalog as catalog,
-)
+from src.calculator import item_behavior_catalog as catalog
 from src.calculator.ability_spec import Authority
 from src.calculator.item_behavior import PacketKind, Persistence
 from src.calculator.program.views.view_tag import ViewTag
@@ -67,10 +65,7 @@ def _actor(
         level=level,
         items=tuple({"name": name} for name in item_names),
         stats={"mana": 1000.0, "max_mana": 1000.0, "is_melee": False},
-        request=ActorRequest(
-            item_options=item_options or {},
-            ally_effects_enabled=ally_effects_enabled,
-        ),
+        request=ActorRequest(item_options=item_options or {}, ally_effects_enabled=ally_effects_enabled),
     )
 
 
@@ -89,14 +84,7 @@ _ABYSSAL_ROSTER = {
     "fight_mode": "time_based",
     "fight_duration": 8,
     "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
-    "allies": [
-        {
-            "champion": "Ahri",
-            "level": 18,
-            "items": [],
-            "ally_effects_enabled": True,
-        }
-    ],
+    "allies": [{"champion": "Ahri", "level": 18, "items": [], "ally_effects_enabled": True}],
 }
 
 
@@ -120,9 +108,7 @@ def timed_cross_participant_producers():
     for producer, declaration in catalog.ALLY_PACKET_DECLARATIONS.items():
         if declaration.persistence is not Persistence.TIMED_WINDOW:
             continue
-        if not any(
-            spec.kind is PacketKind.DAMAGE_MODIFIER for spec in declaration.packets
-        ):
+        if not any(spec.kind is PacketKind.DAMAGE_MODIFIER for spec in declaration.packets):
             continue
         for owner in catalog.owners_for(producer):
             mechanic = f"{catalog._mechanic_slug(owner)}.{producer.value}"

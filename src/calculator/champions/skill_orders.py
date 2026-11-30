@@ -23,7 +23,8 @@ _SKILL_ORDERS: dict[str, list[str]] = {
     "Jayce": ["Q", "W", "E", "Q", "Q", "Q", "Q", "Q", "W", "W", "W", "W", "W", "E", "E", "E", "E", "E"],
 }
 
-def get_ability_rank(ability_key: str, champion_level: int, champion_name: str = "",) -> int:
+
+def get_ability_rank(ability_key: str, champion_level: int, champion_name: str = "") -> int:
     order = _SKILL_ORDERS.get(champion_name, DEFAULT_SKILL_ORDER)
     rank = 0
     for i in range(min(champion_level, len(order))):

@@ -20,13 +20,7 @@ which did not.
 import pytest
 
 from src.calculator.calculate import calculate_payload
-from src.calculator.rune_effects import (
-    RuneHealEffect,
-    RunePlatingEffect,
-    RuneHealTrigger,
-    RuneTrigger,
-    resolve_rune,
-)
+from src.calculator.rune_effects import RuneHealEffect, RunePlatingEffect, RuneHealTrigger, RuneTrigger, resolve_rune
 from src.calculator.starting_defenses import StartingDefenses
 
 _ENEMY = {"kind": "champion", "champion": "Darius", "level": 18, "role": "top"}
@@ -79,15 +73,11 @@ class TestBonePlatingIsPaidOnTheWalkRatherThanTheItemChannel:
         fields = StartingDefenses.__dataclass_fields__
         assert "champion_damage_flat_reduction" in fields
         bare = _fight()["total_damage"]
-        mitigated = _fight(enemies=[{**_ENEMY, "items": ["Guardian's Horn"]}])[
-            "total_damage"
-        ]
+        mitigated = _fight(enemies=[{**_ENEMY, "items": ["Guardian's Horn"]}])["total_damage"]
         assert bare == pytest.approx(2239.9, abs=0.1)
         assert mitigated == pytest.approx(1796.1, abs=0.1)
         held = _fight(items=["Guardian's Horn"])["combat"]["breakdown"][0]
-        assert (
-            held["health_damage"] >= _fight()["combat"]["breakdown"][0]["health_damage"]
-        )
+        assert held["health_damage"] >= _fight()["combat"]["breakdown"][0]["health_damage"]
 
     def test_the_rune_reduces_the_hits_after_the_one_that_armed_it(self):
         bare = _fight()["combat"]["breakdown"][0]
@@ -114,11 +104,7 @@ class TestSecondWindIsPaidOnTheWalkSRecoveryLane:
 
     def test_neither_trigger_vocabulary_fires_on_damage_taken(self):
         """Unchanged, and no longer a blocker: the rune is not paid by one."""
-        assert {member.name for member in RuneHealTrigger} == {
-            "DAMAGE_DEALT",
-            "IMPAIRING_INSTANCES",
-            "TAKEDOWNS",
-        }
+        assert {member.name for member in RuneHealTrigger} == {"DAMAGE_DEALT", "IMPAIRING_INSTANCES", "TAKEDOWNS"}
         assert {member.name for member in RuneTrigger} == {
             "DAMAGE_INSTANCES",
             "BASIC_ATTACKS",
@@ -140,7 +126,5 @@ class TestSecondWindIsPaidOnTheWalkSRecoveryLane:
     def test_it_rides_the_same_lane_doran_s_shield_does(self):
         """One lane, two owners, and a holder may declare both."""
         item_only = _fight(items=["Doran's Shield"])["combat"]["breakdown"][0]
-        both = _fight(items=["Doran's Shield"], minor_runes=["Second Wind"])["combat"][
-            "breakdown"
-        ][0]
+        both = _fight(items=["Doran's Shield"], minor_runes=["Second Wind"])["combat"]["breakdown"][0]
         assert both["healing_received"] > item_only["healing_received"]

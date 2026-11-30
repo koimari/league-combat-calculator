@@ -24,10 +24,7 @@ fails here rather than quietly turning the claim back into a lie.
 
 import pytest
 
-from src.calculator.champions import (
-    get_champion_module_contract,
-    registered_champion_names,
-)
+from src.calculator.champions import get_champion_module_contract, registered_champion_names
 from tests import coverage_truth
 
 #: A ``modeled`` slot whose row only exists once the player sets the option
@@ -50,10 +47,7 @@ CHAMPIONS = sorted(registered_champion_names())
 
 
 def _answers(champion):
-    return {
-        "per_cast": coverage_truth.emitted(champion),
-        "timed": coverage_truth.emitted(champion, vantage=coverage_truth.TIMED),
-    }
+    return {"per_cast": coverage_truth.emitted(champion), "timed": coverage_truth.emitted(champion, vantage=coverage_truth.TIMED)}
 
 
 @pytest.mark.parametrize("champion", CHAMPIONS)
@@ -75,8 +69,7 @@ def test_a_modeled_slot_emits_a_row_somewhere(champion):
         option, value = gate
         gated = coverage_truth.emitted(champion, **{option: value})
         assert gated[slot] != coverage_truth.ABSENT, (
-            f"{champion} {slot} is declared option-gated on {option!r}, but "
-            f"setting it to {value!r} still emits no row"
+            f"{champion} {slot} is declared option-gated on {option!r}, but " f"setting it to {value!r} still emits no row"
         )
 
 
@@ -84,18 +77,14 @@ def test_a_modeled_slot_emits_a_row_somewhere(champion):
 def test_an_undamaging_slot_never_damages(champion):
     """``no_damage`` and ``out_of_scope`` are claims about enemy damage."""
     contract = get_champion_module_contract(champion)
-    for label, vantage in (
-        ("per_cast", coverage_truth.PER_CAST),
-        ("timed", coverage_truth.TIMED),
-    ):
+    for label, vantage in (("per_cast", coverage_truth.PER_CAST), ("timed", coverage_truth.TIMED)):
         parsed = coverage_truth.parse(champion, vantage=vantage)
         for slot, status in contract.coverage.items():
             if status == "modeled":
                 continue
             entry = coverage_truth.slot_entry(parsed, slot)
             assert not coverage_truth.prices_enemy_damage(entry), (
-                f"{champion} {slot} reads {status!r} but prices enemy damage "
-                f"at the {label} vantage"
+                f"{champion} {slot} reads {status!r} but prices enemy damage " f"at the {label} vantage"
             )
 
 
@@ -104,9 +93,7 @@ def test_every_option_gated_row_names_a_slot_that_needs_the_table():
     for (champion, slot), (option, _value) in OPTION_GATED.items():
         contract = get_champion_module_contract(champion)
         assert contract.coverage[slot] == "modeled", (champion, slot)
-        assert option in {
-            row.get("key") for row in contract.options
-        }, f"{champion} declares no option {option!r}"
+        assert option in {row.get("key") for row in contract.options}, f"{champion} declares no option {option!r}"
         answers = _answers(champion)
         assert all(
             vantage[slot] == coverage_truth.ABSENT for vantage in answers.values()

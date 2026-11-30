@@ -4,9 +4,11 @@ from dataclasses import dataclass
 
 from . import route
 
+
 @dataclass(frozen=True, slots=True)
 class SingleTarget:
     pass
+
 
 @dataclass(frozen=True, slots=True)
 class MultiTarget:
@@ -19,6 +21,7 @@ class MultiTarget:
                 "that reaches nobody is not a scope, it is a missing trigger"
             )
 
+
 @dataclass(frozen=True, slots=True)
 class Unreviewed:
     ability: str
@@ -26,15 +29,16 @@ class Unreviewed:
     def __post_init__(self) -> None:
         if not self.ability.strip():
             raise ValueError(
-                "Unreviewed requires the ability that authored the crowd "
-                "control; the shipped H2 default's disclosure names it"
+                "Unreviewed requires the ability that authored the crowd " "control; the shipped H2 default's disclosure names it"
             )
+
 
 CcScope = SingleTarget | MultiTarget | Unreviewed
 
 CC_SCOPES: tuple[type, ...] = (SingleTarget, MultiTarget, Unreviewed)
 
 UNREVIEWED_SCOPE_LABEL = "cc_scope_unreviewed"
+
 
 def reviewed_scope(scope: CcScope) -> tuple[CcScope, tuple[route.RouteAnnotation, ...]]:
     if isinstance(scope, Unreviewed):
@@ -55,6 +59,7 @@ def reviewed_scope(scope: CcScope) -> tuple[CcScope, tuple[route.RouteAnnotation
         )
     return scope, ()
 
+
 def scope_policy(scope: CcScope) -> route.RoutePolicy:
     match scope:
         case SingleTarget():
@@ -69,8 +74,8 @@ def scope_policy(scope: CcScope) -> route.RoutePolicy:
             )
         case _:
             raise TypeError(
-                f"{type(scope).__name__} is not a CcScope; the union is closed "
-                f"({', '.join(member.__name__ for member in CC_SCOPES)})"
+                f"{type(scope).__name__} is not a CcScope; the union is closed " f"({', '.join(member.__name__ for member in CC_SCOPES)})"
             )
+
 
 __all__ = ["CC_SCOPES", "UNREVIEWED_SCOPE_LABEL", "CcScope", "MultiTarget", "SingleTarget", "Unreviewed", "reviewed_scope", "scope_policy"]

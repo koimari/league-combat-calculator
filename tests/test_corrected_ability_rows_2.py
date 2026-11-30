@@ -52,12 +52,7 @@ _CACHE_KEY_BY_DISPLAY = {
 _FULL_RANKS = {"Q": 5, "W": 5, "E": 5, "R": 3}
 
 
-def _fight(
-    champion: str,
-    *,
-    options: dict | None = None,
-    include_autos: bool = False,
-) -> dict:
+def _fight(champion: str, *, options: dict | None = None, include_autos: bool = False) -> dict:
     """One /api/calculate one-rotation fight at level 18, no items.
 
     Target armor/MR are zeroed so post-mitigation damage equals the raw
@@ -219,17 +214,10 @@ def test_nilah_q_scales_with_crit_chance_between_the_sourced_endpoints():
         "critical_strike_chance": 100.0,
     }
     parsed = parse_champion_abilities(
-        champion,
-        18,
-        0.0,
-        ability_ranks=dict(_FULL_RANKS),
-        champion_stats=stats,
-        target_stats={"target_max_health": 2000.0},
+        champion, 18, 0.0, ability_ranks=dict(_FULL_RANKS), champion_stats=stats, target_stats={"target_max_health": 2000.0}
     )
     # 0-40 base + 100% AD at 0% crit, x1.91 at 100% crit == the Maximum row.
-    assert parsed["Q"]["total_raw"] == pytest.approx(
-        (40.0 + 1.0 * 200.0) * 1.91, abs=0.06
-    )
+    assert parsed["Q"]["total_raw"] == pytest.approx((40.0 + 1.0 * 200.0) * 1.91, abs=0.06)
     assert parsed["Q"]["total_raw"] == pytest.approx(76.4 + 1.91 * 200.0, abs=0.06)
 
 
@@ -292,9 +280,7 @@ def test_mel_r_derives_the_overwhelm_level_her_damage_applied():
 
 def test_mel_r_overwhelm_stacks_option_scales_the_detonation():
     data = _fight("Mel", options={"r_overwhelm_stacks": 7})
-    assert data["breakdown"]["R"]["total_damage"] == pytest.approx(
-        275.0 + 10.0 * 7, abs=0.06
-    )
+    assert data["breakdown"]["R"]["total_damage"] == pytest.approx(275.0 + 10.0 * 7, abs=0.06)
 
 
 # ---------------------------------------------------------------------------
@@ -313,9 +299,7 @@ def test_zoe_w_prices_all_three_bolts():
     assert w["total_damage"] != pytest.approx(55.0)
 
 
-@pytest.mark.parametrize(
-    ("summoner", "reason"), [(1, "Heal"), (2, "Barrier"), (3, "Smite")]
-)
+@pytest.mark.parametrize(("summoner", "reason"), [(1, "Heal"), (2, "Barrier"), (3, "Smite")])
 def test_zoe_w_summoner_shard_variants_price_no_champion_damage(summoner, reason):
     data = _fight("Zoe", options={"w_summoner": summoner})
     w = data["breakdown"]["W"]

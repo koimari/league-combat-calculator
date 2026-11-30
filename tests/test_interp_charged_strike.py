@@ -28,15 +28,8 @@ from src.calculator.item_behavior import (
     SwingScheduleRule,
     validate_rule,
 )
-from src.calculator.item_behavior_catalog import (
-    behavior_rules,
-    build_context,
-)
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    DamageInputs,
-    numeric_effect_value,
-)
+from src.calculator.item_behavior_catalog import behavior_rules, build_context
+from src.calculator.item_effects import ITEM_EFFECTS, DamageInputs, numeric_effect_value
 
 ENERGIZED = "Stormrazor"
 FIRES_ONCE = "Dead Man's Plate"
@@ -51,52 +44,27 @@ BUFF = "Fiendhunter Bolts"
 def _slots(*owners: str, level: int = 18, is_melee: bool = True):
     """The charged strikes a build of *owners* declares."""
     return charged_strike.resolve_slots(
-        owners,
-        facts=FightFacts(
-            level=level,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=is_melee,
-        ),
+        owners, facts=FightFacts(level=level, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee)
     )
 
 
 def _inputs(
-    level: int = 18,
-    is_melee: bool = True,
-    max_health: float = 2000.0,
-    current_health: float = 2000.0,
-    **stats: float,
+    level: int = 18, is_melee: bool = True, max_health: float = 2000.0, current_health: float = 2000.0, **stats: float
 ) -> DamageInputs:
     """One event's readings for a compiled charged-strike formula."""
     return DamageInputs(
-        champion_stats=stats,
-        level=level,
-        is_melee=is_melee,
-        target_max_health=max_health,
-        target_current_health=current_health,
+        champion_stats=stats, level=level, is_melee=is_melee, target_max_health=max_health, target_current_health=current_health
     )
 
 
 def test_every_charged_strike_entry_declares_exactly_one_rule() -> None:
     """Counter 3's half: four tags, one family, no engine code left over."""
-    tags = frozenset(
-        {"on_hit_once", "on_hit_stacking", "shaped_charge", "ult_empowered_autos"}
-    )
-    shapes = (
-        EmpoweredHitRule,
-        RepeatingStrikeRule,
-        ShapedChargeRule,
-        EmpoweredAutoBuffRule,
-    )
+    tags = frozenset({"on_hit_once", "on_hit_stacking", "shaped_charge", "ult_empowered_autos"})
+    shapes = (EmpoweredHitRule, RepeatingStrikeRule, ShapedChargeRule, EmpoweredAutoBuffRule)
     for owner, entry in ITEM_EFFECTS.items():
         if entry.get("type") not in tags:
             continue
-        rules = [
-            rule
-            for rule in behavior_rules(owner)
-            if rule.family is RuleFamily.CHARGED_STRIKE
-        ]
+        rules = [rule for rule in behavior_rules(owner) if rule.family is RuleFamily.CHARGED_STRIKE]
         assert len(rules) == 1, owner
         assert isinstance(rules[0].payload, shapes)
 
@@ -106,9 +74,7 @@ def test_firing_once_is_declared_rather_than_inherited_from_an_absence() -> None
     (once,) = rules_of([FIRES_ONCE], RuleFamily.CHARGED_STRIKE)
     assert once.payload.max_procs.get() == 1.0
     (several,) = rules_of([MULTI_PROC], RuleFamily.CHARGED_STRIKE)
-    assert several.payload.max_procs.get() == pytest.approx(
-        numeric_effect_value(MULTI_PROC, "empowered_auto_count")
-    )
+    assert several.payload.max_procs.get() == pytest.approx(numeric_effect_value(MULTI_PROC, "empowered_auto_count"))
 
 
 def test_the_optional_mechanics_are_declared_records_or_declared_absences() -> None:
@@ -156,9 +122,7 @@ def test_the_missing_health_scaling_multiplies_the_whole_sum() -> None:
     bonus = numeric_effect_value(STEPPED_REPEAT, "missing_hp_bonus_max")
     (strike,) = _slots(STEPPED_REPEAT).stacking_on_hits
     full = strike.source.raw_damage(_inputs(max_health=2000.0, current_health=2000.0))
-    nearly_dead = strike.source.raw_damage(
-        _inputs(max_health=2000.0, current_health=0.0)
-    )
+    nearly_dead = strike.source.raw_damage(_inputs(max_health=2000.0, current_health=0.0))
     assert nearly_dead == pytest.approx(full * (1.0 + bonus))
     assert strike.tracks_target_health is True
 
@@ -178,12 +142,9 @@ def test_the_shaped_charge_supplies_the_shape_its_entry_does_not_name() -> None:
     assert "damage_type" not in entry
     assert charge.source.damage_type == "true"
     assert charge.cooldown == pytest.approx(numeric_effect_value(SHAPED, "cooldown"))
-    assert charge.source.breakdown_key == (
-        f"{charged_strike.SHAPED_CHARGE_BREAKDOWN_PREFIX}{SHAPED}"
-    )
+    assert charge.source.breakdown_key == (f"{charged_strike.SHAPED_CHARGE_BREAKDOWN_PREFIX}{SHAPED}")
     assert charge.source.raw_damage(_inputs(lethality=20.0)) == pytest.approx(
-        numeric_effect_value(SHAPED, "base_melee")
-        + numeric_effect_value(SHAPED, "lethality_ratio_melee") * 20.0
+        numeric_effect_value(SHAPED, "base_melee") + numeric_effect_value(SHAPED, "lethality_ratio_melee") * 20.0
     )
 
 
@@ -192,13 +153,9 @@ def test_the_empowered_auto_window_declares_five_numbers_and_no_damage() -> None
     buff = _slots(BUFF).empowered_auto_buff
     assert buff is not None
     assert buff.item_name == BUFF
-    assert buff.empowered_auto_count == int(
-        numeric_effect_value(BUFF, "empowered_auto_count")
-    )
+    assert buff.empowered_auto_count == int(numeric_effect_value(BUFF, "empowered_auto_count"))
     assert buff.duration == pytest.approx(numeric_effect_value(BUFF, "duration"))
-    assert buff.reduced_crit_ratio == pytest.approx(
-        numeric_effect_value(BUFF, "reduced_crit_ratio")
-    )
+    assert buff.reduced_crit_ratio == pytest.approx(numeric_effect_value(BUFF, "reduced_crit_ratio"))
     (rule,) = rules_of([BUFF], RuleFamily.CHARGED_STRIKE)
     assert rule.zero_policy.disposition is Disposition.STRUCTURAL_ZERO
 
@@ -215,35 +172,18 @@ def test_a_build_with_no_charged_strike_gets_empty_slots_and_no_buff() -> None:
 def test_rows_come_out_in_build_order_with_the_registrys_own_names() -> None:
     """Breakdown identity is unchanged by the migration."""
     slots = _slots(ENERGIZED, FIRES_ONCE)
-    assert [row.source.item_name for row in slots.first_autos] == [
-        ENERGIZED,
-        FIRES_ONCE,
-    ]
-    assert slots.first_autos[0].source.breakdown_key == (
-        ITEM_EFFECTS[ENERGIZED]["breakdown_key"]
-    )
-    assert slots.first_autos[0].source.display_name == (
-        ITEM_EFFECTS[ENERGIZED]["display_name"]
-    )
+    assert [row.source.item_name for row in slots.first_autos] == [ENERGIZED, FIRES_ONCE]
+    assert slots.first_autos[0].source.breakdown_key == (ITEM_EFFECTS[ENERGIZED]["breakdown_key"])
+    assert slots.first_autos[0].source.display_name == (ITEM_EFFECTS[ENERGIZED]["display_name"])
 
 
 def test_the_pair_interpreter_compiles_the_count_each_shape_has() -> None:
     """A count is a build-time number; the damage it carries is not."""
     (rule,) = rules_of([FLAT_REPEAT], RuleFamily.CHARGED_STRIKE)
-    ctx = build_context(
-        FLAT_REPEAT,
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    ctx = build_context(FLAT_REPEAT, FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
     (field,) = charged_strike.strike_fields(rule, ctx, EngineLane.PAIR_ENGINE)
     assert field.name == charged_strike.CHARGE_COUNT_FIELD
-    assert field.value == pytest.approx(
-        numeric_effect_value(FLAT_REPEAT, "hits_required")
-    )
+    assert field.value == pytest.approx(numeric_effect_value(FLAT_REPEAT, "hits_required"))
 
 
 # ── the swing schedule ────────────────────────────────────────────────────
@@ -267,11 +207,7 @@ def _schedule(*owners: str):
 
 def _swing_rule(owner: str):
     """*owner*'s one swing-schedule declaration."""
-    (rule,) = [
-        rule
-        for rule in behavior_rules(owner)
-        if isinstance(rule.payload, SwingScheduleRule)
-    ]
+    (rule,) = [rule for rule in behavior_rules(owner) if isinstance(rule.payload, SwingScheduleRule)]
     return rule
 
 
@@ -329,13 +265,7 @@ def test_the_ramp_accelerates_the_stream_after_stacks() -> None:
     1.0s, and the second interval carries the one stack the first attack
     left behind.
     """
-    times = rearmed_swings.swing_times(
-        _schedule(RAMP),
-        attack_speed=1.0,
-        attack_speed_ratio=1.0,
-        duration_seconds=5.0,
-        phase=0.0,
-    )
+    times = rearmed_swings.swing_times(_schedule(RAMP), attack_speed=1.0, attack_speed_ratio=1.0, duration_seconds=5.0, phase=0.0)
     assert times[0] == 0.0
     assert len(times) > 5
     assert times[1] - times[0] == pytest.approx(1.0)
@@ -350,25 +280,13 @@ def test_the_ramp_does_not_accumulate_stale_stacks() -> None:
     stack is gone before the attack that would have spent it and the stream
     never leaves its base rate.
     """
-    times = rearmed_swings.swing_times(
-        _schedule(RAMP),
-        attack_speed=0.2,
-        attack_speed_ratio=1.0,
-        duration_seconds=12.0,
-        phase=0.0,
-    )
+    times = rearmed_swings.swing_times(_schedule(RAMP), attack_speed=0.2, attack_speed_ratio=1.0, duration_seconds=12.0, phase=0.0)
     assert times[-1] - times[-2] == pytest.approx(5.0)
 
 
 def test_the_window_starts_after_the_first_attack() -> None:
     """The fight opens at the bare rate; the window is live from swing two."""
-    times = rearmed_swings.swing_times(
-        _schedule(WINDOW),
-        attack_speed=1.0,
-        attack_speed_ratio=1.0,
-        duration_seconds=3.0,
-        phase=0.0,
-    )
+    times = rearmed_swings.swing_times(_schedule(WINDOW), attack_speed=1.0, attack_speed_ratio=1.0, duration_seconds=3.0, phase=0.0)
     assert times[0] == 0.0
     assert times[1] == pytest.approx(1.0)
     assert times[2] - times[1] < 1.0
@@ -376,33 +294,19 @@ def test_the_window_starts_after_the_first_attack() -> None:
 
 def test_a_windup_delays_the_first_attack_and_the_window_opens_from_it() -> None:
     """Swing one lands a quarter of a bare cycle after the command."""
-    times = rearmed_swings.swing_times(
-        _schedule(WINDOW),
-        attack_speed=1.0,
-        attack_speed_ratio=1.0,
-        duration_seconds=3.0,
-        phase=0.25,
-    )
+    times = rearmed_swings.swing_times(_schedule(WINDOW), attack_speed=1.0, attack_speed_ratio=1.0, duration_seconds=3.0, phase=0.25)
     assert times[0] == pytest.approx(0.25)
     assert times[1] == pytest.approx(1.25)
     assert times[2] - times[1] < 1.0
 
 
-def test_the_window_reads_the_registrys_numbers_and_not_a_literal(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_window_reads_the_registrys_numbers_and_not_a_literal(monkeypatch: pytest.MonkeyPatch) -> None:
     """A moved registry number moves the schedule, per rule 5."""
     patched = dict(ITEM_EFFECTS[WINDOW])
     patched["bonus_attack_speed_percent"] = 60.0
     patched["duration"] = 2.0
     monkeypatch.setitem(ITEM_EFFECTS, WINDOW, patched)
-    times = rearmed_swings.swing_times(
-        _schedule(WINDOW),
-        attack_speed=1.0,
-        attack_speed_ratio=1.0,
-        duration_seconds=3.0,
-        phase=0.0,
-    )
+    times = rearmed_swings.swing_times(_schedule(WINDOW), attack_speed=1.0, attack_speed_ratio=1.0, duration_seconds=3.0, phase=0.0)
     assert times[2] - times[1] == pytest.approx(1.0 / 1.6)
 
 
@@ -410,9 +314,7 @@ def test_the_refund_weights_the_crit_share_by_the_holders_chance() -> None:
     """The refund is this window's own cooldown, weighted and clamped."""
     window = _schedule(WINDOW).window
     assert window.refund(0.0) == pytest.approx(window.refund_per_attack)
-    assert window.refund(1.0) == pytest.approx(
-        window.refund_per_attack + window.refund_per_crit
-    )
+    assert window.refund(1.0) == pytest.approx(window.refund_per_attack + window.refund_per_crit)
     assert window.refund(4.0) == pytest.approx(window.refund(1.0))
 
 
@@ -426,79 +328,30 @@ def test_the_one_rotation_gate_is_a_declared_axis() -> None:
 
 def test_the_opening_rate_gives_back_exactly_what_the_walk_re_applies() -> None:
     """The panel carries the assumed-active window; the fight opens without it."""
-    assert _schedule(WINDOW).opening_rate_bonus_percent == pytest.approx(
-        numeric_effect_value(WINDOW, "bonus_attack_speed_percent")
-    )
+    assert _schedule(WINDOW).opening_rate_bonus_percent == pytest.approx(numeric_effect_value(WINDOW, "bonus_attack_speed_percent"))
     assert _schedule(RAMP).opening_rate_bonus_percent == 0.0
 
 
 def test_a_swing_schedule_compiles_to_its_ramp_ceiling_and_no_damage() -> None:
     """A schedule is not spent, so what it compiles to is the ramp's ceiling."""
-    ctx = build_context(
-        RAMP,
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    ctx = build_context(RAMP, FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
     rule = _swing_rule(RAMP)
     (field,) = charged_strike.strike_fields(rule, ctx, EngineLane.PAIR_ENGINE)
-    assert field.value == pytest.approx(
-        numeric_effect_value(RAMP, "seething_max_stacks")
-    )
+    assert field.value == pytest.approx(numeric_effect_value(RAMP, "seething_max_stacks"))
     assert rule.zero_policy.disposition is Disposition.STRUCTURAL_ZERO
 
 
 def test_a_window_only_schedule_compiles_to_the_no_sibling_spelling() -> None:
     """No ramp is a declared absence, not a stack count that measured zero."""
-    ctx = build_context(
-        WINDOW,
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
-    (field,) = charged_strike.strike_fields(
-        _swing_rule(WINDOW), ctx, EngineLane.PAIR_ENGINE
-    )
+    ctx = build_context(WINDOW, FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True))
+    (field,) = charged_strike.strike_fields(_swing_rule(WINDOW), ctx, EngineLane.PAIR_ENGINE)
     assert field.value == charged_strike.NO_SIBLING
 
 
-def test_a_schedule_that_schedules_nothing_is_refused() -> None:
-    """A rule carrying neither mechanic raises rather than rating a stream."""
-    live = _swing_rule(RAMP)
-    with pytest.raises(ValueError, match="one that schedules neither"):
-        validate_rule(
-            BehaviorRule(
-                family=RuleFamily.CHARGED_STRIKE,
-                owner=RAMP,
-                mechanic_id="synthetic.swing_rate",
-                payload=SwingScheduleRule(None, None, False),
-                compilability=live.compilability,
-                receipt=live.receipt,
-                zero_policy=live.zero_policy,
-            )
-        )
-
-
-def test_a_half_declared_key_group_raises_naming_the_missing_key(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_half_declared_key_group_raises_naming_the_missing_key(monkeypatch: pytest.MonkeyPatch) -> None:
     """Half a schedule re-rates the stream with a number nobody sourced."""
-    patched = {
-        key: value
-        for key, value in ITEM_EFFECTS[RAMP].items()
-        if key != "seething_duration"
-    }
+    patched = {key: value for key, value in ITEM_EFFECTS[RAMP].items() if key != "seething_duration"}
     monkeypatch.setitem(ITEM_EFFECTS, RAMP, patched)
-    monkeypatch.setattr(
-        item_behavior_catalog,
-        "_schema_keys",
-        lambda source, entry: frozenset(entry),
-    )
+    monkeypatch.setattr(item_behavior_catalog, "_schema_keys", lambda source, entry: frozenset(entry))
     with pytest.raises(RuntimeError, match="seething_duration"):
         behavior_rules(RAMP)

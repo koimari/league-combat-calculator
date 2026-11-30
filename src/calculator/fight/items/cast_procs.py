@@ -8,28 +8,31 @@ from ..results import RotationResult
 from ..rotation.cast_schedule import _CAST_SCHEDULE_EPS
 from ..state import FightState, _damage_inputs
 from .eclipse_stack_gate import _stacked_champion_proc_times
-from .proc_triggers import (_ability_damage_proc_triggers, _champion_damage_proc_triggers, _damage_threshold_trigger_time,)
+from .proc_triggers import _ability_damage_proc_triggers, _champion_damage_proc_triggers, _damage_threshold_trigger_time
+
 
 def _proc_declaration(source: item_effects.DamageSource, raw_amount: float, ability_amped: bool) -> tuple[Any, ...]:
     return tuple(
-        AuthoredDeclaration(source.previewed_mechanic(), raw_amount, (AttackClass.ABILITY if ability_amped else AttackClass.OTHER).value,)
+        AuthoredDeclaration(source.previewed_mechanic(), raw_amount, (AttackClass.ABILITY if ability_amped else AttackClass.OTHER).value)
     )
 
-def _charged_proc_target_share(state: FightState, source: item_effects.DamageSource,) -> float:
+
+def _charged_proc_target_share(state: FightState, source: item_effects.DamageSource) -> float:
     if source.multi_target_charges <= 0:
         return 1.0
     target_count = max(1, state.roster_target_count)
     target_index = max(0, state.roster_target_index)
     unique_targets = min(target_count, source.multi_target_charges)
     if target_index == 0:
-        desired_multiplier = (1.0 + max(0, source.multi_target_charges - unique_targets,) * source.repeated_target_multiplier)
+        desired_multiplier = 1.0 + max(0, source.multi_target_charges - unique_targets) * source.repeated_target_multiplier
     elif target_index < unique_targets:
         desired_multiplier = 1.0
     else:
         desired_multiplier = 0.0
     return desired_multiplier / source.single_target_multiplier
 
-def _add_item_proc_damage(state: FightState, rotation: RotationResult,) -> None:
+
+def _add_item_proc_damage(state: FightState, rotation: RotationResult) -> None:
     resists = state.resists
 
     for effect in state.declared.cast_procs.cooldown_procs:
@@ -42,7 +45,7 @@ def _add_item_proc_damage(state: FightState, rotation: RotationResult,) -> None:
             proc_triggers = _champion_damage_proc_triggers(state, rotation, effect)
         else:
             proc_triggers = []
-        if (effect.trigger in {"ability_damage", "champion_damage"} and not proc_triggers):
+        if effect.trigger in {"ability_damage", "champion_damage"} and not proc_triggers:
             continue
         procs = (
             len(proc_triggers)
@@ -50,9 +53,7 @@ def _add_item_proc_damage(state: FightState, rotation: RotationResult,) -> None:
             else (1 + int(state.fight_duration_seconds / effect.cooldown) if effect.repeat_on_cooldown else 1)
         )
         threshold_time = (
-            _damage_threshold_trigger_time(state, rotation, effect)
-            if effect.trigger == "damage_threshold" and procs == 1
-            else None
+            _damage_threshold_trigger_time(state, rotation, effect) if effect.trigger == "damage_threshold" and procs == 1 else None
         )
         if effect.trigger == "damage_threshold" and threshold_time is None:
             continue
@@ -67,13 +68,12 @@ def _add_item_proc_damage(state: FightState, rotation: RotationResult,) -> None:
             for trigger in proc_triggers:
                 trigger_time = float(trigger["time"])
                 in_window = source.is_ability_damage and (
-                    state.actualizer_active_until <= 0.0
-                    or trigger_time < state.actualizer_active_until - _CAST_SCHEDULE_EPS
+                    state.actualizer_active_until <= 0.0 or trigger_time < state.actualizer_active_until - _CAST_SCHEDULE_EPS
                 )
                 amped.append(in_window)
                 event_damages.append(base_mitigated_per_proc * (state.ability_amp if in_window else 1.0) * target_share)
             proc_mitigated = sum(event_damages)
-            mitigated_per_proc = (sum(event_damages) / len(event_damages) if event_damages else 0.0)
+            mitigated_per_proc = sum(event_damages) / len(event_damages) if event_damages else 0.0
         else:
             amp = state.ability_amp if source.is_ability_damage else 1.0
             in_window = source.is_ability_damage
@@ -126,6 +126,7 @@ def _add_item_proc_damage(state: FightState, rotation: RotationResult,) -> None:
             }
         state.total_damage += proc_mitigated
 
+
 def _add_late_phase_proc_damage(state: FightState, rotation: RotationResult) -> None:
     resists = state.resists
     breakdown = state.breakdown
@@ -151,7 +152,7 @@ def _add_late_phase_proc_damage(state: FightState, rotation: RotationResult) -> 
         elif stack_source_denials:
             procs = 0
         else:
-            procs = (1 + int(state.fight_duration_seconds / effect.cooldown) if effect.repeat_on_cooldown else 1)
+            procs = 1 + int(state.fight_duration_seconds / effect.cooldown) if effect.repeat_on_cooldown else 1
         raw = source.raw_damage(_damage_inputs(state)) * procs
         total_damage = _mitigate(raw, source.damage_type, resists, state.magic_amp)
         breakdown[source.breakdown_key] = {
@@ -178,11 +179,11 @@ def _add_late_phase_proc_damage(state: FightState, rotation: RotationResult) -> 
                 event["declared"] = _proc_declaration(source, raw / procs, False)
                 event.update(_resistance_met_fields(source.damage_type, resists))
                 if effect.self_shield_duration > 0.0:
-                    shield_base = (effect.self_shield_melee_base if state.is_melee else effect.self_shield_ranged_base)
-                    shield_ratio = (effect.self_shield_melee_bonus_ad_ratio if state.is_melee else effect.self_shield_ranged_bonus_ad_ratio)
+                    shield_base = effect.self_shield_melee_base if state.is_melee else effect.self_shield_ranged_base
+                    shield_ratio = effect.self_shield_melee_bonus_ad_ratio if state.is_melee else effect.self_shield_ranged_bonus_ad_ratio
                     self_shield_events.append(
                         {
-                            "amount": max(0.0, shield_base + shield_ratio * float(state.champion_stats["bonus_attack_damage"]),),
+                            "amount": max(0.0, shield_base + shield_ratio * float(state.champion_stats["bonus_attack_damage"])),
                             "duration": effect.self_shield_duration,
                             "source": source.display_name,
                             "time": float(event["time"]),

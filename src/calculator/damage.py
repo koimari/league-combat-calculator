@@ -7,49 +7,55 @@ from .fight.after.amplifiers import _add_expose_weakness, _apply_damage_amplifie
 from .fight.after.empowered_swings import _reattribute_empowered_swings
 from .fight.after.execute_display import _add_execute_display
 from .fight.after.fight_notes import _collect_fight_notes
-from .fight.after.resistance_windows import (_apply_resistance_windows, serialize_shred_windows,)
+from .fight.after.resistance_windows import _apply_resistance_windows, serialize_shred_windows
 from .fight.after.reprice import _add_shadowflame_cinderbloom
 from .fight.after.shield_outcome import _resolve_starting_shield_outcome
 from .fight.after.stored_damage import _add_stored_damage
-from .fight.autos.first_auto_strikes import (_add_first_auto_strikes, _author_energized_ability_procs,)
+from .fight.autos.first_auto_strikes import _add_first_auto_strikes, _author_energized_ability_procs
 from .fight.autos.on_hit_healing import _add_first_auto_healing, _add_on_hit_healing
 from .fight.autos.on_hit_layering import _layer_on_hit_effects
 from .fight.autos.on_hit_stream import _add_lifesteal_events, _add_omnivamp_events
 from .fight.autos.simulation import _simulate_auto_attacks
-from .fight.autos.spellblade import (_add_spellblade_damage, _prepare_spellblade_attack_schedule,)
+from .fight.autos.spellblade import _add_spellblade_damage, _prepare_spellblade_attack_schedule
 from .fight.autos.stacking_strikes import _add_stacking_strikes
 from .fight.autos.swing_profile import _on_hit_effectiveness
-from .fight.autos.swing_schedule import (_auto_attack_timestamps, _prepare_support_attack_schedule,)
+from .fight.autos.swing_schedule import _auto_attack_timestamps, _prepare_support_attack_schedule
 from .fight.config import FightConfig
 from .fight.items.actives import _add_auto_cooldown_strikes, _add_item_active_damage
 from .fight.items.burns import _add_burn_damage
 from .fight.items.cast_procs import _add_item_proc_damage, _add_late_phase_proc_damage
 from .fight.items.muramana import _add_per_ability_hit_damage
-from .fight.items.secondary_delivery import (_add_bolt_delivery, _add_cleave_delivery, _add_cone_delivery,)
+from .fight.items.secondary_delivery import _add_bolt_delivery, _add_cleave_delivery, _add_cone_delivery
 from .fight.items.ultimate_procs import _add_ultimate_proc_damage
-from .fight.ledger.breakdown import (_is_auto_stream_key, source_damage_type, source_total_damage,)
+from .fight.ledger.breakdown import _is_auto_stream_key, source_damage_type, source_total_damage
 from .fight.ledger.coverage import _resolve_timeline_coverage
 from .fight.ledger.event_ledger import _ordered_damage_events
 from .fight.ledger.execute_stamps import _stamp_execute_thresholds
 from .fight.results import SwingStream
 from .fight.rotation.ability_rotation import _compute_ability_rotation
-from .fight.rotation.dot_ticks import (_add_stacking_dot_damage, _author_ability_dot_events,)
+from .fight.rotation.dot_ticks import _add_stacking_dot_damage, _author_ability_dot_events
 from .fight.rotation.precomputed_procs import _add_precomputed_proc_damage
 from .fight.rotation.shaped_charge import _add_shaped_charge_damage
 from .fight.runes.keystone_attacks import (
-    _add_keystone_fleet_footwork, _add_keystone_grasp_damage, _add_keystone_hail_of_blades, _add_keystone_lethal_tempo,
+    _add_keystone_fleet_footwork,
+    _add_keystone_grasp_damage,
+    _add_keystone_hail_of_blades,
+    _add_keystone_lethal_tempo,
 )
-from .fight.runes.keystone_casts import (_add_keystone_aery_damage, _add_keystone_aftershock_damage,)
-from .fight.runes.keystone_ledger_walk import (_add_keystone_dark_harvest, _add_keystone_deathfire,)
-from .fight.runes.keystone_stacks import (_add_keystone_conqueror, _add_rune_proc_amp_damage, _add_rune_window_amp_damage,)
+from .fight.runes.keystone_casts import _add_keystone_aery_damage, _add_keystone_aftershock_damage
+from .fight.runes.keystone_ledger_walk import _add_keystone_dark_harvest, _add_keystone_deathfire
+from .fight.runes.keystone_stacks import _add_keystone_conqueror, _add_rune_proc_amp_damage, _add_rune_window_amp_damage
 from .fight.runes.page_damage import (
-    _add_dedicated_keystone_receipts, _add_rune_ability_proc_damage, _add_rune_no_damage_receipts, _add_rune_proc_damage,
+    _add_dedicated_keystone_receipts,
+    _add_rune_ability_proc_damage,
+    _add_rune_no_damage_receipts,
+    _add_rune_proc_damage,
     _add_rune_receipts_applied_elsewhere,
 )
 from .fight.setup.combat_state import _resolve_combat_state
 from .fight.setup.shield_reaver import _apply_shield_reaver_venom
 from .fight.rotation.cast_resource_lockout import apply_lockout_attack_speed
-from .fight.setup.stat_buff_ultimates import (_apply_stat_buff_ultimates, _rate_attack_speed_grant,)
+from .fight.setup.stat_buff_ultimates import _apply_stat_buff_ultimates, _rate_attack_speed_grant
 from .fight.stacks.ashe import _add_ashe_focus
 from .fight.stacks.aurelion_sol import _add_aurelion_sol_stardust
 from .fight.stacks.bard import _add_bard_travelers_call
@@ -62,24 +68,26 @@ from .interpreters import on_hit_strike
 from .ledger_inputs import ResultProjection, ShieldOutcomeInputs
 from .ledger_projection import shield_outcome_projection
 
+
 def shield_outcome_inputs(config: FightConfig, items: Iterable[dict[str, Any]]) -> ShieldOutcomeInputs:
     return ShieldOutcomeInputs(
         item_names=tuple(item_effects.resolved_item_name(item) for item in items),
         target_threshold_health_heal=config.target_threshold_health_heal,
     )
 
+
 def _require_target_class_support(config: FightConfig, items: list[dict[str, Any]]) -> None:
     denials = item_effects.target_class_denials(
-        items,
-        config.target_class,
-        adjudicated_mechanics=on_hit_strike.adjudicated_target_class_mechanics,
+        items, config.target_class, adjudicated_mechanics=on_hit_strike.adjudicated_target_class_mechanics
     )
     if denials:
         raise ValueError(f"target_class={config.target_class!r} is not supported by this " "build: " + "; ".join(denials))
 
+
 def _swing_stream(state: FightState) -> SwingStream:
     times = _auto_attack_timestamps(state)
-    return SwingStream(times if len(times) == state.num_auto_attacks else [], _on_hit_effectiveness(state),)
+    return SwingStream(times if len(times) == state.num_auto_attacks else [], _on_hit_effectiveness(state))
+
 
 def calculate_fight_damage(
     champion_stats: dict[str, float],
@@ -97,12 +105,7 @@ def calculate_fight_damage(
     config, shield_reaver_notes = _apply_shield_reaver_venom(config, items, champion_stats)
 
     state = _resolve_combat_state(
-        champion_stats,
-        ability_damages,
-        items,
-        config,
-        item_options=item_options,
-        champion_options=champion_options,
+        champion_stats, ability_damages, items, config, item_options=item_options, champion_options=champion_options
     )
     state.score_only = score_only
     state.notes.extend(shield_reaver_notes)
@@ -147,7 +150,7 @@ def calculate_fight_damage(
     energized_by_ability = _author_energized_ability_procs(state, rotation, swings=swings)
     _add_bolt_delivery(state, on_hits, swings=swings)
     _add_cleave_delivery(state, swings=swings)
-    _add_first_auto_strikes(state, rotation, on_hits, spellblade=spellblade, ability_consumed_items=energized_by_ability, swings=swings,)
+    _add_first_auto_strikes(state, rotation, on_hits, spellblade=spellblade, ability_consumed_items=energized_by_ability, swings=swings)
     empowered_autos = _add_auto_cooldown_strikes(state, swings=swings)
     _add_cone_delivery(state, empowered_autos=empowered_autos, swings=swings)
     _add_stacking_strikes(state, rotation, autos, on_hits, spellblade=spellblade, swings=swings)
@@ -204,7 +207,7 @@ def calculate_fight_damage(
         _add_lifesteal_events(state, damage_events)
         _add_omnivamp_events(state, damage_events)
         _stamp_execute_thresholds(state, damage_events)
-    if (score_only and shield_outcome_projection(shield_outcome_inputs(config, items)) is ResultProjection.SKIPPED_SHIELD_OUTCOME):
+    if score_only and shield_outcome_projection(shield_outcome_inputs(config, items)) is ResultProjection.SKIPPED_SHIELD_OUTCOME:
         shield_outcome: dict[str, float] = {}
     else:
         shield_outcome = _resolve_starting_shield_outcome(state, config, damage_events)
@@ -248,7 +251,7 @@ def calculate_fight_damage(
         **shield_outcome,
         "phantom_hit_autos": on_hits.phantom_hit_autos,
         "phantom_hit_count": on_hits.phantom_hit_count,
-        "item_state_receipts": [] if score_only else item_effects.item_state_receipts(
+        "item_state_receipts": item_effects.item_state_receipts(
             items,
             item_options,
             fight_duration_seconds=config.fight_duration_seconds,
@@ -262,7 +265,8 @@ def calculate_fight_damage(
         ),
     }
 
-def split_auto_vs_ability(breakdown: Mapping[str, dict[str, Any]],) -> tuple[float, float]:
+
+def split_auto_vs_ability(breakdown: Mapping[str, dict[str, Any]]) -> tuple[float, float]:
     auto_attack_damage = 0.0
     ability_damage = 0.0
     redistributed_damage = 0.0
@@ -292,7 +296,8 @@ def split_auto_vs_ability(breakdown: Mapping[str, dict[str, Any]],) -> tuple[flo
 
     return auto_attack_damage, ability_damage
 
-def split_by_damage_type(breakdown: Mapping[str, dict[str, Any]],) -> dict[str, float]:
+
+def split_by_damage_type(breakdown: Mapping[str, dict[str, Any]]) -> dict[str, float]:
     totals = {"physical": 0.0, "magic": 0.0, "true": 0.0}
     redistributed_damage = 0.0
 

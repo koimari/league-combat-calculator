@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
-from ..item_behavior import (BehaviorRule, DefenseField, DefenseMechanic, DefenseOption, DefenseOutcome, DefenseSubject,)
+from ..item_behavior import BehaviorRule, DefenseField, DefenseMechanic, DefenseOption, DefenseOutcome, DefenseSubject
 from .defense_state import DefenseSlot
 from .interpretation_error import InterpretationError
 
@@ -16,28 +16,25 @@ NOTES: Mapping[DefenseMechanic, str] = {
     DefenseMechanic.ROCK_SOLID: ("Rock Solid reduces the first post-mitigation basic-damage " "instance of each attack or cast."),
     DefenseMechanic.RESILIENCE: "Resilience reduces damage from critical strikes.",
     DefenseMechanic.UNDAUNTED: (
-        "Undaunted blocks a flat amount of every champion attack and "
-        "ability, and a smaller flat amount of damage-over-time abilities."
+        "Undaunted blocks a flat amount of every champion attack and " "ability, and a smaller flat amount of damage-over-time abilities."
     ),
 }
 
 ICHORSHIELD_SUPPLIED_NOTE = (
-    "{owner}'s Ichorshield starting state is explicitly supplied "
-    "by the scenario and capped at the sourced level maximum."
+    "{owner}'s Ichorshield starting state is explicitly supplied " "by the scenario and capped at the sourced level maximum."
 )
 ICHORSHIELD_EMPTY_NOTE = (
-    "{owner}'s Ichorshield starts empty unless an explicit starting "
-    "shield input is supplied; excess lifesteal healing is not guessed."
+    "{owner}'s Ichorshield starts empty unless an explicit starting " "shield input is supplied; excess lifesteal healing is not guessed."
 )
 
 EVERLASTING_NOTE = (
-    "{owner} Awe is applied through the typed stat conversion; "
-    "Everlasting requires authored crowd-control metadata and is not inferred."
+    "{owner} Awe is applied through the typed stat conversion; " "Everlasting requires authored crowd-control metadata and is not inferred."
 )
 
 BLESSED_SOURCE = "{owner} — Blessed"
 
 UNDAUNTED_SOURCE = "{owner} — Undaunted"
+
 
 def resolve_opening_defense(rule: BehaviorRule, subject: DefenseSubject) -> DefenseOutcome:
     slot = DefenseSlot(rule)
@@ -62,20 +59,23 @@ def resolve_opening_defense(rule: BehaviorRule, subject: DefenseSubject) -> Defe
         "silently grant nothing"
     )
 
+
 def _magebane(slot: DefenseSlot, subject: DefenseSubject) -> DefenseOutcome:
     ratio = slot.value("magic_shield_max_health_ratio")
-    return DefenseOutcome(fields=(slot.grant(DefenseField.MAGIC_SHIELD, subject.max_health() * ratio),), notes=(NOTES[slot.mechanic],),)
+    return DefenseOutcome(fields=(slot.grant(DefenseField.MAGIC_SHIELD, subject.max_health() * ratio),), notes=(NOTES[slot.mechanic],))
+
 
 def _blessing(slot: DefenseSlot) -> DefenseOutcome:
     return DefenseOutcome(
         fields=(
-            slot.grant(DefenseField.INCOMING_DAMAGE_MULTIPLIER, slot.value("incoming_damage_multiplier"),),
-            slot.grant(DefenseField.INCOMING_DAMAGE_LINGER, slot.value("incoming_damage_linger"),),
-            slot.grant(DefenseField.INCOMING_DAMAGE_COOLDOWN, slot.value("incoming_damage_cooldown"),),
-            slot.grant(DefenseField.INCOMING_DAMAGE_SOURCE, BLESSED_SOURCE.format(owner=slot.owner),),
+            slot.grant(DefenseField.INCOMING_DAMAGE_MULTIPLIER, slot.value("incoming_damage_multiplier")),
+            slot.grant(DefenseField.INCOMING_DAMAGE_LINGER, slot.value("incoming_damage_linger")),
+            slot.grant(DefenseField.INCOMING_DAMAGE_COOLDOWN, slot.value("incoming_damage_cooldown")),
+            slot.grant(DefenseField.INCOMING_DAMAGE_SOURCE, BLESSED_SOURCE.format(owner=slot.owner)),
         ),
         notes=(NOTES[slot.mechanic],),
     )
+
 
 def _ichorshield(slot: DefenseSlot, subject: DefenseSubject) -> DefenseOutcome:
     cap = slot.late_ramp("ichorshield_min", subject.level)
@@ -90,29 +90,38 @@ def _ichorshield(slot: DefenseSlot, subject: DefenseSubject) -> DefenseOutcome:
         note = ICHORSHIELD_EMPTY_NOTE
     return DefenseOutcome(fields=tuple(fields), notes=(note.format(owner=slot.owner),))
 
+
 def _one_multiplier(slot: DefenseSlot, field: DefenseField) -> DefenseOutcome:
-    return DefenseOutcome(fields=(slot.grant(field, slot.value(field.value)),), notes=(NOTES[slot.mechanic],),)
+    return DefenseOutcome(fields=(slot.grant(field, slot.value(field.value)),), notes=(NOTES[slot.mechanic],))
+
 
 def _rock_solid(slot: DefenseSlot) -> DefenseOutcome:
     return DefenseOutcome(
         fields=(
-            slot.grant(DefenseField.BASIC_DAMAGE_FLAT_REDUCTION, slot.value("basic_damage_flat_reduction"),),
-            slot.grant(DefenseField.BASIC_DAMAGE_FLAT_REDUCTION_CAP, slot.value("basic_damage_flat_reduction_cap"),),
+            slot.grant(DefenseField.BASIC_DAMAGE_FLAT_REDUCTION, slot.value("basic_damage_flat_reduction")),
+            slot.grant(DefenseField.BASIC_DAMAGE_FLAT_REDUCTION_CAP, slot.value("basic_damage_flat_reduction_cap")),
         ),
         notes=(NOTES[slot.mechanic],),
     )
+
 
 def _undaunted(slot: DefenseSlot) -> DefenseOutcome:
     return DefenseOutcome(
         fields=(
-            slot.grant(DefenseField.CHAMPION_DAMAGE_FLAT_REDUCTION, slot.value("champion_damage_flat_reduction"),),
-            slot.grant(DefenseField.CHAMPION_DOT_DAMAGE_FLAT_REDUCTION, slot.value("champion_dot_damage_flat_reduction"),),
-            slot.grant(DefenseField.CHAMPION_DAMAGE_FLAT_SOURCE, UNDAUNTED_SOURCE.format(owner=slot.owner),),
+            slot.grant(DefenseField.CHAMPION_DAMAGE_FLAT_REDUCTION, slot.value("champion_damage_flat_reduction")),
+            slot.grant(DefenseField.CHAMPION_DOT_DAMAGE_FLAT_REDUCTION, slot.value("champion_dot_damage_flat_reduction")),
+            slot.grant(DefenseField.CHAMPION_DAMAGE_FLAT_SOURCE, UNDAUNTED_SOURCE.format(owner=slot.owner)),
         ),
         notes=(NOTES[slot.mechanic],),
     )
 
+
 __all__ = [
-    'BLESSED_SOURCE', 'EVERLASTING_NOTE', 'ICHORSHIELD_EMPTY_NOTE', 'ICHORSHIELD_SUPPLIED_NOTE', 'NOTES', 'UNDAUNTED_SOURCE',
-    'resolve_opening_defense',
+    "BLESSED_SOURCE",
+    "EVERLASTING_NOTE",
+    "ICHORSHIELD_EMPTY_NOTE",
+    "ICHORSHIELD_SUPPLIED_NOTE",
+    "NOTES",
+    "UNDAUNTED_SOURCE",
+    "resolve_opening_defense",
 ]

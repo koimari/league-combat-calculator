@@ -4,7 +4,8 @@ import math
 from dataclasses import dataclass
 from typing import Any
 
-from .state_timeline import (_EPS, TIER_COOLDOWN_START, TIER_EXPIRE, TIER_GAIN, EventStamp, SourceReceipt, StateTimeline,)
+from .state_timeline import _EPS, TIER_COOLDOWN_START, TIER_EXPIRE, TIER_GAIN, EventStamp, SourceReceipt, StateTimeline
+
 
 @dataclass(frozen=True, slots=True)
 class WindowGateRule:
@@ -34,12 +35,14 @@ class WindowGateRule:
             "source": self.source.public() if self.source is not None else None,
         }
 
+
 @dataclass(frozen=True, slots=True)
 class WindowProc:
     time: float
     sequence: int
     precision: str
     target: str
+
 
 class WindowStackGate:
     def __init__(self, rule: WindowGateRule) -> None:
@@ -55,7 +58,7 @@ class WindowStackGate:
     def timeline(self) -> StateTimeline:
         return self._timeline
 
-    def feed(self, time: float, *, sequence: int = 0, precision: str = "exact", target: str | None = None,) -> list[WindowProc]:
+    def feed(self, time: float, *, sequence: int = 0, precision: str = "exact", target: str | None = None) -> list[WindowProc]:
         stamp = EventStamp(time, sequence)
         target = (target or "default") if self.rule.per_target else "default"
         ready_at = self._ready_at.get(target, float("-inf"))
@@ -157,8 +160,7 @@ class WindowStackGate:
         return {
             "rule": self.rule.public_receipt(),
             "procs": [
-                {"time": proc.time, "sequence": proc.sequence, "precision": proc.precision, "target": proc.target}
-                for proc in self._procs
+                {"time": proc.time, "sequence": proc.sequence, "precision": proc.precision, "target": proc.target} for proc in self._procs
             ],
             "transitions": self._timeline.public_receipt(),
         }

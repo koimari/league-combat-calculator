@@ -2,7 +2,7 @@ import math
 from typing import Any
 
 from .. import healing_helpers as _healing
-from ..ability_atoms import (AbilityAtomQuery, atom_receipt, ranked_ability_atom_value, required_ability_atom,)
+from ..ability_atoms import AbilityAtomQuery, atom_receipt, ranked_ability_atom_value, required_ability_atom
 from ..ability_spec import AttackClass, DamageClass, DamagePart
 from ..binary_roots import data_value, spell_object
 from ..control_spec import ControlEvent
@@ -33,6 +33,7 @@ Q_SHRED_DURATION = data_value(_BRIAR_Q_SPELL, "ShredDuration")
 
 E_FULL_CHARGE_SECONDS = 1.0
 
+
 @ability_slot()
 def _crimson_curse(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     level = min(ctx.level, P_BLEED_LEVEL_CAP)
@@ -59,17 +60,13 @@ def _crimson_curse(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         },
     }
 
+
 @ranked_slot
 def _head_rush(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     damage = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        damage,
-        "physical",
-        event_order_certified="single_hit",
+        ability_name(ability), rank, extract_cooldown(ability, rank), damage, "physical", event_order_certified="single_hit"
     )
     entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit", "on_attack")}
     entry["applies_dot_stack"] = True
@@ -78,7 +75,9 @@ def _head_rush(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, An
         entry["target_debuff"] = {"armor_reduction_percent": shred, "mr_reduction_percent": shred, "duration": Q_SHRED_DURATION}
     return entry
 
+
 _head_rush.phase = DEBUFF
+
 
 def _blood_frenzy(ctx: SlotCtx) -> dict[str, Any] | None:
     if not ctx.option("blood_frenzy_active"):
@@ -88,14 +87,16 @@ def _blood_frenzy(ctx: SlotCtx) -> dict[str, Any] | None:
         return None
     ability, rank = ranked
 
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical")
     entry["stat_buff"] = {
         "bonus_attack_speed": extract_value(ability, "Bonus Attack Speed", rank),
         "movement_speed_percent": extract_value(ability, "Bonus Movement Speed", rank),
     }
     return entry
 
+
 _blood_frenzy.phase = BUFF
+
 
 def _snack_attack(ctx: SlotCtx) -> dict[str, Any] | None:
     if not ctx.option("blood_frenzy_active"):
@@ -108,20 +109,15 @@ def _snack_attack(ctx: SlotCtx) -> dict[str, Any] | None:
     target["target_missing_health"] = target_stat(target, "target_max_health") * missing_hp_fraction(ctx)
     bonus = extract_named(ability, "Bonus Physical Damage", rank, ctx.stats, target)
 
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(frenzy, rank),
-        bonus,
-        "physical",
-        event_order_certified="single_hit",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(frenzy, rank), bonus, "physical", event_order_certified="single_hit")
     entry["empowers_next_auto"] = True
     entry["applies_dot_stack"] = True
     return entry
 
+
 _E_REDUCTION_SOURCE = "Briar.E[0].effects[0].description"
 _E_CONTROL_SOURCE = "Briar.E[0].effects[3].description"
+
 
 @ranked_slot
 def _chilling_scream(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -129,8 +125,8 @@ def _chilling_scream(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
     total = extract_named(ability, "Maximum Magic Damage", rank, ctx.stats, ctx.target)
     if ctx.option("e_wall_collision"):
         total += extract_named(ability, "Bonus Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
-    entry["parts"] = (DamagePart("magic", total, time_offset=E_FULL_CHARGE_SECONDS,),)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
+    entry["parts"] = (DamagePart("magic", total, time_offset=E_FULL_CHARGE_SECONDS),)
     entry["event_order_certified"] = "single_hit"
     entry["applies_dot_stack"] = True
 
@@ -139,7 +135,7 @@ def _chilling_scream(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
         ctx.champion_name,
         champion_data,
         "E",
-        query=AbilityAtomQuery(source=_E_REDUCTION_SOURCE, behavior="ability", evidence_prefix="damage reduction@",),
+        query=AbilityAtomQuery(source=_E_REDUCTION_SOURCE, behavior="ability", evidence_prefix="damage reduction@"),
     )
     if [str(unit).strip().lower() for unit in reduction_atom["units"]] != ["%"]:
         raise ValueError("Briar E damage-reduction atom must use percent")
@@ -148,12 +144,12 @@ def _chilling_scream(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
         ctx.champion_name,
         champion_data,
         "E",
-        query=AbilityAtomQuery(source=_E_REDUCTION_SOURCE, behavior="timing", evidence_prefix="active duration@",),
+        query=AbilityAtomQuery(source=_E_REDUCTION_SOURCE, behavior="timing", evidence_prefix="active duration@"),
     )
     if [str(unit).strip().lower() for unit in duration_atom["units"]] != ["s"]:
         raise ValueError("Briar E active-duration atom must use seconds")
     sourced_duration = ranked_ability_atom_value(duration_atom, 1, source=_E_REDUCTION_SOURCE)
-    charge_seconds = min(max(float(ctx.option("e_charge_seconds")), 0.0), sourced_duration,)
+    charge_seconds = min(max(float(ctx.option("e_charge_seconds")), 0.0), sourced_duration)
     if charge_seconds > 0.0:
         entry["self_state_events"] = [
             {
@@ -174,7 +170,7 @@ def _chilling_scream(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
             ctx.champion_name,
             champion_data,
             "E",
-            query=AbilityAtomQuery(source=_E_CONTROL_SOURCE, behavior="timing", evidence_prefix="control duration sequence@",),
+            query=AbilityAtomQuery(source=_E_CONTROL_SOURCE, behavior="timing", evidence_prefix="control duration sequence@"),
         )
         values = control_atom["values"]
         units = [str(unit).strip().lower() for unit in control_atom["units"]]
@@ -187,16 +183,17 @@ def _chilling_scream(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
             raise ValueError("Briar E control durations must be positive")
         entry["control_events"] = (
             ControlEvent("knockup", knockup_seconds, time_offset=E_FULL_CHARGE_SECONDS),
-            ControlEvent("stun", stun_seconds, time_offset=E_FULL_CHARGE_SECONDS + knockup_seconds,),
+            ControlEvent("stun", stun_seconds, time_offset=E_FULL_CHARGE_SECONDS + knockup_seconds),
         )
         entry["control_source_atoms"] = [atom_receipt(control_atom)]
     return entry
+
 
 @ranked_slot
 def _certain_death(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     total = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit")
     entry["applies_dot_stack"] = True
     resist_bonus = R_RESIST_PER_TOTAL_AD * ctx.stat("attack_damage")
     entry["stat_buff"] = {
@@ -207,6 +204,7 @@ def _certain_death(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
     }
     return entry
 
+
 _certain_death.phase = BUFF
 
 SLOTS = {"W_frenzy": _blood_frenzy, "R": _certain_death, "Q": _head_rush, "W": _snack_attack, "E": _chilling_scream, "P": _crimson_curse}
@@ -214,6 +212,7 @@ SLOTS = {"W_frenzy": _blood_frenzy, "R": _certain_death, "Q": _head_rush, "W": _
 MODULE_CC = {"Q": "stun", "W": "none", "E": "knockback", "R": "none", "P": "none"}
 
 parse_abilities = build_parser(SLOTS, "Briar", cc_kinds=MODULE_CC)
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
@@ -224,13 +223,13 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             healing.extend(
                 {
                     "time": payment.cast_time + index * 0.25,
-                    "amount": min(float(per_tick), max(0.0, maximum - per_tick * (index - 1)),),
+                    "amount": min(float(per_tick), max(0.0, maximum - per_tick * (index - 1))),
                     "source": "Chilling Scream",
                     "kind": "champion_ability",
                 }
                 for index in range(1, ticks + 1)
             )
-    for payment in ctx.payments(_healing.HealAnchor.DAMAGING_HIT, lambda source: source.startswith("stacking_dot_"),):
+    for payment in ctx.payments(_healing.HealAnchor.DAMAGING_HIT, lambda source: source.startswith("stacking_dot_")):
         event = payment.event
         dealt = _healing.ledger_pre_mitigation_damage(event)
         amount = 0.25 * dealt
@@ -245,18 +244,19 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 }
             )
     w_rank = _healing.parsed_rank(ctx.ability_damages, "W")
-    heal_percent = extract_named(_healing.ability_json(ctx.champion_data, "W", 1), "Heal Percentage", w_rank, ctx.champion_stats, {},)
+    heal_percent = extract_named(_healing.ability_json(ctx.champion_data, "W", 1), "Heal Percentage", w_rank, ctx.champion_stats, {})
     max_health = champion_stat(ctx.champion_stats, "health")
     for payment in ctx.payments(_healing.HealAnchor.CAST, "W"):
         event = payment.event
         snack_heal = 0.05 * max_health + _row_damage(event) * heal_percent / 100.0
         _healing.heal_from_damage(healing, event, snack_heal, "Snack Attack")
     r_rank = _healing.parsed_rank(ctx.ability_damages, "R")
-    life_steal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Life Steal", r_rank, ctx.champion_stats, {},)
+    life_steal = extract_named(_healing.ability_json(ctx.champion_data, "R"), "Life Steal", r_rank, ctx.champion_stats, {})
     if life_steal > 0.0:
         for payment in ctx.payments(_healing.HealAnchor.DAMAGING_HIT, "auto_attacks"):
             event = payment.event
-            _healing.heal_from_damage(healing, event, _row_damage(event) * life_steal / 100.0, "Certain Death",)
+            _healing.heal_from_damage(healing, event, _row_damage(event) * life_steal / 100.0, "Certain Death")
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Briar")(derive_self_healing)

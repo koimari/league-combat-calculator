@@ -10,6 +10,7 @@ from .survival import participant_paths, survival_leaves
 
 __all__ = ["score", "score_leaves"]
 
+
 def score_leaves(program: Program, result: WalkResult, writer: LeafWriter) -> dict[str, Any]:
     payload: dict[str, Any] = {}
     root = writer.block(payload, "")
@@ -33,6 +34,7 @@ def score_leaves(program: Program, result: WalkResult, writer: LeafWriter) -> di
     if writer.records:
         payload["dispositions"] = writer.entries()
     return payload
+
 
 def score(program: Program, result: WalkResult) -> dict[str, Any]:
     return score_leaves(program, result, LeafWriter())

@@ -22,7 +22,7 @@ _R_CHANNEL_SECONDS = data_value(spell_object("Warwick", "WarwickR"), "RDuration"
 _WARWICK_P_SPELL = spell_object("Warwick", "WarwickP")
 _HUNGER_HEAL_HEALTH_PERCENT = data_value(_WARWICK_P_SPELL, "HealingThreshold") * 100.0
 _HUNGER_HEAL_SHARE = data_value(_WARWICK_P_SPELL, "HealingRatio")
-_HUNGER_RAGE_HEALTH_PERCENT = (data_value(_WARWICK_P_SPELL, "EmpoweredHealingThreshold") * 100.0)
+_HUNGER_RAGE_HEALTH_PERCENT = data_value(_WARWICK_P_SPELL, "EmpoweredHealingThreshold") * 100.0
 _HUNGER_RAGE_SHARE = data_value(_WARWICK_P_SPELL, "EmpoweredHealingRatio")
 
 _BLOOD_HUNT_DOUBLED_MISSING = 0.75
@@ -39,12 +39,14 @@ _infinite_duress = named_damage(
     "multiplied — the cache publishes no per-tick row)",
 )
 
+
 def _hunger_heal_share(health_percent: float) -> float:
     if health_percent < _HUNGER_RAGE_HEALTH_PERCENT:
         return _HUNGER_RAGE_SHARE
     if health_percent < _HUNGER_HEAL_HEALTH_PERCENT:
         return _HUNGER_HEAL_SHARE
     return 0.0
+
 
 @ability_slot()
 def _eternal_hunger(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -64,12 +66,14 @@ def _eternal_hunger(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | N
     )
     return entry
 
+
 _eternal_hunger.phase = ONHIT
 
 _BLOOD_HUNT_TIERS = {
-    False: ("Bonus Attack Speed", stat_buff("Bonus Attack Speed", "bonus_attack_speed"),),
-    True: ("Increased Attack Speed", stat_buff("Increased Attack Speed", "bonus_attack_speed"),),
+    False: ("Bonus Attack Speed", stat_buff("Bonus Attack Speed", "bonus_attack_speed")),
+    True: ("Increased Attack Speed", stat_buff("Increased Attack Speed", "bonus_attack_speed")),
 }
+
 
 def _blood_hunt(ctx: SlotCtx) -> dict[str, Any] | None:
     doubled = missing_hp_fraction(ctx) > _BLOOD_HUNT_DOUBLED_MISSING
@@ -85,9 +89,11 @@ def _blood_hunt(ctx: SlotCtx) -> dict[str, Any] | None:
     )
     return entry
 
+
 _blood_hunt.phase = BUFF
 
 _E_REDUCTION_SOURCE = "Warwick.E[0].effects[0].description"
+
 
 @ranked_slot
 def _primal_howl(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -105,6 +111,7 @@ def _primal_howl(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
         ),
     )
 
+
 PACKET_SHA256 = "2c91dcf27a641c6a177969744e204b672765d8fc7291214c069ecacc64511a19"
 
 MODULE_CC = {"Q": "none", "R": "suppression", "P": "none", "W": "none", "E": CC_PER_PART}
@@ -113,13 +120,12 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Warwick",
     PACKET_SHA256,
     assumption_overrides=(
-        "Warwick Q's sourced 0.264-second bite delay is applied to the hit "
-        "event without inventing a channel lockout.",
+        "Warwick Q's sourced 0.264-second bite delay is applied to the hit " "event without inventing a channel lockout.",
     ),
     single_hit_slots=frozenset({"Q"}),
     packet_part_timings={"Q": {"time_offset": 0.264}},
     slot_parsers={"P": _eternal_hunger, "W": _blood_hunt, "E": _primal_howl, "R": _infinite_duress},
-    slot_wrappers={"Q": partial(with_item_on_hits, effectiveness=1.0, hits=1, triggers=("on_hit", "on_attack"),)},
+    slot_wrappers={"Q": partial(with_item_on_hits, effectiveness=1.0, hits=1, triggers=("on_hit", "on_attack"))},
     cc_kinds=MODULE_CC,
 )
 
@@ -146,6 +152,7 @@ OPTIONS.append(
     }
 )
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     q = _healing.ability_json(ctx.champion_data, "Q")
@@ -154,7 +161,7 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     for event in ctx.damage_events:
         source = _healing.ledger_source_key(event)
         if source == "Q":
-            _healing.heal_from_damage(healing, event, _row_damage(event) * q_ratio / 100.0, "Jaws of the Beast",)
+            _healing.heal_from_damage(healing, event, _row_damage(event) * q_ratio / 100.0, "Jaws of the Beast")
         elif source == "R":
             _healing.heal_from_damage(healing, event, _row_damage(event), "Infinite Duress")
     _p_payload = ability_payload(ctx.ability_damages, "passive")
@@ -165,7 +172,8 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     if hunger_share > 0.0:
         for payment in ctx.payments(_healing.HealAnchor.DAMAGING_HIT, "on_hit_ability_passive"):
             event = payment.event
-            _healing.heal_from_damage(healing, event, _row_damage(event) * hunger_share, "Eternal Hunger",)
+            _healing.heal_from_damage(healing, event, _row_damage(event) * hunger_share, "Eternal Hunger")
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Warwick")(derive_self_healing)

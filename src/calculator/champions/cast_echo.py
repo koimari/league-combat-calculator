@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
+
 @dataclass(frozen=True, slots=True)
 class CastEcho:
     slots: tuple[str, ...]
@@ -33,12 +34,11 @@ class CastEcho:
             grades |= {kind: to for each, kind, to in self.immobilized_regrades if each == slot}
         return grades
 
-def echoed_casts(echo: CastEcho, cast_times: Mapping[str, Sequence[float]], cast_order: Sequence[str],) -> dict[str, tuple[bool, ...]]:
+
+def echoed_casts(echo: CastEcho, cast_times: Mapping[str, Sequence[float]], cast_order: Sequence[str]) -> dict[str, tuple[bool, ...]]:
     rank = {slot: index for index, slot in enumerate(cast_order)}
     timeline = sorted(
-        (time, rank.get(slot, len(rank)), slot, ordinal)
-        for slot in echo.slots
-        for ordinal, time in enumerate(cast_times.get(slot, ()))
+        (time, rank.get(slot, len(rank)), slot, ordinal) for slot in echo.slots for ordinal, time in enumerate(cast_times.get(slot, ()))
     )
     flags = {slot: [False] * len(cast_times.get(slot, ())) for slot in echo.slots}
     stacks = echo.stacks_to_echo if echo.starts_full else 0

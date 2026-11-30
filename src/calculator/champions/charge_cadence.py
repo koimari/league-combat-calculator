@@ -11,6 +11,7 @@ from .slot_control import extract_recharge
 _STOCK_SENTENCE = re.compile(r"stocks?\b[^.]*?up to a maximum of (\d+)", re.IGNORECASE)
 _MAX_CHARGE_ROW = "maximum charges"
 
+
 @dataclass(frozen=True)
 class ChargeRule:
     why: str
@@ -22,6 +23,7 @@ class ChargeRule:
             raise ValueError("ChargeRule must carry its review in why")
         if self.charges is not None and self.charges < 1:
             raise ValueError(f"ChargeRule charges must be at least 1, got {self.charges}")
+
 
 def _slot_prose(ability_json: Mapping[str, Any]) -> str:
     parts: list[str] = []
@@ -35,9 +37,11 @@ def _slot_prose(ability_json: Mapping[str, Any]) -> str:
             parts.append(str(description))
     return " ".join(parts)
 
+
 def _rows(payload: Mapping[str, Any], key: str) -> tuple[Any, ...]:
     rows = payload.get(key)
     return tuple(rows) if rows else ()
+
 
 def _cached_stock(ability_json: Mapping[str, Any], rank: int) -> int | None:
     for effect in _rows(ability_json, "effects"):
@@ -50,6 +54,7 @@ def _cached_stock(ability_json: Mapping[str, Any], rank: int) -> int | None:
                 return int(extract_value(ability_json, attribute, rank))
     match = _STOCK_SENTENCE.search(_slot_prose(ability_json))
     return int(match.group(1)) if match else None
+
 
 def stamp_charge_cadence(
     entry: dict[str, Any],

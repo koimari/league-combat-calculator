@@ -9,18 +9,22 @@ from ..ledger.event_rows import _finite_numeric_receipt
 from ..resists import Resists, _mitigate
 from ..state import FightState
 
+
 class StackingProc(NamedTuple):
     raw: float
     mitigated: float
+
 
 class OnHitProc(NamedTuple):
     raw: float
     mitigated: float
 
+
 class DecayedOnHit(NamedTuple):
     total_damage: float
     hits: int
     procs: list[OnHitProc]
+
 
 @dataclass(slots=True)
 class DecayingTarget:
@@ -61,9 +65,10 @@ class DecayingTarget:
                     continue
                 event_time = _finite_numeric_receipt(event.get("time"))
                 damage = _finite_numeric_receipt(event.get("damage"))
-                if (event_time is not None and damage is not None and event_time < timestamp - 1e-9):
+                if event_time is not None and damage is not None and event_time < timestamp - 1e-9:
                     dealt += max(0.0, damage)
         return max(0.0, float(state.target_health) - dealt)
+
 
 class AutoSwings(NamedTuple):
     target_health: float
@@ -72,6 +77,7 @@ class AutoSwings(NamedTuple):
     other_on_hit_per_hit: float
     resists: Resists
     magic_amp: float
+
 
 def _simulate_stacking_on_hit_damage(
     effect: item_effects.StackingOnHitEffect,
@@ -96,7 +102,7 @@ def _simulate_stacking_on_hit_damage(
         for _ in range(procs_this_auto):
             inputs = target.inputs(base_inputs)
             raw_damage = effect.source.raw_damage(inputs) * effectiveness
-            mitigated = _mitigate(raw_damage, effect.source.damage_type, swings.resists, swings.magic_amp,)
+            mitigated = _mitigate(raw_damage, effect.source.damage_type, swings.resists, swings.magic_amp)
             basic_share = 1.0
             if effect.source.basic_damage and effect.source.damage_type != "true":
                 mitigated *= target_basic_damage_multiplier
@@ -108,7 +114,8 @@ def _simulate_stacking_on_hit_damage(
 
     return proc_damages
 
-def _hp_scaled_on_hit_raw(on_hit_data: Mapping[str, Any], target_health: float,) -> Callable[[float], float]:
+
+def _hp_scaled_on_hit_raw(on_hit_data: Mapping[str, Any], target_health: float) -> Callable[[float], float]:
     percent = on_hit_data.get("current_health_percent")
     if percent is not None:
         share = float(percent) / 100.0
@@ -118,12 +125,9 @@ def _hp_scaled_on_hit_raw(on_hit_data: Mapping[str, Any], target_health: float,)
     amp = float(ability_field(on_hit_data, "missing_health_amp", form="on_hit"))
     return lambda current_hp: amount * (1.0 + amp * (1.0 - current_hp / target_health if target_health > 0 else 1.0))
 
+
 def _simulate_hp_scaled_on_hit_procs(
-    on_hit_data: dict[str, Any],
-    swings: AutoSwings,
-    *,
-    proc_autos: list[int],
-    effectiveness: float = 1.0,
+    on_hit_data: dict[str, Any], swings: AutoSwings, *, proc_autos: list[int], effectiveness: float = 1.0
 ) -> list[float]:
     if not proc_autos:
         return []
@@ -144,6 +148,7 @@ def _simulate_hp_scaled_on_hit_procs(
         target.settle_auto(swings.auto_damage_per_hit + swings.other_on_hit_per_hit)
 
     return proc_damages
+
 
 def _simulate_current_health_on_hit(
     effect: item_effects.PerHitEffect,
@@ -173,7 +178,7 @@ def _simulate_current_health_on_hit(
         for _ in range(procs_this_auto):
             inputs = target.inputs(base_inputs)
             raw_damage = effect.source.raw_damage(inputs) * effectiveness
-            mitigated = _mitigate(raw_damage, effect.source.damage_type, swings.resists, swings.magic_amp,)
+            mitigated = _mitigate(raw_damage, effect.source.damage_type, swings.resists, swings.magic_amp)
             total_damage += mitigated
             total_hits += 1
             hit_damages.append(OnHitProc(raw_damage, mitigated))

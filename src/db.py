@@ -10,19 +10,21 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import (JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, create_engine, inspect, select, text, update,)
+from sqlalchemy import JSON, Boolean, DateTime, Float, ForeignKey, Integer, String, Text, create_engine, inspect, select, text, update
 from sqlalchemy.dialects.postgresql import insert as postgres_insert
 from sqlalchemy.dialects.sqlite import insert as sqlite_insert
 from sqlalchemy.engine import Engine
 from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import (DeclarativeBase, Mapped, Session, mapped_column, sessionmaker,)
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column, sessionmaker
 
 _FALLBACK_SQLITE_URL = "sqlite:////tmp/lol-calculator-fallback.sqlite3"
 _DEFAULT_CACHE_TTL_SECONDS = 24 * 60 * 60
 _VALID_FEEDBACK_SOURCES = frozenset({"manual", "combat_log", "practice_tool"})
 
+
 def _utcnow() -> datetime:
     return datetime.now(UTC).replace(tzinfo=None)
+
 
 def _resolve_database_url() -> str:
     url = os.environ.get("DATABASE_URL", "").strip()
@@ -34,14 +36,17 @@ def _resolve_database_url() -> str:
         return "postgresql+psycopg://" + url[len("postgresql://") :]
     return url
 
+
 def cache_ttl_seconds() -> int:
     raw = os.environ.get("CACHE_TTL_SECONDS", "").strip()
     if raw.isdigit() and int(raw) > 0:
         return int(raw)
     return _DEFAULT_CACHE_TTL_SECONDS
 
+
 class Base(DeclarativeBase):
     pass
+
 
 class Build(Base):
     __tablename__ = "builds"
@@ -60,6 +65,7 @@ class Build(Base):
     fight_params: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, default=_utcnow)
 
+
 class ShareLink(Base):
     __tablename__ = "share_links"
 
@@ -71,6 +77,7 @@ class ShareLink(Base):
     views: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, default=_utcnow)
 
+
 class CachedResult(Base):
     __tablename__ = "cached_results"
 
@@ -79,6 +86,7 @@ class CachedResult(Base):
     payload: Mapped[dict] = mapped_column(JSON, nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, default=_utcnow)
     expires_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False)
+
 
 class ValidationFeedback(Base):
     __tablename__ = "validation_feedback"
@@ -95,6 +103,7 @@ class ValidationFeedback(Base):
     note: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, default=_utcnow)
 
+
 class CacheCounter(Base):
     __tablename__ = "cache_counters"
 
@@ -102,6 +111,7 @@ class CacheCounter(Base):
     hits: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     misses: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, default=_utcnow)
+
 
 class MetricsEvent(Base):
     __tablename__ = "metrics_events"
@@ -113,12 +123,14 @@ class MetricsEvent(Base):
     payload: Mapped[dict] = mapped_column(JSON, nullable=False, default=dict)
     created_at: Mapped[datetime] = mapped_column(DateTime(), nullable=False, default=_utcnow, index=True)
 
+
 _engine: Engine | None = None
 _session_factory: sessionmaker | None = None
 _engine_lock = threading.Lock()
 
+
 def _ensure_metrics_schema(engine: Engine) -> None:
-    for table_name, column_name in (("builds", "session_id"), ("share_links", "session_id"), ("validation_feedback", "session_id"),):
+    for table_name, column_name in (("builds", "session_id"), ("share_links", "session_id"), ("validation_feedback", "session_id")):
         inspector = inspect(engine)
         if table_name not in inspector.get_table_names():
             continue
@@ -127,6 +139,7 @@ def _ensure_metrics_schema(engine: Engine) -> None:
             continue
         with engine.begin() as connection:
             connection.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {column_name} VARCHAR(100)"))
+
 
 def get_engine() -> Engine:
     global _engine, _session_factory
@@ -144,6 +157,7 @@ def get_engine() -> Engine:
             _session_factory = sessionmaker(bind=_engine, expire_on_commit=False, future=True)
         return _engine
 
+
 def reset() -> None:
     global _engine, _session_factory, _redis_state
     with _engine_lock:
@@ -153,36 +167,45 @@ def reset() -> None:
         _session_factory = None
         _redis_state = {"client": None, "error_type": None}
 
+
 def is_configured() -> bool:
     return bool(os.environ.get("DATABASE_URL", "").strip())
 
+
 def is_postgres() -> bool:
     return _resolve_database_url().startswith("postgresql")
+
 
 def session() -> Session:
     get_engine()
     assert _session_factory is not None
     return _session_factory()
 
+
 _REDIS_ENTRY_PREFIX = "scryglass:cache:entry:"
 _REDIS_COUNTER_KEY = "scryglass:cache:counters"
 
 _redis_state: dict[str, Any] = {"client": None, "error_type": None}
 
+
 class CacheUnavailable(RuntimeError):
     pass
+
 
 def redis_url() -> str | None:
     url = os.environ.get("REDIS_URL", "").strip()
     return url or None
 
+
 def redis_configured() -> bool:
     return redis_url() is not None
+
 
 def cache_backend() -> str:
     if redis_configured():
         return "redis"
     return "postgresql" if is_postgres() else "sqlite"
+
 
 def _redis_client() -> Any:
     if _redis_state["client"] is None:
@@ -194,6 +217,7 @@ def _redis_client() -> Any:
         _redis_state["client"] = redis_lib.Redis.from_url(redis_url(), decode_responses=True)
     return _redis_state["client"]
 
+
 def _redis_call(method: str, *args: Any, **kwargs: Any) -> Any:
     client = _redis_client()
     try:
@@ -201,16 +225,20 @@ def _redis_call(method: str, *args: Any, **kwargs: Any) -> Any:
     except Exception as exc:
         raise CacheUnavailable(f"Redis cache unavailable: {exc}") from exc
 
+
 def _redis_entry_key(cache_key: str) -> str:
     return _REDIS_ENTRY_PREFIX + cache_key
 
+
 def _redis_record_counter(*, hits: bool) -> None:
     _redis_call("hincrby", _REDIS_COUNTER_KEY, "hits" if hits else "misses", 1)
+
 
 def serialize_datetime(value: datetime | None) -> str | None:
     if value is None:
         return None
     return value.replace(tzinfo=UTC).isoformat().replace("+00:00", "Z")
+
 
 _BUILD_COLUMNS = (
     "champion",
@@ -228,6 +256,7 @@ _BUILD_COLUMNS = (
 _BUILD_TOP_LEVEL_KEYS = frozenset(
     {"champion", "level", "role", "items", "item_options", "ability_ranks", "champion_options", "enemies", "allies"}
 )
+
 
 def save_build(payload: Mapping[str, Any], session_id: str | None = None) -> int:
     values: dict[str, Any] = {}
@@ -249,6 +278,7 @@ def save_build(payload: Mapping[str, Any], session_id: str | None = None) -> int
         db_session.commit()
         return build.id
 
+
 def _build_to_dict(build: Build) -> dict[str, Any]:
     request = {key: getattr(build, key) for key in _BUILD_TOP_LEVEL_KEYS}
     request.update(build.fight_params or {})
@@ -268,8 +298,10 @@ def _build_to_dict(build: Build) -> dict[str, Any]:
         "request": request,
     }
 
+
 def _generate_token() -> str:
     return secrets.token_urlsafe(16)
+
 
 def create_share_link(build_id: int, slug: str | None = None, session_id: str | None = None) -> dict[str, Any]:
     with session() as db_session:
@@ -278,7 +310,7 @@ def create_share_link(build_id: int, slug: str | None = None, session_id: str | 
             raise KeyError(build_id)
         for _attempt in range(3):
             token = _generate_token()
-            share = ShareLink(token=token, build_id=build.id, slug=slug or None, session_id=session_id,)
+            share = ShareLink(token=token, build_id=build.id, slug=slug or None, session_id=session_id)
             db_session.add(share)
             try:
                 db_session.commit()
@@ -288,13 +320,14 @@ def create_share_link(build_id: int, slug: str | None = None, session_id: str | 
             return {"token": share.token, "build_id": share.build_id, "slug": share.slug, "url": f"/api/share/{share.token}"}
         raise SQLAlchemyError("could not allocate a unique share token")
 
+
 def get_share_link(token: str, *, increment_views: bool = False) -> dict[str, Any] | None:
     with session() as db_session:
         share = db_session.execute(select(ShareLink).where(ShareLink.token == token)).scalar_one_or_none()
         if share is None:
             return None
         if increment_views:
-            db_session.execute(update(ShareLink) .where(ShareLink.id == share.id) .values(views=ShareLink.views + 1))
+            db_session.execute(update(ShareLink).where(ShareLink.id == share.id).values(views=ShareLink.views + 1))
             db_session.commit()
             db_session.refresh(share)
         build = db_session.get(Build, share.build_id)
@@ -305,6 +338,7 @@ def get_share_link(token: str, *, increment_views: bool = False) -> dict[str, An
             {"share": {"token": share.token, "slug": share.slug, "views": share.views, "created_at": serialize_datetime(share.created_at)}}
         )
         return payload
+
 
 def add_feedback(
     *,
@@ -340,7 +374,8 @@ def add_feedback(
         db_session.commit()
         return feedback.id
 
-def list_feedback(champion: str | None = None, source: str | None = None, limit: int = 50,) -> list[dict[str, Any]]:
+
+def list_feedback(champion: str | None = None, source: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
     statement = select(ValidationFeedback).order_by(ValidationFeedback.id.desc())
     if champion:
         statement = statement.where(ValidationFeedback.champion == champion)
@@ -367,7 +402,8 @@ def list_feedback(champion: str | None = None, source: str | None = None, limit:
             for row in rows
         ]
 
-def validation_summary(champion: str | None = None, limit: int = 200,) -> list[dict[str, Any]]:
+
+def validation_summary(champion: str | None = None, limit: int = 200) -> list[dict[str, Any]]:
     statement = select(ValidationFeedback)
     if champion:
         statement = statement.where(ValidationFeedback.champion == champion)
@@ -377,8 +413,7 @@ def validation_summary(champion: str | None = None, limit: int = 200,) -> list[d
     by_champion: dict[str, dict[str, Any]] = {}
     for row in rows:
         entry = by_champion.setdefault(
-            row.champion,
-            {"champion": row.champion, "count": 0, "receipts": 0, "bias": None, "n": 0, "flagged": False},
+            row.champion, {"champion": row.champion, "count": 0, "receipts": 0, "bias": None, "n": 0, "flagged": False}
         )
         entry["count"] += 1
         if row.delta is None:
@@ -404,6 +439,7 @@ def validation_summary(champion: str | None = None, limit: int = 200,) -> list[d
     summary.sort(key=lambda entry: (-entry["flagged"], entry["champion"]))
     return summary[:limit]
 
+
 def stable_cache_key(namespace: str, payload: Mapping[str, Any]) -> str:
     canonical = json.dumps(payload, sort_keys=True, separators=(",", ":"), default=str).encode("utf-8")
     digest = hashlib.sha256()
@@ -411,6 +447,7 @@ def stable_cache_key(namespace: str, payload: Mapping[str, Any]) -> str:
     digest.update(b"\x00")
     digest.update(canonical)
     return digest.hexdigest()
+
 
 def _record_cache_counter(db_session: Any, *, hits: bool) -> None:
     insert_cls = postgres_insert if is_postgres() else sqlite_insert
@@ -427,6 +464,7 @@ def _record_cache_counter(db_session: Any, *, hits: bool) -> None:
         )
     )
     db_session.execute(statement)
+
 
 def cache_get(cache_key: str) -> dict[str, Any] | None:
     if redis_configured():
@@ -452,6 +490,7 @@ def cache_get(cache_key: str) -> dict[str, Any] | None:
         db_session.commit()
         return dict(row.payload)
 
+
 def cache_set(cache_key: str, payload: Mapping[str, Any], ttl_seconds: int | None = None) -> None:
     ttl = int(ttl_seconds) if ttl_seconds is not None else cache_ttl_seconds()
     if ttl <= 0:
@@ -471,6 +510,7 @@ def cache_set(cache_key: str, payload: Mapping[str, Any], ttl_seconds: int | Non
         db_session.execute(statement)
         db_session.commit()
 
+
 def cache_delete_all() -> int:
     if redis_configured():
         keys = list(_redis_call("scan_iter", match=_REDIS_ENTRY_PREFIX + "*"))
@@ -485,6 +525,7 @@ def cache_delete_all() -> int:
             db_session.commit()
         return count
 
+
 def cache_stats() -> dict[str, Any]:
     if redis_configured():
         counters = _redis_call("hgetall", _REDIS_COUNTER_KEY) or {}
@@ -495,13 +536,15 @@ def cache_stats() -> dict[str, Any]:
     now = _utcnow()
     with session() as db_session:
         row = db_session.get(CacheCounter, 1)
-        live = (db_session.execute(select(CachedResult).where(CachedResult.expires_at > now)) .scalars() .all())
+        live = db_session.execute(select(CachedResult).where(CachedResult.expires_at > now)).scalars().all()
         return {"hits": row.hits if row else 0, "misses": row.misses if row else 0, "cached_entries": len(live)}
+
 
 METRIC_EVENT_NAMES = frozenset({"page_view"})
 METRIC_EVENT_MAX_TOOK_MS = 3_600_000
 
-def record_metric_event(*, event: str, session_id: str, took_ms: int | None = None, payload: Mapping[str, Any] | None = None,) -> int:
+
+def record_metric_event(*, event: str, session_id: str, took_ms: int | None = None, payload: Mapping[str, Any] | None = None) -> int:
     if event not in METRIC_EVENT_NAMES:
         raise ValueError(f"event must be one of {sorted(METRIC_EVENT_NAMES)}")
     if not session_id or len(session_id) > 100:
@@ -511,7 +554,7 @@ def record_metric_event(*, event: str, session_id: str, took_ms: int | None = No
         if took_ms < 0 or took_ms > METRIC_EVENT_MAX_TOOK_MS:
             raise ValueError(f"took_ms must be between 0 and {METRIC_EVENT_MAX_TOOK_MS}")
     with session() as db_session:
-        row = MetricsEvent(event=event, session_id=session_id, took_ms=took_ms, payload=dict(payload or {}),)
+        row = MetricsEvent(event=event, session_id=session_id, took_ms=took_ms, payload=dict(payload or {}))
         db_session.add(row)
         db_session.commit()
         return row.id

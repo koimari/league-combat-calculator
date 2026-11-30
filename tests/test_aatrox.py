@@ -27,54 +27,26 @@ class TestQThreeCasts:
             (7, "Maximum Non-Minion Sweetspot Damage"),
         ],
     )
-    def test_q_variant_selects_the_matching_sourced_row(
-        self, aatrox_data, parse_at, variant, attribute
-    ) -> None:
-        stats, abilities = parse_at(
-            aatrox_data,
-            9,
-            ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-            champion_options={"q_variant": variant},
-        )
+    def test_q_variant_selects_the_matching_sourced_row(self, aatrox_data, parse_at, variant, attribute) -> None:
+        stats, abilities = parse_at(aatrox_data, 9, ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, champion_options={"q_variant": variant})
         q = abilities["Q"]
-        expected = extract_named(
-            aatrox_data["abilities"]["Q"][0],
-            attribute,
-            q["rank"],
-            stats,
-        )
+        expected = extract_named(aatrox_data["abilities"]["Q"][0], attribute, q["rank"], stats)
         assert q["total_raw"] == pytest.approx(expected)
         assert q["detail"] == f"Q variant: {attribute}."
 
     def test_q_returns_physical_damage(self, aatrox_data, parse_at) -> None:
-        _, abilities = parse_at(
-            aatrox_data,
-            9,
-            champion_options={"q_variant": 6},
-        )
+        _, abilities = parse_at(aatrox_data, 9, champion_options={"q_variant": 6})
         assert "Q" in abilities
         assert abilities["Q"]["damage_type"] == "physical"
 
     def test_q_sweetspot_deals_more_damage(self, aatrox_data, parse_at) -> None:
-        _, normal = parse_at(
-            aatrox_data,
-            9,
-            champion_options={"q_variant": 6},
-        )
-        _, sweetspot = parse_at(
-            aatrox_data,
-            9,
-            champion_options={"q_variant": 7},
-        )
+        _, normal = parse_at(aatrox_data, 9, champion_options={"q_variant": 6})
+        _, sweetspot = parse_at(aatrox_data, 9, champion_options={"q_variant": 7})
         assert sweetspot["Q"]["total_raw"] > normal["Q"]["total_raw"]
 
     def test_q_sweetspot_is_default(self, aatrox_data, parse_at) -> None:
         _, default = parse_at(aatrox_data, 9)
-        _, sweetspot = parse_at(
-            aatrox_data,
-            9,
-            champion_options={"q_variant": 7},
-        )
+        _, sweetspot = parse_at(aatrox_data, 9, champion_options={"q_variant": 7})
         assert abs(default["Q"]["total_raw"] - sweetspot["Q"]["total_raw"]) < 0.1
 
     def test_q_has_cooldown(self, aatrox_data, parse_at) -> None:
@@ -83,11 +55,7 @@ class TestQThreeCasts:
 
     def test_q_rank1_normal_damage_matches_json(self, aatrox_data, parse_at) -> None:
         """Verify Q rank 1 normal damage = sum of 3 casts at base AD."""
-        stats, abilities = parse_at(
-            aatrox_data,
-            1,
-            champion_options={"q_variant": 6},
-        )
+        stats, abilities = parse_at(aatrox_data, 1, champion_options={"q_variant": 6})
         q = abilities["Q"]
         ad = stats["attack_damage"]
         # First Cast: 10 + 60% AD
@@ -96,58 +64,28 @@ class TestQThreeCasts:
         expected = (10 + 0.60 * ad) + (12.5 + 0.75 * ad) + (15 + 0.90 * ad)
         assert abs(q["total_raw"] - expected) < 0.5
 
-    def test_q_authors_one_part_per_strike_a_second_apart(
-        self, aatrox_data, parse_at
-    ) -> None:
+    def test_q_authors_one_part_per_strike_a_second_apart(self, aatrox_data, parse_at) -> None:
         """The triad is three timed parts, not one aggregate."""
-        stats, abilities = parse_at(
-            aatrox_data,
-            9,
-            ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-            champion_options={"q_variant": 6},
-        )
+        stats, abilities = parse_at(aatrox_data, 9, ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, champion_options={"q_variant": 6})
         parts = abilities["Q"]["parts"]
         assert [part.time_offset for part in parts] == [0.0, 1.0, 2.0]
         q_ability = aatrox_data["abilities"]["Q"][0]
-        for part, attribute in zip(
-            parts,
-            ["First Cast Damage", "Second Cast Damage", "Third Cast Damage"],
-            strict=False,
-        ):
-            assert part.amount == pytest.approx(
-                extract_named(q_ability, attribute, 5, stats)
-            )
+        for part, attribute in zip(parts, ["First Cast Damage", "Second Cast Damage", "Third Cast Damage"], strict=False):
+            assert part.amount == pytest.approx(extract_named(q_ability, attribute, 5, stats))
 
-    @pytest.mark.parametrize(
-        ("variant", "offset"),
-        [(0, 0.0), (1, 0.0), (2, 1.0), (3, 1.0), (4, 2.0), (5, 2.0)],
-    )
-    def test_a_single_strike_variant_lands_at_its_own_ordinal(
-        self, aatrox_data, parse_at, variant, offset
-    ) -> None:
+    @pytest.mark.parametrize(("variant", "offset"), [(0, 0.0), (1, 0.0), (2, 1.0), (3, 1.0), (4, 2.0), (5, 2.0)])
+    def test_a_single_strike_variant_lands_at_its_own_ordinal(self, aatrox_data, parse_at, variant, offset) -> None:
         """First/second/third strike land 0 / 1 / 2 seconds after the cast."""
-        _, abilities = parse_at(
-            aatrox_data,
-            9,
-            ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-            champion_options={"q_variant": variant},
-        )
+        _, abilities = parse_at(aatrox_data, 9, ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, champion_options={"q_variant": variant})
         parts = abilities["Q"]["parts"]
         assert len(parts) == 1
         assert parts[0].time_offset == offset
 
     @pytest.mark.parametrize("variant", [6, 7])
-    def test_an_aggregate_variant_is_priced_from_its_three_components(
-        self, aatrox_data, parse_at, variant
-    ) -> None:
+    def test_an_aggregate_variant_is_priced_from_its_three_components(self, aatrox_data, parse_at, variant) -> None:
         """The two "Maximum Non-Minion" rows are the triad's own sum, so they
         are emitted as the three timed strikes that make them up."""
-        _, abilities = parse_at(
-            aatrox_data,
-            9,
-            ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0},
-            champion_options={"q_variant": variant},
-        )
+        _, abilities = parse_at(aatrox_data, 9, ability_ranks={"Q": 5, "W": 0, "E": 0, "R": 0}, champion_options={"q_variant": variant})
         parts = abilities["Q"]["parts"]
         assert [part.time_offset for part in parts] == [0.0, 1.0, 2.0]
 
@@ -166,11 +104,7 @@ class TestQThreeCasts:
         second = extract_named(q_ability, "Second Cast Damage", rank, stats_ctx)
         third = extract_named(q_ability, "Third Cast Damage", rank, stats_ctx)
 
-        _, abilities = parse_at(
-            aatrox_data,
-            5,
-            champion_options={"q_variant": 6},
-        )
+        _, abilities = parse_at(aatrox_data, 5, champion_options={"q_variant": 6})
         assert abs(abilities["Q"]["total_raw"] - (first + second + third)) < 0.5
 
 
@@ -178,58 +112,36 @@ class TestPassiveOnHit:
     """Tests for P (Deathbringer Stance) on-hit parsing."""
 
     def test_passive_returns_on_hit(self, aatrox_data, parse_at) -> None:
-        _, abilities = parse_at(
-            aatrox_data,
-            9,
-            target_stats={"target_max_health": 2000.0},
-        )
+        _, abilities = parse_at(aatrox_data, 9, target_stats={"target_max_health": 2000.0})
         assert "passive" in abilities
         assert "on_hit" in abilities["passive"]
 
     def test_passive_damage_type_is_magic(self, aatrox_data, parse_at) -> None:
-        _, abilities = parse_at(
-            aatrox_data,
-            9,
-            target_stats={"target_max_health": 2000.0},
-        )
+        _, abilities = parse_at(aatrox_data, 9, target_stats={"target_max_health": 2000.0})
         assert abilities["passive"]["on_hit"]["damage_type"] == "magic"
 
     def test_passive_scales_with_level(self, aatrox_data, parse_at) -> None:
         target = {"target_max_health": 2000.0}
         _, low = parse_at(aatrox_data, 1, target_stats=target)
         _, high = parse_at(aatrox_data, 18, target_stats=target)
-        assert high["passive"]["on_hit"]["damage_per_hit"] > (
-            low["passive"]["on_hit"]["damage_per_hit"]
-        )
+        assert high["passive"]["on_hit"]["damage_per_hit"] > (low["passive"]["on_hit"]["damage_per_hit"])
 
     def test_passive_level1_percent(self, aatrox_data, parse_at) -> None:
         """Level 1 passive should deal ~4% of target max health."""
-        _, abilities = parse_at(
-            aatrox_data,
-            1,
-            target_stats={"target_max_health": 2000.0},
-        )
+        _, abilities = parse_at(aatrox_data, 1, target_stats={"target_max_health": 2000.0})
         damage = abilities["passive"]["on_hit"]["damage_per_hit"]
         # 4% of 2000 = 80
         assert abs(damage - 80.0) < 1.0
 
     def test_passive_level18_percent(self, aatrox_data, parse_at) -> None:
         """Level 18 passive should deal 10% of target max health."""
-        _, abilities = parse_at(
-            aatrox_data,
-            18,
-            target_stats={"target_max_health": 2000.0},
-        )
+        _, abilities = parse_at(aatrox_data, 18, target_stats={"target_max_health": 2000.0})
         damage = abilities["passive"]["on_hit"]["damage_per_hit"]
         assert abs(damage - 200.0) < 1.0
 
     def test_passive_level20_percent(self, aatrox_data, parse_at) -> None:
         """Level 20 passive should deal ~10.71% of target max health."""
-        _, abilities = parse_at(
-            aatrox_data,
-            20,
-            target_stats={"target_max_health": 2000.0},
-        )
+        _, abilities = parse_at(aatrox_data, 20, target_stats={"target_max_health": 2000.0})
         damage = abilities["passive"]["on_hit"]["damage_per_hit"]
         assert abs(damage - 214.2) < 1.0
 
@@ -270,45 +182,25 @@ class TestRStatBuffInFightEngine:
 
     def test_stat_buff_applied_to_champion_stats(self, aatrox_data, parse_at) -> None:
         """The fight engine should apply R's bonus AD to champion stats."""
-        stats, abilities = parse_at(
-            aatrox_data,
-            11,
-            target_stats={"target_max_health": 2000.0},
-        )
+        stats, abilities = parse_at(aatrox_data, 11, target_stats={"target_max_health": 2000.0})
         original_ad = stats["attack_damage"]
 
         calculate_fight_damage(
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         assert stats["attack_damage"] > original_ad
 
     def test_r_zero_damage_in_breakdown(self, aatrox_data, parse_at) -> None:
         """R should appear in fight engine but contribute 0 damage."""
-        stats, abilities = parse_at(
-            aatrox_data,
-            11,
-            target_stats={"target_max_health": 2000.0},
-        )
+        stats, abilities = parse_at(aatrox_data, 11, target_stats={"target_max_health": 2000.0})
         result = calculate_fight_damage(
             stats,
             abilities,
             [],
-            FightConfig(
-                target_health=2000,
-                target_armor=100,
-                target_magic_resistance=60,
-                fight_duration_seconds=5.0,
-                one_rotation=True,
-            ),
+            FightConfig(target_health=2000, target_armor=100, target_magic_resistance=60, fight_duration_seconds=5.0, one_rotation=True),
         )
         r_entry = result["breakdown"].get("R", {})
         assert r_entry.get("total_damage", 0.0) == 0.0
@@ -348,9 +240,7 @@ class TestWInfernalChains:
         assert chain.amount == pytest.approx(30 + 0.40 * ad, abs=0.5)
         assert tether.amount == chain.amount
 
-    def test_the_two_w_hits_sum_to_the_cached_total_at_every_rank(
-        self, aatrox_data
-    ) -> None:
+    def test_the_two_w_hits_sum_to_the_cached_total_at_every_rank(self, aatrox_data) -> None:
         """ "Total Damage" is exactly twice "Physical Damage" — the identity
         that lets the split keep the total."""
         w_ability = aatrox_data["abilities"]["W"][0]
@@ -387,19 +277,15 @@ class TestReviewedCrowdControl:
     def test_the_kit_names_every_slot_it_emits(self):
         """Presence is the point: a slot left out and a reviewed "none"
         read the same downstream, and only one of them is an answer."""
-        assert aatrox.MODULE_CC == {
-            "P": "none",
-            "Q": CC_PER_PART,
-            "W": CC_PER_PART,
-            "E": "none",
-            "R": "none",
-        }
+        assert aatrox.MODULE_CC == {"P": "none", "Q": CC_PER_PART, "W": CC_PER_PART, "E": "none", "R": "none"}
 
     def test_the_darkin_blades_knockup_is_the_sweetspot_branchs(self):
         text = cc_review.slot_text(cc_review.kit("Aatrox"), "Q")
         assert "enemies hit within a sweetspot of the area" in text
         assert "are also knocked up for 0.25 seconds" in text
-        assert any(row["key"] == "q_variant" for row in aatrox.OPTIONS)
+        from src.calculator.champions import get_champion_module_meta
+
+        assert any(row["key"] == "q_variant" for row in get_champion_module_meta("Aatrox")["options"])
 
     def test_infernal_chains_two_hits_do_not_control_alike(self):
         text = cc_review.slot_text(cc_review.kit("Aatrox"), "W")
@@ -414,10 +300,7 @@ class TestReviewedCrowdControl:
 
     def test_infernal_chains_states_when_its_second_hit_lands(self):
         text = cc_review.slot_text(cc_review.kit("Aatrox"), "W")
-        assert (
-            "a tether is formed between the target and the ground beneath them "
-            "for 1.5 seconds" in text
-        )
+        assert "a tether is formed between the target and the ground beneath them " "for 1.5 seconds" in text
         assert (
             "if the tether is not broken by the end of its duration, the target "
             "is dealt the same physical damage again and pulled to the center of "
@@ -449,19 +332,8 @@ def test_e_is_modeled_through_the_umbral_dash_heal() -> None:
     assert set(contract.coverage.values()) == {"modeled"}
     assert contract.coverage_channels["E"] == ("self_healing_rule",)
 
-    payload = calculate_payload(
-        {
-            "champion": "Aatrox",
-            "level": 18,
-            "fight_mode": "timed",
-            "include_auto_attacks": True,
-        }
-    )
-    paid = sum(
-        float(event["amount"])
-        for event in payload["self_healing_events"]
-        if event["source"] == "Umbral Dash"
-    )
+    payload = calculate_payload({"champion": "Aatrox", "level": 18, "fight_mode": "timed", "include_auto_attacks": True})
+    paid = sum(float(event["amount"]) for event in payload["self_healing_events"] if event["source"] == "Umbral Dash")
     assert paid == pytest.approx(870.0, abs=0.1)
 
 
@@ -473,11 +345,5 @@ class TestModuleCoverage:
         from src.calculator.champions import get_champion_module_contract
 
         contract = get_champion_module_contract("Aatrox")
-        assert contract.coverage == {
-            "P": "modeled",
-            "Q": "modeled",
-            "W": "modeled",
-            "E": "modeled",
-            "R": "modeled",
-        }
+        assert contract.coverage == {"P": "modeled", "Q": "modeled", "W": "modeled", "E": "modeled", "R": "modeled"}
         assert contract.slots["E"] is aatrox.SLOTS["E"]

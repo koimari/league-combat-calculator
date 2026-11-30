@@ -6,7 +6,8 @@ from ..ledger.event_ledger import _ordered_damage_events
 from ..results import RotationResult
 from ..state import FightState
 
-def _unique_ledger_hits(state: FightState, rotation: RotationResult, source_keys: set[str] | None = None,) -> list[dict[str, Any]]:
+
+def _unique_ledger_hits(state: FightState, rotation: RotationResult, source_keys: set[str] | None = None) -> list[dict[str, Any]]:
     ordered = _ordered_damage_events(
         state.breakdown,
         state.ability_damages,
@@ -21,17 +22,16 @@ def _unique_ledger_hits(state: FightState, rotation: RotationResult, source_keys
             continue
         if source_keys is not None and event["source_key"] not in source_keys:
             continue
-        identity = (event["source_key"], int(event["ordinal"]), float(event["time"]),)
+        identity = (event["source_key"], int(event["ordinal"]), float(event["time"]))
         if identity in seen:
             continue
         seen.add(identity)
         unique_hits.append(event)
     return unique_hits
 
+
 def _ability_damage_proc_triggers(
-    state: FightState,
-    rotation: RotationResult,
-    effect: item_effects.CooldownProcEffect,
+    state: FightState, rotation: RotationResult, effect: item_effects.CooldownProcEffect
 ) -> list[dict[str, Any]]:
     unique_hits = _unique_ledger_hits(state, rotation, set(state.cast_order))
 
@@ -47,10 +47,9 @@ def _ability_damage_proc_triggers(
         ready_at = event_time + effect.cooldown
     return proc_triggers
 
+
 def _champion_damage_proc_triggers(
-    state: FightState,
-    rotation: RotationResult,
-    effect: item_effects.CooldownProcEffect,
+    state: FightState, rotation: RotationResult, effect: item_effects.CooldownProcEffect
 ) -> list[dict[str, Any]]:
     unique_hits = _unique_ledger_hits(state, rotation)
     swing_times = sorted(_auto_attack_timestamps(state))
@@ -75,7 +74,8 @@ def _champion_damage_proc_triggers(
         last_proc_time = event_time
     return proc_triggers
 
-def _damage_threshold_trigger_time(state: FightState, rotation: RotationResult, effect: item_effects.CooldownProcEffect,) -> float | None:
+
+def _damage_threshold_trigger_time(state: FightState, rotation: RotationResult, effect: item_effects.CooldownProcEffect) -> float | None:
     ratio = effect.damage_threshold_ratio
     window = effect.damage_threshold_window
     if ratio <= 0 or window <= 0:

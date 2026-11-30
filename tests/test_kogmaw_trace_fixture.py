@@ -73,9 +73,7 @@ def resistance_expected(line: dict, q_hits: list[float]) -> float:
     """What one packet meets: Q's own hits meet the 100 they shred, and any
     other packet inside a window, E at Q's instant included because it is
     cast after Q, meets 68."""
-    inside = line["source"] != "Q" and any(
-        hit <= line["time"] <= hit + Q_SHRED_SECONDS for hit in q_hits
-    )
+    inside = line["source"] != "Q" and any(hit <= line["time"] <= hit + Q_SHRED_SECONDS for hit in q_hits)
     return SHREDDED_RESISTANCE if inside else OPENING_RESISTANCE
 
 
@@ -121,9 +119,7 @@ def test_every_line_names_the_step_that_wrote_it(trace):
 def test_every_line_states_its_facts_or_names_the_refusal(trace):
     """No line is silently short of a fact: what is missing is named."""
     for line in trace["lines"]:
-        assert sorted(line["refusals"]) == sorted(
-            REFUSALS_PER_SOURCE[line["source"]]
-        ), line["source"]
+        assert sorted(line["refusals"]) == sorted(REFUSALS_PER_SOURCE[line["source"]]), line["source"]
         assert (line["raw"] is None) == (NO_RAW_PUBLISHED in line["refusals"])
         assert line["resistance_met"] is not None
         assert NO_RESISTANCE_PUBLISHED not in line["refusals"]
@@ -139,18 +135,10 @@ def test_every_line_states_the_resistance_it_met(trace):
     q_hits = [line["time"] for line in trace["lines"] if line["source"] == "Q"]
     assert q_hits == pytest.approx([0.0, 5.8333], abs=1e-4)
     for line in trace["lines"]:
-        assert line["resistance_met"] == pytest.approx(
-            resistance_expected(line, q_hits)
-        ), line
+        assert line["resistance_met"] == pytest.approx(resistance_expected(line, q_hits)), line
     covered = (Q_SHRED_SECONDS + 8.0 - q_hits[1]) / 8.0
-    assert (
-        trace["effective_mr"]
-        == trace["effective_armor"]
-        == pytest.approx(OPENING_RESISTANCE * (1 - 0.32 * covered))
-    )
-    assert trace["effective_mr"] not in {
-        line["resistance_met"] for line in trace["lines"]
-    }
+    assert trace["effective_mr"] == trace["effective_armor"] == pytest.approx(OPENING_RESISTANCE * (1 - 0.32 * covered))
+    assert trace["effective_mr"] not in {line["resistance_met"] for line in trace["lines"]}
 
 
 def test_every_stated_raw_prices_its_own_mitigated_amount(trace):
@@ -160,9 +148,7 @@ def test_every_stated_raw_prices_its_own_mitigated_amount(trace):
         if line["raw"] is None or line["damage_class"] == "true":
             continue
         priced += 1
-        assert line["mitigated"] == pytest.approx(
-            line["raw"] * 100 / (100 + line["resistance_met"])
-        ), line["source"]
+        assert line["mitigated"] == pytest.approx(line["raw"] * 100 / (100 + line["resistance_met"])), line["source"]
     assert priced == len(trace["lines"]) == 30
 
 
@@ -174,20 +160,10 @@ def test_an_items_traced_mechanics_are_the_rules_it_declares(trace):
     declaration cannot carry, so its attribution rides the row's
     `on_hit_shares` receipt instead of this column.
     """
-    traced = {
-        line["mechanic"]
-        for line in trace["lines"]
-        if "Dusk and Dawn" in line["source"] and line["mechanic"]
-    }
-    declared = {
-        rule.mechanic_id
-        for rule in behavior_rules("Dusk and Dawn")
-        if rule.mechanic_id in trigger_stream.CAPABILITIES
-    }
+    traced = {line["mechanic"] for line in trace["lines"] if "Dusk and Dawn" in line["source"] and line["mechanic"]}
+    declared = {rule.mechanic_id for rule in behavior_rules("Dusk and Dawn") if rule.mechanic_id in trigger_stream.CAPABILITIES}
     assert traced == declared == {"dusk_and_dawn.spellblade"}
-    unnamed = {line["source"] for line in trace["lines"] if not line["mechanic"]} & {
-        "double_on_hit_Dusk and Dawn"
-    }
+    unnamed = {line["source"] for line in trace["lines"] if not line["mechanic"]} & {"double_on_hit_Dusk and Dawn"}
     assert unnamed == {"double_on_hit_Dusk and Dawn"}
 
 
@@ -197,27 +173,18 @@ def test_the_champion_rider_names_the_slot_that_carries_it(trace):
     A champion's on-hit magnitude is its module's, so the rider names the
     slot behind the champion prefix rather than an item rule id.
     """
-    assert {
-        line["source"]: line["mechanic"]
-        for line in trace["lines"]
-        if line["mechanic"].startswith(CHAMPION_PRODUCER_PREFIX)
-    } == {"on_hit_ability_W": f"{CHAMPION_PRODUCER_PREFIX}W"}
+    assert {line["source"]: line["mechanic"] for line in trace["lines"] if line["mechanic"].startswith(CHAMPION_PRODUCER_PREFIX)} == {
+        "on_hit_ability_W": f"{CHAMPION_PRODUCER_PREFIX}W"
+    }
 
 
 def test_the_doubled_application_names_its_producers_on_the_row(fixture):
     """The attribution the traced column cannot carry, on the row that sums it."""
     request = parse_scenario_request(fixture["request"], deterministic=True)
     resolved = resolve_scenario(request)
-    result = run_fight(
-        resolved.champion_data,
-        request.level,
-        list(resolved.items),
-        resolved.fight_params,
-    )
+    result = run_fight(resolved.champion_data, request.level, list(resolved.items), resolved.fight_params)
     row = result["breakdown"]["double_on_hit_Dusk and Dawn"]
     assert [share["producer"] for share in row["on_hit_shares"]] == ["champion:W"]
-    assert sum(share["damage"] for share in row["on_hit_shares"]) == pytest.approx(
-        row["total_damage"]
-    )
+    assert sum(share["damage"] for share in row["on_hit_shares"]) == pytest.approx(row["total_damage"])
     published = calculate_payload(fixture["request"], deterministic=True)
     assert "on_hit_shares" not in published["breakdown"]["double_on_hit_Dusk and Dawn"]

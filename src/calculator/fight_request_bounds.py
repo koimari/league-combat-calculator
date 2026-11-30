@@ -40,6 +40,7 @@ PUBLIC_INPUT_LIMITS: dict[str, tuple[float, float]] = {
 
 _PUBLIC_FIGHT_MODES = frozenset({"one_rotation", "time_based", "timed", "auto_only"})
 
+
 def rank_allocation_contract() -> dict[str, object]:
     return {
         "default": "manual",
@@ -48,7 +49,8 @@ def rank_allocation_contract() -> dict[str, object]:
         "rules_by_champion": {name: rank_rules(name) for name in SPECIAL_CHAMPIONS},
     }
 
-def _bounded_request_float(data: Mapping[str, Any], key: str, default: float | None, *, allow_none: bool = False,) -> float | None:
+
+def _bounded_request_float(data: Mapping[str, Any], key: str, default: float | None, *, allow_none: bool = False) -> float | None:
     value = data.get(key, default)
     if allow_none and value is None:
         return None
@@ -65,6 +67,7 @@ def _bounded_request_float(data: Mapping[str, Any], key: str, default: float | N
         raise ValueError(f"{key} must be between {minimum:g} and {maximum:g}")
     return parsed
 
+
 def validate_cast_order_shape(cast_order: object, *, field: str) -> None:
     if cast_order is None:
         return
@@ -75,9 +78,11 @@ def validate_cast_order_shape(cast_order: object, *, field: str) -> None:
     if len(set(cast_order)) != len(cast_order):
         raise ValueError(f"{field} must not repeat an ability slot")
 
+
 CAST_SLOT_SPELLING = re.compile("^[" + "".join(slot for slot in BASE_CAST_SLOTS if slot != "P") + "][0-9]*$")
 
-def cast_slot_surface(ability_damages: Mapping[str, Any],) -> dict[str, Mapping[str, Any]]:
+
+def cast_slot_surface(ability_damages: Mapping[str, Any]) -> dict[str, Mapping[str, Any]]:
     surface: dict[str, Mapping[str, Any]] = {}
     for slot, entry in ability_damages.items():
         if not isinstance(entry, Mapping):
@@ -88,11 +93,13 @@ def cast_slot_surface(ability_damages: Mapping[str, Any],) -> dict[str, Mapping[
             surface[slot] = entry
     return surface
 
+
 def _request_target_class(data: Mapping[str, Any]) -> str:
     value = request_string(data, "target_class", item_effects.DEFAULT_TARGET_CLASS)
     if value not in item_effects.TARGET_CLASSES:
         raise ValueError("target_class must be " + " or ".join(item_effects.TARGET_CLASSES) + f"; got {value!r}")
     return value
+
 
 def _request_minion_type(data: Mapping[str, Any], target_class: str) -> str:
     value = request_string(data, "minion_type")
@@ -103,6 +110,7 @@ def _request_minion_type(data: Mapping[str, Any], target_class: str) -> str:
     if value not in minion_stats.MINION_TYPES:
         raise ValueError("minion_type must be one of " + ", ".join(minion_stats.MINION_TYPES) + f"; got {value!r}")
     return value
+
 
 def _request_target_durability(data: Mapping[str, Any], minion_type: str) -> dict[str, float | None]:
     supplied: dict[str, float | None] = {

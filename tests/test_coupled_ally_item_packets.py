@@ -65,14 +65,7 @@ def _roster(ally: str, ally_items: tuple[str, ...], *, main: str, duration: int 
             "fight_duration": duration,
             "include_auto_attacks": False,
             "enemies": [{"champion": "Aatrox", "level": 18, "items": []}],
-            "allies": [
-                {
-                    "champion": ally,
-                    "level": 18,
-                    "items": list(ally_items),
-                    "ally_effects_enabled": True,
-                }
-            ],
+            "allies": [{"champion": ally, "level": 18, "items": list(ally_items), "ally_effects_enabled": True}],
         },
     )
     assert response.status_code == 200, response.get_data(as_text=True)[:400]
@@ -81,20 +74,12 @@ def _roster(ally: str, ally_items: tuple[str, ...], *, main: str, duration: int 
 
 def _packets(response, source: str) -> list[dict]:
     """Every walk packet the roster published for one item mechanic."""
-    return [
-        event
-        for event in response["combat"]["support_events"]
-        if event["source"] == source
-    ]
+    return [event for event in response["combat"]["support_events"] if event["source"] == source]
 
 
 def _outgoing(response, participant_id: str) -> dict[str, float]:
     """One participant's per-source outgoing damage, by row name."""
-    row = next(
-        entry
-        for entry in response["combat"]["breakdown"]
-        if entry.get("participant_id") == participant_id
-    )
+    row = next(entry for entry in response["combat"]["breakdown"] if entry.get("participant_id") == participant_id)
     return {source["name"]: source["total_damage"] for source in row.get("sources", ())}
 
 
@@ -125,9 +110,7 @@ class TestSoulSiphonPricesTheHoldersCharges:
         """The cap is "up to {{pp|80 to 250}}" — unqualified, so the holder's."""
         response = _roster(HEAL_HOLDER, (HELIA,), main="Ahri", duration=15)
         packet = next(iter(_packets(response, self.SOURCE)))
-        assert packet["amount"] == pytest.approx(
-            ally_item_level_value(HELIA, "charge_cap_min", "charge_cap_max", 18)
-        )
+        assert packet["amount"] == pytest.approx(ally_item_level_value(HELIA, "charge_cap_min", "charge_cap_max", 18))
         assert packet["amount"] == pytest.approx(250.0)
 
     def test_a_holder_who_never_heals_an_ally_prices_nothing(self):
@@ -148,19 +131,14 @@ class TestSoulSiphonPricesTheHoldersCharges:
         the damage half.
         """
         response = _roster(HEAL_HOLDER, (HELIA,), main="Ahri")
-        assert {packet["kind"] for packet in _packets(response, self.SOURCE)} == {
-            "heal"
-        }
+        assert {packet["kind"] for packet in _packets(response, self.SOURCE)} == {"heal"}
         assert not any(
             HELIA in name
             for entry in response["combat"]["breakdown"]
             if entry.get("participant_id")
             for name in _outgoing(response, entry["participant_id"])
         )
-        text = " ".join(
-            item_source.effect_text(passive)
-            for passive in _cached(HELIA).get("passives", ())
-        )
+        text = " ".join(item_source.effect_text(passive) for passive in _cached(HELIA).get("passives", ()))
         assert "consumes all charges to heal them" in text
         assert "magic damage" not in text
 
@@ -178,23 +156,19 @@ class TestCommandAmpsTheMainChampionFromAnAlly:
         packet = next(iter(_packets(held, self.SOURCE)))
         assert packet["owner"] == f"ally:{IMMOBILIZE_HOLDER}"
         assert packet["amount"] == pytest.approx(amp)
-        assert packet["duration"] == pytest.approx(
-            ally_item_effect_value(MANDATE, "command_duration")
-        )
+        assert packet["duration"] == pytest.approx(ally_item_effect_value(MANDATE, "command_duration"))
         # Pantheon's Comet Spear is the one row that lands inside the window
         # the ally's stun opened; everything before it is priced unamplified.
         before = _outgoing(bare, "main")
         after = _outgoing(held, "main")
-        assert after["Comet Spear"] == pytest.approx(
-            before["Comet Spear"] * (1.0 + amp), rel=1e-3
-        )
+        assert after["Comet Spear"] == pytest.approx(before["Comet Spear"] * (1.0 + amp), rel=1e-3)
         assert after["Comet Spear"] == pytest.approx(250.1)
         assert before["Comet Spear"] == pytest.approx(233.7)
         # Every other row is bit-identical: the window is a window, not a
         # fight-wide multiplier.
-        assert {
-            name: value for name, value in after.items() if name != "Comet Spear"
-        } == {name: value for name, value in before.items() if name != "Comet Spear"}
+        assert {name: value for name, value in after.items() if name != "Comet Spear"} == {
+            name: value for name, value in before.items() if name != "Comet Spear"
+        }
 
     def test_an_ally_who_immobilizes_nothing_prices_nothing(self):
         """Held is not fired: no authored immobilize, no mark, no amp."""
@@ -226,19 +200,14 @@ def _qualifiers(name: str) -> dict[tuple[float, float], str]:
     unqualified "based on level", which for an item passive is its holder's.
     """
     record = _cached(name)
-    text = " ".join(
-        item_source.effect_text(effect)
-        for effect in (*record.get("passives", ()), *record.get("active", ()))
-    )
+    text = " ".join(item_source.effect_text(effect) for effect in (*record.get("passives", ()), *record.get("active", ())))
     found: dict[tuple[float, float], str] = {}
     for fragment in re.findall(r"\{\{pp\|([^{}]*)\}\}", text):
         ends = re.match(r"\s*(\d+(?:\.\d+)?) to (\d+(?:\.\d+)?)", fragment)
         if ends is None:
             continue
         qualifier = re.search(r"type=([^|}]+)", fragment)
-        found[(float(ends.group(1)), float(ends.group(2)))] = (
-            qualifier.group(1).strip() if qualifier else LevelSubject.HOLDER.value
-        )
+        found[(float(ends.group(1)), float(ends.group(2)))] = qualifier.group(1).strip() if qualifier else LevelSubject.HOLDER.value
     return found
 
 
@@ -255,18 +224,11 @@ class TestDeclaredRampSubjects:
     def test_every_declared_subject_is_the_cached_qualifier(self):
         checked = 0
         for producer, owner, ramp in self._ramps():
-            ends = (
-                ally_item_effect_value(owner, ramp.min_key),
-                ally_item_effect_value(owner, ramp.max_key),
-            )
+            ends = (ally_item_effect_value(owner, ramp.min_key), ally_item_effect_value(owner, ramp.max_key))
             qualifiers = _qualifiers(owner)
-            assert ends in qualifiers, (
-                f"{owner}'s cached text carries no {{{{pp}}}} for "
-                f"{producer.value}'s {ends} ramp"
-            )
+            assert ends in qualifiers, f"{owner}'s cached text carries no {{{{pp}}}} for " f"{producer.value}'s {ends} ramp"
             assert qualifiers[ends] == ramp.subject.value, (
-                f"{producer.value} declares {ramp.subject.value} and "
-                f"{owner}'s cached record now reads {qualifiers[ends]!r}"
+                f"{producer.value} declares {ramp.subject.value} and " f"{owner}'s cached record now reads {qualifiers[ends]!r}"
             )
             checked += 1
         assert checked == 7, "every live ally-packet ramp is covered"

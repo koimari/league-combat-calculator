@@ -10,13 +10,7 @@ both sides of every assertion together.
 import pytest
 
 from src.calculator.champion_loadout import load_public_champion
-from src.calculator.champions.slot_extract import (
-    _axis_index,
-    extract_cooldown,
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
+from src.calculator.champions.slot_extract import _axis_index, extract_cooldown, extract_named, find_named_leveling, sum_modifiers
 
 LEVEL = 18
 AP = 200.0
@@ -69,11 +63,7 @@ class TestMixedRowSummation:
 
         total = sum_modifiers(leveling, 5, dict(STATS), level=LEVEL)
 
-        assert total == pytest.approx(
-            float(per_level[LEVEL - 1])
-            + float(per_rank[4])
-            + float(ap_ratio[4]) / 100.0 * AP
-        )
+        assert total == pytest.approx(float(per_level[LEVEL - 1]) + float(per_rank[4]) + float(ap_ratio[4]) / 100.0 * AP)
 
     def test_the_level_term_is_what_moves(self) -> None:
         """Without the level the row prices its per-level term at rank 5."""
@@ -81,9 +71,7 @@ class TestMixedRowSummation:
         per_level = _values(leveling, 0)
         priced_at_rank = sum_modifiers(leveling, 5, dict(STATS))
         priced_at_level = sum_modifiers(leveling, 5, dict(STATS), level=LEVEL)
-        assert priced_at_level - priced_at_rank == pytest.approx(
-            float(per_level[LEVEL - 1]) - float(per_level[4])
-        )
+        assert priced_at_level - priced_at_rank == pytest.approx(float(per_level[LEVEL - 1]) - float(per_level[4]))
 
     @pytest.mark.parametrize(
         ("champion", "slot", "attribute"),
@@ -94,31 +82,19 @@ class TestMixedRowSummation:
             ("Azir", "W", "Magic Damage"),
         ],
     )
-    def test_other_mixed_rows_price_their_level_term_at_the_level(
-        self, champion: str, slot: str, attribute: str
-    ) -> None:
+    def test_other_mixed_rows_price_their_level_term_at_the_level(self, champion: str, slot: str, attribute: str) -> None:
         ability, leveling = _row(champion, slot, attribute)
-        per_level = next(
-            modifier["values"]
-            for modifier in leveling["modifiers"]
-            if len(modifier.get("values") or []) >= 18
-        )
+        per_level = next(modifier["values"] for modifier in leveling["modifiers"] if len(modifier.get("values") or []) >= 18)
         rank = 3 if slot == "R" else 5
-        moved = extract_named(
-            ability, attribute, rank, dict(STATS), level=LEVEL
-        ) - extract_named(ability, attribute, rank, dict(STATS))
-        assert moved == pytest.approx(
-            float(per_level[LEVEL - 1]) - float(per_level[rank - 1])
-        )
+        moved = extract_named(ability, attribute, rank, dict(STATS), level=LEVEL) - extract_named(ability, attribute, rank, dict(STATS))
+        assert moved == pytest.approx(float(per_level[LEVEL - 1]) - float(per_level[rank - 1]))
 
     def test_a_pure_rank_row_is_unmoved_by_the_level(self) -> None:
         """Aatrox Q is five values per rank and nothing else."""
         attribute = "First Cast Damage"
         ability, leveling = _row("Aatrox", "Q", attribute)
         assert max(len(m.get("values") or []) for m in leveling["modifiers"]) == 5
-        assert extract_named(
-            ability, attribute, 5, dict(STATS), level=LEVEL
-        ) == extract_named(ability, attribute, 5, dict(STATS))
+        assert extract_named(ability, attribute, 5, dict(STATS), level=LEVEL) == extract_named(ability, attribute, 5, dict(STATS))
 
 
 class TestCooldownAxis:
@@ -128,22 +104,16 @@ class TestCooldownAxis:
         ability = load_public_champion("Aphelios")["abilities"]["Q"][1]
         values = ability["cooldown"]["modifiers"][0]["values"]
         assert len(values) >= 18
-        assert extract_cooldown(ability, 1, level=LEVEL) == pytest.approx(
-            float(values[LEVEL - 1])
-        )
+        assert extract_cooldown(ability, 1, level=LEVEL) == pytest.approx(float(values[LEVEL - 1]))
 
     def test_a_six_rank_cooldown_stays_on_the_rank_axis(self) -> None:
         """Jayce's abilities really do have six ranks — the guard case."""
         ability = load_public_champion("Jayce")["abilities"]["Q"][0]
         values = ability["cooldown"]["modifiers"][0]["values"]
         assert len(values) == 6
-        assert extract_cooldown(ability, 6, level=LEVEL) == pytest.approx(
-            float(values[5])
-        )
+        assert extract_cooldown(ability, 6, level=LEVEL) == pytest.approx(float(values[5]))
 
     def test_a_rank_cooldown_falls_with_rank(self) -> None:
         ability = load_public_champion("Thresh")["abilities"]["Q"][0]
         values = ability["cooldown"]["modifiers"][0]["values"]
-        assert extract_cooldown(ability, 5, level=LEVEL) == pytest.approx(
-            float(values[4])
-        )
+        assert extract_cooldown(ability, 5, level=LEVEL) == pytest.approx(float(values[4]))

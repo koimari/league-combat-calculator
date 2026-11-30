@@ -12,11 +12,13 @@ from .data_registry import data_version, store_for_generation
 
 _ABILITY_ATOMS_MEMO: dict[tuple[int, str], dict[str, tuple[dict, ...]]] = {}
 
+
 @dataclass(frozen=True)
 class AbilityAtomQuery:
     source: str
     behavior: str
     evidence_prefix: str
+
 
 def _ability_atoms(champion_name: str, champion_data: Mapping[str, Any]) -> dict[str, tuple[dict, ...]]:
     key = (data_version(), champion_name)
@@ -27,12 +29,14 @@ def _ability_atoms(champion_name: str, champion_data: Mapping[str, Any]) -> dict
     store_for_generation(_ABILITY_ATOMS_MEMO, key, rows)
     return rows
 
+
 def _valid_atom_hash(atom: Mapping[str, Any]) -> bool:
-    record = {key: atom.get(key) for key in ("atom_id", "behavior", "source", "name", "values", "units", "evidence",)}
+    record = {key: atom.get(key) for key in ("atom_id", "behavior", "source", "name", "values", "units", "evidence")}
     expected = hashlib.sha256(json.dumps(record, sort_keys=True, separators=(",", ":")).encode()).hexdigest()[:16]
     return str(atom.get("hash", "")) == expected
 
-def required_ability_atom(champion_name: str, champion_data: Mapping[str, Any], slot: str, *, query: AbilityAtomQuery,) -> dict[str, Any]:
+
+def required_ability_atom(champion_name: str, champion_data: Mapping[str, Any], slot: str, *, query: AbilityAtomQuery) -> dict[str, Any]:
     candidates = [
         atom
         for atom in _ability_atoms(champion_name, champion_data).get(slot, ())
@@ -42,9 +46,7 @@ def required_ability_atom(champion_name: str, champion_data: Mapping[str, Any], 
     ]
     if len(candidates) != 1:
         raise KeyError(
-            f"ability atom {champion_name}.{slot} {query.source!r} "
-            f"{query.evidence_prefix!r} "
-            f"resolved {len(candidates)} rows"
+            f"ability atom {champion_name}.{slot} {query.source!r} " f"{query.evidence_prefix!r} " f"resolved {len(candidates)} rows"
         )
     atom = candidates[0]
     values = atom.get("values")
@@ -59,8 +61,10 @@ def required_ability_atom(champion_name: str, champion_data: Mapping[str, Any], 
         raise ValueError(f"ability atom {query.source!r} has invalid provenance")
     return dict(atom)
 
+
 def atom_receipt(atom: Mapping[str, Any]) -> dict[str, Any]:
-    return {key: atom[key] for key in ("atom_id", "behavior", "source", "values", "units", "evidence", "hash",)}
+    return {key: atom[key] for key in ("atom_id", "behavior", "source", "values", "units", "evidence", "hash")}
+
 
 def ranked_ability_atom_value(atom: Mapping[str, Any], rank: int, *, source: str) -> float:
     if isinstance(rank, bool) or rank < 1:
@@ -72,6 +76,7 @@ def ranked_ability_atom_value(atom: Mapping[str, Any], rank: int, *, source: str
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(f"ability atom {source!r} rank {rank} is not numeric")
     return float(value)
+
 
 def required_ranked_attribute_atom(
     champion_name: str,
@@ -103,23 +108,22 @@ def required_ranked_attribute_atom(
                 seen += 1
                 continue
             modifiers = leveling.get("modifiers", [])
-            if (not isinstance(modifiers, list) or modifier_index < 0 or modifier_index >= len(modifiers)):
+            if not isinstance(modifiers, list) or modifier_index < 0 or modifier_index >= len(modifiers):
                 raise KeyError(
-                    f"ability atom {champion_name}.{slot}[{entry_index}]"
-                    f" attribute {attribute!r} modifier {modifier_index} is missing"
+                    f"ability atom {champion_name}.{slot}[{entry_index}]" f" attribute {attribute!r} modifier {modifier_index} is missing"
                 )
             source = (
-                f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]"
-                f".leveling[{leveling_index}].modifiers[{modifier_index}]"
+                f"{champion_name}.{slot}[{entry_index}].effects[{effect_index}]" f".leveling[{leveling_index}].modifiers[{modifier_index}]"
             )
             atom = required_ability_atom(
                 champion_name,
                 champion_data,
                 slot,
-                query=AbilityAtomQuery(source=source, behavior="ability", evidence_prefix=f"{attribute}@",),
+                query=AbilityAtomQuery(source=source, behavior="ability", evidence_prefix=f"{attribute}@"),
             )
             return ranked_ability_atom_value(atom, rank, source=source), atom
     raise KeyError(f"ability atom {champion_name}.{slot}[{entry_index}] attribute " f"{attribute!r} occurrence {occurrence} is missing")
+
 
 REQUIRED = object()
 
@@ -228,6 +232,7 @@ ABILITY_PAYLOAD_SCHEMA: Mapping[str, Mapping[str, Any]] = MappingProxyType(
 
 _MISSING = object()
 
+
 def ability_field(payload: Mapping[str, Any], key: str, *, form: str = "ability") -> Any:
     value = payload.get(key, _MISSING)
     if value is not _MISSING and value is not None:
@@ -239,13 +244,16 @@ def ability_field(payload: Mapping[str, Any], key: str, *, form: str = "ability"
         raise KeyError(f"ability payload {payload.get('name') or form!r} is missing " f"required field {key!r}")
     return declared
 
+
 def ability_payload(ability_damages: Mapping[str, Any], slot: str) -> Mapping[str, Any]:
     payload = ability_damages.get(slot)
     return payload if isinstance(payload, Mapping) else EMPTY_PAYLOAD
 
+
 def ability_sub_payload(payload: Mapping[str, Any], key: str, *, form: str = "ability") -> Mapping[str, Any]:
     nested = ability_field(payload, key, form=form)
     return nested if isinstance(nested, Mapping) else EMPTY_PAYLOAD
+
 
 def declared_payload(ability_damages: Mapping[str, Any], mechanic: str, *, one: str) -> tuple[str, Mapping[str, Any]] | None:
     found = [
@@ -259,6 +267,7 @@ def declared_payload(ability_damages: Mapping[str, Any], mechanic: str, *, one: 
         raise ValueError(f"Two slots declare {mechanic} (" + ", ".join(name for name, _ in found) + f"); {one}")
     return found[0]
 
+
 def required_declaration(payload: Mapping[str, Any], key: str, *, owner: str, mechanic: str) -> Any:
     value = payload.get(key)
     if value is None:
@@ -268,8 +277,18 @@ def required_declaration(payload: Mapping[str, Any], key: str, *, owner: str, me
         )
     return value
 
+
 __all__ = [
-    'ABILITY_PAYLOAD_SCHEMA', 'EMPTY_PAYLOAD', 'REQUIRED', 'AbilityAtomQuery', 'ability_field', 'ability_payload',
-    'ability_sub_payload', 'declared_payload', 'ranked_ability_atom_value', 'required_ability_atom', 'required_declaration',
-    'required_ranked_attribute_atom',
+    "ABILITY_PAYLOAD_SCHEMA",
+    "EMPTY_PAYLOAD",
+    "REQUIRED",
+    "AbilityAtomQuery",
+    "ability_field",
+    "ability_payload",
+    "ability_sub_payload",
+    "declared_payload",
+    "ranked_ability_atom_value",
+    "required_ability_atom",
+    "required_declaration",
+    "required_ranked_attribute_atom",
 ]

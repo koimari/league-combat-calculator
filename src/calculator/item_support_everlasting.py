@@ -6,7 +6,9 @@ from typing import Any
 from .ally_packet_shape import _MISSING, _packet
 from .item_behavior import AllyProducer, PacketKind
 from .item_effects import (
-    AUTHORIZED_MANA_GATE_STATUSES, ITEM_INPUT_OPTIONS, fimbulwinter_mana_gate_authority,
+    AUTHORIZED_MANA_GATE_STATUSES,
+    ITEM_INPUT_OPTIONS,
+    fimbulwinter_mana_gate_authority,
     fimbulwinter_nearby_enemy_range_authority,
 )
 from .spatial import SPATIAL_UNAVAILABLE, enemies_within_range
@@ -17,13 +19,12 @@ from .support_event_view import _cc_event_stream, _current_mana_at, _mana_input
 from .survival.actions import event_timestamp
 from .survival.phases import TransitionRank
 
+
 def _authorized_mana_threshold(mana_gate: Mapping[str, Any]) -> float:
     if mana_gate["status"] not in AUTHORIZED_MANA_GATE_STATUSES:
         raise ValueError("Fimbulwinter Everlasting mana gate has an unsupported " f"authority status: {mana_gate['status']!r}")
     threshold_ratio, threshold_reason = _mana_input(
-        mana_gate["threshold_ratio"],
-        missing_reason="missing_mana_threshold_ratio",
-        invalid_reason="invalid_mana_threshold_ratio",
+        mana_gate["threshold_ratio"], missing_reason="missing_mana_threshold_ratio", invalid_reason="invalid_mana_threshold_ratio"
     )
     if threshold_reason is not None or threshold_ratio is None:
         raise ValueError("script-authorized Fimbulwinter mana gate requires a valid " "threshold_ratio")
@@ -31,12 +32,14 @@ def _authorized_mana_threshold(mana_gate: Mapping[str, Any]) -> float:
         raise ValueError("script-authorized Fimbulwinter mana gate requires an exact " "comparison contract")
     return threshold_ratio
 
+
 def _range_multiplier(attacker: Any, all_actors: Any, range_authority: Mapping[str, Any]) -> tuple[int, str | None, float]:
     nearby_count, spatial_reason = enemies_within_range(attacker, all_actors, range_authority["range_units"])
     if spatial_reason is not None:
         return 0, spatial_reason, 1.0
-    multiplier = (range_authority["multiplier"] if nearby_count >= range_authority["minimum_enemy_count"] else 1.0)
+    multiplier = range_authority["multiplier"] if nearby_count >= range_authority["minimum_enemy_count"] else 1.0
     return nearby_count, None, multiplier
+
 
 def _everlasting_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
     everlasting = ctx.producer(AllyProducer.EVERLASTING)
@@ -55,9 +58,7 @@ def _everlasting_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         champion_stats = attacker.stats
     raw_maximum_mana = champion_stats.get("max_mana", attacker.stats.get("max_mana", _MISSING))
     maximum_mana, maximum_mana_reason = _mana_input(
-        raw_maximum_mana,
-        missing_reason="missing_maximum_mana",
-        invalid_reason="invalid_maximum_mana",
+        raw_maximum_mana, missing_reason="missing_maximum_mana", invalid_reason="invalid_maximum_mana"
     )
     raw_current_mana = attacker.stats.get("mana", _MISSING)
     mana_gate = fimbulwinter_mana_gate_authority()
@@ -174,8 +175,7 @@ def _everlasting_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
                 )
             )
         amount = (
-            everlasting.value("everlasting_base_shield")
-            + current_mana * everlasting.value("everlasting_current_mana_ratio")
+            everlasting.value("everlasting_base_shield") + current_mana * everlasting.value("everlasting_current_mana_ratio")
         ) * multiplier
         cooldown_state.start(EventStamp(time))
         packets.append(

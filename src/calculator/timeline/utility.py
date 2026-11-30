@@ -8,10 +8,9 @@ from ..item_coverage import ATTACKER_LANES, item_model_coverage
 from ..roster_composition import Combatant
 from .records import SECONDARY_TARGETING_KINDS
 
+
 def _utility_outcome_receipt(
-    actor: Combatant,
-    support_events: Iterable[Mapping[str, Any]],
-    outgoing_events: Iterable[Mapping[str, Any]],
+    actor: Combatant, support_events: Iterable[Mapping[str, Any]], outgoing_events: Iterable[Mapping[str, Any]]
 ) -> dict[str, Any]:
     authored = list(support_events)
     support = [
@@ -30,10 +29,7 @@ def _utility_outcome_receipt(
     )
     slow = [event for event in support if is_packet_kind(event, PacketKind.SLOW)]
     slow_resistance = [
-        event
-        for event in support
-        if is_packet_kind(event, PacketKind.MOVEMENT)
-        and event.get("slow_resist_percent") is not None
+        event for event in support if is_packet_kind(event, PacketKind.MOVEMENT) and event.get("slow_resist_percent") is not None
     ]
     economy = [event for event in support if is_packet_kind(event, PacketKind.ECONOMY)]
     vision = [event for event in support if is_packet_kind(event, PacketKind.VISION)]
@@ -47,8 +43,7 @@ def _utility_outcome_receipt(
         for event in movement
     )
     slow_percent_seconds = sum(
-        abs(float(event.get("slow_percent", event.get("amount", 0.0)) or 0.0))
-        * max(0.0, float(event.get("duration", 0.0) or 0.0))
+        abs(float(event.get("slow_percent", event.get("amount", 0.0)) or 0.0)) * max(0.0, float(event.get("duration", 0.0) or 0.0))
         for event in slow
     )
     targeting = [event.get("targeting") for event in outgoing_events if isinstance(event.get("targeting"), Mapping)]
@@ -87,8 +82,7 @@ def _utility_outcome_receipt(
             "event_count": len(slow_resistance),
             "percent_seconds": round(
                 sum(
-                    abs(float(event.get("slow_resist_percent", 0.0) or 0.0))
-                    * max(0.0, float(event.get("duration", 0.0) or 0.0))
+                    abs(float(event.get("slow_resist_percent", 0.0) or 0.0)) * max(0.0, float(event.get("duration", 0.0) or 0.0))
                     for event in slow_resistance
                 ),
                 6,
@@ -98,8 +92,7 @@ def _utility_outcome_receipt(
             "event_count": len(damage_modifiers),
             "ratio_seconds": round(
                 sum(
-                    max(0.0, float(event.get("amount", 0.0) or 0.0))
-                    * max(0.0, float(event.get("duration", 0.0) or 0.0))
+                    max(0.0, float(event.get("amount", 0.0) or 0.0)) * max(0.0, float(event.get("duration", 0.0) or 0.0))
                     for event in damage_reduction
                 ),
                 6,
@@ -109,7 +102,7 @@ def _utility_outcome_receipt(
                     "source": str(event.get("source", "")),
                     "multiplier": round(float(event.get("multiplier", 1.0) or 1.0), 6),
                     "duration": round(max(0.0, float(event.get("duration", 0.0) or 0.0)), 6),
-                    "expires_at": round(float(event.get("time", 0.0)) + max(0.0, float(event.get("duration", 0.0) or 0.0)), 6,),
+                    "expires_at": round(float(event.get("time", 0.0)) + max(0.0, float(event.get("duration", 0.0) or 0.0)), 6),
                 }
                 for event in damage_modifiers
                 if float(event.get("multiplier", 1.0) or 1.0) < 1.0
@@ -117,27 +110,26 @@ def _utility_outcome_receipt(
         },
         "economy": {
             "event_count": len(economy),
-            "gold": round(sum(float(event.get("gold_amount", event.get("amount", 0.0)) or 0.0) for event in economy), 6,),
+            "gold": round(sum(float(event.get("gold_amount", event.get("amount", 0.0)) or 0.0) for event in economy), 6),
         },
         "vision": {
             "event_count": len(vision),
-            "ward_uses": round(sum(float(event.get("ward_uses", event.get("amount", 0.0)) or 0.0) for event in vision), 6,),
+            "ward_uses": round(sum(float(event.get("ward_uses", event.get("amount", 0.0)) or 0.0) for event in vision), 6),
             "blackout": {
                 "event_count": len(blackout),
-                "trigger_windows": round(sum(float(event.get("blackout_trigger_windows", 0.0) or 0.0) for event in blackout), 6,),
+                "trigger_windows": round(sum(float(event.get("blackout_trigger_windows", 0.0) or 0.0) for event in blackout), 6),
             },
         },
         "resource": {
             "event_count": len(resource),
-            "bonus_mana": round(sum(float(event.get("amount", 0.0) or 0.0) for event in resource), 6,),
+            "bonus_mana": round(sum(float(event.get("amount", 0.0) or 0.0) for event in resource), 6),
         },
         "multi_target": {
             "packet_count": len(secondary),
             "allocated_packet_count": sum(1 for row in secondary if row.get("allocated_target_index") is not None),
         },
         "scored_support_amount": round(
-            sum(float(event.get("applied_amount", 0.0) or 0.0) for event in support if event.get("kind") not in {"economy", "vision"}),
-            6,
+            sum(float(event.get("applied_amount", 0.0) or 0.0) for event in support if event.get("kind") not in {"economy", "vision"}), 6
         ),
         "item_coverage": [
             {

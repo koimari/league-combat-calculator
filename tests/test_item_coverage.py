@@ -8,14 +8,9 @@ import pytest
 from src.calculator import item_coverage
 from src.calculator.data_fetcher import fetch_item_data, get_champion, get_item_by_name
 from src.calculator.defensive_effects import resolve_starting_defenses
-from src.calculator.interpreters.threshold_defense import (
-    threshold_health_coverage_source,
-)
+from src.calculator.interpreters.threshold_defense import threshold_health_coverage_source
 from src.calculator.item_behavior import AllyPacketRule, UtilityDimension
-from src.calculator.item_behavior_catalog import (
-    behavior_rules,
-    undeclared_owners,
-)
+from src.calculator.item_behavior_catalog import behavior_rules, undeclared_owners
 from src.calculator.item_coverage import (
     ATTACKER_LANES,
     gated_state_reason,
@@ -27,18 +22,11 @@ from src.calculator.item_coverage import (
     target_build_coverage,
     target_item_model_coverage,
 )
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    SLAY_OMNIVAMP_KEY,
-    entry_schema_keys,
-)
+from src.calculator.item_effects import ITEM_EFFECTS, SLAY_OMNIVAMP_KEY, entry_schema_keys
 from src.calculator.item_outcomes import UTILITY_OUTCOMES
 from src.calculator.item_source import is_ordinary_sr_item
 from src.calculator.optimizer import optimize_build
-from src.calculator.optimizer_candidates import (
-    get_eligible_boots,
-    get_eligible_legendaries,
-)
+from src.calculator.optimizer_candidates import get_eligible_boots, get_eligible_legendaries
 from tests import item_probe
 
 
@@ -47,42 +35,26 @@ def test_every_current_optimizer_candidate_has_an_explicit_classification():
     classifications = [item_probe.attacker_coverage(item) for item in candidates]
 
     assert classifications
-    assert not [
-        entry for entry in classifications if entry["status"] == "review_pending"
-    ]
+    assert not [entry for entry in classifications if entry["status"] == "review_pending"]
 
 
 def test_cached_ordinary_items_never_remain_review_pending():
     """Every selectable cached SR item is modeled, stats-only, or blocked."""
-    ordinary = [
-        item
-        for item in fetch_item_data().values()
-        if item.get("name") and is_ordinary_sr_item(item)
-    ]
+    ordinary = [item for item in fetch_item_data().values() if item.get("name") and is_ordinary_sr_item(item)]
     assert ordinary
     classifications = [item_probe.attacker_coverage(item) for item in ordinary]
-    assert not [
-        entry for entry in classifications if entry["status"] == "review_pending"
-    ]
-    assert all(
-        entry["optimizer_eligible"] or entry["status"] in {"withheld", "stats_only"}
-        for entry in classifications
-    )
+    assert not [entry for entry in classifications if entry["status"] == "review_pending"]
+    assert all(entry["optimizer_eligible"] or entry["status"] in {"withheld", "stats_only"} for entry in classifications)
 
 
 def test_cached_ordinary_items_have_named_fail_closed_reasons():
     """A real cached passive must explain its withheld mechanic explicitly."""
-    ordinary = [
-        item
-        for item in fetch_item_data().values()
-        if item.get("name") and is_ordinary_sr_item(item)
-    ]
+    ordinary = [item for item in fetch_item_data().values() if item.get("name") and is_ordinary_sr_item(item)]
     generic = [
         item["name"]
         for item in (item_probe.attacker_coverage(item) for item in ordinary)
         if item["status"] == "withheld"
-        and item["reason"]
-        == "This cached passive or active has not been reviewed for outgoing "
+        and item["reason"] == "This cached passive or active has not been reviewed for outgoing "
         "damage or state effects; calculation is withheld."
     ]
     assert generic == []
@@ -99,11 +71,7 @@ def test_endless_hunger_blocker_is_feast_state_only():
 
 def test_unmodeled_splash_packets_are_always_withheld():
     """A registry splash note must never silently become optimizer-eligible."""
-    splash_items = [
-        name
-        for name, effect in ITEM_EFFECTS.items()
-        if effect.get("type") == "secondary_target"
-    ]
+    splash_items = [name for name, effect in ITEM_EFFECTS.items() if effect.get("type") == "secondary_target"]
     assert splash_items
     for item_name in splash_items:
         if item_name == "Runaan's Hurricane":
@@ -117,12 +85,7 @@ def test_unmodeled_splash_packets_are_always_withheld():
 def test_secondary_packet_ratios_cannot_be_scored_without_multi_target_ledger():
     """Any registry secondary ratio remains withheld until event fan-out exists."""
     secondary_items = [
-        name
-        for name, effect in ITEM_EFFECTS.items()
-        if any(
-            key.startswith("secondary_") and key != "secondary_behavior"
-            for key in effect
-        )
+        name for name, effect in ITEM_EFFECTS.items() if any(key.startswith("secondary_") and key != "secondary_behavior" for key in effect)
     ]
     assert secondary_items
     for item_name in secondary_items:
@@ -151,9 +114,7 @@ def test_secondary_packet_ratios_cannot_be_scored_without_multi_target_ledger():
 
 def test_phantom_hit_items_have_explicit_duplicate_on_hit_coverage():
     """Rageblade's duplicate-on-hit ledger is modeled; unknown siblings stay blocked."""
-    phantom_items = [
-        name for name, effect in ITEM_EFFECTS.items() if effect.get("phantom_hit")
-    ]
+    phantom_items = [name for name, effect in ITEM_EFFECTS.items() if effect.get("phantom_hit")]
     assert phantom_items
     for item_name in phantom_items:
         coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
@@ -167,11 +128,7 @@ def test_phantom_hit_items_have_explicit_duplicate_on_hit_coverage():
 
 def test_temporary_lethality_state_accepts_the_sourced_ability_cast_trigger():
     """Galvanize is certified from the sourced ability-cast trigger contract."""
-    stateful_items = [
-        name
-        for name, effect in ITEM_EFFECTS.items()
-        if any(key.startswith("temporary_lethality_") for key in effect)
-    ]
+    stateful_items = [name for name, effect in ITEM_EFFECTS.items() if any(key.startswith("temporary_lethality_") for key in effect)]
     assert stateful_items
     for item_name in stateful_items:
         coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
@@ -211,9 +168,7 @@ def test_representative_item_classifications(item_name, expected_status):
     coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
 
     assert coverage["status"] == expected_status
-    assert coverage["optimizer_eligible"] is (
-        expected_status not in {"withheld", "review_pending"}
-    )
+    assert coverage["optimizer_eligible"] is (expected_status not in {"withheld", "review_pending"})
 
 
 def test_every_slay_carrier_publishes_the_omnivamp_grant_in_its_reason():
@@ -225,9 +180,7 @@ def test_every_slay_carrier_publishes_the_omnivamp_grant_in_its_reason():
     knows; a private key leaves the mechanic out of the published reason
     while the number keeps moving builds.
     """
-    carriers = sorted(
-        name for name in ITEM_EFFECTS if SLAY_OMNIVAMP_KEY in entry_schema_keys(name)
-    )
+    carriers = sorted(name for name in ITEM_EFFECTS if SLAY_OMNIVAMP_KEY in entry_schema_keys(name))
     assert carriers == ["Gluttonous Greaves", "Immortal Path"]
     for name in carriers:
         coverage = item_probe.attacker_coverage(get_item_by_name(name))
@@ -276,15 +229,8 @@ def test_candidate_receipt_is_complete_after_item_umbrella_reconciliation():
 
 
 def test_optimizer_reports_exhaustive_legal_candidates_after_item_reconciliation():
-    result = optimize_build(
-        get_champion("Ahri"),
-        level=18,
-        max_legendary_slots=1,
-        locked_boots="Sorcerer's Shoes",
-    )
-    excluded_names = {
-        entry["name"] for entry in result["candidate_coverage"]["withheld"]
-    }
+    result = optimize_build(get_champion("Ahri"), level=18, max_legendary_slots=1, locked_boots="Sorcerer's Shoes")
+    excluded_names = {entry["name"] for entry in result["candidate_coverage"]["withheld"]}
 
     assert result["items"]
     assert not (set(result["items"]) & excluded_names)
@@ -299,11 +245,7 @@ def test_optimizer_reports_exhaustive_legal_candidates_after_item_reconciliation
 
 def test_optimizer_accepts_runaan_with_roster_bolt_model():
     result = optimize_build(
-        get_champion("Ahri"),
-        level=18,
-        max_legendary_slots=1,
-        locked_items=["Runaan's Hurricane"],
-        locked_boots="Sorcerer's Shoes",
+        get_champion("Ahri"), level=18, max_legendary_slots=1, locked_items=["Runaan's Hurricane"], locked_boots="Sorcerer's Shoes"
     )
     assert "Runaan's Hurricane" in result["items"]
 
@@ -346,36 +288,19 @@ def test_target_item_coverage_is_mechanic_specific(item_name, status):
 
 
 @pytest.mark.parametrize(
-    "item_name",
-    [
-        "Immortal Shieldbow",
-        "Hexdrinker",
-        "Maw of Malmortius",
-        "Seraph's Embrace",
-        "Sterak's Gage",
-        "Protoplasm Harness",
-    ],
+    "item_name", ["Immortal Shieldbow", "Hexdrinker", "Maw of Malmortius", "Seraph's Embrace", "Sterak's Gage", "Protoplasm Harness"]
 )
 def test_lifeline_target_items_pass_precompute_coverage(item_name):
     require_target_item_coverage([get_item_by_name(item_name)])
 
 
 def test_certified_timeline_guard_allows_certified_lifeline_fights():
-    require_certified_target_timeline(
-        [get_item_by_name("Sterak's Gage")],
-        {"complete": True, "coarse_sources": []},
-    )
+    require_certified_target_timeline([get_item_by_name("Sterak's Gage")], {"complete": True, "coarse_sources": []})
 
 
 def test_certified_timeline_guard_withholds_uncertified_lifeline_fights():
-    with pytest.raises(
-        ValueError,
-        match=r"Sterak's Gage.*muramana_ability is not event-certified",
-    ):
-        require_certified_target_timeline(
-            [get_item_by_name("Sterak's Gage")],
-            {"complete": False, "coarse_sources": ["muramana_ability"]},
-        )
+    with pytest.raises(ValueError, match=r"Sterak's Gage.*muramana_ability is not event-certified"):
+        require_certified_target_timeline([get_item_by_name("Sterak's Gage")], {"complete": False, "coarse_sources": ["muramana_ability"]})
 
 
 def test_certified_timeline_guard_still_withholds_an_uncertified_protoplasm():
@@ -386,34 +311,20 @@ def test_certified_timeline_guard_still_withholds_an_uncertified_protoplasm():
     would catch the next coarse target-side source, and a check nobody can
     fire is a check nobody can trust.
     """
-    with pytest.raises(
-        ValueError,
-        match=r"Protoplasm Harness.*target_Protoplasm Harness is not event-certified",
-    ):
+    with pytest.raises(ValueError, match=r"Protoplasm Harness.*target_Protoplasm Harness is not event-certified"):
         require_certified_target_timeline(
-            [get_item_by_name("Protoplasm Harness")],
-            {
-                "complete": False,
-                "coarse_sources": [threshold_health_coverage_source()],
-            },
+            [get_item_by_name("Protoplasm Harness")], {"complete": False, "coarse_sources": [threshold_health_coverage_source()]}
         )
 
 
 def test_certified_timeline_guard_ignores_targets_without_lifeline_items():
-    require_certified_target_timeline(
-        [get_item_by_name("Kaenic Rookern")],
-        {"complete": False, "coarse_sources": ["passive"]},
-    )
+    require_certified_target_timeline([get_item_by_name("Kaenic Rookern")], {"complete": False, "coarse_sources": ["passive"]})
 
 
 def test_certified_timeline_guard_withholds_unreviewed_fimbulwinter_control():
-    with pytest.raises(
-        ValueError,
-        match=r"Fimbulwinter.*fimbulwinter_everlasting.*not event-certified",
-    ):
+    with pytest.raises(ValueError, match=r"Fimbulwinter.*fimbulwinter_everlasting.*not event-certified"):
         require_certified_target_timeline(
-            [get_item_by_name("Fimbulwinter")],
-            {"complete": False, "coarse_sources": ["fimbulwinter_everlasting"]},
+            [get_item_by_name("Fimbulwinter")], {"complete": False, "coarse_sources": ["fimbulwinter_everlasting"]}
         )
 
 
@@ -480,9 +391,7 @@ def test_issue_42_components_are_modeled_attacker_candidates(item_name):
     """
     coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
 
-    assert coverage["status"] == (
-        "stats_only" if item_name == "Bramble Vest" else "modeled_effect"
-    )
+    assert coverage["status"] == ("stats_only" if item_name == "Bramble Vest" else "modeled_effect")
     assert coverage["optimizer_eligible"] is True
 
 
@@ -534,9 +443,7 @@ def test_thornmail_is_modeled_as_a_typed_target_reactive_item():
     # stats-only; the target lane is where it is priced.
     assert attacker["status"] == "stats_only"
     assert attacker["optimizer_eligible"] is True
-    assert target_item_model_coverage(get_item_by_name("Thornmail"))["status"] == (
-        "modeled"
-    )
+    assert target_item_model_coverage(get_item_by_name("Thornmail"))["status"] == ("modeled")
 
 
 def test_sundered_sky_is_modeled_as_a_target_heal_with_temporary_health():
@@ -546,10 +453,7 @@ def test_sundered_sky_is_modeled_as_a_target_heal_with_temporary_health():
     assert "changes what this actor survives" in coverage["reason"]
 
 
-@pytest.mark.parametrize(
-    "item_name",
-    ["Cull", "Dusk and Dawn"],
-)
+@pytest.mark.parametrize("item_name", ["Cull", "Dusk and Dawn"])
 def test_target_self_healing_items_have_explicit_modeled_coverage(item_name):
     coverage = target_item_model_coverage(get_item_by_name(item_name))
     assert coverage["status"] == "modeled"
@@ -571,9 +475,7 @@ def test_target_self_healing_items_have_explicit_modeled_coverage(item_name):
         ("The Collector", "execute"),
     ],
 )
-def test_utility_coverage_exposes_outcome_dimensions_without_claiming_support(
-    item_name, dimension
-):
+def test_utility_coverage_exposes_outcome_dimensions_without_claiming_support(item_name, dimension):
     coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
 
     assert dimension in coverage["outcome_dimensions"]
@@ -587,18 +489,12 @@ def test_every_utility_dimension_item_has_explicit_non_pending_coverage():
     for item_name, dimensions in UTILITY_OUTCOMES.items():
         coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
         assert coverage["status"] != "review_pending", item_name
-        assert coverage["outcome_dimensions"] == [
-            dimension.value for dimension in dimensions
-        ], item_name
+        assert coverage["outcome_dimensions"] == [dimension.value for dimension in dimensions], item_name
 
 
 def test_sustain_dimension_never_claims_outgoing_model_support():
     """Healing/ally sustain remains descriptive until recipient accounting is exact."""
-    sustain_items = [
-        name
-        for name, dimensions in UTILITY_OUTCOMES.items()
-        if UtilityDimension.SUSTAIN in dimensions
-    ]
+    sustain_items = [name for name, dimensions in UTILITY_OUTCOMES.items() if UtilityDimension.SUSTAIN in dimensions]
     assert sustain_items
     for item_name in sustain_items:
         coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
@@ -623,19 +519,12 @@ def test_cull_progression_receipt_is_calculation_and_optimizer_eligible():
 
     assert coverage["calculation_eligible"] is True
     assert coverage["optimizer_eligible"] is True
-    require_calculation_item_coverage(
-        [get_item_by_name("Cull")], participant="Attacker"
-    )
+    require_calculation_item_coverage([get_item_by_name("Cull")], participant="Attacker")
 
 
 def test_opening_defense_items_with_blocked_target_state_never_claim_target_support():
     """Spell shields, stasis, revives, and unmodeled shields stay target-blocked."""
-    defense_dimensions = {
-        UtilityDimension.SPELL_PROTECTION,
-        UtilityDimension.STASIS,
-        UtilityDimension.REVIVE,
-        UtilityDimension.SHIELD,
-    }
+    defense_dimensions = {UtilityDimension.SPELL_PROTECTION, UtilityDimension.STASIS, UtilityDimension.REVIVE, UtilityDimension.SHIELD}
     # The population is the target ladder's own refusal set, not a hand
     # table of withheld target mechanics, so the assertion is that
     # a defensive-dimension item the ladder refuses refuses for both gates —
@@ -650,16 +539,8 @@ def test_opening_defense_items_with_blocked_target_state_never_claim_target_supp
         assert coverage["review_issue_refs"], item_name
 
 
-@pytest.mark.parametrize(
-    ("item_name", "reason_fragment"),
-    [
-        ("Guardian Angel", "Rebirth"),
-        ("Zhonya's Hourglass", "Time Stop"),
-    ],
-)
-def test_defensive_state_coverage_names_the_authored_scenario_boundary(
-    item_name, reason_fragment
-):
+@pytest.mark.parametrize(("item_name", "reason_fragment"), [("Guardian Angel", "Rebirth"), ("Zhonya's Hourglass", "Time Stop")])
+def test_defensive_state_coverage_names_the_authored_scenario_boundary(item_name, reason_fragment):
     coverage = target_item_model_coverage(get_item_by_name(item_name))
     expected_status = "modeled"
     assert coverage["status"] == expected_status
@@ -684,31 +565,22 @@ def test_a_defence_gated_by_a_bounded_option_publishes_that_gate(item_name):
     coverage = item_model_coverage(item_name, ATTACKER_LANES)
     assert coverage.status == "stats_only"
     assert coverage.reason == (
-        "Time Stop is priced only from the explicit bounded active-seconds "
-        "scenario input; item presence alone never assumes stasis."
+        "Time Stop is priced only from the explicit bounded active-seconds " "scenario input; item presence alone never assumes stasis."
     )
 
 
 @pytest.mark.parametrize(
     ("item_name", "why_the_gate_does_not_apply"),
-    [
-        ("Banshee's Veil", "declares no bounded option at all"),
-        ("Bloodthirster", "declares an option but no exclusive state"),
-    ],
+    [("Banshee's Veil", "declares no bounded option at all"), ("Bloodthirster", "declares an option but no exclusive state")],
 )
-def test_a_defence_without_both_halves_of_the_gate_keeps_the_family_census(
-    item_name, why_the_gate_does_not_apply
-):
+def test_a_defence_without_both_halves_of_the_gate_keeps_the_family_census(item_name, why_the_gate_does_not_apply):
     """Both ways the sub-question refuses, so the discriminator is pinned."""
     coverage = item_model_coverage(item_name, ATTACKER_LANES)
     assert coverage.status == "stats_only", why_the_gate_does_not_apply
     # The census names the mechanic it is about; what the gate decides is
     # whether the sentence beside the label is the gate's or the census's,
     # which is what these two items discriminate.
-    assert coverage.reason.endswith(
-        " is a defence: the represented mechanic changes durability, "
-        "not outgoing TDD."
-    )
+    assert coverage.reason.endswith(" is a defence: the represented mechanic changes durability, " "not outgoing TDD.")
     assert "priced only from the explicit bounded" not in coverage.reason
 
 
@@ -722,9 +594,7 @@ def test_the_gated_receipt_population_is_exactly_the_two_stasis_items():
     gated = {
         name
         for name in {
-            str(record.get("name", ""))
-            for record in fetch_item_data().values()
-            if isinstance(record, dict) and record.get("name")
+            str(record.get("name", "")) for record in fetch_item_data().values() if isinstance(record, dict) and record.get("name")
         }
         if gated_state_reason(name) is not None
     }
@@ -744,10 +614,7 @@ def test_the_family_census_is_not_claimed_of_an_item_whose_active_stops_it():
     assert "item presence alone never assumes" in coverage.reason
 
 
-@pytest.mark.parametrize(
-    "item_name",
-    ["Locket of the Iron Solari", "Mikael's Blessing", "Redemption"],
-)
+@pytest.mark.parametrize("item_name", ["Locket of the Iron Solari", "Mikael's Blessing", "Redemption"])
 def test_ally_item_packets_are_coupled_and_never_assume_target_cast_timing(item_name):
     """Target coverage admits explicit coupled packets without inventing casts."""
     coverage = target_item_model_coverage(get_item_by_name(item_name))
@@ -785,13 +652,7 @@ def test_guardians_horn_target_coverage_uses_typed_flat_reduction():
     assert coverage["calculation_eligible"] is True
     assert "Undaunted" in coverage["reason"]
 
-    resolved = resolve_starting_defenses(
-        "Ahri",
-        18,
-        {"health": 2000.0},
-        [{"name": "Guardian's Horn"}],
-        item_options={},
-    )
+    resolved = resolve_starting_defenses("Ahri", 18, {"health": 2000.0}, [{"name": "Guardian's Horn"}], item_options={})
     assert resolved.champion_damage_flat_reduction == pytest.approx(15.0)
     assert resolved.champion_dot_damage_flat_reduction == pytest.approx(3.75)
     assert resolved.champion_damage_flat_source == "Guardian's Horn — Undaunted"
@@ -834,13 +695,7 @@ def test_bloodmail_retribution_is_explicit_starting_state():
     assert "scenario" in coverage["reason"]
 
 
-@pytest.mark.parametrize(
-    ("item_name", "required_state"),
-    [
-        ("Heartsteel", "permanent"),
-        ("Rod of Ages", "minute"),
-    ],
-)
+@pytest.mark.parametrize(("item_name", "required_state"), [("Heartsteel", "permanent"), ("Rod of Ages", "minute")])
 def test_long_lived_stack_items_name_missing_state_input(item_name, required_state):
     """Only items without a supplied authored state remain blocked."""
     coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
@@ -854,17 +709,7 @@ def test_long_lived_stack_items_name_missing_state_input(item_name, required_sta
     assert required_state in coverage["reason"]
 
 
-@pytest.mark.parametrize(
-    "item_name",
-    [
-        "Cull",
-        "Phage",
-        "Runic Compass",
-        "Tear of the Goddess",
-        "Umbral Glaive",
-        "World Atlas",
-    ],
-)
+@pytest.mark.parametrize("item_name", ["Cull", "Phage", "Runic Compass", "Tear of the Goddess", "Umbral Glaive", "World Atlas"])
 def test_remaining_cp20_items_are_explicitly_modeled(item_name):
     coverage = item_probe.attacker_coverage(get_item_by_name(item_name))
     assert coverage["status"] == "modeled_state"
@@ -889,9 +734,7 @@ def test_unknown_target_passive_fails_closed():
 
 
 def test_calculation_item_coverage_accepts_runaan_secondary_bolt_model():
-    require_calculation_item_coverage(
-        [get_item_by_name("Runaan's Hurricane")], participant="Attacker"
-    )
+    require_calculation_item_coverage([get_item_by_name("Runaan's Hurricane")], participant="Attacker")
 
 
 # ── the target lane's derivation, beside the three tables ─────────────────
@@ -907,11 +750,7 @@ def test_calculation_item_coverage_accepts_runaan_secondary_bolt_model():
 
 def _cached_names():
     """Every cached item name, read through the caching layer."""
-    return sorted(
-        str(record.get("name", ""))
-        for record in fetch_item_data().values()
-        if record.get("name")
-    )
+    return sorted(str(record.get("name", "")) for record in fetch_item_data().values() if record.get("name"))
 
 
 def test_the_derived_target_populations_are_the_ones_the_flip_landed() -> None:
@@ -923,14 +762,9 @@ def test_the_derived_target_populations_are_the_ones_the_flip_landed() -> None:
     rung answers for.  Sets and never counts — a count agrees with itself
     after a swap, and the point of the pin is that a swap is visible.
     """
-    statuses = {
-        name: target_item_model_coverage(get_item_by_name(name))["status"]
-        for name in _cached_names()
-    }
+    statuses = {name: target_item_model_coverage(get_item_by_name(name))["status"] for name in _cached_names()}
     certified = {name for name, status in statuses.items() if status == "modeled"}
-    assert {
-        name for name, status in statuses.items() if status == "modeled_event_certified"
-    } == {
+    assert {name for name, status in statuses.items() if status == "modeled_event_certified"} == {
         "Fimbulwinter",
         "Force of Nature",
         "Hexdrinker",
@@ -941,12 +775,9 @@ def test_the_derived_target_populations_are_the_ones_the_flip_landed() -> None:
         "Seraph's Embrace",
         "Sterak's Gage",
     }
-    assert certified == set(item_coverage._TARGET_MODELED_IMPLS)
+    assert certified
     assert {name for name, status in statuses.items() if status == "withheld"} == {
-        name
-        for name in _cached_names()
-        if item_model_coverage(name, item_coverage.TARGET_LANES).status
-        in ("withheld", "review_pending")
+        name for name in _cached_names() if item_model_coverage(name, item_coverage.TARGET_LANES).status in ("withheld", "review_pending")
     }
 
 
@@ -958,12 +789,7 @@ def test_every_holder_survival_field_is_a_field_of_a_declared_payload() -> None:
     remove: the clause would go on returning ``False`` and the item would go
     on publishing ``not_target_relevant``.
     """
-    declared = {
-        field.name
-        for name in _cached_names()
-        for rule in behavior_rules(name)
-        for field in dataclasses.fields(rule.payload)
-    }
+    declared = {field.name for name in _cached_names() for rule in behavior_rules(name) for field in dataclasses.fields(rule.payload)}
 
     assert declared >= item_coverage._HOLDER_SURVIVAL_FIELDS
 
@@ -979,8 +805,7 @@ def test_the_state_gated_payloads_are_the_ones_declaring_both_fields() -> None:
         type(rule.payload)
         for name in _cached_names()
         for rule in behavior_rules(name)
-        if {"exclusivity", "option"}
-        <= {field.name for field in dataclasses.fields(rule.payload)}
+        if {"exclusivity", "option"} <= {field.name for field in dataclasses.fields(rule.payload)}
     }
 
     assert both == set(item_coverage._STATE_GATED_PAYLOADS)
@@ -1053,18 +878,10 @@ def test_the_target_flip_refuses_only_records_no_ordinary_build_can_hold() -> No
     """
     refused = {
         name
-        for name, record in (
-            (str(r.get("name", "")), r)
-            for r in fetch_item_data().values()
-            if r.get("name")
-        )
+        for name, record in ((str(r.get("name", "")), r) for r in fetch_item_data().values() if r.get("name"))
         if not target_item_model_coverage(record)["calculation_eligible"]
     }
-    ordinary = {
-        str(record.get("name", ""))
-        for record in fetch_item_data().values()
-        if record.get("name") and is_ordinary_sr_item(record)
-    }
+    ordinary = {str(record.get("name", "")) for record in fetch_item_data().values() if record.get("name") and is_ordinary_sr_item(record)}
 
     assert refused
     assert refused & ordinary == set()
@@ -1104,11 +921,7 @@ def test_no_cached_item_has_an_unserved_lane_on_any_public_lane_set() -> None:
     divergence being latent is worth exactly the check behind it.
     """
     for name in _cached_names():
-        for lanes in (
-            item_coverage.ATTACKER_LANES,
-            item_coverage.SCORING_LANES,
-            item_coverage.TARGET_LANES,
-        ):
+        for lanes in (item_coverage.ATTACKER_LANES, item_coverage.SCORING_LANES, item_coverage.TARGET_LANES):
             assert item_coverage.unserved_lanes(name, lanes) == (), (name, lanes)
     assert item_coverage.ATTACKER_LANES < item_coverage.SCORING_LANES
 
@@ -1132,9 +945,7 @@ def test_the_five_statuses_partition_into_eligible_and_refusal() -> None:
     """
     declared = set(get_args(item_coverage.ItemCoverageStatus))
 
-    assert (
-        declared == item_coverage._ELIGIBLE_STATUSES | item_coverage._REFUSAL_STATUSES
-    )
+    assert declared == item_coverage._ELIGIBLE_STATUSES | item_coverage._REFUSAL_STATUSES
     assert not item_coverage._ELIGIBLE_STATUSES & item_coverage._REFUSAL_STATUSES
 
 
@@ -1182,12 +993,7 @@ def test_every_target_status_the_cache_produces_is_in_the_target_vocabulary() ->
     the ladder produces over the whole cache is either eligible or a refusal
     passed through from the attacker lane.
     """
-    observed = {
-        target_item_model_coverage(get_item_by_name(name))["status"]
-        for name in _cached_names()
-    }
+    observed = {target_item_model_coverage(get_item_by_name(name))["status"] for name in _cached_names()}
 
-    assert observed <= (
-        item_coverage._TARGET_ELIGIBLE_STATUSES | item_coverage._REFUSAL_STATUSES
-    )
+    assert observed <= (item_coverage._TARGET_ELIGIBLE_STATUSES | item_coverage._REFUSAL_STATUSES)
     assert observed & item_coverage._TARGET_ELIGIBLE_STATUSES

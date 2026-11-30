@@ -10,7 +10,7 @@ from .engine import SlotCtx, build_parser
 from .module_helpers import no_damage_slot, ranked_slot
 from .scaling import is_flat_unit, resolve_scaling
 from .slot_entries import attach_self_shield, damage_entry, support_cast
-from .slot_extract import (ability_name, extract_cooldown, extract_named, find_named_leveling,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, find_named_leveling
 
 _SHEN_Q_SPELL = spell_object("Shen", "ShenQ")
 _SHEN_E_SPELL = spell_object("Shen", "ShenE")
@@ -19,7 +19,8 @@ _Q_ENHANCED_BONUS_ATTACK_SPEED = data_value(_SHEN_Q_SPELL, "SteroidAS")
 _E_BASE_SPEED = data_value(_SHEN_E_SPELL, "DashBonusSpeed")
 _P_SHIELD_DURATION_SECONDS = data_value(spell_object("Shen", "ShenPassive"), "ShieldDuration")
 
-def _named_level_rank_damage(ctx: SlotCtx, ability: Mapping[str, Any], attribute: str, rank: int,) -> float:
+
+def _named_level_rank_damage(ctx: SlotCtx, ability: Mapping[str, Any], attribute: str, rank: int) -> float:
     for effect in ability.get("effects", []):
         for leveling in effect.get("leveling", []):
             if leveling.get("attribute") != attribute:
@@ -34,9 +35,10 @@ def _named_level_rank_damage(ctx: SlotCtx, ability: Mapping[str, Any], attribute
                 index = min(max(index, 0), len(values) - 1)
                 value = float(values[index])
                 unit = units[index] if index < len(units) else ""
-                total += (value if is_flat_unit(unit) else resolve_scaling(unit, value, ctx.stats, ctx.target))
+                total += value if is_flat_unit(unit) else resolve_scaling(unit, value, ctx.stats, ctx.target)
             return total
     raise ValueError(f"Shen Q attribute {attribute!r} is unavailable")
+
 
 def _ki_barrier_shield_amount(ctx: SlotCtx) -> float:
     ability = ctx.ability("P")
@@ -54,8 +56,9 @@ def _ki_barrier_shield_amount(ctx: SlotCtx) -> float:
         index = min(max(ctx.level - 1, 0), len(values) - 1)
         value = float(values[index])
         unit = units[index] if index < len(units) else ""
-        total += (value if is_flat_unit(unit) else resolve_scaling(unit, value, ctx.stats, ctx.target))
+        total += value if is_flat_unit(unit) else resolve_scaling(unit, value, ctx.stats, ctx.target)
     return total
+
 
 def _energy_restore(level: int) -> float:
     if level >= 12:
@@ -64,36 +67,37 @@ def _energy_restore(level: int) -> float:
         return 40.0
     return 30.0
 
+
 @ranked_slot
 def _twilight_assault(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    hits = min(_Q_ATTACKS, max(0, int(ctx.options.get("q_attacks_landed", _Q_ATTACKS))),)
+    hits = min(_Q_ATTACKS, max(0, int(ctx.options.get("q_attacks_landed", _Q_ATTACKS))))
     enhanced = bool(ctx.option("q_spirit_blade_hit"))
     attribute = "Increased Bonus Damage" if enhanced else "Bonus Magic Damage"
     per_hit = _named_level_rank_damage(ctx, ability, attribute, rank)
     baseline_target_health = float(ctx.target_stat("target_max_health"))
     if baseline_target_health > 0.0:
-        flat_ctx = replace(ctx, target={**ctx.target, "target_max_health": 0.0},)
+        flat_ctx = replace(ctx, target={**ctx.target, "target_max_health": 0.0})
         flat_component = _named_level_rank_damage(flat_ctx, ability, attribute, rank)
         target_health_ratio = max(0.0, (per_hit - flat_component) / baseline_target_health)
     else:
         flat_component = per_hit
         target_health_ratio = 0.0
 
-    def target_health_damage(_missing_ratio: float, live_target_max_health: float | None = None,) -> float:
-        live_max = (baseline_target_health if live_target_max_health is None else live_target_max_health)
+    def target_health_damage(_missing_ratio: float, live_target_max_health: float | None = None) -> float:
+        live_max = baseline_target_health if live_target_max_health is None else live_target_max_health
         return flat_component + live_max * target_health_ratio
 
     cooldown = extract_cooldown(ability, rank)
-    entry = damage_entry(ability_name(ability), rank, cooldown, per_hit * hits, "magic",)
+    entry = damage_entry(ability_name(ability), rank, cooldown, per_hit * hits, "magic")
     entry["parts"] = ()
     entry["target_max_health_sensitive"] = True
     entry["resource_restore"] = _energy_restore(ctx.level) * hits
-    entry["detail"] = (f"{hits} {'enhanced' if enhanced else 'normal'} empowered attack" f"{'' if hits == 1 else 's'}")
+    entry["detail"] = f"{hits} {'enhanced' if enhanced else 'normal'} empowered attack" f"{'' if hits == 1 else 's'}"
     if hits:
         attack_speed = ctx.stat("attack_speed")
         if enhanced:
-            attack_speed = calculate_attack_speed(attack_speed, ctx.stat("attack_speed_ratio"), _Q_ENHANCED_BONUS_ATTACK_SPEED,)
+            attack_speed = calculate_attack_speed(attack_speed, ctx.stat("attack_speed_ratio"), _Q_ENHANCED_BONUS_ATTACK_SPEED)
         first_delay = float(ctx.option("q_first_attack_delay"))
         interval = 1.0 / attack_speed if attack_speed > 0 else 0.0
         entry["parts"] = (
@@ -109,6 +113,7 @@ def _twilight_assault(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
         entry["empowers_next_auto"] = {"hits": hits, "authored_timing": {"first_attack_delay": first_delay, "attack_interval": interval}}
     return entry
 
+
 @ranked_slot
 def _shadow_dash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -116,7 +121,7 @@ def _shadow_dash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     speed = _E_BASE_SPEED + ctx.stat("move_speed")
     travel = distance / speed if speed > 0 else 0.0
     total = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank) + travel, total, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank) + travel, total, "physical")
     entry["parts"] = (DamagePart("physical", total, time_offset=travel),)
     entry["resource_restore"] = _energy_restore(ctx.level)
     entry["detail"] = f"champion hit after {travel:.2f}s dash"
@@ -133,6 +138,7 @@ def _shadow_dash(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
             "cooldown caps this at one grant per one-rotation fight)"
         ),
     )
+
 
 _spirits_refuge = no_damage_slot(
     "Spirit's Refuge primes a protective zone that blocks all "

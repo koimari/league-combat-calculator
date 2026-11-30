@@ -83,11 +83,7 @@ def test_overlay_has_exactly_three_steps_with_required_copy():
     steps = soup.select(".onboarding-step")
     assert len(steps) == 3
     headings = [step.find("h3").get_text(strip=True) for step in steps]
-    assert headings == [
-        "Set the scenario in the rail",
-        "Build and read the duel",
-        "Open the receipts",
-    ]
+    assert headings == ["Set the scenario in the rail", "Build and read the duel", "Open the receipts"]
     # Step 1 names the two numbered steps, the constraints block, and where
     # builds actually live now that they are not a rail step.
     first = steps[0].get_text()
@@ -127,9 +123,7 @@ def test_overlay_has_skip_back_next_and_close_controls():
     assert soup.select_one(".onboarding-next") is not None
     assert soup.select_one(".onboarding-back") is not None
     assert soup.select_one(".onboarding-close") is not None
-    assert (
-        soup.select_one(".onboarding-close").get("aria-label") == "Close welcome tour"
-    )
+    assert soup.select_one(".onboarding-close").get("aria-label") == "Close welcome tour"
 
 
 def test_overlay_ids_are_unique_in_the_template():

@@ -10,7 +10,8 @@ from .item_source import effect_text
 
 _PRODUCER = AllyProducer.RAPIDS
 
-_CACHED_STATS: tuple[tuple[str, str], ...] = (("abilityPower", "bonus_ability_power"), ("abilityHaste", "bonus_ability_haste"),)
+_CACHED_STATS: tuple[tuple[str, str], ...] = (("abilityPower", "bonus_ability_power"), ("abilityHaste", "bonus_ability_haste"))
+
 
 @dataclass(frozen=True, slots=True)
 class AllyStatEffect:
@@ -19,6 +20,7 @@ class AllyStatEffect:
     ability_haste: float = 0.0
     duration: float = 0.0
     assumption: str = ""
+
 
 def _required_flat_stat(passive: Mapping[str, Any], *, item_name: str, stat_name: str) -> float:
     stats = passive.get("stats")
@@ -38,8 +40,9 @@ def _required_flat_stat(passive: Mapping[str, Any], *, item_name: str, stat_name
         raise ValueError(f"{item_name} Rapids {stat_name}.flat must be finite")
     return parsed
 
+
 def _required_cached_duration(passive: Mapping[str, Any], *, item_name: str) -> float:
-    duration_match = re.search(r"for\s+(\d+(?:\.\d+)?)\s+seconds?", effect_text(passive), flags=re.IGNORECASE,)
+    duration_match = re.search(r"for\s+(\d+(?:\.\d+)?)\s+seconds?", effect_text(passive), flags=re.IGNORECASE)
     if duration_match is None:
         raise ValueError(f"{item_name} Rapids is missing numeric duration")
     try:
@@ -50,6 +53,7 @@ def _required_cached_duration(passive: Mapping[str, Any], *, item_name: str) -> 
         raise ValueError(f"{item_name} Rapids duration must be finite")
     return duration
 
+
 def _agree(*, item_name: str, key: str, declared: float, cached: float) -> None:
     if declared != cached:
         raise ValueError(
@@ -59,6 +63,7 @@ def _agree(*, item_name: str, key: str, declared: float, cached: float) -> None:
             "not a silent second answer"
         )
 
+
 def _cached_producer_passive(item: Mapping[str, Any], *, item_name: str) -> Mapping[str, Any] | None:
     for passive in item.get("passives", []):
         if not isinstance(passive, Mapping):
@@ -67,16 +72,14 @@ def _cached_producer_passive(item: Mapping[str, Any], *, item_name: str) -> Mapp
             return passive
     return None
 
+
 def _stat_effect(passive: Mapping[str, Any], slot: AllyPacketSlot) -> AllyStatEffect:
     owner = slot.owner
     for stat_name, key in _CACHED_STATS:
         _agree(
-            item_name=owner,
-            key=key,
-            declared=slot.value(key),
-            cached=_required_flat_stat(passive, item_name=owner, stat_name=stat_name),
+            item_name=owner, key=key, declared=slot.value(key), cached=_required_flat_stat(passive, item_name=owner, stat_name=stat_name)
         )
-    _agree(item_name=owner, key="duration", declared=slot.value("duration"), cached=_required_cached_duration(passive, item_name=owner),)
+    _agree(item_name=owner, key="duration", declared=slot.value("duration"), cached=_required_cached_duration(passive, item_name=owner))
     return AllyStatEffect(
         source=f"{owner} — Rapids",
         ability_power=slot.value("bonus_ability_power"),
@@ -85,7 +88,8 @@ def _stat_effect(passive: Mapping[str, Any], slot: AllyPacketSlot) -> AllyStatEf
         assumption="The ally healed or shielded the attacker immediately before combat.",
     )
 
-def resolve_ally_stat_effects(items: tuple[dict[str, Any], ...],) -> tuple[AllyStatEffect, ...]:
+
+def resolve_ally_stat_effects(items: tuple[dict[str, Any], ...]) -> tuple[AllyStatEffect, ...]:
     by_name = {str(item.get("name", "")): item for item in items}
     declared: dict[str, AllyPacketSlot] = {slot.owner: slot for slot in resolve_slots(by_name).get(_PRODUCER, ())}
     effects: list[AllyStatEffect] = []
@@ -105,11 +109,13 @@ def resolve_ally_stat_effects(items: tuple[dict[str, Any], ...],) -> tuple[AllyS
         effects.append(_stat_effect(passive, slot))
     return tuple(effects)
 
-def combine_ally_stat_effects(effects: tuple[AllyStatEffect, ...],) -> dict[str, float]:
+
+def combine_ally_stat_effects(effects: tuple[AllyStatEffect, ...]) -> dict[str, float]:
     return {
         "ability_power": sum(effect.ability_power for effect in effects),
         "ability_haste": sum(effect.ability_haste for effect in effects),
     }
+
 
 def ally_stat_disclosures(effects: tuple[AllyStatEffect, ...]) -> tuple[str, ...]:
     for effect in effects:

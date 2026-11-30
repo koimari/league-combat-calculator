@@ -13,6 +13,7 @@ ExpiryPolicy = Literal["all_at_once", "step_down"]
 
 CapBehavior = Literal["noop", "refresh"]
 
+
 @dataclass(frozen=True, slots=True)
 class StackRule:
     name: str

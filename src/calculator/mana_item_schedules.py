@@ -5,7 +5,8 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from typing import Any
 
-from .resource_events import (_EPS, OP_GAIN, OP_SPEND, RESOURCE_KIND_MANA, TIER_RESTORE, ResourceEvent, ResourceReceipt,)
+from .resource_events import _EPS, OP_GAIN, OP_SPEND, RESOURCE_KIND_MANA, TIER_RESTORE, ResourceEvent, ResourceReceipt
+
 
 @dataclass(frozen=True, slots=True)
 class EnlightenDeclaration:
@@ -17,7 +18,7 @@ class EnlightenDeclaration:
     atom: tuple[str, str] | None = ("stat.mana", "05327ad078be2bde")
 
     def __post_init__(self) -> None:
-        for name, value in (("restore_percent", self.restore_percent), ("duration_seconds", self.duration_seconds),):
+        for name, value in (("restore_percent", self.restore_percent), ("duration_seconds", self.duration_seconds)):
             if isinstance(value, bool) or not math.isfinite(float(value)):
                 raise ValueError(f"EnlightenDeclaration.{name} must be finite")
             if float(value) <= 0.0:
@@ -37,13 +38,9 @@ class EnlightenDeclaration:
             row["atom"] = list(self.atom)
         return row
 
+
 def enlighten_schedule(
-    *,
-    level_up_time: float,
-    maximum_mana: float,
-    declaration: EnlightenDeclaration,
-    sequence: int = 0,
-    owner: str = "",
+    *, level_up_time: float, maximum_mana: float, declaration: EnlightenDeclaration, sequence: int = 0, owner: str = ""
 ) -> tuple[ResourceEvent, ...]:
     if isinstance(level_up_time, bool) or not math.isfinite(float(level_up_time)):
         raise ValueError(f"level_up_time must be finite, got {level_up_time!r}")
@@ -53,7 +50,7 @@ def enlighten_schedule(
         raise ValueError(f"maximum_mana must be finite, got {maximum_mana!r}")
     if float(maximum_mana) < 0.0:
         raise ValueError(f"maximum_mana must be non-negative, got {maximum_mana!r}")
-    per_tick = (float(maximum_mana) * declaration.restore_percent / 100.0 / declaration.ticks)
+    per_tick = float(maximum_mana) * declaration.restore_percent / 100.0 / declaration.ticks
     step = declaration.duration_seconds / declaration.ticks
     return tuple(
         ResourceEvent(
@@ -70,6 +67,7 @@ def enlighten_schedule(
         )
         for k in range(1, declaration.ticks + 1)
     )
+
 
 @dataclass(frozen=True, slots=True)
 class CatalystHealRow:
@@ -90,14 +88,11 @@ class CatalystHealRow:
             "per_second_bucket": int(self.bucket),
         }
 
+
 def catalyst_eternity_heal_schedule(
-    receipts: Iterable[ResourceReceipt],
-    *,
-    heal_ratio: float,
-    cap_per_cast: float,
-    cap_per_second: float,
+    receipts: Iterable[ResourceReceipt], *, heal_ratio: float, cap_per_cast: float, cap_per_second: float
 ) -> tuple[CatalystHealRow, ...]:
-    for value, name in ((heal_ratio, "heal_ratio"), (cap_per_cast, "cap_per_cast"), (cap_per_second, "cap_per_second"),):
+    for value, name in ((heal_ratio, "heal_ratio"), (cap_per_cast, "cap_per_cast"), (cap_per_second, "cap_per_second")):
         if isinstance(value, bool) or not math.isfinite(float(value)):
             raise ValueError(f"catalyst_eternity_heal_schedule {name} must be a finite " f"number, got {value!r}")
         if float(value) < 0.0:

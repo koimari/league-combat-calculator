@@ -21,13 +21,7 @@ class TestReviewedCrowdControl:
         data = cc_review.kit("Nasus")
         # A cc-only slot states its kind in MODULE_CC like any other and
         # publishes the sourced interval as a ControlEvent (CF8).
-        assert nasus.MODULE_CC == {
-            "Q": "none",
-            "W": "slow",
-            "E": "none",
-            "R": "none",
-            "P": "none",
-        }
+        assert nasus.MODULE_CC == {"Q": "none", "W": "slow", "E": "none", "R": "none", "P": "none"}
         for slot in ("Q", "E", "R"):
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == []
         # Wither is the kit's one control and deals no damage, so the
@@ -62,32 +56,15 @@ def test_p_is_modeled_through_the_soul_eater_lifesteal() -> None:
     assert contract.coverage["W"] == "no_damage"
     assert contract.coverage_channels["P"] == ("self_healing_rule",)
 
-    payload = calculate_payload(
-        {
-            "champion": "Nasus",
-            "level": 18,
-            "fight_mode": "timed",
-            "include_auto_attacks": True,
-        }
-    )
-    paid = sum(
-        float(event["amount"])
-        for event in payload["self_healing_events"]
-        if event["source"] == "Soul Eater"
-    )
+    payload = calculate_payload({"champion": "Nasus", "level": 18, "fight_mode": "timed", "include_auto_attacks": True})
+    paid = sum(float(event["amount"]) for event in payload["self_healing_events"] if event["source"] == "Soul Eater")
     assert paid == pytest.approx(185.4, abs=0.1)
 
 
 # Level 18, ranks Q5/W5/E5/R3, no items, six seconds of autos at full uptime
 # into a 3000-HP Aatrox whose own resistances mitigate.
 _closure_fight = partial(
-    closure.combat,
-    mode="time_based",
-    duration=6.0,
-    include_autos=True,
-    auto_uptime=1.0,
-    target_health=3000.0,
-    enemy=closure.AATROX,
+    closure.combat, mode="time_based", duration=6.0, include_autos=True, auto_uptime=1.0, target_health=3000.0, enemy=closure.AATROX
 )
 _closure_parse = partial(closure.parse, target=closure.TARGET_3000)
 
@@ -118,23 +95,16 @@ def _assert_soul_eater_heals(combat, *, level, ratio):
     physical = [
         event["damage"]
         for event in combat["events"]
-        if event.get("attacker") == "main"
-        and event.get("damage_type") == "physical"
-        and float(event.get("damage", 0.0)) > 0.0
+        if event.get("attacker") == "main" and event.get("damage_type") == "physical" and float(event.get("damage", 0.0)) > 0.0
     ]
     assert physical, "no physical hit for Soul Eater to ride"
     # A swing skipped because Nasus is already dead publishes its sourced
     # receipt at the plain auto's size and applies nothing, so a heal rides
     # either a hit that landed or that plain auto.
     for heal in heals:
-        assert any(
-            heal["amount"] == pytest.approx(ratio * damage, abs=0.06)
-            for damage in [*physical, per_auto]
-        ), heal
+        assert any(heal["amount"] == pytest.approx(ratio * damage, abs=0.06) for damage in [*physical, per_auto]), heal
     # The plain auto's share is the one the level breakpoint names.
-    assert any(
-        heal["amount"] == pytest.approx(ratio * per_auto, abs=0.06) for heal in heals
-    )
+    assert any(heal["amount"] == pytest.approx(ratio * per_auto, abs=0.06) for heal in heals)
 
     survival = closure.main_survival(combat)
     if survival["death_time"] is None:
@@ -143,14 +113,9 @@ def _assert_soul_eater_heals(combat, *, level, ratio):
         # still emits the sourced receipts but applies none, and a heal
         # landing before the enemy's first hit (its windup) restores nothing.
         first_hit = min(
-            float(event["time"])
-            for event in combat["events"]
-            if event.get("target") == "main" and float(event.get("damage", 0.0)) > 0.0
+            float(event["time"]) for event in combat["events"] if event.get("target") == "main" and float(event.get("damage", 0.0)) > 0.0
         )
-        assert survival["healing_received"] == pytest.approx(
-            sum(heal["amount"] for heal in heals if heal["time"] >= first_hit),
-            abs=0.25,
-        )
+        assert survival["healing_received"] == pytest.approx(sum(heal["amount"] for heal in heals if heal["time"] >= first_hit), abs=0.25)
 
 
 def test_nasus_soul_eater_heals_twenty_four_percent_at_level_18():

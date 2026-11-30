@@ -7,14 +7,14 @@ from ..ability_prose import CachedSentence, extract_description_duration
 from ..ability_spec import DamagePart
 from ..damage_event_row import event_damage as _row_damage
 from ..damage_event_row import event_time as _row_time
-from ..healing_helpers import (HealAnchor, ability_json, ledger_source_key, leveling_value, trigger_fields,)
+from ..healing_helpers import HealAnchor, ability_json, ledger_source_key, leveling_value, trigger_fields
 from .engine import ONHIT, SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
 from .inputs import champion_stat
 from .module_helpers import ability_slot, no_damage_slot, ranked_slot
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry, on_hit_entry
-from .slot_extract import (ability_name, extract_cooldown, extract_named, pct_health_per_hit,)
+from .slot_extract import ability_name, extract_cooldown, extract_named, pct_health_per_hit
 from .slotlib import stat_buff
 
 _Q_SWEETSPOT_ATTRS = ["First Sweetspot Damage", "Second Sweetspot Damage", "Third Sweetspot Damage"]
@@ -33,14 +33,9 @@ _Q_VARIANT_ATTRS = [
 _Q_STRIKE_INTERVAL_SECONDS = 1.0
 
 _UMBRAL_DASH_RATIO = CachedSentence(
-    re.compile(
-        r"heals for\s+(?P<value>\d+(?:\.\d+)?)%\s*"
-        r"\(\+\s*(?P<per_100>\d+(?:\.\d+)?)%\s*per\s*100\s*bonus health",
-        re.IGNORECASE,
-    ),
+    re.compile(r"heals for\s+(?P<value>\d+(?:\.\d+)?)%\s*" r"\(\+\s*(?P<per_100>\d+(?:\.\d+)?)%\s*per\s*100\s*bonus health", re.IGNORECASE),
     missing=(
-        "Aatrox E (Umbral Dash): the cached active no longer states the "
-        "lifesteal share ('heals for N% (+ N% per 100 bonus health)')"
+        "Aatrox E (Umbral Dash): the cached active no longer states the " "lifesteal share ('heals for N% (+ N% per 100 bonus health)')"
     ),
 )
 
@@ -57,6 +52,7 @@ _Q_TRIAD_COMPONENTS = {
     "Maximum Non-Minion Sweetspot Damage": _Q_SWEETSPOT_ATTRS,
 }
 
+
 def _q_strike_parts(ctx: SlotCtx, ability: dict[str, Any], rank: int, attrs: Iterable[str]) -> tuple[DamagePart, ...]:
     return tuple(
         DamagePart(
@@ -67,6 +63,7 @@ def _q_strike_parts(ctx: SlotCtx, ability: dict[str, Any], rank: int, attrs: Ite
         )
         for attr in attrs
     )
+
 
 @ranked_slot
 def _darkin_blade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -85,14 +82,16 @@ def _darkin_blade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
         attrs = _Q_SWEETSPOT_ATTRS
 
     parts = _q_strike_parts(ctx, ability, rank, attrs)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), sum(part.amount for part in parts), "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), sum(part.amount for part in parts), "physical")
     entry["parts"] = parts
     if detail is not None:
         entry["detail"] = detail
     return entry
 
+
 _W_TETHER_EFFECT_INDEX = 1
 _W_HITS = 2
+
 
 @ranked_slot
 def _infernal_chains(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -104,19 +103,21 @@ def _infernal_chains(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[s
             "pull-back hit has no sourced time"
         )
     per_hit = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_hit * _W_HITS, "physical",)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_hit * _W_HITS, "physical")
     entry["parts"] = (
         DamagePart("physical", per_hit, time_offset=0.0, cc_kind="slow"),
         DamagePart("physical", per_hit, time_offset=tether_seconds, cc_kind="pull"),
     )
     return entry
 
+
 @ability_slot()
 def _deathbringer_stance(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    per_hit = pct_health_per_hit(ability, "Max Health Damage", ctx.level, ctx.target,)
+    per_hit = pct_health_per_hit(ability, "Max Health Damage", ctx.level, ctx.target)
     if per_hit is None:
         return None
     return on_hit_entry(ability_name(ability), per_hit, "magic")
+
 
 _deathbringer_stance.phase = ONHIT
 
@@ -145,9 +146,11 @@ MODULE_CC: dict[str, str] = {"P": "none", "Q": CC_PER_PART, "W": CC_PER_PART, "E
 
 parse_abilities = build_parser(SLOTS, "Aatrox", cc_kinds=MODULE_CC)
 
+
 def _is_persistent(event: dict[str, Any]) -> bool:
     source = ledger_source_key(event).lower()
-    return (source.startswith(("burn_", "stacking_dot_", "immolate_")) or "tibbers_aura" in source)
+    return source.startswith(("burn_", "stacking_dot_", "immolate_")) or "tibbers_aura" in source
+
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing: list[dict[str, Any]] = []
@@ -184,6 +187,7 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 {"time": _row_time(event), "amount": amount, "source": "Umbral Dash", "kind": "champion_passive", **trigger_fields(event)}
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Aatrox")(derive_self_healing)
 

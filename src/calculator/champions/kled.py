@@ -4,7 +4,7 @@ from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, ability_slot, no_damage, ranked_slot,)
+from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_slot, no_damage, ranked_slot
 from .shared_mechanics import empowered_auto_entry
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
@@ -13,22 +13,22 @@ from .slotlib import simple_damage
 
 _Q_TETHER_SECONDS = data_value(spell_object("Kled", "KledQ"), "TetherPopTime")
 
+
 @ranked_slot
 def _bear_trap(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     impact = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     pulls = bool(ctx.option("q_pull"))
-    total = (extract_named(ability, "Total Physical Damage", rank, ctx.stats, ctx.target) if pulls else impact)
+    total = extract_named(ability, "Total Physical Damage", rank, ctx.stats, ctx.target) if pulls else impact
     parts = [DamagePart("physical", impact, time_offset=0.0, cc_kind="none")]
     if pulls:
-        parts.append(DamagePart("physical", total - impact, time_offset=_Q_TETHER_SECONDS, cc_kind="pull",))
-    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical",)
+        parts.append(DamagePart("physical", total - impact, time_offset=_Q_TETHER_SECONDS, cc_kind="pull"))
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
     entry["parts"] = tuple(parts)
     entry["detail"] = "trap hit at the cast" + (
-        f", then the tether's pull {_Q_TETHER_SECONDS:g}s later"
-        if pulls
-        else " (the tether is broken before it pulls)"
+        f", then the tether's pull {_Q_TETHER_SECONDS:g}s later" if pulls else " (the tether is broken before it pulls)"
     )
     return entry
+
 
 @ability_slot()
 def _violent_tendencies(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -44,6 +44,7 @@ def _violent_tendencies(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]
         target_max_health_sensitive=True,
         detail=("Fourth attack of the four-hit Violent Tendencies sequence; 150% " "attack speed is state."),
     )
+
 
 @ranked_slot
 def _charge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -61,6 +62,7 @@ def _charge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] 
         "target_max_health_sensitive": True,
         "detail": (f"Charge fraction {fraction:.2f}; shield and team movement are " "utility state."),
     }
+
 
 SLOTS = {
     "P": lambda ctx: no_damage(

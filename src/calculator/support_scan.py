@@ -7,19 +7,23 @@ from typing import Any
 
 from .data_registry import data_version, store_for_generation
 
+
 def _ability(data: Mapping[str, Any], slot: str) -> dict[str, Any]:
     entries = data.get("abilities", {}).get(slot, [])
     return entries[0] if entries and isinstance(entries[0], dict) else {}
 
+
 def _first_attribute(ability: Mapping[str, Any], names: tuple[str, ...]) -> str | None:
     available = {leveling.get("attribute", "") for effect in ability.get("effects", []) for leveling in effect.get("leveling", [])}
     return next((name for name in names if name in available), None)
+
 
 _ALLY_PROSE = re.compile(r"\ball(?:y|ies)\b|\bteammates?\b|\ballied\s+(?:champion|unit|turret|target)")
 
 _CASTER_PROSE = re.compile(r"\b(?:he|him|his|she|her|hers|himself|herself|themselves|itself)\b")
 
 _HEAL_PROSE = re.compile(r"\bheal(?:s|ed|ing)?\b|\brestor(?:e|es|ing)\b|\bregenerat")
+
 
 def _row_prose(ability: Mapping[str, Any]) -> dict[str, str]:
     prose: dict[str, str] = {}
@@ -28,6 +32,7 @@ def _row_prose(ability: Mapping[str, Any]) -> dict[str, str]:
         for leveling in effect.get("leveling", []):
             prose.setdefault(str(leveling.get("attribute", "")), description)
     return prose
+
 
 def _row_target(prose: str, *, champion: str, scope: str, target_self: bool, override: str | None) -> tuple[str, bool] | None:
     if override is not None:
@@ -38,12 +43,14 @@ def _row_target(prose: str, *, champion: str, scope: str, target_self: bool, ove
         return "self", True
     return None
 
+
 def _declares_a_heal(prose: str) -> bool:
     return bool(_HEAL_PROSE.search(prose))
 
-_SHIELD_ATTRIBUTES = ("Shield Strength", "Shield", "Magic Shield Strength", "Minimum Shield Strength", "Maximum Shield Strength",)
 
-_HEAL_ATTRIBUTES = ("Total Heal", "Heal", "Heal Per Tick", "Minimum Heal", "Maximum Heal",)
+_SHIELD_ATTRIBUTES = ("Shield Strength", "Shield", "Magic Shield Strength", "Minimum Shield Strength", "Maximum Shield Strength")
+
+_HEAL_ATTRIBUTES = ("Total Heal", "Heal", "Heal Per Tick", "Minimum Heal", "Maximum Heal")
 
 _SUPPORT_ATTRIBUTES = frozenset(_SHIELD_ATTRIBUTES + _HEAL_ATTRIBUTES)
 
@@ -104,6 +111,7 @@ _MODULE_AUTHORED_HEAL_SLOTS = frozenset(
 
 _STATE_AUTHORED_HEAL_SLOTS = frozenset({("Sivir", "E"), ("Zilean", "R")})
 
+
 def _has_support_attributes(champion_data: dict[str, Any]) -> bool:
     memo_key = (data_version(), id(champion_data))
     memo = _SUPPORT_ATTRS_MEMO.get(memo_key)
@@ -118,7 +126,9 @@ def _has_support_attributes(champion_data: dict[str, Any]) -> bool:
     store_for_generation(_SUPPORT_ATTRS_MEMO, memo_key, (champion_data, found))
     return found
 
+
 _SUPPORT_PROFILE_MEMO: dict[tuple[int, int], tuple[dict, tuple]] = {}
+
 
 def _sourced_cast_time(cast: Mapping[str, Any], *, slot: str) -> float:
     if "time" not in cast:
@@ -134,7 +144,8 @@ def _sourced_cast_time(cast: Mapping[str, Any], *, slot: str) -> float:
         raise ValueError(f"Support cast {slot} time must be finite")
     return parsed
 
-def _support_profile(ability: dict[str, Any],) -> tuple[str | None, str | None, bool, str, dict[str, str]]:
+
+def _support_profile(ability: dict[str, Any]) -> tuple[str | None, str | None, bool, str, dict[str, str]]:
     memo_key = (data_version(), id(ability))
     memo = _SUPPORT_PROFILE_MEMO.get(memo_key)
     if memo is not None and memo[0] is ability:
@@ -194,8 +205,7 @@ def _support_profile(ability: dict[str, Any],) -> tuple[str | None, str | None, 
     elif target_self and any(f"{pronoun} and" in description for pronoun in ("herself", "himself", "themselves")):
         target_scope = "self_and_one_teammate"
     elif target_self and any(
-        f"{pronoun} or" in description or f"or {pronoun}" in description
-        for pronoun in ("herself", "himself", "themselves")
+        f"{pronoun} or" in description or f"or {pronoun}" in description for pronoun in ("herself", "himself", "themselves")
     ):
         target_scope = "one_teammate"
     elif target_self:

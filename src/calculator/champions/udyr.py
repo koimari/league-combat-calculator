@@ -14,7 +14,7 @@ from .packet_module import build_packet_module, repeat_damage_parser
 from .shared_mechanics import ranked_packet_slot
 from .slot_control import with_control_event
 from .slot_entries import ability_on_hit_entry
-from .slot_extract import (ability_name, extract_named, extract_value, find_named_leveling, sum_modifiers,)
+from .slot_extract import ability_name, extract_named, extract_value, find_named_leveling, sum_modifiers
 from .stat_grants import move_speed_grant
 
 _UDYR_Q_SPELL = spell_object("Udyr", "UdyrQ")
@@ -26,14 +26,9 @@ _E_MOVE_SPEED_SECONDS = data_value(spell_object("Udyr", "UdyrE"), "MoveSpeedDura
 
 PACKET_SHA256 = "468fd3bf2d2dd7e836b89c0ae6eff50d844990c0c03442f7f864a2032525dd9c"
 
+
 def _target_max_health_percent(
-    ability: dict[str, Any],
-    attribute: str,
-    level: int,
-    stats: dict[str, float],
-    target: dict[str, float],
-    *,
-    occurrence: int = 0,
+    ability: dict[str, Any], attribute: str, level: int, stats: dict[str, float], target: dict[str, float], *, occurrence: int = 0
 ) -> float:
     leveling = find_named_leveling(ability, attribute, occurrence)
     if leveling is None:
@@ -46,10 +41,11 @@ def _target_max_health_percent(
 
     return sum_modifiers(leveling, level, stats, target, modifier_override=bare_percent, level=level)
 
+
 @ranked_slot
 def _wilding_claw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     awaken = bool(ctx.option("q_awaken"))
-    empowered = min(max(int(ctx.options.get("q_empowered_attacks", _Q_EMPOWERED_ATTACKS_DEFAULT)), 0), _Q_EMPOWERED_ATTACKS_DEFAULT,)
+    empowered = min(max(int(ctx.options.get("q_empowered_attacks", _Q_EMPOWERED_ATTACKS_DEFAULT)), 0), _Q_EMPOWERED_ATTACKS_DEFAULT)
 
     stance_bonus = extract_named(ability, "Bonus Physical Damage", rank, ctx.stats, ctx.target)
     on_hit_flat = extract_named(ability, "Bonus Physical Damage On-Hit", rank, ctx.stats, ctx.target)
@@ -65,9 +61,9 @@ def _wilding_claw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     if awaken:
         max_hp_bonus = _target_max_health_percent(ability, "Max Health Damage", ctx.level, ctx.stats, ctx.target)
         per_hit += max_hp_bonus
-        lightning_per_strike = _target_max_health_percent(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target, occurrence=1,)
+        lightning_per_strike = _target_max_health_percent(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target, occurrence=1)
         strikes = _Q_LIGHTNING_STRIKES_PER_ATTACK * empowered
-        parts = (DamagePart("magic", lightning_per_strike, count=strikes, time_offset=0.0, hit_interval=_Q_LIGHTNING_HIT_INTERVAL,),)
+        parts = (DamagePart("magic", lightning_per_strike, count=strikes, time_offset=0.0, hit_interval=_Q_LIGHTNING_HIT_INTERVAL),)
         detail += (
             f"; Awaken adds Max Health Damage ({max_hp_bonus:g}, per-level "
             f"% max health) and the lightning chain: {strikes} magic "
@@ -87,7 +83,9 @@ def _wilding_claw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str,
     entry["detail"] = detail
     return entry
 
+
 _wilding_claw.phase = ONHIT
+
 
 def _blazing_stampede(packet_e):
     def body(ctx: SlotCtx, entry: dict[str, Any], ability: dict[str, Any], rank: int) -> dict[str, Any]:
@@ -116,6 +114,7 @@ def _blazing_stampede(packet_e):
         )
 
     return ranked_packet_slot(packet_e, body)
+
 
 _bridge_between = with_detail(
     "Awakened Spirit (stance swaps, a 1.5s global cooldown and the "
@@ -151,27 +150,18 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Udyr",
     PACKET_SHA256,
     assumption_overrides=(
-        "Wingborne Storm prices all 8 blizzard ticks, per-tick x 8 == Total Magic "
-        "Damage.",
+        "Wingborne Storm prices all 8 blizzard ticks, per-tick x 8 == Total Magic " "Damage.",
         "They land at 0.5-second intervals over 4 seconds.",
     ),
     slot_parsers={
         "R": repeat_damage_parser(
-            attr="Magic Damage per Tick",
-            dmg_type="magic",
-            count=8,
-            time_offset=0.5,
-            hit_interval=0.5,
-            dot_duration=4.0,
+            attr="Magic Damage per Tick", dmg_type="magic", count=8, time_offset=0.5, hit_interval=0.5, dot_duration=4.0
         ),
         "Q": _wilding_claw,
     },
     slot_wrappers={
         "E": lambda parser: with_control_event(
-            _blazing_stampede(parser),
-            duration_attr="Stun Duration",
-            time_offset=None,
-            scope=ControlScope.ONE_TARGET,
+            _blazing_stampede(parser), duration_attr="Stun Duration", time_offset=None, scope=ControlScope.ONE_TARGET
         ),
         "P": _bridge_between,
     },
@@ -200,10 +190,11 @@ OPTIONS.append(
 )
 MODULE_COVERAGE = coverage(no_damage="E", out_of_scope="P")
 
+
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
     healing = []
     w_rank = _healing.parsed_rank(ctx.ability_damages, "W")
-    per_tick = extract_named(_healing.ability_json(ctx.champion_data, "W"), "Heal per Tick", w_rank, ctx.champion_stats,)
+    per_tick = extract_named(_healing.ability_json(ctx.champion_data, "W"), "Heal per Tick", w_rank, ctx.champion_stats)
     if per_tick > 0.0:
         for cast in ctx.cast_timeline or []:
             if cast.get("slot") != "W":
@@ -220,5 +211,6 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 for index in range(1, 17)
             )
     return healing
+
 
 SELF_HEALING_RULE = self_healing_rule("Udyr")(derive_self_healing)

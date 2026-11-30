@@ -14,6 +14,7 @@ from .starting_defenses import StartingDefenses
 if TYPE_CHECKING:
     from .champion_loadout import ResolvedLoadout
 
+
 @dataclass(frozen=True, slots=True)
 class ActorRequest:
     role: str = ""
@@ -46,6 +47,7 @@ class ActorRequest:
             rune_page=params.rune_page,
         )
 
+
 @dataclass(frozen=True, slots=True)
 class Combatant:
     participant_id: str
@@ -58,7 +60,8 @@ class Combatant:
     request: ActorRequest = field(default_factory=ActorRequest)
     is_practice_dummy: bool = False
 
-def coalesce_darius_q_heals(healing: MutableMapping[str, list[dict[str, Any]]],) -> None:
+
+def coalesce_darius_q_heals(healing: MutableMapping[str, list[dict[str, Any]]]) -> None:
     for events in healing.values():
         groups: dict[tuple[float, int], tuple[int, int]] = {}
         kept: list[dict[str, Any]] = []
@@ -79,14 +82,14 @@ def coalesce_darius_q_heals(healing: MutableMapping[str, list[dict[str, Any]]],)
                 **kept[index],
                 "amount_formula": (
                     lambda current_health, maximum_health, count=count: (
-                        max(0.0, maximum_health - current_health)
-                        * min(0.51, 0.17 * count)
+                        max(0.0, maximum_health - current_health) * min(0.51, 0.17 * count)
                     )
                 ),
             }
         events[:] = kept
 
-def from_loadout(participant_id: str, team: str, loadout: ResolvedLoadout,) -> Combatant:
+
+def from_loadout(participant_id: str, team: str, loadout: ResolvedLoadout) -> Combatant:
     card = loadout.request
     return Combatant(
         participant_id=participant_id,
@@ -113,6 +116,7 @@ def from_loadout(participant_id: str, team: str, loadout: ResolvedLoadout,) -> C
         is_practice_dummy=card.is_practice_dummy,
     )
 
+
 def main_combatant(
     champion_data: dict[str, Any],
     level: int,
@@ -133,15 +137,14 @@ def main_combatant(
         request=ActorRequest.of_params(params),
     )
 
+
 def actor_params(base: FightParams, actor: Combatant) -> FightParams:
     request = actor.request
     return replace(
         base,
         include_auto_attacks=(base.include_auto_attacks if request.include_auto_attacks is None else request.include_auto_attacks),
         auto_attack_uptime_mode=(
-            base.auto_attack_uptime_mode
-            if request.auto_attack_uptime_mode is None
-            else request.auto_attack_uptime_mode
+            base.auto_attack_uptime_mode if request.auto_attack_uptime_mode is None else request.auto_attack_uptime_mode
         ),
         auto_attack_uptime=(base.auto_attack_uptime if request.auto_attack_uptime is None else request.auto_attack_uptime),
         role=request.role,
@@ -160,10 +163,11 @@ def actor_params(base: FightParams, actor: Combatant) -> FightParams:
         ),
     )
 
+
 def _attack_speed_aura_multiplier(defender: Combatant) -> float:
     slots = [
         slot
-        for slot in declared_stat_derivations(sorted({str(item.get("name", "")) for item in defender.items}), StatAuraRule,)
+        for slot in declared_stat_derivations(sorted({str(item.get("name", "")) for item in defender.items}), StatAuraRule)
         if slot.granted is DerivedStat.ATTACK_SPEED_PERCENT
     ]
     if not slots:
@@ -175,6 +179,7 @@ def _attack_speed_aura_multiplier(defender: Combatant) -> float:
             "defender"
         )
     return 1.0 - float(slots[0].value("reduction"))
+
 
 def target_overrides(defender: Combatant) -> dict[str, float | str]:
     defenses = defender.defenses
@@ -202,19 +207,21 @@ def target_overrides(defender: Combatant) -> dict[str, float | str]:
         "target_threshold_health_duration": float(defenses.threshold_health_duration),
     }
 
+
 def target_params(base: FightParams, defender: Combatant) -> FightParams:
     return replace(base, event_target_id=defender.participant_id, **target_overrides(defender))
+
 
 def defensive_signature(defender: Combatant) -> tuple[float | str, ...]:
     return tuple(target_overrides(defender).values())
 
+
 def mana_spent_heal_slot(items: Iterable[Mapping[str, Any]]) -> SustainSlot | None:
     return declared_sustain(sorted({str(item.get("name", "")) for item in items}), ManaSpentHealRule)
 
+
 def resource_restores(
-    actor: Combatant,
-    incoming: Mapping[str, Iterable[Mapping[str, Any]]],
-    duration: float,
+    actor: Combatant, incoming: Mapping[str, Iterable[Mapping[str, Any]]], duration: float
 ) -> tuple[tuple[tuple[float, float], ...], bool]:
     slot = mana_spent_heal_slot(actor.items)
     if slot is None:
@@ -234,7 +241,7 @@ def resource_restores(
             raw_damage = float(event.get("raw_damage", 0.0) or 0.0)
         except (TypeError, ValueError):
             return (), False
-        if (not math.isfinite(event_time) or not math.isfinite(raw_damage) or event_time < 0.0):
+        if not math.isfinite(event_time) or not math.isfinite(raw_damage) or event_time < 0.0:
             return (), False
         if event_time > duration + 1e-9:
             continue
@@ -246,10 +253,9 @@ def resource_restores(
     restores.sort(key=lambda row: row[0])
     return tuple(restores), True
 
+
 def actor_params_with_resource_restores(
-    base: FightParams,
-    actor: Combatant,
-    resource_restores: Mapping[str, tuple[tuple[float, float], ...]] | None,
+    base: FightParams, actor: Combatant, resource_restores: Mapping[str, tuple[tuple[float, float], ...]] | None
 ) -> FightParams:
     params = actor_params(base, actor)
     return replace(

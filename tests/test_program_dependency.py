@@ -24,11 +24,7 @@ class Params:
     catalyst_pool = 0.0
 
 
-CATALYST = dependency.CrossPassDependency(
-    mechanic="catalyst_of_aeons.overflow",
-    max_passes=2,
-    reads="catalyst_pool",
-)
+CATALYST = dependency.CrossPassDependency(mechanic="catalyst_of_aeons.overflow", max_passes=2, reads="catalyst_pool")
 
 
 class TestADependencyIsBoundedByDeclaration:
@@ -57,15 +53,11 @@ class TestPassesAreSharedNotSummed:
         assert dependency.pass_count(()) == 1
 
     def test_two_two_pass_dependencies_still_need_two(self) -> None:
-        second = dependency.CrossPassDependency(
-            mechanic="other", max_passes=2, reads="pool"
-        )
+        second = dependency.CrossPassDependency(mechanic="other", max_passes=2, reads="pool")
         assert dependency.pass_count((CATALYST, second)) == 2
 
     def test_the_maximum_wins(self) -> None:
-        deeper = dependency.CrossPassDependency(
-            mechanic="deep", max_passes=3, reads="pool"
-        )
+        deeper = dependency.CrossPassDependency(mechanic="deep", max_passes=3, reads="pool")
         assert dependency.pass_count((CATALYST, deeper)) == 3
 
 
@@ -93,9 +85,7 @@ class TestTheFailureIsTypedRatherThanUntyped:
         assert not isinstance(error, ValueError)
 
     def test_a_detail_rides_along_without_replacing_the_declaration(self) -> None:
-        error = dependency.incomplete_dependency(
-            CATALYST, 1, detail="ally:Lulu exposes no finite pre-mitigation damage"
-        )
+        error = dependency.incomplete_dependency(CATALYST, 1, detail="ally:Lulu exposes no finite pre-mitigation damage")
         assert "catalyst_pool" in str(error)
         assert "ally:Lulu" in str(error)
 
@@ -164,9 +154,7 @@ class TestTheBudgetRaisesRatherThanRecursing:
     def test_an_undeclared_request_is_refused_by_name(self) -> None:
         """A roster that declared nothing gets one pass, and says so."""
         with pytest.raises(RuntimeError) as raised:
-            dependency.run_passes(
-                lambda index, patch: dependency.PassRequest(CATALYST, 1.0), ()
-            )
+            dependency.run_passes(lambda index, patch: dependency.PassRequest(CATALYST, 1.0), ())
         assert "after 1 of" in str(raised.value)
         assert "declares no" in str(raised.value)
 

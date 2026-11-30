@@ -23,9 +23,7 @@ def _assignments(tree: ast.AST) -> list[int]:
         node.lineno
         for node in ast.walk(tree)
         for target in getattr(node, "targets", ())
-        if isinstance(target, ast.Subscript)
-        and isinstance(target.slice, ast.Constant)
-        and target.slice.value == "TESTING"
+        if isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant) and target.slice.value == "TESTING"
     ]
 
 

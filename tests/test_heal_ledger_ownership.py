@@ -22,16 +22,10 @@ from src.calculator.data_fetcher import get_champion
 from src.calculator.defensive_effects import resolve_starting_defenses
 from src.calculator.fight_params import FightParams
 from src.calculator.healing import derive_self_healing
-from src.calculator.participant_timeline import (
-    CoupledSearchContext,
-    build_participant_timeline,
-)
+from src.calculator.participant_timeline import CoupledSearchContext, build_participant_timeline
 from src.calculator.stats import calculate_total_stats
 from src.calculator.support_effects import derive_ally_effects
-from src.calculator.support_scan import (
-    _MODULE_AUTHORED_HEAL_SLOTS,
-    _MODULE_AUTHORED_SHIELD_SLOTS,
-)
+from src.calculator.support_scan import _MODULE_AUTHORED_HEAL_SLOTS, _MODULE_AUTHORED_SHIELD_SLOTS
 
 
 def test_registry_membership_and_single_definition():
@@ -113,12 +107,7 @@ def test_taric_starlights_touch_formula_matches_pinned_amount():
 def test_taric_q_scanner_emits_nothing():
     """The support scanner defers Taric Q entirely (no heal, no shield)."""
     taric = get_champion("Taric")
-    eff = derive_ally_effects(
-        taric,
-        18,
-        {"ability_power": 0.0, "health": 2000.0},
-        [{"slot": "Q", "time": 1.0}],
-    )
+    eff = derive_ally_effects(taric, 18, {"ability_power": 0.0, "health": 2000.0}, [{"slot": "Q", "time": 1.0}])
     assert [e for e in eff if e["slot"] == "Q"] == []
 
 
@@ -128,29 +117,15 @@ def test_shyvana_w_heal_set_alone_excludes_the_scanner(monkeypatch):
     heal packet appears (the duplicate-constant history made this depend on
     the shield set by accident)."""
     original = _MODULE_AUTHORED_SHIELD_SLOTS
-    monkeypatch.setattr(
-        support_scan,
-        "_MODULE_AUTHORED_SHIELD_SLOTS",
-        original - {("Shyvana", "W")},
-    )
+    monkeypatch.setattr(support_scan, "_MODULE_AUTHORED_SHIELD_SLOTS", original - {("Shyvana", "W")})
     shyvana = get_champion("Shyvana")
-    eff = derive_ally_effects(
-        shyvana,
-        18,
-        {"ability_power": 0.0, "health": 2000.0},
-        [{"slot": "W", "time": 1.0}],
-    )
+    eff = derive_ally_effects(shyvana, 18, {"ability_power": 0.0, "health": 2000.0}, [{"slot": "W", "time": 1.0}])
     assert [e for e in eff if e["kind"] == "heal" and e["slot"] == "W"] == []
 
 
 def test_naafiri_q_scanner_emits_nothing():
     naafiri = get_champion("Naafiri")
-    eff = derive_ally_effects(
-        naafiri,
-        18,
-        {"ability_power": 0.0, "health": 2000.0},
-        [{"slot": "Q", "time": 1.0}],
-    )
+    eff = derive_ally_effects(naafiri, 18, {"ability_power": 0.0, "health": 2000.0}, [{"slot": "Q", "time": 1.0}])
     assert [e for e in eff if e["kind"] == "heal" and e["slot"] == "Q"] == []
 
 
@@ -167,31 +142,11 @@ def _taric_timeline(*, with_ally: bool):
         },
         deterministic=True,
     )
-    enemies = [
-        ChampionLoadout(
-            champion="Ahri",
-            level=18,
-            role="mid",
-            ability_ranks={"E": 0},
-        ).resolve()
-    ]
-    allies = (
-        [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()]
-        if with_ally
-        else []
-    )
+    enemies = [ChampionLoadout(champion="Ahri", level=18, role="mid", ability_ranks={"E": 0}).resolve()]
+    allies = [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()] if with_ally else []
     stats = calculate_total_stats(taric, 18, [], role="support")
     defenses = resolve_starting_defenses("Taric", 18, stats, [])
-    return build_participant_timeline(
-        taric,
-        18,
-        [],
-        params,
-        main_stats=stats,
-        main_defenses=defenses,
-        enemies=enemies,
-        allies=allies,
-    )
+    return build_participant_timeline(taric, 18, [], params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=allies)
 
 
 def test_taric_1v1_applies_the_self_heal_once():
@@ -200,15 +155,11 @@ def test_taric_1v1_applies_the_self_heal_once():
     res = _taric_timeline(with_ally=False)
     main = next(p for p in res["participants"] if p["participant_id"] == "main")
     assert main["survival"]["healing_received"] == pytest.approx(241.4)
-    starlight = [
-        e for e in res["healing_events"] if "Starlight" in str(e.get("source", ""))
-    ]
+    starlight = [e for e in res["healing_events"] if "Starlight" in str(e.get("source", ""))]
     assert len(starlight) == 1
     assert starlight[0]["applied_amount"] == pytest.approx(241.4)
     assert starlight[0]["charges"] == 5
-    assert not any(
-        "prose heal" in str(e.get("source", "")) for e in res["support_events"]
-    )
+    assert not any("prose heal" in str(e.get("source", "")) for e in res["support_events"])
 
 
 def test_taric_roster_fans_out_one_event_per_recipient():
@@ -216,15 +167,11 @@ def test_taric_roster_fans_out_one_event_per_recipient():
     the ally — same time/amount/source, distinct ids, and the clone links
     back to the applied self copy via ``source_event_id``."""
     res = _taric_timeline(with_ally=True)
-    self_events = [
-        e for e in res["healing_events"] if "Starlight" in str(e.get("source", ""))
-    ]
+    self_events = [e for e in res["healing_events"] if "Starlight" in str(e.get("source", ""))]
     assert len(self_events) == 1
     self_event = self_events[0]
     assert self_event["applied_amount"] == pytest.approx(241.4)
-    ally_events = [
-        e for e in res["support_events"] if "Starlight" in str(e.get("source", ""))
-    ]
+    ally_events = [e for e in res["support_events"] if "Starlight" in str(e.get("source", ""))]
     assert len(ally_events) == 1
     clone = ally_events[0]
     assert clone["target"] == "ally:Ashe"
@@ -246,45 +193,17 @@ def test_taric_compiled_score_path_matches_receipt():
     for with_ally in (False, True):
         taric = get_champion("Taric")
         params = FightParams.from_request(
-            {
-                "fight_mode": "one_rotation",
-                "role": "support",
-                "cast_order": ["Q", "W", "E", "R"],
-            },
-            deterministic=True,
+            {"fight_mode": "one_rotation", "role": "support", "cast_order": ["Q", "W", "E", "R"]}, deterministic=True
         )
-        enemies = [
-            ChampionLoadout(
-                champion="Ahri",
-                level=18,
-                role="mid",
-                ability_ranks={"E": 0},
-            ).resolve()
-        ]
-        allies = (
-            [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()]
-            if with_ally
-            else []
-        )
+        enemies = [ChampionLoadout(champion="Ahri", level=18, role="mid", ability_ranks={"E": 0}).resolve()]
+        allies = [ChampionLoadout(champion="Ashe", level=18, role="bottom").resolve()] if with_ally else []
         stats = calculate_total_stats(taric, 18, [], role="support")
         defenses = resolve_starting_defenses("Taric", 18, stats, [])
 
         timeline = partial(
-            build_participant_timeline,
-            taric,
-            18,
-            [],
-            params,
-            main_stats=stats,
-            main_defenses=defenses,
-            enemies=enemies,
-            allies=allies,
+            build_participant_timeline, taric, 18, [], params, main_stats=stats, main_defenses=defenses, enemies=enemies, allies=allies
         )
 
         legacy_score = timeline(include_receipt=False)
-        fast = timeline(
-            pair_result_cache={},
-            include_receipt=False,
-            search_context=CoupledSearchContext(),
-        )
+        fast = timeline(pair_result_cache={}, include_receipt=False, search_context=CoupledSearchContext())
         assert fast == legacy_score

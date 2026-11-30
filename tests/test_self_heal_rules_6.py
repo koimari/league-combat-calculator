@@ -67,13 +67,7 @@ def _fight(
         "fight_duration": 10,
         "include_auto_attacks": True,
         "enemies": [
-            {
-                "champion": _ENEMY_NAMES[index % len(_ENEMY_NAMES)],
-                "level": 18,
-                "items": [],
-                "role": "mid",
-                "ability_ranks": _ENEMY_RANKS,
-            }
+            {"champion": _ENEMY_NAMES[index % len(_ENEMY_NAMES)], "level": 18, "items": [], "role": "mid", "ability_ranks": _ENEMY_RANKS}
             for index in range(enemies)
         ],
     }
@@ -91,17 +85,11 @@ def _main_heals(combat: dict) -> list[dict]:
 
 
 def _main_stats(combat: dict) -> dict:
-    return next(
-        p["stats"] for p in combat["participants"] if p["participant_id"] == "main"
-    )
+    return next(p["stats"] for p in combat["participants"] if p["participant_id"] == "main")
 
 
 def _main_events(combat: dict, source: str) -> list[dict]:
-    return [
-        e
-        for e in combat.get("events", [])
-        if e.get("attacker") == "main" and e.get("source") == source
-    ]
+    return [e for e in combat.get("events", []) if e.get("attacker") == "main" and e.get("source") == source]
 
 
 # ---------------------------------------------------------------------------
@@ -167,14 +155,8 @@ def test_karma_renewal_heals_missing_health_on_cast_and_tether_completion():
     # The main is damaged by the enemy before the first heal, so the
     # missing-health formula must price a positive amount that matches the
     # sourced 17% ratio against the incoming damage the fight exposes.
-    incoming_before_cast = sum(
-        e["damage"]
-        for e in combat["events"]
-        if e.get("target") == "main" and e.get("time", 0.0) <= 0.25
-    )
-    assert heals[0]["raw_amount"] == pytest.approx(
-        0.17 * incoming_before_cast, rel=0.01
-    )
+    incoming_before_cast = sum(e["damage"] for e in combat["events"] if e.get("target") == "main" and e.get("time", 0.0) <= 0.25)
+    assert heals[0]["raw_amount"] == pytest.approx(0.17 * incoming_before_cast, rel=0.01)
     # The coupled timeline prices the completion heal after the on-cast heal.
     # The first cast also receives the larger burst of incoming damage.
     assert 0.0 < heals[1]["raw_amount"] <= 0.17 * max_health + 1e-9
@@ -185,12 +167,7 @@ def test_karma_renewal_ratio_scales_with_ap():
     exactly: the heal must grow by (0.17 + AP/10000)/0.17 with the fight's
     own AP (Deathcap amplifies its flat 120 AP by +40%)."""
     plain = _fight("Karma", role="mid", options={"w_renewal": True})
-    ap = _fight(
-        "Karma",
-        role="mid",
-        options={"w_renewal": True},
-        items=["Rabadon's Deathcap"],
-    )
+    ap = _fight("Karma", role="mid", options={"w_renewal": True}, items=["Rabadon's Deathcap"])
     plain_heals = _karma_renewal_heals(plain)
     ap_heals = _karma_renewal_heals(ap)
     assert plain_heals
@@ -199,9 +176,7 @@ def test_karma_renewal_ratio_scales_with_ap():
     # 120; use the fight's own sourced AP so the ratio is exact.
     ap = _main_stats(ap)["ability_power"]
     ratio_gain = (0.17 + ap / 10000.0) / 0.17
-    assert ap_heals[0]["raw_amount"] == pytest.approx(
-        plain_heals[0]["raw_amount"] * ratio_gain, rel=0.01
-    )
+    assert ap_heals[0]["raw_amount"] == pytest.approx(plain_heals[0]["raw_amount"] * ratio_gain, rel=0.01)
 
 
 def test_karma_focused_resolve_has_no_renewal_heal():
@@ -251,12 +226,7 @@ def test_nilah_formless_blade_heal_scales_with_critical_strike_chance():
     """Cloak of Agility gives 15% crit: the Q passive heal is
     0%-20% linearly -> 3% of post-mitigation damage; R is 20%-50%
     linearly -> 24.5% of post-mitigation damage."""
-    combat = _fight(
-        "Nilah",
-        role="mid",
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        items=["Cloak of Agility"],
-    )
+    combat = _fight("Nilah", role="mid", ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, items=["Cloak of Agility"])
     assert _main_stats(combat)["critical_strike_chance"] == pytest.approx(15.0)
     q_events = _main_events(combat, "Q")
     q_heals = [h for h in _main_heals(combat) if h["source"] == "Formless Blade"]
@@ -267,9 +237,7 @@ def test_nilah_formless_blade_heal_scales_with_critical_strike_chance():
     r_heals = [h for h in _main_heals(combat) if h["source"] == "Apotheosis"]
     assert r_events
     assert r_heals
-    assert r_heals[0]["amount"] == pytest.approx(
-        0.245 * r_events[0]["damage"], rel=0.02
-    )
+    assert r_heals[0]["amount"] == pytest.approx(0.245 * r_events[0]["damage"], rel=0.02)
 
 
 # ---------------------------------------------------------------------------
@@ -292,12 +260,7 @@ def test_zaahen_grim_deliverance_heals_flat_per_champion_hit():
     Determination is unstacked so the heal's 66%-bonus-AD term stays
     zero; P's stack buff is exactly a bonus-AD grant.
     """
-    combat = _fight(
-        "Zaahen",
-        role="top",
-        ranks={"Q": 5, "W": 5, "E": 5, "R": 3},
-        options={"p_determination_stacks": 0},
-    )
+    combat = _fight("Zaahen", role="top", ranks={"Q": 5, "W": 5, "E": 5, "R": 3}, options={"p_determination_stacks": 0})
     heals = [h for h in _main_heals(combat) if h["source"] == "Grim Deliverance"]
     assert heals, "Grim Deliverance heal missing"
     assert all(h["amount"] == pytest.approx(181.5, rel=0.01) for h in heals)

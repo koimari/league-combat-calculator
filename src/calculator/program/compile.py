@@ -26,21 +26,28 @@ from ..healing_reduction import amplifies_recovery
 from ..interpreters.part_amp import StaticHolderAmps
 from ..item_effects import ThornsEffect
 from ..ledger_inputs import LightRow
-from ..resistance import (apply_armor_penetration, apply_magic_penetration, apply_resistance, rescale_mitigated,)
-from ..survival.action_families import (CORE, FAMILY_OF, BarrierAction, DamageAction, HealAction, ModifierAction, StateAction,)
-from ..survival.actions import (action_key, event_sequence, participant_order,)
-from ..survival.classify import (UTILITY_KINDS, classify_event_kind, classify_prefetched, declared_class_set, support_transition_rank,)
+from ..resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance, rescale_mitigated
+from ..survival.action_families import CORE, FAMILY_OF, BarrierAction, DamageAction, HealAction, ModifierAction, StateAction
+from ..survival.actions import action_key, event_sequence, participant_order
+from ..survival.classify import UTILITY_KINDS, classify_event_kind, classify_prefetched, declared_class_set, support_transition_rank
 from ..survival.compile import (
-    UncompilableActionError, champion_wound_tuple, heal_trigger_key, thorns_return_damage, trigger_time_key,
-    unrepresentable_damage_receipt, unrepresentable_heal_receipt, unrepresentable_template_receipt,
+    UncompilableActionError,
+    champion_wound_tuple,
+    heal_trigger_key,
+    thorns_return_damage,
+    trigger_time_key,
+    unrepresentable_damage_receipt,
+    unrepresentable_heal_receipt,
+    unrepresentable_template_receipt,
 )
 from ..survival.event_slots import EVENT_SLOTS, NO_SLOT
 from ..survival.phases import TransitionRank, ordering_slot
-from ..survival.pricing import (AuthoredDeclaration, DeclaredPacket, RoutingProvenance, route_declared_packet,)
+from ..survival.pricing import AuthoredDeclaration, DeclaredPacket, RoutingProvenance, route_declared_packet
 from ..survival.typed_action import ActionKind, SurvivalAction
 from ..trigger_stream import HolderStacking, is_immobilizing_event
 from .amp import NO_AMPS, AmpRiders, live_amp_for
 from .capability import arming_stacking, dropped_pair_previews, pair_preview_sources
+
 
 class PairFight(NamedTuple):
     result: Mapping[str, Any]
@@ -49,6 +56,7 @@ class PairFight(NamedTuple):
     defender_index: int = 0
     champion_wounds: Mapping[str, Any] | None = None
     amps: AmpRiders = NO_AMPS
+
 
 class WalkSlots(NamedTuple):
     attacker_i: int
@@ -59,13 +67,15 @@ class WalkSlots(NamedTuple):
     id_strings: list[str]
     suppress_actor_wide_heals: bool = False
 
+
 def projection_only() -> WalkSlots:
     return WalkSlots(-1, -1, {}, 0.0, {}, [])
 
-class PairView:
-    __slots__ = ("amps", "engine", "event_id_by_aidx", "events", "heals", "result", "source_names", "support", "support_denials",)
 
-    def __init__(self, result: Mapping[str, Any], amps: AmpRiders = NO_AMPS,) -> None:
+class PairView:
+    __slots__ = ("amps", "engine", "event_id_by_aidx", "events", "heals", "result", "source_names", "support", "support_denials")
+
+    def __init__(self, result: Mapping[str, Any], amps: AmpRiders = NO_AMPS) -> None:
         self.engine: Mapping[str, Any] = result
         self.result: Mapping[str, Any] = result
         self.amps = amps
@@ -75,6 +85,7 @@ class PairView:
         self.support: Any = None
         self.support_denials: Any = None
         self.event_id_by_aidx: dict[int, str] = {}
+
 
 def _enriched_damage_event(
     row: Mapping[str, Any],
@@ -120,7 +131,8 @@ def _enriched_damage_event(
     enriched["_sk"] = sort_key
     return enriched
 
-def _without_pair_previews(result: Mapping[str, Any], result_breakdown: Mapping[str, Any], previewed: frozenset[str],) -> Mapping[str, Any]:
+
+def _without_pair_previews(result: Mapping[str, Any], result_breakdown: Mapping[str, Any], previewed: frozenset[str]) -> Mapping[str, Any]:
     if not previewed:
         return result
     removed = sum(optional_field(result_breakdown[source], "total_damage", float) or 0.0 for source in previewed)
@@ -129,6 +141,7 @@ def _without_pair_previews(result: Mapping[str, Any], result_breakdown: Mapping[
         "total_damage": _row_total_damage(result) - removed,
         "breakdown": {source: entry for source, entry in result_breakdown.items() if source not in previewed},
     }
+
 
 def pair_view(
     result: Mapping[str, Any],
@@ -141,18 +154,20 @@ def pair_view(
 ) -> PairView:
     view = PairView(result, amps)
     WalkCompiler(0).project_pair_view(
-        PairFight(result, attacker_id, defender_id, defender_index, champion_wounds=champion_wounds, amps=amps,),
-        view,
+        PairFight(result, attacker_id, defender_id, defender_index, champion_wounds=champion_wounds, amps=amps), view
     )
     return view
 
+
 _CAST_SLOTS = frozenset({"Q", "W", "E", "R"})
 _CAST_MATCH_EPS = 5e-4 + 1e-9
+
 
 def is_authored_ability_event(event: Mapping[str, Any]) -> bool:
     if "is_ability" in event:
         return bool(event["is_ability"])
     return optional_field(event, "source_key", str) in _CAST_SLOTS
+
 
 def cast_time_for_event(event: Mapping[str, Any], cast_timeline: Iterable[Mapping[str, Any]]) -> float | None:
     if not is_authored_ability_event(event):
@@ -165,10 +180,10 @@ def cast_time_for_event(event: Mapping[str, Any], cast_timeline: Iterable[Mappin
     times = [
         float(_row_cast_time(cast))
         for cast in cast_timeline
-        if str(_row_cast_slot(cast)) == slot
-        and float(_row_cast_time(cast)) <= event_time + _CAST_MATCH_EPS
+        if str(_row_cast_slot(cast)) == slot and float(_row_cast_time(cast)) <= event_time + _CAST_MATCH_EPS
     ]
     return min(max(times), event_time) if times else None
+
 
 def ability_instance_for_event(event: Mapping[str, Any], cast_timeline: Iterable[Mapping[str, Any]]) -> str | None:
     if not is_authored_ability_event(event):
@@ -179,18 +194,16 @@ def ability_instance_for_event(event: Mapping[str, Any], cast_timeline: Iterable
     except (TypeError, ValueError):
         return None
     candidates = [
-        cast
-        for cast in cast_timeline
-        if str(_row_cast_slot(cast)) == slot
-        and float(_row_cast_time(cast)) <= event_time + _CAST_MATCH_EPS
+        cast for cast in cast_timeline if str(_row_cast_slot(cast)) == slot and float(_row_cast_time(cast)) <= event_time + _CAST_MATCH_EPS
     ]
     if not candidates:
         return f"{slot}:{trigger_time_key(event_time)}"
     cast = max(candidates, key=_row_cast_time)
     ordinal = cast.get("ordinal")
-    return (f"{slot}:{ordinal}" if ordinal is not None else f"{slot}:{trigger_time_key(float(_row_cast_time(cast)))}")
+    return f"{slot}:{ordinal}" if ordinal is not None else f"{slot}:{trigger_time_key(float(_row_cast_time(cast)))}"
 
-def declared_packet_of(declaration: Any, damage_type: str, source_key: str, holder_amps: StaticHolderAmps | None,) -> DeclaredPacket:
+
+def declared_packet_of(declaration: Any, damage_type: str, source_key: str, holder_amps: StaticHolderAmps | None) -> DeclaredPacket:
     if not isinstance(declaration, tuple) or not 3 <= len(declaration) <= len(AuthoredDeclaration._fields):
         raise ValueError(
             f"pair row {source_key!r} is stamped as a re-priced preview and "
@@ -211,25 +224,33 @@ def declared_packet_of(declaration: Any, damage_type: str, source_key: str, hold
         return packet
     return route_declared_packet(packet, routing)
 
+
 _Reader = Callable[[Mapping[str, Any], Mapping[str, int]], Any]
+
 
 def _flag(key: str) -> _Reader:
     return lambda event, _index_of: bool(event.get(key))
 
+
 def _text(key: str) -> _Reader:
     return lambda event, _index_of: str(event.get(key, ""))
+
 
 def _label(key: str) -> _Reader:
     return lambda event, _index_of: str(event.get(key) or "")
 
+
 def _number(key: str) -> _Reader:
     return lambda event, _index_of: float(event.get(key, 0.0) or 0.0)
+
 
 def _share(key: str) -> _Reader:
     return lambda event, _index_of: max(0.0, float(event.get(key, 0.0) or 0.0))
 
+
 def _value(key: str) -> _Reader:
     return lambda event, _index_of: event.get(key)
+
 
 def _optional_number(key: str) -> _Reader:
     def read(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> Any:
@@ -238,8 +259,10 @@ def _optional_number(key: str) -> _Reader:
 
     return read
 
+
 def _classes(key: str, vocabulary: type[Enum]) -> _Reader:
     return lambda event, _index_of: declared_class_set(event.get(key), vocabulary)
+
 
 def _wound(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> Any:
     duration = float(event.get("grievous_duration", 0.0) or 0.0)
@@ -247,11 +270,14 @@ def _wound(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> Any:
         return None
     return (duration, str(event.get("_wound_source", "Grievous Wounds")))
 
+
 def _immobilized(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> bool:
     return is_immobilizing_event(event) or bool(event.get("crowd_control"))
 
+
 def _amplified_recovery(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> bool:
     return amplifies_recovery(str(event.get("kind", "")), str(event.get("healing_category", "")))
+
 
 def _shield_gate_subject(event: Mapping[str, Any], index_of: Mapping[str, int]) -> int:
     target = event.get("shield_gate_target")
@@ -259,20 +285,25 @@ def _shield_gate_subject(event: Mapping[str, Any], index_of: Mapping[str, int]) 
         target = event.get("attacker")
     return index_of.get(str(target), -1) if target is not None else -1
 
+
 def _defy_trigger_slot(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> int:
     slot = event.get("_defy_trigger_slot")
     return int(slot) if slot is not None else NO_SLOT
+
 
 def _batch_slot(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> int:
     batch_id = event.get("_deferred_batch_id")
     return EVENT_SLOTS.slot(str(batch_id)) if batch_id else NO_SLOT
 
+
 def _cc_kind(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> str:
     return str(event.get("cc_kind", ""))
+
 
 def _utility_kind(event: Mapping[str, Any], _index_of: Mapping[str, int]) -> str:
     kind = str(event.get("kind", ""))
     return kind if kind in UTILITY_KINDS else ""
+
 
 _FROM_EVENT: Mapping[str, _Reader] = {
     "rebinds_on_ability_hit": _flag("_rebind_on_ability_hit"),
@@ -358,9 +389,9 @@ _FROM_EVENT: Mapping[str, _Reader] = {
 }
 
 _EVENT_READERS: Mapping[type[SurvivalAction], tuple[_Reader, ...]] = {
-    family: tuple(_FROM_EVENT[field] for field in family._fields[len(CORE) :])
-    for family in set(FAMILY_OF.values())
+    family: tuple(_FROM_EVENT[field] for field in family._fields[len(CORE) :]) for family in set(FAMILY_OF.values())
 }
+
 
 def action_from_event(
     event: Mapping[str, Any],
@@ -413,8 +444,22 @@ def action_from_event(
         bm = get("_baseline_effective_mr")
         dts = get("_defy_trigger_slot")
         return DamageAction(
-            sk, time_value, phase, kind, subject_index, att_idx, aidx, -1, trig_slot, event, ev_slot,
-            src_key, src_val, seq_val, amt_val, redir_flag,
+            sk,
+            time_value,
+            phase,
+            kind,
+            subject_index,
+            att_idx,
+            aidx,
+            -1,
+            trig_slot,
+            event,
+            ev_slot,
+            src_key,
+            src_val,
+            seq_val,
+            amt_val,
+            redir_flag,
             bool(get("_rebind_on_ability_hit")),
             str(get("damage_type", "")),
             get("_declared"),
@@ -461,8 +506,22 @@ def action_from_event(
             sg_tgt = attacker_id
         sgt = get("shield_gate_time")
         return HealAction(
-            sk, time_value, phase, kind, subject_index, att_idx, aidx, -1, trig_slot, event, ev_slot,
-            src_key, src_val, seq_val, amt_val, redir_flag,
+            sk,
+            time_value,
+            phase,
+            kind,
+            subject_index,
+            att_idx,
+            aidx,
+            -1,
+            trig_slot,
+            event,
+            ev_slot,
+            src_key,
+            src_val,
+            seq_val,
+            amt_val,
+            redir_flag,
             bool(get("_rebind_on_ability_hit")),
             str(get("damage_type", "")),
             get("_declared"),
@@ -504,13 +563,28 @@ def action_from_event(
         )
     return family._make(
         (
-            sk, time_value, phase, kind, subject_index, att_idx, aidx, -1, trig_slot, event, ev_slot,
-            src_key, src_val, seq_val, amt_val, redir_flag,
+            sk,
+            time_value,
+            phase,
+            kind,
+            subject_index,
+            att_idx,
+            aidx,
+            -1,
+            trig_slot,
+            event,
+            ev_slot,
+            src_key,
+            src_val,
+            seq_val,
+            amt_val,
+            redir_flag,
             *[read(event, index_of) for read in _EVENT_READERS[family]],
         )
     )
 
-def pair_resistance_baselines(result: Mapping[str, Any],) -> tuple[float | None, float | None]:
+
+def pair_resistance_baselines(result: Mapping[str, Any]) -> tuple[float | None, float | None]:
     baselines: list[float | None] = []
     for field in ("effective_armor", "effective_mr"):
         try:
@@ -521,17 +595,17 @@ def pair_resistance_baselines(result: Mapping[str, Any],) -> tuple[float | None,
         baselines.append(value if math.isfinite(value) else None)
     return baselines[0], baselines[1]
 
-def modifier_delivery_receipt(compilers: Iterable[WalkCompiler],) -> str | None:
+
+def modifier_delivery_receipt(compilers: Iterable[WalkCompiler]) -> str | None:
     if not any(compiler.staged_modifier for compiler in compilers):
         return None
     if not any(compiler.unclassified_delivery for compiler in compilers):
         return None
     return "modifier_over_light_ledger"
 
+
 def revive_candidate_actions(
-    actions: Iterable[SurvivalAction],
-    combatants: Iterable[CombatantFacts],
-    next_aidx: int,
+    actions: Iterable[SurvivalAction], combatants: Iterable[CombatantFacts], next_aidx: int
 ) -> tuple[list[SurvivalAction], int]:
     combatant_list = list(combatants)
     candidates: list[SurvivalAction] = []
@@ -560,7 +634,7 @@ def revive_candidate_actions(
             }
             candidates.append(
                 StateAction(
-                    sort_key=action_key(candidate_time, TransitionRank.DAMAGE, actor.participant_id, candidate,),
+                    sort_key=action_key(candidate_time, TransitionRank.DAMAGE, actor.participant_id, candidate),
                     time=candidate_time,
                     phase=TransitionRank.DAMAGE,
                     kind=ActionKind.REVIVE,
@@ -577,9 +651,11 @@ def revive_candidate_actions(
             aidx += 1
     return candidates, aidx
 
+
 def _support_action(**fields: Any) -> SurvivalAction:
     record = FAMILY_OF[fields["kind"]]
     return record(**{name: value for name, value in fields.items() if name in record._fields})
+
 
 class WalkCompiler:
     __slots__ = (
@@ -599,7 +675,7 @@ class WalkCompiler:
         self.damage_order: dict[int, list[tuple[int, float]]] = defaultdict(list)
         self.thorns_order: dict[int, list[tuple[int, float]]] = defaultdict(list)
         self.support_entries: list[tuple[str, int, int, bool]] = []
-        self.auto_strikes_into: dict[int, list[tuple[int, float, int, int]]] = (defaultdict(list))
+        self.auto_strikes_into: dict[int, list[tuple[int, float, int, int]]] = defaultdict(list)
         self.coverage: list[dict[str, Any]] = []
         self.next_aidx = first_aidx
         self.unclassified_delivery = False
@@ -660,7 +736,7 @@ class WalkCompiler:
         baseline_armor, baseline_mr = pair_resistance_baselines(result)
         baseline_fields = {
             key: value
-            for key, value in (("_baseline_effective_armor", baseline_armor), ("_baseline_effective_mr", baseline_mr),)
+            for key, value in (("_baseline_effective_armor", baseline_armor), ("_baseline_effective_mr", baseline_mr))
             if value is not None
         }
         cast_timeline = _row_cast_timeline(result)
@@ -724,7 +800,7 @@ class WalkCompiler:
                 declaration = row.get("declared")
                 source = str(row.get("source", source_key))
                 is_ability = is_authored_ability_event(row)
-                basic_attack = (bool(row.get("basic_attack")) or source_key == "auto_attacks")
+                basic_attack = bool(row.get("basic_attack")) or source_key == "auto_attacks"
                 immobilized = is_immobilizing_event(row) or bool(row.get("crowd_control"))
                 cc_kind = optional_field(row, "cc_kind", str) or ""
                 cc_duration = max(0.0, optional_field(row, "cc_duration", float) or 0.0)
@@ -743,27 +819,23 @@ class WalkCompiler:
                 event_id = f"{attacker_id}:{defender_id}:{index}"
                 id_strings.append(event_id)
                 known_ids += 1
-            live_formula = (raw_formula if callable(raw_formula) and raw_damage > 0 else None)
+            live_formula = raw_formula if callable(raw_formula) and raw_damage > 0 else None
             grievous = grievous_by_dtype.get(damage_type)
             if staging and not light:
                 damage_receipt = unrepresentable_damage_receipt(row)
                 if damage_receipt is not None:
-                    raise UncompilableActionError(receipt=damage_receipt, source=source,)
-            wound = (champion_wound_tuple(champion_wounds, source_key, wound_damage) if champion_wounds else None)
+                    raise UncompilableActionError(receipt=damage_receipt, source=source)
+            wound = champion_wound_tuple(champion_wounds, source_key, wound_damage) if champion_wounds else None
             live_amp = live_amp_for(amps.live, damage_type)
-            declared = (declared_packet_of(declaration, damage_type, source_key, amps.holder) if source_key in repriced else None)
-            sort_key = (time_value, damage_phase, sequence, order_a, order_b, defender_id, event_id, source,)
+            declared = declared_packet_of(declaration, damage_type, source_key, amps.holder) if source_key in repriced else None
+            sort_key = (time_value, damage_phase, sequence, order_a, order_b, defender_id, event_id, source)
             if staging:
                 actions_append(
                     DamageAction(
                         sort_key=sort_key,
                         time=time_value,
                         kind=(
-                            ActionKind.PLAIN_DAMAGE
-                            if live_formula is None
-                            and grievous is None
-                            and wound is None
-                            else ActionKind.DAMAGE
+                            ActionKind.PLAIN_DAMAGE if live_formula is None and grievous is None and wound is None else ActionKind.DAMAGE
                         ),
                         subject=defender_i,
                         attacker=attacker_i,
@@ -831,7 +903,7 @@ class WalkCompiler:
                     f"{raw_event.get('source_key')!r} has no sequence; the "
                     "walk's tie-break order would depend on event-id numbering"
                 )
-            instance = (raw_event.get("application_id") or raw_event.get("cast_id") or ability_instance_for_event(raw_event, cast_timeline))
+            instance = raw_event.get("application_id") or raw_event.get("cast_id") or ability_instance_for_event(raw_event, cast_timeline)
             event = {
                 **raw_event,
                 "attacker": attacker_id,
@@ -858,12 +930,7 @@ class WalkCompiler:
             if staging:
                 actions_append(
                     action_from_event(
-                        event,
-                        TransitionRank.DEBUFF_ARM,
-                        defender_i,
-                        {attacker_id: attacker_i},
-                        subject_id=defender_id,
-                        aidx=aidx,
+                        event, TransitionRank.DEBUFF_ARM, defender_i, {attacker_id: attacker_i}, subject_id=defender_id, aidx=aidx
                     )
                 )
                 if time_value <= duration:
@@ -891,7 +958,7 @@ class WalkCompiler:
                     trigger = candidates[0]
             if staging and event.get("actor_wide"):
                 if "_trigger_source" in event:
-                    raise UncompilableActionError(receipt="actor_wide_heal_trigger_link", source=healed_source(event),)
+                    raise UncompilableActionError(receipt="actor_wide_heal_trigger_link", source=healed_source(event))
                 if suppress_actor_wide_heals:
                     continue
                 dedup_key = (healed_source(event), healed_time(event))
@@ -899,7 +966,7 @@ class WalkCompiler:
                 kept = heal_dedup.get(dedup_key)
                 if kept is not None:
                     if kept != amount:
-                        raise UncompilableActionError(receipt="actor_wide_heal_copies_disagree", source=healed_source(event),)
+                        raise UncompilableActionError(receipt="actor_wide_heal_copies_disagree", source=healed_source(event))
                     continue
                 heal_dedup[dedup_key] = amount
             aidx = self.next_aidx
@@ -946,9 +1013,9 @@ class WalkCompiler:
                     amount=amount,
                     amount_formula=event.get("amount_formula"),
                     healing_category=healed_category(event) or "",
-                    amplified_recovery=amplifies_recovery(optional_field(event, "kind", str) or "", healed_category(event) or "",),
+                    amplified_recovery=amplifies_recovery(optional_field(event, "kind", str) or "", healed_category(event) or ""),
                     temporary_health_duration=(
-                        max(0.0, optional_field(event, "temporary_health_duration", float) or 0.0,)
+                        max(0.0, optional_field(event, "temporary_health_duration", float) or 0.0)
                         if event.get("overheal_to_temporary_health")
                         else 0.0
                     ),
@@ -964,7 +1031,7 @@ class WalkCompiler:
             )
         self.coverage.append(_row_timeline_coverage(result))
 
-    def add_support_templates(self, templates: Iterable[Mapping[str, Any]], attacker_i: int, index_of: Mapping[str, int],) -> None:
+    def add_support_templates(self, templates: Iterable[Mapping[str, Any]], attacker_i: int, index_of: Mapping[str, int]) -> None:
         for template in templates:
             target_id = str(template["target"])
             subject_i = index_of[target_id]
@@ -1004,11 +1071,11 @@ class WalkCompiler:
                     shield_pool=optional_field(template, "shield_pool", str) or "",
                     crowd_control_immunity_while_shield=bool(template.get("crowd_control_immunity_while_shield")),
                     crowd_control_immunity_source=(optional_field(template, "crowd_control_immunity_source", str) or ""),
-                    requires_holder_health_ratio=max(0.0, optional_field(template, "requires_holder_health_ratio", float) or 0.0,),
+                    requires_holder_health_ratio=max(0.0, optional_field(template, "requires_holder_health_ratio", float) or 0.0),
                     requires_existing_shield=bool(template.get("requires_existing_shield")),
                     requires_maw_lifeline_omnivamp=bool(template.get("requires_maw_lifeline_omnivamp")),
                     overheal_to_temporary_health=bool(template.get("overheal_to_temporary_health")),
-                    temporary_health_duration=max(0.0, optional_field(template, "temporary_health_duration", float) or 0.0,),
+                    temporary_health_duration=max(0.0, optional_field(template, "temporary_health_duration", float) or 0.0),
                     cleanse=bool(template.get("cleanse")),
                     cleanse_item=optional_field(template, "cleanse_item", str) or "",
                     cleanse_group=optional_field(template, "cleanse_group", str) or "",
@@ -1018,11 +1085,11 @@ class WalkCompiler:
             )
             self.support_entries.append((target_id, attacker_i, aidx, kind == "heal"))
 
-    def _add_damage_modifier(self, template: Mapping[str, Any], attacker_i: int, subject_i: int, index_of: Mapping[str, int],) -> None:
+    def _add_damage_modifier(self, template: Mapping[str, Any], attacker_i: int, subject_i: int, index_of: Mapping[str, int]) -> None:
         source = optional_field(template, "source", str) or ""
         declared = arming_stacking().get(source)
         if declared is not None and declared[1] is HolderStacking.IDEMPOTENT_AURA:
-            raise UncompilableActionError(receipt=f"modifier_aura_arming={source}", source=source,)
+            raise UncompilableActionError(receipt=f"modifier_aura_arming={source}", source=source)
         priority = support_transition_rank(template)
         aidx = self.next_aidx
         self.next_aidx += 1
@@ -1077,7 +1144,7 @@ class WalkCompiler:
         order = self.thorns_order[holder_i]
         holder_order = participant_order(holder.participant_id)
         return_damage: dict[tuple[str, int], float] = {}
-        for index, (strike_aidx, strike_time, strike_sequence, striker, striker_i,) in enumerate(strikes):
+        for index, (strike_aidx, strike_time, strike_sequence, striker, striker_i) in enumerate(strikes):
             for profile in profiles:
                 damage_key = (profile.item_name, striker_i)
                 damage = return_damage.get(damage_key)
@@ -1108,7 +1175,7 @@ class WalkCompiler:
                         amount=max(0.0, damage),
                         damage_type=profile.damage_type,
                         grievous=grievous_by_dtype.get(profile.damage_type),
-                        wound=((profile.grievous_duration, f"{profile.item_name} · Thorns",) if profile.grievous_duration > 0 else None),
+                        wound=((profile.grievous_duration, f"{profile.item_name} · Thorns") if profile.grievous_duration > 0 else None),
                         reactive=True,
                         source_key=f"thorns_{profile.item_name}",
                         source=f"{profile.item_name} (Thorns)",
@@ -1119,20 +1186,17 @@ class WalkCompiler:
                 if strike_time <= duration:
                     order.append((aidx, strike_time))
 
+
 class TargetMitigation(NamedTuple):
     factor: float
     effective_resistance: float | None
 
+
 KNIGHTS_VOW_ROUTER = "knights_vow.sacrifice"
 
+
 def knights_vow_target_factor(
-    *,
-    damage_type: str,
-    basic_attack: bool,
-    damage_over_time: bool,
-    source: Any,
-    target: Any,
-    raw_amount: float,
+    *, damage_type: str, basic_attack: bool, damage_over_time: bool, source: Any, target: Any, raw_amount: float
 ) -> TargetMitigation | None:
     damage_class = DamageClass.named(damage_type)
     if damage_class is None:
@@ -1165,18 +1229,19 @@ def knights_vow_target_factor(
             mitigated = raw_amount * factor
             factor = max(0.0, (mitigated - min(flat, mitigated * cap)) / raw_amount)
     flat = max(
-        0.0,
-        float((defenses.champion_dot_damage_flat_reduction if damage_over_time else defenses.champion_damage_flat_reduction) or 0.0),
+        0.0, float((defenses.champion_dot_damage_flat_reduction if damage_over_time else defenses.champion_damage_flat_reduction) or 0.0)
     )
     if flat > 0.0:
         mitigated = raw_amount * factor
         factor = max(0.0, (mitigated - min(flat, mitigated)) / raw_amount)
     return TargetMitigation(factor, effective)
 
+
 def routed_declaration(declared: Any, share: float) -> Any:
     if declared is None:
         return None
     return route_declared_packet(declared, RoutingProvenance(KNIGHTS_VOW_ROUTER, share))
+
 
 def _tether_indexes(tether: Mapping[str, Any], combatants: Sequence[Any]) -> tuple[str, int, str, int] | None:
     if tether["within_range"] <= 0.0 or tether["holder_health_ready"] <= 0.0:
@@ -1188,6 +1253,7 @@ def _tether_indexes(tether: Mapping[str, Any], combatants: Sequence[Any]) -> tup
     if holder_i < 0 or target_i < 0:
         return None
     return holder_id, holder_i, target_id, target_i
+
 
 def stage_knights_vow_redirect_actions(
     compiler: WalkCompiler,
@@ -1221,7 +1287,7 @@ def stage_knights_vow_redirect_actions(
         if damage_class is None or not damage_class.is_mitigable:
             rebuilt.append(action)
             continue
-        source = (combatants[action.attacker] if 0 <= action.attacker < len(combatants) else None)
+        source = combatants[action.attacker] if 0 <= action.attacker < len(combatants) else None
         if source is None or str(source.participant_id) == target_id:
             rebuilt.append(action)
             continue
@@ -1237,7 +1303,7 @@ def stage_knights_vow_redirect_actions(
         if candidate > 0.0 and math.isfinite(candidate):
             raw_amount = candidate
         else:
-            baseline = damage_class.resistance_term(armor=action.baseline_effective_armor, magic_resistance=action.baseline_effective_mr,)
+            baseline = damage_class.resistance_term(armor=action.baseline_effective_armor, magic_resistance=action.baseline_effective_mr)
             if baseline is not None:
                 try:
                     raw_amount = rescale_mitigated(original_amount, float(baseline), 0.0)
@@ -1270,10 +1336,7 @@ def stage_knights_vow_redirect_actions(
         child_text = f"{EVENT_SLOTS.text(action.event_slot)}:redirect"
         child = DamageAction(
             sort_key=action_key(
-                float(action.time),
-                TransitionRank.REACTIVE,
-                holder_id,
-                {"attacker": str(source.participant_id), "_event_id": child_text},
+                float(action.time), TransitionRank.REACTIVE, holder_id, {"attacker": str(source.participant_id), "_event_id": child_text}
             ),
             time=float(action.time),
             phase=TransitionRank.REACTIVE,
@@ -1316,7 +1379,8 @@ def stage_knights_vow_redirect_actions(
     compiler.actions = rebuilt
     return aidx
 
-def stage_knights_vow_heals(compiler: WalkCompiler, combatants: Sequence[Any], tether: Mapping[str, Any], next_aidx: int,) -> int:
+
+def stage_knights_vow_heals(compiler: WalkCompiler, combatants: Sequence[Any], tether: Mapping[str, Any], next_aidx: int) -> int:
     indexes = _tether_indexes(tether, combatants)
     if indexes is None:
         return next_aidx
@@ -1340,10 +1404,7 @@ def stage_knights_vow_heals(compiler: WalkCompiler, combatants: Sequence[Any], t
         appended.append(
             HealAction(
                 sort_key=action_key(
-                    float(action.time),
-                    TransitionRank.RECOVERY,
-                    holder_id,
-                    {"attacker": holder_id, "_event_id": heal_text},
+                    float(action.time), TransitionRank.RECOVERY, holder_id, {"attacker": holder_id, "_event_id": heal_text}
                 ),
                 time=float(action.time),
                 phase=TransitionRank.RECOVERY,
@@ -1368,14 +1429,12 @@ def stage_knights_vow_heals(compiler: WalkCompiler, combatants: Sequence[Any], t
             compiler.support_entries.append((holder_id, holder_i, heal.aidx, True))
     return aidx
 
+
 def grey_health_heal_action(heal_time: float, source: str, amount: float, index: int, *, aidx: int) -> SurvivalAction:
     event_id = f"main:grey:{source}:{index}"
     return HealAction(
         sort_key=action_key(
-            float(heal_time),
-            TransitionRank.RECOVERY,
-            "main",
-            {"attacker": "main", "_event_id": event_id, "source": source},
+            float(heal_time), TransitionRank.RECOVERY, "main", {"attacker": "main", "_event_id": event_id, "source": source}
         ),
         time=float(heal_time),
         phase=TransitionRank.RECOVERY,
@@ -1389,14 +1448,12 @@ def grey_health_heal_action(heal_time: float, source: str, amount: float, index:
         event_slot=EVENT_SLOTS.slot(event_id),
     )
 
-def grey_health_shield_action(grant_time: float, source: str, amount: float, duration: float, *, index: int, aidx: int,) -> SurvivalAction:
+
+def grey_health_shield_action(grant_time: float, source: str, amount: float, duration: float, *, index: int, aidx: int) -> SurvivalAction:
     event_id = f"main:grey:{source}:shield:{index}"
     return BarrierAction(
         sort_key=action_key(
-            float(grant_time),
-            TransitionRank.LATE_BARRIER,
-            "main",
-            {"attacker": "main", "_event_id": event_id, "source": source},
+            float(grant_time), TransitionRank.LATE_BARRIER, "main", {"attacker": "main", "_event_id": event_id, "source": source}
         ),
         time=float(grant_time),
         phase=TransitionRank.LATE_BARRIER,
@@ -1411,8 +1468,17 @@ def grey_health_shield_action(grant_time: float, source: str, amount: float, dur
         duration=float(duration),
     )
 
+
 __all__ = [
-    'PairView', 'WalkCompiler', 'ability_instance_for_event', 'action_from_event', 'grey_health_heal_action',
-    'grey_health_shield_action', 'is_authored_ability_event', 'modifier_delivery_receipt', 'pair_resistance_baselines',
-    'pair_view', 'revive_candidate_actions',
+    "PairView",
+    "WalkCompiler",
+    "ability_instance_for_event",
+    "action_from_event",
+    "grey_health_heal_action",
+    "grey_health_shield_action",
+    "is_authored_ability_event",
+    "modifier_delivery_receipt",
+    "pair_resistance_baselines",
+    "pair_view",
+    "revive_candidate_actions",
 ]

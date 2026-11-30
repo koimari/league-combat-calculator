@@ -9,16 +9,24 @@ from typing import Any, Literal
 
 from . import data_fetcher, item_source
 from .data_fetcher import fetch_item_data
+
+
 def parse_all_item_effects(items_data: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
+    from scripts.data_pull.passive_parser import parse_all_item_effects as _parse
+
+    return _parse(items_data)
+
+
+def _load_preparsed_item_effects() -> dict[str, dict[str, Any]] | None:
     import json as _json
     from pathlib import Path as _Path
 
     cache = _Path(__file__).resolve().parents[2] / "data" / "parsed_item_effects.json"
     if cache.exists():
         return _json.loads(cache.read_text(encoding="utf-8"))
-    from scripts.data_pull.passive_parser import parse_all_item_effects as _parse
+    return None
 
-    return _parse(items_data)
+
 from .state_timeline import SourceReceipt
 from .window_gates import WindowGateRule, WindowStackGate
 
@@ -31,15 +39,19 @@ ENERGIZED_SOURCE_RECEIPT: dict[str, str | int] = {
 
 ABYSSAL_UNMAKE_MAGIC_AMP = 0.12
 
+
 def _load_item_static_schema() -> dict[str, Any]:
     import json as _json
     from pathlib import Path as _Path
+
     return _json.loads((_Path(__file__).resolve().parents[2] / "data" / "item_static_schema.json").read_text(encoding="utf-8"))
+
 
 _ITEM_STATIC_SCHEMA = _load_item_static_schema()
 ITEM_INPUT_OPTIONS: dict[str, list[dict[str, Any]]] = _ITEM_STATIC_SCHEMA["item_input_options"]
 
 ALLY_ITEM_EFFECTS: dict[str, dict[str, Any]] = _ITEM_STATIC_SCHEMA["ally_item_effects"]
+
 
 def ally_item_effect_value(item_name: str, key: str) -> float:
     record = ALLY_ITEM_EFFECTS.get(item_name)
@@ -58,6 +70,7 @@ def ally_item_effect_value(item_name: str, key: str) -> float:
         raise ValueError(f"ALLY_ITEM_EFFECTS[{item_name!r}][{key!r}] must be finite")
     return parsed
 
+
 def ally_item_level_value(item_name: str, low_key: str, high_key: str, level: int) -> float:
     low = ally_item_effect_value(item_name, low_key)
     high = ally_item_effect_value(item_name, high_key)
@@ -69,8 +82,10 @@ def ally_item_level_value(item_name: str, low_key: str, high_key: str, level: in
     span = max(1, 18 - start)
     return low + (high - low) * (clamped - start) / span
 
+
 def _item_option_schemas(config: Mapping[str, Any]) -> Mapping[str, Mapping[str, Any]]:
     return config.get("options", {})
+
 
 def item_input_options_meta() -> dict[str, dict[str, Any]]:
     metadata: dict[str, dict[str, Any]] = {}
@@ -78,15 +93,13 @@ def item_input_options_meta() -> dict[str, dict[str, Any]]:
         schemas = _item_option_schemas(config)
         metadata[item_name] = {
             "options": {
-                key: {key2: value2 for key2, value2 in schema.items() if not key2.endswith("_per_unit")}
-                for key, schema in schemas.items()
+                key: {key2: value2 for key2, value2 in schema.items() if not key2.endswith("_per_unit")} for key, schema in schemas.items()
             },
             "stat_effects": {
                 key: {
                     key2: value2
                     for key2, value2 in schema.items()
-                    if key2.endswith("_per_unit")
-                    or key2 in {"move_speed_threshold", "move_speed_percent"}
+                    if key2.endswith("_per_unit") or key2 in {"move_speed_threshold", "move_speed_percent"}
                 }
                 for key, schema in schemas.items()
                 if any(key2.endswith("_per_unit") or key2 in {"move_speed_threshold", "move_speed_percent"} for key2 in schema)
@@ -106,6 +119,7 @@ def item_input_options_meta() -> dict[str, dict[str, Any]]:
             )
         }
     return metadata
+
 
 def stat_conversion_metadata(item_name: str) -> dict[str, float]:
     effect = ITEM_EFFECTS.get(item_name, {})
@@ -151,12 +165,13 @@ def stat_conversion_metadata(item_name: str) -> dict[str, float]:
     if item_name == "Yun Tal Wildarrows":
         keys += ("bonus_attack_speed_percent",)
     if item_name == "Endless Hunger":
-        keys += ("famine_base_ability_haste", "famine_bonus_ad_to_ability_haste_melee", "famine_bonus_ad_to_ability_haste_ranged",)
+        keys += ("famine_base_ability_haste", "famine_bonus_ad_to_ability_haste_melee", "famine_bonus_ad_to_ability_haste_ranged")
     for key in keys:
         value = effect.get(key)
         if value is not None:
             metadata[key] = float(value)
     return metadata
+
 
 def validate_item_input_options(value: object) -> dict[str, dict[str, int | float]]:
     if value is None:
@@ -203,6 +218,7 @@ def validate_item_input_options(value: object) -> dict[str, dict[str, int | floa
             parsed[item_name][option_name] = supplied
     return parsed
 
+
 @dataclass(frozen=True, slots=True)
 class InputOptionStatBonuses:
     bonus_ap: float = 0.0
@@ -210,7 +226,8 @@ class InputOptionStatBonuses:
     bonus_health: float = 0.0
     bonus_mana: float = 0.0
 
-def input_option_stat_bonuses(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None,) -> InputOptionStatBonuses:
+
+def input_option_stat_bonuses(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None) -> InputOptionStatBonuses:
     if not item_options:
         return InputOptionStatBonuses()
     equipped = _item_names(items)
@@ -231,42 +248,31 @@ def input_option_stat_bonuses(items: list[dict[str, Any]], item_options: Mapping
             if threshold is not None and units >= threshold:
                 move_speed_percent += schema["move_speed_percent"]
     return InputOptionStatBonuses(
-        bonus_ap=bonus_ap,
-        move_speed_percent=move_speed_percent,
-        bonus_health=bonus_health,
-        bonus_mana=bonus_mana,
+        bonus_ap=bonus_ap, move_speed_percent=move_speed_percent, bonus_health=bonus_health, bonus_mana=bonus_mana
     )
 
-def input_option_crit_chance(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-    *,
-    is_melee: bool,
-) -> float:
+
+def input_option_crit_chance(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, *, is_melee: bool) -> float:
     if not item_options or not has_item(items, "Yun Tal Wildarrows"):
         return 0.0
     options = item_options.get("Yun Tal Wildarrows")
     if not options:
         return 0.0
     stacks = options.get("crit_stacks", 0)
-    return 100.0 * yun_tal_permanent_crit_chance(stacks=stacks, is_melee=is_melee, item_name="Yun Tal Wildarrows",)
+    return 100.0 * yun_tal_permanent_crit_chance(stacks=stacks, is_melee=is_melee, item_name="Yun Tal Wildarrows")
+
 
 def input_option_value(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-    item_name: str,
-    option_name: str,
+    items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, item_name: str, option_name: str
 ) -> int:
     if not item_options or not has_item(items, item_name):
         return 0
     options = item_options.get(item_name) or {}
     return int(options.get(option_name, 0) or 0)
 
+
 def input_option_float_value(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    item_name: str,
-    option_name: str,
+    items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None, item_name: str, option_name: str
 ) -> float:
     if not item_options or item_name not in _item_names(items):
         return 0.0
@@ -293,26 +299,28 @@ def input_option_float_value(
             raise ValueError(f"item_options.{item_name}.{option_name} must be a " f"multiple of {step:g}")
     return parsed
 
+
 _FIRST_AUTO_READY_OPTION = "nightstalker_ready"
 
+
 def first_auto_state_ready(
-    items: Sequence[Mapping[str, Any]],
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    item_name: str,
+    items: Sequence[Mapping[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None, item_name: str
 ) -> bool:
     config = ITEM_INPUT_OPTIONS.get(item_name)
     if config is None or _FIRST_AUTO_READY_OPTION not in _item_option_schemas(config):
         return True
-    return (input_option_value(items, item_options, item_name, _FIRST_AUTO_READY_OPTION) > 0)
+    return input_option_value(items, item_options, item_name, _FIRST_AUTO_READY_OPTION) > 0
 
-def hubris_input_bonus_ad(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None,) -> float:
+
+def hubris_input_bonus_ad(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None) -> float:
     if "Hubris" not in _item_names(items):
         return 0.0
     stacks = input_option_value(items, item_options, "Hubris", "eminence_stacks")
     active_seconds = input_option_value(items, item_options, "Hubris", "eminence_active_seconds")
-    return hubris_eminence_bonus_ad(stacks=stacks, active=active_seconds > 0, item_name="Hubris",)
+    return hubris_eminence_bonus_ad(stacks=stacks, active=active_seconds > 0, item_name="Hubris")
 
-def endless_hunger_input_omnivamp(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None,) -> float:
+
+def endless_hunger_input_omnivamp(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None) -> float:
     if "Endless Hunger" not in _item_names(items):
         return 0.0
     remaining = input_option_value(items, item_options, "Endless Hunger", "feast_active_seconds")
@@ -320,28 +328,30 @@ def endless_hunger_input_omnivamp(items: list[dict[str, Any]], item_options: Map
         return 0.0
     return required_effect_value("Endless Hunger", "feast_omnivamp_percent")
 
+
 SLAY_OMNIVAMP_KEY = "slay_omnivamp_per_takedown"
 
-def slay_takedown_omnivamp(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, item_name: str,) -> float:
+
+def slay_takedown_omnivamp(items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, item_name: str) -> float:
     if item_name not in _item_names(items):
         return 0.0
     stacks = input_option_value(items, item_options, item_name, "slay_stacks")
     capped = min(stacks, int(required_effect_value(item_name, "slay_max_stacks")))
     return capped * numeric_effect_value(item_name, SLAY_OMNIVAMP_KEY)
 
-def swiftmarch_adaptive_force(items: list[dict[str, Any]], *, total_move_speed: float, item_name: str = "Swiftmarch",) -> float:
+
+def swiftmarch_adaptive_force(items: list[dict[str, Any]], *, total_move_speed: float, item_name: str = "Swiftmarch") -> float:
     if item_name not in _item_names(items):
         return 0.0
     ratio = required_effect_value(item_name, "adaptive_force_per_total_move_speed")
     return max(0.0, float(total_move_speed)) * float(ratio)
 
+
 _ACTUALIZER = "Actualizer"
 
+
 def actualizer_active_seconds(
-    items: Sequence[Mapping[str, Any]],
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    *,
-    fight_duration_seconds: float,
+    items: Sequence[Mapping[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None, *, fight_duration_seconds: float
 ) -> float:
     if _ACTUALIZER not in _item_names(list(items)):
         return 0.0
@@ -358,13 +368,12 @@ def actualizer_active_seconds(
         seconds = float(duration)
     return max(0.0, min(float(fight_duration_seconds), seconds))
 
-_MANAFLOW_CONVERSION_KEYS = ("bonus_mana_to_ap_ratio", "bonus_mana_to_health_ratio", "bonus_mana_to_heal_shield_power_ratio",)
+
+_MANAFLOW_CONVERSION_KEYS = ("bonus_mana_to_ap_ratio", "bonus_mana_to_health_ratio", "bonus_mana_to_heal_shield_power_ratio")
+
 
 def _manaflow_state(
-    item_name: str,
-    item_options: Mapping[str, Mapping[str, int | float]] | None,
-    *,
-    bonus_mana: float,
+    item_name: str, item_options: Mapping[str, Mapping[str, int | float]] | None, *, bonus_mana: float
 ) -> tuple[str, dict[str, Any]]:
     declaration = manaflow_declaration(item_name)
     schema = entry_schema_keys(item_name)
@@ -399,6 +408,7 @@ def _manaflow_state(
         state = "transformed" if transforms else "manaflow_complete"
     return state, fields
 
+
 def item_state_receipts(
     items: Sequence[Mapping[str, Any]],
     item_options: Mapping[str, Mapping[str, int | float]] | None,
@@ -424,13 +434,13 @@ def item_state_receipts(
             {
                 "item": item_name,
                 "state": state,
-                "source_url": config.get("source_url", "https://wiki.leagueoflegends.com/en-us/" + item_name.replace(" ", "_"),),
+                "source_url": config.get("source_url", "https://wiki.leagueoflegends.com/en-us/" + item_name.replace(" ", "_")),
                 "source_revision_id": config.get("source_revision_id"),
                 **fields,
             }
         )
 
-    active_seconds = actualizer_active_seconds(items, item_options, fight_duration_seconds=fight_duration_seconds,)
+    active_seconds = actualizer_active_seconds(items, item_options, fight_duration_seconds=fight_duration_seconds)
     if "Actualizer" in names:
         add(
             "Actualizer",
@@ -441,9 +451,7 @@ def item_state_receipts(
             cooldown=required_effect_value("Actualizer", "mana_made_real_cooldown"),
             mana_cost_multiplier=(required_effect_value("Actualizer", "mana_cost_multiplier") if active_seconds > 0.0 else 1.0),
             basic_cooldown_progress_multiplier=(
-                required_effect_value("Actualizer", "basic_cooldown_progress_multiplier")
-                if active_seconds > 0.0
-                else 1.0
+                required_effect_value("Actualizer", "basic_cooldown_progress_multiplier") if active_seconds > 0.0 else 1.0
             ),
         )
 
@@ -455,11 +463,11 @@ def item_state_receipts(
             "Riftmaker",
             "max_stacks" if fight_duration_seconds >= max_stack_time else "ramping",
             bonus_health_to_ap=riftmaker_bonus_ap(bonus_health=bonus_health, item_name="Riftmaker"),
-            stack_count=min(int(fight_duration_seconds * per_second), int(max_amp / per_second) if per_second > 0.0 else 0,),
+            stack_count=min(int(fight_duration_seconds * per_second), int(max_amp / per_second) if per_second > 0.0 else 0),
             max_stack_at=max_stack_time,
             omnivamp_at=max_stack_time,
             omnivamp_percent=saturated_grant(
-                required_effect_value("Riftmaker", "max_stack_omnivamp" if is_melee else "max_stack_omnivamp_ranged",),
+                required_effect_value("Riftmaker", "max_stack_omnivamp" if is_melee else "max_stack_omnivamp_ranged"),
                 per_second=per_second,
                 maximum=max_amp,
                 elapsed_seconds=fight_duration_seconds,
@@ -484,7 +492,7 @@ def item_state_receipts(
             "permanent_stack_state",
             bonus_health=option_value,
             proc_cooldown=required_effect_value("Heartsteel", "cooldown"),
-            proc_count=max(0, 1 + int(max(0.0, float(fight_duration_seconds)) / required_effect_value("Heartsteel", "cooldown")),),
+            proc_count=max(0, 1 + int(max(0.0, float(fight_duration_seconds)) / required_effect_value("Heartsteel", "cooldown"))),
         )
 
     for item_name in manaflow_items():
@@ -705,8 +713,7 @@ def item_state_receipts(
             "Cull",
             "reap_complete" if kills >= max_gold else "reap_progress",
             minion_kills=min(float(kills), max_gold),
-            minion_gold=min(float(kills), max_gold)
-            * required_effect_value("Cull", "reap_gold_per_minion"),
+            minion_gold=min(float(kills), max_gold) * required_effect_value("Cull", "reap_gold_per_minion"),
             completion_gold=(required_effect_value("Cull", "reap_completion_gold") if kills >= max_gold else 0.0),
             max_minion_kills=max_gold,
         )
@@ -769,12 +776,9 @@ def item_state_receipts(
             timeless_stacks=max(0, min(max_stacks, stacks)),
             max_stacks=max_stacks,
             level_gain=stacks >= max_stacks,
-            health_bonus=stacks
-            * required_effect_value("Rod of Ages", "timeless_bonus_health_per_stack"),
-            mana_bonus=stacks
-            * required_effect_value("Rod of Ages", "timeless_bonus_mana_per_stack"),
-            ap_bonus=stacks
-            * required_effect_value("Rod of Ages", "timeless_bonus_ap_per_stack"),
+            health_bonus=stacks * required_effect_value("Rod of Ages", "timeless_bonus_health_per_stack"),
+            mana_bonus=stacks * required_effect_value("Rod of Ages", "timeless_bonus_mana_per_stack"),
+            ap_bonus=stacks * required_effect_value("Rod of Ages", "timeless_bonus_ap_per_stack"),
         )
 
     if "Hubris" in names:
@@ -876,7 +880,7 @@ def item_state_receipts(
             trigger_status="authored_immobilize_or_melee_slow_only",
         )
 
-    for item_name in ("Experimental Hexplate", "Fiendhunter Bolts", "Zeke's Convergence", "Malignance",):
+    for item_name in ("Experimental Hexplate", "Fiendhunter Bolts", "Zeke's Convergence", "Malignance"):
         if item_name not in names:
             continue
         add(
@@ -903,8 +907,7 @@ def item_state_receipts(
             "Yun Tal Wildarrows",
             "permanent_crit_and_flurry",
             crit_stacks=max(0, stacks),
-            crit_chance=100.0
-            * yun_tal_permanent_crit_chance(stacks=stacks, is_melee=is_melee, item_name="Yun Tal Wildarrows"),
+            crit_chance=100.0 * yun_tal_permanent_crit_chance(stacks=stacks, is_melee=is_melee, item_name="Yun Tal Wildarrows"),
             flurry_duration=required_effect_value("Yun Tal Wildarrows", "duration"),
             flurry_cooldown=required_effect_value("Yun Tal Wildarrows", "cooldown"),
         )
@@ -919,6 +922,7 @@ def item_state_receipts(
         )
     return receipts
 
+
 MANAFLOW_LEDGER_KEYS = (
     "manaflow_charge_interval",
     "manaflow_max_charges",
@@ -927,9 +931,11 @@ MANAFLOW_LEDGER_KEYS = (
     "manaflow_bonus_mana_max",
 )
 
+
 @dataclass(frozen=True, slots=True)
 class CodeOwned:
     value: Any
+
 
 _REFERENCE_ITEM_EFFECTS: dict[str, dict[str, Any]] = {
     name: {k: (CodeOwned(v["value"]) if isinstance(v, dict) and v.get("__code_owned__") else v) for k, v in vals.items()}
@@ -980,12 +986,11 @@ _STATIC_ITEM_EFFECTS: dict[str, dict[str, Any]] = {
 }
 
 _PARSEABLE_ITEM_KEYS: dict[str, frozenset[str]] = {
-    item_name: frozenset(values) - frozenset(_STATIC_ITEM_EFFECTS[item_name])
-    for item_name, values in _REFERENCE_ITEM_EFFECTS.items()
+    item_name: frozenset(values) - frozenset(_STATIC_ITEM_EFFECTS[item_name]) for item_name, values in _REFERENCE_ITEM_EFFECTS.items()
 }
 
-def _build_item_effects() -> dict[str, dict[str, Any]]:
-    parsed = parse_all_item_effects(fetch_item_data())
+
+def _assemble_item_effects(parsed: Mapping[str, Mapping[str, Any]]) -> dict[str, dict[str, Any]]:
     if not parsed:
         raise RuntimeError("Item passive parsing registered no effects — parser/cache bug; " "check passive_parser and data/items.json")
 
@@ -999,30 +1004,42 @@ def _build_item_effects() -> dict[str, dict[str, Any]]:
 
     return result
 
+
+def _build_item_effects() -> dict[str, dict[str, Any]]:
+    return _assemble_item_effects(parse_all_item_effects(fetch_item_data()))
+
+
 def refresh_item_effects() -> None:
     rebuilt = _build_item_effects()
     ITEM_EFFECTS.clear()
     ITEM_EFFECTS.update(rebuilt)
     _RESOLVED_DAMAGE_EFFECTS.clear()
+    from .interpreters.rule_selection import _RULES_OF_MEMO
 
-ITEM_EFFECTS: dict[str, dict[str, Any]] = _build_item_effects()
+    _RULES_OF_MEMO.clear()
+
+
+_INITIAL_PARSED = _load_preparsed_item_effects()
+ITEM_EFFECTS: dict[str, dict[str, Any]] = _assemble_item_effects(_INITIAL_PARSED) if _INITIAL_PARSED is not None else _build_item_effects()
+
 
 def required_effect_value(item_name: str, key: str) -> Any:
     effect = ITEM_EFFECTS.get(item_name, {})
     if key not in effect:
         raise KeyError(
-            f"ITEM_EFFECTS[{item_name!r}] is missing {key!r} — "
-            "parser/schema bug; check _STATIC_ITEM_EFFECTS and "
-            "passive_parser"
+            f"ITEM_EFFECTS[{item_name!r}] is missing {key!r} — " "parser/schema bug; check _STATIC_ITEM_EFFECTS and " "passive_parser"
         )
     return effect[key]
+
 
 def _declared_effect_value(item_name: str, key: str) -> float:
     if key in entry_schema_keys(item_name):
         return float(required_effect_value(item_name, key))
     return 0.0
 
+
 AUTHORIZED_MANA_GATE_STATUSES = frozenset({"source_authorized", "script_authorized"})
+
 
 def fimbulwinter_mana_gate_authority() -> dict[str, Any]:
     status = str(required_effect_value("Fimbulwinter", "everlasting_mana_gate_status"))
@@ -1045,6 +1062,7 @@ def fimbulwinter_mana_gate_authority() -> dict[str, Any]:
         "maximum_mana_term": "holder_maximum_mana",
         "manaless_behavior": "deny",
     }
+
 
 def fimbulwinter_nearby_enemy_range_authority() -> dict[str, Any]:
     range_units = float(required_effect_value("Fimbulwinter", "everlasting_nearby_enemy_range"))
@@ -1069,11 +1087,13 @@ def fimbulwinter_nearby_enemy_range_authority() -> dict[str, Any]:
         "spatial_input_status": "spatial_input_unavailable",
     }
 
+
 def numeric_effect_value(item_name: str, key: str) -> float:
     value = required_effect_value(item_name, key)
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise TypeError(f"ITEM_EFFECTS[{item_name!r}][{key!r}] must be numeric")
     return float(value)
+
 
 def catalyst_eternity_declaration() -> dict[str, Any]:
     return {
@@ -1083,8 +1103,9 @@ def catalyst_eternity_declaration() -> dict[str, Any]:
         "mana_spent_heal_cap_per_second": numeric_effect_value("Catalyst of Aeons", "mana_spent_heal_cap_per_second"),
         "source_url": str(required_effect_value("Catalyst of Aeons", "source_url")),
         "source_revision_id": int(required_effect_value("Catalyst of Aeons", "source_revision_id")),
-        "atoms": (("stat.mana", "cc42451dcf4dfd78"), ("stat.health", "a30899d6cbe13bf7"),),
+        "atoms": (("stat.mana", "cc42451dcf4dfd78"), ("stat.health", "a30899d6cbe13bf7")),
     }
+
 
 _MANAFLOW_MANA_ATOMS: dict[str, tuple[str, str]] = {
     "Archangel's Staff": ("stat.mana", "42ffc5a89c212e27"),
@@ -1094,14 +1115,17 @@ _MANAFLOW_MANA_ATOMS: dict[str, tuple[str, str]] = {
     "Winter's Approach": ("stat.mana", "d70cb0809635ee6d"),
 }
 
+
 def manaflow_items() -> tuple[str, ...]:
     return tuple(sorted(name for name, effect in ITEM_EFFECTS.items() if MANAFLOW_LEDGER_KEYS[0] in effect))
+
 
 def manaflow_holder(items: Iterable[dict[str, Any]]) -> str | None:
     held = [name for name in manaflow_items() if has_item(items, name)]
     if len(held) > 1:
         raise ValueError("a build may hold one Manaflow item, not " f"{', '.join(repr(name) for name in held)}")
     return held[0] if held else None
+
 
 def manaflow_declaration(item_name: str) -> dict[str, Any]:
     if item_name not in _MANAFLOW_MANA_ATOMS:
@@ -1121,6 +1145,7 @@ def manaflow_declaration(item_name: str) -> dict[str, Any]:
         "atom": _MANAFLOW_MANA_ATOMS[item_name],
     }
 
+
 def mercurial_quicksilver_movement() -> dict[str, Any]:
     percent = float(required_effect_value("Mercurial Scimitar", "quicksilver_move_speed_percent"))
     duration = float(required_effect_value("Mercurial Scimitar", "quicksilver_move_speed_seconds"))
@@ -1138,6 +1163,7 @@ def mercurial_quicksilver_movement() -> dict[str, Any]:
             "hash": "5e5f100f08a793f9",
         },
     }
+
 
 _ANNUL_SPELL_SHIELD_COOLDOWN_ATOMS: dict[str, dict[str, Any]] = {
     "Banshee's Veil": {
@@ -1172,17 +1198,20 @@ _ANNUL_SPELL_SHIELD_COOLDOWN_ATOMS: dict[str, dict[str, Any]] = {
     },
 }
 
+
 def annul_spell_shield_cooldown_atom(item_name: str) -> dict[str, Any]:
     atom = _ANNUL_SPELL_SHIELD_COOLDOWN_ATOMS.get(item_name)
     if atom is None:
         raise KeyError(f"no Annul spell-shield cooldown atom for {item_name!r}")
     return dict(atom)
 
+
 def spell_shield_ready(item_name: str) -> bool:
     effect = ITEM_EFFECTS.get(item_name, {})
     if "spell_shield_ready" not in effect:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing 'spell_shield_ready' — " "parser/schema bug")
     return bool(effect["spell_shield_ready"])
+
 
 def spell_shield_cooldown_seconds(item_name: str) -> float:
     value = numeric_effect_value(item_name, "spell_shield_cooldown")
@@ -1196,9 +1225,11 @@ def spell_shield_cooldown_seconds(item_name: str) -> float:
         )
     return value
 
+
 _ANNUL_TIMER_RESTART_CLAUSE = "timer restarts upon taking damage from champions"
 
 _ANNUL_NO_TIMER_RESTART: frozenset[str] = frozenset()
+
 
 def annul_spell_shield_timer_restarts(item_name: str) -> bool:
     annul_spell_shield_cooldown_atom(item_name)
@@ -1213,6 +1244,7 @@ def annul_spell_shield_timer_restarts(item_name: str) -> bool:
             "refuses an anchor the cache and the declaration disagree on"
         )
     return cached
+
 
 _DORANS_HELM_HELPING_HAND_ATOMS: dict[str, dict[str, Any]] = {
     "damage.basic_attack": {
@@ -1244,42 +1276,40 @@ _DORANS_HELM_HELPING_HAND_ATOMS: dict[str, dict[str, Any]] = {
     },
 }
 
+
 def _atom_pinned_value(item: str, key: str, atoms: Mapping[str, Mapping[str, Any]]) -> float:
     value = numeric_effect_value(item, key)
     for atom in atoms.values():
         atom_values = atom.get("values", ())
         if not atom_values or float(atom_values[0]) != value:
             raise ValueError(
-                f"ITEM_EFFECTS['{item}'] {key}={value!r} diverges from catalog "
-                f"atom {atom.get('hash')!r} ({atom_values!r})"
+                f"ITEM_EFFECTS['{item}'] {key}={value!r} diverges from catalog " f"atom {atom.get('hash')!r} ({atom_values!r})"
             )
     return value
 
+
 dorans_helm_helping_hand_minion_damage = partial(
-    _atom_pinned_value,
-    "Doran's Helm",
-    "helping_hand_minion_damage",
-    _DORANS_HELM_HELPING_HAND_ATOMS,
+    _atom_pinned_value, "Doran's Helm", "helping_hand_minion_damage", _DORANS_HELM_HELPING_HAND_ATOMS
 )
 
 DEFAULT_TARGET_CLASS = "champion"
 MINION_TARGET_CLASS = "minion"
 TARGET_CLASSES: tuple[str, ...] = (DEFAULT_TARGET_CLASS, MINION_TARGET_CLASS)
 
-_TARGET_CLASS_CLAUSE_PATTERN = re.compile(r"\b(?:non-)?(?:champion|minion|monster|structure|turret)s?\b", re.IGNORECASE,)
+_TARGET_CLASS_CLAUSE_PATTERN = re.compile(r"\b(?:non-)?(?:champion|minion|monster|structure|turret)s?\b", re.IGNORECASE)
+
 
 def _cached_effect_clauses(item_name: str) -> tuple[tuple[object, str], ...]:
     record = data_fetcher.get_item_by_name(item_name)
     return tuple((entry.get("name"), item_source.effect_text(entry)) for _, entry in item_source.effect_entries(record))
 
+
 def _cached_effect_text(item_name: str) -> str:
     return " ".join(text for _, text in _cached_effect_clauses(item_name))
 
+
 def target_class_denials(
-    items: Sequence[Mapping[str, Any]],
-    target_class: str,
-    *,
-    adjudicated_mechanics: Callable[[str], frozenset[str]],
+    items: Sequence[Mapping[str, Any]], target_class: str, *, adjudicated_mechanics: Callable[[str], frozenset[str]]
 ) -> tuple[str, ...]:
     if target_class == DEFAULT_TARGET_CLASS:
         return ()
@@ -1311,6 +1341,7 @@ def target_class_denials(
                 )
     return tuple(denials)
 
+
 _IONIAN_BOOTS_INSIGHT_ATOMS: dict[str, dict[str, Any]] = {
     "stat.haste": {
         "behavior": "stat",
@@ -1320,14 +1351,11 @@ _IONIAN_BOOTS_INSIGHT_ATOMS: dict[str, dict[str, Any]] = {
         "units": ["flat"],
         "evidence": ["passive:Ionian Insight@kw:summoner spell haste"],
         "hash": "1e775793fa61a40e",
-    },
+    }
 }
 
 ionian_insight_summoner_spell_haste = partial(
-    _atom_pinned_value,
-    "Ionian Boots of Lucidity",
-    "summoner_spell_haste",
-    _IONIAN_BOOTS_INSIGHT_ATOMS,
+    _atom_pinned_value, "Ionian Boots of Lucidity", "summoner_spell_haste", _IONIAN_BOOTS_INSIGHT_ATOMS
 )
 
 _GUARDIAN_ANGEL_REBIRTH_ATOM: dict[str, Any] = {
@@ -1340,6 +1368,7 @@ _GUARDIAN_ANGEL_REBIRTH_ATOM: dict[str, Any] = {
     "evidence": ["passive:Rebirth@kw:heal"],
     "hash": "83706c231e0d8fee",
 }
+
 
 def guardian_angel_rebirth_declaration() -> dict[str, float]:
     atom_values = _GUARDIAN_ANGEL_REBIRTH_ATOM.get("values", ())
@@ -1363,6 +1392,7 @@ def guardian_angel_rebirth_declaration() -> dict[str, float]:
         )
     return declaration
 
+
 def override_item_stat(item_name: str, stat_key: str, value: float) -> float:
     key = f"stat_override_{stat_key}"
     effect = ITEM_EFFECTS.get(item_name, {})
@@ -1370,11 +1400,13 @@ def override_item_stat(item_name: str, stat_key: str, value: float) -> float:
         return float(value)
     return numeric_effect_value(item_name, key)
 
+
 _SUSTAIN_STAT_CACHE_KEYS: dict[str, tuple[str, tuple[str, ...]]] = {
     "lifesteal_percent": ("lifesteal", ("percent",)),
     "omnivamp_percent": ("omnivamp", ("percent",)),
     "heal_and_shield_power_percent": ("healAndShieldPower", ("flat", "percent")),
 }
+
 
 def _cached_sustain_component(item_name: str, stat_name: str, block: Mapping[str, Any], component: str) -> float:
     if component not in block:
@@ -1386,6 +1418,7 @@ def _cached_sustain_component(item_name: str, stat_name: str, block: Mapping[str
             f"{component!r} is {value!r}, not a number — the item parse is broken"
         )
     return float(value)
+
 
 def _cached_sustain_stat(item: Mapping[str, Any], stat_key: str) -> float:
     cache_key = _SUSTAIN_STAT_CACHE_KEYS.get(stat_key)
@@ -1401,11 +1434,10 @@ def _cached_sustain_stat(item: Mapping[str, Any], stat_key: str) -> float:
     item_name = str(item.get("name") or "") or "<unnamed>"
     if not isinstance(block, Mapping):
         raise TypeError(
-            f"cached item {item_name!r} stat {stat_name!r} is "
-            f"{type(block).__name__}, not a component map — the item parse "
-            "is broken"
+            f"cached item {item_name!r} stat {stat_name!r} is " f"{type(block).__name__}, not a component map — the item parse " "is broken"
         )
     return sum(_cached_sustain_component(item_name, stat_name, block, component) for component in components)
+
 
 def grouped_sustain_stat_percent(items: Iterable[dict[str, Any]], stat_key: str) -> float:
     total = 0.0
@@ -1419,12 +1451,13 @@ def grouped_sustain_stat_percent(items: Iterable[dict[str, Any]], stat_key: str)
         if stat_key in effect:
             total += numeric_effect_value(name, stat_key)
             continue
-        if (stat_key == "lifesteal_percent" and _cached_sustain_stat(item, stat_key) > 0.0):
+        if stat_key == "lifesteal_percent" and _cached_sustain_stat(item, stat_key) > 0.0:
             raise KeyError(
                 f"ITEM_EFFECTS[{name!r}] is missing {stat_key!r} — cached "
                 "item data carries life steal but no typed sustain entry pins it"
             )
     return total
+
 
 def resolved_item_name(item: Mapping[str, Any]) -> str:
     name = item.get("name")
@@ -1433,6 +1466,7 @@ def resolved_item_name(item: Mapping[str, Any]) -> str:
     if isinstance(name, str) and name:
         return name
     raise KeyError(f"cached item row id={item.get('id')!r} carries no string 'name' (got {name!r})")
+
 
 def _item_names(items: Iterable[dict[str, Any]]) -> set[str]:
     out: set[str] = set()
@@ -1444,8 +1478,10 @@ def _item_names(items: Iterable[dict[str, Any]]) -> set[str]:
             out.add(resolved_item_name(item))
     return out
 
+
 def has_item(items: Iterable[dict[str, Any]], item_name: str) -> bool:
     return any(resolved_item_name(item) == item_name for item in items)
+
 
 _ECLIPSE_TRIGGER_SOURCE = SourceReceipt(
     label="League Wiki — Eclipse (Ever Rising Moon)",
@@ -1454,8 +1490,10 @@ _ECLIPSE_TRIGGER_SOURCE = SourceReceipt(
     revision_timestamp="2026-05-04T14:02:12Z",
 )
 
+
 def eclipse_trigger_source_receipt() -> SourceReceipt:
     return _ECLIPSE_TRIGGER_SOURCE
+
 
 def eclipse_trigger_gate(effect: "CooldownProcEffect") -> WindowStackGate:
     return WindowStackGate(
@@ -1469,18 +1507,20 @@ def eclipse_trigger_gate(effect: "CooldownProcEffect") -> WindowStackGate:
         )
     )
 
+
 DamageType = Literal["physical", "magic", "true"]
 CounterTrigger = Literal["on_attack", "on_hit"]
 RawDamageFormula = Callable[["DamageInputs"], float]
+
 
 def counter_trigger(item_name: str) -> CounterTrigger:
     declared = ITEM_EFFECTS.get(item_name, {}).get("counter_trigger", "on_hit")
     if declared not in ("on_attack", "on_hit"):
         raise ValueError(
-            f"ITEM_EFFECTS[{item_name!r}]['counter_trigger'] is {declared!r}; "
-            "the taxonomy admits 'on_attack' and 'on_hit' only"
+            f"ITEM_EFFECTS[{item_name!r}]['counter_trigger'] is {declared!r}; " "the taxonomy admits 'on_attack' and 'on_hit' only"
         )
     return declared
+
 
 @dataclass(frozen=True, slots=True)
 class DamageInputs:
@@ -1495,9 +1535,9 @@ class DamageInputs:
             return float(self.champion_stats[key])
         except KeyError:
             raise KeyError(
-                f"{item_name!r} needs champion stat {key!r}; the stat block "
-                f"carries {sorted(self.champion_stats)!r}"
+                f"{item_name!r} needs champion stat {key!r}; the stat block " f"carries {sorted(self.champion_stats)!r}"
             ) from None
+
 
 @dataclass(frozen=True, slots=True)
 class DamageSource:
@@ -1519,10 +1559,10 @@ class DamageSource:
     def previewed_mechanic(self) -> str:
         if self.mechanic_id is None:
             raise ValueError(
-                f"{self.item_name!r} authors {self.breakdown_key!r} and declares "
-                "no mechanic, so that row has nothing to be a preview of"
+                f"{self.item_name!r} authors {self.breakdown_key!r} and declares " "no mechanic, so that row has nothing to be a preview of"
             )
         return self.mechanic_id
+
 
 @dataclass(frozen=True, slots=True)
 class PerHitEffect:
@@ -1530,6 +1570,7 @@ class PerHitEffect:
     tracks_current_health: bool = False
     superseded_by_ability_proc: bool = False
     target_class: str = ""
+
 
 @dataclass(frozen=True, slots=True)
 class SpellbladeEffect:
@@ -1543,17 +1584,20 @@ class SpellbladeEffect:
     self_heal_ap_ratio: float = 0.0
     self_heal_bonus_health_ratio: float = 0.0
 
+
 @dataclass(frozen=True, slots=True)
 class BurnEffect:
     source: DamageSource
     duration: float
     tick_interval: float
 
+
 @dataclass(frozen=True, slots=True)
 class PeriodicEffect:
     source: DamageSource
     interval: float
     self_heal_post_mitigation_multiplier: float = 0.0
+
 
 @dataclass(frozen=True, slots=True)
 class CooldownProcEffect:
@@ -1573,11 +1617,13 @@ class CooldownProcEffect:
     self_shield_ranged_bonus_ad_ratio: float = 0.0
     self_shield_duration: float = 0.0
 
+
 @dataclass(frozen=True, slots=True)
 class UltimateProcEffect:
     source: DamageSource
     duration: float
     mr_reduction: float = 0.0
+
 
 @dataclass(frozen=True, slots=True)
 class FirstAutoEffect:
@@ -1592,7 +1638,7 @@ class FirstAutoEffect:
     chain_targets_min: int = 0
     chain_targets_max: int = 0
 
-    def state_ready(self, items: Sequence[Mapping[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None,) -> bool:
+    def state_ready(self, items: Sequence[Mapping[str, Any]], item_options: Mapping[str, Mapping[str, int | float]] | None) -> bool:
         return first_auto_state_ready(items, item_options, self.source.item_name)
 
     def chain_target_count(self, level: int) -> int:
@@ -1604,10 +1650,12 @@ class FirstAutoEffect:
     def schedule_receipt(self) -> dict[str, Any]:
         return energized_schedule_receipt(self.source.item_name)
 
+
 @dataclass(frozen=True, slots=True)
 class AutoCooldownEffect:
     source: DamageSource
     cooldown: float
+
 
 @dataclass(frozen=True, slots=True)
 class StackingOnHitEffect:
@@ -1616,12 +1664,14 @@ class StackingOnHitEffect:
     counter_trigger: CounterTrigger
     tracks_target_health: bool = False
 
+
 @dataclass(frozen=True, slots=True)
 class PhantomHitEffect:
     item_name: str
     stacking_autos: int
     interval: int
     counter_trigger: CounterTrigger
+
 
 @dataclass(frozen=True, slots=True)
 class UltimateAutoBuffEffect:
@@ -1631,6 +1681,7 @@ class UltimateAutoBuffEffect:
     duration: float
     reduced_crit_ratio: float
     natural_crit_true_damage_ratio: float
+
 
 @dataclass(frozen=True, slots=True)
 class StackingPenEffect:
@@ -1652,6 +1703,7 @@ class StackingPenEffect:
             total_pen += dark_stacks * self.pen_per_stack
         return total_pen / num_auto_attacks
 
+
 @dataclass(frozen=True, slots=True)
 class BuildDamageEffects:
     auto_cooldowns: tuple[AutoCooldownEffect, ...] = ()
@@ -1659,6 +1711,7 @@ class BuildDamageEffects:
     phantom_hit: PhantomHitEffect | None = None
     stacking_pen: StackingPenEffect | None = None
     conditional_notes: tuple[str, ...] = ()
+
 
 class _RequiredValues:
     def __init__(self, item_name: str, values: Mapping[str, Any]) -> None:
@@ -1672,6 +1725,7 @@ class _RequiredValues:
 
     def number(self, key: str) -> float:
         return float(self.value(key))
+
 
 def damage_source(
     item_name: str,
@@ -1697,6 +1751,7 @@ def damage_source(
         same_target_cast_lockout_seconds=same_target_cast_lockout_seconds,
     )
 
+
 def _split_ratio_of_stat(item_name: str, melee_ratio: float, ranged_ratio: float, stat: str) -> Callable[[DamageInputs], float]:
 
     def raw(inputs: DamageInputs) -> float:
@@ -1705,31 +1760,22 @@ def _split_ratio_of_stat(item_name: str, melee_ratio: float, ranged_ratio: float
 
     return raw
 
-def _compile_auto_cooldown(item_name: str, values: Mapping[str, Any],) -> AutoCooldownEffect:
+
+def _compile_auto_cooldown(item_name: str, values: Mapping[str, Any]) -> AutoCooldownEffect:
     required = _RequiredValues(item_name, values)
     raw = _split_ratio_of_stat(
-        item_name,
-        required.number("active_max_hp_ratio_melee"),
-        required.number("active_max_hp_ratio_ranged"),
-        "health",
+        item_name, required.number("active_max_hp_ratio_melee"), required.number("active_max_hp_ratio_ranged"), "health"
     )
     source = damage_source(
-        item_name,
-        required.value("damage_type"),
-        raw,
-        mechanic_id=None,
-        suffix="Titanic Crescent",
-        breakdown_key=f"active_{item_name}",
+        item_name, required.value("damage_type"), raw, mechanic_id=None, suffix="Titanic Crescent", breakdown_key=f"active_{item_name}"
     )
     return AutoCooldownEffect(source, required.number("active_cooldown"))
 
-def _compile_per_ability_hit(item_name: str, values: Mapping[str, Any],) -> DamageSource:
+
+def _compile_per_ability_hit(item_name: str, values: Mapping[str, Any]) -> DamageSource:
     required = _RequiredValues(item_name, values)
     raw = _split_ratio_of_stat(
-        item_name,
-        required.number("max_mana_ratio_ability_melee"),
-        required.number("max_mana_ratio_ability_ranged"),
-        "max_mana",
+        item_name, required.number("max_mana_ratio_ability_melee"), required.number("max_mana_ratio_ability_ranged"), "max_mana"
     )
     lockout_seconds = required.number("same_target_cast_lockout_seconds")
     if not math.isfinite(lockout_seconds) or lockout_seconds <= 0.0:
@@ -1743,6 +1789,7 @@ def _compile_per_ability_hit(item_name: str, values: Mapping[str, Any],) -> Dama
         breakdown_key="muramana_ability",
         same_target_cast_lockout_seconds=lockout_seconds,
     )
+
 
 _KNOWN_EFFECT_TYPES = frozenset(
     {
@@ -1788,6 +1835,7 @@ _KNOWN_EFFECT_TYPES = frozenset(
     }
 )
 
+
 def row_presentation(item_name: str) -> tuple[str, str] | None:
     entry = ITEM_EFFECTS.get(item_name)
     if not isinstance(entry, Mapping):
@@ -1804,6 +1852,7 @@ def row_presentation(item_name: str) -> tuple[str, str] | None:
         )
     return (key, name)
 
+
 def entry_schema_keys(item_name: str) -> frozenset[str]:
     reference = _REFERENCE_ITEM_EFFECTS.get(item_name)
     if isinstance(reference, Mapping):
@@ -1811,10 +1860,12 @@ def entry_schema_keys(item_name: str) -> frozenset[str]:
     entry = ITEM_EFFECTS.get(item_name)
     return frozenset(entry) if isinstance(entry, Mapping) else frozenset()
 
+
 def known_effect_types() -> frozenset[str]:
     return _KNOWN_EFFECT_TYPES
 
-def resolve_damage_effects(items: Sequence[Mapping[str, Any]],) -> BuildDamageEffects:
+
+def resolve_damage_effects(items: Sequence[Mapping[str, Any]]) -> BuildDamageEffects:
     memo_key = tuple(str(item.get("name", "")) for item in items)
     cached = _RESOLVED_DAMAGE_EFFECTS.get(memo_key)
     if cached is not None:
@@ -1824,12 +1875,14 @@ def resolve_damage_effects(items: Sequence[Mapping[str, Any]],) -> BuildDamageEf
     resolved = _resolve_damage_effects_uncached(items)
     if len(_RESOLVED_DAMAGE_EFFECTS) >= 4096:
         _RESOLVED_DAMAGE_EFFECTS.clear()
-    _RESOLVED_DAMAGE_EFFECTS[memo_key] = (resolved, tuple((name, ITEM_EFFECTS.get(name)) for name in memo_key),)
+    _RESOLVED_DAMAGE_EFFECTS[memo_key] = (resolved, tuple((name, ITEM_EFFECTS.get(name)) for name in memo_key))
     return resolved
+
 
 _RESOLVED_DAMAGE_EFFECTS: dict[tuple[str, ...], tuple[BuildDamageEffects, tuple[tuple[str, Any], ...]]] = {}
 
-def _resolve_damage_effects_uncached(items: Sequence[Mapping[str, Any]],) -> BuildDamageEffects:
+
+def _resolve_damage_effects_uncached(items: Sequence[Mapping[str, Any]]) -> BuildDamageEffects:
     auto_cooldowns: list[AutoCooldownEffect] = []
     per_ability_hits: list[DamageSource] = []
     phantom_hit: PhantomHitEffect | None = None
@@ -1872,14 +1925,11 @@ def _resolve_damage_effects_uncached(items: Sequence[Mapping[str, Any]],) -> Bui
         if values.get("phantom_hit"):
             required = _RequiredValues(item_name, values)
             phantom_hit = PhantomHitEffect(
-                item_name,
-                int(required.number("stacking_autos")),
-                int(required.number("phantom_interval")),
-                counter_trigger(item_name),
+                item_name, int(required.number("stacking_autos")), int(required.number("phantom_interval")), counter_trigger(item_name)
             )
         if "dark_pen_per_stack" in values and "dark_max_stacks" in values:
             required = _RequiredValues(item_name, values)
-            stacking_pen = StackingPenEffect(required.number("dark_pen_per_stack"), int(required.number("dark_max_stacks")),)
+            stacking_pen = StackingPenEffect(required.number("dark_pen_per_stack"), int(required.number("dark_max_stacks")))
 
     return BuildDamageEffects(
         auto_cooldowns=tuple(auto_cooldowns),
@@ -1888,6 +1938,7 @@ def _resolve_damage_effects_uncached(items: Sequence[Mapping[str, Any]],) -> Bui
         stacking_pen=stacking_pen,
         conditional_notes=tuple(conditional_notes),
     )
+
 
 def ap_multiplier(items: list[dict[str, Any]]) -> float:
     names = _item_names(items)
@@ -1898,17 +1949,20 @@ def ap_multiplier(items: list[dict[str, Any]]) -> float:
         bonus += required_effect_value("Blackfire Torch", "ap_amp_per_target")
     return 1.0 + bonus
 
+
 def _held_item_multiplier(items: list[dict[str, Any]], *, item: str, key: str) -> float:
     if item not in _item_names(items):
         return 1.0
     return 1.0 + required_effect_value(item, key)
+
 
 def _held_item_conversion(items: list[dict[str, Any]], amount: float, *, item: str, key: str) -> float:
     if item not in _item_names(items):
         return 0.0
     return required_effect_value(item, key) * amount
 
-def _awe_conversion(items: list[dict[str, Any]], bonus_mana: float, *, holders: tuple[str, ...], key: str,) -> float:
+
+def _awe_conversion(items: list[dict[str, Any]], bonus_mana: float, *, holders: tuple[str, ...], key: str) -> float:
     names = _item_names(items)
     total = 0.0
     for name in holders:
@@ -1916,25 +1970,29 @@ def _awe_conversion(items: list[dict[str, Any]], bonus_mana: float, *, holders: 
             total += required_effect_value(name, key) * bonus_mana
     return total
 
+
 permanent_ap_multiplier = partial(_held_item_multiplier, item="Rabadon's Deathcap", key="ap_percent_increase")
 
-mana_to_ap_bonus = partial(_awe_conversion, holders=("Archangel's Staff", "Seraph's Embrace"), key="bonus_mana_to_ap_ratio",)
+mana_to_ap_bonus = partial(_awe_conversion, holders=("Archangel's Staff", "Seraph's Embrace"), key="bonus_mana_to_ap_ratio")
 
-mana_to_health_bonus = partial(_awe_conversion, holders=("Fimbulwinter", "Winter's Approach"), key="bonus_mana_to_health_ratio",)
+mana_to_health_bonus = partial(_awe_conversion, holders=("Fimbulwinter", "Winter's Approach"), key="bonus_mana_to_health_ratio")
 
-def dawncore_bonus_ap(items: list[dict[str, Any]], bonus_mana_regen_percent: float,) -> float:
+
+def dawncore_bonus_ap(items: list[dict[str, Any]], bonus_mana_regen_percent: float) -> float:
     if "Dawncore" not in _item_names(items):
         return 0.0
     ap_per_unit = required_effect_value("Dawncore", "ap_per_mana_regen_unit")
     threshold = required_effect_value("Dawncore", "mana_regen_threshold_percent")
     return (bonus_mana_regen_percent / threshold) * ap_per_unit
 
+
 def flowing_water_bonus_ap(items: list[dict[str, Any]]) -> float:
     if "Staff of Flowing Water" not in _item_names(items):
         return 0.0
     return required_effect_value("Staff of Flowing Water", "rapids_bonus_ap")
 
-def passive_attack_speed_bonus(items: list[dict[str, Any]], is_melee: bool,) -> float:
+
+def passive_attack_speed_bonus(items: list[dict[str, Any]], is_melee: bool) -> float:
     names = _item_names(items)
     bonus = 0.0
     split_key = "bonus_attack_speed_melee" if is_melee else "bonus_attack_speed_ranged"
@@ -1945,12 +2003,9 @@ def passive_attack_speed_bonus(items: list[dict[str, Any]], is_melee: bool,) -> 
         bonus += required_effect_value("Yun Tal Wildarrows", "bonus_attack_speed_percent")
     return bonus
 
+
 def energized_proc_indices(
-    item_name: str,
-    num_attacks: int,
-    *,
-    initial_stacks: float = 100,
-    movement_units_per_attack: Sequence[float] | None = None,
+    item_name: str, num_attacks: int, *, initial_stacks: float = 100, movement_units_per_attack: Sequence[float] | None = None
 ) -> tuple[int, ...]:
     if num_attacks <= 0:
         return ()
@@ -1975,6 +2030,7 @@ def energized_proc_indices(
         stacks = min(float(maximum), stacks + gain)
     return tuple(procs)
 
+
 def energized_schedule_receipt(item_name: str) -> dict[str, Any]:
     maximum = int(required_effect_value(item_name, "energized_max_stacks"))
     attack_stacks = int(required_effect_value(item_name, "energized_attack_stacks"))
@@ -1990,17 +2046,21 @@ def energized_schedule_receipt(item_name: str) -> dict[str, Any]:
         "movement_schedule": "explicit_per_attack; omitted_means_zero_distance",
     }
 
+
 _CHAIN_TARGET_BREAKPOINTS = (6, 10, 14, 20)
+
 
 def chain_target_count(level: int, minimum: int, maximum: int) -> int:
     increments = sum(int(level >= step) for step in _CHAIN_TARGET_BREAKPOINTS)
     return min(maximum, minimum + increments)
 
-def hydra_secondary_target_damage(*, max_health: float, is_melee: bool, item_name: str, empowered: bool = False,) -> float:
+
+def hydra_secondary_target_damage(*, max_health: float, is_melee: bool, item_name: str, empowered: bool = False) -> float:
     prefix = "active_secondary_" if empowered else "secondary_"
     suffix = "max_hp_ratio_melee" if is_melee else "max_hp_ratio_ranged"
     ratio = required_effect_value(item_name, prefix + suffix)
     return float(max_health) * ratio
+
 
 def hydra_secondary_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
     required = {"secondary_max_hp_ratio_melee", "active_secondary_max_hp_ratio_melee"}
@@ -2010,12 +2070,14 @@ def hydra_secondary_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
             return name
     return None
 
+
 def hydra_cleave_secondary_ad_damage(*, total_attack_damage: float, is_melee: bool, item_name: str) -> float:
     suffix = "secondary_ad_ratio_melee" if is_melee else "secondary_ad_ratio_ranged"
     ratio = required_effect_value(item_name, suffix)
     return float(total_attack_damage) * ratio
 
-def active_secondary_ad_item_name(items: Sequence[Mapping[str, Any]],) -> str | None:
+
+def active_secondary_ad_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
     required = {"secondary_ad_ratio_melee", "secondary_ad_ratio_ranged", "total_ad_ratio"}
     for item in items:
         name = str(item.get("name", ""))
@@ -2024,6 +2086,7 @@ def active_secondary_ad_item_name(items: Sequence[Mapping[str, Any]],) -> str | 
             return name
     return None
 
+
 def cleave_on_hit_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
     for item in items:
         name = str(item.get("name", ""))
@@ -2031,11 +2094,13 @@ def cleave_on_hit_item_name(items: Sequence[Mapping[str, Any]]) -> str | None:
             return name
     return None
 
+
 item_bonus_health_multiplier = partial(_held_item_multiplier, item="Warmog's Armor", key="item_bonus_health_ratio")
 
 muramana_bonus_ad = partial(_held_item_conversion, item="Muramana", key="max_mana_to_ad_ratio")
 
-def endless_hunger_ability_haste(items: list[dict[str, Any]], *, bonus_attack_damage: float, is_melee: bool,) -> float:
+
+def endless_hunger_ability_haste(items: list[dict[str, Any]], *, bonus_attack_damage: float, is_melee: bool) -> float:
     if "Endless Hunger" not in _item_names(items):
         return 0.0
     base = required_effect_value("Endless Hunger", "famine_base_ability_haste")
@@ -2043,17 +2108,16 @@ def endless_hunger_ability_haste(items: list[dict[str, Any]], *, bonus_attack_da
     ratio = required_effect_value("Endless Hunger", f"famine_bonus_ad_to_ability_haste_{suffix}")
     return float(base) + max(0.0, float(bonus_attack_damage)) * float(ratio)
 
-def bloodmail_bonus_ad(items: list[dict[str, Any]], bonus_health: float,) -> float:
+
+def bloodmail_bonus_ad(items: list[dict[str, Any]], bonus_health: float) -> float:
     if "Overlord's Bloodmail" not in _item_names(items):
         return 0.0
     ratio = required_effect_value("Overlord's Bloodmail", "bonus_health_to_ad_ratio")
     return ratio * bonus_health
 
+
 def bloodmail_retribution_bonus_ad(
-    *,
-    total_attack_damage: float,
-    missing_health_fraction: float,
-    item_name: str = "Overlord's Bloodmail",
+    *, total_attack_damage: float, missing_health_fraction: float, item_name: str = "Overlord's Bloodmail"
 ) -> float:
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
@@ -2062,11 +2126,9 @@ def bloodmail_retribution_bonus_ad(
     maximum = required_effect_value(item_name, "retribution_missing_health_max")
     return float(total_attack_damage) * (minimum + (maximum - minimum) * missing)
 
+
 def input_option_retribution_bonus_ad(
-    items: list[dict[str, Any]],
-    item_options: Mapping[str, Mapping[str, int]] | None,
-    *,
-    total_attack_damage: float,
+    items: list[dict[str, Any]], item_options: Mapping[str, Mapping[str, int]] | None, *, total_attack_damage: float
 ) -> float:
     if "Overlord's Bloodmail" not in _item_names(items) or not item_options:
         return 0.0
@@ -2074,7 +2136,8 @@ def input_option_retribution_bonus_ad(
     if not options:
         return 0.0
     missing_percent = options.get("missing_health_percent", 0)
-    return bloodmail_retribution_bonus_ad(total_attack_damage=total_attack_damage, missing_health_fraction=float(missing_percent) / 100.0,)
+    return bloodmail_retribution_bonus_ad(total_attack_damage=total_attack_damage, missing_health_fraction=float(missing_percent) / 100.0)
+
 
 def riftmaker_bonus_ap(*, bonus_health: float, item_name: str = "Riftmaker") -> float:
     if item_name not in ITEM_EFFECTS:
@@ -2082,15 +2145,18 @@ def riftmaker_bonus_ap(*, bonus_health: float, item_name: str = "Riftmaker") -> 
     ratio = required_effect_value(item_name, "bonus_health_to_ap_ratio")
     return max(0.0, float(bonus_health)) * ratio
 
+
 _SATURATION_EPSILON = 1e-9
 
-def saturated_grant(granted: float, *, per_second: float, maximum: float, elapsed_seconds: float,) -> float:
+
+def saturated_grant(granted: float, *, per_second: float, maximum: float, elapsed_seconds: float) -> float:
     if per_second <= 0.0 or maximum <= 0.0:
         return 0.0
     saturation_seconds = maximum / per_second
     if elapsed_seconds + _SATURATION_EPSILON < saturation_seconds:
         return 0.0
     return float(granted)
+
 
 def hubris_eminence_bonus_ad(*, stacks: int, active: bool = True, item_name: str = "Hubris") -> float:
     if item_name not in ITEM_EFFECTS:
@@ -2103,6 +2169,7 @@ def hubris_eminence_bonus_ad(*, stacks: int, active: bool = True, item_name: str
     per_stack = required_effect_value(item_name, "eminence_ad_per_stack")
     return float(base) + float(stacks) * float(per_stack)
 
+
 def axiom_arc_ultimate_refund_fraction(*, lethality: float, item_name: str = "Axiom Arc") -> float:
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
@@ -2110,11 +2177,9 @@ def axiom_arc_ultimate_refund_fraction(*, lethality: float, item_name: str = "Ax
     per_lethality = required_effect_value(item_name, "ultimate_refund_per_lethality_ratio")
     return max(0.0, float(base) + max(0.0, float(lethality)) * float(per_lethality))
 
+
 def essence_reaver_mana_restore_per_proc(
-    *,
-    base_attack_damage: float,
-    critical_strike_chance: float,
-    item_name: str = "Essence Reaver",
+    *, base_attack_damage: float, critical_strike_chance: float, item_name: str = "Essence Reaver"
 ) -> float:
     if item_name not in ITEM_EFFECTS:
         raise KeyError(f"ITEM_EFFECTS[{item_name!r}] is missing")
@@ -2122,6 +2187,7 @@ def essence_reaver_mana_restore_per_proc(
     crit_ratio = required_effect_value(item_name, "mana_restore_crit_ratio")
     crit_fraction = min(1.0, max(0.0, float(critical_strike_chance) / 100.0))
     return max(0.0, float(base_attack_damage)) * base_ratio + crit_ratio * crit_fraction
+
 
 def yun_tal_permanent_crit_chance(*, stacks: int, is_melee: bool, item_name: str = "Yun Tal Wildarrows") -> float:
     if item_name not in ITEM_EFFECTS:
@@ -2134,6 +2200,7 @@ def yun_tal_permanent_crit_chance(*, stacks: int, is_melee: bool, item_name: str
     cap = required_effect_value(item_name, "crit_chance_cap")
     return min(float(cap), min(stacks, maximum) * float(per_stack))
 
+
 @dataclass(frozen=True, slots=True)
 class ThornsEffect:
     item_name: str
@@ -2142,26 +2209,31 @@ class ThornsEffect:
     grievous_duration: float
     bonus_armor_ratio: float = 0.0
 
+
 steraks_bonus_ad = partial(_held_item_conversion, item="Sterak's Gage", key="base_ad_to_bonus_ad_ratio")
 
-def terminus_max_stack_bonuses(items: list[dict[str, Any]], level: int,) -> tuple[float, float]:
+
+def terminus_max_stack_bonuses(items: list[dict[str, Any]], level: int) -> tuple[float, float]:
     if "Terminus" not in _item_names(items):
         return 0.0, 0.0
     max_stacks = required_effect_value("Terminus", "dark_max_stacks")
     low_resist = required_effect_value("Terminus", "light_resist_min")
     high_resist = required_effect_value("Terminus", "light_resist_max")
     clamped_level = max(1, min(level, 18))
-    resist_per_stack = (low_resist + (high_resist - low_resist) * (clamped_level - 1) / 17.0)
+    resist_per_stack = low_resist + (high_resist - low_resist) * (clamped_level - 1) / 17.0
     bonus_resist = resist_per_stack * max_stacks
-    pen_percent = (required_effect_value("Terminus", "dark_pen_per_stack") * max_stacks * 100.0)
+    pen_percent = required_effect_value("Terminus", "dark_pen_per_stack") * max_stacks * 100.0
     return bonus_resist, pen_percent
+
 
 def basic_ability_haste(items: list[dict[str, Any]]) -> float:
     if "Spear of Shojin" not in _item_names(items):
         return 0.0
     return required_effect_value("Spear of Shojin", "basic_ability_haste")
 
+
 CONTROL_ABILITY_HASTE_KEY = "control_ability_haste"
+
 
 def immobilize_ability_haste(items: list[dict[str, Any]]) -> float:
     return sum(
@@ -2169,6 +2241,7 @@ def immobilize_ability_haste(items: list[dict[str, Any]]) -> float:
         for name in _item_names(items)
         if CONTROL_ABILITY_HASTE_KEY in ALLY_ITEM_EFFECTS.get(name, {})
     )
+
 
 @dataclass(frozen=True)
 class StatBonuses:
@@ -2191,6 +2264,7 @@ class StatBonuses:
     permanent_bonus_ad: float
     adaptive_excluded_ap: float
     adaptive_excluded_ad: float
+
 
 def resolve_stat_effects(
     items: list[dict[str, Any]],
@@ -2215,25 +2289,19 @@ def resolve_stat_effects(
     dawncore_ap = dawncore_bonus_ap(items, bonus_mana_regen_percent)
     permanent_bonus_ap = mana_bonus_ap + dawncore_ap + input_bonus_ap
     void_infusion_ap = (
-        riftmaker_bonus_ap(bonus_health=effective_bonus_health, item_name="Riftmaker")
-        if "Riftmaker" in _item_names(items)
-        else 0.0
+        riftmaker_bonus_ap(bonus_health=effective_bonus_health, item_name="Riftmaker") if "Riftmaker" in _item_names(items) else 0.0
     )
     permanent_bonus_ap += void_infusion_ap
     rapids_ap = flowing_water_bonus_ap(items)
     awe_ad = muramana_bonus_ad(items, max_mana)
-    permanent_bonus_ad = (awe_ad + bloodmail_bonus_ad(items, effective_bonus_health) + steraks_bonus_ad(items, base_attack_damage))
+    permanent_bonus_ad = awe_ad + bloodmail_bonus_ad(items, effective_bonus_health) + steraks_bonus_ad(items, base_attack_damage)
     hubris_ad = hubris_input_bonus_ad(items, item_options)
     feast_omnivamp = endless_hunger_input_omnivamp(items, item_options)
     slay_omnivamp = sum(
-        slay_takedown_omnivamp(items, item_options, name)
-        for name in _item_names(items)
-        if SLAY_OMNIVAMP_KEY in entry_schema_keys(name)
+        slay_takedown_omnivamp(items, item_options, name) for name in _item_names(items) if SLAY_OMNIVAMP_KEY in entry_schema_keys(name)
     )
     famine_ability_haste = endless_hunger_ability_haste(
-        items,
-        bonus_attack_damage=bonus_attack_damage + permanent_bonus_ad + hubris_ad,
-        is_melee=is_melee,
+        items, bonus_attack_damage=bonus_attack_damage + permanent_bonus_ad + hubris_ad, is_melee=is_melee
     )
     ultimate_haste = sum(_declared_effect_value(name, "ultimate_haste") for name in _item_names(items) if name in ITEM_EFFECTS)
     harmony_ratio = (
@@ -2241,7 +2309,7 @@ def resolve_stat_effects(
         if "Whispering Circlet" in _item_names(items)
         else 0.0
     )
-    harmony_power = (harmony_ratio * bonus_mana if "Whispering Circlet" in _item_names(items) else 0.0)
+    harmony_power = harmony_ratio * bonus_mana if "Whispering Circlet" in _item_names(items) else 0.0
     return StatBonuses(
         bonus_ap=permanent_bonus_ap + rapids_ap,
         bonus_health=mana_bonus_health,

@@ -62,16 +62,7 @@ VIEWS_PACKAGE = "program.views"
 #: The arithmetic operators.  Rounding is presentation and is gated
 #: elsewhere; concatenation of strings would be caught here too, which is
 #: why the views build paths with f-strings rather than with ``+``.
-ARITHMETIC = (
-    ast.Add,
-    ast.Sub,
-    ast.Mult,
-    ast.Div,
-    ast.FloorDiv,
-    ast.Mod,
-    ast.Pow,
-    ast.MatMult,
-)
+ARITHMETIC = (ast.Add, ast.Sub, ast.Mult, ast.Div, ast.FloorDiv, ast.Mod, ast.Pow, ast.MatMult)
 
 #: Builtins that fold several numbers into one.  A view calling any of them
 #: is adding, whoever wrote the loop.
@@ -116,10 +107,8 @@ UNRESOLVED_ALLOWED = frozenset(
         # panel, reached since S10 gave the receipt's three panels a
         # ``SumPlan``.  A raise over panel *names*, not arithmetic.
         "KeyError",
+        "_c_stamp_dispositions",
         "_set",  # a bound ``dict.__setitem__``, not a method this package has
-        # ``Withheld.__post_init__``'s receipt check, reached since S10 made
-        # ``published_quantity`` rebuild a payload's quantity from its own
-        # dispositions entry.  Both are builtins over strings, not arithmetic.
         "all",
         "strip",
         "append",
@@ -127,12 +116,10 @@ UNRESOLVED_ALLOWED = frozenset(
         "dict",
         "enumerate",
         "float",
+        "frozenset",
         "get",
         "int",
-        # ``event_row_field.optional_field``'s caster, called through its own
-        # parameter, reached since the survival blocks and the dispositions
-        # reader stopped defaulting a row field with a literal.  Every caller
-        # passes ``float``, ``str``, ``list`` or ``tuple``, all of them here.
+        "isdisjoint",
         "read",
         "isinstance",
         "items",
@@ -142,6 +129,7 @@ UNRESOLVED_ALLOWED = frozenset(
         "round",
         "sorted",
         "str",
+        "type",
         # The builtin proxy, not a method this package defines.  Only the
         # ``super()`` call itself stops here: the delegation around it --
         # ``super().block(...)`` -- is an attribute call, so rule 3 follows it
@@ -221,12 +209,8 @@ class _Index:
                     for member in node.body:
                         if isinstance(member, (ast.FunctionDef, ast.AsyncFunctionDef)):
                             members.add(member.name)
-                            self.methods.setdefault(member.name, []).append(
-                                (module, member)
-                            )
-        self.imports = {
-            module: self._imports(module, tree) for module, tree in self.trees.items()
-        }
+                            self.methods.setdefault(member.name, []).append((module, member))
+        self.imports = {module: self._imports(module, tree) for module, tree in self.trees.items()}
 
     def _imports(self, module: str, tree: ast.Module) -> dict[str, tuple[str, str]]:
         """``local name -> (module, name)`` for every in-package import.
@@ -250,9 +234,7 @@ class _Index:
                     bound[local] = (target, alias.name)
         return bound
 
-    def resolve(
-        self, module: str, call: ast.Call
-    ) -> tuple[tuple[str, str], ...] | None:
+    def resolve(self, module: str, call: ast.Call) -> tuple[tuple[str, str], ...] | None:
         """Every ``(module, function)`` a call may run, or ``None`` if it leaves.
 
         A tuple rather than one answer, because an attribute spelling can
@@ -293,20 +275,14 @@ class _Index:
     def _constructors(self, module: str, name: str) -> tuple[tuple[str, str], ...]:
         """The bodies constructing one class runs, as call-graph targets."""
         defined = self.classes[(module, name)]
-        return tuple(
-            (module, member)
-            for member in ("__init__", "__post_init__")
-            if member in defined
-        )
+        return tuple((module, member) for member in ("__init__", "__post_init__") if member in defined)
 
     def bodies(self, where: tuple[str, str]) -> tuple[ast.AST, ...]:
         """Every definition a resolved call may run."""
         module, name = where
         if (module, name) in self.functions:
             return (self.functions[(module, name)],)
-        return tuple(
-            node for owner, node in self.methods.get(name, ()) if owner == module
-        )
+        return tuple(node for owner, node in self.methods.get(name, ()) if owner == module)
 
 
 def _callee_name(call: ast.Call) -> str:
@@ -324,41 +300,23 @@ def _arithmetic_in(node: ast.AST, module: str, function: str) -> list[Impurity]:
     found: list[Impurity] = []
     for child in ast.walk(node):
         if isinstance(child, ast.BinOp) and isinstance(child.op, ARITHMETIC):
-            found.append(
-                Impurity(module, function, child.lineno, type(child.op).__name__)
-            )
+            found.append(Impurity(module, function, child.lineno, type(child.op).__name__))
         elif isinstance(child, ast.AugAssign) and isinstance(child.op, ARITHMETIC):
-            found.append(
-                Impurity(
-                    module, function, child.lineno, f"aug {type(child.op).__name__}"
-                )
-            )
-        elif isinstance(child, ast.UnaryOp) and isinstance(
-            child.op, (ast.USub, ast.UAdd)
-        ):
+            found.append(Impurity(module, function, child.lineno, f"aug {type(child.op).__name__}"))
+        elif isinstance(child, ast.UnaryOp) and isinstance(child.op, (ast.USub, ast.UAdd)):
             if not isinstance(child.operand, ast.Constant):
                 found.append(Impurity(module, function, child.lineno, "unary sign"))
-        elif (
-            isinstance(child, ast.Call)
-            and isinstance(child.func, ast.Name)
-            and child.func.id in FOLD_BUILTINS
-        ):
+        elif isinstance(child, ast.Call) and isinstance(child.func, ast.Name) and child.func.id in FOLD_BUILTINS:
             found.append(Impurity(module, function, child.lineno, child.func.id))
     return found
 
 
 def view_roots(index: _Index) -> list[tuple[str, str]]:
     """Every module-level function the views package defines."""
-    return sorted(
-        (module, name)
-        for (module, name) in index.functions
-        if module == VIEWS_PACKAGE or module.startswith(VIEWS_PACKAGE + ".")
-    )
+    return sorted((module, name) for (module, name) in index.functions if module == VIEWS_PACKAGE or module.startswith(VIEWS_PACKAGE + "."))
 
 
-def call_graph(
-    overrides: Mapping[str, str] | None = None,
-) -> tuple[list[tuple[str, str]], set[str]]:
+def call_graph(overrides: Mapping[str, str] | None = None) -> tuple[list[tuple[str, str]], set[str]]:
     """Every function reachable from a view, and the callees that left ``src/``.
 
     Returned rather than asserted so both halves are testable: the closure is

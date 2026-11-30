@@ -21,8 +21,7 @@ def test_the_module_holds_the_declaration_and_nothing_else() -> None:
     tree = ast.parse(MODULE_PATH.read_text(encoding="utf-8"))
     shapes = [type(node).__name__ for node in tree.body]
 
-    assert shapes == ["Expr", "ImportFrom", "ImportFrom", "AnnAssign"], shapes
-    assert isinstance(tree.body[0].value, ast.Constant)
+    assert shapes == ["ImportFrom", "ImportFrom", "AnnAssign"], shapes
     assert tree.body[-1].target.id == "UTILITY_OUTCOMES"
 
 
@@ -31,7 +30,5 @@ def test_every_declared_outcome_is_a_member_of_the_one_vocabulary() -> None:
     assert UTILITY_OUTCOMES
     for item, dimensions in UTILITY_OUTCOMES.items():
         assert dimensions, item
-        assert all(
-            isinstance(dimension, UtilityDimension) for dimension in dimensions
-        ), item
+        assert all(isinstance(dimension, UtilityDimension) for dimension in dimensions), item
         assert len(set(dimensions)) == len(dimensions), item

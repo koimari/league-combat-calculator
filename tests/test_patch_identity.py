@@ -20,12 +20,7 @@ def test_unknown_patch_is_rejected() -> None:
 
 
 def test_runtime_metadata_records_public_and_client_labels(tmp_path) -> None:
-    write_runtime_cache(
-        tmp_path,
-        "champions.json",
-        {"champion": "Ahri"},
-        source_version="16.16.1",
-    )
+    write_runtime_cache(tmp_path, "champions.json", {"champion": "Ahri"}, source_version="16.16.1")
     metadata = (tmp_path / ".champions.json.meta").read_text(encoding="utf-8")
     assert '"public_patch": "26.16"' in metadata
     assert '"client_patch": "16.16"' in metadata

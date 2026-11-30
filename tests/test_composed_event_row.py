@@ -61,11 +61,7 @@ READERS = {
 def _published_rows() -> list[dict]:
     """``combat/events``: what the publisher made of the composed books."""
     snapshot = json.loads(BASELINE.read_text(encoding="utf-8"))
-    return [
-        row
-        for scenario in snapshot["coupled_scenarios"].values()
-        for row in (scenario.get("combat") or {}).get("events") or ()
-    ]
+    return [row for scenario in snapshot["coupled_scenarios"].values() for row in (scenario.get("combat") or {}).get("events") or ()]
 
 
 def _internal_universal() -> set[str]:
@@ -90,8 +86,7 @@ class TestTheRequiredSetIsMeasured:
             published = PUBLISHED_NAME.get(field, field)
             absent = [row for row in rows if published not in row]
             assert absent == [], (
-                f"{field} is declared required and reaches publication on "
-                f"only {len(rows) - len(absent)} of {len(rows)} rows"
+                f"{field} is declared required and reaches publication on " f"only {len(rows) - len(absent)} of {len(rows)} rows"
             )
 
     def test_the_two_fields_published_from_a_plain_read_are_never_null(self):
@@ -105,9 +100,7 @@ class TestTheRequiredSetIsMeasured:
     def test_the_engine_half_of_the_claim_is_the_internal_census(self):
         """The rows the engine hands the composition are the other producer,
         and the published stream spells ``source_key`` differently."""
-        assert {"damage", "damage_type", "sequence", "source_key", "time"} <= (
-            _internal_universal()
-        )
+        assert {"damage", "damage_type", "sequence", "source_key", "time"} <= (_internal_universal())
 
     def test_no_other_published_key_is_universal_and_unclaimed(self):
         """A universal key left unclaimed is a fail-closed read going unused.
@@ -120,20 +113,12 @@ class TestTheRequiredSetIsMeasured:
         counts = Counter(key for row in rows for key in row)
         universal = {key for key, count in counts.items() if count == len(rows)}
         claimed = {PUBLISHED_NAME.get(field, field) for field in READERS}
-        assert universal - claimed == {
-            "event_id",
-            "event_precision",
-            "overkill",
-            "pair_damage",
-            "raw_damage",
-        }
+        assert universal - claimed == {"event_id", "event_precision", "overkill", "pair_damage", "raw_damage"}
 
     def test_the_composition_only_stamps_are_not_claimed(self):
         """``_event_id`` and its siblings are the composition's own, and the
         publisher guards every one, so they keep their own defaults."""
-        assert not {"_event_id", "_sk", "ability_instance"} & set(
-            COMPOSED_REQUIRED_FIELDS
-        )
+        assert not {"_event_id", "_sk", "ability_instance"} & set(COMPOSED_REQUIRED_FIELDS)
 
 
 class TestTheReadersRefuseAnAbsentRequiredKey:
