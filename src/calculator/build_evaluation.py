@@ -187,7 +187,11 @@ def _evaluate_build_uncached(
                 for event in combat.get("events", [])
                 if event.get("attacker") == "main" and event.get("damage_type") == "magic" and float(event["time"]) <= cutoff
             )
-        if objective == "total_damage":
+        if objective == "team_outcome":
+            ally_damage = sum(float(row["total_damage"]) for row in combat.get("breakdown", []) if row.get("team") in ("main", "ally"))
+            enemy_damage = sum(float(row["total_damage"]) for row in combat.get("breakdown", []) if row.get("team") == "enemy")
+            primary_score = ally_damage - enemy_damage
+        elif objective == "total_damage":
             primary_score = float(main_row["total_damage"])
         else:
             primary_score = float(main_row["total_damage"])

@@ -4832,3 +4832,113 @@ class TestSelfStateEventIdsNameTheirOwner:
     def test_an_unauthored_packet_is_named_by_owner_and_ordinal(self) -> None:
         """No authored id: the fold names the owner and the packet ordinal."""
         assert _owned_state_event_id("ally:Alistar", {}, 3) == "ally:Alistar:state:3"
+
+
+class TestCoupledAllyStatBuffsAndTeamOutcome:
+    """Ally stat buffs (Ardent Censer AS, Staff of Flowing Water AP) propagate to allies."""
+
+    @staticmethod
+    def _lulu_team_damage(item_name: str, ally_payload: dict) -> tuple[float, float]:
+        lulu = get_champion("Lulu")
+        fp = FightParams.from_request(
+            {
+                "fight_duration_seconds": 10.0,
+                "role": "support",
+                "ally_effects_enabled": True,
+                "include_auto_attacks": True,
+                "auto_attack_uptime": 1.0,
+                "fight_mode": "timed",
+            },
+            deterministic=True,
+        )
+        ally = ChampionLoadout.from_request(ally_payload, field="allies[0]").resolve()
+        enemy = ChampionLoadout.from_request(
+            {
+                "champion": "Ornn",
+                "level": 14,
+                "items": ["Sunfire Aegis", "Kaenic Rookern", "Thornmail", "Heartsteel"],
+                "boots": "Plated Steelcaps",
+                "role": "top",
+                "include_auto_attacks": True,
+                "auto_attack_uptime": 1.0,
+            },
+            field="enemies[0]",
+        ).resolve()
+        items = [get_item_by_name(item_name), get_item_by_name("Ionian Boots of Lucidity")]
+        stats = fp.pre_combat_stats(lulu, 9, items)
+        defs = resolve_starting_defenses(lulu["name"], 9, stats, items, item_options=fp.item_options)
+        combat = build_participant_timeline(
+            lulu, 9, items, fp, main_stats=stats, main_defenses=defs, enemies=[enemy], allies=[ally], published=True
+        )
+        ally_dmg = next(r["total_damage"] for r in combat["breakdown"] if r["team"] == "ally")
+        team_dmg = sum(r["total_damage"] for r in combat["breakdown"] if r["team"] in ("main", "ally"))
+        return ally_dmg, team_dmg
+
+    def test_ardent_beats_staff_for_aa_ally_and_staff_beats_ardent_for_mage_ally(self) -> None:
+        jinx = {
+            "champion": "Jinx",
+            "level": 11,
+            "items": ["Kraken Slayer", "Runaan's Hurricane"],
+            "boots": "Berserker's Greaves",
+            "role": "bottom",
+            "include_auto_attacks": True,
+            "auto_attack_uptime": 1.0,
+        }
+        syndra = {
+            "champion": "Syndra",
+            "level": 12,
+            "items": ["Blackfire Torch", "Shadowflame"],
+            "boots": "Sorcerer's Shoes",
+            "role": "mid",
+            "include_auto_attacks": True,
+            "auto_attack_uptime": 1.0,
+        }
+        jinx_ardent, team_jinx_ardent = self._lulu_team_damage("Ardent Censer", jinx)
+        jinx_staff, team_jinx_staff = self._lulu_team_damage("Staff of Flowing Water", jinx)
+        jinx_moon, _ = self._lulu_team_damage("Moonstone Renewer", jinx)
+
+        syndra_ardent, team_syn_ardent = self._lulu_team_damage("Ardent Censer", syndra)
+        syndra_staff, team_syn_staff = self._lulu_team_damage("Staff of Flowing Water", syndra)
+        syndra_moon, _ = self._lulu_team_damage("Moonstone Renewer", syndra)
+
+        assert jinx_ardent > jinx_moon + 100.0
+        assert team_jinx_ardent > team_jinx_staff
+        assert syndra_staff > syndra_moon + 50.0
+        assert team_syn_staff > team_syn_ardent
+
+    def test_optimize_team_outcome_objective_api_and_validation(self) -> None:
+        client = app.test_client()
+        solo = client.post("/api/optimize", json={"champion": "Lulu", "level": 9, "role": "support", "objective": "team_outcome"})
+        assert solo.status_code == 400
+
+        coupled = client.post(
+            "/api/optimize",
+            json={
+                "champion": "Lulu",
+                "level": 9,
+                "role": "support",
+                "objective": "team_outcome",
+                "max_legendary_slots": 1,
+                "locked_boots": "Ionian Boots of Lucidity",
+                "fight_mode": "timed",
+                "fight_duration_seconds": 10.0,
+                "include_auto_attacks": True,
+                "auto_attack_uptime": 1.0,
+                "allies": [
+                    {
+                        "champion": "Jinx",
+                        "level": 11,
+                        "role": "bottom",
+                        "items": ["Kraken Slayer", "Runaan's Hurricane"],
+                        "boots": "Berserker's Greaves",
+                        "include_auto_attacks": True,
+                        "auto_attack_uptime": 1.0,
+                    }
+                ],
+                "enemies": [{"champion": "Ornn", "level": 14, "role": "top", "items": ["Sunfire Aegis", "Heartsteel"]}],
+            },
+        )
+        assert coupled.status_code == 200
+        body = coupled.get_json()
+        assert body["objective"] == "team_outcome"
+        assert body["team_fight_value"] is not None
