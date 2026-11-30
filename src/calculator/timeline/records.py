@@ -9,7 +9,7 @@ from ..program.build import Program
 from ..program.walk import WalkResult
 from ..roster_composition import Combatant
 
-PairCacheKey = tuple[str, str, tuple[float | str, ...], tuple[tuple[float, float], ...]]
+PairCacheKey = tuple[str, str, tuple[float | str, ...], tuple[tuple[float, float], ...], tuple[tuple[str, float], ...]]
 
 SECONDARY_TARGETING_KINDS = frozenset(
     {

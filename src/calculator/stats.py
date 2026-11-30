@@ -98,6 +98,7 @@ def calculate_total_stats(
     external = external_stat_bonuses or {}
     total_item_stats["ability_power"] += float(external.get("ability_power", 0.0))
     total_item_stats["ability_haste"] += float(external.get("ability_haste", 0.0))
+    total_item_stats["attack_speed_percent"] += float(external.get("attack_speed_percent", 0.0))
 
     runes = rune_stat_grants(rune_page, level=level, is_melee=is_melee, item_stat_types=item_stat_type_count(total_item_stats))
 

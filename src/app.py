@@ -1019,8 +1019,10 @@ def api_optimize() -> Response | tuple[Response, int]:
     allies = list(resolved.allies)
     target_fight_params = resolved.target_fight_params
 
-    if objective not in ("total_damage", "physical_damage", "magic_damage"):
+    if objective not in ("total_damage", "physical_damage", "magic_damage", "team_outcome"):
         return jsonify({"error": "Invalid objective"}), 400
+    if objective == "team_outcome" and not (enemies or allies):
+        return jsonify({"error": "team_outcome objective requires enemies or allies"}), 400
     if optimization_scope == "build" and len(locked_items) > max_legendary_slots:
         return (jsonify({"error": (f"{len(locked_items)} locked items don't fit in " f"{max_legendary_slots} legendary slots")}), 400)
 

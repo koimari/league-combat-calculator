@@ -152,7 +152,7 @@ def optimize_build(
 
     best_legendaries = None
     best_boots = None
-    best_score = -1.0
+    best_score = float("-inf")
     ranked_candidates: dict[tuple[tuple[str, ...], str | None], tuple[list[dict[str, Any]], dict[str, Any] | None, float]] = {}
 
     def remember_candidate(legendaries: list[dict[str, Any]], boots: dict[str, Any] | None, score: float) -> None:

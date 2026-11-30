@@ -51,13 +51,22 @@ from .healing import GREY_HEALTH_RULE_CHAMPIONS
 from .healing_reduction import champion_grievous_wound_sources, healing_reduction_profiles
 from .interaction_atoms import rank_for
 from .interpreters import uncompilable_item_receipt
+from .interpreters.ally_packet import resolve_slots as _resolve_ally_packet_slots
 from .interpreters.damage_routing import walk_deferral, walk_execution, walk_venom
 from .interpreters.part_amp import StaticHolderAmps, resolve_static_holder_amps
 from .interpreters.reactive import thorns_effects
 from .interpreters.stat_derivation import declared_stat_derivations
 from .interpreters.sustain import SustainSlot
 from .interpreters.sustain import walk_slot as _sustain_walk_slot
-from .item_behavior import BelowHalfHealingRule, FightFacts, PacketKind, RegenerationRule, ThresholdRegenRule, is_denial_receipt
+from .item_behavior import (
+    AllyProducer,
+    BelowHalfHealingRule,
+    FightFacts,
+    PacketKind,
+    RegenerationRule,
+    ThresholdRegenRule,
+    is_denial_receipt,
+)
 from .item_effects import ThornsEffect, actualizer_active_seconds
 from .item_support_effects import derive_item_support_effects, schedule_knights_vow
 from .pipeline import run_fight
@@ -164,6 +173,22 @@ def _pair_run_fight(
 _UNPATCHED_RESTORES: tuple[tuple[float, float], ...] = ()
 
 _RESOURCE_RESTORES = "resource_restores"
+_ALLY_STAT_BUFFS = "ally_stat_buffs"
+_COUPLED_STAT_BUFF_PRODUCERS = frozenset({AllyProducer.SANCTIFY, AllyProducer.RAPIDS, AllyProducer.FANFARE})
+_ALLY_STAT_BUFF_DEPENDENCY = CrossPassDependency(mechanic=MechanicId("ally_stat_buffs"), max_passes=2, reads=_ALLY_STAT_BUFFS)
+
+
+def _has_coupled_stat_buff_producer(
+    items: Sequence[Mapping[str, Any]], enemies: Sequence[ResolvedLoadout], allies: Sequence[ResolvedLoadout]
+) -> bool:
+    for build in (items, *(loadout.item_data for loadout in (*enemies, *allies))):
+        by_name = {str(item.get("name", "")): item for item in build if item.get("name")}
+        if not by_name:
+            continue
+        slots = _resolve_ally_packet_slots(by_name)
+        if any(producer in slots for producer in _COUPLED_STAT_BUFF_PRODUCERS):
+            return True
+    return False
 
 
 def _cross_pass_dependency(slot: SustainSlot) -> CrossPassDependency:
@@ -175,7 +200,10 @@ def _cross_pass_dependencies(
 ) -> tuple[CrossPassDependency, ...]:
     builds = [items, *(loadout.item_data for loadout in (*enemies, *allies))]
     slots = [slot for build in builds if (slot := mana_spent_heal_slot(build)) is not None]
-    return tuple(dict.fromkeys(_cross_pass_dependency(slot) for slot in slots))
+    deps = list(dict.fromkeys(_cross_pass_dependency(slot) for slot in slots))
+    if (enemies or allies) and _has_coupled_stat_buff_producer(items, enemies, allies):
+        deps.append(_ALLY_STAT_BUFF_DEPENDENCY)
+    return tuple(deps)
 
 
 def _compiled_lane_is_open(request: Composition, patch: ParamPatch | None) -> bool:
@@ -191,9 +219,13 @@ def _compiled_lane_is_open(request: Composition, patch: ParamPatch | None) -> bo
 
 
 def _pair_cache_key(
-    attacker_id: str, defender_id: str, defensive: tuple[float | str, ...], restores: tuple[tuple[float, float], ...]
+    attacker_id: str,
+    defender_id: str,
+    defensive: tuple[float | str, ...],
+    restores: tuple[tuple[float, float], ...],
+    ally_stat_bonuses: tuple[tuple[str, float], ...] = (),
 ) -> PairCacheKey:
-    return (attacker_id, defender_id, defensive, restores)
+    return (attacker_id, defender_id, defensive, restores, ally_stat_bonuses)
 
 
 def _stamp_ability_instances(result: MutableMapping[str, Any]) -> None:
@@ -2203,6 +2235,12 @@ def _score_with_search_context(
             )
         except UncompilableActionError as exc:
             raise UncompilableActionError(receipt=exc.receipt, source=exc.source, invariant=True) from exc
+    if _has_coupled_stat_buff_producer(items, enemies, allies):
+        raise UncompilableActionError(
+            receipt="coupled_ally_stat_buff_cross_pass",
+            source=str(champion_data.get("name", "")),
+            invariant=_has_coupled_stat_buff_producer((), enemies, allies),
+        )
     duration = params.fight_duration_seconds
     main = Combatant(
         participant_id="main",
@@ -2543,7 +2581,8 @@ def build_participant_timeline(
 
 
 def _compose_pass(request: Composition, *, patch: ParamPatch | None, pass_index: int) -> Any:
-    restores = patch.overrides[_RESOURCE_RESTORES] if patch is not None else None
+    restores = patch.overrides.get(_RESOURCE_RESTORES) if patch is not None else None
+    ally_stat_buffs = patch.overrides.get(_ALLY_STAT_BUFFS) if patch is not None else None
     if restores is not None:
         request = replace(request, params=replace(request.params, resource_restore_events=tuple(restores.get("main", ()))))
     scored = _compiled_lane_pass(request, patch)
@@ -2552,11 +2591,14 @@ def _compose_pass(request: Composition, *, patch: ParamPatch | None, pass_index:
     roster = _compose_roster(request)
     _refuse_uncertified_casts(request.params, roster)
     ledgers = Ledgers.empty()
-    _compose_pair_fights(request, roster, ledgers, restores)
+    _compose_pair_fights(request, roster, ledgers, restores, ally_stat_buffs)
     if patch is None:
         pending = _resource_restore_request(request, roster, ledgers, pass_index)
         if pending is not None:
             return pending
+        buff_pending = _ally_stat_buff_request(request, ledgers)
+        if buff_pending is not None:
+            return buff_pending
     _schedule_composed_events(request, roster, ledgers)
     grey_summary = _apply_grey_health(_grey_subject(request, roster), ledgers)
     walked = _walk_composition(request, roster, ledgers, grey_summary)
@@ -2669,7 +2711,11 @@ class _PairCtx(NamedTuple):
 
 
 def _compose_pair_fights(
-    request: Composition, roster: Roster, ledgers: Ledgers, restores: Mapping[str, tuple[tuple[float, float], ...]] | None
+    request: Composition,
+    roster: Roster,
+    ledgers: Ledgers,
+    restores: Mapping[str, tuple[tuple[float, float], ...]] | None,
+    ally_stat_buffs: Mapping[str, Mapping[str, float]] | None = None,
 ) -> None:
     params = request.params
     ctx = _PairCtx.over(request, roster, ledgers)
@@ -2683,7 +2729,7 @@ def _compose_pair_fights(
         for attacker in teams[attacker_team]:
             if not defenders:
                 continue
-            actor_params = actor_params_with_resource_restores(params, attacker, restores)
+            actor_params = actor_params_with_resource_restores(params, attacker, restores, ally_stat_buffs)
             for defender_index, defender in enumerate(defenders):
                 pair = _Pair(attacker, defender, defender_index, len(defenders), actor_params)
                 _fold_pair_view(ctx, pair, _pair_fight_view(ctx, pair))
@@ -2693,7 +2739,7 @@ def _compose_pair_fights(
             continue
         if attacker.participant_id in ctx.support_attached:
             continue
-        fb_params = actor_params_with_resource_restores(params, attacker, restores)
+        fb_params = actor_params_with_resource_restores(params, attacker, restores, ally_stat_buffs)
         fb_pre = (
             request.precomputed_main_fights.get("__fallback__")
             if attacker.participant_id == "main" and request.precomputed_main_fights
@@ -2720,11 +2766,13 @@ def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
     request = ctx.request
     pair_params = replace(pair.actor_params, roster_target_index=pair.defender_index, roster_target_count=pair.defender_count)
     cache = request.pair_result_cache if pair.cacheable else None
+    ally_stat_sig = tuple(sorted((key, round(float(val), 6)) for key, val in (pair.actor_params.ally_stat_bonuses or {}).items() if val))
     cache_key = _pair_cache_key(
         pair.attacker.participant_id,
         pair.defender.participant_id,
         (defensive_signature(pair.defender) if pair.defender.participant_id == "main" else ()),
         pair.actor_params.resource_restore_events,
+        ally_stat_sig,
     )
     cached = cache.get(cache_key) if cache is not None else None
     if cached is not None:
@@ -2745,7 +2793,11 @@ def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
                 pair.attacker.level,
                 list(pair.attacker.items),
                 params=wanted_params,
-                precomputed_stats=(pair.attacker.stats if request.reuse_main_stats and pair.attacker.participant_id == "main" else None),
+                precomputed_stats=(
+                    pair.attacker.stats
+                    if request.reuse_main_stats and pair.attacker.participant_id == "main" and not pair.actor_params.ally_stat_bonuses
+                    else None
+                ),
             )
         ),
         pair.attacker.participant_id,
@@ -2890,6 +2942,55 @@ def _resource_restore_request(request: Composition, roster: Roster, ledgers: Led
         return None
     requester = next(actor for actor in roster.all_actors if actor.participant_id in resource_restores)
     return PassRequest(_cross_pass_dependency(mana_spent_heal_slot(requester.items)), resource_restores)
+
+
+_COUPLED_STAT_BUFF_SOURCES = frozenset({"Ardent Censer — Sanctify", "Staff of Flowing Water — Rapids", "Bandlepipes — Fanfare"})
+
+
+def _ally_stat_buff_request(request: Composition, ledgers: Ledgers) -> PassRequest | None:
+    if request.params.combat_events is not None or not (request.enemies or request.allies):
+        return None
+    main_pre_ap = float((request.params.ally_stat_bonuses or {}).get("ability_power", 0.0) or 0.0)
+    by_recipient_source: dict[str, dict[str, dict[str, float]]] = {}
+    for recipient_id, packets in ledgers.support_effects.items():
+        for packet in packets:
+            if packet.get("kind") != "stat_buff":
+                continue
+            source = str(packet.get("source", ""))
+            if source not in _COUPLED_STAT_BUFF_SOURCES:
+                continue
+            if source == "Staff of Flowing Water — Rapids":
+                # Holder already receives Rapids AP via item_effects.flowing_water_bonus_ap,
+                # and scenario.py may already have applied ally Rapids onto main pre-combat.
+                if recipient_id == packet.get("attacker"):
+                    continue
+                if recipient_id == "main" and main_pre_ap > 0.0:
+                    continue
+            ap = float(packet.get("ability_power", 0.0) or 0.0)
+            ah = float(packet.get("ability_haste", 0.0) or 0.0)
+            as_pct = float(packet.get("bonus_attack_speed_percent", 0.0) or 0.0)
+            if ap <= 0.0 and ah <= 0.0 and as_pct <= 0.0:
+                continue
+            slot = by_recipient_source.setdefault(recipient_id, {}).setdefault(source, {})
+            if ap > 0.0:
+                slot["ability_power"] = max(slot.get("ability_power", 0.0), ap)
+            if ah > 0.0:
+                slot["ability_haste"] = max(slot.get("ability_haste", 0.0), ah)
+            if as_pct > 0.0:
+                slot["attack_speed_percent"] = max(slot.get("attack_speed_percent", 0.0), as_pct)
+    if not by_recipient_source:
+        return None
+    totals: dict[str, dict[str, float]] = {}
+    for recipient_id, sources in by_recipient_source.items():
+        merged: dict[str, float] = {}
+        for stats in sources.values():
+            for key, val in stats.items():
+                merged[key] = merged.get(key, 0.0) + val
+        if merged:
+            totals[recipient_id] = merged
+    if not totals:
+        return None
+    return PassRequest(_ALLY_STAT_BUFF_DEPENDENCY, totals)
 
 
 def _schedule_composed_events(request: Composition, roster: Roster, ledgers: Ledgers) -> None:
