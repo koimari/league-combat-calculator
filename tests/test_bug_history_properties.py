@@ -492,6 +492,7 @@ def test_everystate_live_trace_conformance(tmp_path: Path) -> None:
 def test_fast_c_kernel_exact_parity() -> None:
     """Verify native C OneRotEvaluator matches Python run_fight to < 1e-3 across all compilable items & winning build."""
     import importlib
+    import sys
 
     from src.calculator import fast_eval, item_coverage, optimizer_candidates
     from src.calculator.data_fetcher import get_champion, get_item_by_name
