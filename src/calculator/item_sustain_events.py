@@ -1,9 +1,4 @@
-"""The healing an item did, read back off a finished fight result."""
-
-from .damage_event_row import (
-    event_damage as _row_damage,
-    event_time as _row_time,
-)
+from .damage_event_row import (event_damage as _row_damage, event_time as _row_time,)
 from .event_row_field import optional_field, required_field
 from .heal_event_row import healed_amount, healed_time
 import math
@@ -16,39 +11,17 @@ from .interpreters.sustain import declared_sustain
 from .item_behavior import PostMitigationHealRule, ResourceDrainRule
 from .item_stat_block import get_item_stats
 
-#: One field of the Eternity heal row the mana ledger projects.
-_catalyst_field = partial(
-    required_field,
-    kind="catalyst Eternity heal row",
-    stamper="mana_item_schedules.CatalystHealRow.public",
-)
-#: One field of the auto-attack schedule row, built as one dict literal.
-_schedule_field = partial(
-    required_field,
-    kind="auto-attack schedule row",
-    stamper="fight_receipts._attach_engine_receipts",
-)
+_catalyst_field = partial(required_field, kind="catalyst Eternity heal row", stamper="mana_item_schedules.CatalystHealRow.public",)
+_schedule_field = partial(required_field, kind="auto-attack schedule row", stamper="fight_receipts._attach_engine_receipts",)
 
-
-# The tolerance tests/test_item_sustain.py drives: an empty `champion_stats`.
 def _partial_stat(stats: Mapping[str, Any], field: str) -> float:
-    """One build stat off a block a caller may have handed empty."""
     return float(stats[field] or 0.0) if field in stats else 0.0
-
 
 def _item_self_healing_events(
     result: Mapping[str, Any],
     items: list[Mapping[str, Any]] | None = None,
     fight_duration_seconds: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Materialize only timestamp-certified item self-heal packets.
-
-    Spellblade item rows carry their accepted proc times alongside the
-    amount-per-proc.  Rows without that complete receipt remain summary-only
-    and are deliberately omitted here rather than being assigned a guessed
-    timestamp; the participant ledger can therefore apply only exact item
-    healing while the damage breakdown still records the source row.
-    """
     events: list[dict[str, Any]] = []
     item_names = sorted({str(item.get("name", "")) for item in (items or ())})
     stats = result.get("champion_stats")
@@ -61,20 +34,9 @@ def _item_self_healing_events(
         if isinstance(schedule, Mapping):
             duration = float(_schedule_field(schedule, "window_seconds"))
         else:
-            duration = max(
-                (
-                    _row_time(event)
-                    for event in damage_events
-                    if isinstance(event, Mapping) and "time" in event
-                ),
-                default=0.0,
-            )
+            duration = max((_row_time(event) for event in damage_events if isinstance(event, Mapping) and "time" in event), default=0.0,)
     duration = max(0.0, float(duration or 0.0))
 
-    # A post-mitigation heal is a *shape*, not an item: a declared share of
-    # damage this build already dealt, paid straight back.  Unknown ability
-    # scope is conservatively priced at the declared area/pet effectiveness
-    # rather than being promoted as full.
     post_mitigation = declared_sustain(item_names, PostMitigationHealRule)
     if post_mitigation is not None:
         ratio = post_mitigation.value("ratio")
@@ -91,17 +53,10 @@ def _item_self_healing_events(
             if amount <= 0.0 or not math.isfinite(amount) or not math.isfinite(time):
                 continue
             source_key = str(event.get("source_key", ""))
-            full_effect = bool(event.get("basic_attack")) or source_key.startswith(
-                ("auto_attacks", "on_hit_")
-            )
+            full_effect = bool(event.get("basic_attack")) or source_key.startswith(("auto_attacks", "on_hit_"))
             effectiveness = 1.0 if full_effect else reduced
             heal_events.append(
-                {
-                    "time": time,
-                    "amount": amount * ratio * effectiveness,
-                    "trigger_source": source_key,
-                    "effectiveness": effectiveness,
-                }
+                {"time": time, "amount": amount * ratio * effectiveness, "trigger_source": source_key, "effectiveness": effectiveness}
             )
         if heal_events:
             events.extend(
@@ -120,10 +75,6 @@ def _item_self_healing_events(
                 if event["amount"] > 0.0
             )
 
-    # Drain restores mana first and only heals when the actor cannot gain
-    # mana.  The result carries the end-of-window resource receipt, so a
-    # manaless/full-resource actor is the only state for which a health heal
-    # can be certified without inventing a starting-mana assumption.
     drain = declared_sustain(item_names, ResourceDrainRule)
     if drain is not None:
         max_mana = _partial_stat(stats, "max_mana")
@@ -149,9 +100,7 @@ def _item_self_healing_events(
             time = tick
             sequence = 0
             while time <= duration + 1e-9:
-                boosted = any(
-                    0.0 <= time - hit <= combat_window for hit in champion_hits
-                )
+                boosted = any(0.0 <= time - hit <= combat_window for hit in champion_hits)
                 rate = combat_rate if boosted else base_rate
                 events.append(
                     {
@@ -166,42 +115,17 @@ def _item_self_healing_events(
                 sequence += 1
                 time += tick
 
-    # Catalyst's Eternity heal is a projection of the typed mana resource
-    # ledger's ACCEPTED spend receipts (P3 package 3A): the ledger is the
-    # single authoritative current/max mana account, and the per-cast and
-    # per-second heal caps are applied exactly once there, at the cast
-    # timestamp, so every consumer (receipt walk and score-only walk)
-    # emits byte-identical heal packets.  The public resource_ledger.catalyst
-    # section carries the typed declaration and the heal rows; a fight
-    # without the typed account (energy or manaless resource, or resource
-    # limits disabled) cannot certify a MANA-spent heal and emits none —
-    # an aggregate resource total is never converted into a guessed heal.
     if "Catalyst of Aeons" in item_names:
         ledger_section = result.get("resource_ledger")
-        # A catalyst section is only ever built on a mana account, so its
-        # presence answers the question even when the ledger row carries no
-        # ``kind`` (a unit-level ledger built without the fight's identity).
         mana_account = isinstance(ledger_section, Mapping) and (
             optional_field(ledger_section, "kind", str)
             == resource_events.RESOURCE_KIND_MANA
             or isinstance(ledger_section.get("catalyst"), Mapping)
         )
         if not mana_account:
-            # A holder who spends no mana has no Eternity to price.  The
-            # fight publishes a resource ledger either way -- Rengar's is a
-            # Ferocity account -- so "no catalyst section" means two
-            # different things, and only one of them is a defect: a MANA
-            # account without one is the ledger failing to build the heal,
-            # while any other kind is the mechanic being structurally
-            # absent.  Certifying the difference here is what keeps a
-            # manaless holder from failing a window it simply does not have.
             notes = result.get("notes")
             if isinstance(notes, list):
-                kind = (
-                    optional_field(ledger_section, "kind", str) or ""
-                    if isinstance(ledger_section, Mapping)
-                    else ""
-                )
+                kind = (optional_field(ledger_section, "kind", str) or "" if isinstance(ledger_section, Mapping) else "")
                 notes.append(
                     "Catalyst of Aeons (Eternity): the holder spends no mana"
                     + (f" ({kind} resource)" if kind else "")
@@ -218,10 +142,7 @@ def _item_self_healing_events(
                 )
             heal_rows = catalyst_section.get("heals")
             if not isinstance(heal_rows, list):
-                raise ValueError(
-                    "Catalyst of Aeons resource ledger section has no heals "
-                    "list; the Eternity heal cannot be certified."
-                )
+                raise ValueError("Catalyst of Aeons resource ledger section has no heals " "list; the Eternity heal cannot be certified.")
             for heal in heal_rows:
                 if not isinstance(heal, Mapping):
                     continue
@@ -230,11 +151,7 @@ def _item_self_healing_events(
                     amount = healed_amount(heal)
                 except (TypeError, ValueError):
                     continue
-                if (
-                    not math.isfinite(event_time)
-                    or not math.isfinite(amount)
-                    or amount <= 0.0
-                ):
+                if (not math.isfinite(event_time) or not math.isfinite(amount) or amount <= 0.0):
                     continue
                 events.append(
                     {
@@ -248,27 +165,14 @@ def _item_self_healing_events(
                     }
                 )
 
-    # Item-provided health regeneration is a timestamped stat contribution.
-    # Keep champion base regeneration out of the item self-heal stream (the
-    # public one-pair result exposes only sourced packets), while still
-    # applying every item's flat/percent contribution in the coupled
-    # survival ledger.  The contribution is computed from typed item
-    # accessors, not from a call-site literal.
     item_regen_flat = 0.0
     item_regen_percent = 0.0
     for item in items or ():
-        # Pass the cached item dict itself: a defensive copy would defeat
-        # get_item_stats' identity memo and re-validate the full stat map
-        # on every optimizer evaluation.
         item_stats = get_item_stats(item if isinstance(item, dict) else dict(item))
         item_regen_flat += float(item_stats["health_regen_flat"])
         item_regen_percent += float(item_stats["health_regen_percent"])
     base_regen_per_second = _partial_stat(stats, "base_health_regen_per_five") / 5.0
-    item_regen = (
-        (base_regen_per_second * (1.0 + item_regen_percent / 100.0))
-        + item_regen_flat / 5.0
-        - base_regen_per_second
-    )
+    item_regen = ((base_regen_per_second * (1.0 + item_regen_percent / 100.0)) + item_regen_flat / 5.0 - base_regen_per_second)
     if item_regen > 0.0 and duration > 0.0:
         time = 0.5
         sequence = 0
@@ -292,9 +196,6 @@ def _item_self_healing_events(
     for source_key, row in breakdown.items():
         if not isinstance(source_key, str) or not isinstance(row, Mapping):
             continue
-        # Periodic item packets may carry a sourced self-heal multiplier on
-        # each exact post-mitigation damage event (Unending Despair/Anguish).
-        # Malformed event rows are withheld rather than assigned a timestamp.
         if source_key.startswith("periodic_"):
             raw_multiplier = row.get("self_heal_post_mitigation_multiplier")
             damage_events = row.get("damage_events")
@@ -349,11 +250,7 @@ def _item_self_healing_events(
                     amount = float(raw_event["amount"])
                 except (KeyError, TypeError, ValueError):
                     continue
-                if (
-                    not math.isfinite(event_time)
-                    or not math.isfinite(amount)
-                    or amount <= 0.0
-                ):
+                if (not math.isfinite(event_time) or not math.isfinite(amount) or amount <= 0.0):
                     continue
                 materialized = {
                     "time": event_time,
@@ -373,10 +270,7 @@ def _item_self_healing_events(
                     materialized["amount_formula"] = amount_formula
                 if raw_event.get("overheal_to_temporary_health"):
                     materialized["overheal_to_temporary_health"] = True
-                    materialized["temporary_health_duration"] = max(
-                        0.0,
-                        float(raw_event.get("temporary_health_duration", 0.0) or 0.0),
-                    )
+                    materialized["temporary_health_duration"] = max(0.0, float(raw_event.get("temporary_health_duration", 0.0) or 0.0),)
                 events.append(materialized)
             continue
         proc_times = row.get("proc_times")
@@ -415,22 +309,10 @@ def _item_self_healing_events(
                     "_trigger_sequence": sequence,
                 }
             )
-    events.sort(
-        key=lambda event: (event["time"], event["source"], event["_trigger_sequence"])
-    )
+    events.sort(key=lambda event: (event["time"], event["source"], event["_trigger_sequence"]))
     return events
 
-
 def _timestamped_damage_events(result: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-    """The fight's damage rows that carry a usable time and amount.
-
-    A row that states NO time is dropped rather than admitted at 0.0. This
-    gate is what every caller downstream relies on to read ``row["time"]``
-    directly, and reading the absence as the fight's open would have placed
-    an unstamped row ahead of everything it should follow, which is the
-    failure the rule-5 lint exists to catch (ER5). Every row any pinned
-    scenario produces carries one, so nothing real is dropped here.
-    """
     usable: list[Mapping[str, Any]] = []
     for row in result.get("damage_events") or ():
         if not isinstance(row, Mapping) or "time" not in row:

@@ -1,0 +1,538 @@
+{
+ "Abyssal Mask": {
+  "magic_amp": 0.12
+ },
+ "Actualizer": {
+  "amp_per_100_bonus_mana": 0.005,
+  "base_amp": 0.15,
+  "basic_cooldown_progress_multiplier": 1.3,
+  "mana_cost_multiplier": 2.0,
+  "mana_made_real_duration": 8.0
+ },
+ "Archangel's Staff": {
+  "bonus_mana_to_ap_ratio": 0.01,
+  "manaflow_bonus_mana_max": 360.0,
+  "manaflow_bonus_mana_per_champion": 10.0,
+  "manaflow_bonus_mana_per_trigger": 5.0,
+  "manaflow_charge_interval": 8.0,
+  "manaflow_max_charges": 5,
+  "manaflow_transform_bonus_mana": 360.0
+ },
+ "Axiom Arc": {
+  "ultimate_refund_base_ratio": 0.1,
+  "ultimate_refund_per_lethality_ratio": 0.0025,
+  "ultimate_refund_trigger_window": 3.0
+ },
+ "Bami's Cinder": {
+  "base_per_second": 15.0,
+  "damage_type": "magic"
+ },
+ "Bandlepipes": {
+  "bonus_attack_speed_melee": 30.0,
+  "bonus_attack_speed_ranged": 20.0
+ },
+ "Bastionbreaker": {
+  "base_melee": 50.0,
+  "base_ranged": 25.0,
+  "cooldown": 20.0,
+  "lethality_ratio_melee": 1.5,
+  "lethality_ratio_ranged": 0.75
+ },
+ "Black Cleaver": {
+  "max_stacks": 5,
+  "reduction_per_stack": 0.06
+ },
+ "Blackfire Torch": {
+  "ap_amp_per_target": 0.04,
+  "ap_ratio_total": 0.06,
+  "base_total": 60.0,
+  "damage_type": "magic",
+  "duration": 3.0
+ },
+ "Blade of the Ruined King": {
+  "current_hp_ratio_melee": 0.09,
+  "current_hp_ratio_ranged": 0.06,
+  "damage_type": "physical"
+ },
+ "Bloodletter's Curse": {
+  "max_stacks": 4,
+  "mr_reduction_per_stack": 0.075
+ },
+ "Bloodsong": {
+  "base_ad_ratio": 1.0,
+  "cooldown": 1.5,
+  "damage_type": "physical",
+  "expose_weakness_melee": 0.08,
+  "expose_weakness_ranged": 0.05,
+  "weave_delay": 1.5
+ },
+ "Bramble Vest": {
+  "base": 10.0,
+  "damage_type": "magic",
+  "grievous_duration": 3.0
+ },
+ "Dawncore": {
+  "ap_per_mana_regen_unit": 10.0,
+  "mana_regen_threshold_percent": 100.0
+ },
+ "Dead Man's Plate": {
+  "base": 40.0,
+  "base_ad_ratio": 1.0,
+  "damage_type": "physical"
+ },
+ "Death's Dance": {
+  "damage_deferral_duration": 3.0,
+  "damage_deferral_melee": 0.3,
+  "damage_deferral_ranged": 0.1,
+  "defy_heal_bonus_ad_ratio": 0.75,
+  "defy_heal_duration": 2.0,
+  "defy_window": 3.0
+ },
+ "Dusk and Dawn": {
+  "ap_ratio": 0.1,
+  "base_ad_ratio": 0.75,
+  "cooldown": 1.5,
+  "damage_type": "magic",
+  "double_on_hit": true,
+  "self_heal_ap_ratio": 0.1,
+  "self_heal_bonus_health_ratio": 0.03,
+  "weave_delay": 1.5
+ },
+ "Eclipse": {
+  "cooldown": 6.0,
+  "damage_type": "physical",
+  "shield_duration": 2.0,
+  "shield_melee_base": 150.0,
+  "shield_melee_bonus_ad_ratio": 0.4,
+  "shield_ranged_base": 75.0,
+  "shield_ranged_bonus_ad_ratio": 0.2,
+  "target_max_hp_ratio_melee": 0.08,
+  "target_max_hp_ratio_ranged": 0.05
+ },
+ "Endless Hunger": {
+  "famine_base_ability_haste": 5.0,
+  "famine_bonus_ad_to_ability_haste_melee": 0.13,
+  "famine_bonus_ad_to_ability_haste_ranged": 0.1,
+  "feast_duration": 8.0,
+  "feast_omnivamp_percent": 15.0,
+  "feast_trigger_window": 3.0
+ },
+ "Essence Reaver": {
+  "base_ad_ratio": 1.25,
+  "cooldown": 1.5,
+  "crit_bonus_max": 50.0,
+  "damage_type": "physical",
+  "mana_restore_base_ad_ratio": 0.625,
+  "mana_restore_crit_ratio": 25.0,
+  "weave_delay": 1.5
+ },
+ "Experimental Hexplate": {
+  "bonus_attack_speed_melee": 50.0,
+  "bonus_attack_speed_ranged": 35.0,
+  "cooldown": 30.0,
+  "duration": 8.0,
+  "ultimate_haste": 30.0
+ },
+ "Fated Ashes": {
+  "base_total": 15.0,
+  "damage_type": "magic",
+  "duration": 3.0
+ },
+ "Fiendhunter Bolts": {
+  "bonus_attack_speed_percent": 50.0,
+  "duration": 8.0,
+  "empowered_auto_count": 3,
+  "natural_crit_true_damage_ratio": 0.15,
+  "reduced_crit_ratio": 0.8,
+  "ultimate_haste": 30.0
+ },
+ "Fimbulwinter": {
+  "bonus_mana_to_health_ratio": 0.15
+ },
+ "Guinsoo's Rageblade": {
+  "base": 30.0,
+  "damage_type": "magic",
+  "phantom_duration": 6.0,
+  "phantom_interval": 3,
+  "phantom_stacks_required": 2,
+  "seething_attack_speed_per_stack": 0.08,
+  "seething_duration": 3.0,
+  "seething_max_stacks": 4,
+  "stacking_autos": 5
+ },
+ "Haunting Guise": {
+  "amp_max": 0.06,
+  "amp_per_second": 0.02
+ },
+ "Heartsteel": {
+  "base": 70.0,
+  "cooldown": 30.0,
+  "damage_type": "physical",
+  "max_hp_ratio": 0.06,
+  "permanent_bonus_health_ratio": 0.1
+ },
+ "Hexoptics C44": {
+  "max_amp": 0.1,
+  "max_distance": 500.0
+ },
+ "Hextech Alternator": {
+  "base": 65.0,
+  "cooldown": 40.0,
+  "damage_type": "magic"
+ },
+ "Hextech Gunblade": {
+  "ap_ratio": 0.3,
+  "damage_type": "magic"
+ },
+ "Hextech Rocketbelt": {
+  "ap_ratio": 0.1,
+  "base": 100.0,
+  "damage_type": "magic"
+ },
+ "Hollow Radiance": {
+  "base_per_second": 15.0,
+  "bonus_hp_ratio_per_second": 0.01,
+  "damage_type": "magic"
+ },
+ "Horizon Focus": {
+  "amp": 0.1
+ },
+ "Hubris": {
+  "eminence_ad_per_stack": 3.0,
+  "eminence_base_ad": 12.0,
+  "eminence_duration": 90.0
+ },
+ "Hullbreaker": {
+  "base_ad_ratio_melee": 1.2,
+  "base_ad_ratio_ranged": 0.84,
+  "damage_type": "physical",
+  "hits_required": 5,
+  "max_hp_ratio_melee": 0.05,
+  "max_hp_ratio_ranged": 0.035
+ },
+ "Iceborn Gauntlet": {
+  "base_ad_ratio": 1.5,
+  "cooldown": 1.5,
+  "damage_type": "physical",
+  "weave_delay": 1.5
+ },
+ "Immortal Shieldbow": {
+  "duration": 3.0,
+  "health_threshold": 0.3,
+  "shield_base": 400.0,
+  "shield_max": 700.0,
+  "shield_scale_end_level": 18,
+  "shield_scale_start_level": 9
+ },
+ "Infinity Edge": {
+  "bonus_crit_damage": 0.3
+ },
+ "Kaenic Rookern": {
+  "magic_shield_max_health_ratio": 0.15
+ },
+ "Kraken Slayer": {
+  "base_melee": 150.0,
+  "base_ranged": 120.0,
+  "damage_type": "physical",
+  "hits_required": 3,
+  "missing_hp_bonus_max": 0.75,
+  "per_level_melee": 5.0,
+  "per_level_ranged": 4.0,
+  "scaling_start_level": 9
+ },
+ "Liandry's Torment": {
+  "damage_amp_max": 0.06,
+  "damage_amp_per_second": 0.02,
+  "damage_type": "magic",
+  "duration": 3.0,
+  "max_hp_ratio_total": 0.06
+ },
+ "Lich Bane": {
+  "ap_ratio": 0.45,
+  "base_ad_ratio": 0.75,
+  "bonus_attack_speed_percent": 50.0,
+  "cooldown": 1.5,
+  "damage_type": "magic",
+  "weave_delay": 1.5
+ },
+ "Lord Dominik's Regards": {
+  "bonus_hp_cap": 1500.0,
+  "max_amp": 0.15
+ },
+ "Luden's Echo": {
+  "ap_ratio_per_charge": 0.05,
+  "base_per_charge": 75.0,
+  "charges": 6,
+  "cooldown": 12.0,
+  "damage_type": "magic",
+  "single_target_multiplier": 2.0
+ },
+ "Malignance": {
+  "damage_type": "magic",
+  "mr_reduction": 10.0,
+  "ultimate_haste": 20.0
+ },
+ "Manamune": {
+  "manaflow_bonus_mana_max": 360.0,
+  "manaflow_bonus_mana_per_champion": 6.0,
+  "manaflow_bonus_mana_per_trigger": 3.0,
+  "manaflow_charge_interval": 8.0,
+  "manaflow_max_charges": 4,
+  "manaflow_transform_bonus_mana": 360.0,
+  "max_mana_to_ad_ratio": 0.02
+ },
+ "Muramana": {
+  "damage_type": "physical",
+  "max_mana_ratio_ability_melee": 0.04,
+  "max_mana_ratio_ability_ranged": 0.03,
+  "max_mana_ratio_on_hit": 0.012,
+  "max_mana_to_ad_ratio": 0.02,
+  "same_target_cast_lockout_seconds": 6.5
+ },
+ "Nashor's Tooth": {
+  "ap_ratio": 0.15,
+  "base": 15.0,
+  "damage_type": "magic"
+ },
+ "Navori Flickerblade": {
+  "cd_refund_percent": 0.15
+ },
+ "Overlord's Bloodmail": {
+  "bonus_health_to_ad_ratio": 0.025,
+  "retribution_missing_health_max": 0.7,
+  "retribution_missing_health_min": 0.0
+ },
+ "Plated Steelcaps": {
+  "basic_damage_multiplier": 0.9
+ },
+ "Profane Hydra": {
+  "damage_type": "physical",
+  "secondary_ad_ratio_melee": 0.4,
+  "secondary_ad_ratio_ranged": 0.2,
+  "total_ad_ratio": 0.8
+ },
+ "Rabadon's Deathcap": {
+  "ap_percent_increase": 0.3
+ },
+ "Randuin's Omen": {
+  "critical_strike_damage_multiplier": 0.7
+ },
+ "Rapid Firecannon": {
+  "base": 40.0,
+  "damage_type": "magic"
+ },
+ "Ravenous Hydra": {
+  "damage_type": "physical",
+  "lifesteal_effectiveness": 1.0,
+  "secondary_ad_ratio_melee": 0.4,
+  "secondary_ad_ratio_ranged": 0.2,
+  "total_ad_ratio": 0.8
+ },
+ "Recurve Bow": {
+  "base": 15.0,
+  "damage_type": "physical"
+ },
+ "Riftmaker": {
+  "amp_max": 0.08,
+  "amp_per_second": 0.02,
+  "bonus_health_to_ap_ratio": 0.02,
+  "max_stack_omnivamp": 10.0
+ },
+ "Rod of Ages": {
+  "timeless_bonus_ap_per_stack": 3.0,
+  "timeless_bonus_health_per_stack": 10.0,
+  "timeless_bonus_mana_per_stack": 30.0,
+  "timeless_level_gain_at_max": true,
+  "timeless_max_stacks": 10
+ },
+ "Runaan's Hurricane": {
+  "applies_on_hit": true,
+  "max_secondary_targets": 2,
+  "secondary_ad_ratio": 0.65
+ },
+ "Scout's Slingshot": {
+  "base": 40.0,
+  "cooldown": 40.0,
+  "damage_type": "magic",
+  "on_attack_cooldown_refund": 1.0
+ },
+ "Seraph's Embrace": {
+  "bonus_mana_to_ap_ratio": 0.02
+ },
+ "Shadowflame": {
+  "crit_multiplier": 1.2,
+  "health_threshold": 0.4
+ },
+ "Sheen": {
+  "base_ad_ratio": 1.0,
+  "cooldown": 1.5,
+  "damage_type": "physical",
+  "weave_delay": 1.5
+ },
+ "Spear of Shojin": {
+  "amp_per_stack": 0.03,
+  "basic_ability_haste": 25.0,
+  "max_stacks": 4
+ },
+ "Spirit Visage": {
+  "shield_received_multiplier": 1.25
+ },
+ "Staff of Flowing Water": {
+  "rapids_bonus_ap": 40.0
+ },
+ "Statikk Shiv": {
+  "base": 60.0,
+  "chain_targets_max": 8,
+  "chain_targets_min": 4,
+  "damage_type": "magic",
+  "empowered_auto_count": 1,
+  "energized_attack_stacks": 15,
+  "energized_max_stacks": 100
+ },
+ "Sterak's Gage": {
+  "base_ad_to_bonus_ad_ratio": 0.5
+ },
+ "Stormrazor": {
+  "base": 100.0,
+  "damage_type": "magic"
+ },
+ "Stormsurge": {
+  "ap_ratio": 0.1,
+  "base": 125.0,
+  "cooldown": 30.0,
+  "damage_type": "magic"
+ },
+ "Stridebreaker": {
+  "damage_type": "physical",
+  "secondary_ad_ratio_melee": 0.4,
+  "secondary_ad_ratio_ranged": 0.2,
+  "total_ad_ratio": 0.8
+ },
+ "Sundered Sky": {
+  "cooldown": 10.0,
+  "reduced_crit_ratio": 0.8
+ },
+ "Sunfire Aegis": {
+  "base_per_second": 20.0,
+  "bonus_hp_ratio_per_second": 0.015,
+  "damage_type": "magic"
+ },
+ "Swiftmarch": {
+  "adaptive_force_per_total_move_speed": 0.05
+ },
+ "Terminus": {
+  "ap_ratio": 0.1,
+  "base": 30.0,
+  "bonus_ad_ratio": 0.1,
+  "damage_type": "magic",
+  "dark_max_stacks": 3,
+  "dark_pen_per_stack": 0.1,
+  "light_resist_max": 8.0,
+  "light_resist_min": 6.0
+ },
+ "The Collector": {
+  "threshold": 0.05
+ },
+ "Thornmail": {
+  "base": 20.0,
+  "bonus_armor_ratio": 0.1,
+  "damage_type": "magic",
+  "grievous_duration": 3.0
+ },
+ "Tiamat": {
+  "damage_type": "physical",
+  "secondary_ad_ratio_melee": 0.4,
+  "secondary_ad_ratio_ranged": 0.2,
+  "total_ad_ratio": 0.75
+ },
+ "Titanic Hydra": {
+  "active_max_hp_ratio_melee": 0.04,
+  "active_max_hp_ratio_ranged": 0.02,
+  "active_secondary_max_hp_ratio_melee": 0.09,
+  "active_secondary_max_hp_ratio_ranged": 0.045,
+  "damage_type": "physical",
+  "max_hp_ratio_melee": 0.01,
+  "max_hp_ratio_ranged": 0.005,
+  "secondary_max_hp_ratio_melee": 0.03,
+  "secondary_max_hp_ratio_ranged": 0.015
+ },
+ "Trinity Force": {
+  "base_ad_ratio": 2.0,
+  "cooldown": 1.5,
+  "damage_type": "physical",
+  "weave_delay": 1.5
+ },
+ "Unending Despair": {
+  "bonus_hp_ratio": 0.03,
+  "damage_type": "magic",
+  "interval": 4.0,
+  "range_units": 650.0,
+  "self_heal_post_mitigation_multiplier": 2.5
+ },
+ "Voltaic Cyclosword": {
+  "current_hp_ratio_melee": 0.09,
+  "current_hp_ratio_ranged": 0.07,
+  "damage_cap": 200.0,
+  "damage_type": "physical",
+  "temporary_lethality_duration": 4.0,
+  "temporary_lethality_melee": 15.0,
+  "temporary_lethality_ranged": 12.0
+ },
+ "Warden's Mail": {
+  "basic_damage_flat_reduction": 15.0,
+  "basic_damage_flat_reduction_cap": 0.2
+ },
+ "Warmog's Armor": {
+  "item_bonus_health_ratio": 0.12
+ },
+ "Whispering Circlet": {
+  "bonus_mana_to_heal_shield_power_ratio": 0.005,
+  "manaflow_bonus_mana_max": 360.0,
+  "manaflow_bonus_mana_per_champion": 8.0,
+  "manaflow_bonus_mana_per_trigger": 4.0,
+  "manaflow_charge_interval": 8.0,
+  "manaflow_max_charges": 5,
+  "manaflow_transform_bonus_mana": 360.0
+ },
+ "Winter's Approach": {
+  "bonus_mana_to_health_ratio": 0.15,
+  "manaflow_bonus_mana_max": 360.0,
+  "manaflow_bonus_mana_per_champion": 6.0,
+  "manaflow_bonus_mana_per_trigger": 3.0,
+  "manaflow_charge_interval": 8.0,
+  "manaflow_max_charges": 4,
+  "manaflow_transform_bonus_mana": 360.0
+ },
+ "Wit's End": {
+  "base": 45.0,
+  "damage_type": "magic"
+ },
+ "Yun Tal Wildarrows": {
+  "attack_refund_base": 1.0,
+  "attack_refund_crit": 2.0,
+  "bonus_attack_speed_percent": 30.0,
+  "cooldown": 30.0,
+  "crit_chance_cap": 0.25,
+  "crit_chance_per_stack_melee": 0.004,
+  "crit_chance_per_stack_ranged": 0.002,
+  "crit_stack_max_melee": 63,
+  "crit_stack_max_ranged": 125,
+  "duration": 6.0
+ },
+ "Zaz'Zak's Realmspike": {
+  "ap_ratio": 0.15,
+  "base": 10.0,
+  "cooldown": 10.0,
+  "damage_type": "magic",
+  "target_max_hp_ratio": 0.03
+ },
+ "Zeke's Convergence": {
+  "base": 150.0,
+  "cooldown": 45.0,
+  "damage_type": "magic",
+  "duration": 5.0,
+  "slow_percent": 30.0,
+  "tick_interval": 0.25,
+  "ultimate_haste": 15.0
+ }
+}

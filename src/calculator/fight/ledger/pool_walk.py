@@ -1,5 +1,3 @@
-"""The target's live pools, walked event by event."""
-
 from dataclasses import dataclass
 from typing import Any, NamedTuple
 
@@ -9,21 +7,8 @@ from ...item_behavior import Probe
 from ..cast_slots import DEFAULT_CAST_ORDER
 from .event_ledger import _ordered_damage_events
 
-
 @dataclass
 class _ThresholdHealDrip:
-    """Protoplasm Harness's sourced heal, delivered on its authored ticks.
-
-    ``shield_ledger`` owns the Lifeline itself — the threshold crossing, the
-    temporary bonus health, and the expiry that removes it again.  The Wiki
-    sources the accompanying heal "over the same duration"; the cadence it is
-    subdivided on is the mechanic's own declared ``heal_tick_interval``, so
-    this author lands whole ticks at authored times rather than interpolating
-    a continuous drip between whatever damage events happen to exist.  That
-    is what makes the target-side heal an event timeline instead of a coarse
-    total, and ``ticks`` is the count a coverage reader certifies against.
-    """
-
     duration: float = 0.0
     tick_interval: float = 0.0
     tick_amount: float = 0.0
@@ -33,43 +18,17 @@ class _ThresholdHealDrip:
     trigger_time: float = -1.0
     healing_received: float = 0.0
 
-    def start(
-        self,
-        pools: shield_pools.ShieldPools,
-        event_time: float,
-        armed: shield_pools.Absorption,
-    ) -> None:
-        """Begin the heal on the instance whose damage armed the Lifeline.
-
-        The window and the sourced total are read back off the armed Lifeline
-        rather than staged a second time here.  The arming instant already
-        delivered whatever the defender's missing health could take; only the
-        remainder is scheduled, so the two authors never exceed the sourced
-        amount.
-        """
+    def start(self, pools: shield_pools.ShieldPools, event_time: float, armed: shield_pools.Absorption,) -> None:
         self.triggered = True
         self.trigger_time = event_time
         self.duration = pools.threshold_health.duration
         self.tick_interval = threshold_defense.threshold_health_tick_interval()
-        remainder = max(
-            0.0, armed.threshold_health_heal - armed.threshold_health_healed
-        )
-        self.ticks = (
-            round(self.duration / self.tick_interval)
-            if self.tick_interval > 0.0 and self.duration > 0.0
-            else 0
-        )
+        remainder = max(0.0, armed.threshold_health_heal - armed.threshold_health_healed)
+        self.ticks = (round(self.duration / self.tick_interval) if self.tick_interval > 0.0 and self.duration > 0.0 else 0)
         self.tick_amount = remainder / self.ticks if self.ticks else 0.0
         self.healing_received += armed.threshold_health_healed
 
     def advance_to(self, pools: shield_pools.ShieldPools, event_time: float) -> None:
-        """Land every authored tick due by ``event_time``, then the expiry.
-
-        The final tick falls on the window's last instant, which is also the
-        instant the temporary maximum lapses; the heal lands first because
-        the source has it running for the whole duration, and the expiry then
-        clamps against the maximum it leaves behind.
-        """
         if not self.triggered:
             return
         while self.ticks_delivered < self.ticks:
@@ -84,16 +43,10 @@ class _ThresholdHealDrip:
                 self.healing_received += received
         shield_pools.expire_threshold_health(pools, event_time)
 
-    # A declaration subdividing the window into no ticks leaves the heal's
-    # timing unsourced — the coverage downgrade the target-side Lifeline owes.
-    # Asking the drip keeps that measured rather than assumed by the reader.
     def cadence_certified(self) -> bool:
-        """Whether the heal was delivered on an authored tick schedule."""
         return not self.triggered or self.ticks > 0
 
-
 _LIANDRY_BURN_KEY = "burn_Liandry's Torment"
-
 
 def _liandry_max_health_reprice(
     source_key: str,
@@ -104,12 +57,6 @@ def _liandry_max_health_reprice(
     opening_max_health: float,
     heal_drip: "_ThresholdHealDrip",
 ) -> tuple[float, float]:
-    """Reprice one burn tick against the target's *current* maximum health.
-    Liandry's Torment burns for a percentage of maximum health, so a lifeline
-    that raises the target's maximum mid-fight raises every tick landing after
-    it.  The reprice rides the ordered ledger because that is where the
-    target's live pools exist.  Returns the repriced damage and the delta it
-    adds to the burn's total, ``(damage, 0.0)`` when it is not a burn tick."""
     if source_key != _LIANDRY_BURN_KEY:
         return damage, 0.0
     if not heal_drip.triggered or event_time <= heal_drip.trigger_time + 1e-9:
@@ -117,28 +64,17 @@ def _liandry_max_health_reprice(
     adjusted = damage * pools.max_health / opening_max_health
     return adjusted, adjusted - damage
 
-
 class PoolAdjustments(NamedTuple):
-    """What the walk produced that is not Cinderbloom's bonus.
-
-    The Liandry reprice belongs to the burn's own row, and the threshold
-    crossing is the Lifeline the walk watched arm.
-    """
-
     liandry_delta: float
     liandry_events: list[dict[str, Any]]
     threshold_health_triggered: bool
     threshold_health_trigger_time: float
 
-
 class PoolWalk(NamedTuple):
-    """One pass of the ordered ledger against the target's live pools."""
-
     bonus_total: float
     bonus_by_type: dict[str, float]
     bonus_events: list[dict[str, Any]]
     adjustments: PoolAdjustments
-
 
 def _simulate_ordered_damage(
     cinderbloom: "delta_amp.AmpSlot | None",
@@ -161,25 +97,6 @@ def _simulate_ordered_damage(
     target_threshold_health_duration: float = 0.0,
     roster_target_index: int | None = None,
 ) -> PoolWalk:
-    """Simulate the ordered damage ledger against the target's pools.
-
-    **This is not one mechanic's function.**  Two unrelated things need the
-    target's live pools event by event, and this walk is the only place those
-    exist: Shadowflame's Cinderbloom, which amplifies magic and true damage
-    below a health threshold, and Liandry's max-health reprice, which raises
-    later burn ticks when a lifeline raises the target's maximum health.  The
-    reprice is reported in ``adjustments`` and is nobody's bonus — it belongs
-    to the burn's own row.
-
-    Args:
-        breakdown: Current damage breakdown dict.
-        ability_damages: Parsed ability data with damage types.
-        target_health: Target's maximum health at the start of the fight.
-        cast_order: Ability cast order (e.g., ["E", "Q", "W", "R"]).
-
-    A Cinderbloom crit bonus keeps the underlying damage's type, so
-    ``bonus_by_type`` is keyed by the type the hit it rode carried.
-    """
     if cast_order is None:
         cast_order = list(DEFAULT_CAST_ORDER)
     crit_bonus = cinderbloom.bonus_fraction if cinderbloom is not None else 0.0
@@ -212,7 +129,6 @@ def _simulate_ordered_damage(
         roster_target_index=roster_target_index,
     )
 
-    # 4. Simulate damage order, tracking target HP
     for event in events:
         damage = event["damage"]
         dtype = event["damage_type"]
@@ -234,23 +150,14 @@ def _simulate_ordered_damage(
                     "time": event_time,
                     "damage_type": dtype,
                     "damage": damage,
-                    # A repriced tick is the same packet at a new magnitude,
-                    # so it met what the tick it replaces met.  Carried, not
-                    # re-read: this walk has no resistance of its own.
-                    **(
-                        {"resistance_met": event["resistance_met"]}
-                        if "resistance_met" in event
-                        else {}
-                    ),
+                    **({"resistance_met": event["resistance_met"]} if "resistance_met" in event else {}),
                 }
             )
         event_damage = damage
         if (
             cinderbloom is not None
             and cinderbloom.prices_damage_type(dtype)
-            and cinderbloom.live_predicate_holds(
-                Probe.TARGET_HEALTH_FRACTION, pools.health, pools.max_health
-            )
+            and cinderbloom.live_predicate_holds(Probe.TARGET_HEALTH_FRACTION, pools.health, pools.max_health)
         ):
             bonus = damage * crit_bonus
             total_bonus += bonus
@@ -274,10 +181,5 @@ def _simulate_ordered_damage(
         total_bonus,
         bonus_by_type,
         bonus_events,
-        PoolAdjustments(
-            liandry_delta,
-            liandry_events,
-            heal_drip.triggered,
-            heal_drip.trigger_time,
-        ),
+        PoolAdjustments(liandry_delta, liandry_events, heal_drip.triggered, heal_drip.trigger_time,),
     )

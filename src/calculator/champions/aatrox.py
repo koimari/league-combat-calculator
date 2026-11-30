@@ -1,20 +1,3 @@
-"""Aatrox: slot map for the archetype engine.
-
-R (World Ender) grants bonus AD as a PERCENTAGE of total AD, a ``stat_buff`` in
-``percent_of`` mode on the BUFF phase, so Q and W scale off the buffed AD.
-Q (The Darkin Blade) is three sequential casts with individually named damage
-attributes, one part per strike, spaced by the cached 1-second static recast.
-W (Infernal Chains) hits twice, the chain's "Physical Damage" on impact and the
-same amount again when the cached 1.5-second tether expires, the two summing to
-the cached "Total Damage" row exactly.
-P (Deathbringer Stance) is on-hit magic damage as a per-LEVEL percentage of the
-target's maximum health.
-E (Umbral Dash) has no enemy damage of its own, so it emits a sourced zero
-rather than leaving the slot absent.  It stays modeled through the
-``self_healing_rule`` channel, which prices its heal share of every damaging
-hit; only the dash itself, mobility, is unpriced.
-"""
-
 import re
 from collections.abc import Iterable
 from typing import Any
@@ -24,38 +7,18 @@ from ..ability_prose import CachedSentence, extract_description_duration
 from ..ability_spec import DamagePart
 from ..damage_event_row import event_damage as _row_damage
 from ..damage_event_row import event_time as _row_time
-from ..healing_helpers import (
-    HealAnchor,
-    ability_json,
-    ledger_source_key,
-    leveling_value,
-    trigger_fields,
-)
+from ..healing_helpers import (HealAnchor, ability_json, ledger_source_key, leveling_value, trigger_fields,)
 from .engine import ONHIT, SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import champion_stat, int_option
+from .inputs import champion_stat
 from .module_helpers import ability_slot, no_damage_slot, ranked_slot
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry, on_hit_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    pct_health_per_hit,
-)
+from .slot_extract import (ability_name, extract_cooldown, extract_named, pct_health_per_hit,)
 from .slotlib import stat_buff
-from .source_receipts import load_champion_sources
 
-_Q_SWEETSPOT_ATTRS = [
-    "First Sweetspot Damage",
-    "Second Sweetspot Damage",
-    "Third Sweetspot Damage",
-]
-_Q_NORMAL_ATTRS = [
-    "First Cast Damage",
-    "Second Cast Damage",
-    "Third Cast Damage",
-]
+_Q_SWEETSPOT_ATTRS = ["First Sweetspot Damage", "Second Sweetspot Damage", "Third Sweetspot Damage"]
+_Q_NORMAL_ATTRS = ["First Cast Damage", "Second Cast Damage", "Third Cast Damage"]
 _Q_VARIANT_ATTRS = [
     *_Q_NORMAL_ATTRS[:1],
     *_Q_SWEETSPOT_ATTRS[:1],
@@ -67,19 +30,8 @@ _Q_VARIANT_ATTRS = [
     "Maximum Non-Minion Sweetspot Damage",
 ]
 
-# The Darkin Blade's three strikes are one second apart: "Aatrox can
-# activate The Darkin Blade three times before the ability goes on
-# cooldown, with a 1-second static cooldown between casts" (data/
-# champions.json Aatrox Q), and the cache names each strike's damage on its
-# own row, so the triad lands at 0, 1 and 2 seconds from the first.  The
-# hyphenated "1-second" is why this is a module constant rather than a
-# ``extract_description_duration`` read: that reader wants "1 second", and
-# the next seconds value in the same sentence is the 4-second recast window.
-# ``tests/test_aatrox.py`` pins the constant against the cached sentence.
 _Q_STRIKE_INTERVAL_SECONDS = 1.0
 
-# Umbral Dash's lifesteal share is prose only: no E leveling row carries
-# it, and the bonus-health term rides the same sentence.
 _UMBRAL_DASH_RATIO = CachedSentence(
     re.compile(
         r"heals for\s+(?P<value>\d+(?:\.\d+)?)%\s*"
@@ -92,11 +44,6 @@ _UMBRAL_DASH_RATIO = CachedSentence(
     ),
 )
 
-# Which of the three strikes each single-strike attribute prices.  The two
-# "Maximum Non-Minion …" rows are the triad's own sum (per rank, and
-# exactly: 37.5 = 10 + 12.5 + 15, 225% AD = 60 + 75 + 90% AD, and the same
-# for the Sweetspot pair), so they are priced from their three components
-# instead — one aggregate row cannot carry three landing times.
 _Q_STRIKE_ORDINAL = {
     "First Cast Damage": 0,
     "First Sweetspot Damage": 0,
@@ -110,17 +57,7 @@ _Q_TRIAD_COMPONENTS = {
     "Maximum Non-Minion Sweetspot Damage": _Q_SWEETSPOT_ATTRS,
 }
 
-
-def _q_strike_parts(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int, attrs: Iterable[str]
-) -> tuple[DamagePart, ...]:
-    """One part per named strike, at the strike's sourced landing time.
-
-    The knock-up is the Sweetspot's, not the slot's: "Enemies hit within a
-    Sweetspot of the area take 75% bonus damage and are also knocked up for
-    0.25 seconds", so the strike priced off a Sweetspot row carries it and
-    the strike priced off a normal row states the reviewed absence.
-    """
+def _q_strike_parts(ctx: SlotCtx, ability: dict[str, Any], rank: int, attrs: Iterable[str]) -> tuple[DamagePart, ...]:
     return tuple(
         DamagePart(
             "physical",
@@ -131,12 +68,8 @@ def _q_strike_parts(
         for attr in attrs
     )
 
-
 @ranked_slot
-def _darkin_blade(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: the sweetspot or normal triad, one event per strike."""
+def _darkin_blade(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     detail = None
     if "q_variant" in ctx.options:
@@ -149,41 +82,20 @@ def _darkin_blade(
         attrs = _Q_TRIAD_COMPONENTS.get(attribute, [attribute])
         detail = f"Q variant: {attribute}."
     else:
-        # The declared default (variant 7) is the full sweetspot triad.
         attrs = _Q_SWEETSPOT_ATTRS
 
     parts = _q_strike_parts(ctx, ability, rank, attrs)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        sum(part.amount for part in parts),
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), sum(part.amount for part in parts), "physical",)
     entry["parts"] = parts
     if detail is not None:
         entry["detail"] = detail
     return entry
 
-
-# Infernal Chains' tether effect is the cached effect row that times the
-# second hit: "a tether is formed between the target and the ground beneath
-# them for 1.5 seconds", and the row after it says that at the tether's end
-# "the target is dealt the same physical damage again".
 _W_TETHER_EFFECT_INDEX = 1
 _W_HITS = 2
 
-
 @ranked_slot
-def _infernal_chains(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: the chain hit, then the same damage again when the tether expires.
-
-    The cached "Total Damage" row is exactly twice "Physical Damage" at
-    every rank, so pricing the two hits separately keeps the total and buys
-    the tether's cached delay.
-    """
+def _infernal_chains(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     tether_seconds = extract_description_duration(ability, _W_TETHER_EFFECT_INDEX)
     if tether_seconds is None:
         raise ValueError(
@@ -192,77 +104,28 @@ def _infernal_chains(
             "pull-back hit has no sourced time"
         )
     per_hit = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        per_hit * _W_HITS,
-        "physical",
-    )
-    # The two hits carry two different controls — the chain "slow[s] them
-    # for 1.5 seconds" on impact and the tether "pulled to the center of
-    # the area" when it expires — so they are two parts, one landing each,
-    # rather than one part repeating at the tether's interval.
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_hit * _W_HITS, "physical",)
     entry["parts"] = (
         DamagePart("physical", per_hit, time_offset=0.0, cc_kind="slow"),
         DamagePart("physical", per_hit, time_offset=tether_seconds, cc_kind="pull"),
     )
     return entry
 
-
 @ability_slot()
-def _deathbringer_stance(
-    ctx: SlotCtx, ability: dict[str, Any]
-) -> dict[str, Any] | None:
-    """P: per-level target-max-health on-hit damage."""
-    per_hit = pct_health_per_hit(
-        ability,
-        "Max Health Damage",
-        ctx.level,
-        ctx.target,
-    )
+def _deathbringer_stance(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
+    per_hit = pct_health_per_hit(ability, "Max Health Damage", ctx.level, ctx.target,)
     if per_hit is None:
         return None
     return on_hit_entry(ability_name(ability), per_hit, "magic")
 
-
 _deathbringer_stance.phase = ONHIT
 
-
-# E: dash + heal-amp utility — sourced zero-enemy-damage row (no_damage).
-#
-# The cached E entry carries ``damageType: None`` and no effect row has a
-# ``leveling`` attribute; the passive heal (16% + 1.1% per 100 bonus
-# health of non-persistent post-mitigation damage dealt) is already
-# priced through ``derive_self_healing`` and the active dash is a pure
-# position change. Nothing here deals damage to an enemy champion.
 _umbral_dash = no_damage_slot(
     "Umbral Dash is a self-heal-amp dash with no enemy-damage "
     "attribute of its own (data/champions.json Aatrox E carries "
     "damageType: None and no effect row has a leveling entry); "
     "its heal is priced through derive_self_healing."
 )
-
-
-OPTIONS = [
-    int_option(
-        "q_variant",
-        7,
-        minimum=0,
-        maximum=7,
-        label="Q damage variant",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Assumed R is always active",
-    "W hits twice: the tether never breaks, so the pull-back lands 1.5 cached seconds "
-    "after the first.",
-    "Q always lands all three strikes, one second apart",
-    "E (Umbral Dash) has no damageType or leveling row: a sourced no_damage row, its "
-    "heal on derive_self_healing.",
-]
 
 SLOTS = {
     "R": stat_buff(
@@ -278,63 +141,23 @@ SLOTS = {
     "E": _umbral_dash,
 }
 
-# Q and W are the two slots whose control is not one answer, so each names
-# itself per-part and the parts above carry the kinds.
-#
-# Q (The Darkin Blade) knocks up only "enemies hit within a Sweetspot of the
-# area" — the sweetspot rows of this module's ``q_variant`` option — so the
-# knockup belongs to a branch of the slot rather than to the slot.
-#
-# W (Infernal Chains) applies two different kinds: the chain hit slows
-# ("slowing them for 1.5 seconds") and the tether hit pulls ("the target is
-# dealt the same physical damage again and pulled to the center of the
-# area").
-#
-# R fears "nearby enemy minions and monsters" only, which is no control on
-# any champion the fight prices; P is the on-hit stance row and E the dash.
-MODULE_CC: dict[str, str] = {
-    "P": "none",
-    "Q": CC_PER_PART,
-    "W": CC_PER_PART,
-    "E": "none",
-    "R": "none",
-}
+MODULE_CC: dict[str, str] = {"P": "none", "Q": CC_PER_PART, "W": CC_PER_PART, "E": "none", "R": "none"}
 
 parse_abilities = build_parser(SLOTS, "Aatrox", cc_kinds=MODULE_CC)
 
-
 def _is_persistent(event: dict[str, Any]) -> bool:
-    """Return the source-certified persistent/periodic damage boundary.
-
-    The engine's own source keys are stable public receipts for these rows;
-    no damage amount or champion archetype is guessed here.
-    """
     source = ledger_source_key(event).lower()
-    return (
-        source.startswith(("burn_", "stacking_dot_", "immolate_"))
-        or "tibbers_aura" in source
-    )
-
+    return (source.startswith(("burn_", "stacking_dot_", "immolate_")) or "tibbers_aura" in source)
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Price Deathbringer Stance and Umbral Dash healing for Aatrox."""
     healing: list[dict[str, Any]] = []
-    # Both rules pay a share of what a hit dealt — Deathbringer Stance
-    # "heals for a percentage of the damage dealt" and Umbral Dash the same
-    # for every damage source — so both pay per hit that dealt some.
-    passive_payments = ctx.payments(
-        HealAnchor.DAMAGING_HIT, lambda source: "passive" in source.lower()
-    )
+    passive_payments = ctx.payments(HealAnchor.DAMAGING_HIT, lambda source: "passive" in source.lower())
     dash_terms = _UMBRAL_DASH_RATIO.match(ability_json(ctx.champion_data, "E"))
     base_ratio = float(dash_terms.group("value")) / 100.0
     per_100 = float(dash_terms.group("per_100")) / 100.0
-    e_ratio = base_ratio + per_100 * (
-        float(champion_stat(ctx.champion_stats, "bonus_health")) / 100.0
-    )
+    e_ratio = base_ratio + per_100 * (float(champion_stat(ctx.champion_stats, "bonus_health")) / 100.0)
     r_rank = int(ability_field(ability_payload(ctx.ability_damages, "R"), "rank"))
-    r_inc = leveling_value(
-        ability_json(ctx.champion_data, "R"), "Increased Healing", r_rank
-    )
+    r_inc = leveling_value(ability_json(ctx.champion_data, "R"), "Increased Healing", r_rank)
     healing_amp = 1.0 + r_inc / 100.0 if r_rank > 0 else 1.0
 
     for payment in passive_payments:
@@ -358,23 +181,10 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         amount = max(0.0, _row_damage(event)) * e_ratio * healing_amp
         if amount > 0:
             healing.append(
-                {
-                    "time": _row_time(event),
-                    "amount": amount,
-                    "source": "Umbral Dash",
-                    "kind": "champion_passive",
-                    **trigger_fields(event),
-                }
+                {"time": _row_time(event), "amount": amount, "source": "Umbral Dash", "kind": "champion_passive", **trigger_fields(event)}
             )
     return healing
 
-
-SOURCES = load_champion_sources("Aatrox")
-
 SELF_HEALING_RULE = self_healing_rule("Aatrox")(derive_self_healing)
 
-# E's own row is a sourced zero, so SLOTS derives ``modeled`` without a
-# damage number behind it; what prices the slot is the rule above, which
-# pays Umbral Dash's heal off every damaging hit (821.5 over a level-18
-# timed fight with autos).
 COVERAGE_CHANNELS = {"E": ("self_healing_rule",)}

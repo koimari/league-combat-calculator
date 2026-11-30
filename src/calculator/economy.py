@@ -1,11 +1,3 @@
-"""Recipe-aware purchase economics: combine credit, auto-combine cascades,
-40% sell-back, and transformation-item gating.
-
-This module is the single source of truth for how a gold amount is spent on
-an inventory.  It does not evaluate combat; the optimizer scores the resolved
-final loadouts through the existing fight pipeline.
-"""
-
 from __future__ import annotations
 
 import collections
@@ -26,21 +18,11 @@ BOOTS = "BOOTS"
 _PURCHASABLE_RANKS = {BASIC, EPIC, LEGENDARY, BOOTS}
 _STACKABLE_RANKS = {BASIC}
 
-
 _ITEM_BY_ID_SOURCE: dict[str, Any] | None = None
 _ITEM_BY_ID_VERSION: int = -1
 _ITEM_BY_ID_MEMO: dict[int, dict[str, Any]] = {}
 
-
 def _item_by_id() -> dict[int, dict[str, Any]]:
-    """Id-keyed view of the item cache, memoized by cache generation.
-
-    The optimizer prices thousands of plans per request; rebuilding this
-    mapping per call dominated enumeration.  The memo is valid while both
-    the cache object and ``data_version()`` are unchanged: the identity
-    check catches a replaced cache, and the version catches a cache
-    refreshed in place, which identity alone cannot see.
-    """
     global _ITEM_BY_ID_SOURCE, _ITEM_BY_ID_MEMO
     global _ITEM_BY_ID_VERSION
     source = fetch_item_data()
@@ -51,14 +33,7 @@ def _item_by_id() -> dict[int, dict[str, Any]]:
         _ITEM_BY_ID_MEMO = {int(item_id): item for item_id, item in source.items()}
     return _ITEM_BY_ID_MEMO
 
-
 def item_total(item: dict[str, Any]) -> int:
-    """Return the sourced DDragon total shop price, failing closed.
-
-    The atomized economics table is the only home: the wiki cache carries
-    stale buy prices (Redemption cached at 2250 while the real total is
-    2300), so an item with no sourced row is withheld, never priced from it.
-    """
     name = str(item["name"])
     total = sourced_total(item)
     if total is None:
@@ -67,14 +42,7 @@ def item_total(item: dict[str, Any]) -> int:
         raise ValueError(f"{name}: economics-sourced total must be positive")
     return total
 
-
 def combine_cost(item: dict[str, Any]) -> int:
-    """Return the combine fee: total minus the sum of direct component totals.
-
-    Prefers the sourced combine table (it corrects stale cached totals, e.g.
-    Redemption) and derives from the cache only when the item has no sourced
-    row, failing closed on any missing price.
-    """
     name = str(item["name"])
     sourced = sourced_combine_cost(item)
     if sourced is not None:
@@ -84,35 +52,22 @@ def combine_cost(item: dict[str, Any]) -> int:
     if not components:
         return 0
     by_id = _item_by_id()
-    invested = sum(
-        item_total(by_id[component_id]) * count
-        for component_id, count in components.items()
-    )
+    invested = sum(item_total(by_id[component_id]) * count for component_id, count in components.items())
     combined = total - invested
     if combined < 0:
         raise ValueError(f"{name}: combine cost {combined} is negative")
     return combined
 
-
 def recipe_demand(item: Mapping[str, Any]) -> dict[int, int]:
-    """Return the direct recipe demand as {item_id: count} (multiset)."""
     demand: dict[int, int] = collections.Counter()
     for component_id in item["buildsFrom"]:
         demand[int(component_id)] += 1
     return dict(demand)
 
-
 def is_transformation_item(item: Mapping[str, Any]) -> bool:
-    """True for an item reachable only by a ``specialRecipe`` transition."""
     return bool(int(item["specialRecipe"]))
 
-
 def is_purchasable(item: dict[str, Any], include_starters: bool = False) -> bool:
-    """Return whether the item can be bought in the modeled shop scope.
-
-    Boots are purchasable through the dedicated boots slot; the optimizer
-    keeps them in a separate pool by rank.
-    """
     if is_transformation_item(item):
         return False
     ranks = {str(rank).upper() for rank in item["rank"]}
@@ -120,15 +75,7 @@ def is_purchasable(item: dict[str, Any], include_starters: bool = False) -> bool
         return False
     return not (STARTER in ranks and not include_starters)
 
-
 def _stackable_epics() -> frozenset[str]:
-    """EPIC items that may appear more than once in a legal inventory.
-
-    Derived from the cache: any EPIC appearing at least twice across the
-    recipe graph is stackable (the game allows duplicate components such as
-    2x Serrated Dirk).  Every other EPIC fails closed to unique until the
-    wiki limit column is ingested.
-    """
     counts: collections.Counter[int] = collections.Counter()
     for item in _item_by_id().values():
         for component_id in item["buildsFrom"]:
@@ -140,9 +87,7 @@ def _stackable_epics() -> frozenset[str]:
         if count >= 2 and EPIC in {str(r).upper() for r in by_id[component_id]["rank"]}
     )
 
-
 def is_stackable(item: Mapping[str, Any]) -> bool:
-    """Return whether duplicate copies of the item are legal mid-inventory."""
     ranks = {str(rank).upper() for rank in item["rank"]}
     if ranks & _STACKABLE_RANKS:
         return True
@@ -151,11 +96,8 @@ def is_stackable(item: Mapping[str, Any]) -> bool:
     name = str(item["name"])
     return name in _stackable_epics()
 
-
 @dataclass
 class PriceRow:
-    """One priced step in a purchase plan (a buy, a completion, or a sell)."""
-
     item: str
     list_price: int = 0
     components_consumed: list[dict[str, Any]] = field(default_factory=list)
@@ -168,11 +110,7 @@ class PriceRow:
             "item": self.item,
             "list_price": self.list_price,
             "components_consumed": [
-                {
-                    "name": row["name"],
-                    "count": row["count"],
-                    "value": row["value"],
-                }
+                {"name": row["name"], "count": row["count"], "value": row["value"]}
                 for row in self.components_consumed
             ],
             "combined_charged": self.combined_charged,
@@ -180,11 +118,8 @@ class PriceRow:
             "net": self.net,
         }
 
-
 @dataclass
 class PurchasePlan:
-    """A complete, priced shop plan producing a resolved final loadout."""
-
     sell_items: list[str] = field(default_factory=list)
     purchases: list[str] = field(default_factory=list)
     final_items: list[dict[str, Any]] = field(default_factory=list)
@@ -195,20 +130,10 @@ class PurchasePlan:
     remaining: int = 0
     incomplete_combine: bool = False
 
-
 _COMBINABLE_ROWS_SOURCE: dict[int, dict[str, Any]] | None = None
 _COMBINABLE_ROWS: list[tuple[int, dict[int, int]]] = []
 
-
-def _combinable_recipe_rows(
-    by_id: dict[int, dict[str, Any]],
-) -> list[tuple[int, dict[int, int]]]:
-    """(item_id, demand) for every purchasable, combinable recipe.
-
-    Memoized by the identity of ``by_id``: the optimizer scans the shop's
-    recipes thousands of times per request, and re-walking every item's
-    purchasability and recipe per scan dominated plan pricing.
-    """
+def _combinable_recipe_rows(by_id: dict[int, dict[str, Any]],) -> list[tuple[int, dict[int, int]]]:
     global _COMBINABLE_ROWS_SOURCE, _COMBINABLE_ROWS
     if by_id is not _COMBINABLE_ROWS_SOURCE:
         rows = []
@@ -222,27 +147,14 @@ def _combinable_recipe_rows(
         _COMBINABLE_ROWS = rows
     return _COMBINABLE_ROWS
 
-
-def combine_candidates(
-    inventory: Mapping[int, int],
-    by_id: dict[int, dict[str, Any]],
-) -> list[tuple[int, dict[int, int], int]]:
-    """Return every recipe currently satisfiable by the inventory multiset.
-
-    Each candidate is ``(item_id, demand, fee)`` where fee is the real
-    combine price (total minus the totals of the components it consumes).
-    """
+def combine_candidates(inventory: Mapping[int, int], by_id: dict[int, dict[str, Any]],) -> list[tuple[int, dict[int, int], int]]:
     candidates: list[tuple[int, dict[int, int], int]] = [
         (item_id, demand, combine_cost(by_id[item_id]))
         for item_id, demand in _combinable_recipe_rows(by_id)
-        if all(
-            inventory.get(component_id, 0) >= count
-            for component_id, count in demand.items()
-        )
+        if all(inventory.get(component_id, 0) >= count for component_id, count in demand.items())
     ]
     candidates.sort(key=lambda row: (-row[2], row[0]))
     return candidates
-
 
 def apply_purchase_plan(
     owned_items: Iterable[dict[str, Any]],
@@ -255,22 +167,8 @@ def apply_purchase_plan(
     combine_policy: str = "shop_combine",
     flag_incomplete_combine: bool = True,
 ) -> PurchasePlan:
-    """Apply a real-shop plan to the owned inventory and return the priced result.
-
-    Model matches the LoL shop exactly:
-
-    * **Buy** pays the full list price (no credit, no auto-combine).
-    * **Combine** is an explicit action: it consumes the owned components and
-      charges the combine fee ``total - sum(component totals)``.
-    * **Sell** refunds ``floor(0.4 * total)`` before purchases.
-    * Under ``shop_combine``, recipes left fully satisfied but uncombined are
-      flagged ``incomplete_combine`` so the optimizer can offer the combine;
-      under ``component_accumulate`` they are simply left as components.
-    """
     if combine_policy not in {"shop_combine", "component_accumulate"}:
-        raise ValueError(
-            "combine_policy must be 'shop_combine' or 'component_accumulate'"
-        )
+        raise ValueError("combine_policy must be 'shop_combine' or 'component_accumulate'")
     by_id = _item_by_id()
     registry: dict[int, dict[str, Any]] = {}
     inventory: dict[int, int] = collections.Counter()
@@ -283,10 +181,7 @@ def apply_purchase_plan(
     for item in combine_items or ():
         registry[int(item["id"])] = item
 
-    plan = PurchasePlan(
-        sell_items=[item["name"] for item in (sell_items or ())],
-        purchases=[item["name"] for item in buys],
-    )
+    plan = PurchasePlan(sell_items=[item["name"] for item in (sell_items or ())], purchases=[item["name"] for item in buys],)
     remaining = gold_on_hand
     for sold in sell_items or ():
         refund = sourced_sell_value(sold)
@@ -298,9 +193,7 @@ def apply_purchase_plan(
             del inventory[sold_id]
         remaining += refund
         plan.refund += refund
-        plan.price_rows.append(
-            PriceRow(item=sold["name"], sell_refund=refund, net=-refund)
-        )
+        plan.price_rows.append(PriceRow(item=sold["name"], sell_refund=refund, net=-refund))
 
     boots = owned_boots
     for buy in buys:
@@ -311,9 +204,7 @@ def apply_purchase_plan(
         if BOOTS in ranks:
             cost = item_total(buy)
             if remaining < cost:
-                raise ValueError(
-                    f"{name}: costs {cost} gold, only {remaining} available"
-                )
+                raise ValueError(f"{name}: costs {cost} gold, only {remaining} available")
             remaining -= cost
             plan.spend += cost
             if boots is not None:
@@ -322,11 +213,6 @@ def apply_purchase_plan(
             plan.price_rows.append(PriceRow(item=name, list_price=cost, net=cost))
             continue
 
-        # Buying a completed item charges the remaining cost: total minus the
-        # totals of owned components, which are consumed (wiki Item: "an
-        # advanced item can be purchased without having all of its components
-        # ... the combined cost will be increased by the cost of the missing
-        # components").  Buying a plain component never combines anything.
         demand = recipe_demand(buy)
         credit = 0
         consumed = []
@@ -334,13 +220,7 @@ def apply_purchase_plan(
             for component_id, count in demand.items():
                 use = min(inventory.get(component_id, 0), count)
                 if use:
-                    consumed.append(
-                        {
-                            "name": by_id[component_id]["name"],
-                            "count": use,
-                            "value": item_total(by_id[component_id]) * use,
-                        }
-                    )
+                    consumed.append({"name": by_id[component_id]["name"], "count": use, "value": item_total(by_id[component_id]) * use})
                     credit += item_total(by_id[component_id]) * use
                     inventory[component_id] -= use
                     if inventory[component_id] <= 0:
@@ -351,15 +231,7 @@ def apply_purchase_plan(
         remaining -= cost
         plan.spend += cost
         inventory[int(buy["id"])] += 1
-        plan.price_rows.append(
-            PriceRow(
-                item=name,
-                list_price=item_total(buy),
-                components_consumed=consumed,
-                combined_charged=0,
-                net=cost,
-            )
-        )
+        plan.price_rows.append(PriceRow(item=name, list_price=item_total(buy), components_consumed=consumed, combined_charged=0, net=cost,))
 
     for combine in combine_items or ():
         name = str(combine["name"])
@@ -368,22 +240,13 @@ def apply_purchase_plan(
         demand = recipe_demand(combine)
         if not demand:
             raise ValueError(f"{name} has no recipe; it cannot be combined")
-        if not all(
-            inventory.get(component_id, 0) >= count
-            for component_id, count in demand.items()
-        ):
+        if not all(inventory.get(component_id, 0) >= count for component_id, count in demand.items()):
             raise ValueError(f"{name}: not all components are owned")
         fee = combine_cost(combine)
         if remaining < fee:
-            raise ValueError(
-                f"{name}: combining costs {fee} gold, only {remaining} available"
-            )
+            raise ValueError(f"{name}: combining costs {fee} gold, only {remaining} available")
         consumed = [
-            {
-                "name": by_id[component_id]["name"],
-                "count": count,
-                "value": item_total(by_id[component_id]) * count,
-            }
+            {"name": by_id[component_id]["name"], "count": count, "value": item_total(by_id[component_id]) * count}
             for component_id, count in sorted(demand.items())
         ]
         for component_id, count in demand.items():
@@ -394,35 +257,16 @@ def apply_purchase_plan(
         remaining -= fee
         plan.spend += fee
         plan.price_rows.append(
-            PriceRow(
-                item=name,
-                list_price=item_total(combine),
-                components_consumed=consumed,
-                combined_charged=fee,
-                net=fee,
-            )
+            PriceRow(item=name, list_price=item_total(combine), components_consumed=consumed, combined_charged=fee, net=fee,)
         )
 
-    # The shop-wide recipe scan is a receipt detail, not a pricing input;
-    # search pricing skips it (flag_incomplete_combine=False) and recomputes
-    # it for the winning plan via plan_incomplete_combine.
-    if (
-        flag_incomplete_combine
-        and combine_policy == "shop_combine"
-        and combine_candidates(inventory, by_id)
-    ):
+    if (flag_incomplete_combine and combine_policy == "shop_combine" and combine_candidates(inventory, by_id)):
         plan.incomplete_combine = True
-    plan.final_items = [
-        registry[item_id]
-        for item_id in sorted(inventory)
-        for _ in range(inventory[item_id])
-    ]
+    plan.final_items = [registry[item_id] for item_id in sorted(inventory) for _ in range(inventory[item_id])]
     plan.final_boots = boots
     plan.remaining = remaining
     return plan
 
-
 def plan_incomplete_combine(plan: PurchasePlan) -> bool:
-    """Recompute the incomplete_combine receipt for a priced plan's inventory."""
     inventory = collections.Counter(int(item["id"]) for item in plan.final_items)
     return bool(combine_candidates(inventory, _item_by_id()))

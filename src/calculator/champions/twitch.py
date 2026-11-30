@@ -1,23 +1,3 @@
-"""Twitch: stack-system slot map.
-
-P (Deadly Venom) is the stack pool: autos apply up to 6 stacks and each
-deals level-scaled true damage over 6 seconds.  The wiki carries the
-per-stack totals in prose only, so the breakpoints are module constants
-here, and the DoT is priced once per fight from ``poison_stacks``.
-E (Contaminate) detonates the pool: a base physical row plus, per stack,
-physical (+35% bonus AD) and 35% AP magic.
-R (Spray and Pray) grants 30/45/60 bonus attack damage for 6 seconds as
-a ``stat_buff``, so autos and E's bonus-AD term parse against it.
-Q (Ambush) publishes its 40 to 60% attack speed as a placed window, not
-a fight-averaged magnitude, because the engine places it at Q's cast.
-It is gated behind ``q_ambush_break`` and default off: the speed arrives
-when Twitch breaks stealth, so the option is the user asserting he walked
-in stealthed.  The 6-second window is a module constant carrying both
-receipts, the cached description and ``AttackSpeedDuration`` 6.0.
-W (Venom Cask) is a slow zone with no damage row; the stacks it applies
-are already priced by ``poison_stacks``.
-"""
-
 from collections.abc import Mapping
 from typing import Any
 
@@ -26,62 +6,32 @@ from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import BUFF, SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, ranked_slot
 from .slot_entries import STEROID_ZERO, damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import stat_buff
-from .source_receipts import load_champion_sources
 
-# HARDCODED: verify on patch updates — wiki prose, not in the JSON.
-# Deadly Venom per-stack total true damage over 6 seconds by level
-# breakpoint (1/6/11/16) and its AP ratio; Contaminate's per-stack 35%
-# AP magic damage; the sourced stack cap.
-_POISON_MAX_STACKS = int(
-    data_value(spell_object("Twitch", "TwitchDeadlyVenomMarker"), "MaxStacks")
-)
+_POISON_MAX_STACKS = int(data_value(spell_object("Twitch", "TwitchDeadlyVenomMarker"), "MaxStacks"))
 _TWITCH_POISON_MARKER = spell_object("Twitch", "TwitchDeadlyVenomMarker")
 _POISON_DURATION = data_value(_TWITCH_POISON_MARKER, "Duration")
 _POISON_TOTAL_BREAKPOINTS = (6.0, 12.0, 18.0, 24.0, 30.0)
 _POISON_BREAKPOINT_LEVELS = (1, 6, 11, 16, 18)
 _POISON_AP_RATIO = data_value(_TWITCH_POISON_MARKER, "APRatio") * _POISON_DURATION
-_E_MAGIC_AP_RATIO = data_value(
-    spell_object("Twitch", "TwitchExpunge"), "APRatioPerStack"
-)  # "and 35% AP magic damage for each stack"
-# HARDCODED: verify on patch updates — the Element of Surprise window is
-# wiki PROSE ("Upon breaking stealth, Twitch gains bonus attack speed for
-# 6 seconds"), with no leveling row and therefore no ability atom.  The
-# game binary corroborates it: TwitchHideInShadows AttackSpeedDuration is
-# 6.0 at every rank index.  Both receipts are re-derived in
-# tests/test_twitch_ambush_and_cask.py, which is what fails closed if a
-# patch moves the number.  (The magnitude, unlike the window, IS a typed
-# atom and is read as one.)
-_Q_ATTACK_SPEED_WINDOW = data_value(
-    spell_object("Twitch", "TwitchHideInShadows"), "AttackSpeedDuration"
-)
-
+_E_MAGIC_AP_RATIO = data_value(spell_object("Twitch", "TwitchExpunge"), "APRatioPerStack")
+_Q_ATTACK_SPEED_WINDOW = data_value(spell_object("Twitch", "TwitchHideInShadows"), "AttackSpeedDuration")
 
 def _poison_stacks(options: Mapping[str, Any]) -> int:
-    return min(
-        _POISON_MAX_STACKS,
-        max(0, int(options.get("poison_stacks", _POISON_MAX_STACKS))),
-    )
-
+    return min(_POISON_MAX_STACKS, max(0, int(options.get("poison_stacks", _POISON_MAX_STACKS))),)
 
 def _poison_total_per_stack(level: int, ap: float) -> float:
-    """One stack's full 6s true damage at a champion level."""
     base = _POISON_TOTAL_BREAKPOINTS[-1]
-    for min_level, value in zip(
-        _POISON_BREAKPOINT_LEVELS, _POISON_TOTAL_BREAKPOINTS, strict=False
-    ):
+    for min_level, value in zip(_POISON_BREAKPOINT_LEVELS, _POISON_TOTAL_BREAKPOINTS, strict=False):
         if level >= min_level:
             base = value
     return base + _POISON_AP_RATIO * ap
 
-
 @ability_slot()
 def _deadly_venom(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: the poison DoT priced once per fight at the stack option."""
     stacks = _poison_stacks(ctx.options)
     if stacks <= 0:
         return None
@@ -95,18 +45,8 @@ def _deadly_venom(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
         "total_raw": total,
         "parts": (DamagePart("true", per_stack, count=stacks),),
         "proc_count": 1,
-        # Every tick is ability damage for 6s past the last application,
-        # so item burns stay refreshed through the poison tail.
         "dot_duration": _POISON_DURATION,
         "dot_tick_interval": 1.0,
-        # One sourced event per fight: the poison packet is priced once
-        # from the poison_stacks option.  The declared event is placed at
-        # the fight-window end — the engine's end-of-rotation fallback
-        # this ledger replaces — so ordering-certifying the row does not
-        # move its ledger position and cannot change window-order item
-        # outcomes (e.g. Shadowflame's threshold).  damage.py re-prices
-        # the declared event at the proc's mitigated total, keeping the
-        # ledger sum exactly equal to the row's total.
         "event_phase": "effect",
         "damage_events": [
             {
@@ -116,66 +56,28 @@ def _deadly_venom(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
                 "event_precision": "phase_order",
             }
         ],
-        "detail": (
-            f"{stacks} Deadly Venom stack(s) x {per_stack:.2f} total true "
-            "damage per stack over 6s"
-        ),
+        "detail": (f"{stacks} Deadly Venom stack(s) x {per_stack:.2f} total true " "damage per stack over 6s"),
     }
 
-
 @ranked_slot
-def _contaminate(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: base + per-stack physical (+35% bonus AD) + per-stack 35% AP magic."""
+def _contaminate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     base = extract_named(ability, "Base Physical Damage", rank, ctx.stats, ctx.target)
-    per_stack = extract_named(
-        ability, "Physical Damage Per Stack", rank, ctx.stats, ctx.target
-    )
+    per_stack = extract_named(ability, "Physical Damage Per Stack", rank, ctx.stats, ctx.target)
     stacks = _poison_stacks(ctx.options)
     physical = base + per_stack * stacks
     magic = _E_MAGIC_AP_RATIO * ctx.stat("ability_power") * stacks
 
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        physical + magic,
-        "mixed",
-    )
-    entry["parts"] = (
-        # Both damage types land at the detonation boundary: the sourced
-        # per-stack terms are consumed at the cast, so each part authors
-        # its hit at time_offset 0.0 (the coverage classifier certifies
-        # "hit"-precision events instead of downgrading the row coarse).
-        DamagePart("physical", physical, time_offset=0.0),
-        DamagePart("magic", magic, time_offset=0.0),
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), physical + magic, "mixed",)
+    entry["parts"] = (DamagePart("physical", physical, time_offset=0.0), DamagePart("magic", magic, time_offset=0.0),)
     entry["event_order_certified"] = "single_hit"
     entry["detail"] = f"{stacks} Deadly Venom stack(s) consumed"
     return entry
 
-
 @ability_slot()
 def _ambush(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """Q: stealth, and — when asserted — the 6s attack-speed window.
-
-    Zero enemy damage either way.  The steroid is published only when
-    ``q_ambush_break`` asserts that Twitch entered the fight already in
-    Ambush and breaks it as the fight opens; otherwise the row names the
-    mechanic and stays inert (no phantom proc).  The row itself is kept
-    at rank 0 so the withheld mechanic stays user-visible.
-    """
     rank = ctx.rank_for()
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        0.0,
-        "physical",
-        zero_policy=STEROID_ZERO,
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
     if rank < 1 or not ctx.option("q_ambush_break"):
         entry["detail"] = (
             "Camouflage and post-stealth attack speed: self buffs only, no "
@@ -188,12 +90,8 @@ def _ambush(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         return entry
 
     champion_data = {"name": ctx.champion_name, "abilities": ctx.abilities}
-    bonus_as_pct, _as_atom = required_ranked_attribute_atom(
-        "Twitch", champion_data, "Q", "Bonus Attack Speed", rank
-    )
+    bonus_as_pct, _as_atom = required_ranked_attribute_atom("Twitch", champion_data, "Q", "Bonus Attack Speed", rank)
     entry["stat_buff"] = {"bonus_attack_speed": bonus_as_pct}
-    # A BARE window: no ad_ratio and no crit_as_bonus, so only the auto
-    # COUNT moves (the per-swing ratio is crit_as_bonus-only).
     entry["auto_attack_override"] = {"active_duration": _Q_ATTACK_SPEED_WINDOW}
     entry["detail"] = (
         f"Element of Surprise: +{bonus_as_pct:g}% bonus attack speed for "
@@ -203,28 +101,12 @@ def _ambush(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
-
 _ambush.phase = BUFF
-
 
 @ability_slot()
 def _venom_cask(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """W: slow zone that applies poison stacks — a sourced zero-damage row.
-
-    The stack application is the only damage-relevant thing here and it
-    is already priced by ``poison_stacks``, so this is ``no_damage``, not
-    a receipted ``out_of_scope`` opening.  The slow's magnitude rides its
-    typed atoms so the row names sourced numbers.
-    """
     rank = ctx.rank_for()
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        0.0,
-        "magic",
-        parts=(),
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "magic", parts=(),)
     if rank < 1:
         entry["detail"] = (
             "Contaminated zone applies Deadly Venom stacks and slows; "
@@ -232,12 +114,8 @@ def _venom_cask(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
         )
         return entry
     champion_data = {"name": ctx.champion_name, "abilities": ctx.abilities}
-    slow_pct, _slow_atom = required_ranked_attribute_atom(
-        "Twitch", champion_data, "W", "Slow", rank
-    )
-    slow_ap, _slow_ap_atom = required_ranked_attribute_atom(
-        "Twitch", champion_data, "W", "Slow", rank, modifier_index=1
-    )
+    slow_pct, _slow_atom = required_ranked_attribute_atom("Twitch", champion_data, "W", "Slow", rank)
+    slow_ap, _slow_ap_atom = required_ranked_attribute_atom("Twitch", champion_data, "W", "Slow", rank, modifier_index=1)
     entry["detail"] = (
         f"Movement slow only: {slow_pct:g}% (+{slow_ap:g}% per 100 AP) in the "
         "contaminated zone, which also applies a Deadly Venom stack each "
@@ -247,108 +125,16 @@ def _venom_cask(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
-
-OPTIONS: list[dict[str, Any]] = [
-    int_option(
-        "poison_stacks",
-        _POISON_MAX_STACKS,
-        minimum=0,
-        maximum=_POISON_MAX_STACKS,
-        label="Deadly Venom stacks on the target when the fight opens "
-        "(6 = fully stacked)",
-        rotation={
-            "role": "consume",
-            "slot": "E",
-            "condition": "poison",
-            "kind": "stack_consume",
-        },
-    ),
-    bool_option(
-        "q_ambush_break",
-        False,
-        label="Twitch opens the fight by breaking Ambush "
-        "(Element of Surprise: bonus attack speed for 6s)",
-        rotation={
-            "role": "self_state",
-            "slot": "Q",
-            "note": (
-                "Asserts the PRE-FIGHT state Q's post-stealth attack speed "
-                "needs — Twitch walked in already camouflaged and breaks "
-                "Ambush as the fight opens — so the window sits at [0, 6). "
-                "Casting Q inside the fight instead makes him camouflaged, "
-                "not faster, which is why this is off by default."
-            ),
-        },
-    ),
-]
-
-ASSUMPTIONS = [
-    "W (Venom Cask) stays out of MODULE_CC: its slow is sourced, 30/35/40/45/50% + 6% "
-    "per 100 AP.",
-    "Its window is not: the contaminated area lasts 3 seconds by the second effect's "
-    "description.",
-    "The slot carries no seconds atom, so no sourced interval exists for a control "
-    "event.",
-    "Deadly Venom stacks come from poison_stacks (default 6, the sourced max).",
-    "Each stack deals its full 6-second total of 6/12/18/24/30 by level + 18% AP true "
-    "damage, once.",
-    "Those are wiki-prose module constants.",
-    "E (Contaminate) detonates all stacks: base physical + stacks x per-stack (+35% "
-    "bonus AD).",
-    "It adds stacks x 35% AP magic.",
-    "R (Spray and Pray) is a 6s bonus-AD buff, +30/45/60 by rank, raising autos and "
-    "E's stack term.",
-    "It is a buff-phase stat_buff, not direct damage.",
-    "The auto-attack rate that applies poison is not modeled: the stack rate is the "
-    "option.",
-    "The fight's own autos still deal their base AD damage.",
-    "Q (Ambush) deals no enemy damage.",
-    "Element of Surprise is 40/45/50/55/60% bonus attack speed for 6 seconds on "
-    "breaking stealth.",
-    "The atom is ability.bonus_attack_speed; binary TwitchHideInShadows "
-    "AttackSpeedMod agrees.",
-    "Its AttackSpeedDuration 6.0 and the cached prose carry the window.",
-    "It publishes as a stat_buff with a bare 6-second auto_attack_override only when "
-    "q_ambush_break is on.",
-    "Q defaults off: the buff needs Twitch to break an active Ambush, not to cast Q "
-    "at the open.",
-    "An always-on window would be a phantom proc.",
-    "With it on, the Q-slot kernel places the window at [0, 6) exactly.",
-    "The override carries the window only, no ad_ratio and no crit conversion, so "
-    "only the count moves.",
-    "The 1-second entry delay, the camouflage and its movement speed are not modeled.",
-    "W (Venom Cask) is a movement slow only, 30/35/40/45/50% + 6% per 100 AP: a "
-    "zero-damage row.",
-    "Its in-zone Deadly Venom applications are already priced by the poison_stacks "
-    "option.",
-    "No damage channel is left unmodeled, and the slow has no sourced duration to "
-    "publish.",
-]
-
 SLOTS = {
-    "R": stat_buff(
-        "Bonus Attack Damage",
-        "bonus_attack_damage",
-        apply_to=("attack_damage", "bonus_attack_damage"),
-    ),
+    "R": stat_buff("Bonus Attack Damage", "bonus_attack_damage", apply_to=("attack_damage", "bonus_attack_damage"),),
     "Q": _ambush,
     "W": _venom_cask,
     "E": _contaminate,
     "P": _deadly_venom,
 }
 
-# Reviewed crowd control, read from the cached kit: E (Contaminate)
-# "sends out a lethal toxin to each nearby enemy afflicted by Deadly
-# Venom, dealing them physical damage" and applies no control.  It is the
-# only slot whose cast reaches the ability ledger — P's venom rides the
-# attack stream, Q is a stealth buff, R is an attack-range/AD steroid, and
-# W (Venom Cask), where the kit's slow lives, deals no damage at all.
 MODULE_CC = {"E": "none", "P": "none", "Q": "none", "W": "slow", "R": "none"}
 
 parse_abilities = build_parser(SLOTS, "Twitch", cc_kinds=MODULE_CC)
 
-# W is emitted and grants nothing the engine prices: its slow has no
-# magnitude field, and the poison stacks it applies are the P option's.
 MODULE_COVERAGE = coverage(no_damage="W")
-
-SOURCES = load_champion_sources("Twitch")

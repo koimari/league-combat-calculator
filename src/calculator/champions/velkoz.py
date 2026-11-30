@@ -1,20 +1,3 @@
-"""Vel'Koz: slot map for the archetype engine.
-
-P (Organic Deconstruction) is the stack system: his abilities apply stacks to a
-cap of three over 7 refreshing seconds, basic attacks refreshing but not adding,
-and the third consumes them all for level-scaled TRUE damage plus a prose 60% AP
-ratio.  The rotation's damaging abilities always exceed three applications, so
-the proc is priced once per fight, the conservative floor; R's repeated 0.7s
-applications could proc more in a long channel.
-Q (Plasma Fission), W (Void Rift) and E (Tectonic Disruption) are plain
-attribute reads, W taking "Total Magic Damage" for both rift hits where the
-classifier would pick only the first.
-R (Life Form Disintegration Ray) prices the full thirteen-tick channel, the
-per-tick row times thirteen equalling the cached "Maximum Damage" at the sourced
-0.2-second cadence over 2.6 seconds.  The Researched true-damage conversion is a
-documented boundary, not modeled.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
@@ -26,26 +9,14 @@ from .shared_mechanics import ticked_channel
 from .slot_control import with_control
 from .slot_extract import PER_LEVEL_SCALING, ability_name, extract_named
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
 _VELKOZ_PASSIVE_SPELL = spell_object("Vel'Koz", "VelkozPassive")
-_PROC_AP_RATIO = calculation_coefficient(
-    _VELKOZ_PASSIVE_SPELL, "TotalDamage"
-)  # "35 : 197.06 (based on level) (+ 60% AP)"
+_PROC_AP_RATIO = calculation_coefficient(_VELKOZ_PASSIVE_SPELL, "TotalDamage")
 _PROC_STACKS = int(data_value(_VELKOZ_PASSIVE_SPELL, "MaxStacks"))
 
-
 @ability_slot()
-def _organic_deconstruction(
-    ctx: SlotCtx, ability: dict[str, Any]
-) -> dict[str, Any] | None:
-    """P: one 3-stack true-damage consume per fight, when 3+ abilities land."""
+def _organic_deconstruction(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
 
-    # Deconstruction stacks come from damaging abilities (Q, W's two
-    # rift hits, E, R). Any full rotation applies 3+, so a fight with
-    # the rotation present prices one proc. An autos-only window casts
-    # none of them, and a basic attack only refreshes a stack it cannot
-    # create, so the counter never leaves zero.
     if ctx.option("auto_attacks_only"):
         return None
     applications = sum(1 for slot in ("Q", "W", "E", "R") if slot in ctx.results)
@@ -63,14 +34,6 @@ def _organic_deconstruction(
         "total_raw": total,
         "parts": (DamagePart("true", total),),
         "proc_count": 1,
-        # One sourced event per fight: the 3-stack consume fires once the
-        # rotation's abilities have landed (the applications gate above).
-        # The declared event is placed at the fight-window end — the
-        # engine's end-of-rotation fallback this ledger replaces — so
-        # ordering-certifying the row does not move its ledger position
-        # and cannot change window-order item outcomes (e.g.
-        # Shadowflame's threshold).  damage.py re-prices the declared
-        # event at the proc's mitigated total.
         "event_phase": "effect",
         "damage_events": [
             {
@@ -80,54 +43,15 @@ def _organic_deconstruction(
                 "event_precision": "phase_order",
             }
         ],
-        "detail": (
-            f"3 Deconstruction stacks consumed at level {ctx.level} "
-            f"({flat:.2f} + {_PROC_AP_RATIO * 100:g}% AP)"
-        ),
+        "detail": (f"3 Deconstruction stacks consumed at level {ctx.level} " f"({flat:.2f} + {_PROC_AP_RATIO * 100:g}% AP)"),
     }
 
-
-OPTIONS: list[dict[str, Any]] = []
-
-ASSUMPTIONS = [
-    "Conservative floor: Q, W's rifts, E and R ticks stack Organic Deconstruction to "
-    "one consume per fight.",
-    "Each of those hits applies a stack, so the rotation reaches 3+.",
-    "An autos-only fight never reaches the third stack (auto_attacks_only).",
-    "Cached P text sources stacking to \"Vel'Koz's abilities apply a stack of "
-    'Deconstruction".',
-    "The stack lasts 7 seconds, refreshing on basic attacks on-hit: a swing refreshes "
-    "what it cannot make.",
-    "Proc damage is the Per-Level Scaling array at the champion's level, 35 at 1 to "
-    "197.06 at 19+.",
-    "It adds 60% AP, a prose ratio held as a module constant.",
-    "R prices the full 13-tick channel: 13 x Damage Per Tick == the Maximum Damage "
-    "row, 450/700/925.",
-    "The ticks land at the sourced 0.2-second cadence over the 2.6-second channel.",
-    "R's Researched true-damage conversion is not modeled.",
-    "The Researched mark, 3 stacks marking the target for 7s so R deals true damage, "
-    "is not modeled.",
-    "R stays magic.",
-    "Q slow and W sight are utility; E's sourced 0.75-second knockup and "
-    "stun count as target action downtime",
-]
-
-# HARDCODED: verify on patch updates — the 13-tick channel count is the
-# sourced Total/PerTick ratio (Maximum Damage 450/700/925 == 13 x Damage
-# Per Tick 34.62/53.85/71.15 at every rank); the 0.2-second cadence and
-# 2.6-second channel length are prose in the cached R description
-# ("channels for up to 2.6 seconds" / "deals magic damage ... every 0.2
-# seconds").
 _R_TICKS = 13
 _R_TICK_INTERVAL_SECONDS = 0.2
 _R_CHANNEL_SECONDS = 2.6
 
-
 @ranked_slot
-def _disintegration_ray(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: the full 13-tick channel (per-tick x 13 == the Maximum Damage row)."""
+def _disintegration_ray(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     return ticked_channel(
         ctx,
@@ -145,37 +69,19 @@ def _disintegration_ray(
         ),
     )
 
-
 SLOTS = {
-    "Q": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
-    "W": simple_damage(
-        attr="Total Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
-    # E's interval is read off the cached "Knock Up Duration" row, so the
-    # ledger gets the sourced 0.75s rather than a restated constant.
+    "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
+    "W": simple_damage(attr="Total Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "E": with_control(
-        simple_damage(
-            attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-        ),
+        simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
         duration_attr="Knock Up Duration",
     ),
-    "R": _disintegration_ray,  # already authors its 13-tick channel timing
-    "P": _organic_deconstruction,  # after the damage slots: reads their emissions
+    "R": _disintegration_ray,
+    "P": _organic_deconstruction,
 }
 
-# Q's bolt "slows them by 70% decaying over a duration" and R's beam
-# "slows them by 20%, lingering for 1 second"; E lands "knocking them up
-# and stunning them for 0.75 seconds" — the airborne is the kind, and the
-# stun rides the same cast.  W's rift only "deal[s] magic damage to enemies
-# within", both on the cascade and on the collapse.  P is the Deconstruction
-# consume: its true-damage row is not an ability event, so it carries no
-# reviewable marker.
 MODULE_CC = {"Q": "slow", "W": "none", "E": "knockup", "R": "slow", "P": "none"}
 
-
-# What this module says about its charge slot (charge_cadence.py).
 CHARGE_RULES = {
     "W": ChargeRule(
         why=(
@@ -185,9 +91,4 @@ CHARGE_RULES = {
         ),
     )
 }
-parse_abilities = build_parser(
-    SLOTS, "Vel'Koz", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES
-)
-
-
-SOURCES = load_champion_sources("Vel'Koz")
+parse_abilities = build_parser(SLOTS, "Vel'Koz", cc_kinds=MODULE_CC, charge_rules=CHARGE_RULES)

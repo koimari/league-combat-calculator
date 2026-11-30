@@ -1,18 +1,3 @@
-"""Veigar: slot map for the archetype engine.
-
-R (Primordial Burst) scales on missing health, so it is not a flat maximum hit.
-The cache carries a "Minimum Magic Damage" row and a "Maximum Magic Damage" row
-worth exactly twice it, and the live tooltip gives the rule: 1.5% per 1% of the
-target's missing health, capped at 66.66% missing.  The slot prices the minimum
-row and scales it up to the maximum by ``min(1, missing_ratio / (2/3))``,
-evaluated per cast against the target's live health.
-Q (Baleful Strike) and W (Dark Matter) are plain "Magic Damage" reads; W's
-strike lands 1.221 seconds from the start of the cast.
-P (Phenomenal Evil Power) and E (Event Horizon) deal no enemy damage and are
-explicit no-damage slots, E still authoring the cage's sourced stun as a typed
-control interval.
-"""
-
 from collections.abc import Callable
 from typing import Any
 
@@ -24,22 +9,11 @@ from .slot_control import park_control_interval
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# Primordial Burst gains +100% at 66.66% missing health and remains capped
-# thereafter ("increased by 0% : 100% (based on target's missing health)";
-# live tooltip "1.5% per 1% of target's missing health; capped at 66.66%
-# missing health"; the Maximum row == 2x the Minimum row; MaxExecuteMult
-# == 2.0 in the game files).  The pass-16 decision pins the curve to
-# min(1, missing_ratio / (2/3)) — NOT a ramp anchored at 2/3.
 _EXECUTE_MISSING_RATIO_CAP = 2.0 / 3.0
 
-
 @ranked_slot
-def _event_horizon(
-    _ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: one sourced stun interval after the cage rises."""
+def _event_horizon(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     entry = damage_entry(
         ability_name(ability),
         rank,
@@ -49,38 +23,18 @@ def _event_horizon(
         parts=(),
         detail="One edge stun after the sourced 0.5 second cage delay.",
     )
-    park_control_interval(
-        entry, extract_value(ability, "Stun Duration", rank), time_offset=0.5
-    )
+    park_control_interval(entry, extract_value(ability, "Stun Duration", rank), time_offset=0.5)
     return entry
 
-
 def _primordial_burst_scaled(base: float) -> Callable[[float], float]:
-    """R execute curve: +100% at 66.66% missing health, then capped.
-
-    boost = min(1, missing_ratio / (2/3)) — 1.5% per 1% missing health,
-    capped at 66.66% missing health (target at 33% health; pass-16
-    decision), evaluated per cast against the target's live health.
-    """
-
     def scaled(missing_ratio: float) -> float:
-        boost = max(
-            0.0,
-            min(
-                1.0,
-                missing_ratio / _EXECUTE_MISSING_RATIO_CAP,
-            ),
-        )
+        boost = max(0.0, min(1.0, missing_ratio / _EXECUTE_MISSING_RATIO_CAP,),)
         return base * (1.0 + boost)
 
     return scaled
 
-
 @ranked_slot
-def _primordial_burst(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: minimum-damage row scaled by the missing-health execute curve."""
+def _primordial_burst(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     base = extract_named(ability, "Minimum Magic Damage", rank, ctx.stats, ctx.target)
     return damage_entry(
         ability_name(ability),
@@ -90,41 +44,12 @@ def _primordial_burst(
         "magic",
         event_order_certified="single_hit",
         parts=(DamagePart("magic", hp_scaled_damage=_primordial_burst_scaled(base)),),
-        detail=(
-            "Minimum Magic Damage base, boosted up to +100% (Maximum row) "
-            "at 66.66% missing health, then capped"
-        ),
+        detail=("Minimum Magic Damage base, boosted up to +100% (Maximum row) " "at 66.66% missing health, then capped"),
     )
 
-
-ASSUMPTIONS = [
-    "R (Primordial Burst) prices the Minimum Magic Damage row.",
-    "It reaches the Maximum row, +100%, at 66.66% missing health, then caps.",
-    "Cached prose: 'increased by 0% : 100% based on target's missing health'.",
-    "The live tooltip reads 1.5% per 1% of the target's missing health, capped at "
-    "66.66%.",
-    "The curve is min(1, missing_ratio / (2/3)).",
-    "Q and W price one enemy-champion hit each; W's strike lands 1.221s "
-    "from the start of the cast (the cached delay note).",
-    "P and E deal no enemy damage and are explicit no-damage slots.",
-    "E authors the cage's sourced stun as a control interval 0.5s after the cast.",
-]
-
-SOURCES = load_champion_sources("Veigar")
-
 SLOTS = {
-    "P": no_damage_parser(
-        "P",
-        "Phenomenal Evil Power is a stacking AP passive; no enemy damage.",
-    ),
-    "Q": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
-    # "Veigar casts down a mass of dark matter that strikes the target
-    # location after a 1.221 seconds delay ... afterwards dealing magic
-    # damage to enemies hit", and the cached note fixes the offset's
-    # origin: "The delay starts at the beginning of the cast time." So
-    # 1.221 s from the cast start is the whole sourced placement.
+    "P": no_damage_parser("P", "Phenomenal Evil Power is a stacking AP passive; no enemy damage.",),
+    "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "W": delayed_damage(delay=1.221, attr="Magic Damage", dmg_type="magic"),
     "E": _event_horizon,
     "R": _primordial_burst,
@@ -132,15 +57,6 @@ SLOTS = {
 
 MODULE_COVERAGE = coverage(no_damage="PE")
 
-OPTIONS: list[dict[str, Any]] = []
-
-# Baleful Strike "deals magic damage to the first two enemies hit", Dark
-# Matter "deal[s] magic damage to enemies hit" on its delayed strike, and
-# Primordial Burst "deals magic damage, increased by 0% : 100%" — none of
-# the three applies control.  Event Horizon is where the kit's stun lives
-# ("knocked down and stunned for a duration"); the cage deals no damage,
-# so there is no part for a marker to ride and the slot authors the stun
-# as a typed ``control_events`` interval instead (``_event_horizon``).
 MODULE_CC = {"Q": "none", "W": "none", "R": "none", "P": "none", "E": "stun"}
 
 parse_abilities = build_parser(SLOTS, "Veigar", cc_kinds=MODULE_CC)

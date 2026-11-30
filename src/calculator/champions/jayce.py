@@ -1,124 +1,57 @@
-"""Jayce: two-form slot map for the archetype engine.
-
-R starts at rank 1 and never levels, so ``skill_orders`` holds no "R"
-and ``get_ability_rank("R", ...)`` returns 0; the R slot ignores rank and
-keys off champion level.  Its cached leveling arrays are empty in both
-entries, so its numbers are the module constants below.
-``hammer_stance`` (off is Cannon, his default) swaps which cached entry
-every slot reads: Q/W/E store [0] Hammer, [1] Cannon, while R stores the
-two inverted and resolves its entry by name.
-Q Cannon under ``accelerated_q`` reads "Increased Damage", the TOTAL of
-a gated blast at 1.4x the "Physical Damage" row, never an addition.
-W Hammer reads "Total Magic Damage" by exact name, its first leveling
-row being "Mana Restored", and ticks four times over four seconds.
-W Cannon's 70 to 110% total AD REPLACES the swing, so its entry carries
-only the delta from a plain auto and its +360% attack speed rides
-``empowers_next_auto``, ending with the third attack.
-E Hammer is magic damage scaling off bonus AD; its "Capped Monster
-Damage" sibling must never reach a champion target.
-"""
-
 from typing import Any
 
 from ..ability_atoms import required_ranked_attribute_atom
 from ..ability_spec import DamagePart
-from ..binary_roots import (
-    calculation_breakpoints,
-    calculation_coefficient,
-    data_value,
-    spell_object,
-)
+from ..binary_roots import (calculation_breakpoints, calculation_coefficient, data_value, spell_object,)
 from ..stat_formulas import ATTACK_SPEED_CAP, calculate_attack_speed
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .inputs import bool_option
 from .module_helpers import no_damage_slot
 from .ranked_slots import ranked_at
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import by_option, simple_damage
-from .source_receipts import load_champion_sources
 
-# The stance numbers are binary mSpellCalculations level-breakpoint nodes
-# from data/bin/characters/jayce.bin.json (JayceStanceHtG: Resists /
-# Damage / RangedFormShred), read as cumulative tier tuples; the tooltip
-# prose corroborates them.  Both R entries have empty ``leveling``
-# arrays, so this node is their only numeric home.  The two bonus-AD
-# ratios also live in the stance binary (the Resists coefficient and
-# the ADRatio DataValue).
 _JAYCE_STANCE_SPELL = spell_object("Jayce", "JayceStanceHtG")
 TRANSFORM_BREAKPOINTS = (6, 11, 16)
 HAMMER_BONUS_RESISTS = calculation_breakpoints(_JAYCE_STANCE_SPELL, "Resists")
 HAMMER_RESISTS_BONUS_AD_RATIO = calculation_coefficient(_JAYCE_STANCE_SPELL, "Resists")
 HAMMER_EMPOWERED_AUTO_DAMAGE = calculation_breakpoints(_JAYCE_STANCE_SPELL, "Damage")
 HAMMER_EMPOWERED_AUTO_BONUS_AD_RATIO = data_value(_JAYCE_STANCE_SPELL, "ADRatio")
-CANNON_SHRED_PERCENT = tuple(
-    value * 100.0
-    for value in calculation_breakpoints(_JAYCE_STANCE_SPELL, "RangedFormShred")
-)
+CANNON_SHRED_PERCENT = tuple(value * 100.0 for value in calculation_breakpoints(_JAYCE_STANCE_SPELL, "RangedFormShred"))
 CANNON_SHRED_DURATION = data_value(_JAYCE_STANCE_SPELL, "ShredDuration")
 
-# Hyper Charge's steroid and attack count are binary DataValues
-# (JayceHyperCharge.PercentIncreasedAS = 3.6 i.e. +360% flat at all ranks;
-# NumAttacks = 3). The per-attack AD ratio rides the JSON leveling.
 _JAYCE_HC_SPELL = spell_object("Jayce", "JayceHyperCharge")
-HYPER_CHARGE_BONUS_ATTACK_SPEED = (
-    data_value(_JAYCE_HC_SPELL, "PercentIncreasedAS") * 100.0
-)
+HYPER_CHARGE_BONUS_ATTACK_SPEED = (data_value(_JAYCE_HC_SPELL, "PercentIncreasedAS") * 100.0)
 HYPER_CHARGE_ATTACKS = int(data_value(_JAYCE_HC_SPELL, "NumAttacks"))
 
-# Lightning Field ticks once a second for the binary Duration; the
-# JSON's per-tick line is exactly a quarter of the total it reads.
 _JAYCE_STATIC_FIELD_SPELL = spell_object("Jayce", "JayceStaticField")
 LIGHTNING_FIELD_DURATION = data_value(_JAYCE_STATIC_FIELD_SPELL, "Duration")
 
-# R is never leveled: it is permanently rank 1.
-_TRANSFORM_RANK = 1  # cached R: Transform "cannot increase its rank"
+_TRANSFORM_RANK = 1
 
-# Q/W/E JSON entry order. R's is inverted — ``_transform_ability``
-# resolves that slot by name instead.
 _HAMMER, _CANNON = 0, 1
 
-# Substring identifying each stance's R entry by name.
 _TRANSFORM_NAMES = {"hammer": "Mercury Hammer", "cannon": "Mercury Cannon"}
 
-
 def _is_hammer(ctx: SlotCtx) -> bool:
-    """True in Hammer stance; Cannon (Jayce's default form) is False."""
     return bool(ctx.option("hammer_stance"))
 
-
 def _level_tier(level: int) -> int:
-    """Index into R's per-level tables, which step at level, not rank."""
     return sum(1 for threshold in TRANSFORM_BREAKPOINTS if level >= threshold)
 
-
-# ---------------------------------------------------------------------------
-# Q: To the Skies! (Hammer) / Shock Blast (Cannon)
-# ---------------------------------------------------------------------------
-
-
-# Every kind below rides its own construction rather than MODULE_CC: each
-# Jayce slot is a stance dispatcher, and the two stances' abilities are
-# different spells with different control.
 _q_hammer = simple_damage(
     attr="Physical Damage",
     dmg_type="physical",
     source=("Q", _HAMMER),
-    # "smashes his hammer to the ground to deal physical damage ...
-    # and slow them for 2 seconds"
     cc_kind="slow",
     event_order_certified="single_hit",
 )
 
-# Cannon's two cases DO share one entry shape, so the gate is a plain
-# ``by_option``: gated Shock Blast reads the "Increased Damage" TOTAL,
-# ungated reads the base line.
 _q_cannon = by_option(
     "accelerated_q",
     {
-        # Shock Blast only detonates and grants sight — no control.
         True: simple_damage(
             attr="Increased Damage",
             dmg_type="physical",
@@ -137,84 +70,24 @@ _q_cannon = by_option(
     default=True,
 )
 
-
 def _q(ctx: SlotCtx) -> dict[str, Any] | None:
-    """Q: To the Skies! (Hammer) or Shock Blast (Cannon, gate-aware)."""
     return _q_hammer(ctx) if _is_hammer(ctx) else _q_cannon(ctx)
 
-
-# ---------------------------------------------------------------------------
-# W: Lightning Field (Hammer) / Hyper Charge (Cannon)
-# ---------------------------------------------------------------------------
-
-
 @ranked_at("W", _HAMMER)
-def _w_hammer(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W Hammer: Lightning Field's 4 sourced ticks of the full-zone total.
-
-    The JSON's "Total Magic Damage" is exactly 4x the "Magic Damage Per
-    Tick" row at every rank (140/35 .. 440/110), so the field is priced
-    as four per-second ticks over its 4-second duration.
-    """
+def _w_hammer(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     total = extract_named(ability, "Total Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
     ticks = int(LIGHTNING_FIELD_DURATION)
-    entry["parts"] = (
-        DamagePart(
-            "magic",
-            total / ticks,
-            count=ticks,
-            time_offset=1.0,
-            hit_interval=1.0,
-        ),
-    )
-    # Item burns (Liandry's, Blackfire Torch) stay refreshed through the
-    # whole 4-second field (the Cassiopeia rule).
+    entry["parts"] = (DamagePart("magic", total / ticks, count=ticks, time_offset=1.0, hit_interval=1.0,),)
     entry["dot_duration"] = LIGHTNING_FIELD_DURATION
     return entry
 
-
 def _burst_attack_speed(ctx: SlotCtx) -> float:
-    """Attacks per second while Hyper Charge's 3 attacks fire.  +360% on the
-    0.658 ratio reaches 3.027, past the 3.003 clamp, so the burst sits at the
-    cap for any build and item attack speed is wasted during it."""
-    burst = calculate_attack_speed(
-        ctx.stat("attack_speed"),
-        ctx.stat("attack_speed_ratio"),
-        HYPER_CHARGE_BONUS_ATTACK_SPEED,
-    )
+    burst = calculate_attack_speed(ctx.stat("attack_speed"), ctx.stat("attack_speed_ratio"), HYPER_CHARGE_BONUS_ATTACK_SPEED,)
     return min(burst, ATTACK_SPEED_CAP)
 
-
 @ranked_at("W", _CANNON)
-def _hyper_charge(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W Cannon: 3 attacks whose AD ratio REPLACES the auto's own damage.
-
-    The wiki's "modified physical damage" is a replacement, not a bonus:
-    each empowered attack deals ``ratio x total AD`` INSTEAD of its
-    normal swing, so at rank 1 (70%) it is a downgrade and only from
-    rank 5 a per-hit gain. The entry therefore carries the DELTA from a
-    normal swing (negative at low ranks) and declares
-    ``empowers_next_auto``, which makes both fight modes come out at
-    ``3 x ratio x total AD``:
-      - with an auto stream, the three attacks ARE three of the fight's
-        autos (item on-hits at full effectiveness on the same shared
-        counter sequence as any other auto) and the delta adjusts them;
-      - with none, the engine appends its own three 100%-AD swings to
-        this row and the same delta adjusts those.
-    The attacks crit normally ("Hyper Charge's total damage is affected
-    by critical strike modifiers"), so the delta crits with them.
-    """
+def _hyper_charge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     ratio = extract_value(ability, "Physical Damage", rank) / 100.0
     total_ad = ctx.stat("attack_damage")
     delta_ratio = ratio - 1.0
@@ -223,9 +96,6 @@ def _hyper_charge(
         "rank": rank,
         "cooldown": extract_cooldown(ability, rank),
         "damage_type": "physical",
-        # Diagnostic: what the three attacks are worth IN TOTAL (the
-        # number the tooltip describes), not the parts sum — the parts
-        # deliberately hold only the delta from the swings they modify.
         "total_raw": ratio * total_ad * HYPER_CHARGE_ATTACKS,
         "parts": (
             DamagePart(
@@ -237,29 +107,10 @@ def _hyper_charge(
                 bonus_ad_ratio=delta_ratio,
             ),
         ),
-        "empowers_next_auto": {
-            "hits": HYPER_CHARGE_ATTACKS,
-            "attack_speed": _burst_attack_speed(ctx),
-            # Pressing W does not start the timer — spending the third
-            # attack does, so the burst's own ~1s precedes the cooldown
-            # (and cannot Navori-refund it).
-            "cooldown_starts_after_hits": True,
-        },
+        "empowers_next_auto": {"hits": HYPER_CHARGE_ATTACKS, "attack_speed": _burst_attack_speed(ctx), "cooldown_starts_after_hits": True},
     }
 
-
 def _w_mana_restore(ctx: SlotCtx) -> dict[str, Any] | None:
-    """The W-slot passive's per-basic-attack mana restore (15-25 by W rank).
-
-    Sourced from the cached "Mana Restored" leveling row, which is
-    wiki atom ``ability.mana _restored`` hash bfeb0d88945a263e, and
-    corroborated by the game binary's ManaGain ranks 1-6 (index 0 is the
-    unleveled placeholder 13, never a fight value).  The text sits only on
-    the hammer-form entry (Lightning Field), but the W slot is shared, so
-    this module reads Jayce as keeping the passive in BOTH stances.  That
-    is an interpretation: neither the cache nor the binary states stance
-    gating either way (see ASSUMPTIONS).
-    """
     rank = ctx.rank_for("W")
     if rank < 1:
         return None
@@ -273,20 +124,9 @@ def _w_mana_restore(ctx: SlotCtx) -> dict[str, Any] | None:
         occurrence=0,
         modifier_index=0,
     )
-    return {
-        "amount": amount,
-        "source": "Jayce W passive (Mana Restored)",
-        "atoms": ((atom["atom_id"], atom["hash"]),),
-    }
-
+    return {"amount": amount, "source": "Jayce W passive (Mana Restored)", "atoms": ((atom["atom_id"], atom["hash"]),)}
 
 def _w(ctx: SlotCtx) -> dict[str, Any] | None:
-    """W: Lightning Field (Hammer) or Hyper Charge (Cannon) by stance.
-
-    Both forms carry the slot's per-auto mana-restore passive
-    (``resource_restore_per_auto``) so the shared resource walk schedules
-    one ledger gain per modeled basic attack at the ranked amount.
-    """
     entry = _w_hammer(ctx) if _is_hammer(ctx) else _hyper_charge(ctx)
     if entry is not None:
         restore = _w_mana_restore(ctx)
@@ -294,36 +134,12 @@ def _w(ctx: SlotCtx) -> dict[str, Any] | None:
             entry["resource_restore_per_auto"] = restore
     return entry
 
-
-# ---------------------------------------------------------------------------
-# E: Thundering Blow (Hammer) / Acceleration Gate (Cannon — no damage)
-# ---------------------------------------------------------------------------
-
-_e_hammer = simple_damage(
-    attr="Magic Damage",
-    dmg_type="magic",
-    source=("E", _HAMMER),
-    event_order_certified="single_hit",
-)
-
+_e_hammer = simple_damage(attr="Magic Damage", dmg_type="magic", source=("E", _HAMMER), event_order_certified="single_hit",)
 
 def _e(ctx: SlotCtx) -> dict[str, Any] | None:
-    """E: Thundering Blow (Hammer); Cannon's gate emits nothing."""
     return _e_hammer(ctx) if _is_hammer(ctx) else None
 
-
-# ---------------------------------------------------------------------------
-# R: Transform — no rank, module constants, values step with level
-# ---------------------------------------------------------------------------
-
-
 def _transform_ability(ctx: SlotCtx, stance: str) -> dict[str, Any] | None:
-    """R's JSON entry for a stance, resolved BY NAME.
-
-    R's entries are ordered [0] = Cannon, [1] = Hammer — inverted
-    relative to Q/W/E's [0] = Hammer. Matching the name keeps a data
-    re-pull that reorders them from silently swapping the two forms.
-    """
     needle = _TRANSFORM_NAMES[stance]
     for index in range(len(ctx.abilities.get("R", []))):
         ability = ctx.ability("R", index)
@@ -331,73 +147,25 @@ def _transform_ability(ctx: SlotCtx, stance: str) -> dict[str, Any] | None:
             return ability
     return None
 
-
 def _transform_hammer(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]:
-    """R Hammer: armor/MR buff + ONE empowered bonus-magic basic attack."""
     tier = _level_tier(ctx.level)
     bonus_ad = ctx.stat("bonus_attack_damage")
     resists = HAMMER_BONUS_RESISTS[tier] + HAMMER_RESISTS_BONUS_AD_RATIO * bonus_ad
-    bonus_damage = (
-        HAMMER_EMPOWERED_AUTO_DAMAGE[tier]
-        + HAMMER_EMPOWERED_AUTO_BONUS_AD_RATIO * bonus_ad
-    )
-    entry = damage_entry(
-        ability_name(ability),
-        _TRANSFORM_RANK,
-        extract_cooldown(ability, _TRANSFORM_RANK),
-        bonus_damage,
-        "magic",
-    )
-    # Self-defensive only — shown in the stats panel, no effect on
-    # outgoing damage.
+    bonus_damage = (HAMMER_EMPOWERED_AUTO_DAMAGE[tier] + HAMMER_EMPOWERED_AUTO_BONUS_AD_RATIO * bonus_ad)
+    entry = damage_entry(ability_name(ability), _TRANSFORM_RANK, extract_cooldown(ability, _TRANSFORM_RANK), bonus_damage, "magic",)
     entry["stat_buff"] = {"armor": resists, "magic_resistance": resists}
-    # "Empowers his next basic attack" — once per transform, not per auto,
-    # and delivered by the swing already on the stream (no timer reset).
     entry["empowers_next_auto"] = {"rides_scheduled_auto": True}
     return entry
-
 
 def _transform_cannon(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any]:
-    """R Cannon: ONE empowered attack shredding armor/MR; no bonus damage.
-
-    The cast "empower[s] his next basic attack to reduce the target's armor
-    and magic resistance", and the cache gives Transform no attack-timer
-    reset, so the swing that carries it is the next one already on the
-    stream — ``empowers_next_auto``'s ``rides_scheduled_auto``.  That swing
-    is both where the attack's damage is shown and where the 5-second shred
-    window opens.
-    """
     shred = CANNON_SHRED_PERCENT[_level_tier(ctx.level)]
-    entry = damage_entry(
-        ability_name(ability),
-        _TRANSFORM_RANK,
-        extract_cooldown(ability, _TRANSFORM_RANK),
-        0.0,
-        "physical",
-    )
-    # The engine applies a target_debuff AFTER the ability's own damage,
-    # so the shred can never amplify the attack that applied it.
-    entry["target_debuff"] = {
-        "armor_reduction_percent": shred,
-        "mr_reduction_percent": shred,
-        "duration": CANNON_SHRED_DURATION,
-    }
+    entry = damage_entry(ability_name(ability), _TRANSFORM_RANK, extract_cooldown(ability, _TRANSFORM_RANK), 0.0, "physical",)
+    entry["target_debuff"] = {"armor_reduction_percent": shred, "mr_reduction_percent": shred, "duration": CANNON_SHRED_DURATION}
     entry["empowers_next_auto"] = {"rides_scheduled_auto": True}
-    entry["detail"] = (
-        f"No bonus damage — the next basic attack reduces the target's "
-        f"armor and magic resist by {shred:g}% for 5s"
-    )
+    entry["detail"] = (f"No bonus damage — the next basic attack reduces the target's " f"armor and magic resist by {shred:g}% for 5s")
     return entry
 
-
 def _transform(ctx: SlotCtx) -> dict[str, Any] | None:
-    """R: form-picked Transform, keyed off LEVEL because it has no rank.
-
-    Jayce starts with R and never levels it, so the skill order reports
-    rank 0 — this slot must not gate on it. Its values genuinely scale
-    with champion level (tiers at 1/6/11/16), which ``_level_tier``
-    resolves.
-    """
     stance = "hammer" if _is_hammer(ctx) else "cannon"
     ability = _transform_ability(ctx, stance)
     if ability is None:
@@ -406,107 +174,7 @@ def _transform(ctx: SlotCtx) -> dict[str, Any] | None:
         return _transform_hammer(ctx, ability)
     return _transform_cannon(ctx, ability)
 
-
-OPTIONS: list[dict[str, Any]] = [
-    bool_option(
-        "hammer_stance",
-        False,
-        label="Hammer stance (Cannon when off)",
-        rotation={"role": "irrelevant", "slot": "R"},
-    ),
-    bool_option(
-        "accelerated_q",
-        True,
-        label="Shock Blast through Acceleration Gate (+40%)",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-]
-
-# Jayce transforms INTO a stance and only then uses its abilities, so R
-# resolves FIRST — the engine's default puts it last, where Cannon R's
-# armor/MR shred would reach the autos but none of the Q/W it precedes.
-# P (Hextech Capacitor) is a zero-damage state row with no ordering
-# dependency — appended at the end (the Aatrox/Aphelios batch-A pattern)
-# so the derived-rule path still carries it.
 CAST_ORDER = ["R", "Q", "Q2", "W", "E", "P"]
-
-ASSUMPTIONS = [
-    "Jayce is modeled in one stance at a time; hammer_stance toggles the form.",
-    "The cross-stance burst combo, gate to Shock Blast to Transform to hammer, is not "
-    "modeled as one rotation.",
-    "FORM TRANSITION RECEIPT: model a cross-stance sequence as two one-stance fights, "
-    "one per stance.",
-    "The R cast is the Transform, scheduled once at t=0, so the fight plays in the "
-    "stance hammer_stance picks.",
-    "Entries are consumed fight-wide, so a fight that flips at a later time is not "
-    "representable.",
-    "No transform_at or transform_sequence key is declared, and the API rejects any "
-    "such key by name.",
-    "The in-game transform is instant and free; R casts once, so its sourced 6s "
-    "cooldown is not priced.",
-    "The P passive, 30 movement speed and ghosting for 0.75s per swap, is "
-    "utility-only and not modeled.",
-    "R (Transform) values are module constants from the game files: both JSON entries "
-    "have empty leveling.",
-    "They step with champion level at 1/6/11/16, not rank: R stays rank 1, which is "
-    "why Q/W/E have six.",
-    "R's empowered basic attack applies once per transform, on the fight's next "
-    "scheduled swing.",
-    "Transform states no attack-timer reset, so the bonus and Cannon's shred open "
-    "when that swing lands.",
-    "With no auto stream the cast forces its own swing onto R's row.",
-    "Hammer R's bonus armor and magic resist appear in the champion stats "
-    "panel but have no effect on outgoing damage",
-    "Cannon R's armor and MR shred applies only to damage dealt after the empowered "
-    "attack lands.",
-    "Jayce transforms before he casts, so R resolves first and the shred reaches the "
-    "combo's Q and W.",
-    "R's shred lasts 5s, applied weighted by the share of the fight it is up: a 10s "
-    "fight gets half.",
-    "A one-rotation burst always gets the full shred.",
-    "Hyper Charge's 3 attacks replace the basic attack's damage with 70 to 110% of "
-    "total AD, not add to it.",
-    "They crit normally and apply item on-hits at full effectiveness on the shared "
-    "hit sequence.",
-    "Hyper Charge's attack speed covers its 3 attacks only, at the game's 3.003 cap, "
-    "not the whole fight.",
-    "+360% on Jayce's ratio always reaches that cap, which is the tooltip's 'maximum "
-    "Attack Speed'.",
-    "Item attack speed is wasted during the burst but still speeds the autos that "
-    "resume after it.",
-    "Hyper Charge's window is its 3 attacks, not its 4s timer: the 3 always land well "
-    "inside 4 seconds.",
-    "Hyper Charge's cooldown starts when its 3rd attack is spent, so the cycle is the "
-    "burst's 1s plus it.",
-    "Those 3 attacks cannot Navori-refund W, which is not running yet, but do refund "
-    "the other abilities.",
-    "Q's bonus damage against monsters and E's monster damage cap are "
-    "not modeled (the target is a champion)",
-    "W's passive restores 15 to 25 mana by W rank on every modeled basic attack, "
-    "capped at maximum mana.",
-    "The passive text sits on the hammer entry, but the W slot is shared and the "
-    "restore holds in both stances.",
-    "Neither the cache nor the binary states stance gating, so that reading is an "
-    "explicit interpretation.",
-    "With no auto stream nothing restores; Hyper Charge's forced ability-row swings "
-    "are not stream autos.",
-    "Per-swing timing is the modeled auto schedule, including Hail of Blades and "
-    "Lethal Tempo.",
-    "Lich Bane's speedup resolves after the resource walk, so its restore timing is "
-    "not mirrored, its count is.",
-    "The swing R consumes through empowers_next_auto is a basic attack and restores, "
-    "though R's row shows it.",
-    "Cannon E (Acceleration Gate) emits nothing: movement speed is utility, the "
-    "supercharge is accelerated_q.",
-    "Cannon R raises attack range from 125 to 500.",
-    "Jayce's JSON attackType is RANGED, so item melee and ranged scaling treats him "
-    "as ranged in both stances.",
-    "Passive (Hextech Capacitor) grants 30 movement speed and ghosting for 0.75s on "
-    "every stance swap.",
-    "Its leveling array is empty and it touches no damage, so it emits a no_damage "
-    "zero row.",
-]
-
 
 _hextech_capacitor = no_damage_slot(
     "Innate: gains ghosting and 30 bonus movement speed for 0.75s "
@@ -515,39 +183,10 @@ _hextech_capacitor = no_damage_slot(
     name="Hextech Capacitor",
 )
 
+SLOTS = {"P": _hextech_capacitor, "Q": _q, "W": _w, "E": _e, "R": _transform}
 
-SLOTS = {
-    "P": _hextech_capacitor,
-    "Q": _q,
-    "W": _w,
-    "E": _e,
-    "R": _transform,
-}
-
-# Reviewed crowd control, read from the cached kit.  Q is the one slot
-# whose two stances disagree — hammer "slow[s] them for 2 seconds", cannon's
-# Shock Blast only "grant[s] sight" — so it answers per part.  W is a
-# damage field and three empowered swings, R a stat transform plus one
-# empowered attack, and P is ghosting and movement speed on the swap:
-# none of them touches an enemy with anything but damage.  E hammer
-# "knock[s] them back 600 units" (its root lands over the cast time, before
-# the damage); cannon's gate emits no row at all.
-#
-# R answers for the slot: neither transform touches an enemy with anything
-# but the one attack it empowers, and both branches now ride that swing
-# (``rides_scheduled_auto``), so each has a hit time the ledger can stamp.
-MODULE_CC = {
-    "P": "none",
-    "Q": CC_PER_PART,
-    "W": "none",
-    "E": "knockback",
-    "R": "none",
-}
+MODULE_CC = {"P": "none", "Q": CC_PER_PART, "W": "none", "E": "knockback", "R": "none"}
 
 parse_abilities = build_parser(SLOTS, "Jayce", cc_kinds=MODULE_CC)
 
-
-SOURCES = load_champion_sources("Jayce")
-
-# P is emitted, but its row is a sourced zero — not a fact SLOTS derives.
 MODULE_COVERAGE = coverage(no_damage="P")

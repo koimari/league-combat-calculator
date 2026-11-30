@@ -1,10 +1,3 @@
-"""Explicit finite state machines for combat lifecycles.
-
-Every combat mechanic that changes phase over time lives here as a typed FSM
-with an explicit ``Enum`` phase, checked transitions, and optional TLA+ trace
-observation for ``everystate conform`` verification against ``formal/*.tla``.
-"""
-
 from __future__ import annotations
 
 from dataclasses import dataclass, field
@@ -15,36 +8,29 @@ TraceSink = Callable[[str | None, dict[str, Any]], None]
 
 _EPS = 1e-9
 
-
 class LifePhase(str, Enum):
     ALIVE = "Alive"
     REVIVE_STASIS = "ReviveStasis"
     REVIVED = "Revived"
     DEAD = "Dead"
 
-
 class CelestialPhase(str, Enum):
     READY = "Ready"
     LINGERING = "Lingering"
     COOLDOWN = "Cooldown"
-
 
 class BonePlatingPhase(str, Enum):
     READY = "Ready"
     ARMED = "Armed"
     COOLDOWN = "Cooldown"
 
-
 class SpellShieldPhase(str, Enum):
     UNARMED = "Unarmed"
     ARMED = "Armed"
     CONSUMED = "Consumed"
 
-
 @dataclass(slots=True)
 class LifeStateMachine:
-    """Explicit actor life/death/revive lifecycle: Alive -> ReviveStasis -> Revived -> Dead."""
-
     phase: LifePhase = LifePhase.ALIVE
     revive_available: bool = False
     death_time: float | None = None
@@ -55,21 +41,13 @@ class LifeStateMachine:
 
     def _emit(self, action: str | None) -> None:
         if self._trace is not None:
-            self._trace(
-                action,
-                {
-                    "lifePhase": self.phase.value,
-                    "reviveAvailable": self.revive_available,
-                },
-            )
+            self._trace(action, {"lifePhase": self.phase.value, "reviveAvailable": self.revive_available},)
 
     @property
     def is_alive(self) -> bool:
         return self.phase in (LifePhase.ALIVE, LifePhase.REVIVED)
 
-    def take_lethal(
-        self, event_time: float, duration: float, revive_stasis_duration: float = 0.0
-    ) -> LifePhase:
+    def take_lethal(self, event_time: float, duration: float, revive_stasis_duration: float = 0.0) -> LifePhase:
         if not self.is_alive:
             return self.phase
         if self.first_death_time is None:
@@ -93,11 +71,8 @@ class LifeStateMachine:
         self._emit("CompleteRevive")
         return True
 
-
 @dataclass(slots=True)
 class CelestialOppositionFSM:
-    """Explicit Celestial Opposition lifecycle: Ready -> Lingering(linger) -> Cooldown(cd) -> Ready."""
-
     multiplier: float = 1.0
     linger: float = 0.0
     cooldown: float = 0.0
@@ -113,7 +88,6 @@ class CelestialOppositionFSM:
             self.phase = CelestialPhase.READY
 
     def on_damage_received(self, now: float) -> float:
-        """Apply incoming damage multiplier if active/arming; return multiplier."""
         if self.multiplier >= 1.0 or self.multiplier <= 0.0:
             return 1.0
         self._advance(now)
@@ -126,11 +100,8 @@ class CelestialOppositionFSM:
             return self.multiplier
         return 1.0
 
-
 @dataclass(slots=True)
 class BonePlatingFSM:
-    """Explicit Bone Plating lifecycle: Ready -> Armed(3 hits, 1.5s) -> Cooldown -> Ready."""
-
     flat_reduction: float
     hits_max: int
     window: float
@@ -141,15 +112,12 @@ class BonePlatingFSM:
     ready_at: float = 0.0
 
     def _advance(self, now: float) -> None:
-        if self.phase is BonePlatingPhase.ARMED and (
-            self.hits_left <= 0 or now >= self.active_until - _EPS
-        ):
+        if self.phase is BonePlatingPhase.ARMED and (self.hits_left <= 0 or now >= self.active_until - _EPS):
             self.phase = BonePlatingPhase.COOLDOWN
         if self.phase is BonePlatingPhase.COOLDOWN and now >= self.ready_at - _EPS:
             self.phase = BonePlatingPhase.READY
 
     def on_hit(self, now: float) -> tuple[bool, float]:
-        """Return ``(reduced, flat_reduction)``. First hit arms without reducing itself."""
         self._advance(now)
         if self.phase is BonePlatingPhase.READY:
             self.phase = BonePlatingPhase.ARMED
@@ -164,32 +132,20 @@ class BonePlatingFSM:
             return True, self.flat_reduction
         return False, 0.0
 
-
 @dataclass(slots=True)
 class RegenWindowFSM:
-    """Single-instance refreshing regeneration window (Doran's Shield / Second Wind).
-
-    At most one active regen window may run at a time: a subsequent hit refreshes
-    the end timestamp rather than stacking overlapping tick schedules.
-    """
-
     active_until: float = -1.0
     last_tick_scheduled: float = -1.0
 
-    def schedule_ticks(
-        self, now: float, duration: float, interval: float, limit: float
-    ) -> list[float]:
-        """Return only the newly extended tick timestamps in ``(last_tick, min(now+duration, limit)]``."""
+    def schedule_ticks(self, now: float, duration: float, interval: float, limit: float) -> list[float]:
         if duration <= 0.0 or interval <= 0.0:
             return []
         end = min(limit, now + duration)
         if now >= self.active_until - _EPS:
-            # Fresh window
             start = now + interval
             self.active_until = now + duration
             self.last_tick_scheduled = now
         else:
-            # Refresh existing window without duplicating already-scheduled ticks
             self.active_until = max(self.active_until, now + duration)
             start = max(now + interval, self.last_tick_scheduled + interval)
         ticks: list[float] = []
@@ -200,16 +156,8 @@ class RegenWindowFSM:
             t += interval
         return ticks
 
-
 @dataclass(slots=True)
 class VenomWindowFSM:
-    """Explicit Serpent's Fang Shield Reaver debuff window.
-
-    Per https://wiki.leagueoflegends.com/en-us/Serpent%27s_Fang:
-    - Does NOT refresh duration while already active.
-    - Reduces existing active non-magic shields when applied (and future non-magic shields while active).
-    """
-
     active_until: float = -1.0
     keep_factor: float = 1.0
 
@@ -221,26 +169,17 @@ class VenomWindowFSM:
         return self.keep_factor
 
     def on_hit(self, now: float, keep_factor: float, duration: float) -> tuple[bool, float]:
-        """Return ``(newly_applied, active_keep_factor)``."""
         if now >= self.active_until - _EPS:
             self.active_until = now + duration
             self.keep_factor = keep_factor
             return True, self.keep_factor
-        # Active window does NOT refresh duration; a stronger melee venom can deepen factor.
         if keep_factor < self.keep_factor:
             self.keep_factor = keep_factor
             return True, self.keep_factor
         return False, self.keep_factor
 
-
 @dataclass(slots=True)
 class ManaflowChargeFSM:
-    """Explicit token-bucket charge bank for Manaflow (Tear family).
-
-    Strictly enforces ``0 <= charges <= max_charges`` at every instant and never
-    allows waiting to bank more than ``max_charges`` instantaneous bursts.
-    """
-
     max_charges: int
     charge_interval: float
     charges: int = 1
@@ -280,8 +219,5 @@ class ManaflowChargeFSM:
         if was_full:
             self.next_refill_at = now + self.charge_interval
         if self._trace is not None:
-            self._trace(
-                "SpendCharge",
-                {"charges": self.charges, "used": self.used},
-            )
+            self._trace("SpendCharge", {"charges": self.charges, "used": self.used},)
         return True

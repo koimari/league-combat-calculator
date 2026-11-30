@@ -1,5 +1,3 @@
-"""Dark Harvest and Deathfire: keystones replayed over the ordered event ledger."""
-
 import math
 from collections.abc import Mapping
 from typing import Any
@@ -16,18 +14,12 @@ from ..resists import _mitigate
 from ..results import RotationResult
 from ..state import FightState, _damage_inputs
 
-
 def _dark_harvest_trigger_event(event: Mapping[str, Any]) -> bool:
-    """Whether one ordered event is a certified non-proc hit.  Ability casts
-    and basic attacks carry the runtime's direct-damage receipts; other rows
-    stay outside this threshold scan until they carry a classification."""
     if event.get("pet_damage") or event.get("dark_harvest_eligible"):
         return True
     return event_phase(event) in {"ability", "auto"}
 
-
 def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> None:
-    """Add Dark Harvest procs from the ordered live-health event walk."""
     effect = state.keystone_effect
     if not isinstance(effect, rune_effects.KeystoneDarkHarvestEffect):
         return
@@ -40,10 +32,7 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
         roster_target_index=state.ledger_target_index,
     )
     if not base_events:
-        state.notes.append(
-            f"{effect.rune_name} never procced: the simulated fight "
-            "had no timestamped damage events."
-        )
+        state.notes.append(f"{effect.rune_name} never procced: the simulated fight " "had no timestamped damage events.")
         return
 
     damage_type = effect.damage_type(state.champion_stats)
@@ -58,9 +47,7 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
 
     def queue_proc(trigger_time: float) -> None:
         raw_damage = effect.raw_damage(_damage_inputs(state), souls)
-        mitigated_damage = _mitigate(
-            raw_damage, damage_type, state.resists, state.magic_amp
-        )
+        mitigated_damage = _mitigate(raw_damage, damage_type, state.resists, state.magic_amp)
         pending.append(
             {
                 "time": trigger_time + effect.proc_delay_seconds,
@@ -73,9 +60,7 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
         gate.arm(trigger_time)
 
     while source_index < len(base_events) or pending:
-        next_source = (
-            base_events[source_index] if source_index < len(base_events) else None
-        )
+        next_source = (base_events[source_index] if source_index < len(base_events) else None)
         pending.sort(key=_row_time)
         next_proc = pending[0] if pending else None
         source_time = math.inf if next_source is None else event_time(next_source)
@@ -87,12 +72,7 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
             if target_health <= 0.0:
                 continue
             damage = max(0.0, float(source["damage"]))
-            if (
-                damage > 0.0
-                and _dark_harvest_trigger_event(source)
-                and target_health < threshold
-                and gate.accepts(source_time)
-            ):
+            if (damage > 0.0 and _dark_harvest_trigger_event(source) and target_health < threshold and gate.accepts(source_time)):
                 queue_proc(source_time)
             target_health = max(0.0, target_health - damage)
             continue
@@ -138,21 +118,14 @@ def _add_keystone_dark_harvest(state: FightState, rotation: RotationResult) -> N
         f"The first proc starts at 0 Souls; {souls} Soul(s) were reaped."
     )
     if skipped_after_death:
-        state.notes.append(
-            f"{effect.rune_name}: {skipped_after_death} delayed proc(s) "
-            "were withheld after the target died."
-        )
+        state.notes.append(f"{effect.rune_name}: {skipped_after_death} delayed proc(s) " "were withheld after the target died.")
     state.notes.append(
         f"{effect.rune_name}: the sourced {effect.takedown_reset_seconds:g}-second "
         "takedown reset needs a team takedown receipt and is not applied in this "
         "single-target damage pass."
     )
 
-
-def _deathfire_trigger_events(
-    state: FightState, rotation: RotationResult
-) -> list[dict[str, Any]]:
-    """Group ability damage into typed Deathfire burn applications."""
+def _deathfire_trigger_events(state: FightState, rotation: RotationResult) -> list[dict[str, Any]]:
     ordered = _ordered_damage_events(
         state.breakdown,
         state.ability_damages,
@@ -160,13 +133,7 @@ def _deathfire_trigger_events(
         cast_events=rotation.cast_events,
         roster_target_index=state.ledger_target_index,
     )
-    detailed = [
-        event
-        for event in ordered
-        if isinstance(event, Mapping)
-        and event.get("is_ability")
-        and float(event["damage"]) > 0.0
-    ]
+    detailed = [event for event in ordered if isinstance(event, Mapping) and event.get("is_ability") and float(event["damage"]) > 0.0]
     cast_times: dict[str, list[float]] = {}
     for cast in rotation.cast_events:
         slot = cast_slot(cast)
@@ -182,17 +149,10 @@ def _deathfire_trigger_events(
         slot_events = [event for event in detailed if event.get("source_key") == slot]
         for index, cast_time in enumerate(times):
             next_cast = times[index + 1] if index + 1 < len(times) else math.inf
-            cast_events = [
-                event
-                for event in slot_events
-                if cast_time - 1e-9 <= float(event["time"]) < next_cast - 1e-9
-            ]
+            cast_events = [event for event in slot_events if cast_time - 1e-9 <= float(event["time"]) < next_cast - 1e-9]
             if not cast_events:
                 continue
             if category.startswith("persistent_"):
-                # Persistent damage applies on each authored tick. Events at
-                # one timestamp share one application, so repeated DamagePart
-                # instances cannot create duplicate refreshes.
                 by_time: dict[float, list[Mapping[str, Any]]] = {}
                 for event in cast_events:
                     event_time = round(float(event["time"]), 9)
@@ -207,10 +167,7 @@ def _deathfire_trigger_events(
                             "category": category,
                             "damage": sum(float(event["damage"]) for event in events),
                             "event_precision": min(
-                                (
-                                    event_precision(event) or "cast_boundary"
-                                    for event in events
-                                ),
+                                (event_precision(event) or "cast_boundary" for event in events),
                                 key=lambda value: (value != "exact", value),
                             ),
                         }
@@ -225,22 +182,14 @@ def _deathfire_trigger_events(
                     "category": category,
                     "damage": sum(float(event["damage"]) for event in cast_events),
                     "event_precision": min(
-                        (
-                            event_precision(event) or "cast_boundary"
-                            for event in cast_events
-                        ),
+                        (event_precision(event) or "cast_boundary" for event in cast_events),
                         key=lambda value: (value != "exact", value),
                     ),
                 }
             )
-    return sorted(
-        triggers,
-        key=lambda event: (float(event["time"]), int(event["sequence"])),
-    )
-
+    return sorted(triggers, key=lambda event: (float(event["time"]), int(event["sequence"])),)
 
 def _add_keystone_deathfire(state: FightState, rotation: RotationResult) -> None:
-    """Add Deathfire Touch's refreshed, delayed magic burn."""
     effect = state.keystone_effect
     if not isinstance(effect, rune_effects.KeystoneDeathfireEffect):
         return
@@ -256,24 +205,11 @@ def _add_keystone_deathfire(state: FightState, rotation: RotationResult) -> None
     amplified_ticks = 0
 
     def emit_until(limit: float) -> None:
-        """Emit all authored ticks through one active burn boundary."""
         nonlocal next_tick, total_damage, amplified_ticks
         while next_tick is not None and next_tick <= limit + 1e-9:
-            amplified = (
-                active_start is not None
-                and next_tick - active_start >= effect.amp_delay_seconds - 1e-9
-            )
-            raw_damage = effect.raw_tick(
-                state.level,
-                state.champion_stats,
-                amplified=amplified,
-            )
-            mitigated = _mitigate(
-                raw_damage,
-                "magic",
-                state.resists,
-                state.magic_amp,
-            )
+            amplified = (active_start is not None and next_tick - active_start >= effect.amp_delay_seconds - 1e-9)
+            raw_damage = effect.raw_tick(state.level, state.champion_stats, amplified=amplified,)
+            mitigated = _mitigate(raw_damage, "magic", state.resists, state.magic_amp,)
             if mitigated > 0.0:
                 source = active_trigger
                 damage_events.append(
@@ -283,17 +219,9 @@ def _add_keystone_deathfire(state: FightState, rotation: RotationResult) -> None
                         "raw_damage": raw_damage,
                         "damage_type": "magic",
                         "event_precision": "exact",
-                        # A tick with no active trigger names the ability
-                        # stream it would otherwise have come from.
-                        "trigger_time": (
-                            next_tick if source is None else float(source["time"])
-                        ),
-                        "trigger_source": (
-                            "ability" if source is None else source["source"]
-                        ),
-                        "deathfire_category": (
-                            "spell_damage" if source is None else source["category"]
-                        ),
+                        "trigger_time": (next_tick if source is None else float(source["time"])),
+                        "trigger_source": ("ability" if source is None else source["source"]),
+                        "deathfire_category": ("spell_damage" if source is None else source["category"]),
                         "amplified": amplified,
                     }
                 )
@@ -317,13 +245,7 @@ def _add_keystone_deathfire(state: FightState, rotation: RotationResult) -> None
             active_until = trigger_time + duration
             active_trigger = trigger
             new_chain = False
-        trigger_events.append(
-            {
-                **trigger,
-                "duration_seconds": duration,
-                "new_chain": new_chain,
-            }
-        )
+        trigger_events.append({**trigger, "duration_seconds": duration, "new_chain": new_chain})
     if active_start is not None:
         emit_until(active_until)
 

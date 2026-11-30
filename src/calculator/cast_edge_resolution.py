@@ -1,50 +1,16 @@
-"""Declared edges merged over inferred ones, and the topological order they admit."""
-
 from __future__ import annotations
 
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from .cast_dependency import (
-    CastDependency,
-    CastDependencyError,
-    ConflictingInferenceError,
-    SuppressedInference,
-    active_dependencies,
-)
+from .cast_dependency import (CastDependency, CastDependencyError, ConflictingInferenceError, SuppressedInference, active_dependencies,)
 from .cast_edge_inference import detect_setup_consume_edges
 from .cast_edge_markers import _Edge
 from .champions import get_champion_cast_dependencies
 
-
 @dataclass(frozen=True)
 class DependencyReceipt:
-    """What the merge did, for ``scripts/cast_dependency_audit.py``.
-
-    Six ledgers of display rows, each opening with the pair it is about;
-    the audit joins its declaration ledgers on that prefix.
-
-    Attributes:
-        active: Declarations both of whose endpoints are live in this
-            parse — the ones that constrained the order.
-        inactive: Declarations naming a slot this parse does not have
-            (Syndra's Q2 below 40 splinters), with the absent endpoint
-            named.  Not a failure: they simply constrain nothing.
-        suppressed: Inferred edges a declaration's nested suppression
-            dropped, with the suppression's own reason.
-        latent: Suppressions that matched no inferred edge, with the
-            ``latent_reason`` that says why the opposed inference is
-            absent from this tree.
-        confirmed_by_inference: Declarations the detector independently
-            derived — the two surfaces agreed.
-        conflicts: Oppositions between a declaration and an inference,
-            each naming the suppression that covered it.  An *uncovered*
-            opposition never reaches a receipt: it raises.
-
-    Every ledger is empty for a champion that declares nothing.
-    """
-
     active: tuple[str, ...] = ()
     inactive: tuple[str, ...] = ()
     suppressed: tuple[str, ...] = ()
@@ -52,32 +18,14 @@ class DependencyReceipt:
     confirmed_by_inference: tuple[str, ...] = ()
     conflicts: tuple[str, ...] = ()
 
-
 def _declaration_sentence(dep: CastDependency) -> str:
-    """The declaration as one sourced sentence, for edges and receipts."""
-    return (
-        f"{dep.slot} requires {dep.requires} (declared {dep.kind}): "
-        f"{dep.reason} [source: {dep.source}]"
-    )
+    return (f"{dep.slot} requires {dep.requires} (declared {dep.kind}): " f"{dep.reason} [source: {dep.source}]")
 
-
-def _matching_suppression(
-    dep: CastDependency, edge: _Edge
-) -> SuppressedInference | None:
-    """The nested suppression covering *edge*, or ``None``.
-
-    Scope is structural: a suppression is its parent's exact
-    reverse pair, so only the inferred *kind* is left to match.
-    """
+def _matching_suppression(dep: CastDependency, edge: _Edge) -> SuppressedInference | None:
     for suppression in dep.suppresses:
-        if suppression.triple == (
-            edge.setup,
-            edge.consume,
-            edge.kind,
-        ):
+        if suppression.triple == (edge.setup, edge.consume, edge.kind,):
             return suppression
     return None
-
 
 def merge_declared_edges(
     champion_name: str,
@@ -85,28 +33,6 @@ def merge_declared_edges(
     declarations: Sequence[CastDependency],
     live_slots: Collection[str],
 ) -> tuple[list[_Edge], DependencyReceipt]:
-    """Fold declarations over inferred edges under the precedence table.
-
-    Args:
-        champion_name: For the failure messages and receipt rows.
-        inferred: What :func:`detect_setup_consume_edges` derived.
-        declarations: The module's validated ``CAST_DEPENDENCIES``.
-        live_slots: The slots this parse actually has, which decides
-            which declarations are active.
-
-    Returns:
-        ``(edges, receipt)`` — the declared edges first, then every
-        inferred edge that survived, each carrying its ``origin``.
-
-    Raises:
-        ConflictingInferenceError: An inferred edge opposes an active
-            declaration and no suppression covers it.  "Declared always
-            wins" would settle a real modelling disagreement silently in
-            the module's favour.
-        CastDependencyError: A suppression matched nothing and says
-            nothing about why — a claim about an inference nobody can
-            see.
-    """
     if not declarations:
         return list(inferred), DependencyReceipt()
 
@@ -184,15 +110,7 @@ def merge_declared_edges(
 
         dropped = {id(edge) for edge in oppositions + confirmations}
         surviving = [edge for edge in surviving if id(edge) not in dropped]
-        declared.append(
-            _Edge(
-                dep.requires,
-                dep.slot,
-                dep.kind,
-                _declaration_sentence(dep),
-                origin="declared",
-            )
-        )
+        declared.append(_Edge(dep.requires, dep.slot, dep.kind, _declaration_sentence(dep), origin="declared",))
         active_rows.append(_declaration_sentence(dep))
 
     return declared + surviving, DependencyReceipt(
@@ -204,12 +122,9 @@ def merge_declared_edges(
         conflicts=tuple(conflict_rows),
     )
 
-
 def _absent_endpoints(dep: CastDependency, live_slots: Collection[str]) -> str:
-    """Which endpoint of an inactive declaration this parse lacks."""
     absent = [slot for slot in (dep.slot, dep.requires) if slot not in live_slots]
     return " and ".join(absent) if absent else "no endpoint"
-
 
 def resolved_edges(
     champion_name: str,
@@ -219,35 +134,14 @@ def resolved_edges(
     *,
     declarations: Sequence[CastDependency] | None = None,
 ) -> tuple[tuple[_Edge, ...], DependencyReceipt]:
-    """The one public detect→merge surface.
-
-    Production and the test suites both enter here, so the ordering constraints a
-    champion actually runs under cannot drift from the ones a test inspects.
-
-    *option_keys* is ``slot -> option keys`` from the module's rotation
-    declarations, as :func:`detect_setup_consume_edges` reads it, and
-    *declarations* is the module's ``CAST_DEPENDENCIES``, looked up from the
-    validated contract when omitted.  Returns every edge with its ``origin``,
-    and a receipt of what the merge did.
-    """
     if declarations is None:
-
         declarations = get_champion_cast_dependencies(champion_name)
-    inferred = detect_setup_consume_edges(
-        champion_name, ability_damages, champion_data, option_keys
-    )
-    live_slots = {
-        slot for slot in ability_damages if isinstance(ability_damages[slot], Mapping)
-    }
-    merged, receipt = merge_declared_edges(
-        champion_name, inferred, declarations, live_slots
-    )
+    inferred = detect_setup_consume_edges(champion_name, ability_damages, champion_data, option_keys)
+    live_slots = {slot for slot in ability_damages if isinstance(ability_damages[slot], Mapping)}
+    merged, receipt = merge_declared_edges(champion_name, inferred, declarations, live_slots)
     return tuple(merged), receipt
 
-
-def _kahn_order(
-    slots: list[str], edges: Iterable[_Edge], tie_key: Any
-) -> list[str] | None:
+def _kahn_order(slots: list[str], edges: Iterable[_Edge], tie_key: Any) -> list[str] | None:
     successors: dict[str, list[str]] = {s: [] for s in slots}
     indegree = dict.fromkeys(slots, 0)
     for e in edges:

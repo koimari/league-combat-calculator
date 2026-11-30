@@ -1,13 +1,3 @@
-"""Shared healing entrypoint for the participant and fight pipelines.
-
-Champion modules own their typed declarations. This module walks the
-champion registry and demands a resolver from every module that declares
-one; the receipt order belongs to the declaration, which
-``healing_contract.self_healing_rule`` applies. The shared readers and the
-payment machinery a resolver uses live in ``healing_helpers``; no healing
-formula lives here.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -16,64 +6,48 @@ from .champions import _CHAMPION_MODULES
 from .champions.healing_contract import ChampionHealingRule, SelfHealCtx
 from .trigger_stream import ChampionSlotOwner
 
-# Grey-health champions whose self-heals are sourced from damage TAKEN
-# (post-mitigation) stored as a grey pool, then paid back when the
-# champion's active consumes it (Pyke P out-of-vision, Rengar W, Tahm
-# Kench E out-of-combat, Mordekaiser W recast).  A champion module's
-# resolver only sees its own OUTGOING events, so these receipts are
-# authored by the participant timeline against its incoming ledger (the
-# enemy -> main pair events) rather than by a declaration; the set names
-# that pipeline branch and so lives here, beside the registry the same
-# callers read.  Kled's Skaarl pool is a revive-boundary pattern
-# (dismount/remount) documented in the Kled module, not authored as a heal.
-GREY_HEALTH_RULE_CHAMPIONS = frozenset(
-    {"Pyke", "Rengar", "Tahm Kench", "Mordekaiser", "Locke"}
-)
+GREY_HEALTH_RULE_CHAMPIONS = frozenset({"Pyke", "Rengar", "Tahm Kench", "Mordekaiser", "Locke"})
 
-# The declaration site a self-heal rule occupies in its champion module.
-# ``ChampionSlotOwner`` names a champion and the slot that declares a
-# mechanic; a reviewed self-heal rule spans a champion's whole kit — Aatrox
-# drains from every damage source, Gangplank heals off a cast — and no
-# declaration in the tree narrows it to one ability.  So the slot names the
-# module symbol the rule is declared at, which is the site an auditor can
-# open, rather than an ability letter somebody guessed.
 SELF_HEAL_RULE_SLOT = "SELF_HEALING_RULE"
 
+HEALING_RULE_CHAMPIONS = frozenset(
+    {
+        "Aatrox", "Ahri", "Alistar", "Ambessa", "Aphelios", "Briar", "Camille",
+        "Cho'Gath", "Darius", "Dr. Mundo", "Ekko", "Fiddlesticks", "Fiora",
+        "Gangplank", "Garen", "Gragas", "Gwen", "Hecarim", "Illaoi", "Irelia",
+        "Janna", "Karma", "Kayle", "Kha'Zix", "Kindred", "Lissandra", "Maokai",
+        "Master Yi", "Milio", "Mordekaiser", "Morgana", "Naafiri", "Nami",
+        "Nasus", "Nidalee", "Nilah", "Nunu & Willump", "Rakan", "Rek'Sai",
+        "Renekton", "Senna", "Sett", "Shyvana", "Smolder", "Sona", "Soraka",
+        "Swain", "Sylas", "Tahm Kench", "Talon", "Taric", "Trundle",
+        "Tryndamere", "Udyr", "Vladimir", "Volibear", "Warwick", "Xin Zhao",
+        "Yorick", "Yuumi", "Zaahen", "Zac",
+    }
+)
 
-def _load_declarations() -> dict[str, ChampionHealingRule]:
-    declarations: dict[str, ChampionHealingRule] = {}
-    for champion_name in sorted(_CHAMPION_MODULES):
-        module = _CHAMPION_MODULES[champion_name]
-        declaration = getattr(module, "SELF_HEALING_RULE", None)
-        if declaration is None:
-            continue
-        if not isinstance(declaration, ChampionHealingRule):
-            raise RuntimeError(f"{module.__name__} must declare SELF_HEALING_RULE")
-        if declaration.champion_name != champion_name:
-            raise RuntimeError(
-                f"{module.__name__} declares {declaration.champion_name!r}, "
-                f"expected {champion_name!r}"
-            )
-        if declaration.resolver is None:
-            raise RuntimeError(
-                f"{module.__name__} must provide a champion-local healing resolver"
-            )
-        declarations[champion_name] = declaration
-    return declarations
+_HEALING_RULES: dict[str, ChampionHealingRule | None] = {}
 
-
-_HEALING_RULES = _load_declarations()
-HEALING_RULE_CHAMPIONS = frozenset(_HEALING_RULES)
-
+def _get_healing_rule(champion_name: str) -> ChampionHealingRule | None:
+    if champion_name in _HEALING_RULES:
+        return _HEALING_RULES[champion_name]
+    if champion_name not in HEALING_RULE_CHAMPIONS:
+        _HEALING_RULES[champion_name] = None
+        return None
+    module = _CHAMPION_MODULES.get(champion_name)
+    declaration = getattr(module, "SELF_HEALING_RULE", None) if module is not None else None
+    if declaration is not None and (
+        not isinstance(declaration, ChampionHealingRule)
+        or declaration.champion_name != champion_name
+        or declaration.resolver is None
+    ):
+        raise RuntimeError(f"invalid SELF_HEALING_RULE on {champion_name!r}")
+    _HEALING_RULES[champion_name] = declaration
+    return declaration
 
 def self_heal_rule_owner(champion_name: str) -> ChampionSlotOwner | None:
-    """Who owns this champion's reviewed self-heal rule, or ``None``.  The
-    registry answers without importing the champion package, which the leaf
-    consuming this must not do."""
-    if champion_name not in _HEALING_RULES:
+    if champion_name not in HEALING_RULE_CHAMPIONS:
         return None
     return ChampionSlotOwner(champion=champion_name, slot=SELF_HEAL_RULE_SLOT)
-
 
 def derive_self_healing(
     champion_data: dict[str, Any],
@@ -84,18 +58,10 @@ def derive_self_healing(
     cast_timeline: list[dict[str, Any]] | None = None,
     fight_duration_seconds: float | None = None,
 ) -> list[dict[str, Any]]:
-    """Return sorted self-healing receipts from the champion declaration."""
     champion_name = str(champion_data.get("name", ""))
-    declaration = _HEALING_RULES.get(champion_name)
+    declaration = _get_healing_rule(champion_name)
     if declaration is None:
         return []
     return declaration.derive(
-        SelfHealCtx(
-            champion_data,
-            champion_stats,
-            ability_damages,
-            damage_events,
-            cast_timeline,
-            fight_duration_seconds,
-        )
+        SelfHealCtx(champion_data, champion_stats, ability_damages, damage_events, cast_timeline, fight_duration_seconds,)
     )

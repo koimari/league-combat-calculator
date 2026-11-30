@@ -1,52 +1,15 @@
-"""Yunara: full-entry-reviewed packet module.
-
-Every basic attack carries bonus magic damage, so the kit is priced on the swing
-stream rather than as casts.
-P (Vow of the First Lands) gives every critical strike a share of its
-pre-mitigation damage again as magic, ``0.10 + 0.001 x AP``, declared as
-``critical_strike_magic_ratio``.  The auto simulation prices it on each crit, so
-a build with no crit chance pays nothing.
-Q is two slots.  ``Q_passive`` is the "Passive Bonus Magic Damage" row on every
-attack, an ordinary on-hit that Rageblade phantoms and spellblade re-application
-double.  ``Q`` is Unleash, a 5-second attack-speed window opening at the Q cast
-whose swings carry the "Active Bonus Magic Damage" row as a second on-hit; one
-cast per fight, and the spread attacks hit other enemies, so they go unpriced.
-W (Arc of Judgment) prices the initial impact AND the lingering bead, which
-ticks four times at 0.25-second intervals for the cached "Total Expanded
-Damage".
-R (Transcend One's Self) is a buff whose own entry is zero damage, and
-``r_transcendent``, default False, switches W to Arc of Ruin and keeps Unleash
-active for the whole state, exact for a fight inside the 15-second window.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
-from ..binary_roots import (
-    calculation_coefficient,
-    calculation_constant,
-    data_value,
-    spell_object,
-)
+from ..binary_roots import (calculation_coefficient, calculation_constant, data_value, spell_object,)
 from .engine import ONHIT, SlotCtx
-from .module_helpers import (
-    ability_slot,
-    no_damage_slot,
-    ranked_slot,
-    require_named_leveling,
-    steroid_entry,
-)
+from .module_helpers import (ability_slot, no_damage_slot, ranked_slot, require_named_leveling, steroid_entry,)
 from .packet_module import build_packet_module
 from .ranked_slots import ranked_at
 from .slot_entries import damage_entry, on_hit_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .stat_grants import ATTACK_SPEED_ROW
 
-# HARDCODED: verify on patch updates — the linger cadence (4 ticks at
-# 0.25s over the 1-second linger) is wiki W prose, reconciled by
-# Total Expanded Damage / Linger Magic Damage per Tick == 4 at every
-# rank.  Arc of Ruin's 120% bonus AD and 75% AP ratios live only in the
-# cached W[1] description prose.
 _W_LINGER_TICKS = 4
 _W_LINGER_TICK_INTERVAL = 0.25
 _YUNARA_P_SPELL = spell_object("Yunara", "YunaraPassive")
@@ -65,17 +28,13 @@ _Q_COMBINED_ROW = "Combined Bonus Magic Damage"
 
 PACKET_SHA256 = "5ad671471e6280db293bcad126fc07d1f6a41c6f5916861a4a3b59278ea133be"
 
-
 @ability_slot("P")
-def _vow_of_the_first_lands(
-    ctx: SlotCtx, ability: dict[str, Any]
-) -> dict[str, Any] | None:
-    """P: each critical strike deals a share of its damage again as magic."""
+def _vow_of_the_first_lands(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     ratio = _P_CRIT_MAGIC_BASE + _P_CRIT_MAGIC_PER_AP * float(ctx.stat("ability_power"))
     return {
         "name": ability_name(ability),
         "damage_type": "magic",
-        "total_raw": 0.0,  # priced per critical strike by the fight engine
+        "total_raw": 0.0,
         "parts": (),
         "critical_strike_magic_ratio": ratio,
         "detail": (
@@ -85,21 +44,14 @@ def _vow_of_the_first_lands(
         ),
     }
 
-
 _vow_of_the_first_lands.phase = ONHIT
 
-
 def _q_row(ctx: SlotCtx, ability: dict[str, Any], row: str, rank: int) -> float:
-    """One of Q's leveling rows at *rank*, failing loud when the cache lost it."""
     require_named_leveling("Yunara", ability, row)
     return extract_named(ability, row, rank, ctx.stats, ctx.target)
 
-
 @ranked_slot
-def _cultivation_of_spirit(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q active: the Unleash attack-speed window and its second on-hit."""
+def _cultivation_of_spirit(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     bonus_as = _q_row(ctx, ability, ATTACK_SPEED_ROW, rank)
     transcendent = bool(ctx.option("r_transcendent"))
     if transcendent:
@@ -130,12 +82,8 @@ def _cultivation_of_spirit(
         },
     )
 
-
 @ranked_at("Q")
-def _cultivation_passive(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q passive: bonus magic damage on every basic attack."""
+def _cultivation_passive(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     transcendent = bool(ctx.option("r_transcendent"))
     row = _Q_COMBINED_ROW if transcendent else _Q_PASSIVE_ROW
     per_hit = _q_row(ctx, ability, row, rank)
@@ -147,74 +95,39 @@ def _cultivation_passive(
     )
     return entry
 
-
 _cultivation_passive.phase = ONHIT
 
-
 @ranked_slot
-def _arc_of_judgment(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: initial impact plus the 4 lingering-bead ticks (or Arc of Ruin)."""
+def _arc_of_judgment(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     transcendent = bool(ctx.option("r_transcendent"))
     if transcendent:
         r_rank = ctx.rank_for("R")
-        base = extract_named(
-            ctx.ability("R", 0),
-            "Arc of Ruin Base Damage",
-            r_rank,
-            ctx.stats,
-            ctx.target,
-        )
+        base = extract_named(ctx.ability("R", 0), "Arc of Ruin Base Damage", r_rank, ctx.stats, ctx.target,)
         bonus_ad = float(ctx.stat("bonus_attack_damage"))
         ap = float(ctx.stat("ability_power"))
-        initial = (
-            base
-            + _R_ARC_OF_RUIN_BONUS_AD_RATIO * bonus_ad
-            + _R_ARC_OF_RUIN_AP_RATIO * ap
-        )
+        initial = (base + _R_ARC_OF_RUIN_BONUS_AD_RATIO * bonus_ad + _R_ARC_OF_RUIN_AP_RATIO * ap)
         name = "Arc of Ruin"
-        linger_per_tick = 0.0  # Arc of Ruin is a beam; no linger beads
+        linger_per_tick = 0.0
         linger_total = 0.0
-        detail = (
-            f"Transcendent State: Arc of Ruin base {base:g} (R rank {r_rank}) "
-            f"+ 120% bonus AD + 75% AP"
-        )
+        detail = (f"Transcendent State: Arc of Ruin base {base:g} (R rank {r_rank}) " f"+ 120% bonus AD + 75% AP")
     else:
-        initial = extract_named(
-            ability, "Initial Magic Damage", rank, ctx.stats, ctx.target
-        )
-        linger_per_tick = extract_named(
-            ability, "Linger Magic Damage per Tick", rank, ctx.stats, ctx.target
-        )
-        linger_total = extract_named(
-            ability, "Total Expanded Damage", rank, ctx.stats, ctx.target
-        )
+        initial = extract_named(ability, "Initial Magic Damage", rank, ctx.stats, ctx.target)
+        linger_per_tick = extract_named(ability, "Linger Magic Damage per Tick", rank, ctx.stats, ctx.target)
+        linger_total = extract_named(ability, "Total Expanded Damage", rank, ctx.stats, ctx.target)
         name = ability_name(ability)
         detail = (
             f"initial impact {initial:g} + {_W_LINGER_TICKS} linger ticks at "
             f"{_W_LINGER_TICK_INTERVAL:g}s intervals (total {linger_total:g})"
         )
-    entry = damage_entry(
-        name,
-        rank,
-        extract_cooldown(ability, rank),
-        initial + linger_total,
-        "magic",
-    )
+    entry = damage_entry(name, rank, extract_cooldown(ability, rank), initial + linger_total, "magic",)
     parts: list[DamagePart] = [DamagePart("magic", initial, time_offset=0.0)]
     parts.extend(
-        DamagePart(
-            "magic",
-            linger_per_tick,
-            time_offset=index * _W_LINGER_TICK_INTERVAL,
-        )
+        DamagePart("magic", linger_per_tick, time_offset=index * _W_LINGER_TICK_INTERVAL,)
         for index in range(1, _W_LINGER_TICKS + 1)
     )
     entry["parts"] = tuple(parts)
     entry["detail"] = detail
     return entry
-
 
 _transcend_one_self = no_damage_slot(
     f"Transcendent State ({_R_TRANSCENDENT_DURATION:g}s): a buff that "
@@ -224,13 +137,6 @@ _transcend_one_self = no_damage_slot(
     "160/320/480 by R rank + 120% bonus AD + 75% AP"
 )
 
-
-# Arc of Judgment's initial hit "deals magic damage and slows them by 99%
-# decaying over 1.5 seconds", and the Transcendent upgrade Arc of Ruin
-# likewise "slows them by 99% decaying over 1 second" — one answer for both
-# branches of ``r_transcendent``.  Cultivation of Spirit only adds bonus
-# magic damage on-hit.  E is a dash, R is the Transcendent State buff shell
-# and P is the crit bonus; none of the three authors a damage part.
 MODULE_CC = {"Q": "none", "W": "slow", "P": "none", "E": "none", "R": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -246,31 +152,6 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     cc_kinds=MODULE_CC,
 )
 
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "P (Vow of the First Lands) rides each critical strike: 10% + 10% per 100 AP of "
-    "its pre-mitigation.",
-    "That share is dealt again as magic; a build with no crit chance pays nothing.",
-    "Q's passive bonus magic damage is an on-hit on every basic attack.",
-    "Rageblade phantom hits and spellblade re-application apply it again.",
-    "Q's active (Unleash) is placed once, at the Q cast, as a 5-second attack-speed "
-    "window.",
-    "The swings inside it carry the active on-hit.",
-    "Q's Unleash stacks a longer fight would rebuild for a second cast are not "
-    "modeled.",
-    "The spread attacks, 30% AD and 30% on-hit, hit other enemies, never the single "
-    "target.",
-    "W (Arc of Judgment) prices the initial impact plus 4 lingering-bead ticks at "
-    "0.25s intervals.",
-    "That is the 1-second linger: per-tick x 4 == Total Expanded Damage, each 15% of "
-    "the impact.",
-    "R (Transcend One's Self) is a buff, not direct damage; its zero-damage entry "
-    "documents the state.",
-    "r_transcendent (default False) switches W to Arc of Ruin, 160/320/480 by R rank "
-    "+ 120% bonus AD.",
-    "Arc of Ruin adds 75% AP, and Unleash stays active for the whole fight, exact to "
-    "the 15-second state.",
-]
 OPTIONS.append(
     {
         "key": "r_transcendent",

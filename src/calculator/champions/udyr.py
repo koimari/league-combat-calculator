@@ -1,23 +1,3 @@
-"""Udyr: full-entry-reviewed packet module.
-
-Q (Wilding Claw) is an on-hit slot: the stance empowers the next
-``q_empowered_attacks`` basic attacks, default 2, with the stance's "Bonus
-Physical Damage" row plus the 4-second "Bonus Physical Damage On-Hit" row.
-Under ``q_awaken`` the recast adds the per-level "Max Health Damage" row to
-those attacks, and each empowered attack's lightning chain is priced as six
-magic strikes at the sourced 0.2-second cadence, all six chaining onto the one
-target.
-The cache's Q "Heal" row is not a self-heal: wiki prose makes it the lightning
-strike's minimum damage against MINIONS.  The Awaken self-heal family is the W
-stance stream, which the healing rule models, and the W shield is emitted by
-the support scanner from the cached Shield Strength row.
-R (Wingborne Storm) prices its eight-tick total.
-P (Bridge Between) is the stance and Awaken system and E (Blazing Stampede) is
-a stance stun with movement speed, so both are ``out_of_scope``: transform and
-control magnitude are axes this engine lacks.  The stances' own damage is
-priced on Q, W, E and R.
-"""
-
 from typing import Any
 
 from .. import healing_helpers as _healing
@@ -34,32 +14,17 @@ from .packet_module import build_packet_module, repeat_damage_parser
 from .shared_mechanics import ranked_packet_slot
 from .slot_control import with_control_event
 from .slot_entries import ability_on_hit_entry
-from .slot_extract import (
-    ability_name,
-    extract_named,
-    extract_value,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import (ability_name, extract_named, extract_value, find_named_leveling, sum_modifiers,)
 from .stat_grants import move_speed_grant
 
-# The Awaken lightning chain's strike COUNT is the binary UdyrQ.Bounces
-# DataValue; the strike INTERVAL (0.2s) has no binary home (script-side)
-# and stays a documented prose constant.  The stance empowers the next
-# two basic attacks by cached prose.
 _UDYR_Q_SPELL = spell_object("Udyr", "UdyrQ")
 _Q_EMPOWERED_ATTACKS_DEFAULT = 2
 _Q_LIGHTNING_STRIKES_PER_ATTACK = int(data_value(_UDYR_Q_SPELL, "Bounces"))
 _Q_LIGHTNING_HIT_INTERVAL = 0.2
 
-# E's movement window is the binary UdyrE.MoveSpeedDuration DataValue;
-# the cached description ("4 seconds") corroborates it.  (The slot's only
-# timing.active_duration atom remains the 0.75s stun from the FIRST
-# effect.)
 _E_MOVE_SPEED_SECONDS = data_value(spell_object("Udyr", "UdyrE"), "MoveSpeedDuration")
 
 PACKET_SHA256 = "468fd3bf2d2dd7e836b89c0ae6eff50d844990c0c03442f7f864a2032525dd9c"
-
 
 def _target_max_health_percent(
     ability: dict[str, Any],
@@ -70,15 +35,6 @@ def _target_max_health_percent(
     *,
     occurrence: int = 0,
 ) -> float:
-    """Resolve a per-level '%' row as '% of the target's maximum health'.
-
-    The scraper stored the Awaken rows' leading unit as bare "%" (the
-    "of the target's maximum health" suffix was dropped), so the generic
-    resolver prices them as flat.  This reads the row at champion level
-    and resolves the leading modifier against the target's max health;
-    the remaining modifiers ("% per 100 bonus AD"/"AP"/"bonus health")
-    go through the ordinary scaling layer.
-    """
     leveling = find_named_leveling(ability, attribute, occurrence)
     if leveling is None:
         raise ValueError(f"Udyr Q {attribute!r} leveling row is unavailable")
@@ -88,30 +44,15 @@ def _target_max_health_percent(
             return None
         return value / 100.0 * float(target_stat(target, "target_max_health"))
 
-    return sum_modifiers(
-        leveling, level, stats, target, modifier_override=bare_percent, level=level
-    )
-
+    return sum_modifiers(leveling, level, stats, target, modifier_override=bare_percent, level=level)
 
 @ranked_slot
-def _wilding_claw(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: the stance's empowered-attack on-hit (+ Awaken rows)."""
+def _wilding_claw(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     awaken = bool(ctx.option("q_awaken"))
-    empowered = min(
-        max(
-            int(ctx.options.get("q_empowered_attacks", _Q_EMPOWERED_ATTACKS_DEFAULT)), 0
-        ),
-        _Q_EMPOWERED_ATTACKS_DEFAULT,
-    )
+    empowered = min(max(int(ctx.options.get("q_empowered_attacks", _Q_EMPOWERED_ATTACKS_DEFAULT)), 0), _Q_EMPOWERED_ATTACKS_DEFAULT,)
 
-    stance_bonus = extract_named(
-        ability, "Bonus Physical Damage", rank, ctx.stats, ctx.target
-    )
-    on_hit_flat = extract_named(
-        ability, "Bonus Physical Damage On-Hit", rank, ctx.stats, ctx.target
-    )
+    stance_bonus = extract_named(ability, "Bonus Physical Damage", rank, ctx.stats, ctx.target)
+    on_hit_flat = extract_named(ability, "Bonus Physical Damage On-Hit", rank, ctx.stats, ctx.target)
     per_hit = stance_bonus + on_hit_flat
     detail = (
         f"Claw Stance: {empowered} empowered basic attack(s) at "
@@ -122,28 +63,11 @@ def _wilding_claw(
 
     parts: tuple[DamagePart, ...] = ()
     if awaken:
-        max_hp_bonus = _target_max_health_percent(
-            ability, "Max Health Damage", ctx.level, ctx.stats, ctx.target
-        )
+        max_hp_bonus = _target_max_health_percent(ability, "Max Health Damage", ctx.level, ctx.stats, ctx.target)
         per_hit += max_hp_bonus
-        lightning_per_strike = _target_max_health_percent(
-            ability,
-            "Per-Level Scaling",
-            ctx.level,
-            ctx.stats,
-            ctx.target,
-            occurrence=1,
-        )
+        lightning_per_strike = _target_max_health_percent(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target, occurrence=1,)
         strikes = _Q_LIGHTNING_STRIKES_PER_ATTACK * empowered
-        parts = (
-            DamagePart(
-                "magic",
-                lightning_per_strike,
-                count=strikes,
-                time_offset=0.0,
-                hit_interval=_Q_LIGHTNING_HIT_INTERVAL,
-            ),
-        )
+        parts = (DamagePart("magic", lightning_per_strike, count=strikes, time_offset=0.0, hit_interval=_Q_LIGHTNING_HIT_INTERVAL,),)
         detail += (
             f"; Awaken adds Max Health Damage ({max_hp_bonus:g}, per-level "
             f"% max health) and the lightning chain: {strikes} magic "
@@ -155,49 +79,21 @@ def _wilding_claw(
         ability_name(ability),
         rank,
         "physical",
-        {
-            "name": "Wilding Claw (empowered attack)",
-            "damage_per_hit": per_hit,
-            "damage_type": "physical",
-            "max_procs": empowered,
-        },
+        {"name": "Wilding Claw (empowered attack)", "damage_per_hit": per_hit, "damage_type": "physical", "max_procs": empowered},
         cooldown=0.0,
     )
     entry["parts"] = parts
-    entry["total_raw"] = per_hit * empowered + sum(
-        (part.amount or 0.0) * part.count for part in parts
-    )
+    entry["total_raw"] = per_hit * empowered + sum((part.amount or 0.0) * part.count for part in parts)
     entry["detail"] = detail
     return entry
 
-
 _wilding_claw.phase = ONHIT
 
-
 def _blazing_stampede(packet_e):
-    """E: movement + a sourced stun — a zero-enemy-damage stance row.
-
-    Replaces the packet's generic "no enemy-damage formula" stub text
-    with the sourced movement numbers read back out of the cache, and
-    publishes the stance's own grant as a ``move_speed_percent`` stat
-    buff (the Teemo-W wiring).  The stun itself is not described here:
-    it is authored as a real ``ControlEvent`` by the
-    ``with_control_event`` wrapper below, so the duration reaches the
-    fight report through the validated atom rather than through this
-    string.
-    """
-
-    def body(
-        ctx: SlotCtx, entry: dict[str, Any], ability: dict[str, Any], rank: int
-    ) -> dict[str, Any]:
+    def body(ctx: SlotCtx, entry: dict[str, Any], ability: dict[str, Any], rank: int) -> dict[str, Any]:
         burst_ms = extract_value(ability, "Bonus Movement Speed", rank)
         decayed_ms = extract_value(ability, "Decayed Bonus Movement Speed", rank)
-        # The whole row, scaling included: the cached "Bonus Movement
-        # Speed" entry carries the flat percent AND its "% per 100 bonus
-        # AD" modifier, and ``extract_named`` resolves both.
-        granted_ms = extract_named(
-            ability, "Bonus Movement Speed", rank, ctx.stats, ctx.target
-        )
+        granted_ms = extract_named(ability, "Bonus Movement Speed", rank, ctx.stats, ctx.target)
         return move_speed_grant(
             ctx,
             entry,
@@ -221,17 +117,6 @@ def _blazing_stampede(packet_e):
 
     return ranked_packet_slot(packet_e, body)
 
-
-# P: stance/cooldown system plus an unmodelable attack-speed steroid.  Kept
-# ``out_of_scope`` (receipted open, the Olaf-R rule) because Monk Training
-# WOULD change damage if it could be modeled.  The row states the mechanic
-# and its live blockers instead of pretending the slot is non-damaging.
-# Three blockers: the windowed path, the cooldown refund, and
-# ``buff_window_share``.  All three hold — the windowed kernel in
-# ``damage.py`` walks ``cast_order`` and breaks on ``"Q"``, and the refund
-# blocker is the SHAPE of the one authoring surface (a static parse-time
-# divisor on an entry's own cooldown, Ezreal's ``_with_q_refund``), not its
-# absence.
 _bridge_between = with_detail(
     "Awakened Spirit (stance swaps, a 1.5s global cooldown and the "
     "Awaken recast window) carries no damage instance. Monk "
@@ -260,17 +145,6 @@ _bridge_between = with_detail(
     "only by the item-proc scheduler)."
 )
 
-
-# Reviewed crowd control, read from the cached kit: R (Wingborne Storm)
-# "summons a blizzard around himself for 4 seconds that deals magic damage
-# every 0.5 seconds to nearby enemies and slows them while they remain
-# within" (the Awakened storm "slows by an additional 5%").  Q rides the
-# attack stream as an on-hit payload and W is a shield; E (Blazing
-# Stampede) deals no damage of its own, so its stun is not a part kind —
-# it is published as a standalone sourced ControlEvent by the
-# ``with_control_event`` wrapper below (the Rammus-E shape).
-# E (Blazing Stampede) prices no damage of its own; its reviewed stun rides
-# the entry as a sourced ControlEvent read off the slot's prose atom.
 MODULE_CC = {"E": "stun", "R": "slow", "P": "none", "Q": "none", "W": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -293,10 +167,6 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
         "Q": _wilding_claw,
     },
     slot_wrappers={
-        # The Rammus-E shape: a utility-only slot still publishes its one
-        # sourced control event, read through the validated atom catalog.
-        # The stun is an empowered basic attack that "pounce[s] on the
-        # target", so the first roster enemy holds it.
         "E": lambda parser: with_control_event(
             _blazing_stampede(parser),
             duration_attr="Stun Duration",
@@ -308,30 +178,6 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     cc_kinds=MODULE_CC,
 )
 
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "Q (Wilding Claw) empowers q_empowered_attacks (default 2) basic attacks with a "
-    "sourced on-hit.",
-    "The payload is 3% to 8% by rank of target maximum health + 3.5% per 100 bonus "
-    "AD.",
-    "It adds the 4-second on-hit row, 6 to 36 by rank + 20% bonus AD + 1 to 2% by "
-    "rank of bonus health.",
-    "q_awaken (default False) adds the per-level Max Health Damage row to the "
-    "empowered attacks.",
-    "That row is 2% to 4.24% by level + 1.5% per 100 bonus AD + 0.1% per 100 bonus "
-    "health.",
-    "It also prices each empowered attack's lightning chain as 6 magic strikes at the "
-    "sourced 0.2s cadence.",
-    "Each strike is 1.5% to 3.18% by level + 0.6% per 100 AP of target maximum "
-    "health, all on one target.",
-    "The cache's Q 'Heal' row, 40 to 174.12 by level, is the lightning strike's "
-    "minimum against minions.",
-    "It is not a self-heal; the Awaken self-heal family is the W stance stream "
-    "healing.py models.",
-    "W (Iron Mantle)'s shield is 45 to 145 by rank + 50% bonus AD + 40% AP + 2 to "
-    "3.5% by rank max health.",
-    "The ally-support scanner emits it at the W cast.",
-]
 OPTIONS.append(
     {
         "key": "q_awaken",
@@ -352,67 +198,12 @@ OPTIONS.append(
         "rotation": {"role": "self_state", "slot": "Q"},
     }
 )
-ASSUMPTIONS = [
-    *ASSUMPTIONS,
-    "E (Blazing Stampede) is a sourced zero-damage row (MODULE_COVERAGE: no_damage).",
-    "Its empowered attack is a sourced control event: a 0.75s timing.control_duration "
-    "stun at cast_boundary.",
-    "The binary's UdyrE StunDuration 0.75 corroborates it, and no cast-to-hit delay "
-    "is sourced.",
-    "It fires once per cast: the sourced on-target cooldown exceeds the window.",
-    "The stance's Bonus Movement Speed row, 25/31/37/43/49/55% + 5% per 100 bonus AD, "
-    "is a percent buff.",
-    "It is a term in the shared resolve_move_speed fold, soft caps included.",
-    "It is time-weighted by buff_window_share over the stance's 4-second window.",
-    "That window is cached prose, not an atom, so it is a hardcoded constant, the "
-    "Singed-R precedent.",
-    "The slot's only timing.active_duration atom is the 0.75s stun from the first "
-    "effect.",
-    "The Decayed Bonus Movement Speed row is withheld: one scalar has no shape for a "
-    "decay curve.",
-    "That row is 7.5/9.3/11.1/12.9/14.7/16.5% + 1.5% per 100 bonus AD.",
-    "The Awaken recast's 30% to 41.18% + 10% per 100 bonus AD bonus is an R-side "
-    "boundary: no option.",
-    "Nothing damage-relevant is left unmodeled once the stun is authored.",
-    "Monk Training keeps P out_of_scope, not no_damage: the Miss Fortune W precedent "
-    "binds its window.",
-    "P (Bridge Between)'s steroid is 30% bonus attack speed on the next two attacks "
-    "within 4s, sourced.",
-    "Wiki prose plus binary UdyrPassive AttackSpeed 0.30, AttackSpeedDuration 4.0, "
-    "UltCDReduction 0.05.",
-    "The only windowed attack-speed path resolves its window start from the Q slot.",
-    "The unwindowed self-buff channel weights purely by time; this window is bounded "
-    "by attack count too.",
-    "The cooldown refund has no base to take a share of.",
-    "'No channel' is false: Sivir's On the Hunt gave the engine a per-attack windowed "
-    "refund.",
-    "Udyr's cannot ride swing_cooldown_refund: his refund is not seconds off a slot "
-    "the fight schedules.",
-    "It is '5% of Awakened Spirit's total cooldown', and that cooldown is stated "
-    "nowhere.",
-    "The cached P entry carries cooldown None, rechargeRate None and no leveling row "
-    "at all.",
-    "The prose says only that it is affected by ultimate haste and tracked as an "
-    "Awakening resource.",
-    "The binary's UdyrPassive carries UltCDReduction 0.05 and AttackSpeedDuration "
-    "4.0, with no Cooldown.",
-    "Five percent of an unsourced number is unsourced.",
-    "Awakened Spirit is not a slot this engine models, so the refund has no consumer "
-    "either.",
-]
 MODULE_COVERAGE = coverage(no_damage="E", out_of_scope="P")
 
-
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Udyr self-healing events from its authored packet."""
     healing = []
     w_rank = _healing.parsed_rank(ctx.ability_damages, "W")
-    per_tick = extract_named(
-        _healing.ability_json(ctx.champion_data, "W"),
-        "Heal per Tick",
-        w_rank,
-        ctx.champion_stats,
-    )
+    per_tick = extract_named(_healing.ability_json(ctx.champion_data, "W"), "Heal per Tick", w_rank, ctx.champion_stats,)
     if per_tick > 0.0:
         for cast in ctx.cast_timeline or []:
             if cast.get("slot") != "W":
@@ -429,6 +220,5 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 for index in range(1, 17)
             )
     return healing
-
 
 SELF_HEALING_RULE = self_healing_rule("Udyr")(derive_self_healing)

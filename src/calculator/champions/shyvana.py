@@ -1,19 +1,3 @@
-"""Shyvana: human and dragon combat states, self-shield, and timed packets.
-
-W (Inferno Aegis) carries the sourced self-shield, its "Shield Strength" row
-plus 12% bonus health and the per-nearby-champion increment, as a
-``self_shield_events`` payload granted at the cast and consumed by the
-one-second recast.  The dragon-form recast heal is authored by the healing rule,
-keyed on the W recast damage events and gated on ``dragon_form``; the support
-scanner defers both halves.
-P (Scalemail) is the one consumer of ``scalemail_stacks``: the per-stack resists
-live in the cached effect prose alone, so ``_scalemail_per_stack`` reads them
-out of that sentence.  Its ``no_damage`` disposition is sourced on both sides of
-the cache, the entry's two effects being the stack rule and a Self-affecting
-resist grant with a null ``damageType``, and the game data's passive record
-carrying only bonus resist values and stack counts with no damage node.
-"""
-
 import re
 from typing import Any
 
@@ -27,38 +11,25 @@ from ..damage_event_row import event_time as _row_time
 from .contract_vocabulary import coverage
 from .engine import BUFF, SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import bool_option, champion_stat, int_option
+from .inputs import champion_stat
 from .module_helpers import ability_slot, ranked_slot
 from .slot_entries import STEROID_ZERO, attach_self_shield, damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# Rooted in ShyvanaW.Duration; the cached W description corroborates the
-# 2.5-second shield window. The 1-second recast window remains prose.
 _W_SHIELD_DURATION_SECONDS = data_value(spell_object("Shyvana", "ShyvanaW"), "Duration")
 _W_RECAST_WINDOW_SECONDS = 1.0
 
-
 def _inferno_aegis_shield(ctx: SlotCtx) -> float:
-    """W's self-shield: rank base + 12% bonus health, plus the sourced
-    per-nearby-champion increment (a 1v1 duel is one nearby champion)."""
     ability = ctx.ability("W")
     if ability is None:
         return 0.0
     rank = ctx.rank_for("W")
     nearby = min(max(int(ctx.option("w_nearby_champions")), 0), 5)
     base = extract_named(ability, "Shield Strength", rank, ctx.stats, ctx.target)
-    per_champion = extract_named(
-        ability, "Increased shield per champion", rank, ctx.stats, ctx.target
-    )
+    per_champion = extract_named(ability, "Increased shield per champion", rank, ctx.stats, ctx.target)
     return base + nearby * per_champion
 
-
-# Scalemail's per-stack resists are cached PROSE with no leveling row of
-# any kind, so the sentence itself is the source and is read here rather
-# than copied — the Ornn P (Temper) shape.  ``_SCALEMAIL_MAX_STACKS`` is
-# the option's own bound, not a game cap: takedown stacks have none.
 _SCALEMAIL = CachedSentence(
     re.compile(
         r"Scalemail:.*?For each stack,\s*Shyvana gains\s+"
@@ -74,28 +45,17 @@ _SCALEMAIL = CachedSentence(
 )
 _SCALEMAIL_MAX_STACKS = 100
 
-
 def _scalemail_per_stack(passive: dict[str, Any] | None) -> tuple[float, float]:
-    """One Scalemail stack's bonus armor and bonus magic resistance."""
     match = _SCALEMAIL.match(passive or {})
     return float(match.group("armor")), float(match.group("mr"))
 
-
 @ability_slot("P")
 def _scalemail(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: the sourced per-stack armor and magic resistance (BUFF phase)."""
     armor_per_stack, mr_per_stack = _scalemail_per_stack(ability)
     stacks = min(max(int(ctx.option("scalemail_stacks")), 0), _SCALEMAIL_MAX_STACKS)
     bonus_armor = stacks * armor_per_stack
     bonus_mr = stacks * mr_per_stack
-    entry = damage_entry(
-        ability_name(ability),
-        ctx.level,
-        0.0,
-        0.0,
-        "physical",
-        zero_policy=STEROID_ZERO,
-    )
+    entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical", zero_policy=STEROID_ZERO,)
     entry["stat_buff"] = {"armor": bonus_armor, "magic_resistance": bonus_mr}
     entry["detail"] = (
         f"{stacks} Scalemail stack(s) x {armor_per_stack:g} armor / "
@@ -104,14 +64,10 @@ def _scalemail(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
-
 _scalemail.phase = BUFF
 
-
 @ranked_slot
-def _emberstrike(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _emberstrike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     casts = min(max(int(ctx.option("q_casts")), 1), 3)
     dragon = bool(ctx.option("dragon_form"))
     human = extract_named(ability, "Area Physical Damage", rank, ctx.stats, ctx.target)
@@ -127,37 +83,15 @@ def _emberstrike(
         rank,
         extract_cooldown(ability, rank),
         total,
-        (
-            "mixed"
-            if len({part.damage_type for part in parts}) > 1
-            else parts[0].damage_type
-        ),
+        ("mixed" if len({part.damage_type for part in parts}) > 1 else parts[0].damage_type),
     )
     entry["parts"] = tuple(parts)
-    entry["detail"] = (
-        f"{casts} Emberstrike cast(s), {'dragon' if dragon else 'human'} form"
-    )
+    entry["detail"] = (f"{casts} Emberstrike cast(s), {'dragon' if dragon else 'human'} form")
     entry["empowers_next_auto"] = True
     return entry
 
-
 @ability_slot("W")
 def _inferno_aegis(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """W: the sourced self-shield plus the explosion damage.
-
-    The shield is granted at the cast and consumed by the explosion: with
-    w_recast=True (default) the player recasts after the sourced one-
-    second window, with w_recast=False the shield holds its full 2.5-
-    second window and the explosion fires automatically at expiry (wiki
-    prose: "can be recast ... and does so automatically after it expires
-    or is broken").  The E8c ``self_shield_events`` payload rides the
-    explosion event (the ledger grants the timed shield at that event's
-    timestamp — the module's sourced shield amount is the same either
-    way).  The dragon-form explosion heal (60 : 104.71 by level + 4% :
-    8.47% by level missing health when the explosion hits a champion) is
-    authored by the healing rule in ``healing.py``, keyed on the W
-    damage events and gated on the dragon-form marker in this detail.
-    """
     rank = ctx.rank_for("W")
     recast = bool(ctx.option("w_recast"))
     dragon = bool(ctx.option("dragon_form"))
@@ -172,18 +106,8 @@ def _inferno_aegis(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
         )
         detail += "; dragon form" if dragon else ""
         return attach_self_shield(
-            damage_entry(
-                name,
-                rank,
-                extract_cooldown(ability, rank),
-                total,
-                "magic",
-            )
-            | {
-                "parts": (
-                    DamagePart("magic", total, time_offset=_W_RECAST_WINDOW_SECONDS),
-                )
-            },
+            damage_entry(name, rank, extract_cooldown(ability, rank), total, "magic",)
+            | {"parts": (DamagePart("magic", total, time_offset=_W_RECAST_WINDOW_SECONDS),)},
             amount=shield,
             duration=_W_RECAST_WINDOW_SECONDS,
             source="Inferno Aegis",
@@ -197,24 +121,13 @@ def _inferno_aegis(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | No
     )
     detail += "; dragon form" if dragon else ""
     return attach_self_shield(
-        damage_entry(
-            name,
-            rank,
-            extract_cooldown(ability, rank),
-            total,
-            "magic",
-        )
-        | {
-            "parts": (
-                DamagePart("magic", total, time_offset=_W_SHIELD_DURATION_SECONDS),
-            )
-        },
+        damage_entry(name, rank, extract_cooldown(ability, rank), total, "magic",)
+        | {"parts": (DamagePart("magic", total, time_offset=_W_SHIELD_DURATION_SECONDS),)},
         amount=shield,
         duration=_W_SHIELD_DURATION_SECONDS,
         source="Inferno Aegis",
         detail=detail,
     )
-
 
 @ability_slot("E")
 def _molten_burst(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -224,127 +137,29 @@ def _molten_burst(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | Non
     total = extract_named(ability, attr, rank, ctx.stats, ctx.target)
     parts = [DamagePart("magic", total, time_offset=0.0)]
     if dragon and bool(ctx.option("e_second_explosion")):
-        second = extract_named(
-            ability, "Subsequent Explosion Damage", rank, ctx.stats, ctx.target
-        )
+        second = extract_named(ability, "Subsequent Explosion Damage", rank, ctx.stats, ctx.target)
         parts.append(DamagePart("magic", second, time_offset=0.0))
         total += second
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
     entry["parts"] = tuple(parts)
     entry["detail"] = "dragon-form explosion" if dragon else "human-form fireball"
     return entry
-
 
 SLOTS = {
     "P": _scalemail,
     "Q": _emberstrike,
     "W": _inferno_aegis,
     "E": _molten_burst,
-    # One flight, one cone of fire per target ("breathing fire in a cone
-    # along the way that deals magic damage to enemies hit"), so the row
-    # is a hit the ledger can time and its fear reaches the readers.
-    "R": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
+    "R": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
 }
 
-# Reviewed crowd control, read from the cached kit.  Q (Emberstrike) is
-# empowered attacks — slash, tail slam, dragon-form bite — with no control
-# clause; W (Inferno Aegis) shields and explodes "dealing magic damage to
-# nearby enemies" and applies none either.  E (Molten Burst) deals damage
-# "and slowing them by 30% for 2 seconds".  R (Dragon's Descent) "deals
-# magic damage to enemies hit and fears them for 0.75 seconds, as well as
-# slows them by 99%" — the fear is the immobilizing half.
 MODULE_CC = {"Q": "none", "W": "none", "E": "slow", "R": "fear", "P": "none"}
 
 parse_abilities = build_parser(SLOTS, "Shyvana", cc_kinds=MODULE_CC)
 
-OPTIONS = [
-    int_option(
-        "scalemail_stacks",
-        0,
-        minimum=0,
-        maximum=_SCALEMAIL_MAX_STACKS,
-        label="Scalemail stacks",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    bool_option(
-        "dragon_form",
-        False,
-        label="Dragon Form",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-    int_option(
-        "q_casts",
-        1,
-        minimum=1,
-        maximum=3,
-        label="Emberstrike casts",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    bool_option(
-        "w_recast",
-        True,
-        label="Inferno Aegis recast hits",
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    int_option(
-        "w_nearby_champions",
-        1,
-        minimum=0,
-        maximum=5,
-        label="Nearby enemy champions (W shield increment)",
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    bool_option(
-        "e_second_explosion",
-        False,
-        label="Dragon E second explosion",
-        rotation={"role": "irrelevant", "slot": "E"},
-    ),
-]
-
 MODULE_COVERAGE = coverage(no_damage="P")
 
-ASSUMPTIONS = [
-    "P (Scalemail) prices the stack resists: 0.3 bonus armor and 0.3 bonus magic "
-    "resist per stack.",
-    "That sentence is read out of the cached description; the entry has no leveling "
-    "row anywhere.",
-    "It multiplies by the user-set scalemail_stacks option and emits as a buff-phase "
-    "stat_buff.",
-    "P's takedown stacking is not simulated, so the count is an input with a "
-    "disclosed default of 0.",
-    "The slot carries no enemy damage.",
-    "Inferno Aegis grants the sourced self-shield: Shield Strength 60 to 140 by rank "
-    "+ 12% bonus health.",
-    "Inferno Aegis adds 18 to 42 by rank + 3.6% bonus health per nearby champion "
-    "(w_nearby_champions default 1).",
-    "It holds 2.5s, or until the one-second recast consumes it.",
-    "The dragon-form recast heal is 60 to 104.71 by level + 4 to 8.47% by level of "
-    "missing health.",
-    "It fires when the explosion hits a champion, authored by the healing rule and "
-    "gated on dragon_form.",
-    "It is keyed on the W recast damage events; the human-form recast deals damage "
-    "without healing.",
-    "Inferno Aegis defaults to its one-second recast damage.",
-    "With w_recast False the shield holds its full 2.5s window and the expiry "
-    "explosion goes unpriced.",
-    "Dragon-form Q/E variants and the second explosion are explicit "
-    "options, never inferred from a cast count.",
-]
-
-SOURCES = load_champion_sources("Shyvana")
-
-
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Shyvana self-healing events from its authored packet."""
     healing = []
     w_row = ability_payload(ctx.ability_damages, "W")
     if "dragon form" in str(w_row.get("detail", "")).lower():
@@ -369,6 +184,5 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 }
             )
     return healing
-
 
 SELF_HEALING_RULE = self_healing_rule("Shyvana")(derive_self_healing)

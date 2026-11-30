@@ -1,31 +1,9 @@
-"""Defences armed by an incoming event rather than by the clock.
-
-Three mechanics, and the family's whole point is in the word *armed*: a
-reactive shield is granted **after** a typed champion hit lands, so it must
-not absorb the hit that armed it, and Thorns strikes back at whoever swung.
-Neither is a defence the subject is holding when the exchange opens, which
-is why they are their own family rather than opening defences with a delay.
-
-The two Noxian boots publish a shield the ordered ledger arms; Thorns
-publishes the strike-back packet the coupled timeline schedules against the
-attacker.  Thorns writes no resolved defensive state at all — its
-``writes`` is empty and that is the declaration saying so — because what it
-produces is an event, not a state the subject starts the fight in.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
 from ..item_behavior import (
-    BehaviorRule,
-    BuildContext,
-    DefenseField,
-    DefenseMechanic,
-    DefenseOutcome,
-    DefenseSubject,
-    EngineLane,
-    KernelField,
+    BehaviorRule, BuildContext, DefenseField, DefenseMechanic, DefenseOutcome, DefenseSubject, EngineLane, KernelField,
     RuleFamily,
 )
 from ..item_behavior_catalog import behavior_rules
@@ -34,33 +12,15 @@ from . import defense_state
 from .defense_state import DefenseSlot
 from .interpretation_error import InterpretationError
 
-# The published sentence and state-source label of a typed reactive shield.
-# Both name the boots that granted them, which is why both interpolate the
-# owner the declaration carries rather than being written twice.
-REACTIVE_SHIELD_NOTE = (
-    "{owner}'s typed reactive shield is ready and is granted "
-    "after champion {damage_type} damage."
-)
+REACTIVE_SHIELD_NOTE = ("{owner}'s typed reactive shield is ready and is granted " "after champion {damage_type} damage.")
 
 REACTIVE_SHIELD_SOURCE = "{owner} — Noxian"
 
-_REACTIVE_SHIELDS = frozenset(
-    {DefenseMechanic.NOXIAN_ENDURANCE, DefenseMechanic.NOXIAN_PERSISTENCE}
-)
+_REACTIVE_SHIELDS = frozenset({DefenseMechanic.NOXIAN_ENDURANCE, DefenseMechanic.NOXIAN_PERSISTENCE})
 
-# The three sourced numbers a Thorns declaration strikes back with, named
-# after the reference each was declared under.  The walk reads them as its own
-# lane's fields, so a reader can tell a number the coupled timeline compiled
-# from one the defensive resolver granted.
 THORNS_FIELDS: tuple[str, ...] = ("base", "bonus_armor_ratio", "grievous_duration")
 
-
 def resolve_reactive(rule: BehaviorRule, subject: DefenseSubject) -> DefenseOutcome:
-    """One reactive defence, against the subject it is defending.
-
-    Thorns resolves to nothing here: it writes no defensive state, and the
-    walk pays it through :func:`thorns_fields` instead.
-    """
     slot = DefenseSlot(rule)
     if slot.mechanic in _REACTIVE_SHIELDS:
         return _reactive_shield(slot, subject)
@@ -72,24 +32,11 @@ def resolve_reactive(rule: BehaviorRule, subject: DefenseSubject) -> DefenseOutc
         "silently do nothing"
     )
 
-
-def thorns_fields(
-    rule: BehaviorRule, ctx: BuildContext, lane: EngineLane
-) -> tuple[KernelField, ...]:
-    """One Thorns declaration's numbers, on the lane that pays them.  ``ctx``
-    is unread: every strike-back reference is flat."""
+def thorns_fields(rule: BehaviorRule, ctx: BuildContext, lane: EngineLane) -> tuple[KernelField, ...]:
     del ctx
     return _thorns_fields(rule, lane)
 
-
 def _thorns_fields(rule: BehaviorRule, lane: EngineLane) -> tuple[KernelField, ...]:
-    """One strike-back declaration's sourced numbers, or a named stop.
-
-    A reactive rule that is not Thorns is refused rather than compiled to an
-    empty tuple: the two Noxian shields reach the walk as the resolved state
-    the defensive resolver granted, so asking this lane for one would be a
-    second producer of a number that already has one.
-    """
     slot = DefenseSlot(rule)
     if slot.mechanic is not DefenseMechanic.THORNS:
         raise InterpretationError(
@@ -98,19 +45,9 @@ def _thorns_fields(rule: BehaviorRule, lane: EngineLane) -> tuple[KernelField, .
             "defensive resolver granted, and compiling one here would price it "
             "twice"
         )
-    return tuple(
-        KernelField(
-            name=name,
-            value=slot.value(name),
-            lane=lane,
-            rule_id=rule.mechanic_id,
-        )
-        for name in THORNS_FIELDS
-    )
-
+    return tuple(KernelField(name=name, value=slot.value(name), lane=lane, rule_id=rule.mechanic_id,) for name in THORNS_FIELDS)
 
 def _reactive_shield(slot: DefenseSlot, subject: DefenseSubject) -> DefenseOutcome:
-    """A level-ramped shield plus a share of the subject's bonus health."""
     absorbs = defense_state.payload(slot.rule).absorbs
     amount = slot.late_ramp("reactive_shield_base", subject.level) + slot.value(
         "reactive_shield_bonus_health_ratio"
@@ -118,44 +55,15 @@ def _reactive_shield(slot: DefenseSlot, subject: DefenseSubject) -> DefenseOutco
     fields = [
         slot.grant(DefenseField.REACTIVE_SHIELD_AMOUNT, amount),
         slot.grant(DefenseField.REACTIVE_SHIELD_DAMAGE_TYPE, absorbs.value),
-        slot.grant(
-            DefenseField.REACTIVE_SHIELD_DURATION,
-            slot.value("reactive_shield_duration"),
-        ),
-        slot.grant(
-            DefenseField.REACTIVE_SHIELD_COOLDOWN,
-            slot.value("reactive_shield_cooldown"),
-        ),
-        slot.grant(
-            DefenseField.REACTIVE_SHIELD_SOURCE,
-            REACTIVE_SHIELD_SOURCE.format(owner=slot.owner),
-        ),
+        slot.grant(DefenseField.REACTIVE_SHIELD_DURATION, slot.value("reactive_shield_duration"),),
+        slot.grant(DefenseField.REACTIVE_SHIELD_COOLDOWN, slot.value("reactive_shield_cooldown"),),
+        slot.grant(DefenseField.REACTIVE_SHIELD_SOURCE, REACTIVE_SHIELD_SOURCE.format(owner=slot.owner),),
     ]
     if slot.mechanic is DefenseMechanic.NOXIAN_ENDURANCE:
-        fields.insert(
-            0,
-            slot.grant(
-                DefenseField.BASIC_DAMAGE_MULTIPLIER,
-                slot.value("basic_damage_multiplier"),
-            ),
-        )
-    return DefenseOutcome(
-        fields=tuple(fields),
-        notes=(
-            REACTIVE_SHIELD_NOTE.format(owner=slot.owner, damage_type=absorbs.value),
-        ),
-    )
-
+        fields.insert(0, slot.grant(DefenseField.BASIC_DAMAGE_MULTIPLIER, slot.value("basic_damage_multiplier"),),)
+    return DefenseOutcome(fields=tuple(fields), notes=(REACTIVE_SHIELD_NOTE.format(owner=slot.owner, damage_type=absorbs.value),),)
 
 def thorns_effects(items: Sequence[Mapping[str, object]]) -> tuple[ThornsEffect, ...]:
-    """The build's reactive strike-back packets, in the order it bought them.
-
-    One packet per equipped Thorns item and none without one.  The record the
-    coupled timeline consumes is unchanged; what changed is where its numbers
-    come from — the item's declaration rather than a tag comparison inside
-    the number registry, so a Thorns item whose declaration was deleted stops
-    striking back with a named refusal instead of quietly dealing zero.
-    """
     compiled: list[ThornsEffect] = []
     for item in items:
         owner = str(item.get("name", ""))
@@ -164,10 +72,7 @@ def thorns_effects(items: Sequence[Mapping[str, object]]) -> tuple[ThornsEffect,
                 continue
             if DefenseSlot(rule).mechanic is not DefenseMechanic.THORNS:
                 continue
-            values = {
-                field.name: field.value
-                for field in _thorns_fields(rule, EngineLane.RECEIPT_WALK)
-            }
+            values = {field.name: field.value for field in _thorns_fields(rule, EngineLane.RECEIPT_WALK)}
             compiled.append(
                 ThornsEffect(
                     item_name=owner,
@@ -179,12 +84,4 @@ def thorns_effects(items: Sequence[Mapping[str, object]]) -> tuple[ThornsEffect,
             )
     return tuple(compiled)
 
-
-__all__ = [
-    "REACTIVE_SHIELD_NOTE",
-    "REACTIVE_SHIELD_SOURCE",
-    "THORNS_FIELDS",
-    "resolve_reactive",
-    "thorns_effects",
-    "thorns_fields",
-]
+__all__ = ["REACTIVE_SHIELD_NOTE", "REACTIVE_SHIELD_SOURCE", "THORNS_FIELDS", "resolve_reactive", "thorns_effects", "thorns_fields"]

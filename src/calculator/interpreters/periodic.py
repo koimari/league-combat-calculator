@@ -1,34 +1,9 @@
-"""Damage on a clock, interpreted: three cadences of one declared family.
-
-Seven items deal damage the fight's *clock* produces rather than damage an
-event produces.  A burn is a window every ability hit re-arms; an aura pays a
-rate for as long as the fight lasts; a fixed-interval strike lands a whole
-packet every N seconds and nothing in between.  The declaration names which,
-and this module is where a cadence becomes the record the fight engine
-consumes.
-
-Unending Despair's Anguish radius and its self-heal share are read off the
-rule.  Both are declared absences for every other periodic strike, because
-"this mechanic publishes no radius" and "this mechanic publishes a radius of
-zero" are different claims about the item.
-
-Nothing here is memoized, for the same reason the catalog is not:
-``refresh_item_effects()`` has to move the answer.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 
-from ..item_behavior import (
-    BehaviorRule,
-    BuildContext,
-    FightFacts,
-    PeriodicCadence,
-    PeriodicRule,
-    RuleFamily,
-)
+from ..item_behavior import (BehaviorRule, BuildContext, FightFacts, PeriodicCadence, PeriodicRule, RuleFamily,)
 from ..item_behavior_catalog import build_context
 from ..item_effects import BurnEffect, DamageSource, PeriodicEffect, damage_source
 from ..value_ref import resolve
@@ -36,43 +11,19 @@ from . import damage_formula
 from .interpretation_error import InterpretationError
 from .rule_selection import rules_of
 
-# The field a periodic strike compiles to: the seconds between its packets.
-# Unlike its damage, a cadence really is a build-time number.
 PERIODIC_INTERVAL_FIELD = "periodic_interval"
 
-# How each cadence's breakdown row is named.  Presentation, kept beside the
-# interpreter that builds the row rather than in the registry, and keyed by
-# the declared cadence so no item name chooses a prefix.
 CADENCE_PRESENTATION: dict[PeriodicCadence, tuple[str, str]] = {
     PeriodicCadence.REFRESHED_BURN: ("burn_", "burn"),
     PeriodicCadence.CONTINUOUS_AURA: ("immolate_", "Immolate"),
     PeriodicCadence.FIXED_INTERVAL: ("periodic_", "Anguish"),
 }
 
-# What a fixed-interval strike that heals nobody hands the engine.  The
-# engine's own spelling for "no self-heal packet"; written here so the
-# declaration can say *nothing* rather than say zero.
 NO_SELF_HEAL_SHARE = 0.0
 
+cadence_fields = damage_formula.field_reading(PeriodicRule, "interval", PERIODIC_INTERVAL_FIELD)
 
-cadence_fields = damage_formula.field_reading(
-    PeriodicRule, "interval", PERIODIC_INTERVAL_FIELD
-)
-
-
-def _row(
-    rule: BehaviorRule,
-    ctx: BuildContext,
-    *,
-    event_interval: float | None = None,
-) -> DamageSource:
-    """One declared periodic strike's breakdown row.
-
-    ``event_interval`` is the aura's own field on the engine's row and is
-    ``None`` for the cadences whose spacing the engine reads elsewhere; the
-    row's contract has always been that ``None`` means "this aggregate stays
-    untimed".
-    """
+def _row(rule: BehaviorRule, ctx: BuildContext, *, event_interval: float | None = None,) -> DamageSource:
     payload: PeriodicRule = rule.payload
     prefix, suffix = CADENCE_PRESENTATION[payload.cadence]
     return damage_source(
@@ -85,50 +36,17 @@ def _row(
         event_interval=event_interval,
     )
 
-
 @dataclass(frozen=True, slots=True)
 class PeriodicSlots:
-    """One build's periodic strikes, split by the cadence they declared.
-
-    Three tuples rather than one, because the fight engine really does price
-    the three cadences differently — a burn stretches past the fight's end, an
-    aura is a rate times the fight, a fixed-interval strike is a packet count
-    — and a single list would make the engine ask each record what it was.
-
-    ``range_units`` is the targeting radius a fixed-interval strike publishes
-    on each of its events, read off the declaration rather than fetched by
-    item name at the point of use.  It is keyed by breakdown row, so a second
-    such strike gets its own radius instead of borrowing the first one's, and
-    a strike that publishes none is simply absent from it.
-    """
-
     burns: tuple[BurnEffect, ...]
     auras: tuple[DamageSource, ...]
     intervals: tuple[PeriodicEffect, ...]
     range_units: Mapping[str, float]
 
-
 def declares_self_heal(owners: Sequence[str]) -> bool:
-    """Whether any declared periodic strike heals its holder, answered from the
-    declarations alone rather than from a resolved fight.
-    """
-    return any(
-        rule.payload.self_heal_share is not None
-        for rule in rules_of(owners, RuleFamily.PERIODIC)
-    )
+    return any(rule.payload.self_heal_share is not None for rule in rules_of(owners, RuleFamily.PERIODIC))
 
-
-def resolve_slots(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> PeriodicSlots:
-    """Every periodic strike this build declares, split by cadence.
-
-    Build order is preserved within each cadence, which is the order the
-    registry's own loop appended them in and the order the engine's breakdown
-    rows come out in.
-    """
+def resolve_slots(owners: Sequence[str], *, facts: FightFacts,) -> PeriodicSlots:
     burns: list[BurnEffect] = []
     auras: list[DamageSource] = []
     intervals: list[PeriodicEffect] = []
@@ -144,42 +62,19 @@ def resolve_slots(
                     "validate_rule refuses one, so reaching here means a rule "
                     "was built past its own validation"
                 )
-            burns.append(
-                BurnEffect(
-                    _row(rule, ctx),
-                    resolve(payload.duration, ctx.level),
-                    interval,
-                )
-            )
+            burns.append(BurnEffect(_row(rule, ctx), resolve(payload.duration, ctx.level), interval,))
             continue
         if payload.cadence is PeriodicCadence.CONTINUOUS_AURA:
             auras.append(_row(rule, ctx, event_interval=interval))
             continue
         share = payload.self_heal_share
         row = _row(rule, ctx)
-        intervals.append(
-            PeriodicEffect(
-                row,
-                interval,
-                (NO_SELF_HEAL_SHARE if share is None else resolve(share, ctx.level)),
-            )
-        )
+        intervals.append(PeriodicEffect(row, interval, (NO_SELF_HEAL_SHARE if share is None else resolve(share, ctx.level)),))
         if payload.aoe_range_units is not None:
             range_units[row.breakdown_key] = resolve(payload.aoe_range_units, ctx.level)
-    return PeriodicSlots(
-        burns=tuple(burns),
-        auras=tuple(auras),
-        intervals=tuple(intervals),
-        range_units=range_units,
-    )
-
+    return PeriodicSlots(burns=tuple(burns), auras=tuple(auras), intervals=tuple(intervals), range_units=range_units,)
 
 __all__ = [
-    "CADENCE_PRESENTATION",
-    "NO_SELF_HEAL_SHARE",
-    "PERIODIC_INTERVAL_FIELD",
-    "PeriodicSlots",
-    "cadence_fields",
-    "declares_self_heal",
-    "resolve_slots",
+    'CADENCE_PRESENTATION', 'NO_SELF_HEAL_SHARE', 'PERIODIC_INTERVAL_FIELD', 'PeriodicSlots', 'cadence_fields',
+    'declares_self_heal', 'resolve_slots',
 ]

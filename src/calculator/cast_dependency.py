@@ -1,54 +1,11 @@
-"""Module-declared cast-ordering prerequisites — the rotation lane's vocabulary leaf.
-
-Two surfaces make ordering claims and they must never be confused. A
-champion module *declares* what its own kit requires ("Scatter the Weak
-stuns only enemies a scattered Dark Sphere passes through", so E requires
-Q); the rotation resolver separately *infers* ordering from the markers it
-parses out of the wiki text. So there are two closed vocabularies, asserted
-disjoint: ``DEPENDENCY_KINDS`` is what a module may assert about its own
-kit, ``INFERRED_EDGE_KINDS`` is what the detector may conclude, and every
-merged edge carries an ``origin`` naming which surface produced it.
-
-This module is a leaf: standard library only, nothing from
-``src.calculator``. That is what lets ``rotation_resolver``,
-``champions/module_contract``, ``champions/packet_module``,
-``champions/__init__`` and ``pipeline`` share one vocabulary without the
-champion package owning the generic resolver's taxonomy. It is the
-rotation-side sibling of ``ability_spec.py``.
-
-Recast parentage has exactly one authority: ``recast_of`` on the parsed
-ability entry. There is deliberately **no** parent-slot table here: a hand
-table restating a fact the parse already carries is a second authority.
-``orderable_slots`` reads the stamp, and a synthetic slot carrying none
-*raises* rather than being linked by name.
-"""
-
 from collections.abc import Collection, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
 BASE_CAST_SLOTS: tuple[str, ...] = ("P", "Q", "W", "E", "R")
 
-# What a champion module may assert about its own kit. Four kinds: three
-# say "this slot's effect does not exist unless that slot ran first"
-# (a stun that needs a sphere, damage that needs a mark, a cast that needs
-# a resource), and ``recast_of`` says the second slot is the first's
-# recast. They name mechanics, never scheduling preferences — a DPS
-# tie-break is not a dependency and has no spelling here.
-DEPENDENCY_KINDS: frozenset[str] = frozenset(
-    {
-        "cc_enabler",
-        "damage_enabler",
-        "resource_enabler",
-        "recast_of",
-    }
-)
+DEPENDENCY_KINDS: frozenset[str] = frozenset({"cc_enabler", "damage_enabler", "resource_enabler", "recast_of"})
 
-# The resolver's own taxonomy, moved verbatim from the closed set
-# ``detect_setup_consume_edges`` can emit. A module may not spell one of
-# these: an inferred kind classifies a parsed marker, a declared kind is a
-# module's assertion, and one vocabulary would blur which surface owns the
-# claim.
 INFERRED_EDGE_KINDS: frozenset[str] = frozenset(
     {
         "dot_consume",
@@ -66,46 +23,16 @@ INFERRED_EDGE_KINDS: frozenset[str] = frozenset(
     }
 )
 
-
 class CastDependencyError(ValueError):
-    """A declared cast dependency is malformed, or resolution refused it.
-
-    Raised directly for every import-time defect in a declaration, and the
-    base of the three failures below, which exist because a caller catches
-    each of them apart from the rest.  A ``ValueError`` so the request
-    boundary keeps mapping a malformed user order to a 4xx without a new
-    handler.
-    """
-
-
-# ── resolve-time: declarations and inferences disagree ────────────────────
-
+    pass
 
 class ConflictingInferenceError(CastDependencyError):
-    """An inferred edge opposes an active declaration with no suppression.
-
-    "Declared always wins" would resolve a real modelling disagreement
-    silently in the module's favour.
-    """
-
+    pass
 
 class ResolvedCycleError(CastDependencyError):
-    """The merged declared-plus-inferred graph is cyclic for a declaring champion."""
-
-
-# ── request-time: a caller asked for an impossible order ──────────────────
-
+    pass
 
 class CustomOrderViolatesDependencyError(CastDependencyError):
-    """A requested cast order inverts an active declared dependency.
-
-    A declared dependency states impossibility, not preference: an illegal
-    order makes the engine author a ``cc_kind="stun"`` that cannot exist,
-    and an amplifier then prices off a stun that never happened. The
-    dependency travels on the exception so the request boundary can put
-    its ``reason`` and ``source`` in the response body.
-    """
-
     def __init__(self, dependency: "CastDependency", order: Sequence[str]) -> None:
         self.dependency = dependency
         self.order = tuple(order)
@@ -116,24 +43,8 @@ class CustomOrderViolatesDependencyError(CastDependencyError):
             f"[source: {dependency.source}]"
         )
 
-
 @dataclass(frozen=True, slots=True)
 class SuppressedInference:
-    """One inferred edge a declaration overrides, and why the inference reads
-    the mechanic backwards.
-
-    Attributes:
-        setup: The inferred edge's setup slot — always the parent's ``slot``.
-        consume: The inferred edge's consume slot — always the parent's
-            ``requires``.
-        kind: Which inferred kind is being overridden; a member of
-            ``INFERRED_EDGE_KINDS``.
-        reason: Why the inference reads the mechanic backwards.
-        latent_reason: Set when the opposed inference does not exist in the
-            current tree, so the suppression is a documented latency rather
-            than an active override.
-    """
-
     setup: str
     consume: str
     kind: str
@@ -142,27 +53,10 @@ class SuppressedInference:
 
     @property
     def triple(self) -> tuple[str, str, str]:
-        """The identity of the inferred edge this suppresses."""
         return (self.setup, self.consume, self.kind)
-
 
 @dataclass(frozen=True, slots=True)
 class CastDependency:
-    """One module-declared ordering prerequisite between two of its own cast slots.
-
-    ``slot`` requires ``requires``, so the derived order places
-    ``requires`` first.
-
-    Attributes:
-        slot: The dependent slot.
-        requires: The slot that must be cast first.
-        kind: A member of ``DEPENDENCY_KINDS``.
-        reason: The mechanic, in prose, as reviewed.
-        source: ``"<wiki url>@<revision_id>"``, shape-validated at import.
-        suppresses: Inferred edges this declaration overrides, each one
-            structurally the exact reverse pair.
-    """
-
     slot: str
     requires: str
     kind: str
@@ -170,30 +64,7 @@ class CastDependency:
     source: str
     suppresses: tuple[SuppressedInference, ...] = ()
 
-
-def validate_cast_dependencies(
-    deps: Iterable[CastDependency],
-    *,
-    slot_surface: Collection[str],
-    module: str,
-) -> None:
-    """Import gate for a module's ``CAST_DEPENDENCIES``.
-
-    Checks slot membership against *this module's own* slot surface (so a
-    synthetic key like ``Q2`` is legal because the module declares it),
-    the kind vocabulary, non-empty reason and well-shaped source, pair
-    uniqueness, suppression scope, and acyclicity of the declared graph
-    alone.
-
-    Args:
-        deps: The module's declarations.
-        slot_surface: The keys of the module's own slot map.
-        module: The module name, for the failure message.
-
-    Raises:
-        CastDependencyError: The declaration is malformed, naming the module
-            and the pair that failed.
-    """
+def validate_cast_dependencies(deps: Iterable[CastDependency], *, slot_surface: Collection[str], module: str,) -> None:
     declarations = tuple(deps)
     seen_pairs: set[tuple[str, str]] = set()
     for dep in declarations:
@@ -207,18 +78,13 @@ def validate_cast_dependencies(
         _validate_justification(dep, module=module)
         pair = (dep.slot, dep.requires)
         if pair in seen_pairs:
-            raise CastDependencyError(
-                f"{module}: {dep.slot} requires {dep.requires} is declared twice"
-            )
+            raise CastDependencyError(f"{module}: {dep.slot} requires {dep.requires} is declared twice")
         seen_pairs.add(pair)
         _validate_suppressions(dep, module=module)
 
     cycle = _first_declared_cycle(declarations)
     if cycle is not None:
-        raise CastDependencyError(
-            f"{module}: declared dependencies are cyclic: {' -> '.join(cycle)}"
-        )
-
+        raise CastDependencyError(f"{module}: declared dependencies are cyclic: {' -> '.join(cycle)}")
 
 def validate_cast_order_declaration(
     order: Sequence[str],
@@ -227,17 +93,6 @@ def validate_cast_order_declaration(
     slot_surface: Collection[str],
     module: str,
 ) -> None:
-    """Import gate for a module's ``CAST_ORDER``.
-
-    A subset permutation of the module's own slot surface satisfying the
-    module's own declarations, so a contradiction fails at import.
-
-    Raises:
-        CastDependencyError: The order names a slot outside the surface, or
-            repeats one.
-        CustomOrderViolatesDependencyError: The order inverts one of the
-            module's own declarations.
-    """
     seen: set[str] = set()
     for slot in order:
         if slot not in slot_surface:
@@ -250,30 +105,10 @@ def validate_cast_order_declaration(
         seen.add(slot)
     check_order_satisfies_dependencies(order, deps, seen)
 
-
-def active_dependencies(
-    deps: Iterable[CastDependency],
-    live_slots: Collection[str],
-) -> tuple[CastDependency, ...]:
-    """The declarations both of whose endpoints exist in this parse."""
-    return tuple(
-        dep for dep in deps if dep.slot in live_slots and dep.requires in live_slots
-    )
-
+def active_dependencies(deps: Iterable[CastDependency], live_slots: Collection[str],) -> tuple[CastDependency, ...]:
+    return tuple(dep for dep in deps if dep.slot in live_slots and dep.requires in live_slots)
 
 def orderable_slots(slot_surface: Mapping[str, Mapping[str, Any]]) -> tuple[str, ...]:
-    """What a request may name: the surface minus P, minus every recast slot.
-
-    Recast slots ride their parent's casts, so naming one in a requested
-    order would schedule it independently. Parentage comes from
-    ``recast_of`` on the parsed entry and nowhere else, so a slot that is
-    neither a base cast slot nor ``recast_of``-stamped raises rather than
-    being linked by name. Returned in ``BASE_CAST_SLOTS`` order, so the
-    result never depends on parse order.
-
-    Raises:
-        CastDependencyError: A synthetic slot carries no ``recast_of`` stamp.
-    """
     orderable: set[str] = set()
     for slot, entry in slot_surface.items():
         if slot == "P" or _recast_parent(entry):
@@ -287,25 +122,7 @@ def orderable_slots(slot_surface: Mapping[str, Mapping[str, Any]]) -> tuple[str,
         orderable.add(slot)
     return tuple(slot for slot in BASE_CAST_SLOTS if slot in orderable)
 
-
-def expand_user_order(
-    user_order: Sequence[str],
-    live_slots: Mapping[str, Mapping[str, Any]],
-) -> list[str]:
-    """Reinsert each live recast slot immediately after its parent.
-
-    ``["Q", "W", "E", "R"]`` becomes ``["Q", "Q2", "W", "E", "R"]`` when
-    Q2 is live. Without this a requested order silently drops every recast
-    row from the damage breakdown.
-
-    Args:
-        user_order: The requested order over orderable slots.
-        live_slots: Parsed ability entries by slot for this parse.
-
-    Returns:
-        The requested order with live recasts folded in, chains included
-        and already-named slots never duplicated.
-    """
+def expand_user_order(user_order: Sequence[str], live_slots: Mapping[str, Mapping[str, Any]],) -> list[str]:
     children: dict[str, list[str]] = {}
     for slot, entry in live_slots.items():
         parent = _recast_parent(entry)
@@ -328,17 +145,7 @@ def expand_user_order(
             pending = list(children.get(child, ())) + pending
     return expanded
 
-
-def check_order_satisfies_dependencies(
-    order: Sequence[str],
-    deps: Iterable[CastDependency],
-    live_slots: Collection[str],
-) -> None:
-    """Reject an order that inverts an active declared dependency.
-
-    The refusal quotes the dependency's own ``reason`` and ``source``, so it
-    names the mechanic rather than the rule that caught it.
-    """
+def check_order_satisfies_dependencies(order: Sequence[str], deps: Iterable[CastDependency], live_slots: Collection[str],) -> None:
     position = {slot: index for index, slot in enumerate(order)}
     for dep in active_dependencies(deps, live_slots):
         if dep.slot not in position or dep.requires not in position:
@@ -346,56 +153,31 @@ def check_order_satisfies_dependencies(
         if position[dep.requires] > position[dep.slot]:
             raise CustomOrderViolatesDependencyError(dep, order)
 
-
-# ── internals ─────────────────────────────────────────────────────────────
-
-
 def _recast_parent(entry: Mapping[str, Any]) -> str | None:
-    """The slot a parsed ability entry is a recast of, or ``None``."""
     parent = entry.get("recast_of")
     return parent if isinstance(parent, str) and parent else None
 
-
-def _validate_endpoints(
-    dep: CastDependency, *, slot_surface: Collection[str], module: str
-) -> None:
-    """Both endpoints are this module's own slots, and they differ."""
+def _validate_endpoints(dep: CastDependency, *, slot_surface: Collection[str], module: str) -> None:
     for role, slot in (("slot", dep.slot), ("requires", dep.requires)):
         if slot not in slot_surface:
-            raise CastDependencyError(
-                f"{module}: dependency {role}={slot!r} is not one of this "
-                f"module's slots {sorted(slot_surface)}"
-            )
+            raise CastDependencyError(f"{module}: dependency {role}={slot!r} is not one of this " f"module's slots {sorted(slot_surface)}")
     if dep.slot == dep.requires:
         raise CastDependencyError(f"{module}: {dep.slot} requires itself")
 
-
 def _validate_justification(dep: CastDependency, *, module: str) -> None:
-    """Non-empty reason and a ``<url>@<revision_id>`` source."""
     if not dep.reason.strip():
-        raise CastDependencyError(
-            f"{module}: {dep.slot} requires {dep.requires} carries no reason"
-        )
+        raise CastDependencyError(f"{module}: {dep.slot} requires {dep.requires} carries no reason")
     if not _is_sourced(dep.source):
         raise CastDependencyError(
             f"{module}: {dep.slot} requires {dep.requires} carries source "
             f"{dep.source!r}, which is not '<wiki url>@<revision_id>'"
         )
 
-
 def _is_sourced(source: str) -> bool:
-    """Whether *source* has the ``"<http(s) url>@<revision_id>"`` shape."""
     url, separator, revision = source.rpartition("@")
-    return bool(
-        separator
-        and url.startswith(("http://", "https://"))
-        and len(url) > len("https://")
-        and revision.isdigit()
-    )
-
+    return bool(separator and url.startswith(("http://", "https://")) and len(url) > len("https://") and revision.isdigit())
 
 def _validate_suppressions(dep: CastDependency, *, module: str) -> None:
-    """Every nested suppression is the exact reverse pair, kinded and justified."""
     seen: set[tuple[str, str, str]] = set()
     for suppression in dep.suppresses:
         if suppression.setup != dep.slot or suppression.consume != dep.requires:
@@ -413,13 +195,8 @@ def _validate_suppressions(dep: CastDependency, *, module: str) -> None:
                 f"{sorted(INFERRED_EDGE_KINDS)}"
             )
         if not suppression.reason.strip():
-            raise CastDependencyError(
-                f"{module}: suppression {suppression.setup}->"
-                f"{suppression.consume} carries no reason"
-            )
-        if suppression.latent_reason is not None and not (
-            suppression.latent_reason.strip()
-        ):
+            raise CastDependencyError(f"{module}: suppression {suppression.setup}->" f"{suppression.consume} carries no reason")
+        if suppression.latent_reason is not None and not (suppression.latent_reason.strip()):
             raise CastDependencyError(
                 f"{module}: suppression {suppression.setup}->"
                 f"{suppression.consume} declares a blank latent_reason; either "
@@ -433,11 +210,7 @@ def _validate_suppressions(dep: CastDependency, *, module: str) -> None:
             )
         seen.add(triple)
 
-
-def _first_declared_cycle(
-    deps: Sequence[CastDependency],
-) -> tuple[str, ...] | None:
-    """The first cycle in the declared ``requires -> slot`` graph, or ``None``."""
+def _first_declared_cycle(deps: Sequence[CastDependency],) -> tuple[str, ...] | None:
     successors: dict[str, list[str]] = {}
     for dep in deps:
         successors.setdefault(dep.requires, []).append(dep.slot)

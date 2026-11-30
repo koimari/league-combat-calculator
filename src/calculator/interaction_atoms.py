@@ -1,25 +1,12 @@
-"""The ranked atom and prose duration readers every champion to champion interaction prices from."""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any
 
-from .ability_atoms import (
-    AbilityAtomQuery,
-    atom_receipt,
-    ranked_ability_atom_value,
-    required_ability_atom,
-)
-from .champions.shared_option_keys import (
-    E_BLOCKED_SKILLSHOTS,
-    W_BLOCKED_EVENT_IDS,
-    W_BLOCKED_SKILLSHOTS,
-    W_BLOCKED_SOURCES,
-)
+from .ability_atoms import (AbilityAtomQuery, atom_receipt, ranked_ability_atom_value, required_ability_atom,)
+from .champions.shared_option_keys import (E_BLOCKED_SKILLSHOTS, W_BLOCKED_EVENT_IDS, W_BLOCKED_SKILLSHOTS, W_BLOCKED_SOURCES,)
 from .champions.skill_orders import get_ability_rank
 from .delivery_facts import ChampionFacts, RequestFacts
-
 
 def rank_for(champion: str, level: int, request: RequestFacts | None, slot: str) -> int:
     requested = getattr(request, "ability_ranks", None)
@@ -27,16 +14,12 @@ def rank_for(champion: str, level: int, request: RequestFacts | None, slot: str)
         return int(requested[slot])
     return int(get_ability_rank(slot, level, champion))
 
-
-def cached_ability(
-    champion_data: Mapping[str, Any], slot: str
-) -> Mapping[str, Any] | None:
+def cached_ability(champion_data: Mapping[str, Any], slot: str) -> Mapping[str, Any] | None:
     entries = champion_data.get("abilities", {}).get(slot, [])
     if not isinstance(entries, list) or not entries:
         return None
     ability = entries[0]
     return ability if isinstance(ability, Mapping) else None
-
 
 def source_selection(options: Mapping[str, Any], key: str) -> tuple[str, ...]:
     selected = options.get(key, [])
@@ -44,56 +27,25 @@ def source_selection(options: Mapping[str, Any], key: str) -> tuple[str, ...]:
         return ()
     return tuple(str(value).strip() for value in selected if str(value).strip())
 
-
-def requested_window(
-    options: Mapping[str, Any],
-    start_key: str,
-    duration_key: str,
-    source_duration: float,
-) -> tuple[float, float]:
+def requested_window(options: Mapping[str, Any], start_key: str, duration_key: str, source_duration: float,) -> tuple[float, float]:
     start = max(0.0, float(options.get(start_key, 0.0) or 0.0))
     requested = max(0.0, float(options.get(duration_key, 0.0) or 0.0))
     duration = source_duration if requested <= 0.0 else min(source_duration, requested)
     return start, duration
 
-
 _PROSE_DURATION_QUERIES: dict[tuple[str, str], AbilityAtomQuery] = {
-    ("Yasuo", "W"): AbilityAtomQuery(
-        source="Yasuo.W[0].effects[0].description",
-        behavior="timing",
-        evidence_prefix="active duration@",
-    ),
-    ("Samira", "W"): AbilityAtomQuery(
-        source="Samira.W[0].effects[0].description",
-        behavior="timing",
-        evidence_prefix="active duration@",
-    ),
-    ("Gwen", "W"): AbilityAtomQuery(
-        source="Gwen.W[0].effects[0].description",
-        behavior="timing",
-        evidence_prefix="active duration@",
-    ),
-    ("Fiora", "W"): AbilityAtomQuery(
-        source="Fiora.W[0].effects[0].description",
-        behavior="timing",
-        evidence_prefix="active duration@",
-    ),
+    ("Yasuo", "W"): AbilityAtomQuery(source="Yasuo.W[0].effects[0].description", behavior="timing", evidence_prefix="active duration@",),
+    ("Samira", "W"): AbilityAtomQuery(source="Samira.W[0].effects[0].description", behavior="timing", evidence_prefix="active duration@",),
+    ("Gwen", "W"): AbilityAtomQuery(source="Gwen.W[0].effects[0].description", behavior="timing", evidence_prefix="active duration@",),
+    ("Fiora", "W"): AbilityAtomQuery(source="Fiora.W[0].effects[0].description", behavior="timing", evidence_prefix="active duration@",),
     ("Pantheon", "E"): AbilityAtomQuery(
         source="Pantheon.E[0].effects[0].description",
         behavior="timing",
         evidence_prefix="active duration@",
     ),
-    ("Jax", "E"): AbilityAtomQuery(
-        source="Jax.E[0].effects[0].description",
-        behavior="timing",
-        evidence_prefix="active duration@",
-    ),
+    ("Jax", "E"): AbilityAtomQuery(source="Jax.E[0].effects[0].description", behavior="timing", evidence_prefix="active duration@",),
 }
 
-
-# The prose-duration windows: slot, then the ProjectileDefense fields, where a
-# ``blocked_sources`` / ``blocked_event_ids`` entry names the option holding
-# the selection.
 PROSE_DURATION_WINDOWS: dict[str, tuple[str, dict[str, Any]]] = {
     "Yasuo": (
         "W",
@@ -155,13 +107,11 @@ PROSE_DURATION_WINDOWS: dict[str, tuple[str, dict[str, Any]]] = {
     ),
 }
 
-
 BRAUM_DURATION_QUERY = AbilityAtomQuery(
     source="Braum.E[0].effects[0].leveling[1].modifiers[0]",
     behavior="ability",
     evidence_prefix="Barrier Duration@",
 )
-
 
 BRAUM_REDUCTION_QUERY = AbilityAtomQuery(
     source="Braum.E[0].effects[0].leveling[0].modifiers[0]",
@@ -169,40 +119,27 @@ BRAUM_REDUCTION_QUERY = AbilityAtomQuery(
     evidence_prefix="Damage reduction@",
 )
 
-
 AMUMU_REDUCTION_CAP_QUERY = AbilityAtomQuery(
     source="Amumu.E[0].effects[0].description",
     behavior="ability",
     evidence_prefix="damage reduction cap@",
 )
 
-
-def ranked_atom_value(
-    atom: Mapping[str, Any], rank: int, *, source: str, unit: str
-) -> float:
-    """Read one ranked atom value and validate its source unit."""
+def ranked_atom_value(atom: Mapping[str, Any], rank: int, *, source: str, unit: str) -> float:
     units = atom.get("units")
     if not isinstance(units, list) or rank < 1 or rank > len(units):
         raise ValueError(f"ability atom {source!r} has no unit for rank {rank}")
     if str(units[rank - 1]).strip().lower() != unit:
-        raise ValueError(
-            f"ability atom {source!r} must use {unit!r}, got {units[rank - 1]!r}"
-        )
+        raise ValueError(f"ability atom {source!r} must use {unit!r}, got {units[rank - 1]!r}")
     return ranked_ability_atom_value(atom, rank, source=source)
 
-
 def combatant_level(combatant: ChampionFacts) -> int:
-    """Read a level from either a timeline combatant or resolved loadout."""
     level = getattr(combatant, "level", None)
     if level is None:
         level = getattr(getattr(combatant, "request", None), "level", 0)
     return int(level)
 
-
-def prose_duration_atom(
-    champion: str, champion_data: Mapping[str, Any], slot: str
-) -> tuple[float, dict[str, Any]]:
-    """Return one validated prose duration atom for a defense window."""
+def prose_duration_atom(champion: str, champion_data: Mapping[str, Any], slot: str) -> tuple[float, dict[str, Any]]:
     query = _PROSE_DURATION_QUERIES[(champion, slot)]
     atom = required_ability_atom(champion, champion_data, slot, query=query)
     if atom.get("units") != ["s"]:

@@ -1,30 +1,13 @@
-"""The window stack gate, its two hit pair and its per-target cooldown."""
-
 from __future__ import annotations
 
 import math
 from dataclasses import dataclass
 from typing import Any
 
-from .state_timeline import (
-    _EPS,
-    TIER_COOLDOWN_START,
-    TIER_EXPIRE,
-    TIER_GAIN,
-    EventStamp,
-    SourceReceipt,
-    StateTimeline,
-)
-
+from .state_timeline import (_EPS, TIER_COOLDOWN_START, TIER_EXPIRE, TIER_GAIN, EventStamp, SourceReceipt, StateTimeline,)
 
 @dataclass(frozen=True, slots=True)
 class WindowGateRule:
-    """A stack-gated proc declaration (Eclipse Ever Rising Moon).
-
-    ``stacks_required`` hits must land within ``window_seconds``; the
-    completed pair fires the proc and starts the per-target cooldown.
-    """
-
     name: str
     stacks_required: int
     window_seconds: float
@@ -33,24 +16,15 @@ class WindowGateRule:
     source: SourceReceipt | None = None
 
     def validate(self) -> None:
-        """Fail closed on an impossible declaration."""
         source = f" (source: {self.source.label})" if self.source is not None else ""
         if self.stacks_required < 2:
-            raise ValueError(
-                f"{self.name}: stacks_required must be >= 2, got "
-                f"{self.stacks_required}{source}"
-            )
+            raise ValueError(f"{self.name}: stacks_required must be >= 2, got " f"{self.stacks_required}{source}")
         if not math.isfinite(self.window_seconds) or self.window_seconds <= 0.0:
-            raise ValueError(
-                f"{self.name}: window_seconds must be finite and > 0{source}"
-            )
+            raise ValueError(f"{self.name}: window_seconds must be finite and > 0{source}")
         if not math.isfinite(self.cooldown_seconds) or self.cooldown_seconds < 0.0:
-            raise ValueError(
-                f"{self.name}: cooldown_seconds must be finite and >= 0{source}"
-            )
+            raise ValueError(f"{self.name}: cooldown_seconds must be finite and >= 0{source}")
 
     def public_receipt(self) -> dict[str, Any]:
-        """JSON-safe public receipt."""
         return {
             "name": self.name,
             "stacks_required": self.stacks_required,
@@ -60,27 +34,14 @@ class WindowGateRule:
             "source": self.source.public() if self.source is not None else None,
         }
 
-
 @dataclass(frozen=True, slots=True)
 class WindowProc:
-    """One completed pair: the proc event the caller prices."""
-
     time: float
     sequence: int
     precision: str
     target: str
 
-
 class WindowStackGate:
-    """Eclipse's stack-window gate with per-target cooldown bookkeeping.
-
-    Faithful port of the engine's pair walk: triggers on cooldown are
-    skipped without touching the window; a trigger more than
-    ``window_seconds`` after the window start restarts the window; a
-    second trigger inside the window completes the pair, starts the
-    per-target cooldown, and clears the window.
-    """
-
     def __init__(self, rule: WindowGateRule) -> None:
         rule.validate()
         self.rule = rule
@@ -92,18 +53,9 @@ class WindowStackGate:
 
     @property
     def timeline(self) -> StateTimeline:
-        """The transition log in walk order."""
         return self._timeline
 
-    def feed(
-        self,
-        time: float,
-        *,
-        sequence: int = 0,
-        precision: str = "exact",
-        target: str | None = None,
-    ) -> list[WindowProc]:
-        """Process one trigger; return procs completed at this timestamp."""
+    def feed(self, time: float, *, sequence: int = 0, precision: str = "exact", target: str | None = None,) -> list[WindowProc]:
         stamp = EventStamp(time, sequence)
         target = (target or "default") if self.rule.per_target else "default"
         ready_at = self._ready_at.get(target, float("-inf"))
@@ -171,9 +123,7 @@ class WindowStackGate:
                 },
             )
             return []
-        proc = WindowProc(
-            time=time, sequence=sequence, precision=precision, target=target
-        )
+        proc = WindowProc(time=time, sequence=sequence, precision=precision, target=target)
         self._procs.append(proc)
         self._timeline.record(
             stamp,
@@ -194,32 +144,20 @@ class WindowStackGate:
             stamp,
             "cooldown_start",
             tier=TIER_COOLDOWN_START,
-            detail={
-                "state": self.rule.name,
-                "target": target,
-                "cooldown_until": cooldown_until,
-                "per_target": self.rule.per_target,
-            },
+            detail={"state": self.rule.name, "target": target, "cooldown_until": cooldown_until, "per_target": self.rule.per_target},
         )
         self._first_stack.pop(target, None)
         self._stack_counts.pop(target, None)
         return [proc]
 
     def procs(self) -> list[WindowProc]:
-        """Completed proc events so far."""
         return list(self._procs)
 
     def public_receipt(self) -> dict[str, Any]:
-        """JSON-safe public receipt."""
         return {
             "rule": self.rule.public_receipt(),
             "procs": [
-                {
-                    "time": proc.time,
-                    "sequence": proc.sequence,
-                    "precision": proc.precision,
-                    "target": proc.target,
-                }
+                {"time": proc.time, "sequence": proc.sequence, "precision": proc.precision, "target": proc.target}
                 for proc in self._procs
             ],
             "transitions": self._timeline.public_receipt(),

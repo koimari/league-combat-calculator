@@ -1,69 +1,11 @@
-"""The precision registry — rounding is presentation, and this is its home.
-
-Rounding a number is a decision about how it is *shown*, not about what it
-is, and until this module the decision was made 118 times inside the kernel:
-72 in ``survival/transitions``, 38 in ``survival/receipt_state``, six in
-``survival/compile``, one each in ``accumulate`` and ``score_state``.  A
-digit count spelled at the call site is unverifiable — nothing can say what
-the precision of a field *is*, only what one line happened to do to it — so
-every ``(field, digits)`` pair the public projection uses lives here, in one
-mapping, and :func:`round_field` is the only rounding this layer performs.
-
-The scope of that rule is ``program/``, deliberately.  Within ``program/``
-the count of ``round(`` outside this module is **zero**, gated by migration
-frontier counter 6.  Within ``survival/`` it is a non-increasing ratchet
-rather than zero, because the kernel may not import this module: the phase's
-one-way dependency runs ``program -> survival`` and gating the kernel at
-zero would invert it.  The kernel's rounding leaves by the projection moving
-out, never by the registry moving in.
-
-**What this registry is not.**  A rounded number nobody publishes is not
-presentation and does not belong here.  The one live instance is the
-tolerance a trigger *lookup* keys on: the compiler writes a self-heal's
-trigger index under a normalized timestamp and the kernel reads it back
-under the same one, so the two must agree exactly or the link silently stops
-matching.  Its reader is ``survival.compile.heal_trigger_key``, on the far
-side of a dependency that runs ``program -> survival`` and never back, so
-``TRIGGER_TIME_KEY_DIGITS`` and ``trigger_time_key`` live *there*, beside
-that reader, and ``program/compile.py`` imports them.  A copy here would be
-one tolerance with two spellings on opposite sides of a boundary only one of
-them can cross — which is the failure this module exists to prevent, not a
-tidier filing of it.
-
-The post-death damage cutoff reads the **published, rounded** death time
-rather than the walk's raw float, so an event landing in the sliver between
-them still counts.  That sliver is at most half a millisecond wide and
-nothing in the arithmetic says so, which is why it is written here: reaching
-for the raw number would be the obviously more correct comparison and a
-silent change to a published total.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
 from types import MappingProxyType
 
-__all__ = [
-    "ROUNDING",
-    "digits_for",
-    "round_field",
-]
+__all__ = ["ROUNDING", "digits_for", "round_field"]
 
-
-# Every ``(field, digits)`` pair the end-of-walk survival projection uses.
-# The key is the field's path in the published row: a bare name for a
-# top-level field, ``block.name`` for one inside a published sub-block, so
-# two blocks may hold the same leaf name at different precisions without the
-# registry having to guess which one a caller meant.
-#
-# The digits are the ones the kernel used before the projection moved out,
-# field for field.  That is the whole of why this table is a transcription
-# and not a design: a stage labelled pure may relocate a decision but may not
-# revise it, and the two published precisions (1 for a health-scale
-# magnitude, 3 for a timestamp, 6 for a ratio or factor) are a convention
-# this registry now makes visible rather than one it invents.
 _SURVIVAL_ROUNDING: dict[str, int] = {
-    # magnitudes on the health scale
     "max_health": 1,
     "ending_health": 1,
     "damage_taken": 1,
@@ -84,7 +26,6 @@ _SURVIVAL_ROUNDING: dict[str, int] = {
     "damage_deferral_cleared": 1,
     "defy_heal_received": 1,
     "permanent_bonus_health_received": 1,
-    # timestamps, to the millisecond
     "temporary_health_until": 3,
     "healing_reduction_until": 3,
     "venom_until": 3,
@@ -104,29 +45,17 @@ _SURVIVAL_ROUNDING: dict[str, int] = {
     "guardian.cooldown_until": 3,
     "aftershock.until": 3,
     "force_of_nature.stacks_until": 3,
-    # dynamic resistances, published at timestamp precision rather than
-    # ratio precision because that is what the kernel did with them
     "force_of_nature.dynamic_bonus_magic_resistance": 3,
     "jaksho.dynamic_bonus_armor": 3,
     "jaksho.dynamic_bonus_magic_resistance": 3,
     "aftershock.bonus_armor": 3,
     "aftershock.bonus_magic_resistance": 3,
-    # ratios and factors
     "ending_health_ratio": 6,
     "venom_factor": 6,
     "grey_health_stored": 6,
     "grey_health_consumed": 6,
 }
 
-# The survival row's CONDITIONAL receipt blocks -- a second table, and not
-# more rows in the first, because the first table's keys are the leaves every
-# row publishes.  These blocks are emitted only when their mechanic fired (a
-# cleanse activated, an immunity was granted, a spell shield was declared, an
-# action was lost to a death, stasis or control), and a reader that walked the
-# survival table expecting to find each of its keys on any row would be
-# reading a conditional absence as a missing leaf.  The precisions are the
-# same registry either way: ``ROUNDING`` is flat, so ``round_field`` resolves
-# these exactly like the rest.
 _SURVIVAL_RECEIPT_ROUNDING: dict[str, int] = {
     "action_downtime_intervals.start": 3,
     "action_downtime_intervals.end": 3,
@@ -137,11 +66,6 @@ _SURVIVAL_RECEIPT_ROUNDING: dict[str, int] = {
     "spell_shield.triggered_heal.delay": 6,
 }
 
-# The breakdown view's own leaves.  A second table rather than more rows in
-# the first, because "which view publishes this leaf" is a question the
-# registry should answer: the survival table is a transcription of what the
-# kernel did, and a leaf added to it by a reader who only meant to publish a
-# breakdown number would silently join the survival row's pinned key order.
 _BREAKDOWN_ROUNDING: dict[str, int] = {
     "total_damage": 1,
     "outgoing_damage_before_death": 1,
@@ -150,13 +74,6 @@ _BREAKDOWN_ROUNDING: dict[str, int] = {
     "healing_output": 1,
 }
 
-# The receipt view's own leaves, one table per published block.  The block
-# prefix is load-bearing rather than decorative: ``amount`` is published at
-# one digit on a healing row and at six on a support row, and
-# ``grey_health_stored`` at one on a damage row and at six on a survival row.
-# A flat registry would have had to guess which caller meant which, so the
-# key is the leaf's path in the payload and the collision check below is what
-# turns a future guess into an import error.
 _EVENTS_ROUNDING: dict[str, int] = {
     "events.time": 3,
     "events.damage": 1,
@@ -258,7 +175,6 @@ _SUPPORT_EVENTS_ROUNDING: dict[str, int] = {
     "support_events.healing_reduction_factor": 6,
 }
 
-# The TDD view's leaves -- the objective block's totals.
 _OBJECTIVE_ROUNDING: dict[str, int] = {
     "objective.main_team_damage_before_death": 1,
     "objective.enemy_team_damage_before_death": 1,
@@ -271,10 +187,6 @@ _OBJECTIVE_ROUNDING: dict[str, int] = {
     "objective.total_healing_reduced": 1,
 }
 
-
-# One flat lookup for :func:`digits_for`, asserted disjoint at import: two
-# views declaring one leaf name at two precisions would make the flat answer
-# depend on merge order, which is a coin toss wearing a registry's name.
 _TABLES = (
     _SURVIVAL_ROUNDING,
     _SURVIVAL_RECEIPT_ROUNDING,
@@ -288,20 +200,12 @@ _FLAT: dict[str, int] = {}
 for _table in _TABLES:
     _COLLISIONS = set(_FLAT) & set(_table)
     if _COLLISIONS:
-        raise ValueError(
-            "two views declare a precision for the same leaf: "
-            + ", ".join(sorted(_COLLISIONS))
-        )
+        raise ValueError("two views declare a precision for the same leaf: " + ", ".join(sorted(_COLLISIONS)))
     _FLAT.update(_table)
 
 ROUNDING: Mapping[str, int] = MappingProxyType(_FLAT)
 
-
 def digits_for(field: str) -> int:
-    """The declared precision of *field*, a bare name or ``block.name``.
-
-    Raises :class:`KeyError` naming the field when none is declared.
-    """
     try:
         return ROUNDING[field]
     except KeyError:
@@ -310,7 +214,5 @@ def digits_for(field: str) -> int:
             f"program.precision.ROUNDING rather than rounding at the call site"
         ) from None
 
-
 def round_field(field: str, value: float) -> float:
-    """Round *value* at *field*'s precision: the only rounding in ``program/``."""
     return round(float(value), digits_for(field))

@@ -1,17 +1,3 @@
-"""Quinn: full-entry-reviewed packet module.
-
-P (Harrier) is an on-hit entry, not a no-damage slot: the cache carries a
-sourced formula, a per-level flat plus 40% bonus AD, for the empowered attack
-that consumes a Harrier mark, so it is priced per marked-target auto.
-W (Heightened Senses) carries the other half of that mark: an attack against a
-marked target, or one that consumes the mark, grants bonus attack speed for 2
-seconds.  The module prices Harrier on every auto, so the same auto stream keeps
-that window refreshed and the cached "Bonus Attack Speed" row is emitted as a
-BUFF-phase ``stat_buff``.  W's other grant is movement speed, for which
-``stat_buff`` has no key.  W is therefore modeled here rather than the packet's
-zero-damage row.
-"""
-
 from typing import Any
 
 from .engine import BUFF, SlotCtx
@@ -21,37 +7,13 @@ from .slot_extract import extract_value
 
 PACKET_SHA256 = "a88925854e27a0548631207e5f283df6a0a369c6249f4ded272801230c801852"
 
-
-# P: on-hit bonus physical damage against Harrier-marked targets.
 _harrier = innate_on_hit("Bonus Physical Damage", "physical")
 
-
-# P4: the Harrier CRIT boundary — the bonus is priced NON-crit because
-# no pinned source states it crits: the pinned cache (rev 4009372) and
-# the live wiki carry no crit sentence for the bonus (the wiki's general
-# rule: on-hit damage does not crit unless stated); the historical
-# "can critically strike" note was REMOVED 2020-08-30 (rev 3109549); the
-# binary has no crit coefficient for the passive.  The degraded P
-# cooldown row (values [0,0,0], units "7 : 2.56 (based on critical
-# strike chance)") is the mark-interval scaling (7s at 0% crit ->
-# 2.56s at 100%), a mark-COOLDOWN mechanic, not a damage term — pinned
-# so a future fixed row forces re-review (the fail-closed staleness
-# gate).  If a pinned source ever states the empowered attack crits,
-# the engine's on_hit crit_effectiveness wiring is the pre-specified
-# flip-switch.
-
-
 @ranked_slot
-def _heightened_senses(
-    _ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: the Harrier-auto attack-speed buff (28-80%), refreshed per auto."""
+def _heightened_senses(_ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     bonus_as = extract_value(ability, "Bonus Attack Speed", rank)
     movement = extract_value(ability, "Bonus Movement Speed", rank)
-    # "Passive: Whenever Quinn uses a basic attack ... she gains bonus
-    # attack speed" (cached W effect 0): the trigger is the auto stream, so
-    # autos-only is the mode that keeps it up rather than the one that ends it.
     return steroid_entry(
         ability,
         rank,
@@ -64,72 +26,14 @@ def _heightened_senses(
         innate_grant=True,
     )
 
-
 _heightened_senses.phase = BUFF
 
-
-# Cached kit review.  Q damages and then "the primary target is
-# nearsighted for 1.75 seconds if they are a champion ... otherwise, they
-# are disarmed": against the fight's champion target that is a nearsight,
-# which is not an immobilize and has no kind in the vocabulary (the Graves
-# W reading), and the disarm branch never reaches a champion.  E "deal[s]
-# physical damage, knock[s] them back a very short distance over 0.5
-# seconds, and slow[s] them by 50%" — the knock back is the immobilize the
-# slow rides with.  R's Skystrike only rains arrows "dealing physical
-# damage to nearby enemies and marking them with harrier"; the
-# "immobilized" wording on that entry is about Quinn losing the ability, not
-# about control she applies.  W (vision) deals no damage and P is an on-hit
-# rider on the auto stream.
 MODULE_CC = {"Q": "none", "E": "knockback", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Quinn",
     PACKET_SHA256,
-    # Valor's dive, the Vault dash and Skystrike's volley each deal their
-    # packet once, at the cast — the boundary claim that carries MODULE_CC's
-    # reviewed answers into the event ledger.
     single_hit_slots=frozenset({"Q", "E", "R"}),
-    slot_parsers={
-        "P": _harrier,
-        "W": _heightened_senses,
-    },
+    slot_parsers={"P": _harrier, "W": _heightened_senses},
     cc_kinds=MODULE_CC,
 )
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "P (Harrier) prices data/champions.json P 'Bonus Physical Damage': "
-    "15 : 132.35 (based on level) (+ 40% bonus AD).",
-    "It fires when a basic attack consumes the Harrier mark, like the Nautilus and "
-    "Poppy passives.",
-    "The Harrier mark needs Quinn's Q, E or R or Valor; the on-hit is priced per auto "
-    "against the marked target.",
-    "W (Heightened Senses) grants the cached 28 to 80% Bonus Attack Speed for 2s on "
-    "every Harrier auto.",
-    "P prices the mark on each auto, so W's window is held for the fight rather than "
-    "time-weighted.",
-    "W's Bonus Movement Speed row and the active's vision sweep are not priced: "
-    "stat_buff has no key.",
-    "CRIT BOUNDARY, named fail-closed: the Harrier bonus is priced non-crit, with no "
-    "pinned source for a crit.",
-    "The pinned cache rev 4009372 and the live wiki carry no crit sentence, and the "
-    "binary has no crit coefficient.",
-    "The wiki's general rule is that on-hit damage does not crit unless stated.",
-    "A sourced statement would flip the engine's pre-wired on_hit crit_effectiveness.",
-    "The degraded P cooldown row, units '7 : 2.56 (based on critical strike chance)', "
-    "is the mark interval.",
-    "That is 7s at 0% crit to 2.56s at 100%, a mark cooldown not priced as damage; "
-    "the shape is pinned.",
-    "Harrier deals 75 bonus physical damage against monsters (binary BonusMonsterDmg "
-    "75.0).",
-    "Harrier's monster bonus is not priced: the 1v1 model has no monster target, a "
-    "named boundary.",
-    "Behind Enemy Lines (R-active) disables Harrier and removes all marks (cached "
-    "effects[3]).",
-    "R's Behind Enemy Lines is not gated in the model, a named boundary: the on-hit "
-    "is unconditional.",
-]
-
-# No MODULE_COVERAGE: every one of the five slots now emits a priced row,
-# which is exactly what the contract derives from SLOTS (W's own
-# attack-speed steroid replaces the packet's zero-damage row).

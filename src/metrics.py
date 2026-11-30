@@ -1,28 +1,3 @@
-"""Beta success scorecard + PASS/FAIL gate for the Scryglass closed beta.
-
-Runtime home of ``compute_scorecard``: ``GET /api/metrics`` (src/app.py) and
-the ``scripts/beta_metrics.py`` CLI both import this module so the endpoint
-and the operator CLI share one definition of the gate (see
-docs/beta-metrics.md).
-
-The beta succeeds when the four PASS criteria hold across its 2-week run:
-
-- 7-day retention >= 25% (sessions that return within 7 days of their
-  first observed activity).
-- Validation receipts >= 20 per week.
-- The systematic-bias scan flags <= 2 champions (n >= 5 receipts,
-  |bias| > 15%).
-- No staleness flag older than 72 hours (patch-regression report fresh).
-
-Because auth has no user table, every per-user metric is measured through
-the anonymous session id recorded on builds, share links, feedback rows
-and metrics events (see docs/beta-metrics.md for the data model).
-
-Gate rule: FAIL = any criterion missed 2 weeks running; the overall gate
-is ``pass`` only when every criterion passes, ``pending`` while data is
-insufficient or a criterion has a single strike, ``fail`` otherwise.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
@@ -36,47 +11,17 @@ from sqlalchemy import select
 from src import db
 
 from .beta_gate import (
-    _GATE_RULE,
-    BETA_WINDOW_DAYS,
-    BIAS_FLAGGED_MAX,
-    BIAS_MAX_PERCENT,
-    BIAS_MIN_RECEIPTS,
-    RECEIPTS_PER_WEEK,
-    RETENTION_THRESHOLD,
-    STALE_MAX_HOURS,
-    Window,
-    _activity_rows,
-    _bias_flagged_count,
-    _checked_at_naive,
-    _naive_utc,
-    _receipt_count,
-    _retention_metrics,
-    _session_timeline,
-    _stale_flag_count,
-    _staleness_report,
-    _staleness_week,
-    _week_windows,
-    _weekly_gate,
+    _GATE_RULE, BETA_WINDOW_DAYS, BIAS_FLAGGED_MAX, BIAS_MAX_PERCENT, BIAS_MIN_RECEIPTS, RECEIPTS_PER_WEEK, RETENTION_THRESHOLD,
+    STALE_MAX_HOURS, Window, _activity_rows, _bias_flagged_count, _checked_at_naive, _naive_utc, _receipt_count,
+    _retention_metrics, _session_timeline, _stale_flag_count, _staleness_report, _staleness_week, _week_windows, _weekly_gate,
 )
 
-# Resolves to the repo root locally and to the package root in the deployed
-# artifact (Vercel package root / Docker ``/app``); ``data/`` ships in every
-# deployment shape, so the staleness report default resolves everywhere.
 PACKAGE_ROOT = Path(__file__).resolve().parent.parent
 
-
-# The gate composes four independent weekly criteria into one scorecard; the
-# verbatim computation is moved from the operator CLI (scripts/beta_metrics.py).
-
-
 def _source_counts(db_module: Any, window: Window) -> dict[str, int]:
-    """Row counts of every persisted source inside the window."""
-
     def _count_rows(model):
         with db_module.session() as db_session:
-            statement = select(model.id).where(
-                model.created_at >= window.start, model.created_at <= window.end
-            )
+            statement = select(model.id).where(model.created_at >= window.start, model.created_at <= window.end)
             return len(db_session.execute(statement).scalars().all())
 
     return {
@@ -86,7 +31,6 @@ def _source_counts(db_module: Any, window: Window) -> dict[str, int]:
         "metrics_events": _count_rows(db_module.MetricsEvent),
     }
 
-
 def _retention_section(
     timeline: Any,
     windows: Sequence[Window],
@@ -95,7 +39,6 @@ def _retention_section(
     *,
     now: datetime,
 ) -> tuple[dict, list[dict], str]:
-    """The retention criterion: overall metrics, its weekly rows and its gate."""
     overall = _retention_metrics(timeline, beta_start, effective_end, now)
     weeks = []
     for index, (wk_start, wk_end) in enumerate(windows, start=1):
@@ -112,18 +55,10 @@ def _retention_section(
             }
         )
     status = overall["status"]
-    gate = (
-        "pass"
-        if status == "pass"
-        else "fail" if status == "fail" else "insufficient_data"
-    )
+    gate = ("pass" if status == "pass" else "fail" if status == "fail" else "insufficient_data")
     return overall, weeks, gate
 
-
-def _receipt_weeks(
-    db_module: Any, windows: Sequence[Window], now: datetime
-) -> list[dict]:
-    """Validation receipts per week against ``RECEIPTS_PER_WEEK``."""
+def _receipt_weeks(db_module: Any, windows: Sequence[Window], now: datetime) -> list[dict]:
     weeks = []
     for index, (wk_start, wk_end) in enumerate(windows, start=1):
         count = _receipt_count(db_module, Window(wk_start, min(now, wk_end)))
@@ -133,18 +68,12 @@ def _receipt_weeks(
                 "week": index,
                 "complete": complete,
                 "count": count,
-                "status": (
-                    ("pass" if count >= RECEIPTS_PER_WEEK else "fail")
-                    if complete
-                    else "insufficient_data"
-                ),
+                "status": (("pass" if count >= RECEIPTS_PER_WEEK else "fail") if complete else "insufficient_data"),
             }
         )
     return weeks
 
-
 def _bias_weeks(db_module: Any, windows: Sequence[Window], now: datetime) -> list[dict]:
-    """Champions the bias scan flags, per week, against ``BIAS_FLAGGED_MAX``."""
     weeks = []
     for index, (_wk_start, wk_end) in enumerate(windows, start=1):
         flagged = _bias_flagged_count(db_module, min(now, wk_end))
@@ -154,32 +83,17 @@ def _bias_weeks(db_module: Any, windows: Sequence[Window], now: datetime) -> lis
                 "week": index,
                 "complete": complete,
                 "flagged": flagged,
-                "status": (
-                    ("pass" if flagged <= BIAS_FLAGGED_MAX else "fail")
-                    if complete
-                    else "insufficient_data"
-                ),
+                "status": (("pass" if flagged <= BIAS_FLAGGED_MAX else "fail") if complete else "insufficient_data"),
             }
         )
     return weeks
 
-
-def _staleness_weeks(
-    report: dict | None,
-    checked_at: datetime | None,
-    windows: Sequence[Window],
-    now: datetime,
-) -> list[dict]:
-    """The staleness report's verdict per week."""
+def _staleness_weeks(report: dict | None, checked_at: datetime | None, windows: Sequence[Window], now: datetime,) -> list[dict]:
     weeks = []
     for index, (wk_start, wk_end) in enumerate(windows, start=1):
         complete = now >= wk_end
-        # The final week is judged at the evaluation moment so a report
-        # refreshed on the last day is not misread as post-beta.
         week_end = now if index == len(windows) else min(now, wk_end)
-        result = _staleness_week(
-            report, checked_at, wk_start, wk_end, effective_end=week_end
-        )
+        result = _staleness_week(report, checked_at, wk_start, wk_end, effective_end=week_end)
         weeks.append(
             {
                 "week": index,
@@ -190,22 +104,14 @@ def _staleness_weeks(
         )
     return weeks
 
-
 def _gate_status(gates: Mapping[str, str], beta_complete: bool) -> str:
-    """fail beats pending beats pass; pending until the beta is over."""
     if "fail" in gates.values():
         return "fail"
-    if not beta_complete or any(
-        status in {"at_risk", "insufficient_data"} for status in gates.values()
-    ):
+    if not beta_complete or any(status in {"at_risk", "insufficient_data"} for status in gates.values()):
         return "pending"
     return "pass"
 
-
-def _staleness_detail(
-    report: dict | None, checked_at: datetime | None, age_hours: float | None
-) -> str:
-    """The one-line reading of the staleness report's age."""
+def _staleness_detail(report: dict | None, checked_at: datetime | None, age_hours: float | None) -> str:
     if report is None:
         return "no staleness report on disk"
     if checked_at is None:
@@ -214,14 +120,11 @@ def _staleness_detail(
         return f"staleness report {age_hours:.1f}h old"
     return f"staleness report {age_hours:.1f}h old (SLA {STALE_MAX_HOURS}h)"
 
-
 def _cache_context(db_module: Any) -> dict:
-    """The result cache's stats, or the reason they are unavailable."""
     try:
         return db_module.cache_stats()
     except Exception:
         return {"error": "cache stats unavailable"}
-
 
 def compute_scorecard(
     *,
@@ -231,30 +134,14 @@ def compute_scorecard(
     staleness_path: str | Path | None = None,
     db_module: ModuleType | None = None,
 ) -> dict[str, Any]:
-    """Compute the beta scorecard with the PASS/FAIL gate.
-
-    ``now`` defaults to the current UTC time and ``beta_start`` to 14 days
-    before it; both are normalized to naive UTC.  ``staleness_path``
-    defaults to ``data/staleness.json`` (what ``/api/staleness`` serves).
-    ``db_module`` exists so tests can inject the isolated SQLite-backed
-    module; production callers omit it.
-    """
     db_module = db_module or db
     now = _naive_utc(now)
-    beta_start = (
-        _naive_utc(beta_start)
-        if beta_start is not None
-        else now - timedelta(days=BETA_WINDOW_DAYS)
-    )
+    beta_start = (_naive_utc(beta_start) if beta_start is not None else now - timedelta(days=BETA_WINDOW_DAYS))
     weeks = max(1, int(weeks))
     beta_end = beta_start + timedelta(days=7 * weeks)
     effective_end = min(now, beta_end)
     windows = _week_windows(beta_start, weeks)
-    report_path = (
-        Path(staleness_path)
-        if staleness_path is not None
-        else PACKAGE_ROOT / "data" / "staleness.json"
-    )
+    report_path = (Path(staleness_path) if staleness_path is not None else PACKAGE_ROOT / "data" / "staleness.json")
     report = _staleness_report(report_path)
     checked_at = _checked_at_naive(report)
 
@@ -265,9 +152,7 @@ def compute_scorecard(
     source_counts = _source_counts(db_module, beta_window)
     receipts_total = _receipt_count(db_module, beta_window)
 
-    retention_overall, retention_weeks, retention_gate = _retention_section(
-        timeline, windows, beta_start, effective_end, now=now
-    )
+    retention_overall, retention_weeks, retention_gate = _retention_section(timeline, windows, beta_start, effective_end, now=now)
     receipt_weeks = _receipt_weeks(db_module, windows, now)
     bias_weeks = _bias_weeks(db_module, windows, now)
     staleness_weeks = _staleness_weeks(report, checked_at, windows, now)
@@ -281,18 +166,10 @@ def compute_scorecard(
     gate_status = _gate_status(gates, beta_complete)
 
     cache = _cache_context(db_module)
-    age_hours = (
-        round((now - checked_at).total_seconds() / 3600.0, 2)
-        if checked_at is not None
-        else None
-    )
+    age_hours = (round((now - checked_at).total_seconds() / 3600.0, 2) if checked_at is not None else None)
     missed_weeks = {
         name: sum(1 for week in week_rows if week["status"] == "fail")
-        for name, week_rows in (
-            ("receipts", receipt_weeks),
-            ("bias", bias_weeks),
-            ("staleness", staleness_weeks),
-        )
+        for name, week_rows in (("receipts", receipt_weeks), ("bias", bias_weeks), ("staleness", staleness_weeks),)
     }
 
     return {
@@ -332,10 +209,7 @@ def compute_scorecard(
                 "status": gates["bias"],
                 "value": bias_weeks[-1]["flagged"] if bias_weeks else 0,
                 "threshold": BIAS_FLAGGED_MAX,
-                "detail": (
-                    "champions flagged by the systematic-bias scan "
-                    f"(n>={BIAS_MIN_RECEIPTS}, |bias| > {BIAS_MAX_PERCENT:.0f}%)"
-                ),
+                "detail": ("champions flagged by the systematic-bias scan " f"(n>={BIAS_MIN_RECEIPTS}, |bias| > {BIAS_MAX_PERCENT:.0f}%)"),
                 "weeks": bias_weeks,
             },
             "staleness": {
@@ -357,10 +231,6 @@ def compute_scorecard(
             "status": gate_status,
             "rule": _GATE_RULE,
             "missed_weeks": missed_weeks,
-            "verdict": {
-                "pass": "PASS",
-                "pending": "PENDING",
-                "fail": "FAIL",
-            }[gate_status],
+            "verdict": {"pass": "PASS", "pending": "PENDING", "fail": "FAIL"}[gate_status],
         },
     }

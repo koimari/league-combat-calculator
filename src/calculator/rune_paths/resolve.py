@@ -1,19 +1,3 @@
-"""Resolve's minor runes.
-
-Resolve is the durability path, and durability is mostly the half the pair
-engine holds no channel for: it prices one attacker's outgoing damage against
-one target, so a shield, a heal and a damage reduction compile to a refusal
-carrying the reason.
-
-Some are not refusals. Overgrowth's stacks buy maximum health, which the
-fight's stat block reads. Conditioning's and Unflinching's RESISTANCES land
-in the same armor and magic-resistance fold an item's do, and a champion
-scaling off bonus armor or bonus magic resistance prices more damage for
-them: the grant reaches the fight through the scaling door. It does not reach
-a durability one, because the holder's own damage taken carries no resistance
-term, and both runes' disclosures say so.
-"""
-
 from collections.abc import Callable, Mapping
 from typing import Any
 
@@ -21,48 +5,20 @@ from ..ability_spec import Disposition
 from ..champions.inputs import champion_stat
 from ..item_effects import DamageInputs
 from ..rune_effects import (
-    RuneEffect,
-    RuneHealEffect,
-    RuneHealTrigger,
-    RuneOption,
-    RunePlatingEffect,
-    RuneProcEffect,
-    RuneRegenerationEffect,
-    RuneStat,
-    RuneMultiStatGrantEffect,
-    RuneOptionKind,
-    RuneStatContext,
-    RuneStatGrantEffect,
-    RuneTrigger,
-    RuneValues,
-    at_level,
-    breakdown_key,
-    display_name,
-    no_damage_compiler,
-    pure_adaptive_type,
-    required_leveling,
-    stack_count_option,
+    RuneEffect, RuneHealEffect, RuneHealTrigger, RuneOption, RunePlatingEffect, RuneProcEffect, RuneRegenerationEffect, RuneStat,
+    RuneMultiStatGrantEffect, RuneOptionKind, RuneStatContext, RuneStatGrantEffect, RuneTrigger, RuneValues, at_level,
+    breakdown_key, display_name, no_damage_compiler, pure_adaptive_type, required_leveling, stack_count_option,
 )
 
-#: Overgrowth's stacks are minions and monsters that died near the holder
-#: over a game this one fight does not simulate, so the count is an option
-#: whose default is the un-stacked state.
 _STACKS = "stacks"
 
-
 def _stack_threshold(name: str, effects: RuneValues) -> int:
-    """The stack count a rune names as its own threshold."""
     threshold = int(effects.number("stack_threshold"))
     if threshold < 1:
-        raise KeyError(
-            f"RUNE_EFFECTS[{name!r}] stack_threshold is {threshold} and "
-            "bounds nothing — wiki parse degraded"
-        )
+        raise KeyError(f"RUNE_EFFECTS[{name!r}] stack_threshold is {threshold} and " "bounds nothing — wiki parse degraded")
     return threshold
 
-
 def _compile_overgrowth(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Overgrowth: permanent maximum health, one share per stack."""
     name = "Overgrowth"
     effects = RuneValues(name, entry.get("effects", {}))
     per_stack = effects.number("bonus_health")
@@ -89,15 +45,7 @@ def _compile_overgrowth(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
-
 def _compile_font_of_life(entry: Mapping[str, Any]) -> RuneHealEffect:
-    """Compile Font of Life: a heal for slowing or immobilizing a champion.
-
-    Both halves it needed now exist and meet here: the impaired stream (read
-    from the impairing side — the same reviewed marker Cheap Shot is paid
-    off) and the rune heal channel. Its ally half stays withheld twice over,
-    because the pair engine prices one attacker and has no ally to heal.
-    """
     name = "Font of Life"
     effects = RuneValues(name, entry.get("effects", {}))
     melee = required_leveling(name, effects, "heal_melee_ranged_leveling", 0)
@@ -124,32 +72,15 @@ def _compile_font_of_life(entry: Mapping[str, Any]) -> RuneHealEffect:
         ),
     )
 
-
 def _compile_shield_bash(entry: Mapping[str, Any]) -> RuneProcEffect:
-    """Compile Shield Bash: the attack after a self-shield hits harder.
-
-    The one Resolve rune whose damage the pair engine can reach, now that a
-    trigger stream watches the ``self_shield_events`` champion modules and
-    the Eclipse item family publish. Two of its three terms are priced — the
-    level table and its share of the holder's bonus health — and the third,
-    a share of the shield's own amount, varies proc by proc while one
-    breakdown row prices one number, so it is disclosed rather than
-    averaged.
-    """
     name = "Shield Bash"
     effects = RuneValues(name, entry.get("effects", {}))
     base_by_level = required_leveling(name, effects)
-    bonus_health_ratio, shield_ratio = effects.numbers(
-        "bonus_health_ratio", "shield_amount_ratio"
-    )
+    bonus_health_ratio, shield_ratio = effects.numbers("bonus_health_ratio", "shield_amount_ratio")
 
     def raw(inputs: DamageInputs) -> float:
-        bonus_health = champion_stat(inputs.champion_stats, "health") - champion_stat(
-            inputs.champion_stats, "base_health"
-        )
-        return at_level(base_by_level, inputs.level) + bonus_health_ratio * max(
-            0.0, bonus_health
-        )
+        bonus_health = champion_stat(inputs.champion_stats, "health") - champion_stat(inputs.champion_stats, "base_health")
+        return at_level(base_by_level, inputs.level) + bonus_health_ratio * max(0.0, bonus_health)
 
     return RuneProcEffect(
         rune_name=name,
@@ -157,8 +88,6 @@ def _compile_shield_bash(entry: Mapping[str, Any]) -> RuneProcEffect:
         display_name=display_name(name),
         stacks_required=1,
         stack_window_seconds=None,
-        # No cooldown of its own: each shield arms exactly one attack, and
-        # the shield stream is what limits the count.
         cooldown_seconds=0.0,
         proc_delay_seconds=0.0,
         raw_damage=raw,
@@ -177,31 +106,14 @@ def _compile_shield_bash(entry: Mapping[str, Any]) -> RuneProcEffect:
         ),
     )
 
-
-#: Conditioning's clock is a fact about when the fight happens, which the
-#: request does not carry, so the minute is an option the way Gathering
-#: Storm's is. Its own sentence names the one boundary that matters.
 _GAME_MINUTE = "game_minute"
 _CONDITIONING_MINUTE = 12.0
-#: The game's own length has no cap the cache states; this is the range the
-#: option accepts, wide enough to hold any Summoner's Rift game.
 _MINUTE_BOUNDS = (0.0, 60.0)
 
-
 def _compile_conditioning(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Conditioning: bonus resistances once the game is long enough.
-
-    The flat halves land in the holder's own armor and magic resistance, and
-    a champion scaling off bonus armor or bonus magic resistance prices more
-    damage for them, so they are a stat. The percent half is disclosed rather
-    than priced: it multiplies TOTAL resistances, and the stat fold has no
-    percent-of-total resist channel for either an item or a rune to use.
-    """
     name = "Conditioning"
     effects = RuneValues(name, entry.get("effects", {}))
-    armor, magic_resist, total_share = effects.numbers(
-        "flat_bonus_armor", "flat_bonus_magic_resistance", "total_resist_percent"
-    )
+    armor, magic_resist, total_share = effects.numbers("flat_bonus_armor", "flat_bonus_magic_resistance", "total_resist_percent")
 
     def amounts(context: RuneStatContext) -> dict[RuneStat, float]:
         minute = context.option(name, _GAME_MINUTE, _MINUTE_BOUNDS[0])
@@ -233,27 +145,12 @@ def _compile_conditioning(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
-
-#: Unflinching's gate is whether enemies are holding the holder in crowd
-#: control, which the fight decides inside its survival walk, after the stat
-#: block that would carry the grant is already resolved. So it is a switch
-#: with a disclosed default, the shape Absolute Focus's health gate uses.
 _CROWD_CONTROLLED = "crowd_controlled"
 
-
 def _compile_unflinching(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
-    """Compile Unflinching: bonus resistances while enemies hold the holder.
-
-    Same channel as Conditioning and the same reading of what it buys: a
-    champion scaling off bonus armor or bonus magic resistance prices more
-    damage for them, and the holder's own damage taken carries no resistance
-    term either way.
-    """
     name = "Unflinching"
     effects = RuneValues(name, entry.get("effects", {}))
-    armor, magic_resist = effects.numbers(
-        "flat_bonus_armor", "flat_bonus_magic_resistance"
-    )
+    armor, magic_resist = effects.numbers("flat_bonus_armor", "flat_bonus_magic_resistance")
 
     def amounts(context: RuneStatContext) -> dict[RuneStat, float]:
         if not context.option(name, _CROWD_CONTROLLED, 0.0):
@@ -282,15 +179,7 @@ def _compile_unflinching(entry: Mapping[str, Any]) -> RuneMultiStatGrantEffect:
         ),
     )
 
-
 def _compile_revitalize(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
-    """Compile Revitalize: heal and shield power on every recovery.
-
-    The consumer was always there. ``healing_reduction`` builds one factor
-    from ``heal_and_shield_power_percent`` and every heal and shield the
-    holder applies is multiplied by it, so an item's grant already reached
-    them; the rune stat set simply had no member to land in.
-    """
     name = "Revitalize"
     effects = RuneValues(name, entry.get("effects", {}))
     power, low_amp, low_gate = effects.numbers(
@@ -319,11 +208,7 @@ def _compile_revitalize(entry: Mapping[str, Any]) -> RuneStatGrantEffect:
         ),
     )
 
-
-#: The Resolve runes that book no damage: disposition, the reason that
-#: becomes the receipt, and any further half this engine refuses.
 _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
-    # Demolish's damage is real and sourced; its target is not a champion.
     "Demolish": (
         Disposition.WITHHELD,
         "its empowered attack damages turrets, and the fight's whole target "
@@ -337,18 +222,7 @@ _NO_DAMAGE: dict[str, tuple[Disposition, str, tuple[str, ...]]] = {
     ),
 }
 
-
 def _compile_bone_plating(entry: Mapping[str, Any]) -> RunePlatingEffect:
-    """Compile Bone Plating: a flat cut off the next hits the holder takes.
-
-    Its refusal named the direction of a channel, and the direction was
-    only half of what was wrong with the fit. The item field it pointed at
-    is one number read off a target and applied to every packet; this rune
-    arms on a hit, pays a counted few after it, and then waits out a
-    cooldown. None of that fits a target field, and all of it fits the
-    survival walk, which holds the incoming packets in order with their
-    times. So the rune is priced there and the item field is left alone.
-    """
     name = "Bone Plating"
     effects = RuneValues(name, entry.get("effects", {}))
     top = RuneValues(name, entry)
@@ -387,27 +261,10 @@ def _compile_bone_plating(entry: Mapping[str, Any]) -> RunePlatingEffect:
         ),
     )
 
-
 def _compile_second_wind(entry: Mapping[str, Any]) -> RuneRegenerationEffect:
-    """Compile Second Wind: a share of missing health, after an incoming hit.
-
-    Its refusal was right about where the blocker was and wrong about how
-    far it went. There was no rune trigger for damage TAKEN, and there was
-    a lane: the survival walk holds the packets the holder received and
-    already arms a regeneration window off one of them for Doran's Shield.
-    What the rune vocabulary lacked was a kind that could be armed there,
-    and the cache lacked both of the rune's numbers.
-
-    The window is armed once and re-armed only after it has run out. A hit
-    inside a running window refreshes it in game and restarts the clock on
-    a share of the missing health the fight has grown since, which is more
-    than this pays, so the reading is a FLOOR and its receipt says so.
-    """
     name = "Second Wind"
     effects = RuneValues(name, entry.get("effects", {}))
-    ratio, duration = effects.numbers(
-        "missing_health_regen_ratio", "missing_health_regen_duration_seconds"
-    )
+    ratio, duration = effects.numbers("missing_health_regen_ratio", "missing_health_regen_duration_seconds")
     if ratio <= 0.0 or duration <= 0.0:
         raise KeyError(
             f"RUNE_EFFECTS[{name!r}] states a {ratio:g} share over "
@@ -435,7 +292,6 @@ def _compile_second_wind(entry: Mapping[str, Any]) -> RuneRegenerationEffect:
         ),
     )
 
-
 COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     "Conditioning": _compile_conditioning,
     "Revitalize": _compile_revitalize,
@@ -445,10 +301,7 @@ COMPILERS: dict[str, Callable[[Mapping[str, Any]], RuneEffect]] = {
     "Shield Bash": _compile_shield_bash,
     "Second Wind": _compile_second_wind,
     "Bone Plating": _compile_bone_plating,
-    **{
-        name: no_damage_compiler(name, *declaration)
-        for name, declaration in _NO_DAMAGE.items()
-    },
+    **{name: no_damage_compiler(name, *declaration) for name, declaration in _NO_DAMAGE.items()},
 }
 
 OPTIONS: dict[str, tuple[RuneOption, ...]] = {
@@ -487,8 +340,6 @@ OPTIONS: dict[str, tuple[RuneOption, ...]] = {
             "Overgrowth stacks",
             "How many Overgrowth stacks the holder has earned; each is worth "
             "its share of maximum health.",
-            # Overgrowth stacks indefinitely in game and states no maximum;
-            # the option stops at the threshold its description names.
             ceiling_key="stack_threshold",
         ),
     ),

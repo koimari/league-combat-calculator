@@ -79,8 +79,8 @@ from lolstaticdata.champions.__main__ import get_ability_filenames
 from lolstaticdata.champions.pull_champions_dragons import get_ability_url
 from lolstaticdata.champions.pull_champions_wiki import LolWikiDataHandler
 
-from .data_fetcher import DEFAULT_DATA_DIR
-from .data_registry import write_runtime_cache
+from src.calculator.data_fetcher import DEFAULT_DATA_DIR
+from src.calculator.data_registry import write_runtime_cache
 from .item_source_merge import merge_item_sources
 from .rune_pull import update_runes
 from .wiki_fetch import download_page

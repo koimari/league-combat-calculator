@@ -1,19 +1,3 @@
-"""Zed: slot map for the archetype engine.
-
-R (Death Mark) is a damage-storage mechanic, not a flat hit.  Its cached row is
-"100% AD (+ 25 / 40 / 55% of damage stored)", and a single attribute read
-resolves only the first modifier, because "% of damage stored" is not a stat
-scaling, which prices the mark as a flat AD hit.  The slot reads BOTH: the mark
-detonates for 100% AD plus a ranked share of the pre-mitigation damage Zed dealt
-during it.  One rotation prices the stored pool as the raw spell damage of Q and
-E, read from ``ctx.results``; basic attacks and Shadow copies are not tracked in
-the ability parse.  The detonation lands 3 seconds after the cast.
-Q (Razor Shuriken) prices one enemy-champion hit; its 60%-reduced second-target
-branch is not the single-target model.
-E (Shadow Slash) is a plain "Physical Damage" read, and P (Contempt for the
-Weak) and W (Living Shadow) are explicit no-damage slots.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
@@ -25,34 +9,17 @@ from .module_helpers import no_damage_parser, ranked_slot
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_value
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# Death Mark detonates at the binary RDeathMarkDuration; the wiki prose
-# corroborates ("renders the target Marked for Death for 3 seconds",
-# "detonating at the end of the duration").
 _ZED_R_SPELL = spell_object("Zed", "ZedR")
 _DEATH_MARK_DETONATION_DELAY = data_value(_ZED_R_SPELL, "RDeathMarkDuration")
 
-
 @ranked_slot
-def _death_mark(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: 100% AD + 25/40/55% of the mark's stored pre-mitigation damage."""
+def _death_mark(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    # Leveling row "Physical Damage": modifier 0 = 100 (% AD), modifier 1
-    # = 25 / 40 / 55 (% of damage stored).  Read each modifier's raw value
-    # directly; the "% AD" unit resolves 100 -> 1.0 x total AD, while
-    # "% of damage stored" has no stat the scaling layer can resolve.
     ad_percent = extract_value(ability, "Physical Damage", rank, 0)
     stored_percent = extract_value(ability, "Physical Damage", rank, 1)
     ad_damage = (ad_percent / 100.0) * float(ctx.stat("attack_damage"))
 
-    # The stored pool: pre-mitigation raw spell damage the fight rotation
-    # prices for the kit's damaging abilities (Q + E).  R is evaluated
-    # after Q/E in the slot map, so their entries are already in
-    # ``ctx.results`` (the engine guarantees cross-slot reads within a
-    # phase for later-listed slots).
     stored_pool = 0.0
     for slot in ("Q", "E"):
         entry = ctx.results.get(slot)
@@ -67,13 +34,7 @@ def _death_mark(
         extract_cooldown(ability, rank),
         total,
         "physical",
-        parts=(
-            DamagePart(
-                "physical",
-                total,
-                time_offset=_DEATH_MARK_DETONATION_DELAY,
-            ),
-        ),
+        parts=(DamagePart("physical", total, time_offset=_DEATH_MARK_DETONATION_DELAY,),),
         detail=(
             f"100% AD ({ad_damage:.2f}) + {stored_percent:g}% of stored "
             f"pre-mitigation spell damage ({stored_damage:.2f}); detonates "
@@ -81,53 +42,20 @@ def _death_mark(
         ),
     )
 
-
-ASSUMPTIONS = [
-    "R (Death Mark) stores the fight rotation's pre-mitigation spell damage, Q + E "
-    "raw totals.",
-    "Basic attacks and Shadow copies are not tracked in the ability parse, so they "
-    "are excluded.",
-    "The mark detonates 3 seconds after cast ('Marked for Death for 3 "
-    "seconds ... detonating at the end of the duration').",
-    "Q prices one enemy-champion hit; the 60%-reduced beyond-first-target "
-    "branch is not the single-target model.",
-    "P and W deal no enemy damage and are explicit no-damage slots.",
-]
-
-SOURCES = load_champion_sources("Zed")
-
 SLOTS = {
     "P": no_damage_parser(
         "P",
         "Contempt for the Weak is a % max-HP on-hit rider on basic attacks; "
         "no separate enemy-damage formula is priced for the passive slot.",
     ),
-    # One shuriken, one slash — neither packet has a travel or tick phase
-    # to place, which is what carries the cast into the event ledger.
-    "Q": simple_damage(
-        attr="Physical Damage",
-        dmg_type="physical",
-        event_order_certified="single_hit",
-    ),
-    "W": no_damage_parser(
-        "W",
-        "Living Shadow is a shadow/utility placement; no enemy damage.",
-    ),
-    "E": simple_damage(
-        attr="Physical Damage",
-        dmg_type="physical",
-        event_order_certified="single_hit",
-    ),
+    "Q": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
+    "W": no_damage_parser("W", "Living Shadow is a shadow/utility placement; no enemy damage.",),
+    "E": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
     "R": _death_mark,
 }
 
 MODULE_COVERAGE = coverage(no_damage="PW")
 
-OPTIONS: list[dict[str, Any]] = []
-
-# The revision these declarations were read from, the parent entry SOURCES
-# publishes. ``cast_dependency`` validates the ``<wiki url>@<revision_id>``
-# shape on every declaration.
 _WIKI_SOURCE = "https://wiki.leagueoflegends.com/en-us/Zed@4026038"
 
 _SHADOW_MIMICS_Q_AND_E = (
@@ -139,39 +67,11 @@ _SHADOW_MIMICS_Q_AND_E = (
     "placement for the kit it models to be the kit Zed casts."
 )
 
-# Head only. W first is the mechanic above; the rest of the seed
-# order — E before Q, R last — is a DPS and scheduling preference no
-# declaration can honestly express, so the resolver's hand seed keeps it.
-# R in particular is deliberately undeclared: Marked for Death stores the
-# damage dealt *during* the mark, so the wiki puts R first while this
-# module prices it last off Q and E's raw totals with a 3-second
-# detonation offset. Neither direction is a dependency both surfaces
-# would agree to, and a declaration that contradicts one of them is worse
-# than the seed it would retire.
 CAST_DEPENDENCIES = (
-    CastDependency(
-        slot="Q",
-        requires="W",
-        kind="damage_enabler",
-        reason=_SHADOW_MIMICS_Q_AND_E,
-        source=_WIKI_SOURCE,
-    ),
-    CastDependency(
-        slot="E",
-        requires="W",
-        kind="damage_enabler",
-        reason=_SHADOW_MIMICS_Q_AND_E,
-        source=_WIKI_SOURCE,
-    ),
+    CastDependency(slot="Q", requires="W", kind="damage_enabler", reason=_SHADOW_MIMICS_Q_AND_E, source=_WIKI_SOURCE,),
+    CastDependency(slot="E", requires="W", kind="damage_enabler", reason=_SHADOW_MIMICS_Q_AND_E, source=_WIKI_SOURCE,),
 )
 
-# Razor Shuriken only "deals physical damage to enemies hit"; Shadow Slash
-# is "Zed slashes to deal physical damage to nearby enemies" and its slow
-# belongs to a different caster — "enemies hit by a *Shadow's* slash are
-# slowed for 1.5 seconds", and the Shadow's copies are outside this
-# module's single-instance pricing; Death Mark only stores and detonates
-# damage.  P is the on-hit execute rider and W is the Shadow placement;
-# both are explicit no-damage slots.
 MODULE_CC = {"Q": "none", "E": "none", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities = build_parser(SLOTS, "Zed", cc_kinds=MODULE_CC)

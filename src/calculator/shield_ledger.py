@@ -1,34 +1,10 @@
-"""One authoritative shield/health transition for every damage instance.
-
-Absorption order and state mutation live here and nowhere else.  Every walk
-in the calculator drives :func:`absorb`: the two ordered damage walks in
-``damage.py`` and the one survival kernel in ``survival/transitions.py``
-that both the receipt and compiled-score compositions run.  They differ
-only in where the :class:`ShieldPools` they mutate is stored.
-
-Adding a shield mechanic or changing absorption order is one edit here.
-"""
-
 from __future__ import annotations
 
 from typing import Any, NamedTuple
 
-from .shield_pools import (
-    GENERAL,
-    LIFELINE,
-    MAGIC,
-    PHYSICAL,
-    Absorption,
-    ShieldPools,
-    _read_pool,
-    _write_pool,
-    expire_timed,
-    grant,
-)
-
+from .shield_pools import (GENERAL, LIFELINE, MAGIC, PHYSICAL, Absorption, ShieldPools, _read_pool, _write_pool, expire_timed, grant,)
 
 def _apply_to_health(pools: Any, amount: float) -> tuple[float, float]:
-    """Take ``amount`` out of health; returns ``(applied, overkill)``."""
     applied_to_health = min(amount, pools.health)
     overkill = max(0.0, amount - applied_to_health)
     pools.health = max(0.0, pools.health - applied_to_health)
@@ -36,27 +12,7 @@ def _apply_to_health(pools: Any, amount: float) -> tuple[float, float]:
     pools.overkill += overkill
     return applied_to_health, overkill
 
-
-def absorb(
-    pools: ShieldPools,
-    damage: float,
-    damage_type: str,
-    event_time: float,
-    *,
-    healing_factor: float = 1.0,
-) -> Absorption:
-    """Apply one post-mitigation damage instance to a defender's pools.
-
-    The order is: lapsed grants expire, the damage type's own pool absorbs,
-    Lifelines arm against the damage still coming, the general pool absorbs,
-    and whatever is left reaches health -- damage past health being overkill
-    rather than more effective HP.
-
-    ``healing_factor`` is the defender's live healing multiplier at this
-    instant: a Lifeline's heal is healing, so a Grievous window open when it
-    arms cuts it exactly as it cuts an authored heal.  A walk with no wound
-    model leaves it at 1.0 and the arithmetic is unchanged.
-    """
+def absorb(pools: ShieldPools, damage: float, damage_type: str, event_time: float, *, healing_factor: float = 1.0,) -> Absorption:
     if (
         not pools.timed
         and pools.threshold_shield is None
@@ -65,9 +21,6 @@ def absorb(
         and pools.physical_shield == 0.0
         and pools.general_shield == 0.0
     ):
-        # Nothing can absorb and no Lifeline can arm: the transition is the
-        # bare health subtraction, bit-identical to the full path below with
-        # every pool at zero.  This is the optimizer walk's dominant state.
         pools.damage_taken += damage
         applied_to_health, overkill = _apply_to_health(pools, damage)
         return Absorption(0.0, applied_to_health, overkill)
@@ -100,9 +53,6 @@ def absorb(
         pools.shield_absorbed += used
         absorbed += used
 
-    # Drain existing general shields BEFORE checking Lifeline thresholds:
-    # an existing Barrier/Locket/Eclipse shield absorbs incoming damage before
-    # HP can cross the Lifeline threshold (proven in formal/ShieldLifecycle.tla).
     if timed:
         used = _drain(pools, GENERAL, remaining)
     else:
@@ -115,11 +65,8 @@ def absorb(
 
     armed = None
     if pools.threshold_shield is not None or pools.threshold_health is not None:
-        armed = _arm_thresholds(
-            pools, remaining, damage_type, event_time, healing_factor=healing_factor
-        )
+        armed = _arm_thresholds(pools, remaining, damage_type, event_time, healing_factor=healing_factor)
         if armed.shield_pool is not None:
-            # A newly armed Lifeline blocks the very hit that armed it.
             used = _drain(pools, armed.shield_pool, remaining)
             remaining -= used
             pools.shield_absorbed += used
@@ -141,10 +88,7 @@ def absorb(
         threshold_health_reduced=armed.health_reduced,
     )
 
-
 class _Armed(NamedTuple):
-    """Which Lifelines this instance armed, for the caller's receipt row."""
-
     shield_pool: str | None = None
     shield_expires_at: float | None = None
     health_triggered: bool = False
@@ -152,25 +96,9 @@ class _Armed(NamedTuple):
     health_healed: float = 0.0
     health_reduced: float = 0.0
 
-
 _NOTHING_ARMED = _Armed()
 
-
-def _arm_thresholds(
-    pools: ShieldPools,
-    remaining: float,
-    damage_type: str,
-    event_time: float,
-    *,
-    healing_factor: float = 1.0,
-) -> _Armed:
-    """Arm whichever Lifelines this damage would carry past their threshold.
-
-    Both conditions read the health the defender still has, so a shield and
-    a bonus-health Lifeline on the same defender judge the same crossing.
-    The sourced wording is "damage that would reduce you *below*" the
-    threshold, so damage landing exactly on it does not arm.
-    """
+def _arm_thresholds(pools: ShieldPools, remaining: float, damage_type: str, event_time: float, *, healing_factor: float = 1.0,) -> _Armed:
     shield = pools.threshold_shield
     health = pools.threshold_health
     shield_due = (
@@ -197,15 +125,11 @@ def _arm_thresholds(
     if shield_due:
         granted = shield.amount
         if pools.venom_factor < 1.0 and shield.damage_type != MAGIC:
-            # Venom cuts non-magic shields the target gains; this hit's venom
-            # was applied before the Lifeline check.
             granted *= pools.venom_factor
         shield.triggered = True
         shield.amount = 0.0
         shield_pool = GENERAL if shield.damage_type == "all" else shield.damage_type
-        expires_at = (
-            event_time + shield.duration if shield.duration > 0.0 else float("inf")
-        )
+        expires_at = (event_time + shield.duration if shield.duration > 0.0 else float("inf"))
         shield.expired_at = expires_at
         grant(pools, granted, pool=shield_pool, expires_at=expires_at, source=LIFELINE)
 
@@ -217,13 +141,8 @@ def _arm_thresholds(
         pools.health += health.bonus
         health.triggered = True
         health.expires_at = event_time + health.duration
-        # The bonus health is a grant, not healing, so a Grievous window
-        # leaves it alone and cuts only the heal beside it.
         heal = health.heal * healing_factor
         reduced = health.heal - heal
-        # The heal lands before the crossing damage, so it can only take the
-        # health the defender was already missing.  Whatever the sourced heal
-        # has left over is the caller's heal author to deliver.
         healed = min(heal, max(0.0, pools.max_health - pools.health))
         pools.health += healed
     return _Armed(
@@ -235,14 +154,7 @@ def _arm_thresholds(
         health_reduced=reduced,
     )
 
-
 def _drain(pools: ShieldPools, pool: str, remaining: float) -> float:
-    """Absorb from one pool, earliest-expiring grants before untimed ones.
-
-    Lifeline-sourced absorption is credited to ``threshold_absorbed`` rather
-    than to the pool the grant sits in, so the two stay separately reportable
-    and the grand total counts each unit exactly once.
-    """
     total, credited = _read_pool(pools, pool)
     absorbed = 0.0
     for shield in sorted(pools.timed, key=lambda entry: entry.expires_at):

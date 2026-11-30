@@ -1,5 +1,3 @@
-"""The grants an authored takedown, heal, shield or control mark arms."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -13,9 +11,7 @@ from .support_context import SupportCtx, _ControlMoment, _TriggerMoment
 from .support_event_view import _cc_ability_label, _cc_mark_subjects
 from .trigger_stream import CcClass
 
-
 def _life_from_death_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
-    """Cryptbloom's nova heal, one packet per recipient per authored takedown."""
     nova = ctx.producer(AllyProducer.LIFE_FROM_DEATH)
     if nova is None:
         return []
@@ -46,9 +42,7 @@ def _life_from_death_packets(ctx: SupportCtx) -> list[dict[str, Any]]:
         )
     return packets
 
-
 def _sanctify_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
-    """Ardent Censer's attack speed and on-hit magic, to holder and healed ally."""
     sanctify = moment.ctx.producer(AllyProducer.SANCTIFY)
     if sanctify is None:
         return []
@@ -69,9 +63,7 @@ def _sanctify_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
         for recipient in (attacker, moment.target)
     ]
 
-
 def _rapids_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
-    """Staff of Flowing Water's ability power and haste, to holder and ally."""
     rapids = moment.ctx.producer(AllyProducer.RAPIDS)
     if rapids is None:
         return []
@@ -92,9 +84,7 @@ def _rapids_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
         for recipient in (attacker, moment.target)
     ]
 
-
 def _starlit_grace_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
-    """Moonstone Renewer's chain, to the nearest other wounded ally."""
     starlit_grace = moment.ctx.producer(AllyProducer.STARLIT_GRACE)
     if starlit_grace is None:
         return []
@@ -104,16 +94,8 @@ def _starlit_grace_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     target = moment.target
     time = moment.time
     packets: list[dict[str, Any]] = []
-    candidates = [
-        actor for actor in allies if actor.participant_id != target.participant_id
-    ]
+    candidates = [actor for actor in allies if actor.participant_id != target.participant_id]
     chain_target = candidates[0] if candidates else target
-    # A kind computed from the trigger at runtime is a kind no
-    # static reader can resolve.  Starlit Grace declares *two*
-    # packets, one per kind it chains,
-    # and the trigger selects between them.  A third kind is a stop
-    # rather than a packet nothing declared; ``_support_triggers``
-    # admits only heal and shield, so no live trigger can reach it.
     chained = _CHAIN_KINDS[str(trigger.get("kind", "shield"))]
     starlit_grace.declared(chained)
     fraction = starlit_grace.value(_CHAIN_FRACTION_KEYS[chained])
@@ -132,9 +114,7 @@ def _starlit_grace_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     )
     return packets
 
-
 def _dream_bubble_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
-    """Dream Maker's two bubbles, the damage reduction and the on-hit magic."""
     blue_bubble = moment.ctx.producer(AllyProducer.BLUE_BUBBLE)
     purple_bubble = moment.ctx.producer(AllyProducer.PURPLE_BUBBLE)
     if blue_bubble is None or purple_bubble is None:
@@ -151,31 +131,12 @@ def _dream_bubble_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
                 time=time,
                 kind=PacketKind.DAMAGE_MODIFIER.value,
                 source="Dream Maker — Blue Dream Bubble",
-                amount=_ramp_value(
-                    blue_bubble,
-                    "blue_reduction_min",
-                    holder=attacker,
-                    recipient=target,
-                ),
+                amount=_ramp_value(blue_bubble, "blue_reduction_min", holder=attacker, recipient=target,),
                 duration=blue_bubble.value("dream_duration"),
                 damage_reduction=True,
                 next_event_only=True,
-                # "reduces the damage of the next *attack or spell*
-                # they receive": every damage class, but only two
-                # attack classes.  This is the one producer whose
-                # own text matches the walk's delivery gate — the
-                # gate is this restriction, generalised to five
-                # mechanics that never claimed it.
                 damage_classes=frozenset(DamageClass),
-                attack_classes=frozenset(
-                    {AttackClass.BASIC_ATTACK, AttackClass.ABILITY}
-                ),
-                # No pair engine prices Blue Dream Bubble: it shields
-                # an *ally* against the next hit from anyone, which is
-                # a roster fact with no pair-local restriction, and
-                # ``item_coverage`` already records that the item is
-                # outside the holder's own TDD.  So there is no
-                # pair-side half to skip and no owner to declare.
+                attack_classes=frozenset({AttackClass.BASIC_ATTACK, AttackClass.ABILITY}),
                 authority=Authority.COUPLED_ONLY,
             ),
             _packet(
@@ -184,12 +145,7 @@ def _dream_bubble_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
                 time=time,
                 kind="on_hit_magic",
                 source="Dream Maker — Purple Dream Bubble",
-                amount=_ramp_value(
-                    purple_bubble,
-                    "purple_magic_min",
-                    holder=attacker,
-                    recipient=target,
-                ),
+                amount=_ramp_value(purple_bubble, "purple_magic_min", holder=attacker, recipient=target,),
                 duration=purple_bubble.value("dream_duration"),
                 next_event_only=True,
             ),
@@ -197,15 +153,7 @@ def _dream_bubble_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
     )
     return packets
 
-
 def _soul_siphon_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
-    """Echoes of Helia's stored Soul Charges, spent on one qualifying trigger.
-
-    Soul Charges read every authored row's raw number, so this block reads
-    the damage stream whole rather than the stack ledgers' filtered view, and
-    reads it off the bus, where a row that is not a Mapping cannot reach a
-    ``.get`` at all.
-    """
     soul_siphon = moment.ctx.producer(AllyProducer.SOUL_SIPHON)
     if soul_siphon is None:
         return []
@@ -233,9 +181,7 @@ def _soul_siphon_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
         )
     return packets
 
-
 def _consonance_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
-    """Diadem of Songs' heal, to the nearest most wounded ally."""
     consonance = moment.ctx.producer(AllyProducer.CONSONANCE)
     if consonance is None:
         return []
@@ -255,9 +201,7 @@ def _consonance_packets(moment: _TriggerMoment) -> list[dict[str, Any]]:
         )
     ]
 
-
 def _fanfare_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
-    """Bandlepipes' move speed for the holder and attack speed for the team."""
     fanfare = moment.ctx.producer(AllyProducer.FANFARE)
     if fanfare is None:
         return []
@@ -267,11 +211,7 @@ def _fanfare_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     packets: list[dict[str, Any]] = []
     is_melee = bool(attacker.stats.get("is_melee", False))
     duration_key = "fanfare_duration_melee" if is_melee else "fanfare_duration_ranged"
-    as_key = (
-        "fanfare_ally_attack_speed_melee"
-        if is_melee
-        else "fanfare_ally_attack_speed_ranged"
-    )
+    as_key = ("fanfare_ally_attack_speed_melee" if is_melee else "fanfare_ally_attack_speed_ranged")
     packets.append(
         _packet(
             attacker=attacker,
@@ -302,9 +242,7 @@ def _fanfare_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     )
     return packets
 
-
 def _going_sledding_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
-    """Solstice Sleigh's temporary health, to the holder and one wounded ally."""
     going_sledding = moment.ctx.producer(AllyProducer.GOING_SLEDDING)
     allies = moment.ctx.allies
     if going_sledding is None or not allies:
@@ -321,12 +259,7 @@ def _going_sledding_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
             time=time,
             kind="temporary_health",
             source="Solstice Sleigh — Going Sledding",
-            amount=_ramp_value(
-                going_sledding,
-                "temporary_health_min",
-                holder=attacker,
-                recipient=recipient,
-            ),
+            amount=_ramp_value(going_sledding, "temporary_health_min", holder=attacker, recipient=recipient,),
             duration=going_sledding.value("duration"),
             bonus_move_speed_percent=going_sledding.value("bonus_move_speed_percent"),
             cooldown=going_sledding.value("cooldown"),
@@ -336,13 +269,7 @@ def _going_sledding_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     )
     return packets
 
-
 def _command_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
-    """Imperial Mandate's amp, on every enemy the mark's routed scope names.
-
-    Which enemy is marked is a routed answer rather than a roster position,
-    and the ability it was assumed for is published in the disclosure.
-    """
     command = moment.ctx.producer(AllyProducer.COMMAND)
     cc = moment.cc
     if command is None or cc.cc is not CcClass.IMMOBILIZE:
@@ -351,15 +278,7 @@ def _command_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
     all_actors = moment.ctx.all_actors
     time = moment.time
     packets: list[dict[str, Any]] = []
-    # No ability declares a reviewed crowd-control scope, so every
-    # mark takes the default -- ``SingleTarget`` on the pair defender
-    # -- and publishes the disclosure that names the ability it was
-    # assumed for.  Which enemy is marked is a routed answer rather
-    # than a roster position, and the default is what that route
-    # resolves to until an ability states its own scope.
-    scope, disclosures = reviewed_scope(
-        Unreviewed(ability=_cc_ability_label(cc, all_actors))
-    )
+    scope, disclosures = reviewed_scope(Unreviewed(ability=_cc_ability_label(cc, all_actors)))
     amp = command.value("command_damage_amp")
     packets.extend(
         _packet(
@@ -372,17 +291,8 @@ def _command_packets(moment: _ControlMoment) -> list[dict[str, Any]]:
             duration=command.value("command_duration"),
             multiplier=1.0 + amp,
             all_sources=True,
-            # "increasing the damage they take from all sources
-            # by 7%": every class on both axes.
             damage_classes=frozenset(DamageClass),
             attack_classes=frozenset(AttackClass),
-            # The holder's pair engine prices its own amp
-            # (fight.after.amplifiers._apply_command_amp); the walk applies
-            # this packet to every other participant only.
-            # Command's authority move to
-            # coupled-authoritative-with-preview is what H2 still
-            # blocks; the umbrella's recorded default is SPLIT and
-            # this phase does not move it.
             authority=Authority.SPLIT,
             owner=attacker.participant_id,
             cc_scope=type(scope).__name__,

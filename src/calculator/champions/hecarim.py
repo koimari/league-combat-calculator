@@ -1,5 +1,3 @@
-"""Hecarim's movement-scaled AD, Rampage stacks and authored hit cadence."""
-
 from __future__ import annotations
 
 import re
@@ -15,11 +13,9 @@ from ..damage_event_row import event_damage as _row_damage
 from ..damage_event_row import event_time as _row_time
 from .engine import BUFF, SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import float_option, int_option
 from .module_helpers import ability_slot, between_rows, ranked_slot
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
-from .source_receipts import load_champion_sources
 
 _RAMPAGE = CachedSentence(
     re.compile(
@@ -36,14 +32,7 @@ _RAMPAGE = CachedSentence(
     ),
 )
 
-
 def _rampage_cooldown_row(ability: Mapping[str, Any]) -> tuple[float, ...]:
-    """Rampage's cooldown at each stack level, straight from the cache.
-
-    The cached row is indexed BY RAMPAGE STACKS and not by rank, which its
-    own units say (" (based on Rampage stacks)"), so a ranked read lands on
-    the last value and prices every rank at the fully stacked cooldown.
-    """
     row = ability.get("cooldown")
     modifiers = None if row is None else row.get("modifiers")
     for modifier in modifiers if modifiers is not None else ():
@@ -59,15 +48,7 @@ def _rampage_cooldown_row(ability: Mapping[str, Any]) -> tuple[float, ...]:
         "(its units no longer say 'based on Rampage stacks')"
     )
 
-
 def _rampage_stack_terms(ability: Mapping[str, Any]) -> dict[str, float]:
-    """Rampage's own stack rule, read from the cached sentence.
-
-    Four numbers in one clause: how long a stack stands, how many stand at
-    once, what one is worth as damage and what it is worth per 100 bonus AD.
-    The cooldown each stack takes off is priced from the cached per-stack
-    cooldown row, never from the sentence.
-    """
     match = _RAMPAGE.match(ability)
     return {
         "stack_seconds": float(match.group("seconds")),
@@ -75,7 +56,6 @@ def _rampage_stack_terms(ability: Mapping[str, Any]) -> dict[str, float]:
         "per_stack": float(match.group("per_stack")) / 100.0,
         "per_100_bonus_ad": float(match.group("per_ad")) / 100.0,
     }
-
 
 @ability_slot()
 def _warpath(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
@@ -88,14 +68,10 @@ def _warpath(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     ctx.stats["attack_damage"] = ctx.stat("attack_damage") + bonus_ad
     entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "physical")
     entry["stat_buff"] = {"bonus_attack_damage": bonus_ad}
-    entry["detail"] = (
-        f"{percent:g}% of {bonus_ms:g} bonus movement speed grants {bonus_ad:g} bonus AD."
-    )
+    entry["detail"] = (f"{percent:g}% of {bonus_ms:g} bonus movement speed grants {bonus_ad:g} bonus AD.")
     return entry
 
-
 _warpath.phase = BUFF
-
 
 @ranked_slot
 def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -103,29 +79,12 @@ def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
     maximum = int(terms["max_stacks"])
     by_stacks = _rampage_cooldown_row(ability)
     base = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    per_stack = terms["per_stack"] + terms["per_100_bonus_ad"] * (
-        ctx.stat("bonus_attack_damage") / 100.0
-    )
+    per_stack = terms["per_stack"] + terms["per_100_bonus_ad"] * (ctx.stat("bonus_attack_damage") / 100.0)
     requested = ctx.options.get("q_stacks")
     if requested is None:
-        # The level and the cadence decide each other, and a FORWARD walk
-        # resolves both: the stacks a cast leaves behind are known from the
-        # casts already placed, and they shorten the wait for the next one.
-        # The scheduler walks the cooldown (stack_scaled_cooldown) and the
-        # cast pricing walks the damage (stack_window), off one rule.
-        entry = damage_entry(
-            ability_name(ability), rank, by_stacks[0], base, "physical"
-        )
+        entry = damage_entry(ability_name(ability), rank, by_stacks[0], base, "physical")
         entry["parts"] = (
-            DamagePart(
-                "physical",
-                base,
-                time_offset=0.1,
-                # The scaled reading REPLACES the part's amount, so it
-                # carries the whole packet: the base plus what the level
-                # adds, which is the base again at zero stacks.
-                stack_scaled_damage=lambda level: base * (1.0 + per_stack * level),
-            ),
+            DamagePart("physical", base, time_offset=0.1, stack_scaled_damage=lambda level: base * (1.0 + per_stack * level),),
         )
         entry["stack_window"] = {
             "arming_slots": ("Q",),
@@ -136,10 +95,7 @@ def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
             "armed_at_start": False,
             "requested": False,
         }
-        entry["stack_scaled_cooldown"] = {
-            "by_stacks": by_stacks,
-            "stack_seconds": terms["stack_seconds"],
-        }
+        entry["stack_scaled_cooldown"] = {"by_stacks": by_stacks, "stack_seconds": terms["stack_seconds"]}
         entry["detail"] = (
             f"Each Rampage stack adds {per_stack * 100:g}% damage and takes "
             f"the cooldown from {by_stacks[0]:g}s to {by_stacks[-1]:g}s, up "
@@ -153,9 +109,6 @@ def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
     return damage_entry(
         ability_name(ability),
         rank,
-        # The cached row already prices every stack level, so there is
-        # nothing to subtract: a ranked read of it lands on the last value
-        # and prices the fully stacked cooldown at every rank.
         by_stacks[min(stacks, len(by_stacks) - 1)],
         value,
         "physical",
@@ -163,73 +116,27 @@ def _rampage(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any]
         detail=f"{stacks} Rampage stack(s); damage multiplier {multiplier:.3f}.",
     )
 
-
-# W (Spirit of Dread) ticks once per second for 5 seconds — the JSON's
-# "Total Magic Damage" row is exactly 5x the "Magic Damage Per Tick"
-# row at every rank (100/20 .. 300/60), so the tick count is sourced
-# rather than invented.
 _W_TICKS = 5
 
-
 @ranked_slot
-def _spirit_of_dread(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _spirit_of_dread(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     ticks = min(max(int(ctx.options.get("w_ticks", _W_TICKS)), 1), _W_TICKS)
-    per_tick = extract_named(
-        ability, "Magic Damage Per Tick", rank, ctx.stats, ctx.target
-    )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        per_tick * ticks,
-        "magic",
-    )
-    entry["parts"] = (
-        DamagePart("magic", per_tick, count=ticks, time_offset=0.0, hit_interval=1.0),
-    )
-    entry["detail"] = (
-        "One sourced area tick per second; healing and bonus resistances remain state "
-        "in the ledger."
-    )
+    per_tick = extract_named(ability, "Magic Damage Per Tick", rank, ctx.stats, ctx.target)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_tick * ticks, "magic",)
+    entry["parts"] = (DamagePart("magic", per_tick, count=ticks, time_offset=0.0, hit_interval=1.0),)
+    entry["detail"] = ("One sourced area tick per second; healing and bonus resistances remain state " "in the ledger.")
     return entry
-
 
 @ranked_slot
-def _devastating_charge(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _devastating_charge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     distance = min(max(float(ctx.option("e_charge")), 0.0), 1.0)
-    value = between_rows(
-        ctx,
-        ability,
-        rank,
-        "Minimum Physical Damage",
-        high="Maximum Physical Damage",
-        fraction=distance,
-    )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        value,
-        "physical",
-    )
-    entry["parts"] = (
-        DamagePart("physical", value, basic_damage=True, time_offset=0.25),
-    )
+    value = between_rows(ctx, ability, rank, "Minimum Physical Damage", high="Maximum Physical Damage", fraction=distance,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical",)
+    entry["parts"] = (DamagePart("physical", value, basic_damage=True, time_offset=0.25),)
     entry["empowers_next_auto"] = True
-    entry["applies_item_on_hits"] = {
-        "effectiveness": 1.0,
-        "hits": 1,
-        "triggers": ("on_hit",),
-    }
-    entry["detail"] = (
-        f"Distance fraction {distance:.2f}; the next basic attack is empowered and knocks back."
-    )
+    entry["applies_item_on_hits"] = {"effectiveness": 1.0, "hits": 1, "triggers": ("on_hit",)}
+    entry["detail"] = (f"Distance fraction {distance:.2f}; the next basic attack is empowered and knocks back.")
     return entry
-
 
 @ranked_slot
 def _r(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
@@ -242,112 +149,27 @@ def _r(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | Non
         event_order_certified="single_hit",
     )
 
-
-# Q's cleave and W's aura only damage.  E's charge "knocks them back ...
-# stuns them for 0.25 seconds" — the first-listed immobilize is the
-# knockback.  R's riders damage on the way through and Hecarim then "fears
-# nearby enemies" on arrival.  P is the bonus-AD conversion row and applies
-# nothing.
-SLOTS = {
-    "P": _warpath,
-    "Q": _rampage,
-    "W": _spirit_of_dread,
-    "E": _devastating_charge,
-    "R": _r,
-}
-
+SLOTS = {"P": _warpath, "Q": _rampage, "W": _spirit_of_dread, "E": _devastating_charge, "R": _r}
 
 MODULE_CC = {"Q": "none", "W": "none", "E": "knockback", "R": "fear", "P": "none"}
 
 parse_abilities = build_parser(SLOTS, "Hecarim", cc_kinds=MODULE_CC)
-OPTIONS = [
-    float_option(
-        "bonus_movement_speed",
-        0.0,
-        minimum=0.0,
-        maximum=500.0,
-        label="Bonus movement speed",
-        rotation={"role": "self_state", "slot": "auto_stream"},
-    ),
-    int_option(
-        "q_stacks",
-        0,
-        minimum=0,
-        maximum=3,
-        label=(
-            "Rampage stacks; unset walks the casts that stack them, which "
-            "shorten the cooldown to the next cast as well as raising its damage"
-        ),
-        derives=True,
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    int_option(
-        "w_ticks",
-        _W_TICKS,
-        minimum=1,
-        maximum=_W_TICKS,
-        label="Spirit of Dread ticks",
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    float_option(
-        "e_charge",
-        1.0,
-        minimum=0.0,
-        maximum=1.0,
-        label="Devastating Charge distance fraction",
-        step=0.25,
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-]
-ASSUMPTIONS = [
-    "Warpath reads the explicit bonus-movement-speed input and updates bonus AD "
-    "before later casts.",
-    "Rampage stacks and Spirit of Dread ticks are explicit ordered state; ally "
-    "healing, fear and displacement are utility.",
-    "Devastating Charge is one empowered basic attack and therefore shares the "
-    "item/on-hit timeline.",
-]
-SOURCES = load_champion_sources("Hecarim")
 
-# HARDCODED: verify on patch updates — Spirit of Dread heals Hecarim for
-# 25% of the post-mitigation damage dealt to enemies in the area from all
-# sources, for the 4 seconds a cast is active (cached W effect[1]).  The
-# sourced cap applies only to minions and monsters, so a champion duel
-# uses the uncapped share.
-# Both rooted in the binary (HecarimW DamageLeechPerc / BuffDuration);
-# the cached W effect prose corroborates ("heals ... for 25% ... for
-# the 4 seconds a cast is active").
 _HECARIM_W_SPELL = spell_object("Hecarim", "HecarimW")
 _SPIRIT_OF_DREAD_SHARE = data_value(_HECARIM_W_SPELL, "DamageLeechPerc") / 100.0
 _SPIRIT_OF_DREAD_WINDOW_SECONDS = data_value(_HECARIM_W_SPELL, "BuffDuration")
 
-
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Hecarim self-healing events from its authored packet.
-
-    Window membership comes from the engine's own cast timeline, and every
-    damaging event inside a W window (the W ticks included) is a trigger.
-    """
     healing: list[dict[str, Any]] = []
-    w_casts = [
-        _row_cast_time(cast)
-        for cast in (ctx.cast_timeline or [])
-        if cast.get("slot") == "W"
-    ]
+    w_casts = [_row_cast_time(cast) for cast in (ctx.cast_timeline or []) if cast.get("slot") == "W"]
     if w_casts:
-        for payment in ctx.payments(
-            _healing.HealAnchor.DAMAGING_HIT, lambda _source: True
-        ):
+        for payment in ctx.payments(_healing.HealAnchor.DAMAGING_HIT, lambda _source: True):
             event = payment.event
             event_time = _row_time(event)
-            if not any(
-                cast_time <= event_time <= cast_time + _SPIRIT_OF_DREAD_WINDOW_SECONDS
-                for cast_time in w_casts
-            ):
+            if not any(cast_time <= event_time <= cast_time + _SPIRIT_OF_DREAD_WINDOW_SECONDS for cast_time in w_casts):
                 continue
             amount = _SPIRIT_OF_DREAD_SHARE * max(0.0, _row_damage(event))
             _healing.heal_from_damage(healing, event, amount, "Spirit of Dread")
     return healing
-
 
 SELF_HEALING_RULE = self_healing_rule("Hecarim")(derive_self_healing)

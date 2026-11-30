@@ -1,55 +1,20 @@
-"""Jarvan IV: slot map for the archetype engine.
-
-P (Martial Cadence) has no cached leveling, so its 8% current-health share, its
-minimum of 20 and its per-target cooldown are module constants from description
-prose.  The entry emits a cooldown-scheduled ``on_hit`` and the engine derives
-the proc schedule from the fight timeline, each proc reading the target's
-decayed current health: a configurable proc count would ignore attack speed, and
-proccing every auto would badly overstate the passive.
-Q (Dragon Strike) is a DEBUFF-phase slot, physical damage plus a percentage
-armor reduction under ``q_armor_shred``.  The shred lands AFTER Q's own damage,
-so autos, passive procs and R benefit and Q does not, as in game.
-W (Golden Aegis) is shield and slow only: a zero-damage cast that exists so the
-rotation casts it and the support scanner prices the sourced self shield.  Its
-prose-only per-champion-hit bonus has no leveling row and is not priced.
-E (Demacian Standard) is a BUFF-phase slot, magic damage plus a bonus
-attack-speed ``stat_buff``.  ``near_flag`` doubles that bonus, Jarvan beside his
-planted flag taking both auras, and the buffed attack speed also raises the
-passive's derived proc count at fight time.
-R (Cataclysm) is a plain "Physical Damage" read.
-"""
-
 from typing import Any
 
 from ..binary_roots import data_value, spell_object
 from .engine import BUFF, DEBUFF, ONHIT, SlotCtx, build_parser
-from .inputs import bool_option
 from .module_helpers import at_level, ranked_slot
 from .slot_entries import damage_entry, support_cast
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# Martial Cadence's dedicated binary record carries the current-health
-# fraction and minimum damage; the cached prose corroborates both.
-# https://wiki.leagueoflegends.com/en-us/Jarvan_IV
-# 8% of the target's CURRENT health, minimum 20, uncapped vs champions
-# (the 400 cap applies only to non-champion targets, not modeled here).
 _JARVAN_PASSIVE_SPELL = spell_object("Jarvan IV", "JarvanIVMartialCadence")
-PASSIVE_CURRENT_HP_PERCENT = (
-    data_value(_JARVAN_PASSIVE_SPELL, "TooltipCurrentHealthDamage") * 100.0
-)
+PASSIVE_CURRENT_HP_PERCENT = (data_value(_JARVAN_PASSIVE_SPELL, "TooltipCurrentHealthDamage") * 100.0)
 PASSIVE_MIN_DAMAGE = data_value(_JARVAN_PASSIVE_SPELL, "MinimumCadenceDamage")
-# Per-target cooldown: 6/5/4/3s at champion levels 1/6/11/16.
 PASSIVE_COOLDOWN_BREAKPOINTS = ((16, 3.0), (11, 4.0), (6, 5.0), (1, 6.0))
 
-
-# Dragon Strike inflicts "armor reduction for 3 seconds".
 Q_SHRED_DURATION = 3.0
 
-
 def _martial_cadence(ctx: SlotCtx) -> dict[str, Any]:
-    """P: current-HP% on-hit proc on a per-target cooldown (fight-scheduled)."""
     ability = ctx.ability()
     name = ability_name(ability) if ability else "Martial Cadence"
     return {
@@ -63,15 +28,10 @@ def _martial_cadence(ctx: SlotCtx) -> dict[str, Any]:
         },
     }
 
-
 _martial_cadence.phase = ONHIT
 
-
 @ranked_slot
-def _dragon_strike(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: physical damage + % armor reduction debuff (option-gated)."""
+def _dragon_strike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     damage = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
     entry = damage_entry(
@@ -83,38 +43,19 @@ def _dragon_strike(
         event_order_certified="single_hit",
     )
 
-    # Armor REDUCTION (not penetration): damage.py shreds target armor
-    # after Q's own damage, so post-Q hits see the reduced armor.
     shred = extract_value(ability, "Armor Reduction", rank)
     if ctx.option("q_armor_shred") and shred > 0:
-        entry["target_debuff"] = {
-            "armor_reduction_percent": shred,
-            "duration": Q_SHRED_DURATION,
-        }
+        entry["target_debuff"] = {"armor_reduction_percent": shred, "duration": Q_SHRED_DURATION}
     return entry
-
 
 _dragon_strike.phase = DEBUFF
 
-
 @ranked_slot
-def _demacian_standard(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: magic active damage + bonus-AS stat buff (doubled near the flag)."""
+def _demacian_standard(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     damage = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        damage,
-        "magic",
-        event_order_certified="single_hit",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), damage, "magic", event_order_certified="single_hit",)
 
-    # Bonus attack speed: the fight engine recalculates the auto count
-    # (and therefore the passive's proc schedule) from the stat_buff.
     bonus_as = extract_value(ability, "Bonus Attack Speed", rank)
     if ctx.option("near_flag"):
         bonus_as *= 2.0
@@ -122,73 +63,20 @@ def _demacian_standard(
         entry["stat_buff"] = {"bonus_attack_speed": bonus_as}
     return entry
 
-
 _demacian_standard.phase = BUFF
-
-
-OPTIONS: list[dict[str, Any]] = [
-    bool_option(
-        "q_armor_shred",
-        True,
-        label="Q armor shred active",
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-    bool_option(
-        "near_flag",
-        True,
-        label="Near Demacian Standard (flag planted)",
-        rotation={"role": "self_state", "slot": "E"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "The first auto procs the passive, then again once the 6/5/4/3s by level "
-    "per-target cooldown elapses.",
-    "Each proc deals 8% of the target's decaying current health, minimum 20, as "
-    "physical damage.",
-    "Q's armor shred applies to damage dealt after Q (autos, passive "
-    "procs, R), not to Q itself",
-    "W (Golden Aegis) deals no direct damage; its 15 to 35% slow for 2s is "
-    "utility-only and not modeled.",
-    "Its self-shield is 60/80/100/120/140 + 70% bonus AD for 4s, the cached Shield "
-    "Strength row at the cast.",
-    "The 1.3% maximum health per champion hit rider is prose-only, a boundary exact "
-    "in a 1v1 fight.",
-    "E flag assumed planted with Jarvan in its aura by default "
-    "(doubled attack speed bonus, toggleable)",
-    "E ally aura not modeled (single-champion calculator)",
-]
 
 SLOTS = {
     "P": _martial_cadence,
     "Q": _dragon_strike,
-    # Golden Aegis shields Jarvan himself ("Jarvan IV also grants himself a
-    # shield for 4 seconds", cached "Shield Strength" 60-140 + 70% bonus AD);
-    # the slot exists so the rotation casts it and the support scanner can
-    # price the shield.  The prose-only "+1.3% of his maximum health for each
-    # enemy champion hit" has no leveling row and is not priced.
     "W": support_cast(
         default_name="Golden Aegis",
         detail="Self shield (sourced by the support scanner); the "
         "per-champion-hit maximum-health increase is not priced.",
     ),
     "E": _demacian_standard,
-    "R": simple_damage(
-        attr="Physical Damage",
-        dmg_type="physical",
-        event_order_certified="single_hit",
-    ),
+    "R": simple_damage(attr="Physical Damage", dmg_type="physical", event_order_certified="single_hit",),
 }
 
-# Q's lance damages and shreds armor; its knock-up needs the lance to
-# connect with a deployed Demacian Standard, a flag-plus-lance combo this
-# module does not model, so the reviewed kind is the unconditional none.
-# E's flag only damages on landing.  R's impact "knocks aside enemies
-# within the perimeter".  P is the on-hit row; W's own row deals no
-# damage, and its slow is control this model does not price.
 MODULE_CC = {"Q": "none", "E": "none", "R": "knockback", "P": "none", "W": "slow"}
 
 parse_abilities = build_parser(SLOTS, "Jarvan IV", cc_kinds=MODULE_CC)
-
-
-SOURCES = load_champion_sources("Jarvan IV")

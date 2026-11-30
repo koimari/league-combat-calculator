@@ -1,54 +1,15 @@
-"""Orianna: slot map for the archetype engine.
-
-P (Clockwork Windup) is a stack-ramped on-hit the generic path misreads.  The
-cached P holds THREE leveling rows and the generic detector sums the wrong one,
-the pre-computed two-stack total.  Only row 0, the zero-stack base indexed by
-LEVEL plus 15% AP, is a source of truth; row 1 is the per-stack increment and
-row 2 the derived total.  The slot reads base plus increment, derives the stack
-cap from the two-stack row as a fail-loud cross-check, and emits a
-``stack_ramp`` on-hit so the engine ramps x1.00, x1.15, x1.30.  The passive
-applies SPELL effects, not on-hit effects, so it never applies item on-hits.
-Q reads "Magic Damage" and the 70%-effectiveness "Reduced Damage" row
-separately, so the primary target takes the full row and each target selected by
-``q_secondary_targets`` takes one reduced hit; the reduction can never silently
-land on the primary.
-W reads "Magic Damage" explicitly, its "Movement Speed Modifier" row being
-utility that must not leak into damage.
-E's pass-through damage is gated by ``e_passes_through_target``; its shield and
-ball-attached resistances are defensive and excluded.
-R reads "Magic Damage" explicitly, its sourced stun attached to the damage part.
-"""
-
 from typing import Any
 
 from .engine import ONHIT, SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, ranked_slot
 from .shared_mechanics import reduced_secondary_hits
 from .slot_control import with_control
 from .slot_entries import damage_entry, on_hit_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import (ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers,)
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
-
 
 @ability_slot()
 def _clockwork_windup(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: bonus magic on every basic attack, ramping with Winding stacks.
-
-    Emits the 0-stack base as ``damage_per_hit`` plus a ``stack_ramp``
-    payload; the fight engine applies hit k at min(k, cap) stacks.
-    All three numbers come from the JSON's own leveling rows — the stack
-    cap is reconstructed from the pre-computed 2-stack row rather than
-    hardcoded, and a mismatch raises (patch-drift guard).
-    """
-
     base_row = find_named_leveling(ability, "Bonus Magic Damage")
     per_stack_row = find_named_leveling(ability, "Per-Level Scaling")
     full_row = find_named_leveling(ability, "Bonus Magic Damage", occurrence=1)
@@ -72,31 +33,14 @@ def _clockwork_windup(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] |
         )
 
     entry = on_hit_entry(ability_name(ability), base, "magic")
-    entry["on_hit"]["stack_ramp"] = {
-        "damage_per_stack": per_stack,
-        "max_stacks": max_stacks,
-    }
+    entry["on_hit"]["stack_ramp"] = {"damage_per_stack": per_stack, "max_stacks": max_stacks}
     return entry
-
 
 _clockwork_windup.phase = ONHIT
 
-
 @ranked_slot
-def _command_attack(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: primary-target magic damage plus reduced hits beyond the first.
+def _command_attack(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
-    The cached prose: the ball "deal[s] magic damage to enemies it
-    passes through and nearby enemies upon arrival, reduced to 70%
-    against those hit beyond the first" — the "Reduced Damage" row is
-    exactly 70% of "Magic Damage" at every rank.  Each secondary target
-    selected via ``q_secondary_targets`` takes one reduced hit.
-    """
-
-    # One arrival: the primary and every secondary target are struck at
-    # the cast boundary together, so the row makes no single-hit claim.
     return reduced_secondary_hits(
         ctx,
         ability,
@@ -110,106 +54,23 @@ def _command_attack(
         certify_single_hit=False,
     )
 
-
 @ranked_slot
-def _command_protect(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: pass-through magic damage; zero when the ball stops on an ally.
-
-    ``extract_named`` skips effect[0]'s "Bonus Resistances" and the
-    "Shield Strength" row by name — only the fly-through "Magic Damage"
-    is a damage source, and only when the ball crosses the target.
-    """
+def _command_protect(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     total = 0.0
     if ctx.option("e_passes_through_target"):
         total = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    return damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-        # The ball crosses the target once on its way to the ally — one
-        # hit at the cast boundary, the claim that carries MODULE_CC's
-        # reviewed answer for E into the event ledger.
-        event_order_certified="single_hit",
-    )
-
-
-OPTIONS: list[dict[str, Any]] = [
-    int_option(
-        "q_secondary_targets",
-        0,
-        minimum=0,
-        maximum=5,
-        label="Enemies hit by the ball beyond the first (each takes the "
-        "sourced 70% Reduced Damage row)",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-    bool_option(
-        "e_passes_through_target",
-        True,
-        label="E ball passes through target",
-        rotation={"role": "irrelevant", "slot": "E"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Passive stacks ramp on one target: auto 1 at 0, auto 2 at +15%, auto 3 and later "
-    "at +30%.",
-    "Stacks never drop mid-fight: the 4s refresh window holds under sustained "
-    "attacking.",
-    "Passive applies spell effects, not on-hit effects — it does not "
-    "trigger on-hit items",
-    "Q prices the primary at full damage plus one sourced 70% Reduced Damage hit per "
-    "q_secondary_targets (default 0).",
-    "The cached prose says damage is 'reduced to 70% against those hit beyond the "
-    "first'.",
-    "W speed field and slow are not modeled (utility)",
-    "E shield (55-195 +45% AP) and bonus armor/MR (6-30) are not "
-    "modeled (defensive only)",
-    "E damage assumes the ball passes through the target (toggleable "
-    "via champion option)",
-    "R stuns the target for the sourced 0.75-second interval; the pull is "
-    "utility and is not modeled",
-]
+    return damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic", event_order_certified="single_hit",)
 
 SLOTS = {
-    # Each command moves the ball once and damages what it crosses once,
-    # with no sourced sub-cast phase, so each certifies the cast boundary
-    # its reviewed control rides on.  Q is the exception: it can price more
-    # than one target off one arrival, so its parts author that instant
-    # directly instead of certifying a single landing.
     "Q": _command_attack,
-    "W": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
+    "W": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "E": _command_protect,
-    "R": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
+    "R": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "P": _clockwork_windup,
 }
-SLOTS["R"] = with_control(
-    SLOTS["R"],
-    duration_attr="Stun Duration",
-)
+SLOTS["R"] = with_control(SLOTS["R"], duration_attr="Stun Duration",)
 
-# Cached kit review.  Q's ball and E's fly-through only "deal[] magic
-# damage".  W's pulse damages and "leaves behind an electric field ...
-# enemies that move within the field are slowed by the same amount", which
-# is the control the pulse's own targets stand in.  R "deals magic damage
-# to nearby enemies, stuns them for 0.75 seconds, and pulls them over 325
-# units"; the stun is the interval the cache prices ("Stun Duration"), so
-# the slot names that kind and reads its length rather than standing in the
-# coarser "immobilize" — the pull stays named-but-unmodeled utility.  P is
-# absent — Clockwork Windup is an on-hit rider on the auto stream, not an
-# ability event of its own.
 MODULE_CC = {"Q": "none", "W": "slow", "E": "none", "R": "stun", "P": "none"}
 
 parse_abilities = build_parser(SLOTS, "Orianna", cc_kinds=MODULE_CC)
-
-
-SOURCES = load_champion_sources("Orianna")

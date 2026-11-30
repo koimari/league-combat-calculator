@@ -53,13 +53,6 @@ from src.calculator.fight.config import FightConfig
 from src.calculator.stats import calculate_total_stats
 from tests import process_state
 from tests.app_config import app_config
-from tests.coverage_resolver import (
-    COLLECTED_NODES,
-    FULL_SESSION,
-    FULL_SESSION_MARKER,
-    node_facts,
-    record_session,
-)
 from tests.resource_gate import (
     NOT_RUN,
     NOT_RUN_WIRE,
@@ -411,13 +404,7 @@ def fight():
 
 
 def pytest_configure(config: pytest.Config) -> None:
-    """Register the tier marker and one marker per local resource."""
-    config.addinivalue_line(
-        "markers",
-        f"{FULL_SESSION_MARKER}: a coverage check only a complete collection "
-        "can answer (exact node ids, marker facts, duplicate node ids). "
-        "Deselected — never skipped — when -k, -m or a path narrowed the run.",
-    )
+    """Register one marker per local resource."""
     for marker, (description, _) in RESOURCES.items():
         config.addinivalue_line(
             "markers",
@@ -489,10 +476,7 @@ def pytest_collection_modifyitems(
     machine without one of ``RESOURCES`` never collects the nodes that need
     it, and ``pytest_terminal_summary`` names how many and why.
     """
-    full = _is_full_session(config)
-    config.stash[FULL_SESSION] = full
-    dropped = set() if full else {FULL_SESSION_MARKER}
-    dropped |= absent_resources()
+    dropped = set(absent_resources())
     not_run: dict[str, int] = {}
     if dropped:
         deselected = [
@@ -509,5 +493,3 @@ def pytest_collection_modifyitems(
             if count:
                 not_run[marker] = count
     config.stash[NOT_RUN] = not_run
-    config.stash[COLLECTED_NODES] = node_facts(items)
-    record_session(config)

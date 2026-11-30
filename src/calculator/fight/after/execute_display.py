@@ -1,23 +1,11 @@
-"""The execution threshold a declared execute displays, as a row worth no damage."""
-
 from ...interpreters import damage_routing
 from ..state import FightState, _held_owners
 
-
 def _add_execute_display(state: FightState) -> None:
-    """Add The Collector's execute-threshold display row.
-
-    The execute damage is NOT added to the total; the row displays the HP
-    threshold at which the target would be executed.
-    """
     execute = damage_routing.declared_execution(_held_owners(state))
     if execute is not None:
         collector_threshold = state.target_health * execute.threshold
-        threshold_pct = (
-            collector_threshold / state.target_health * 100
-            if state.target_health
-            else 0.0
-        )
+        threshold_pct = (collector_threshold / state.target_health * 100 if state.target_health else 0.0)
         state.breakdown["execute"] = {
             "name": f"{execute.owner} (Execute)",
             "total_damage": 0.0,

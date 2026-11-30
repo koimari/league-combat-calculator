@@ -1,137 +1,60 @@
-"""Aurelion Sol: slot map for the archetype engine.
-
-Q (Breath of Light) is a channel the classifier cannot model: one cast
-is the whole 3.25s channel, the per-second beam times 3.25 plus three
-bursts, W multiplies its flat damage, and a timed fight channels Q for
-the whole fight through ``fight_duration_seconds``.  Read the per-second
-attribute, never "Total Maximum Magic Damage", which carries four values
-because rank 5 has no practical channel cap.
-E (Singularity) reads "Total Magic Damage", the full 5s zone, and
-carries the execute threshold as a display line, the wiki stating it in
-prose with no leveling row.
-R swaps Falling Star and The Skies Descend on ``r_empowered``.  The
-empowered shockwave is excluded: a target the star hits is immune to it.
-P (Cosmic Creator) and W (Astral Flight) are ``no_damage``.  P is the
-Stardust counter that ``stardust_stacks`` feeds into Q's burst and E's
-execute threshold, and W is a dash whose one cached leveling row, the
-108 to 112% "Breath of Light Flat Damage Modifier", is a multiplier on
-Q gated by ``w_active``.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .aurelion_sol_stardust import (
-    _E_EXECUTE_BASE_PCT,
-    _E_EXECUTE_PCT_PER_100_STARDUST,
-    _E_SPELL,
-    _Q_BURST_MAXHP_PCT_PER_STARDUST,
-    _Q_BURSTS_PER_CHANNEL,
+    _E_EXECUTE_BASE_PCT, _E_EXECUTE_PCT_PER_100_STARDUST, _E_SPELL, _Q_BURST_MAXHP_PCT_PER_STARDUST, _Q_BURSTS_PER_CHANNEL,
     AURELION_SOL_STARDUST_RULE,
 )
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .module_helpers import delayed_damage, no_damage_slot, ranked_slot
 from .shared_option_keys import AURELION_SOL_STARDUST_STACKS
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import by_option
-from .source_receipts import load_champion_sources
 
-# One full Q channel, the binary AurelionSolQ MaxChannelDuration (3.25 s of
-# beam), with a burst on the primary target at each full second (3 bursts).
-_Q_CHANNEL_SECONDS = data_value(
-    spell_object("Aurelion Sol", "AurelionSolQ"), "MaxChannelDuration"
-)
+_Q_CHANNEL_SECONDS = data_value(spell_object("Aurelion Sol", "AurelionSolQ"), "MaxChannelDuration")
 
-# Sourced channel bounds: the 0.25s recast lockout (binary
-# mSpellCooldownOrSealedQueueThreshold 0.25, wiki effects[5]) means a
-# channel shorter than 0.25s cannot start; rank 5 caps at 160s (wiki
-# effects[4]; binary MaxChannelDuration 9999.0 is effectively unlimited
-# but the wiki's 160s is the practical game cap).
 _Q_CANCEL_LOCKOUT = 0.25
 _RANK5_CHANNEL_CAP = 160.0
 
-
-# Both R branches strike after their own sourced delay, from cast start:
-# "calls down a star that strikes the target location after 1.25 seconds,
-# dealing magic damage to enemies hit and stunning them for 1 second"
-# (R[0]) and "calls down a giant star that strikes the target location
-# after 2 seconds, dealing 25% increased damage in a larger area and
-# knocking up enemies hit for 1 second" (R[1]).
 _R_FALLING_STAR_SECONDS = 1.25
 _R_SKIES_DESCEND_SECONDS = 2.0
 
-
 def _w_beam_modifier(ctx: SlotCtx) -> float:
-    """W's 108-112% multiplier on Q's beam flat damage; 1.0 when inactive.
-
-    Beam only, per the wiki's "its non-burst flat damage is increased" —
-    never the burst base or any AP portion. No effect until W is learned.
-    """
     if not ctx.option("w_active"):
         return 1.0
     w_ability = ctx.ability("W")
     w_rank = ctx.rank_for("W")
     if w_ability is None or w_rank < 1:
         return 1.0
-    modifier = extract_value(
-        w_ability, "Breath of Light Flat Damage Modifier", w_rank, 0
-    )
+    modifier = extract_value(w_ability, "Breath of Light Flat Damage Modifier", w_rank, 0)
     if modifier <= 0:
-        # A missing attribute reads as 0.0, which would annihilate the
-        # beam instead of scaling it — fail loudly (a patch renamed it).
         raise ValueError(
             "Aurelion Sol W: 'Breath of Light Flat Damage Modifier' is "
             "missing from the ability JSON — cannot scale Q's beam damage"
         )
     return modifier / 100.0
 
-
-# The beam ticks 8 times per second — the JSON's per-tick row is
-# exactly 1/8 of the per-second row at every rank (5.625 = 45/8 ...
-# 13.125 = 105/8), and its "Total Maximum Magic Damage" is 26 ticks of
-# it (146.25 = 26 x 5.625 at rank 1), i.e. one full 3.25s channel.  A
-# burst lands on the primary target at each full second of the channel.
 _Q_TICKS_PER_SECOND = 8
-_Q_TICK_INTERVAL = 1.0 / _Q_TICKS_PER_SECOND  # "every 0.125 seconds"
-
+_Q_TICK_INTERVAL = 1.0 / _Q_TICKS_PER_SECOND
 
 @ranked_slot
-def _breath_of_light(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: full-channel beam + bursts; continuous channel in timed fights."""
+def _breath_of_light(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     ap = ctx.stat("ability_power")
     beam_per_second = _beam_per_second(ctx, ability, rank, ap)
     per_burst = _burst_damage(ctx, ability, rank, ap)
 
     seconds, bursts, cooldown = _channel_window(ctx, ability, rank)
-    # The beam is per-tick damage x (seconds / tick interval): 26 ticks
-    # of the per-tick row for one 3.25s channel, exactly the sourced
-    # "Total Maximum Magic Damage" (per-second x 3.25).
     ticks = round(seconds / _Q_TICK_INTERVAL)
     per_tick = beam_per_second * _Q_TICK_INTERVAL
     total = per_tick * ticks + per_burst * bursts
     parts = [
-        DamagePart(
-            "magic",
-            per_tick,
-            count=ticks,
-            time_offset=_Q_TICK_INTERVAL,
-            hit_interval=_Q_TICK_INTERVAL,
-        ),
-        DamagePart(
-            "magic",
-            per_burst,
-            count=bursts,
-            time_offset=1.0,
-            hit_interval=1.0,
-        ),
+        DamagePart("magic", per_tick, count=ticks, time_offset=_Q_TICK_INTERVAL, hit_interval=_Q_TICK_INTERVAL,),
+        DamagePart("magic", per_burst, count=bursts, time_offset=1.0, hit_interval=1.0,),
     ]
 
     secondary_part = _secondary_beam_part(ctx, ability, rank, ap, ticks=ticks)
@@ -141,10 +64,7 @@ def _breath_of_light(
 
     entry = damage_entry(ability_name(ability), rank, cooldown, total, "magic")
     entry["parts"] = tuple(parts)
-    entry["detail"] = (
-        f"{ticks} sourced beam tick(s) at 0.125s intervals; {bursts} burst(s) "
-        f"at each full second."
-    )
+    entry["detail"] = (f"{ticks} sourced beam tick(s) at 0.125s intervals; {bursts} burst(s) " f"at each full second.")
     if secondary_part is not None:
         entry["detail"] += (
             " secondary target(s) take the sourced 50%-strength beam "
@@ -153,44 +73,25 @@ def _breath_of_light(
         )
     return entry
 
-
-def _channel_window(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> tuple[float, int, float]:
-    """(seconds, bursts, cooldown) of one Q channel.
-
-    Timed fights channel Q continuously for the whole duration (one
-    burst per full second, the entry never recasts); otherwise one
-    3.25s channel with 3 bursts and the sourced cooldown.
-    """
+def _channel_window(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> tuple[float, int, float]:
     fight_seconds = ctx.options.get("fight_duration_seconds")
     if fight_seconds is not None:
         seconds = float(fight_seconds)
-        # P4-Asol-Q: channel shorter than the 0.25s cancel lockout
-        # cannot start — treat as a normal cast (sourced cooldown,
-        # zero beam time).
         if seconds <= _Q_CANCEL_LOCKOUT:
             return 0.0, 0, extract_cooldown(ability, rank)
-        # P4-Asol-Q: at rank 5 the sourced channel cap is 160s.
         if rank >= 5 and seconds > _RANK5_CHANNEL_CAP:
             seconds = _RANK5_CHANNEL_CAP
         return seconds, int(seconds), 999.0
     return _Q_CHANNEL_SECONDS, _Q_BURSTS_PER_CHANNEL, extract_cooldown(ability, rank)
 
-
-def _beam_per_second(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float
-) -> float:
-    """Primary beam damage per second: flat x W modifier + % AP."""
+def _beam_per_second(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -> float:
     return (
         extract_value(ability, "Magic Damage per Second", rank, 0)
         * _w_beam_modifier(ctx)
         + ap * extract_value(ability, "Magic Damage per Second", rank, 1) / 100.0
     )
 
-
 def _burst_damage(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -> float:
-    """One primary-target Stardust burst: flat + % AP + Stardust % max HP."""
     stacks = float(ctx.option(AURELION_SOL_STARDUST_STACKS))
     max_hp = ctx.target_stat("target_max_health")
     return (
@@ -199,35 +100,13 @@ def _burst_damage(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -
         + (_Q_BURST_MAXHP_PCT_PER_STARDUST * stacks / 100.0) * max_hp
     )
 
-
-def _secondary_beam_part(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float, *, ticks: int
-) -> DamagePart | None:
-    """The per-tick secondary-beam part, or None with no secondary target."""
+def _secondary_beam_part(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float, *, ticks: int) -> DamagePart | None:
     per_second = _secondary_beam_per_second(ctx, ability, rank, ap)
     if per_second <= 0.0:
         return None
-    return DamagePart(
-        "magic",
-        per_second * _Q_TICK_INTERVAL,
-        count=ticks,
-        time_offset=_Q_TICK_INTERVAL,
-        hit_interval=_Q_TICK_INTERVAL,
-    )
+    return DamagePart("magic", per_second * _Q_TICK_INTERVAL, count=ticks, time_offset=_Q_TICK_INTERVAL, hit_interval=_Q_TICK_INTERVAL,)
 
-
-def _secondary_beam_per_second(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float
-) -> float:
-    """Total sourced 50%-strength beam per second across secondary targets.
-
-    "Secondary Magic Damage per Second" is exactly half the primary row
-    at every rank (flat and % AP); the Stardust bursts stay
-    primary-only ("Against the primary target, the beam will deal a
-    burst"), and W's flat-damage modifier applies to the secondary beam
-    as non-burst flat damage.  Zero when no secondary target is
-    selected via the declared ``q_secondary_targets`` option.
-    """
+def _secondary_beam_per_second(ctx: SlotCtx, ability: dict[str, Any], rank: int, ap: float) -> float:
     secondary_targets = min(max(int(ctx.option("q_secondary_targets")), 0), 5)
     if not secondary_targets:
         return 0.0
@@ -239,47 +118,20 @@ def _secondary_beam_per_second(
         / 100.0
     ) * secondary_targets
 
-
-# E (Singularity) ticks 20 times over its 5-second zone — the JSON's
-# "Total Magic Damage" row is exactly 20x the "Magic Damage per Tick"
-# row at every rank (50/2.5 .. 150/7.5), so the tick count is sourced
-# rather than invented.  Each tick is one 0.25s step of the zone.
 _E_TICKS = 20
 _E_DURATION = data_value(_E_SPELL, "Duration")
-_E_TICK_INTERVAL = _E_DURATION / _E_TICKS  # "every 0.25 seconds"
-
+_E_TICK_INTERVAL = _E_DURATION / _E_TICKS
 
 @ranked_slot
-def _singularity(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: 20 sourced ticks of the full-zone total, plus the execute line."""
+def _singularity(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     total = extract_named(ability, "Total Magic Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-    )
-    entry["parts"] = (
-        DamagePart(
-            "magic",
-            total / _E_TICKS,
-            count=_E_TICKS,
-            time_offset=_E_TICK_INTERVAL,
-            hit_interval=_E_TICK_INTERVAL,
-        ),
-    )
-    # Item burns stay refreshed through the whole 5s zone (the
-    # Cassiopeia rule).
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
+    entry["parts"] = (DamagePart("magic", total / _E_TICKS, count=_E_TICKS, time_offset=_E_TICK_INTERVAL, hit_interval=_E_TICK_INTERVAL,),)
     entry["dot_duration"] = _E_DURATION
 
     stacks = float(ctx.option(AURELION_SOL_STARDUST_STACKS))
-    threshold_pct = _E_EXECUTE_BASE_PCT + _E_EXECUTE_PCT_PER_100_STARDUST * (
-        stacks / 100.0
-    )
+    threshold_pct = _E_EXECUTE_BASE_PCT + _E_EXECUTE_PCT_PER_100_STARDUST * (stacks / 100.0)
     detail = f"Executes below {threshold_pct:.1f}% max HP"
     max_hp = ctx.target_stat("target_max_health")
     if max_hp > 0:
@@ -287,12 +139,6 @@ def _singularity(
     entry["detail"] = detail
     return entry
 
-
-# P: the permanent Stardust counter — documented zero-damage row.
-#
-# P grants no damage of its own; it only parameterizes Q's burst and
-# E's execute threshold through the ``stardust_stacks`` option, both
-# priced above via ``AURELION_SOL_STARDUST_RULE``.
 _cosmic_creator = no_damage_slot(
     "Cosmic Creator grants Aurelion Sol permanent Stardust stacks "
     "from his damaging abilities; the cached entry's own leveling "
@@ -305,12 +151,6 @@ _cosmic_creator = no_damage_slot(
     "read via stardust_stacks. P itself prices nothing."
 )
 
-
-# W: the damage-less dash — documented zero-damage row.
-#
-# W's only calc effect is Q's beam flat-damage modifier
-# (``_w_beam_modifier`` above), already gated by the ``w_active``
-# option; W itself carries no damage attribute.
 _astral_flight = no_damage_slot(
     "Astral Flight is a damage-less dash; its only cached "
     "leveling row is the 'Breath of Light Flat Damage Modifier' "
@@ -321,94 +161,15 @@ _astral_flight = no_damage_slot(
     "and dash-speed/level-interpolation helpers only."
 )
 
-
-OPTIONS: list[dict[str, Any]] = [
-    int_option(
-        AURELION_SOL_STARDUST_STACKS,
-        0,
-        minimum=0,
-        maximum=999,
-        label="Stardust stacks",
-        state=AURELION_SOL_STARDUST_RULE.public_receipt(),
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    bool_option(
-        "w_active",
-        False,
-        label="W (Astral Flight) active",
-        rotation={"role": "self_state", "slot": "W"},
-    ),
-    bool_option(
-        "r_empowered",
-        False,
-        label="R empowered (The Skies Descend)",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-    int_option(
-        "q_secondary_targets",
-        0,
-        minimum=0,
-        maximum=5,
-        label="Enemies caught by the beam beyond the primary (each takes "
-        "the sourced 50%-strength 'Secondary Magic Damage per "
-        "Second' row; the Stardust bursts stay primary-only)",
-        rotation={"role": "irrelevant", "slot": "Q"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Q is one full 3.25s channel per cast: full beam damage plus 3 bursts on the "
-    "primary target.",
-    "In game the channel can run to 160s at rank 5, and is unlimited during W.",
-    "Timed fights assume Q channels the whole duration: beam damage each second, one "
-    "burst per full second.",
-    "Below rank 5 without W that overstates Q uptime, since the channel caps at 3.25s "
-    "plus cooldown gaps.",
-    "Timed fights count the whole Q channel as a single cast for "
-    "cast-counted item effects (e.g. spellblade procs)",
-    "W multiplies only Q's beam flat damage (wiki 'non-burst flat damage'), not the "
-    "burst or AP; the window is unchanged.",
-    "E assumes the target stays in the zone for the full 5s (all 20 ticks)",
-    "Empowered R shows the star impact only — a target hit by the star is "
-    "immune to the shockwave",
-    "Secondary Q beam damage reads the cached Secondary Magic Damage per Second row, "
-    "50% of primary at every rank.",
-    "q_secondary_targets (default 0) counts them; the Stardust bursts stay "
-    "primary-target only.",
-    "W's flat-damage modifier applies to the secondary beam as non-burst flat damage.",
-    "Q's cached cost 8.75/10/11.25/12.5/13.75 mana is the wiki per-0.25s tick, 1/4 of "
-    "the game's per-second 35 to 55.",
-    "bin AurelionSolQ 'mana' is [35, 40, 45, 50, 55] and ddragon costBurn "
-    "'35/40/45/50/55', costType 'Mana per second'.",
-    "The ratio is exactly 4.0x at every rank, the tick convention this module also "
-    "sources for Q's 8 beam ticks/s.",
-    "Verified 16.15/16.16.1: cdtb aurelionsol.bin.json plus ddragon AurelionSol.json.",
-    "patch_regression.py diffs the raw rows, so it reports 'cost drifted' where only "
-    "the unit differs.",
-    "resource_cost is not stamped for Q's channel, so no runtime behavior depends on "
-    "it.",
-    "P (Cosmic Creator) has an empty leveling row and W (Astral Flight) only the Q "
-    "beam multiplier already priced.",
-    "Both emit an explicit no_damage row, not out_of_scope.",
-]
-
 SLOTS = {
     "P": _cosmic_creator,
     "Q": _breath_of_light,
     "W": _astral_flight,
     "E": _singularity,
-    # Both R branches land on their own sourced delay, and the two apply
-    # different control, so each authors its own kind on its own part
-    # rather than sharing one MODULE_CC answer.
     "R": by_option(
         "r_empowered",
         {
-            False: delayed_damage(
-                delay=_R_FALLING_STAR_SECONDS,
-                attr="Magic Damage",
-                dmg_type="magic",
-                cc_kind="stun",
-            ),
+            False: delayed_damage(delay=_R_FALLING_STAR_SECONDS, attr="Magic Damage", dmg_type="magic", cc_kind="stun",),
             True: delayed_damage(
                 delay=_R_SKIES_DESCEND_SECONDS,
                 attr="Empowered Magic Damage",
@@ -422,23 +183,8 @@ SLOTS = {
     ),
 }
 
-# Cached kit review.  Q's beam only burns and reveals.  E's black hole
-# "drag[s] [enemies] inward", which the Wiki's crowd-control taxonomy does
-# not list among its four displacements (knock aside/back/up, pull) nor
-# among the immobilizing effects, and its movement-speed floor applies to
-# "minions and monsters" only — so neither slot controls the champion it
-# damages.  R is deliberately absent from this dict rather than
-# unreviewed: its two branches apply different control (Falling Star
-# stuns, The Skies Descend knocks up) on different sourced delays, so the
-# answer is a property of the branch and each variant authors its own
-# ``cc_kind`` on its own part above.  P and W are absent too: their rows
-# price no damage part for an event to carry a kind.
 MODULE_CC = {"Q": "none", "E": "none", "R": CC_PER_PART, "P": "none", "W": "none"}
 
 parse_abilities = build_parser(SLOTS, "Aurelion Sol", cc_kinds=MODULE_CC)
 
-
-SOURCES = load_champion_sources("Aurelion Sol")
-
-# P and W emit a row but price no damage, which is not what SLOTS derives.
 MODULE_COVERAGE = coverage(no_damage="PW")

@@ -1,20 +1,3 @@
-"""Sona: full-entry-reviewed packet module.
-
-W (Aria of Perseverance) heals and shields the caster and one selected teammate,
-and the two halves have different owners.  ``derive_self_healing`` authors the
-heal once, the self copy plus the fan-out clone to the selected teammate, while
-the Melody shield stays scanner-owned; both packets expose independent roster
-selection keys, and the deterministic roster treats the selected teammate as the
-most wounded.  W is declared in SLOTS so the rotation casts it.
-P (Power Chord) is modeled: the sourced chord rides the basic attack her three
-basic abilities empower.
-E (Song of Celerity) is ``no_damage``, movement only, but the movement half IS
-priced, because ``move_speed_percent`` is a term in the shared
-``resolve_move_speed`` fold.  The self grant is published time-weighted over the
-fight window through ``buff_window_share``, and the ranked Melody ally half is
-withheld for want of a teammate the parse can see.
-"""
-
 import re
 from typing import Any
 
@@ -24,7 +7,6 @@ from ..healing_helpers import ability_json, parsed_rank
 from .contract_vocabulary import coverage
 from .engine import ONHIT, SlotCtx
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import int_option
 from .module_helpers import buff_window_share
 from .packet_module import build_packet_module
 from .shared_mechanics import per_level_on_hit
@@ -33,18 +15,9 @@ from .slot_extract import extract_named
 
 PACKET_SHA256 = "c78392f6b8f667c85594d31be2e6a9c1b7c6504d5cd02e3c5b385271dafc6c06"
 
-# Power Chord fires once every three basic abilities, and Sona has exactly
-# three (Q, W, E), so one rotation is worth one chord — the default.
 _POWER_CHORDS_PER_ROTATION = 1
 
-# The chord's ability-power share, on top of the cached per-level row.  The
-# FIRST "Per-Level Scaling" row is the unmodified chord (20 : 270); the
-# second is Staccato, which only the Hymn of Valor tag applies.  The module's
-# rotation ends its basic abilities on Tempo (E), which modifies movement
-# speed rather than the chord's damage, so the base row is the one this cast
-# order fires.
 _POWER_CHORD_AP_RATIO = 0.20
-
 
 def _power_chord_detail(per_chord: float, chords: int) -> str:
     return (
@@ -53,25 +26,11 @@ def _power_chord_detail(per_chord: float, chords: int) -> str:
         "the Staccato / Diminuendo / Tempo tag riders are not applied"
     )
 
-
 def _power_chord(ctx: SlotCtx) -> dict[str, Any] | None:
-    """P: the Power Chord bonus on the attack three basic abilities empower."""
-    return per_level_on_hit(
-        ctx,
-        ap_ratio=_POWER_CHORD_AP_RATIO,
-        count_option="p_power_chords",
-        detail=_power_chord_detail,
-    )
-
+    return per_level_on_hit(ctx, ap_ratio=_POWER_CHORD_AP_RATIO, count_option="p_power_chords", detail=_power_chord_detail,)
 
 _power_chord.phase = ONHIT
 
-
-# Song of Celerity's SELF grant has no leveling row of any kind — the
-# active's whole magnitude and both of its windows are one cached
-# sentence, so the sentence is read rather than copied (the Shyvana-P
-# shape).  Only the ranked ALLY row ("Melody Bonus", 10/12/14/16/18 +
-# 2% per 100 AP) is a leveling row, and that half has no 1v1 channel.
 _E_GRANT = CachedSentence(
     re.compile(
         r"Sona gains\s+(?P<base>\d+(?:\.\d+)?)%\s*\(\+\s*"
@@ -86,11 +45,7 @@ _E_GRANT = CachedSentence(
     ),
 )
 _E_DAMAGED_WINDOW = CachedSentence(
-    re.compile(
-        r"If she takes damage during this time.*?"
-        r"(?P<value>\d+(?:\.\d+)?)\s*seconds have elapsed",
-        re.IGNORECASE | re.DOTALL,
-    ),
+    re.compile(r"If she takes damage during this time.*?" r"(?P<value>\d+(?:\.\d+)?)\s*seconds have elapsed", re.IGNORECASE | re.DOTALL,),
     missing=(
         "Sona E (Song of Celerity): the cached active no longer states the "
         "damaged window ('<n> seconds have elapsed') — the self grant cannot "
@@ -98,41 +53,17 @@ _E_DAMAGED_WINDOW = CachedSentence(
     ),
 )
 
-
 def _celerity_grant(ability: dict[str, Any] | None) -> tuple[float, float, float]:
-    """E's self grant: ``(base %, % per 100 AP, damaged window seconds)``.
-
-    A modelled fight is by construction a state in which she takes damage,
-    so the DAMAGED window is the one this surface can source; it is also
-    the shorter of the two, so reading it can only understate the grant.
-    """
     grant = _E_GRANT.match(ability or {})
-    return (
-        float(grant.group("base")),
-        float(grant.group("per_100_ap")),
-        _E_DAMAGED_WINDOW.value(ability or {}),
-    )
-
+    return (float(grant.group("base")), float(grant.group("per_100_ap")), _E_DAMAGED_WINDOW.value(ability or {}),)
 
 def _song_of_celerity(packet_e):
-    """E: movement only — a sourced zero-enemy-damage row.
-
-    Replaces the packet's generic "no enemy-damage formula" stub with the
-    sourced grant, published as a ``move_speed_percent`` stat buff (the
-    Teemo-W / Seraphine-W wiring).  Only Sona's own half is published: the
-    ranked Melody Bonus goes to tagged allied champions, which the 1v1
-    surface has no room for.
-    """
-
     def parse(ctx: SlotCtx) -> dict[str, Any] | None:
         entry = packet_e(ctx)
         if entry is None:
             return None
         base, per_100_ap, window = _celerity_grant(ctx.ability())
         granted = base + per_100_ap * (float(ctx.stat("ability_power") or 0.0) / 100.0)
-        # The cast expires, and a stat_buff is one scalar for the whole
-        # fight, so the grant lands time-weighted by the share of the
-        # window it covers (module_helpers.buff_window_share).
         published = granted * buff_window_share(ctx, window)
         entry["stat_buff"] = {"move_speed_percent": published}
         entry["detail"] = (
@@ -148,87 +79,21 @@ def _song_of_celerity(packet_e):
 
     return parse
 
-
-# Reviewed crowd control, read from the cached kit.  Q (Hymn of Valor)
-# "sends out bolts of sound to the two nearest visible enemies ... Each
-# bolt deals magic damage" and applies no control (Power Chord's Tempo
-# slow is the passive's empowered attack, not Q).  R (Crescendo) "deals
-# magic damage to enemies hit and stuns them for 1.5 seconds".  W and E
-# deal no damage, so they carry no reviewable control.
 MODULE_CC = {"Q": "none", "R": "stun", "P": CC_PER_PART, "W": "none", "E": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Sona",
     PACKET_SHA256,
-    # One bolt on the duel's single target, one chord: each packet is one
-    # part and one hit, so the reviewed answer reaches the event ledger.
     single_hit_slots=frozenset({"Q", "R"}),
     slot_parsers={"P": _power_chord},
     slot_wrappers={"E": _song_of_celerity},
     cc_kinds=MODULE_CC,
 )
 
-OPTIONS = [
-    *list(OPTIONS),
-    int_option(
-        "p_power_chords",
-        _POWER_CHORDS_PER_ROTATION,
-        minimum=0,
-        maximum=10,
-        label="Power Chords landed",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-]
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "P (Power Chord) prices the sourced unmodified chord, 20 to 270 by level + 20% "
-    "AP.",
-    "It fires once per three basic abilities, selectable.",
-    "The Staccato, Diminuendo and Tempo riders the last-cast tag adds are not "
-    "applied.",
-    "Accelerando's ability haste is unpriced.",
-    "W (Aria of Perseverance) heals the caster and the selected teammate the sourced "
-    "30 to 90 + 30% AP.",
-    "It shields both for the sourced Melody Shield Strength, 25 to 105 + 25% AP, over "
-    "1.5s.",
-    "The in-game 'most wounded allied champion nearby' is the explicit roster "
-    "teammate choice.",
-    "The fan-out keys are heal:W:<cast> and shield:W:<cast>.",
-    "E (Song of Celerity) deals no damage; its self grant, 20% + 2% per 100 AP, is a "
-    "move_speed_percent buff.",
-    "It is a term in the shared resolve_move_speed fold, soft caps included.",
-    "It is time-weighted by buff_window_share: a stat_buff is one scalar for the "
-    "whole fight.",
-    "An unweighted term would read the same in a 5s fight and a 30s one.",
-    "The grant and both windows are cached prose with no leveling row, so the "
-    "sentence is read.",
-    "A sentence that stops stating them raises; there is no module literal, the "
-    "Shyvana-P shape.",
-    "The damaged 3s window is priced, not the undisturbed 7s: a modelled fight is one "
-    "where she is hit.",
-    "The shorter window can only understate the grant, the call Teemo W makes on its "
-    "own branch.",
-    "The ranked Melody Bonus, 10/12/14/16/18% + 2% per 100 AP, goes to tagged allies "
-    "and is not published.",
-]
 MODULE_COVERAGE = coverage(no_damage="E")
 
-
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Price Aria of Perseverance: the sourced Heal row, once per W cast.
-
-    The heal is paid on the cast — "heals herself and sends out a tone to
-    heal the most wounded allied champion nearby" — so it rides the cast
-    timeline and declares its own fan-out scope; the roster's selected
-    teammate stands in for the most wounded ally.
-    """
-    heal = extract_named(
-        ability_json(ctx.champion_data, "W"),
-        "Heal",
-        parsed_rank(ctx.ability_damages, "W"),
-        ctx.champion_stats,
-    )
+    heal = extract_named(ability_json(ctx.champion_data, "W"), "Heal", parsed_rank(ctx.ability_damages, "W"), ctx.champion_stats,)
     if heal <= 0.0:
         return []
     return [
@@ -244,6 +109,5 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
         for cast_index, cast in enumerate(ctx.cast_timeline or [])
         if cast.get("slot") == "W"
     ]
-
 
 SELF_HEALING_RULE = self_healing_rule("Sona")(derive_self_healing)

@@ -1,5 +1,3 @@
-"""A second attack per swing at a reduced AD ratio (Akshan's Dirty Fighting)."""
-
 import random
 from collections.abc import Sequence
 from typing import Any
@@ -9,19 +7,7 @@ from ..mitigation import _mitigate_basic_attack_swing
 from ..resists import _resistance_met_fields
 from ..state import FightState
 
-
-def _add_double_shot(
-    state: FightState,
-    double_shot_info: dict[str, Any],
-    attack_damage: float,
-    auto_times: Sequence[float],
-) -> float:
-    """Price the second shot on every swing and publish its row.
-
-    Each shot rolls (or expects) its own crit at the reduced AD ratio, so
-    the row keeps its own crit split beside the auto row's.  Returns the
-    mitigated total added to the fight.
-    """
+def _add_double_shot(state: FightState, double_shot_info: dict[str, Any], attack_damage: float, auto_times: Sequence[float],) -> float:
     ds_ratio = ability_field(double_shot_info, "ad_ratio", form="double_shot")
     crit_chance = state.crit_chance
     crit_multiplier = state.crit_multiplier
@@ -43,11 +29,7 @@ def _add_double_shot(
                 raw_ds = ds_ad * crit_multiplier
             else:
                 raw_ds = ds_ad
-            event_damage = _mitigate_basic_attack_swing(
-                state,
-                raw_ds,
-                critical_strike=ds_crit,
-            )
+            event_damage = _mitigate_basic_attack_swing(state, raw_ds, critical_strike=ds_crit,)
         double_shot_total += event_damage
         double_shot_events.append(
             {

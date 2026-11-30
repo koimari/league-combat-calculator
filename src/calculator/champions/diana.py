@@ -1,113 +1,41 @@
-"""Diana: slot map for the archetype engine.
-
-P (Moonsilver Blade) is two mechanics under one cached attribute name, so it
-is two slots here.  "P" is the BUFF-phase attack-speed steroid, the tripled
-post-cast values, assumed always active because Q's 6s cooldown sits inside
-the 5s window.  ``auto_attacks_moonsilver_cleave`` prices one cleave every
-third basic attack.  The cleave is spell AoE riding the autos, not an on-hit:
-it neither applies nor triggers item on-hits and ignores on-hit effectiveness.
-Its synthetic slot key gives the row the ``auto_attacks_`` prefix so
-``split_auto_vs_ability`` buckets it as auto damage, and it is priced after
-the rotation, so it meets the auto stream's magic penetration.
-W (Pale Cascade) reads "Total Magic Damage", its three orbs; the classifier
-picks the per-orb row.  Its shield is mitigation and is not modeled.
-E (Lunar Rush) is two dashes per activation under ``moonlight_reset``, the
-first consuming Q's Moonlight to zero E's cooldown.  The part carries
-``count=2`` and ``cast_instances=2``, never a pre-multiplied amount.
-R (Moonfall) deals nothing with the pull; the delayed beam gains a per-champion
-bonus beyond the first through ``champions_pulled``.  Its "Total Damage Vs. 5
-Champions" row is a derived display value and is only a test cross-check.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .engine import BUFF, SlotCtx, build_parser
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, ranked_slot
 from .slot_entries import damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import (ability_name, extract_cooldown, extract_named, find_named_leveling, sum_modifiers,)
 from .slotlib import simple_damage
-from .source_receipts import load_champion_sources
 
-# The binary roots the cleave's 2-stack cycle; R's beam bonus counts champions
-# pulled beyond the first, up to 5 total, which remains a mechanic cap.
-# https://wiki.leagueoflegends.com/en-us/Diana
 _DIANA_PASSIVE_SPELL = spell_object("Diana", "DianaPassive")
 _CLEAVE_EVERY_N_ATTACKS = int(data_value(_DIANA_PASSIVE_SPELL, "AttackCount"))
 _R_MAX_CHAMPIONS_PULLED = 5
 
-# Moonfall's damage is the beam, and the beam lands after the pull: "If an
-# enemy champion is pulled, she calls down a beam of moonlight to strike
-# upon the area around her after 1 second, dealing magic damage to all
-# nearby enemies" (data/champions.json Diana R).  The cached entry
-# attaches no cast-time qualifier to the number, so it is read from the
-# cast start as written.
 _DIANA_R_SPELL = spell_object("Diana", "DianaR")
 _R_BEAM_SECONDS = data_value(_DIANA_R_SPELL, "Delay")
 
-# P stores base and tripled attack speed as the 1st and 2nd
-# "Per-Level Scaling" leveling entries (both arrays run 40 entries,
-# indexed by level - 1). The base values (37.35% at level 20) are
-# deliberately unused: tripled uptime is assumed 100%.
 _TRIPLED_AS_OCCURRENCE = 1
-
 
 @ability_slot()
 def _moonsilver_blade(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: tripled bonus attack speed (15-35% base, x3 after any cast).
-
-    BUFF phase — the tripled AS is fed into ``ctx.stats`` (so the cleave
-    slot's auto count sees it) and emitted as a ``stat_buff`` so the
-    fight engine's auto count and reported champion stats reflect it.
-    """
-
-    leveling = find_named_leveling(
-        ability, "Per-Level Scaling", occurrence=_TRIPLED_AS_OCCURRENCE
-    )
+    leveling = find_named_leveling(ability, "Per-Level Scaling", occurrence=_TRIPLED_AS_OCCURRENCE)
     if leveling is None:
-        # A silent 0 would erase the passive — fail loudly instead.
-        raise ValueError(
-            "Diana P: second 'Per-Level Scaling' leveling entry (tripled "
-            "attack speed) missing from the ability JSON"
-        )
+        raise ValueError("Diana P: second 'Per-Level Scaling' leveling entry (tripled " "attack speed) missing from the ability JSON")
     tripled_as = sum_modifiers(leveling, ctx.level)
 
-    # Parse-time context: the cleave slot's auto count reads attack_speed.
     ctx.stats["bonus_attack_speed"] = ctx.stat("bonus_attack_speed") + tripled_as
-    ctx.stats["attack_speed"] = ctx.stat("attack_speed") + ctx.stat(
-        "attack_speed_ratio"
-    ) * (tripled_as / 100.0)
+    ctx.stats["attack_speed"] = ctx.stat("attack_speed") + ctx.stat("attack_speed_ratio") * (tripled_as / 100.0)
 
     entry = damage_entry(ability_name(ability), ctx.level, 0.0, 0.0, "magic")
     entry["stat_buff"] = {"bonus_attack_speed": tripled_as}
-    entry["detail"] = (
-        f"+{tripled_as:g}% bonus attack speed (tripled post-cast value, "
-        f"assumed always active)"
-    )
+    entry["detail"] = (f"+{tripled_as:g}% bonus attack speed (tripled post-cast value, " f"assumed always active)")
     return entry
-
 
 _moonsilver_blade.phase = BUFF
 
-
 @ability_slot("P")
 def _moonsilver_cleave(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P cleave: every 3rd basic attack deals spell AoE magic damage.
-
-    Rides the auto stream only — floor(autos / 3) procs over a timed
-    fight's auto window; per-cast mode and zero-uptime fights have no
-    auto stream, so no cleaves (accepted behavior, not a bug). The
-    attack speed already includes P's buff (BUFF phase ran first), so
-    the count matches the fight engine's buffed auto count.
-    """
     duration = ctx.options.get("fight_duration_seconds")
     if duration is None:
         return None
@@ -118,9 +46,7 @@ def _moonsilver_cleave(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
     if cleaves <= 0:
         return None
 
-    per_cleave = extract_named(
-        ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target
-    )
+    per_cleave = extract_named(ability, "Bonus Magic Damage", ctx.level, ctx.stats, ctx.target)
     return {
         "name": "Moonsilver Blade (cleave)",
         "damage_type": "magic",
@@ -128,28 +54,16 @@ def _moonsilver_cleave(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
         "parts": (DamagePart("magic", per_cleave),),
         "proc_count": cleaves,
         "damage_events": [
-            {
-                "time": time,
-                "damage_type": "magic",
-                "damage": per_cleave,
-                "event_precision": "exact",
-            }
+            {"time": time, "damage_type": "magic", "damage": per_cleave, "event_precision": "exact"}
             for time in swings[_CLEAVE_EVERY_N_ATTACKS - 1 :: _CLEAVE_EVERY_N_ATTACKS]
         ],
         "event_phase": "auto",
         "unit": "cleaves",
-        "detail": (
-            f"every 3rd basic attack: {cleaves} cleave(s) from "
-            f"{num_autos} auto(s) over {float(duration):g}s"
-        ),
+        "detail": (f"every 3rd basic attack: {cleaves} cleave(s) from " f"{num_autos} auto(s) over {float(duration):g}s"),
     }
 
-
 @ranked_slot
-def _lunar_rush(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: dash damage, twice per activation when Moonlight resets it."""
+def _lunar_rush(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     per_dash = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
     dashes = 2 if ctx.option("moonlight_reset") else 1
@@ -159,108 +73,33 @@ def _lunar_rush(
         "cooldown": extract_cooldown(ability, rank),
         "damage_type": "magic",
         "total_raw": per_dash * dashes,
-        # Per-dash damage stays on the amount (never pre-multiplied);
-        # each dash is its own cast for per-cast item procs.
         "parts": (DamagePart("magic", per_dash, count=dashes),),
         "cast_instances": dashes,
     }
 
-
 @ranked_slot
-def _moonfall(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: the delayed beam — base plus a bonus per champion pulled
-    beyond the first (the pull itself deals no damage)."""
+def _moonfall(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     pulled = int(ctx.option("champions_pulled"))
     pulled = min(max(pulled, 1), _R_MAX_CHAMPIONS_PULLED)
     total = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    total += (pulled - 1) * extract_named(
-        ability, "Bonus Damage Per Champion", rank, ctx.stats, ctx.target
-    )
+    total += (pulled - 1) * extract_named(ability, "Bonus Damage Per Champion", rank, ctx.stats, ctx.target)
 
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        total,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic",)
     entry["parts"] = (DamagePart("magic", total, time_offset=_R_BEAM_SECONDS),)
     if pulled > 1:
         entry["detail"] = f"beam vs {pulled} champions pulled"
     return entry
 
-
-OPTIONS: list[dict[str, Any]] = [
-    bool_option(
-        "moonlight_reset",
-        True,
-        label="E consumes Q's Moonlight and resets (2 dashes per activation)",
-        rotation={
-            "role": "consume",
-            "slot": "E",
-            "condition": "moonlight",
-            "kind": "mark_consume",
-            "setup_slot": "Q",
-            "note": (
-                "E consumes Q's Moonlight for the reset; the option gates "
-                "the dash count (2 vs 1 damage instances), not the Q->E edge."
-            ),
-        },
-    ),
-    int_option(
-        "champions_pulled",
-        1,
-        minimum=1,
-        maximum=_R_MAX_CHAMPIONS_PULLED,
-        label="Champions pulled by R (beam gains 35/60/85 +15% AP per "
-        "champion beyond the first)",
-        rotation={"role": "self_state", "slot": "R"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Passive tripled attack speed (post-ability-cast) assumed always "
-    "active during the fight",
-    "Passive cleave procs on every 3rd auto attack; rides the auto stream "
-    "only (no cleaves in one-rotation mode)",
-    "All 3 W orbs detonate on the target; W shield not modeled",
-    "R beam always fires (target is a champion); pull itself deals no damage",
-    "E's second dash (after Moonlight reset) hits the same target for full damage",
-]
-
 SLOTS = {
     "P": _moonsilver_blade,
-    # The bolt's arc has no sourced duration in the cached packet, so the
-    # cast boundary is the only placement its one explosion has.
-    "Q": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
+    "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "W": simple_damage(attr="Total Magic Damage", dmg_type="magic"),
     "E": _lunar_rush,
     "R": _moonfall,
-    # Synthetic slot: the auto_attacks_ prefix buckets the row as
-    # auto-attack damage in split_auto_vs_ability.
     "auto_attacks_moonsilver_cleave": _moonsilver_cleave,
 }
 
-# Cached kit review.  Q only "afflict[s] them with Moonlight", a mark that
-# reveals and that Lunar Rush consumes — no control.  R "pulls all nearby
-# enemies towards her ... then slows them for 2 seconds" and only then
-# lands the beam this row prices, so the pull is the immobilizing control
-# the damaged target took; the beam's sourced 1-second delay is now
-# authored, which is what lets the row say so.
-#
-# W and E stay UNREVIEWED, so this kit keeps the coarse control-armed
-# scan.  W's row is the cached "Total Magic Damage" of all three spheres,
-# which detonate "upon contact with an enemy" on no sourced cadence, and
-# E's row is the dash count in one part with no interval between the two
-# dashes.  Neither is a delay this review can author.
 MODULE_CC = {"Q": "none", "R": "pull", "P": "none", "W": "none", "E": "none"}
 
 parse_abilities = build_parser(SLOTS, "Diana", cc_kinds=MODULE_CC)
-
-
-SOURCES = load_champion_sources("Diana")

@@ -1,22 +1,3 @@
-"""Authoritative public control capabilities for the calculator.
-
-The API already owns the validation and serialization contracts for loadouts,
-champion options, item options, and fight windows.  This module publishes the
-same contract to the browser so a control can be rendered only when the
-backend can consume the value, or disabled with an honest reason when it
-cannot.  The strings in ``frontend_token`` are intentionally stable: contract
-tests use them to ensure a supported field has a mounted browser control.
-
-The contract is the single source of truth for the mounted control surface:
-participant loadout fields, scenario fields, feature-level controls (view
-switch, game-state lens, objective, best-in-slot, optimizer, quick mode,
-share, picker dialog, roster membership, manual damage package), and the
-catalogs that feed them (champion options, item options, role quest, keystone,
-and ability metadata).  test_frontend_capability_contract.py proves every control attribute and
-id the frontend renders maps to a declared ``frontend_token`` and that the
-API responses behind those controls expose exactly the declared fields.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -25,43 +6,12 @@ from typing import Any
 
 from .capability_fields import _feature_fields, _field, _participant_fields
 
-# The cast-slot vocabulary, from the stdlib-only leaf that owns it.
 from .cast_dependency import BASE_CAST_SLOTS
 
-# The price of deriving the published phase list instead of hand-listing it
-# (0A.6): the public schema now points at the kernel.  Note the reach —
-# importing ``.survival.actions``
-# executes ``survival/__init__.py``, so compile, transitions, accumulate,
-# receipt_state and score_state all load with this module, which is heavier
-# than the import line reads for a module whose job is publishing a contract.
-# Acyclic: nothing under ``survival/`` imports ``capabilities``.
 from .survival.phases import TransitionRank, public_phase
 
-# The version a consumer pins against.  It moves for a change to the
-# *published payload* and for nothing else, so a derivation edit that comes
-# out byte-identical leaves it alone, and a change that only splits an
-# internal rank takes no value.  What 9 publishes: coverage statuses and
-# reasons computed from declarations, with ``withheld`` for a refusal that
-# carries a receipt and no number; a ``dispositions`` map beside every
-# payload that publishes a number, keyed by leaf path, whose entries carry
-# the leaf's ``Disposition`` and ``ViewTag`` (a withheld leaf is *absent*
-# from the payload while its entry stays); the rune page (``minor_runes``,
-# ``stat_shards``, ``rune_options`` on the request, the rune catalog and the
-# stat-shard table on ``/api/config``); the survival row's certification
-# fields; ``null`` locators on every field the backend refuses; two labelled
-# stat surfaces; and the ``scoreboard`` control family.
 CAPABILITY_SCHEMA_VERSION = 9
 
-# The two states a published stat block can report. Both are correct and
-# neither can replace the other: a loadout block is renderable before any
-# fight is run (``/api/loadout-stats`` has no scenario to read), and the
-# fight's own block is an outcome — the engine folds each cast ability's
-# stat buff (Tristana Q, Olaf R, Lulu W and R, Warwick W) onto its own
-# copy of it. A block that owns its own mapping carries ``stats_state``
-# inside it; ``champion_stats`` is a flat mapping, so its label is
-# the sibling key ``champion_stats_state``. Either way a consumer reads
-# which fight state a block holds instead of inferring it from where the
-# block sits.
 PRE_COMBAT_STATS = "pre_combat"
 FIGHT_EFFECTIVE_STATS = "fight_effective"
 STAT_SURFACE_CONTRACT: dict[str, Any] = {
@@ -74,43 +24,19 @@ STAT_SURFACE_CONTRACT: dict[str, Any] = {
             "and rune stat grants; no ability stat buff, because no fight "
             "has been run"
         ),
-        FIGHT_EFFECTIVE_STATS: (
-            "the pre-combat block plus every ability stat buff the fight's "
-            "cast schedule actually applied"
-        ),
+        FIGHT_EFFECTIVE_STATS: ("the pre-combat block plus every ability stat buff the fight's " "cast schedule actually applied"),
     },
 }
 
-# This is an API receipt, not a UI hint.  It names the one ordered ledger that
-# resolves every participant's state transition.  Keeping the phase names in
-# the public contract lets the frontend explain why a result is unavailable
-# instead of reconstructing event order from individual controls.
-# Closed support-targeting vocabulary.  The first set is the one
-# the coupled resolver actually resolves (champion-side packets); the second
-# extends it with the item-module disclosure scopes (item packets carry an
-# explicit roster target and these labels only describe the authored selection
-# rule).  Keeping both here makes the vocabulary a single source of truth: the
-# contract below is derived from the resolution set, so they cannot drift.
 SUPPORT_TARGET_RESOLUTION_SCOPES: frozenset[str] = frozenset(
-    {
-        "self",
-        "one_teammate",
-        "all_teammates",
-        "self_and_all_teammates",
-        "self_and_one_teammate",
-    }
+    {"self", "one_teammate", "all_teammates", "self_and_all_teammates", "self_and_one_teammate"}
 )
 
-# Item-module disclosure scopes.  These packets carry an explicit roster
-# target and never resolve through ``_support_target_ids``; the labels are
-# audited at emit time so the whole vocabulary stays closed.
-# ``item_support_effects._packet`` does not check ``target_scope`` against this
-# set at emit time; a source-scan contract test holds the vocabulary closed.
 SUPPORT_TARGET_SCOPES: frozenset[str] = SUPPORT_TARGET_RESOLUTION_SCOPES | frozenset(
     {
         "all_selected_teammates",
         "enemy_champions_in_radius",
-        "enemy_champions_within_range",  # damage-event disclosure (damage.py)
+        "enemy_champions_within_range",
         "explicit_selected_ally",
         "healed_or_shielded_ally",
         "holder_from_worthy_damage",
@@ -123,9 +49,7 @@ SUPPORT_TARGET_SCOPES: frozenset[str] = SUPPORT_TARGET_RESOLUTION_SCOPES | froze
     }
 )
 
-
 def _target_policy_label(scope: str) -> str:
-    """Map one resolution scope to its public target-policy label."""
     return {
         "self": "self",
         "all_teammates": "all_selected_teammates",
@@ -134,27 +58,17 @@ def _target_policy_label(scope: str) -> str:
         "one_teammate": "first_selected_teammate",
     }[scope]
 
-
-# Derived from :class:`TransitionRank` so the published vocabulary and the
-# walk's ordering stay one fact.  ``CAPABILITY_SCHEMA_VERSION`` moves when the
-# resulting list changes, never when this derivation is edited to no effect.
 def _ledger_phases() -> list[str]:
-    """``PARTICIPANT_LEDGER_CONTRACT['phases']``, in declaration order."""
     return list(dict.fromkeys(public_phase(rank) for rank in TransitionRank))
-
 
 PARTICIPANT_LEDGER_CONTRACT: dict[str, Any] = {
     "name": "ordered_participant_ledger",
     "certification": "event_order_certified",
     "phases": _ledger_phases(),
-    "target_policy": {
-        scope: _target_policy_label(scope)
-        for scope in sorted(SUPPORT_TARGET_RESOLUTION_SCOPES)
-    }
+    "target_policy": {scope: _target_policy_label(scope) for scope in sorted(SUPPORT_TARGET_RESOLUTION_SCOPES)}
     | {"none_selected": "no_selected_teammate"},
     "fail_closed": True,
 }
-
 
 def public_capability_contract(
     *,
@@ -162,22 +76,9 @@ def public_capability_contract(
     champion_option_count: int,
     item_option_count: int,
 ) -> dict[str, Any]:
-    """Build the API contract consumed by the main and roster frontends."""
-    participants = {
-        kind: {
-            "supported": True,
-            "fields": _participant_fields(kind),
-        }
-        for kind in ("main", "enemy", "ally")
-    }
+    participants = {kind: {"supported": True, "fields": _participant_fields(kind)} for kind in ("main", "enemy", "ally")}
     scenario_fields = {
-        # One fight-length slider. The engine's rotation count is not a public
-        # control: the window is the one number a user sets.
-        "window": _field(
-            payload_field="fight_duration",
-            state_path="fight.duration",
-            frontend_token='data-proto-range="duration"',
-        ),
+        "window": _field(payload_field="fight_duration", state_path="fight.duration", frontend_token='data-proto-range="duration"',),
         "auto_attack_uptime": _field(
             payload_field="auto_attack_uptime",
             state_path="fight.aaUptime",
@@ -188,20 +89,8 @@ def public_capability_contract(
             state_path="fight.aaUptimeMode",
             frontend_token="uptimeModeToggle",
         ),
-        # Full kit or autos only: ``fight_mode`` is ``auto_only`` when the
-        # Actions control says so, the module's timed mode otherwise.
-        "actions": _field(
-            payload_field="fight_mode",
-            state_path="fight.autosOnly",
-            frontend_token="data-fight-mode",
-        ),
-        # The Enemy Hits constraint: unchecked, enemies deal zero damage in
-        # the coupled timeline (participant_timeline owns the semantics).
-        "enemies_attack": _field(
-            payload_field="enemies_attack",
-            state_path="fight.enemiesAttack",
-            frontend_token='id="enemyHitsToggle"',
-        ),
+        "actions": _field(payload_field="fight_mode", state_path="fight.autosOnly", frontend_token="data-fight-mode",),
+        "enemies_attack": _field(payload_field="enemies_attack", state_path="fight.enemiesAttack", frontend_token='id="enemyHitsToggle"',),
     }
     return {
         "schema_version": CAPABILITY_SCHEMA_VERSION,
@@ -209,65 +98,25 @@ def public_capability_contract(
         "participant_ledger": deepcopy(PARTICIPANT_LEDGER_CONTRACT),
         "stat_surfaces": deepcopy(STAT_SURFACE_CONTRACT),
         "participants": participants,
-        "scenario": {
-            "supported": True,
-            "fields": scenario_fields,
-            "limits": {key: list(value) for key, value in input_limits.items()},
-        },
-        "controls": {
-            "supported": True,
-            "fields": _feature_fields(),
-        },
+        "scenario": {"supported": True, "fields": scenario_fields, "limits": {key: list(value) for key, value in input_limits.items()}},
+        "controls": {"supported": True, "fields": _feature_fields()},
         "catalogs": {
             "champion_options": {
                 "supported": champion_option_count > 0,
                 "count": champion_option_count,
                 "keys": ["options", "assumptions", "sources"],
-                "reason": (
-                    None
-                    if champion_option_count > 0
-                    else "No declared champion options are available in the pinned modules."
-                ),
+                "reason": (None if champion_option_count > 0 else "No declared champion options are available in the pinned modules."),
             },
             "item_options": {
                 "supported": item_option_count > 0,
                 "count": item_option_count,
-                "keys": [
-                    "options",
-                    "stat_effects",
-                    "source_url",
-                    "source_revision_id",
-                ],
-                "reason": (
-                    None
-                    if item_option_count > 0
-                    else "No stateful item options are available in the pinned item catalog."
-                ),
+                "keys": ["options", "stat_effects", "source_url", "source_revision_id"],
+                "reason": (None if item_option_count > 0 else "No stateful item options are available in the pinned item catalog."),
             },
-            "role_quest": {
-                "supported": True,
-                "keys": ["support_item", "boot_upgrades"],
-                "reason": None,
-            },
-            "keystones": {
-                "supported": True,
-                "reason": None,
-            },
-            "runes": {
-                "supported": True,
-                "keys": ["name", "path", "row", "icon", "implemented", "options"],
-                "reason": None,
-            },
-            "rune_shards": {
-                "supported": True,
-                "keys": ["row", "name", "options"],
-                "reason": None,
-            },
-            "abilities": {
-                "supported": True,
-                "slots": list(BASE_CAST_SLOTS),
-                "keys": ["slot", "name", "icon", "ingested"],
-                "reason": None,
-            },
+            "role_quest": {"supported": True, "keys": ["support_item", "boot_upgrades"], "reason": None},
+            "keystones": {"supported": True, "reason": None},
+            "runes": {"supported": True, "keys": ["name", "path", "row", "icon", "implemented", "options"], "reason": None},
+            "rune_shards": {"supported": True, "keys": ["row", "name", "options"], "reason": None},
+            "abilities": {"supported": True, "slots": list(BASE_CAST_SLOTS), "keys": ["slot", "name", "icon", "ingested"], "reason": None},
         },
     }

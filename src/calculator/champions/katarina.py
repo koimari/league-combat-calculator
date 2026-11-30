@@ -1,53 +1,23 @@
-"""Katarina: reviewed packet slots plus the dagger-spin passive.
-
-Option keys consumed by this module's parsers: ``p_daggers``, the spin count
-read by the P proc resolver, and ``r_daggers``, the Death Lotus dagger count.
-P (Voracity) procs per dagger retrieval, and the shared
-``extract_named("Bonus Magic Damage")`` walk resolves its AP modifier's garbled
-unit to ZERO, silently losing the ratio, so the module prices the dagger spin
-itself: a level-scaled flat plus 60% bonus AD plus the level-band AP ratio, 70%
-through 100% over levels 1 to 5, 6 to 10, 11 to 15 and 16 up.  The retrieval
-count stays ``p_daggers``, default 1, because the model cannot simulate dagger
-pickups mid-fight.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
-from .module_helpers import (
-    REVIEWED_MODULE_ASSUMPTIONS,
-    at_level,
-    no_damage,
-    ranked_slot,
-)
+from .module_helpers import (REVIEWED_MODULE_ASSUMPTIONS, at_level, no_damage, ranked_slot,)
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import proc_damage, simple_damage, with_item_on_hits
-from .source_receipts import load_champion_sources
 
 _KATARINA_R_SPELL = spell_object("Katarina", "KatarinaR")
 _DEATH_LOTUS_DURATION = data_value(_KATARINA_R_SPELL, "Duration")
 
-
 @ranked_slot
-def _death_lotus(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _death_lotus(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     daggers = max(1, min(15, int(ctx.option("r_daggers"))))
-    physical = extract_named(
-        ability, "Physical Damage Per Dagger", rank, ctx.stats, ctx.target
-    )
-    magic = extract_named(
-        ability, "Magic Damage Per Dagger", rank, ctx.stats, ctx.target
-    )
+    physical = extract_named(ability, "Physical Damage Per Dagger", rank, ctx.stats, ctx.target)
+    magic = extract_named(ability, "Magic Damage Per Dagger", rank, ctx.stats, ctx.target)
     interval = _DEATH_LOTUS_DURATION / daggers
-    # No ``event_order_certified``: the certification vocabulary is a string
-    # ("single_hit" / "auto_stack_proc"), and 15 daggers over a 2.5-second
-    # channel is neither.  The parts author their own cadence, which is what
-    # the ledger reads.
     return damage_entry(
         ability_name(ability),
         rank,
@@ -55,42 +25,16 @@ def _death_lotus(
         (physical + magic) * daggers,
         "mixed",
         parts=(
-            DamagePart(
-                "physical",
-                physical,
-                count=daggers,
-                time_offset=0.166,
-                hit_interval=interval,
-            ),
-            DamagePart(
-                "magic",
-                magic,
-                count=daggers,
-                time_offset=0.166,
-                hit_interval=interval,
-            ),
+            DamagePart("physical", physical, count=daggers, time_offset=0.166, hit_interval=interval,),
+            DamagePart("magic", magic, count=daggers, time_offset=0.166, hit_interval=interval,),
         ),
-        detail=(
-            f"{daggers} sourced daggers at 0.166-second cadence; "
-            "on-hit/Grievous Wounds are ordered state."
-        ),
+        detail=(f"{daggers} sourced daggers at 0.166-second cadence; " "on-hit/Grievous Wounds are ordered state."),
     )
 
-
 _packet_slots = {
-    # Q and E each deal their packet once, at the cast: the reviewed
-    # cast-boundary claim that carries MODULE_CC into the event ledger.
-    "Q": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
-    "W": lambda ctx: no_damage(
-        ctx,
-        name="Preparation",
-        reason="Dagger toss, movement speed and landing location are utility state.",
-    ),
-    "E": simple_damage(
-        attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"
-    ),
+    "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
+    "W": lambda ctx: no_damage(ctx, name="Preparation", reason="Dagger toss, movement speed and landing location are utility state.",),
+    "E": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": _death_lotus,
 }
 _packet_assumptions = list(REVIEWED_MODULE_ASSUMPTIONS)
@@ -115,25 +59,14 @@ _packet_options = [
     },
 ]
 
-# HARDCODED: verify on patch updates — Sinister Steel's AP ratio is
-# level-banded (70%/80%/90%/100% at 1-5/6-10/11-15/16+); the JSON only
-# carries the first band (70) under a garbled unit string.
-_AP_RATIO_BANDS: tuple[tuple[int, float], ...] = (
-    (16, 1.00),
-    (11, 0.90),
-    (6, 0.80),
-    (1, 0.70),
-)
-
+_AP_RATIO_BANDS: tuple[tuple[int, float], ...] = ((16, 1.00), (11, 0.90), (6, 0.80), (1, 0.70),)
 
 def _spin_damage(ctx: SlotCtx, ability: dict[str, Any]) -> float:
-    """One dagger spin: flat(level) + 60% bonus AD + level-banded AP."""
     flat = extract_value(ability, "Bonus Magic Damage", ctx.level, 0)
     bonus_ad_ratio = extract_value(ability, "Bonus Magic Damage", ctx.level, 1) / 100.0
     ad = ctx.stat("bonus_attack_damage")
     ap = ctx.stat("ability_power")
     return flat + bonus_ad_ratio * ad + at_level(_AP_RATIO_BANDS, ctx.level) * ap
-
 
 _sinister_steel = proc_damage(
     _spin_damage,
@@ -144,40 +77,14 @@ _sinister_steel = proc_damage(
     phase_order_events=True,
 )
 
-# HARDCODED: verify on patch updates — wiki prose in the cached R JSON
-# ("inflicts Grievous Wounds on the target for 3 seconds").  Every Death
-# Lotus dagger hit refreshes the patch-wide 40% Grievous Wounds window
-# (strength/duration are the engine constants, not module numbers).
 GRIEVOUS_WOUNDS_SOURCES = frozenset({"R"})
 
 SLOTS = {**_packet_slots, "P": _sinister_steel}
-SLOTS["P"] = with_item_on_hits(
-    SLOTS["P"], effectiveness=1.0, hits=1, triggers=("on_hit",)
-)
-SLOTS["E"] = with_item_on_hits(
-    SLOTS["E"], effectiveness=1.0, hits=1, triggers=("on_hit",)
-)
+SLOTS["P"] = with_item_on_hits(SLOTS["P"], effectiveness=1.0, hits=1, triggers=("on_hit",))
+SLOTS["E"] = with_item_on_hits(SLOTS["E"], effectiveness=1.0, hits=1, triggers=("on_hit",))
 
-# Cached kit review: nothing in Katarina's kit applies crowd control.  Q
-# bounces, W tosses a dagger and grants movement speed, E blinks, and R's
-# only debuff is Grievous Wounds (healing reduction, not control).
 MODULE_CC = {"Q": "none", "E": "none", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities = build_parser(SLOTS, "Katarina", cc_kinds=MODULE_CC)
 
-OPTIONS = list(_packet_options)
-ASSUMPTIONS = [
-    *list(_packet_assumptions),
-    "Sinister Steel prices the flat level term + 60% bonus AD + 70/80/90/100% AP by "
-    "level band.",
-    "The bands (1-5, 6-10, 11-15, 16+) are wiki prose constants: the JSON AP-modifier "
-    "unit is garbled.",
-    "The dagger-retrieval count is p_daggers (default 1); the 4s dagger lifetime and "
-    "pickup are not simulated.",
-    "Q's dagger landing, W's toss, and E-onto-dagger pickups are all "
-    "counted as the same spin proc",
-    "Death Lotus applies Grievous Wounds for 3s on every dagger hit (wiki prose).",
-    "The coupled timeline refreshes the patch-wide 40% window per hit.",
-]
-SOURCES = load_champion_sources("Katarina")
 MODULE_COVERAGE = coverage(no_damage="W")

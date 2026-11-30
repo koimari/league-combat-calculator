@@ -1,23 +1,8 @@
-"""Urgot: full-entry-reviewed packet module.
-
-W (Purge) is a 4-second channel firing at a fixed 3.0 attack speed, so it prices
-twelve sourced shots at a one-third-second cadence, each the "Modified Physical
-Damage" row.  Pricing one shot understates the core damage per second.
-P (Echoing Flames) is the leg on-hit: each shotgun leg that fires deals a
-per-level share of AD plus a per-level share of the target's maximum health.
-The leg rotation cadence is combat state, so ``p_legs`` sets how many fire.
-R (Fear Beyond Death) prices the chem-drill's initial physical damage row; the
-Mercy recast below 25% maximum health is an execution, a kill boundary rather
-than damage.
-E (Disdain) has its shield authored by the support scanner.
-"""
-
 from typing import Any
 
 from ..ability_spec import DamagePart
 from ..binary_roots import data_value, spell_object
 from .engine import SlotCtx
-from .inputs import int_option
 from .module_helpers import ranked_slot
 from .packet_module import build_packet_module
 from .slot_entries import damage_entry
@@ -26,44 +11,17 @@ from .slotlib import proc_damage
 
 PACKET_SHA256 = "9d82bf325e3fbc81b2fed62c53b2501f2bb7aa95228e266e6daeb24e5e7392d6"
 
-
-# HARDCODED: verify on patch updates — Purge "autonomously fir[es] at the
-# nearest enemy at a fixed 3.0 attack speed" for 4 seconds (cached W
-# description): 12 shots at a 1/3s cadence.  The leg on-hit reads the
-# cached Per-Level Scaling (% AD) and Max Health Damage (%) rows.
-# ROOTED IN THE BINARY: UrgotW.Duration and WAttacksPerSecond; the
-# shot count is the rate times the window (12), the cadence its
-# reciprocal (1/3s) — the cached description corroborates all three.
 _URGOT_W_SPELL = spell_object("Urgot", "UrgotW")
 _W_DURATION = data_value(_URGOT_W_SPELL, "Duration")
 _W_ATTACKS_PER_SECOND = data_value(_URGOT_W_SPELL, "WAttacksPerSecond")
 _W_SHOTS = int(_W_DURATION * _W_ATTACKS_PER_SECOND)
 _W_TICK_INTERVAL = 1.0 / _W_ATTACKS_PER_SECOND
 
-
 @ranked_slot
 def _purge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
-    """W: 12 sourced shots at the fixed 3.0 attack speed over 4 seconds."""
-
-    per_shot = extract_named(
-        ability, "Modified Physical Damage", rank, ctx.stats, ctx.target
-    )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        per_shot * _W_SHOTS,
-        "physical",
-    )
-    entry["parts"] = (
-        DamagePart(
-            "physical",
-            per_shot,
-            count=_W_SHOTS,
-            time_offset=0.0,
-            hit_interval=_W_TICK_INTERVAL,
-        ),
-    )
+    per_shot = extract_named(ability, "Modified Physical Damage", rank, ctx.stats, ctx.target)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_shot * _W_SHOTS, "physical",)
+    entry["parts"] = (DamagePart("physical", per_shot, count=_W_SHOTS, time_offset=0.0, hit_interval=_W_TICK_INTERVAL,),)
     entry["dot_duration"] = _W_DURATION
     entry["detail"] = (
         f"{_W_SHOTS} sourced shots over {_W_DURATION:g}s at the fixed 3.0 "
@@ -72,31 +30,18 @@ def _purge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] |
     )
     return entry
 
-
 def _echoing_flames_per_proc(ctx: SlotCtx, ability: dict[str, Any]) -> float:
-    """One leg shot: per-level % AD + per-level % of target max health."""
     ad_percent = extract_value(ability, "Per-Level Scaling", ctx.level, 0)
     max_hp_percent = extract_value(ability, "Max Health Damage", ctx.level, 0)
     ad = float(ctx.stat("attack_damage") or 0.0)
     target_max = float(ctx.target_stat("target_max_health") or 0.0)
     return ad_percent / 100.0 * ad + max_hp_percent / 100.0 * target_max
 
-
 @ranked_slot
-def _fear_beyond_death(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: chem-drill initial damage; the sub-25% execution is a boundary."""
+def _fear_beyond_death(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     value = extract_named(ability, "Physical Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        value,
-        "physical",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "physical",)
     entry["parts"] = (DamagePart("physical", value),)
-    # One chem-drill, one impale ("impales the first enemy champion hit").
     entry["event_order_certified"] = "single_hit"
     entry["detail"] = (
         "Chem-drill initial physical damage; the Mercy recast below 25% "
@@ -105,7 +50,6 @@ def _fear_beyond_death(
         "post-execution fear is CC state."
     )
     return entry
-
 
 _echoing_flames_proc = proc_damage(
     _echoing_flames_per_proc,
@@ -116,58 +60,12 @@ _echoing_flames_proc = proc_damage(
     phase_order_events=True,
 )
 
-
-# Reviewed crowd control, read from the cached kit.  Q (Corrosive Charge)
-# explodes "to deal physical damage to enemies hit and slow them for 1.25
-# seconds".  W (Purge) is a machine-gun attack stream with no control.  E
-# (Disdain) deals its damage "knocking them aside and stunning them for 1
-# second" — two immobilize kinds on one target, so the reviewed answer is
-# the un-narrowed one.  R prices the chem-drill impale, which leashes the
-# target "during which they are revealed and slowed by 0% : 75%"; the
-# Mercy recast's suppression and post-execution fear ride the execution
-# branch this row does not price.  P is an attack-stream shotgun rider.
 MODULE_CC = {"Q": "slow", "W": "none", "E": "immobilize", "R": "slow", "P": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Urgot",
     PACKET_SHA256,
-    # One canister explosion and one dash blow per target, so each row
-    # is a hit the ledger can time.
     single_hit_slots=frozenset({"Q", "E"}),
-    slot_parsers={
-        "P": _echoing_flames_proc,
-        "W": _purge,
-        "R": _fear_beyond_death,
-    },
+    slot_parsers={"P": _echoing_flames_proc, "W": _purge, "R": _fear_beyond_death},
     cc_kinds=MODULE_CC,
 )
-
-OPTIONS: list[dict[str, Any]] = [
-    *list(OPTIONS),
-    int_option(
-        "p_legs",
-        1,
-        minimum=0,
-        maximum=6,
-        label="Echoing Flames legs that fire (each shotgun leg procs once "
-        "per its cooldown)",
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-]
-
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "W (Purge) prices all 12 sourced shots of the 4-second channel at the fixed 3.0 "
-    "attack speed.",
-    "That is the Modified Physical Damage row per shot on a 1/3s cadence.",
-    "On-hit effects at 50% effectiveness and the monster minimum threshold are state.",
-    "P (Echoing Flames) deals 40% to 100% AD by level + 2% to 6% by level of target "
-    "maximum health.",
-    "That is physical damage per leg shot.",
-    "The leg rotation cadence is combat state, so the user sets p_legs (default 1).",
-    "R (Fear Beyond Death) prices the chem-drill's initial Physical Damage row.",
-    "R's Mercy recast below 25% maximum health is a kill boundary, documented not "
-    "priced.",
-    "The post-execution fear is crowd-control state.",
-    "E (Disdain) shield is authored by the E8c support scanner.",
-]

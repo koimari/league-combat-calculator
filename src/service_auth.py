@@ -1,5 +1,3 @@
-"""Authorize the calculator server proxy for its bounded HTTP surface."""
-
 import hmac
 
 SERVICE_ROUTES = frozenset(
@@ -24,18 +22,12 @@ SERVICE_ROUTES = frozenset(
     }
 )
 
-
-def authorize_service_request(
-    authorization: str, *, method: str, path: str, configured_token: str
-) -> bool | None:
-    """Return a bearer verdict, or None when browser authentication applies."""
+def authorize_service_request(authorization: str, *, method: str, path: str, configured_token: str) -> bool | None:
     scheme, _, supplied = authorization.partition(" ")
     if scheme.lower() != "bearer":
         return None
     expected = configured_token.strip()
     if len(expected) < 32:
         return False
-    matches = hmac.compare_digest(
-        supplied.strip().encode("utf-8"), expected.encode("utf-8")
-    )
+    matches = hmac.compare_digest(supplied.strip().encode("utf-8"), expected.encode("utf-8"))
     return matches and (method, path) in SERVICE_ROUTES

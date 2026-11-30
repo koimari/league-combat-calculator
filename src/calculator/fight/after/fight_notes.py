@@ -1,16 +1,8 @@
-"""The notes a finished fight publishes about its conditional assumptions."""
-
 from ... import item_effects
 from ..results import OnHitResult, RotationResult
 from ..state import FightState, _crit_profile
 
-
-def _collect_fight_notes(
-    state: FightState,
-    rotation: RotationResult,
-    on_hits: OnHitResult,
-) -> None:
-    """Collect the notes documenting conditional item and timeline assumptions."""
+def _collect_fight_notes(state: FightState, rotation: RotationResult, on_hits: OnHitResult,) -> None:
     notes = state.notes
     notes.extend(state.damage_effects.conditional_notes)
 
@@ -38,11 +30,7 @@ def _collect_fight_notes(
             f"end, like the DoT it rides)."
         )
 
-    if (
-        rotation.has_navori
-        and rotation.navori_refund > 0
-        and rotation.autos_per_second > 0
-    ):
+    if (rotation.has_navori and rotation.navori_refund > 0 and rotation.autos_per_second > 0):
         refund = _crit_profile(state).cooldown_refund
         assert refund is not None
         notes.append(

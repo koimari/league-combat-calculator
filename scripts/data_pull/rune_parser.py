@@ -1,95 +1,3 @@
-"""Parse League Wiki ``Template:Rune data <name>`` wikitext into rune payloads.
-
-The wiki keeps one machine-readable template per rune with named params
-(``path``, ``slot``, ``cooldown``, ``description``). Inside descriptions,
-numbers appear in a small set of template forms:
-
-- ``{{pp|60 + 10 * x|1 to 20 by 1}}`` — a leveling formula over champion level
-- ``{{pp|4 + (20-4)/17*(x-1) for 20}}`` — the same, range given as a suffix
-- ``{{pp|80 to 150}}`` — a stepless span, linear-filled over the wiki's
-  default 18 columns (Module:Ability progression, ``defaultSize = 18``)
-- ``{{pp|0 to 100 by 5|0 to 750|type=distance ...}}`` — a distance-keyed table
-  (values enumerated by the first param, keyed over the second's span)
-- ``{{pp|4*x*(x-1);∞|0 to 70 for 8;∞|type=minutes}}`` — a table whose columns
-  are keyed by something other than champion level: ``x`` is the column's
-  ordinal, the second param's span is recorded as ``<type>_range``, and the
-  ``;∞`` final column is the wiki's "and beyond" mark, not a value
-- ``{{rd|<melee formula>|<ranged formula>|pp=true}}`` — a melee/ranged pair of
-  level tables (``color=heal`` marks a heal table, not damage)
-- ``{{as|(+ 10% '''bonus''' AD)}}`` / ``{{as|(+ 5% AP)}}`` — scaling ratios
-- ``{{adaptive|1.8 + (4-1.8)/17*(x-1)|20}}`` — per-level adaptive force
-- ``{{fd|0.25}}-second delay`` / ``lands after {{rutngt|0.8}}`` /
-  ``pounce ... over {{fd|0.45}} seconds, dealing`` — proc delays
-- ``{{as|7% '''bonus''' true damage}}`` — a post-mitigation true-damage ratio
-- ``{{g|10}}`` — flat gold grants
-- ``{{rd|50%|35%}}`` — a melee/ranged scalar split (melee first, per
-  Template:Rd), recorded under a key naming its quantity (attack speed,
-  movement speed, gold conversion, heal share, max-health damage/heal)
-- ``deals 30 {{as|(+ 11 per Soul)}}`` — flat base plus per-soul damage
-- ``(+ {{as|1.5%|attack speed}} per ''Legend'' {{tip|stack}})`` — a per-stack
-  step, recorded as the step alone (the stack count is a compiler's option)
-- display wrappers ``{{fd|3.5}}`` / ``{{ap|6*0.8}}`` / ``{{sti|...}}`` /
-  ``{{#vardefineecho:x|3}}`` and ``0.6{{recurring|6}}`` repeating decimals are
-  inlined first so the value patterns can see through them
-- prose stack rules — "Applying 3 stacks to a target within a 3 second period"
-- prose buff windows — "grants ... for 3 seconds, causing"
-- prose refreshing stacks — "apply a stack for 4 seconds ... stacking up to 3 times"
-- prose damage amps — "grant you 8% increased damage against champions"
-- ``every {{fd|0.5}} seconds`` — a damage-over-time tick interval
-- ``8% increased damage to champions below {{as|40% '''maximum''' health}}`` —
-  a conditional damage amplifier and the health gate it reads; a second such
-  sentence is the same amplifier's escalated end (Last Stand's 11% at 30%)
-- ``Your ultimate has 12% increased damage (reduced to 8% for ...)`` — an amp
-  that reaches the ultimate alone, with its area-of-effect reduction
-- ``while above {{as|70% of your '''maximum''' health}}`` — a self-health gate
-- ``* Level 5: + 5 [[ability haste]].`` — a stat a rune grants only on
-  reaching one champion level, recorded with the level that gates it
-- ``After reaching 15 stacks`` — the stack count a rune names as its threshold
-- ``within 4 seconds of using a {{tip|dash}}`` — how long a movement event
-  leaves a rune armed
-- flat stat grants: ``{{as|10% '''bonus''' attack speed}}``,
-  ``{{as|65 '''bonus''' health}}``, ``8 ability haste``,
-  ``{{as|2.5% '''bonus''' movement speed}}``
-- ratios reading a quantity other than AD or AP:
-  ``{{as|(+ 2.5% '''bonus''' health)}}``, ``{{as|(+ 15% shield amount)}}``
-- ``Gain 6 (+ 5 per ''Bounty Hunter'' [[stack]]) [[ultimate haste]], up to 31
-  at 5 stacks`` — a base, a step, a ceiling and the total they make
-- ``For each ''Jack'' stack, gain {{as|1 ability haste}}`` plus
-  ``At 5 ''Jack'' stacks, gain {{adaptive|8}}`` — a per-stack step and the
-  stack gates a second grant arrives at
-
-"up to ... at maximum stacks/range" clauses restate per-stack (or minimum)
-values times a maximum — derived numbers, masked before scalar parsing so
-they never conflict with their sources.  Two sentences restate a *sum*
-rather than a product the same way ("up to 31 at 5 stacks", "for a total of
-20 at 10 stacks"); both are read to certify the parts they restate, and the
-parts are dropped with a warning when they stop adding up.
-- Summon Aery's sourced damage/shield flight, shield duration, and linger
-  timings
-- Dark Harvest's health threshold, base damage, Soul scaling, and takedown
-  cooldown reset
-- ``for N`` level spans used by current rune formulas
-- Guardian's trigger window, shield duration, and bonus-health ratio
-- Aftershock's implicit level-scaled endpoint tables and resistance fields
-- Grasp's timed combat stacks and nested melee/ranged health ratios
-- Hail of Blades' temporary attack-speed window and true-damage rider
-- Lethal Tempo's stacked attack speed, bolt damage, and expiry cadence
-- Glacial Augment's ray geometry, slow formula, and ally damage reduction
-- Stormraider's Surge's damage threshold, movement speed, and slow resistance
-- Fleet Footwork's level heal, scaling, movement speed, and minion modifier
-- Conqueror's adaptive-force tables, stack timing, and max-stack healing
-
-This module is pure parsing: no network, no file writes. ``data_updater``
-fetches the wikitext and writes the resulting payloads to ``data/runes.json``;
-``rune_effects`` consumes them with fail-closed typed accessors. A value this
-parser cannot read is simply absent from the payload — never defaulted, and a
-key matched with two different values is dropped, not guessed at.
-
-``data/runes.json`` is keyed by rune name, plus the reserved keys in
-:data:`RESERVED_CACHE_KEYS` for the page-level facts no single rune owns:
-the stat-shard table and the adaptive-force conversion.
-"""
-
 import ast
 import re
 from collections.abc import Iterable, Mapping
@@ -107,11 +15,6 @@ _AS_RATIO_PAIR = re.compile(
     r"\{\{as\|\(\+\s*\{\{rd\|([\d.]+)%\|([\d.]+)%\}\}\s*"
     r"(?:('''bonus'''|bonus)\s*)?(AD|AP)\)"
 )
-#: The scaling ratios that read something other than the holder's attack
-#: damage or ability power.  One key per quantity and each pattern spelled
-#: for exactly the sentence that states it: "70% of your maximum health" is
-#: Absolute Focus's health *gate*, not a heal, so the heal verb is part of
-#: that pattern.
 _AS_QUANTITY_RATIO_RULES: tuple[tuple[str, re.Pattern], ...] = (
     (
         "bonus_health_ratio",
@@ -136,16 +39,10 @@ _AS_QUANTITY_RATIO_RULES: tuple[tuple[str, re.Pattern], ...] = (
         re.compile(r"\{\{as\|\(\+\s*([\d.]+)% of your '''missing''' health\)"),
     ),
 )
-#: Resistance ratios and flat resistance grants key off the resistance the
-#: sentence names, so they read their own capture rather than joining the
-#: single-group table above.
 _BONUS_RESISTANCE_RATIO = re.compile(
     r"\{\{as\|\(\+\s*([\d.]+)%\s*(?:'''bonus'''|bonus)\s+" r"(armor|magic resistance)\)"
 )
 _FLAT_RESISTANCE = re.compile(r"\{\{as\|([\d.]+)\|(armor|mr)\}\}")
-# "both after a 1-second delay" — how long after its trigger a rune's payout
-# lands.  Its own rule rather than a branch of the damage delays: those read
-# a projectile's flight or a burn's tick, and this reads a payout's wait.
 _PAYOUT_DELAY = re.compile(r"after a ([\d.]+)-second delay")
 _STACK_RULE = re.compile(r"Applying (\d+) stacks? to a target within a ([\d.]+) second")
 _STACK_DURATION = re.compile(r"apply a \{\{tip\|stacks?\}\} for ([\d.]+) seconds")
@@ -153,34 +50,17 @@ _MAX_STACKS = re.compile(r"stacking (?:the effect )?up to (\d+) times")
 _DAMAGE_AMP = re.compile(r"([\d.]+)% increased damage against champions")
 _BONUS_TRUE_DAMAGE = re.compile(r"\{\{as\|([\d.]+)%\s*'''bonus'''\s*true damage\}\}")
 _FLAT_GOLD = re.compile(r"\{\{g\|([\d.]+)\}\}")
-#: Flat stat grants, one key per stat.  Every rune and stat shard that grants
-#: a stat outright states it in one of these forms; a grant stated any other
-#: way is absent from the payload rather than guessed at.  Ability haste is
-#: matched only in its bare and plainly-linked forms, so Cosmic Insight's
-#: ``[[ability haste#…|summoner spell haste]]`` — a different stat that links
-#: to the same page — reads as the absence it is.  Cosmic's two hastes are
-#: read by their own section-anchored rules below instead: item haste is a
-#: channel the fight's empowered-auto stream reads, summoner spell haste is
-#: parsed for the record and compiled by nothing, the Ionian-Insight shape
-#: (a sourced number with no summoner model to reach).
 _FLAT_STAT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     (
         "attack_speed_percent",
         re.compile(r"\{\{as\|([\d.]+)% '''bonus''' attack speed\}\}"),
     ),
-    # Two runes write this stat two ways, against the BONUS (Celerity) and
-    # against the TOTAL (Approach Velocity), and both mean a percent the one
-    # movement-speed channel reads, so one rule takes both.
     (
         "move_speed_percent",
         re.compile(r"\{\{as\|([\d.]+)% '''bonus(?: total)?''' movement speed\}\}"),
     ),
     ("bonus_health", re.compile(r"\{\{as\|([\d.]+) '''bonus''' health\}\}")),
     ("ability_haste", re.compile(r"([\d.]+) (?:\[\[ability haste\]\]|ability haste)")),
-    # Cosmic Insight states both hastes against their own section anchors —
-    # "Gain 18 [[ability haste#Increasing summoner spell haste|summoner spell
-    # haste]] and 10 [[ability haste#Increasing item haste|item haste]]" — so
-    # one rule takes each spelling and no other rune's.
     (
         "summoner_spell_haste",
         re.compile(
@@ -196,15 +76,7 @@ _FLAT_STAT_RULES: tuple[tuple[str, re.Pattern], ...] = (
         ),
     ),
 )
-#: Grants stated per stack of a named counter — "(+ 1.5% attack speed per
-#: ''Legend'' stack)".  What is recorded is the *step*, never a total: the
-#: stack count is an input the request does not carry, so a compiler declares
-#: it as an option and multiplies.  The "up to N at maximum stacks" clause
-#: that restates step × ceiling is masked before these ever see the text.
 _PER_STACK_TAIL = r" per ''\w[^']*'' \{\{tip\|stack\}\}"
-#: Legend: Alacrity states its base and its step in one sentence, so one rule
-#: reads both — splitting them would let a reworded page keep one and drop
-#: the other without either looking wrong.
 _ATTACK_SPEED_PER_STACK = re.compile(
     r"\{\{as\|([\d.]+)%\|attack speed\}\} \(\+ \{\{as\|([\d.]+)%\|attack speed\}\}"
     + _PER_STACK_TAIL
@@ -219,18 +91,10 @@ _PER_STACK_RULES: tuple[tuple[str, re.Pattern], ...] = (
         re.compile(r"\{\{fd\|([\d.]+)% life steal\}\}+" + _PER_STACK_TAIL),
     ),
 )
-#: "Gain 6 (+ 5 per ''Bounty Hunter'' [[stack]]) [[ultimate haste]], up to 31
-#: at 5 stacks." — Ultimate Hunter states its base, its step, its ceiling and
-#: the total they make in one sentence, so one rule reads all four and
-#: :func:`_parse_per_stack_grants` certifies the total against the other
-#: three.  Splitting them would let a reworded page keep one and drop the
-#: rest without any of them looking wrong.
 _ULTIMATE_HASTE_PER_STACK = re.compile(
     r"Gain ([\d.]+) \(\+ ([\d.]+) per ''\w[^']*'' \[\[stack\]\]\) "
     r"\[\[ultimate haste\]\], up to ([\d.]+) at (\d+) stacks"
 )
-#: "Gain ''Legend'' stacks for every 100 points earned, up to 10:" — the
-#: ceiling that bounds a per-stack grant's option.
 _STACK_CEILING = re.compile(r"stacks for every \d+ points earned, up to (\d+):")
 _GRASP_DAMAGE_RATIO = re.compile(
     r"bonus''' magic damage\}\} equal to \{\{as\|"
@@ -386,78 +250,38 @@ _DEATHFIRE_AMP_DELAY = re.compile(
     r"burn has lingered on a target for ([\d.]+) seconds", re.IGNORECASE
 )
 _DEATHFIRE_AMP_RATIO = re.compile(r"increased\{\{ft\|by ([\d.]+)%", re.IGNORECASE)
-# A durability rune's flat resistances. The two that grant them write the
-# number differently, so the optional ``}}`` is load-bearing: Conditioning
-# writes ``{{as|8 '''bonus''' armor}}`` and Unflinching closes a
-# ``{{#vardefineecho:armorunflinching|10}}`` first. Anchoring on the
-# ``'''bonus'''`` marker rather than on either wrapper matches those two and
-# no other rune in the cache.
 _FLAT_BONUS_ARMOR = re.compile(
     r"([\d.]+)\s*(?:\}\})?\s*'''bonus'''\s+armor", re.IGNORECASE
 )
 _FLAT_BONUS_MR = re.compile(
     r"([\d.]+)\s*(?:\}\})?\s*'''bonus'''\s+magic resistance", re.IGNORECASE
 )
-# A rune's flat movement speed. The two that state it write a plain number
-# against the ``'''bonus'''`` marker — Magical Footwear's 10 on boots and
-# Relentless Hunter's 8 per stack — so anchoring on the marker without a
-# percent takes those two and nothing else: Celerity's 1% and Approach
-# Velocity's 7.5% carry a ``%`` the pattern refuses, Stormraider's and Fleet
-# Footwork's melee/ranged splits carry one inside their ``{{rd}}`` pair, and
-# Waterwalking splits its number and its words across two templates.
 _FLAT_BONUS_MOVE_SPEED = re.compile(
     r"([\d.]+)\s*(?:\}\})?\s*'''bonus'''\s+movement speed", re.IGNORECASE
 )
-# Manaflow Band's two numbers: the maximum mana one stack adds and the
-# ceiling the stacks reach. The step is anchored on "by", which is what
-# separates a grant from a share: Presence of Mind restores "15% of your
-# '''maximum''' mana" and carries no "by", so it cannot match. The ceiling
-# names its unit inside the same template, which no other rune's "up to"
-# does.
 _MAX_MANA_PER_STACK = re.compile(r"'''maximum'''\s+mana by\s+([\d.]+)", re.IGNORECASE)
 _MAX_MANA_CAP = re.compile(r"up to\s*\{\{as\|([\d.]+)\s*mana\}\}", re.IGNORECASE)
-# Biscuit Delivery's permanent half: the maximum health one consumed biscuit
-# adds. Deep Ward's "1 '''bonus''' health" is a ward's and says bonus, and
-# no other rune writes a maximum-health grant at all, so anchoring on the
-# "'''maximum''' health ... by" pair takes this one alone.
 _MAX_HEALTH_PER_CONSUMABLE = re.compile(
     r"'''maximum''' health[}\s]*by \{\{as\|([\d.]+)", re.IGNORECASE
 )
-# Second Wind's two numbers: the share of missing health one window
-# regenerates and the seconds it takes. Manaflow Band's "1% of your
-# '''missing''' mana" is the only other missing-share in the cache and names
-# mana, so the health spelling takes this rune alone; the duration is
-# anchored on the same template's close for the same reason.
 _MISSING_HEALTH_REGEN_RATIO = re.compile(
     r"\{\{as\|([\d.]+)% of your '''missing''' health\}\}", re.IGNORECASE
 )
 _MISSING_HEALTH_REGEN_DURATION = re.compile(
     r"'''missing''' health\}\} over ([\d.]+)\s*seconds", re.IGNORECASE
 )
-# Bone Plating's two counts: how many incoming hits one activation takes a
-# flat amount off, and how long the activation lasts. Both sentences are the
-# rune's own shape and no other rune in the cache writes either.
 _INCOMING_HITS_REDUCED = re.compile(
     r"the next (\d+) spells or attacks you receive", re.IGNORECASE
 )
 _INCOMING_REDUCTION_WINDOW = re.compile(
     r"activate ''[^']+'' for \{\{fd\|([\d.]+)\}\} seconds", re.IGNORECASE
 )
-#: The clock times a delivery rune hands a consumable out at. Unsealed
-#: Spellbook's first swap is written through ``MinuteDisplay`` and carries no
-#: digits here, so this counts Biscuit Delivery's three and nothing else.
 _CONSUMABLE_DELIVERY_TIMES = re.compile(r"\{\{sbc\|\d+:\d\d\}\}")
-# Conditioning's second half, which multiplies the TOTAL rather than adding
-# to the bonus. Spelled out in full so it cannot match a percent elsewhere
-# in a description that happens to mention resistances.
 _TOTAL_RESIST_PERCENT = re.compile(
     r"'''total'''\s+armor\}\}\s+and\s+\{\{as\|'''total'''\s+magic resistance\}\}"
     r"\s+are increased by\s+([\d.]+)%",
     re.IGNORECASE,
 )
-# Revitalize's two halves. The flat grant names the stat in a wiki link, so
-# anchoring on that link matches it and nothing else in the cache; the
-# conditional half carries its own amount and the health gate it waits on.
 _HEAL_AND_SHIELD_POWER = re.compile(
     r"([\d.]+)%\s*\[\[Heal and shield power\]\]", re.IGNORECASE
 )
@@ -473,18 +297,10 @@ _POUNCE_DELAY = re.compile(r"over \{\{fd\|([\d.]+)\}\} seconds, dealing")
 _LANDING_DELAY = re.compile(r"lands after \{\{rutngt\|([\d.]+)\}\}")
 _TICK_INTERVAL = re.compile(r"every \{\{fd\|([\d.]+)\}\} seconds")
 _AFTER_DELAY = re.compile(r"damage(?:\}\})? after ([\d.]+) seconds?")
-# "Deal 8% increased damage to champions below 40% maximum health" — the amp
-# and its gate in one sentence.  ``while`` marks the holder's own health as
-# the subject (Last Stand); without it the gate reads the target's.
 _CONDITIONAL_DAMAGE_AMP = re.compile(
     r"(?P<ratio>[\d.]+)% increased damage to champions (?P<subject>while )?"
     r"(?P<side>above|below) \{\{as\|(?P<health>[\d.]+)% '''maximum''' health\}\}"
 )
-# The escalated end of a ramping amplifier: "…This increases further based on
-# your missing health, up to 11% increased damage while below 30% maximum
-# health."  A continuation sentence, so it names neither the verb nor the
-# subject the first one did — "up to" is what marks it as the same
-# amplifier's other end rather than a second amplifier.
 _ESCALATED_DAMAGE_AMP = re.compile(
     r"up to (?P<ratio>[\d.]+)% increased damage (?:to champions )?"
     r"(?P<subject>while )?(?P<side>above|below) "
@@ -493,29 +309,13 @@ _ESCALATED_DAMAGE_AMP = re.compile(
 _SELF_HEALTH_GATE = re.compile(
     r"while (above|below) \{\{as\|([\d.]+)% of your '''maximum''' health\}\}"
 )
-# "* Level 5: + 5 [[ability haste]]." — the level gating a grant is as
-# load-bearing as the number: a rune stating two of these grants neither
-# until its own level is reached.
 _LEVEL_GATED_HASTE = re.compile(r"Level (\d+): \+ ([\d.]+) \[\[ability haste\]\]")
-# "After reaching 15 stacks" — the count a rune names as its own threshold.
 _STACK_THRESHOLD = re.compile(r"After reaching (\d+) stacks")
-# "within 4 seconds of using a {{tip|dash}}" — how long a movement event
-# leaves a rune armed.  The window is a fact about the rune and not about
-# the fight, so it is parsed rather than assumed, and a compiler that
-# cannot enforce it quotes it in its disclosure instead of implying none.
 _ARMING_WINDOW = re.compile(r"within ([\d.]+) seconds of using a \{\{tip\|dash\}\}")
-# "Your ultimate has 12% increased damage (reduced to 8% for area of effect
-# abilities)" — an amplifier that reaches one ability slot rather than the
-# holder's whole output.  Both ends are matched in one pattern because the
-# reduction is stated only as a parenthetical of the headline number: a
-# description that dropped the parenthetical would otherwise leave the
-# reduced rate silently absent while the headline stayed.
 _ULTIMATE_DAMAGE_AMP = re.compile(
     r"ultimate has ([\d.]+)% increased damage \(reduced to ([\d.]+)% for "
     r"\[\[area of effect\]\] abilities\)"
 )
-#: A conditional amp's two ends and the key prefix each is recorded under:
-#: the gate that arms the amplifier, then the escalated gate it ramps to.
 _AMP_RAMP_ENDS: tuple[tuple[str, re.Pattern], ...] = (
     ("", _CONDITIONAL_DAMAGE_AMP),
     ("escalated_", _ESCALATED_DAMAGE_AMP),
@@ -523,72 +323,36 @@ _AMP_RAMP_ENDS: tuple[tuple[str, re.Pattern], ...] = (
 _TT_TEMPLATE = re.compile(r"\{\{tt\|([^|}]+)")
 _RANGE_SPEC = re.compile(r"^([\d.]+)\s+to\s+([\d.]+)(?:\s+by\s+([\d.]+))?$")
 _FOR_SUFFIX = re.compile(r"^(.+?)\s+for\s+(\d+)$")
-# "1; then +0.25*x for 4; then +1*x for 5; then +2*x" — Module:Ability
-# progression's piecewise form: a starting value and then runs of columns,
-# each continuing from the previous run's last value.  ``then`` is what
-# marks it, so a plain semicolon value list is unaffected; the ``+`` is part
-# of the grammar because every run adds to what came before.
 _PIECEWISE_MARK = "then"
 _PIECEWISE_SEGMENT = re.compile(r"^then\s*\+\s*(.+?)(?:\s+for\s+(\d+))?$")
-# "0 to 70 for 8" — eight columns keyed 0, 10, … 70.  The keys are not the
-# numbers the formula takes: ``x`` is the column's ordinal, exactly as the
-# ``for N`` suffix reads it, and the span is what the columns are keyed by.
 _COLUMN_SPAN = re.compile(r"^([\d.]+)\s+to\s+([\d.]+)\s+for\s+(\d+)$")
-# "…;∞" — the wiki's mark that a table's formula continues past its last
-# stated column.  It states no value, so it is dropped, never evaluated.
 _UNBOUNDED_COLUMN = re.compile(r"\s*;\s*∞\s*$")
-# What a non-level pp table's key span is recorded under: the pp's own
-# ``type``, so "minutes" reads back as ``minutes_range``.
 _KEY_WORD = re.compile(r"\W+")
 _ADAPTIVE_FORCE = re.compile(r"\{\{adaptive\|([^{}|]+)\|(\d+)\}\}")
 _ADAPTIVE_FLAT = re.compile(r"\{\{adaptive\|([\d.]+)\}\}")
 _SOUL_DAMAGE = re.compile(r"deals ([\d.]+) \{\{as\|\(\+ ([\d.]+) per Soul\)\}\}")
 
-# Display wrappers the value patterns must see through.  {{ap}} resolves
-# only a single positional arithmetic param: a named param (``round=3``)
-# marks a wiki-side derived display value, and resolving it would conflict
-# with the source number it was derived from.
 _FD_NUMBER = re.compile(r"\{\{fd\|([\d.]+%?)\}\}")
 _STI_WRAPPER = re.compile(r"\{\{sti\|([^{}|]*)\}\}")
 _AP_ARITHMETIC = re.compile(r"\{\{ap\|([^{}|=]+)\}\}")
-# ``0.6{{recurring|6}}`` overlines the repeating decimals (Template:Recurring).
 _RECURRING = re.compile(r"(\d+)\.(\d*)\{\{recurring\|(\d+)\}\}")
-# ``{{#vardefineecho:basealacrity|3}}`` defines a wiki variable *and* prints
-# its value, so the value is the rendered text.  The plain ``{{#var:}}`` read
-# and ``{{#expr:}}`` arithmetic that restate it later are deliberately left
-# alone: those appear only inside "up to … at maximum stacks" restatements,
-# which are masked before any value pattern sees them.
 _VARDEFINEECHO = re.compile(r"\{\{#vardefineecho:[^{}|]+\|([^{}|]*)\}\}")
 
-# "up to <derived value> at maximum stacks/range" — a restatement, never a
-# second source value.  Tempered so the span starts at the *nearest* "up to"
-# (an earlier "stacking up to N times" must not widen it).
 _MAXIMUM_RESTATEMENT = re.compile(
     r"up to (?:(?!up to).)*? at maximum (?:stacks|range)",
     re.IGNORECASE | re.DOTALL,
 )
 
-# Jack Of All Trades states its whole rule in three sentences, and all three
-# have to be claimed together: the per-stack step, the two stack gates, and
-# the total the gates add up to.  Left to the general rules the two gates
-# would arrive as two values of one adaptive-force key and be dropped as a
-# conflict — which is exactly what the cache showed before these existed.
 _ABILITY_HASTE_PER_STACK = re.compile(
     r"For each ''\w[^']*'' stack, gain \{\{as\|([\d.]+) ability haste\}\}"
 )
 _ADAPTIVE_STACK_GATE = re.compile(
     r"At (\d+) ''\w[^']*'' stacks, gain (?:an additional )?\{\{adaptive\|([\d.]+)\}\}"
 )
-#: ", for a total of {{adaptive|20}} at 10 ''Jack'' stacks" — the gates
-#: restated as their sum, exactly like "up to N at maximum stacks", and read
-#: to certify them rather than recorded as a third value.
 _STACK_GATE_TOTAL = re.compile(
     r",? for a total of \{\{adaptive\|([\d.]+)\}\} at \d+ ''\w[^']*'' stacks"
 )
 
-# One key, one quantity: every {{rd|X%|Y%}} scalar split is claimed by the
-# context rule naming what it measures.  An unclaimed pair warns and records
-# nothing.
 _RD_SPLIT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     (
         "attack_speed_ratios",
@@ -640,8 +404,6 @@ _RD_SPLIT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ),
 )
 
-#: Melee/ranged splits of a flat quantity — counts and flat stat grants,
-#: recorded as stated rather than divided by 100.
 _RD_FLAT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     (
         "basic_damage_stacks",
@@ -658,15 +420,9 @@ _RD_FLAT_RULES: tuple[tuple[str, re.Pattern], ...] = (
     ),
 )
 
-# An rd template (up to two nesting levels deep) no rule claimed.
 _UNCLAIMED_RD = re.compile(r"\{\{rd\|(?:[^{}]|\{\{(?:[^{}]|\{\{[^{}]*\}\})*\}\})*\}\}")
 
-#: Module:Ability progression's ``defaultSize``: a stepless ``A to B`` with
-#: no explicit range renders 18 columns, endpoints anchored at levels 1/18.
-#: Public because it is the width of a legitimately short level table, and
-#: ``rune_effects`` must admit one rather than call it a degraded parse.
 DEFAULT_LEVEL_COUNT = 18
-#: The column count of a level table that states every level of the cap.
 _FULL_LEVEL_COUNT = 20
 _AERY_DAMAGE_FLIGHT = re.compile(
     r"signal ''Aery'' to pounce at them over \{\{fd\|([\d.]+)\}\} seconds"
@@ -698,27 +454,17 @@ _AFTERSHOCK_DURATION = re.compile(
 )
 _AFTERSHOCK_RADIUS = re.compile(r"\}\}\s*([\d.]+)\s+radius")
 
-# The current Aftershock template uses ``{{pp|80 to 150}}`` and
-# ``{{pp|25 to 120}}``. The page defines both pairs as level-scaled values,
-# while the template omits the explicit span used by newer rune formulas.
 _AFTERSHOCK_IMPLICIT_LEVEL_RANGE = "1 to 20 by 1"
-#: The level range a rune's ``{{pp}}`` tables are read over when the template
-#: states none.  One entry, one rune, and this is its only home: both the
-#: wiki pull and the offline reparse read it through
-#: :func:`parse_rune_effects` rather than restating the exception.
 _IMPLICIT_LEVEL_RANGES: Mapping[str, str] = MappingProxyType(
     {"Aftershock": _AFTERSHOCK_IMPLICIT_LEVEL_RANGE}
 )
 
-
 def parse_rune_effects(name: str, description: str) -> tuple[dict[str, Any], list[str]]:
-    """Parse one *named* rune's description, applying its implicit level span."""
     return parse_effects(
         description,
         implicit_level_range=_IMPLICIT_LEVEL_RANGES.get(name),
         rune_name=name,
     )
-
 
 _ALLOWED_PP_NODES = (
     ast.Expression,
@@ -734,17 +480,11 @@ _ALLOWED_PP_NODES = (
     ast.Load,
 )
 
-
 def parse_rune_template(wikitext: str) -> dict[str, str]:
-    """Split a rune-data template into its named ``|param = value`` fields.
-
-    The wiki formats these one param per line; a value continues until the
-    next param line or the template's closing ``}}`` line.
-    """
     params: dict[str, str] = {}
     current_key: str | None = None
     lines = wikitext.splitlines()
-    for line in lines[1:]:  # line 0 is the template header
+    for line in lines[1:]:
         if line.strip() == "}}":
             current_key = None
             continue
@@ -756,26 +496,12 @@ def parse_rune_template(wikitext: str) -> dict[str, str]:
             params[current_key] = f"{params[current_key]}\n{line}".strip()
     return {key: _strip_unbalanced_close(value) for key, value in params.items()}
 
-
 def _strip_unbalanced_close(value: str) -> str:
-    """Drop a trailing ``}}`` that closes the template, not a value's brace."""
     while value.endswith("}}") and value.count("}}") > value.count("{{"):
         value = value[:-2].rstrip()
     return value
 
-
 def evaluate_pp(formula: str, range_spec: str | None) -> list[float]:
-    """Evaluate one ``{{pp}}`` body into its per-step numeric values.
-
-    Sourced forms: a semicolon list of literal values, an ``N to M by S``
-    enumeration of the values themselves (the second param then carries
-    the keys, e.g. a distance span), a stepless ``N to M`` span
-    (linear-filled with endpoints anchored — over the explicit range when
-    one is given, else the wiki's default 18 columns), an arithmetic
-    formula in ``x``, and a ``start; then +<formula> for N; …`` piecewise
-    progression.  A ``for N`` suffix on the formula supplies the range
-    ``1..N`` when no second param does.
-    """
     formula = _drop_unbounded_column(formula)
     range_spec = _drop_unbounded_column(range_spec) if range_spec else range_spec
     if _PIECEWISE_MARK in formula:
@@ -809,9 +535,7 @@ def evaluate_pp(formula: str, range_spec: str | None) -> list[float]:
         _evaluate_pp_node(expression.body, x) for x in _enumerate_range(range_match)
     ]
 
-
 def _column_count(formula: str, range_spec: str | None) -> int:
-    """How many columns a table renders, from its range or the wiki default."""
     if not range_spec:
         return DEFAULT_LEVEL_COUNT
     columns = _COLUMN_SPAN.match(range_spec.strip())
@@ -822,23 +546,7 @@ def _column_count(formula: str, range_spec: str | None) -> int:
         raise ValueError(f"Unsupported pp range spec {range_spec!r} for {formula!r}")
     return len(_enumerate_range(range_match))
 
-
 def _evaluate_piecewise(formula: str, columns: int) -> list[float]:
-    """Evaluate a ``start; then +<formula> for N; …`` progression.
-
-    Module:Ability progression's piecewise form, and the two runes that
-    state a heal or a restore this way (Absorb Life, Presence of Mind) are
-    why it is read at all.  A run continues from the previous run's last
-    value and evaluates its own formula in the run's own index, so
-    ``1; then +0.25*x for 4`` is 1, 1.25, 1.5, 1.75, 2 and not four
-    independent values.
-
-    A run states its length or takes one column; the last run takes
-    whatever is left, which is what makes ``then +2*x`` mean "and so on to
-    the end of the table".  A description whose runs do not add up to the
-    table's own width is refused rather than truncated — a silently short
-    level table is the parse degradation the accessors exist to catch.
-    """
     parts = [part.strip() for part in formula.split(";") if part.strip()]
     values = [float(parts[0])]
     for index, part in enumerate(parts[1:], start=1):
@@ -868,18 +576,10 @@ def _evaluate_piecewise(formula: str, columns: int) -> list[float]:
         )
     return values
 
-
 def _drop_unbounded_column(spec: str) -> str:
-    """Strip a ``;∞`` final column: the wiki's "and beyond", not a value."""
     return _UNBOUNDED_COLUMN.sub("", spec.strip())
 
-
 def _enumerate_range(match: re.Match) -> list[float]:
-    """Enumerate a matched ``start to stop by step`` spec into its values.
-
-    Descending specs count down (cooldowns shrink with level) — a spec
-    must never enumerate to an empty list.
-    """
     start, stop, step = (
         float(match.group(1)),
         float(match.group(2)),
@@ -896,20 +596,7 @@ def _enumerate_range(match: re.Match) -> list[float]:
         value += step
     return values
 
-
 def _interpolate_endpoints(match: re.Match, range_spec: str | None) -> list[float]:
-    """Linear-fill a stepless ``A to B`` span, endpoints anchored.
-
-    Mirrors Module:Ability progression's linear filling: A at the first
-    level, B at the last, over the explicit range's count when one is
-    given, else the default 18 columns.
-
-    A 20-column level range is the one exception: the wiki writes rune
-    endpoints over levels 1–18 and this cache keeps two extra rows for the
-    level-20 cap, so B lands on level 18 and the last two rows continue the
-    same slope — the denominator the wiki's own ``(B-A)/17*(x-1)`` formulas
-    use.
-    """
     start_value, finish_value = float(match.group(1)), float(match.group(2))
     if range_spec:
         spec = _RANGE_SPEC.match(range_spec.strip())
@@ -924,9 +611,7 @@ def _interpolate_endpoints(match: re.Match, range_spec: str | None) -> list[floa
     step = (finish_value - start_value) / span
     return [start_value + step * index for index in range(count)]
 
-
 def _safe_pp_expression(formula: str) -> ast.Expression:
-    """Parse a pp formula, rejecting anything beyond arithmetic in ``x``."""
     try:
         expression = ast.parse(formula, mode="eval")
     except SyntaxError as exc:
@@ -940,9 +625,7 @@ def _safe_pp_expression(formula: str) -> ast.Expression:
             raise ValueError(f"Non-numeric pp constant in {formula!r}")
     return expression
 
-
 def _evaluate_pp_node(node: ast.AST, x: float) -> float:
-    """Recursively evaluate a validated pp arithmetic node."""
     if isinstance(node, ast.Constant):
         return float(node.value)
     if isinstance(node, ast.Name):
@@ -959,15 +642,9 @@ def _evaluate_pp_node(node: ast.AST, x: float) -> float:
         if isinstance(node.op, ast.Mult):
             return left * right
         return left / right
-    raise ValueError("Unreachable pp node")  # guarded by _safe_pp_expression
-
+    raise ValueError("Unreachable pp node")
 
 def parse_cooldown(value: str | None) -> float | list[float] | None:
-    """Read a cooldown param into a number or a per-level list.
-
-    Three sourced forms: a plain number, a ``{{tt|N|note}}`` wrapper,
-    and a ``{{pp}}`` leveling formula (a per-level cooldown list).
-    """
     if not value:
         return None
     pp_match = _PP_TEMPLATE.search(value)
@@ -986,14 +663,7 @@ def parse_cooldown(value: str | None) -> float | list[float] | None:
     except ValueError:
         return None
 
-
 def _recurring_decimal(value: str, recurring_digit: str | None) -> float:
-    """Resolve a decimal whose final displayed digit repeats forever.
-
-    The prose rules read the wikitext verbatim, so ``{{recurring}}`` reaches
-    them unresolved; ``_resolve_display_templates`` only inlines it for the
-    scalar template rules that run on resolved text.
-    """
     if not recurring_digit:
         return float(value)
     text = value.strip()
@@ -1005,16 +675,7 @@ def _recurring_decimal(value: str, recurring_digit: str | None) -> float:
     place = 10 ** len(nonrecurring)
     return base + float(recurring_digit) / (9.0 * place)
 
-
 class _EffectRecorder:
-    """Collects parsed effect values, failing closed on conflicts.
-
-    Two different numbers arriving under one key is a parse defect —
-    keeping either would be a plausible-looking wrong number.  The key is
-    dropped (consumers fail closed on absence) and the conflict recorded
-    as a warning.  Equal re-matches are one fact stated twice, not a
-    conflict.
-    """
 
     def __init__(self) -> None:
         self.effects: dict[str, Any] = {}
@@ -1022,11 +683,9 @@ class _EffectRecorder:
         self._conflicted: set[str] = set()
 
     def warn(self, message: str) -> None:
-        """Record one parse warning for ``data/runes.json`` to carry."""
         self.warnings.append(message)
 
     def record(self, key: str, value: Any) -> None:
-        """Record one value, dropping the key on a conflicting duplicate."""
         if key in self._conflicted:
             self.warn(f"{key} matched again after a conflict: {value!r}")
             return
@@ -1040,27 +699,19 @@ class _EffectRecorder:
             return
         self.effects[key] = value
 
-
 def parse_effects(
     description: str,
     *,
     implicit_level_range: str | None = None,
     rune_name: str | None = None,
 ) -> tuple[dict[str, Any], list[str]]:
-    """Extract the numeric effect values a description carries.
-
-    Returns the effects dict plus parse warnings. Keys are only present
-    when their source text parsed — consumers fail closed on absence.
-    """
     recorder = _EffectRecorder()
     _parse_leveling(description, recorder, implicit_level_range)
     _parse_scalar_templates(description, recorder, rune_name)
     _parse_prose_rules(description, recorder, rune_name)
     return recorder.effects, recorder.warnings
 
-
 def _resolve_ap_arithmetic(match: re.Match) -> str:
-    """Evaluate one ``{{ap|<arithmetic>}}`` body, or leave it untouched."""
     try:
         expression = _safe_pp_expression(match.group(1).strip())
     except ValueError:
@@ -1069,9 +720,7 @@ def _resolve_ap_arithmetic(match: re.Match) -> str:
         return match.group(0)
     return f"{_evaluate_pp_node(expression.body, 0.0):g}"
 
-
 def _resolve_recurring(match: re.Match) -> str:
-    """Expand ``0.6{{recurring|6}}`` into its exact repeating-decimal value."""
     integer, fixed, repeating = match.groups()
     scale = 10 ** len(fixed)
     period = 10 ** len(repeating)
@@ -1080,23 +729,13 @@ def _resolve_recurring(match: re.Match) -> str:
     )
     return repr(value)
 
-
 def _first_group(match: re.Match) -> str:
     return match.group(1)
-
 
 def _percent_ratio(value: str) -> float:
     return float(value) / 100.0
 
-
 def _resolve_display_templates(text: str) -> str:
-    """Inline ``{{fd}}``/``{{ap}}``/``{{sti}}`` wrappers to a fixpoint.
-
-    Nesting like ``{{rd|{{fd|3.5}}%|{{fd|1.4}}%}}`` resolves inside-out;
-    anything a pass cannot resolve (unknown templates, ``{{ap|...|round=3}}``
-    derived displays) stays verbatim and its enclosing pattern simply
-    fails to match — absence, never a guess.
-    """
     for _ in range(4):
         resolved = _RECURRING.sub(_resolve_recurring, text)
         resolved = _VARDEFINEECHO.sub(_first_group, resolved)
@@ -1108,20 +747,11 @@ def _resolve_display_templates(text: str) -> str:
         text = resolved
     return text
 
-
 def _parse_leveling(
     description: str,
     recorder: _EffectRecorder,
     implicit_level_range: str | None = None,
 ) -> None:
-    """Evaluate every level-table template into per-level value lists.
-
-    ``{{pp}}`` tables join ``leveling`` in sentence order (a ``type=``
-    naming a distance is keyed by travel distance instead and stored as
-    ``distance_scaling``).  ``{{rd|...|pp=true}}`` melee/ranged formula
-    pairs land under ``melee_ranged_leveling`` (``heal_melee_ranged_
-    leveling`` when ``color=heal`` marks them as a heal table).
-    """
     leveling = []
     for pp_body in _PP_TEMPLATE.findall(description):
         parts = pp_body.split("|")
@@ -1134,8 +764,6 @@ def _parse_leveling(
             and implicit_level_range is not None
             and _RANGE_SPEC.fullmatch(formula.strip())
         ):
-            # A stepless "A to B" the template gives no span for: this rune's
-            # page states the span the template omits.
             range_spec = implicit_level_range
         try:
             values = evaluate_pp(formula, range_spec)
@@ -1161,24 +789,16 @@ def _parse_leveling(
         recorder.effects["leveling"] = leveling
     _parse_split_leveling(description, recorder)
 
-
 def _record_key_span(
     named: Mapping[str, str], range_spec: str | None, recorder: _EffectRecorder
 ) -> None:
-    """Record what a non-level table's columns are keyed by, when it says.
-    A ``type=`` plus a column-count span means the table is read by game
-    minutes rather than champion level, and the span is the only statement
-    of the step between its columns.  Without it the values are a list
-    nothing can index."""
     span = _COLUMN_SPAN.match(_drop_unbounded_column(range_spec or ""))
     if not span or not named.get("type"):
         return
     key = _KEY_WORD.sub("_", named["type"].strip().lower()).strip("_")
     recorder.record(f"{key}_range", [float(span.group(1)), float(span.group(2))])
 
-
 def _parse_split_leveling(description: str, recorder: _EffectRecorder) -> None:
-    """Read ``{{rd|<melee>|<ranged>|pp=true}}`` level-table pairs."""
     for rd_body in _RD_TEMPLATE.findall(description):
         parts = rd_body.split("|")
         named = dict(part.split("=", 1) for part in parts if "=" in part)
@@ -1200,14 +820,12 @@ def _parse_split_leveling(description: str, recorder: _EffectRecorder) -> None:
         )
         recorder.record(key, pair)
 
-
 def _claim_split_pairs(
     text: str,
     recorder: _EffectRecorder,
     *,
     skip_keys: frozenset[str] = frozenset(),
 ) -> str:
-    """Record every classified ``{{rd|...}}`` pair and blank its text."""
 
     def claim(key: str):
         def _claim(match: re.Match) -> str:
@@ -1246,20 +864,7 @@ def _claim_split_pairs(
 
     return _AS_RATIO_PAIR.sub(claim_ratio_pair, text)
 
-
 def _claim_stack_gated_grants(text: str, recorder: _EffectRecorder) -> str:
-    """Record a rune's per-stack and stack-gated grants, blanking their text.
-
-    Blanking is what makes them claimable at all: left in place, the general
-    flat rules would read the per-stack ability haste as a flat grant and
-    the two adaptive gates as two values of one key — dropping both as a
-    conflict, which is what the cache showed before this existed.
-
-    The trailing "for a total of X at N stacks" sentence is the gates
-    restated as their sum, so it certifies them rather than being recorded:
-    a page whose parts stop adding up is a rewording nothing should price
-    through, and the gates are dropped with a warning instead.
-    """
     text = _ABILITY_HASTE_PER_STACK.sub(
         lambda match: recorder.record("ability_haste_per_stack", float(match.group(1)))
         or " ",
@@ -1286,15 +891,7 @@ def _claim_stack_gated_grants(text: str, recorder: _EffectRecorder) -> str:
     recorder.record("adaptive_force_stack_gates", gates)
     return text
 
-
 def _parse_per_stack_grants(text: str, recorder: _EffectRecorder) -> None:
-    """Read the stat grants a rune states per stack of a named counter.
-
-    Only the step is recorded — the stack count is an input the request does
-    not carry, so a compiler declares it as an option and multiplies. Legend:
-    Alacrity states a base beside its step in one sentence, and one rule
-    reads both so a reworded page cannot keep one and drop the other.
-    """
     base_and_step = _ATTACK_SPEED_PER_STACK.search(text)
     if base_and_step:
         recorder.record("attack_speed_percent", float(base_and_step.group(1)))
@@ -1304,16 +901,7 @@ def _parse_per_stack_grants(text: str, recorder: _EffectRecorder) -> None:
         for amount in pattern.findall(text):
             recorder.record(key, float(amount))
 
-
 def _parse_ultimate_haste_stacks(text: str, recorder: _EffectRecorder) -> None:
-    """Read a base ultimate-haste grant, its per-stack step and its ceiling.
-
-    The sentence states the total as well, and it is read to *certify* the
-    other three rather than recorded: base + step × ceiling is the total, so
-    a page whose four numbers stop agreeing is a rewording the compiler must
-    not price through.  Nothing is recorded in that case — absence, never a
-    plausible-looking wrong number.
-    """
     match = _ULTIMATE_HASTE_PER_STACK.search(text)
     if not match:
         return
@@ -1328,18 +916,11 @@ def _parse_ultimate_haste_stacks(text: str, recorder: _EffectRecorder) -> None:
     recorder.record("ultimate_haste_per_stack", step)
     recorder.record("max_stacks", int(ceiling))
 
-
 def _parse_scalar_templates(
     description: str,
     recorder: _EffectRecorder,
     rune_name: str | None = None,
 ) -> None:
-    """Read the single-value template forms: ratios, gold, range splits.
-
-    Works on resolved text (display wrappers inlined) with "up to ... at
-    maximum" restatements masked out — those are derived values whose
-    only effect would be conflicting with their sources.
-    """
     text = _MAXIMUM_RESTATEMENT.sub(" ", _resolve_display_templates(description))
     text = _claim_split_pairs(
         text,
@@ -1646,15 +1227,9 @@ def _parse_scalar_templates(
     if deathfire_ratios["AP"]:
         recorder.record("deathfire_ap_ratios_by_state", deathfire_ratios["AP"][:2])
 
-
 def _record_scalars(
     recorder: _EffectRecorder, description: str, rules: Iterable[tuple]
 ) -> None:
-    """Record group 1 of each rule's first matching pattern, cast, under its key.
-
-    A rule is ``(key, cast, pattern, ...)``; a rule no pattern matches records
-    nothing.
-    """
     for key, cast, *patterns in rules:
         for pattern in patterns:
             match = pattern.search(description)
@@ -1662,13 +1237,11 @@ def _record_scalars(
                 recorder.record(key, cast(match.group(1)))
                 break
 
-
 def _parse_prose_rules(
     description: str,
     recorder: _EffectRecorder,
     rune_name: str | None = None,
 ) -> None:
-    """Read the prose-form rules: buff windows, stack rules, proc delays."""
     _record_scalars(
         recorder, description, (("buff_duration_seconds", float, _BUFF_WINDOW),)
     )
@@ -1737,10 +1310,6 @@ def _parse_prose_rules(
     if deathfire_durations:
         recorder.record("deathfire_duration_seconds", deathfire_durations)
 
-    # How many consumables a delivery rune hands out, counted from the clock
-    # times it names rather than from a number it never writes: Biscuit
-    # Delivery's three biscuits are "2:00", "4:00" and "6:00", and the count
-    # is the ceiling on everything one of them can be consumed for.
     deliveries = _CONSUMABLE_DELIVERY_TIMES.findall(description)
     if deliveries:
         recorder.record("consumable_deliveries", len(deliveries))
@@ -1811,25 +1380,11 @@ def _parse_prose_rules(
         ),
     )
 
-
 def _parse_conditional_amp(
     description: str,
     recorder: _EffectRecorder,
     rune_name: str | None = None,
 ) -> None:
-    """Read a damage amplifier and, when it has one, the health gate it reads.
-
-    Three keys rather than one because the amp is one fact and the condition
-    is another: a compiler that reads ``damage_amp_ratio`` without
-    ``damage_amp_health_ratio`` is amplifying unconditionally, and the
-    subject says whose health the gate measures — the target's (Coup de
-    Grace, Cut Down) or the holder's own (Last Stand).
-
-    A rune stating the amp twice states a *ramp*: Last Stand's 5% arms below
-    60% health and reaches 11% below 30%.  The second sentence is recorded
-    under its own escalated keys rather than as a second value for the first
-    ones, which the recorder would (rightly) drop as a conflict.
-    """
     _record_scalars(
         recorder, description, (("damage_amp_ratio", _percent_ratio, _DAMAGE_AMP),)
     )
@@ -1878,9 +1433,6 @@ def _parse_conditional_amp(
             ),
         )
 
-    # Guardian, Aftershock and Summon Aery timings. Aery carries two separate
-    # flight times and a target linger in prose, kept as separate fields so a
-    # consumer never applies the damage landing time to the ally shield.
     _record_scalars(
         recorder,
         description,
@@ -1896,18 +1448,9 @@ def _parse_conditional_amp(
         ),
     )
 
-
 def rune_payload(
     name: str, wikitext: str, icon: str = "", *, path: str, row: int
 ) -> dict[str, Any]:
-    """Build one ``data/runes.json`` entry from a rune's template wikitext.
-
-    ``path`` and ``row`` are the roster's facts (Data Dragon's
-    ``runesReforged.json``, where row 0 is the keystone row); the wikitext
-    supplies the text.  The template states its own path and slot, and they
-    are read here only to certify the two sources agree — a disagreement is
-    a parse warning, never a second copy of the fact.
-    """
     params = parse_rune_template(wikitext)
     description_keys = ["description"]
     description_keys.extend(
@@ -1932,16 +1475,9 @@ def rune_payload(
         payload["parse_warnings"] = warnings
     return payload
 
-
 def _certify_roster_agreement(
     params: Mapping[str, str], path: str, row: int
 ) -> list[str]:
-    """Warn when the wiki template disagrees with the Data Dragon roster.
-
-    The template spells its slot ``Keystone`` on row 0 and the row number
-    on rows 1-3, so both facts are checkable without keeping a second copy
-    of either.
-    """
     warnings: list[str] = []
     template_path = params.get("path", "").strip()
     if template_path and template_path.casefold() != path.casefold():
@@ -1957,41 +1493,21 @@ def _certify_roster_agreement(
         )
     return warnings
 
-
-# The Rune page's Trees table names the five paths in the order the game
-# shows them, which is the order the roster is cached in.  Data Dragon
-# carries no such order, and a hand list of five path names would be a
-# second copy of it.
 _RUNE_TABLE_ROW = re.compile(r"\{\{Rune table row\|(\w+)\}\}")
 
-
 def path_order(wikitext: str) -> list[str]:
-    """The five rune paths, in the order the Rune page lists them."""
     order = _RUNE_TABLE_ROW.findall(wikitext)
     if not order:
         raise ValueError("Rune page lists no rune paths")
     return order
 
-
-# The Rune page's shard table, the one source for the three stat-shard rows.
-# The wiki keeps no ``Template:Rune data`` page for a shard, so the table is
-# read where it is written and cached with the revision it was read at.
 _SHARD_SECTION = re.compile(r"===\s*Shards\s*===(.*?)(?=\n==)", re.DOTALL)
 _SHARD_ROW = re.compile(r"^!.*?\|\s*Slot (\d+)<br />\{\{sbc\|(\w+)\}\}\s*$")
 _SHARD_OPTION = re.compile(
     r"^\|\s*\[\[File:Rune shard (.+?)\.png\|[^\]]*\]\]<br />(.*)$"
 )
 
-
 def shard_payload(wikitext: str, *, source: str, revision: int) -> dict[str, Any]:
-    """Build the cached stat-shard table from the Rune page's wikitext.
-
-    Each row is one of the page's three shard slots (Offense, Flex,
-    Defense) and each option keeps its verbatim cell text beside the values
-    :func:`parse_effects` could read from it — the same split every rune
-    entry carries, so a shard compiler reads a shard exactly the way a rune
-    compiler reads a rune.
-    """
     section = _SHARD_SECTION.search(wikitext)
     if section is None:
         raise ValueError("Rune page has no Shards section")
@@ -2024,24 +1540,13 @@ def shard_payload(wikitext: str, *, source: str, revision: int) -> dict[str, Any
         raise ValueError("Rune page's Shards section holds no shard rows")
     return {"source": source, "revision": revision, "slots": rows}
 
-
-# ``Template:Adaptive``'s own conversion variable: adaptive force is worth
-# ``af`` bonus attack damage or its full value in ability power, and the
-# template branches on Wild Rift.  Summoner's Rift is the second value.
 _ADAPTIVE_CONVERSION = re.compile(
     r"\{\{#vardefine:af\|\{\{#ifeq:\{\{\{wr\|\}\}\}\|true\|[\d.]+\|([\d.]+)\}\}\}\}"
 )
 
-
 def adaptive_force_payload(
     wikitext: str, *, source: str, revision: int
 ) -> dict[str, Any]:
-    """Read the adaptive-force conversion from ``Template:Adaptive``.
-
-    Every rune and shard that grants adaptive force states the force, not
-    what it converts to; the template that renders them owns the ratio, so
-    that is where it is read from rather than spelled in a compiler.
-    """
     match = _ADAPTIVE_CONVERSION.search(wikitext)
     if match is None:
         raise ValueError("Template:Adaptive states no Summoner's Rift af conversion")
@@ -2051,10 +1556,6 @@ def adaptive_force_payload(
         "revision": revision,
     }
 
-
-#: Top-level keys of ``data/runes.json`` that are not runes: the page-level
-#: facts no single rune owns.  One tuple so every reader agrees on which keys
-#: to skip when walking the rune roster.
 SHARDS_KEY = "shards"
 ADAPTIVE_FORCE_KEY = "adaptive_force"
 RESERVED_CACHE_KEYS: tuple[str, ...] = (SHARDS_KEY, ADAPTIVE_FORCE_KEY)

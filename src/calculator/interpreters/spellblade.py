@@ -1,81 +1,31 @@
-"""Spellblades, interpreted: one mechanic, seven items, three formulas.
-
-An ability cast arms the next basic attack.  Seven items share that mechanic
-and differ only in how much the empowered attack deals and in which *sibling*
-mechanic rides along — Lich Bane's attack-speed burst, Essence Reaver's mana
-refund, Dusk and Dawn's self-heal.  Until this module the registry compiler
-decided which item carried which by comparing item names against a table
-inside itself, and read every other sibling through a
-``values.get(key, 0.0)``-shaped fallback.
-
-The declaration decides it now, from the entry's own keys, and each sibling
-group is declared whole or not at all — so a parse that dropped half of the
-mana refund is a stop rather than a quietly weaker item, which is exactly what
-the name table bought and what the fallback undid.
-
-**Only the first declared spellblade is armed.**  That is the engine's
-standing rule, kept here rather than re-derived: the mechanics are mutually
-exclusive in game, and a build holding Sheen and Trinity Force arms one.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Sequence
 
-from ..item_behavior import (
-    BehaviorRule,
-    BuildContext,
-    FightFacts,
-    RuleFamily,
-    SpellbladeRule,
-)
+from ..item_behavior import (BehaviorRule, BuildContext, FightFacts, RuleFamily, SpellbladeRule,)
 from ..item_behavior_catalog import build_context
 from ..item_effects import SpellbladeEffect, damage_source
 from ..value_ref import AnyValueRef, resolve
 from . import damage_formula
 from .rule_selection import rules_of
 
-# The field a spellblade compiles to: the seconds before it can arm again.
 SPELLBLADE_COOLDOWN_FIELD = "spellblade_cooldown"
 
-# How a spellblade's breakdown row is named.  Presentation, kept beside the
-# interpreter that builds the row rather than in the registry.
 SPELLBLADE_SUFFIX = "Spellblade"
 SPELLBLADE_BREAKDOWN_PREFIX = "spellblade_"
 
-# What a spellblade with no sibling mechanic hands the engine.  The engine's
-# own spelling for "this sibling does not exist"; written here, once, so the
-# declaration can say *nothing* rather than say zero.
 NO_SIBLING = 0.0
 
-
 def _sibling(reference: AnyValueRef | None, level: int) -> float:
-    """A declared sibling's number, or the engine's "no sibling" spelling."""
     return NO_SIBLING if reference is None else resolve(reference, level)
 
-
-spellblade_fields = damage_formula.field_reading(
-    SpellbladeRule, "cooldown", SPELLBLADE_COOLDOWN_FIELD
-)
-
+spellblade_fields = damage_formula.field_reading(SpellbladeRule, "cooldown", SPELLBLADE_COOLDOWN_FIELD)
 
 def declares_self_heal(owners: Sequence[str]) -> bool:
-    """Whether the spellblade this build arms heals its holder.
-
-    Answered from the declaration alone, and only of the spellblade the build
-    actually arms: a second, unarmed one heals nobody, so counting it would
-    make the tuple ledger refuse a heal-free fight.
-    """
     armed = rules_of(owners, RuleFamily.SPELLBLADE)[:1]
-    return any(
-        rule.payload.self_heal_ap_ratio is not None
-        or rule.payload.self_heal_bonus_health_ratio is not None
-        for rule in armed
-    )
-
+    return any(rule.payload.self_heal_ap_ratio is not None or rule.payload.self_heal_bonus_health_ratio is not None for rule in armed)
 
 def spellblade_effect(rule: BehaviorRule, ctx: BuildContext) -> SpellbladeEffect:
-    """One declared spellblade as the record the fight engine consumes."""
     payload: SpellbladeRule = rule.payload
     return SpellbladeEffect(
         source=damage_source(
@@ -89,46 +39,19 @@ def spellblade_effect(rule: BehaviorRule, ctx: BuildContext) -> SpellbladeEffect
         cooldown=resolve(payload.cooldown, ctx.level),
         weave_delay=resolve(payload.weave_delay, ctx.level),
         double_on_hit=payload.double_on_hit,
-        bonus_attack_speed_percent=_sibling(
-            payload.bonus_attack_speed_percent, ctx.level
-        ),
-        mana_restore_base_ad_ratio=_sibling(
-            payload.mana_restore_base_ad_ratio, ctx.level
-        ),
+        bonus_attack_speed_percent=_sibling(payload.bonus_attack_speed_percent, ctx.level),
+        mana_restore_base_ad_ratio=_sibling(payload.mana_restore_base_ad_ratio, ctx.level),
         mana_restore_crit_ratio=_sibling(payload.mana_restore_crit_ratio, ctx.level),
         self_heal_ap_ratio=_sibling(payload.self_heal_ap_ratio, ctx.level),
-        self_heal_bonus_health_ratio=_sibling(
-            payload.self_heal_bonus_health_ratio, ctx.level
-        ),
+        self_heal_bonus_health_ratio=_sibling(payload.self_heal_bonus_health_ratio, ctx.level),
     )
 
-
-def resolve_slot(
-    owners: Sequence[str],
-    *,
-    facts: FightFacts,
-) -> SpellbladeEffect | None:
-    """The one spellblade this build arms, or ``None`` if it declares none.
-
-    Build order decides which: the engine has always armed the first
-    spellblade a build carries and ignored the rest, because the mechanics are
-    mutually exclusive.
-    """
+def resolve_slot(owners: Sequence[str], *, facts: FightFacts,) -> SpellbladeEffect | None:
     for rule in rules_of(owners, RuleFamily.SPELLBLADE)[:1]:
-        return spellblade_effect(
-            rule,
-            build_context(rule.owner, facts),
-        )
+        return spellblade_effect(rule, build_context(rule.owner, facts),)
     return None
 
-
 __all__ = [
-    "NO_SIBLING",
-    "SPELLBLADE_BREAKDOWN_PREFIX",
-    "SPELLBLADE_COOLDOWN_FIELD",
-    "SPELLBLADE_SUFFIX",
-    "declares_self_heal",
-    "resolve_slot",
-    "spellblade_effect",
-    "spellblade_fields",
+    'NO_SIBLING', 'SPELLBLADE_BREAKDOWN_PREFIX', 'SPELLBLADE_COOLDOWN_FIELD', 'SPELLBLADE_SUFFIX', 'declares_self_heal',
+    'resolve_slot', 'spellblade_effect', 'spellblade_fields',
 ]

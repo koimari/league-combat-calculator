@@ -1,22 +1,3 @@
-"""Lulu: full-entry-reviewed packet module.
-
-P (Pix, Faerie Companion) is an on-hit slot: Pix fires ``lulu_pix_bolts`` magic
-bolts, default 3, whenever Lulu attacks on-attack, each bolt the cached
-per-level row plus 5% AP.  The entry prices bolts times per-bolt, so reducing
-the barrage keeps the sourced per-bolt row exact.
-E (Help, Pix!) has its Shield Strength emitted as an ally-support event by the
-scanner.
-W (Whimsy) and R (Wild Growth) are both "herself or an ally" casts, so each
-declares who it lands on, and neither carries a damage attribute anywhere in the
-cache.  Only the SELF branch reaches this fighter's stats, taking its cached row
-through ``stat_buff``: W's Bonus Attack Speed for its Effect Duration, R's Bonus
-Health for 7 seconds.  An ally cast reaches the roster through the support
-scanner instead.
-W's enemy cast is the other branch of the same active, so it prices the sourced
-polymorph as a control event and grants no attack speed at all.  R's knock-up
-has no duration row in the cache and stays named rather than authored.
-"""
-
 from typing import Any
 
 from ..binary_roots import data_value, spell_object
@@ -30,58 +11,30 @@ from .slot_control import with_control_event
 from .slot_entries import STEROID_ZERO, damage_entry, on_hit_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 
-# HARDCODED: verify on patch updates — the 3-bolt barrage and each bolt's
-# 5% AP ratio are wiki P prose; the JSON carries the per-bolt and
-# 3-bolt-total flat per-level rows.
 _LULU_P_SPELL = spell_object("Lulu", "LuluPassive")
 _PIX_BOLTS_DEFAULT = int(data_value(_LULU_P_SPELL, "NumberOfBolts"))
 _PIX_BOLT_AP_RATIO = data_value(_LULU_P_SPELL, "APRatioPerHit")
-# Rooted in LuluR.BuffDuration; the cached R prose corroborates the
-# seven-second bonus-health window.
 _R_DURATION_SECONDS = data_value(spell_object("Lulu", "LuluR"), "BuffDuration")
-# The two "herself or an ally" casts name their target the same way.
 _SELF_CAST = "self"
 _ALLY_CAST = "ally"
 _ENEMY_CAST = "enemy"
 
 PACKET_SHA256 = "415ac434abcaefd90a9a1ccf061d7d9b31cde1a7179b7ad7de8e6e83b6b46eef"
 
-
 @ability_slot("P")
 def _pix_bolts(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: Pix's 3-bolt barrage on basic attacks (per-bolt row x count)."""
     bolts = min(max(int(ctx.options.get("lulu_pix_bolts", _PIX_BOLTS_DEFAULT)), 0), 3)
     if bolts <= 0:
         return None
-    per_bolt_flat = extract_named(
-        ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target
-    )
+    per_bolt_flat = extract_named(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target)
     ap = float(ctx.stat("ability_power"))
     per_bolt = per_bolt_flat + _PIX_BOLT_AP_RATIO * ap
-    return on_hit_entry(
-        ability_name(ability),
-        per_bolt * bolts,
-        "magic",
-    )
-
+    return on_hit_entry(ability_name(ability), per_bolt * bolts, "magic",)
 
 _pix_bolts.phase = ONHIT
 
-
 @ranked_slot
 def _whimsy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
-    """W: one cast, one branch — the self/ally buff OR the enemy polymorph.
-
-    The cache states them as two mutually exclusive halves of one active:
-    "Self / Ally Cast ... granting the target bonus attack speed" (the
-    Bonus Attack Speed / Effect Duration rows) and "Enemy Cast ...
-    polymorphs them into a harmless critter for a duration" (the Disable
-    Duration row).  ``lulu_whimsy_target`` picks which one this cast was,
-    and the branch it picks is the only one priced: a self cast that also
-    polymorphed would be one cast modelled twice, and it would hold an
-    enemy nobody cast it on.
-    """
-
     target = str(ctx.option(LULU_WHIMSY_TARGET))
     granted = extract_value(ability, "Bonus Attack Speed", rank)
     duration = extract_value(ability, "Effect Duration", rank)
@@ -110,9 +63,6 @@ def _whimsy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] 
         ),
     )
     if target == _ENEMY_CAST:
-        # Only the enemy branch authors control, and it reads its own
-        # sourced row rather than restating one here.  The cached branch is
-        # cast "onto the target enemy champion", so one enemy holds it.
         entry = with_control_event(
             lambda _ctx, built=entry: built,
             kind="polymorph",
@@ -121,15 +71,10 @@ def _whimsy(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] 
         )(ctx)
     return entry
 
-
 _whimsy.phase = BUFF
 
-
 @ranked_slot
-def _wild_growth(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: the self cast's 275-575 (+55% AP) bonus health for 7 seconds."""
+def _wild_growth(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     target = str(ctx.option(LULU_WILD_GROWTH_TARGET))
     granted = extract_named(ability, "Bonus Health", rank, ctx.stats, ctx.target)
@@ -138,14 +83,7 @@ def _wild_growth(
     if on_self:
         ctx.stats["bonus_health"] = ctx.stat("bonus_health") + bonus_health
         ctx.stats["health"] = ctx.stat("health") + bonus_health
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        0.0,
-        "physical",
-        zero_policy=STEROID_ZERO,
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
     entry["stat_buff"] = {"bonus_health": bonus_health}
     entry["detail"] = _cast_detail(
         target,
@@ -154,79 +92,30 @@ def _wild_growth(
             "knock-up and the lingering slow are control the engine "
             "records as kinds, not magnitudes"
         ),
-        ally_text=(
-            f"cast on an ally: the same +{granted:g} bonus health is the "
-            "roster's, not this fighter's"
-        ),
+        ally_text=(f"cast on an ally: the same +{granted:g} bonus health is the " "roster's, not this fighter's"),
         enemy_text="",
     )
     return entry
 
-
 _wild_growth.phase = BUFF
 
-
-def _cast_detail(
-    target: str, *, self_text: str, ally_text: str, enemy_text: str
-) -> str:
-    """The row's detail for whichever target the cast option names."""
+def _cast_detail(target: str, *, self_text: str, ally_text: str, enemy_text: str) -> str:
     if target == _SELF_CAST:
         return self_text
     if target == _ENEMY_CAST and enemy_text:
         return enemy_text
     return ally_text
 
-
-# Cached kit review: Q's bolts deal damage "and slow[] them by 80%
-# decaying over 2 seconds"; E's enemy cast only damages and reveals.  W's
-# polymorph and R's knock-up are real control on abilities that deal no
-# damage, so neither can ride a damage part.  W's rides its own control
-# event off the sourced "Disable Duration" row, authored by ``_whimsy``
-# on the enemy branch alone, because the kind is a property of the cast
-# and not of the slot.  R "knock[s] up nearby enemies for 1 second" on
-# every cast, which is the slot's own constant; the cache states no
-# duration row for it, so the declaration names the kind and no event
-# carries it.  P is Pix's on-attack bolt row.
 MODULE_CC = {"Q": "slow", "E": "none", "P": "none", "W": CC_PER_PART, "R": "knockup"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Lulu",
     PACKET_SHA256,
-    # Glitterlance prices one bolt and Help, Pix! one landing: each deals
-    # its packet once, at the cast — the boundary claim that carries
-    # MODULE_CC's reviewed answers into the event ledger.
     single_hit_slots=frozenset({"Q", "E"}),
-    slot_parsers={
-        "P": _pix_bolts,
-        "W": _whimsy,
-        "R": _wild_growth,
-    },
+    slot_parsers={"P": _pix_bolts, "W": _whimsy, "R": _wild_growth},
     cc_kinds=MODULE_CC,
 )
 
-ASSUMPTIONS = [
-    *list(ASSUMPTIONS),
-    "P (Pix) fires lulu_pix_bolts (default 3) magic bolts per basic attack, each 5 to "
-    "39 by level + 5% AP.",
-    "The AP ratio is wiki prose; the second Per-Level row is the 3-bolt total, 15 to "
-    "117 + 15% AP.",
-    "W (Whimsy) and R (Wild Growth) carry no damage attribute and price the self cast "
-    "only.",
-    "W grants the cached 20 to 30% Bonus Attack Speed for its Effect Duration row.",
-    "R grants the cached 275 to 575 + 55% AP Bonus Health for the sourced 7 seconds.",
-    "lulu_whimsy_target and lulu_wild_growth_target name the recipient; an ally cast "
-    "is the roster's.",
-    "W's two cached branches are exclusive: only the one lulu_whimsy_target names is "
-    "priced.",
-    "A self or ally cast grants Bonus Attack Speed and no control; an enemy cast "
-    "polymorphs and grants none.",
-    "The cached cast is single-target, so the polymorph goes to the first roster "
-    "enemy alone.",
-    "R's 1s knock-up is real control with no cached duration row, so it is named, not "
-    "authored.",
-    "R's bonus health holds for the whole fight, not its sourced 7s: the stat_buff "
-    "channel is all or nothing.",
-]
 OPTIONS.extend(
     [
         {
@@ -246,10 +135,7 @@ OPTIONS.extend(
             "rotation": {
                 "role": "self_state",
                 "slot": "W",
-                "note": (
-                    "Names who W lands on; only the self branch reaches "
-                    "this fighter's stats."
-                ),
+                "note": ("Names who W lands on; only the self branch reaches " "this fighter's stats."),
             },
             "choices": [
                 {"value": _SELF_CAST, "label": "Lulu herself"},
@@ -265,17 +151,9 @@ OPTIONS.extend(
             "rotation": {
                 "role": "self_state",
                 "slot": "R",
-                "note": (
-                    "Names who R lands on; only the self branch reaches "
-                    "this fighter's stats."
-                ),
+                "note": ("Names who R lands on; only the self branch reaches " "this fighter's stats."),
             },
-            "choices": [
-                {"value": _SELF_CAST, "label": "Lulu herself"},
-                {"value": _ALLY_CAST, "label": "An allied champion"},
-            ],
+            "choices": [{"value": _SELF_CAST, "label": "Lulu herself"}, {"value": _ALLY_CAST, "label": "An allied champion"}],
         },
     ]
 )
-
-# No MODULE_COVERAGE: every one of the five slots emits a priced row now.

@@ -1,8 +1,5 @@
-"""What an evaluated build publishes."""
-
 from collections.abc import Iterable, Mapping
 from typing import Any
-
 
 def _public_build_receipt(
     items: Iterable[dict[str, Any]],
@@ -11,7 +8,6 @@ def _public_build_receipt(
     *,
     exclusion_type: str | None = None,
 ) -> dict[str, Any]:
-    """Serialize one candidate withheld before ranking as an audit row."""
     boots = next(
         (str(item["name"]) for item in items if "BOOTS" in item["rank"]),
         None,
@@ -26,9 +22,7 @@ def _public_build_receipt(
         receipt["exclusion_type"] = str(exclusion_type)
     return receipt
 
-
 def public_search_timeline_coverage(audit: Mapping[str, Any]) -> dict[str, Any]:
-    """Serialize precision across every candidate evaluation in this search."""
     evaluations = int(audit["evaluations"])
     partial_evaluations = int(audit["partial_evaluations"])
     excluded_evaluations = int(audit["excluded_evaluations"])

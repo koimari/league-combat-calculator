@@ -1,22 +1,3 @@
-"""Shaco: full-entry-reviewed packet module.
-
-W (Jack in the Box) is a summoned trap.  A sprung box lives 5 seconds and
-fires every 0.5 seconds, so ``w_box_attacks`` defaults to its full 10 shots;
-lower it to model the target leaving the box's 450 range.  Against the duel's
-single target each shot takes the "Increased Damage" row rather than the plain
-Magic Damage row, because the box never splits its fire.  Its fear is a typed
-downtime event; box health, arm time and targeting are state.
-E (Two-Shiv Poison) swaps its base row for the sourced "Increased Damage" row
-under ``e_execute``, the wiki's below-30%-maximum-health branch, default off.
-R (Hallucinate) prices ``r_clone_attacks`` clone basic attacks, default 0, at
-75% of Shaco's total AD each; the death explosion is the R cast's own damage.
-P (Backstab) is a positional auto modifier, so ``p_procs`` is the number of
-attacks landing from behind and defaults to the one Deceive blinks him into.
-It modifies the attack (``spelleffects = basic``) rather than applying on-hit,
-so item on-hits do not proc from it, and it declares ``crit_effectiveness``
-because the cache says critical strike modifiers affect it.
-"""
-
 from __future__ import annotations
 
 import re
@@ -34,50 +15,25 @@ from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry, on_hit_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 
-# Sourced box attack pattern (wiki Shaco W + "Champion summoned units"
-# page): the sprung box fires every 0.5 seconds for its 5-second
-# lifetime == 10 attacks max.
 _BOX_ATTACK_INTERVAL = 0.5
 _BOX_SPRUNG_SECONDS = 5.0
-_BOX_MAX_ATTACKS = int(_BOX_SPRUNG_SECONDS / _BOX_ATTACK_INTERVAL)  # 10
+_BOX_MAX_ATTACKS = int(_BOX_SPRUNG_SECONDS / _BOX_ATTACK_INTERVAL)
 
-# The clone's basic attacks deal 75% of Shaco's total attack damage
-# (wiki "Pets" page prose; the cached R JSON carries no leveling row).
-# DOCUMENTED CONFLICT: the binary's HallucinateFull.CloneAADamagePercent
-# reads 0.60 — kept on the wiki root until a patch settles it, pinned by
-# test_binary_roots so the divergence stays visible.
 _CLONE_ATTACK_AD_RATIO = 0.75
 
-# Backstab's bonus-AD ratio is the binary ShacoPassive
-# AttackBonusADRatio DataValue; the cached sentence's "(+ 20% bonus AD)"
-# corroborates it (the per-level flat term rides the cache row).
-_BACKSTAB_BONUS_AD_RATIO = data_value(
-    spell_object("Shaco", "ShacoPassive"), "AttackBonusADRatio"
-)
+_BACKSTAB_BONUS_AD_RATIO = data_value(spell_object("Shaco", "ShacoPassive"), "AttackBonusADRatio")
 
-# "This damage is affected by critical strike modifiers" (cached P effect
-# 0) — an ordinary crit, so the on-hit row crits at full effectiveness on
-# Shaco's own crit chance and multiplier.
 BACKSTAB_CRIT_EFFECTIVENESS = 1.0
-
 
 @ability_slot()
 def _backstab(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: the from-behind bonus on however many attacks land there."""
-    flat = extract_named(
-        ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target, level=ctx.level
-    )
+    flat = extract_named(ability, "Per-Level Scaling", ctx.level, ctx.stats, ctx.target, level=ctx.level)
     per_hit = flat + _BACKSTAB_BONUS_AD_RATIO * ctx.stat("bonus_attack_damage")
     if per_hit <= 0:
         return None
 
     attacks = max(0, int(ctx.option("p_procs")))
-    entry = on_hit_entry(
-        ability_name(ability),
-        per_hit,
-        "physical",
-        crit_effectiveness=BACKSTAB_CRIT_EFFECTIVENESS,
-    )
+    entry = on_hit_entry(ability_name(ability), per_hit, "physical", crit_effectiveness=BACKSTAB_CRIT_EFFECTIVENESS,)
     entry["on_hit"]["max_procs"] = attacks
     entry["detail"] = (
         f"{attacks} attack(s) from behind for {per_hit:.2f} bonus physical "
@@ -87,43 +43,15 @@ def _backstab(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     )
     return entry
 
-
 _backstab.phase = ONHIT
 
-
 @ranked_slot
-def _jack_in_the_box(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: the sprung box's single-target attack volley."""
-    attacks = min(
-        max(int(ctx.options.get("w_box_attacks", _BOX_MAX_ATTACKS)), 1),
-        _BOX_MAX_ATTACKS,
-    )
+def _jack_in_the_box(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    attacks = min(max(int(ctx.options.get("w_box_attacks", _BOX_MAX_ATTACKS)), 1), _BOX_MAX_ATTACKS,)
     per_shot = extract_named(ability, "Increased Damage", rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        per_shot * attacks,
-        "magic",
-    )
-    entry["parts"] = (
-        DamagePart(
-            "magic",
-            per_shot,
-            count=attacks,
-            time_offset=0.0,
-            hit_interval=_BOX_ATTACK_INTERVAL,
-        ),
-    )
-    entry["control_events"] = (
-        ControlEvent(
-            "fear",
-            extract_value(ability, "Fear Duration", rank),
-            time_offset=0.0,
-        ),
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_shot * attacks, "magic",)
+    entry["parts"] = (DamagePart("magic", per_shot, count=attacks, time_offset=0.0, hit_interval=_BOX_ATTACK_INTERVAL,),)
+    entry["control_events"] = (ControlEvent("fear", extract_value(ability, "Fear Duration", rank), time_offset=0.0,),)
     entry["event_order_certified"] = "sourced box attack cadence"
     entry["detail"] = (
         f"Box fires {attacks} shot(s) at {_BOX_ATTACK_INTERVAL:g}s intervals "
@@ -132,10 +60,8 @@ def _jack_in_the_box(
     )
     return entry
 
-
 def _two_shiv_row(ctx: SlotCtx) -> str:
     return "Increased Damage" if bool(ctx.option("e_execute")) else "Magic Damage"
-
 
 def _two_shiv_detail(ctx: SlotCtx) -> str:
     return (
@@ -145,43 +71,18 @@ def _two_shiv_detail(ctx: SlotCtx) -> str:
         else "base Magic Damage row (target above 30% of its maximum health)"
     )
 
+_two_shiv_poison = named_damage(_two_shiv_row, "magic", event_order_certified="single_hit", detail=_two_shiv_detail,)
 
-# E: the base Magic Damage row, or the <30%-HP execute row.  One thrown
-# dagger, one hit ("Shaco throws a dagger at the target enemy that deals
-# magic damage ... and slows them"), so the single part is a hit the
-# ledger can time and the slow reaches its readers.
-_two_shiv_poison = named_damage(
-    _two_shiv_row,
-    "magic",
-    event_order_certified="single_hit",
-    detail=_two_shiv_detail,
-)
-
-
-# How long the clone lives, from R's own cached sentence.
 _CLONE_LIFETIME = CachedSentence(
     re.compile(r"controllable clone for up to (?P<value>\d+(?:\.\d+)?) seconds"),
-    missing=(
-        "Shaco R: the cached entry no longer states the clone's lifetime "
-        "('controllable clone for up to N seconds')"
-    ),
+    missing=("Shaco R: the cached entry no longer states the clone's lifetime " "('controllable clone for up to N seconds')"),
 )
-# A clockless parse reads the window the declared count was written
-# against, so such a parse prices what it always did.
 _CLONE_FALLBACK_WINDOW = 0.0
 _CLONE_MAX_ATTACKS = 30
 
-
 @ranked_slot
-def _hallucinate(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: the death-explosion Magic Damage plus commanded clone attacks."""
+def _hallucinate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     explosion = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    # The clone attacks at Shaco's own rate for as long as the cache says
-    # it lives, so how many attacks a fight affords is the fight's question
-    # (champions/pet_window.py); the option overrides it for the commands
-    # the clock cannot know.
     clone_attacks = derived_attack_count(
         ctx,
         "r_clone_attacks",
@@ -203,13 +104,7 @@ def _hallucinate(
                 hit_interval=1.0 / max(0.1, float(ctx.stat("attack_speed"))),
             )
         )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        explosion + per_clone_hit * clone_attacks,
-        "magic",
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), explosion + per_clone_hit * clone_attacks, "magic",)
     entry["parts"] = tuple(parts)
     entry["detail"] = (
         f"clone death-explosion ({explosion:g} magic) plus "
@@ -220,33 +115,15 @@ def _hallucinate(
     )
     return entry
 
-
 PACKET_SHA256 = "3a7a57f56c3c5d06404558fb69b2bdac0244775181a3b338c6cf369b8f328ffa"
 
-
-# Reviewed crowd control, read from the cached kit.  Q (Deceive) is a
-# stealth blink and one empowered attack with no control clause.  W (Jack
-# in the Box) springs "fearing nearby enemies for a duration ... and
-# rooting them for a duration" before its volley — two immobilize kinds
-# on the same target, so the reviewed answer is the un-narrowed one, and
-# ``_jack_in_the_box`` authors the sourced fear duration as its own
-# control event beside it.  E
-# (Two-Shiv Poison) "slows them for 3 seconds".  R is deliberately
-# absent: with r_clone_attacks set its entry carries a second, separately
-# timed part, so the death-explosion part is not a hit the ledger can
-# time in every configuration.
 MODULE_CC = {"Q": "none", "W": "immobilize", "E": "slow", "P": "none", "R": CC_PER_PART}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Shaco",
     PACKET_SHA256,
     single_hit_slots=frozenset({"Q"}),
-    slot_parsers={
-        "P": _backstab,
-        "W": _jack_in_the_box,
-        "E": _two_shiv_poison,
-        "R": _hallucinate,
-    },
+    slot_parsers={"P": _backstab, "W": _jack_in_the_box, "E": _two_shiv_poison, "R": _hallucinate},
     cc_kinds=MODULE_CC,
 )
 ASSUMPTIONS.extend(
@@ -313,12 +190,7 @@ OPTIONS.append(
         "type": "bool",
         "default": False,
         "label": "E hits a target below 30% max HP (increased damage)",
-        "rotation": {
-            "role": "execute",
-            "slot": "E",
-            "condition": "execute",
-            "kind": "execute",
-        },
+        "rotation": {"role": "execute", "slot": "E", "condition": "execute", "kind": "execute"},
     }
 )
 OPTIONS.append(
@@ -328,10 +200,7 @@ OPTIONS.append(
         "default": 0,
         "min": 0,
         "max": _CLONE_MAX_ATTACKS,
-        "label": (
-            "R clone basic attacks; unset derives them from Shaco's own "
-            "attack speed over the clone's sourced lifetime"
-        ),
+        "label": ("R clone basic attacks; unset derives them from Shaco's own " "attack speed over the clone's sourced lifetime"),
         "rotation": {"role": "self_state", "slot": "R"},
     }
 )

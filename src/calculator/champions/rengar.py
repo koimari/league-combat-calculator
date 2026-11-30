@@ -1,22 +1,3 @@
-"""Rengar: the four-stack Ferocity system.
-
-P (Unseen Predator) generates a Ferocity stack per basic ability cast, to a cap
-of four.  At the cap the next basic ability is EMPOWERED and its damage is the
-cached "Ferocity Bonus" row, which REPLACES the base row rather than adding to
-it.  ``p_ferocity`` is the explicit pre-stack state, and at 4 the Q, W and E
-rows price the empowered values.
-The two arrays are indexed differently, which is the trap: base damage is the
-per-RANK row and the Ferocity bonus is a per-LEVEL row.
-R (Thrill of the Hunt) is not a self buff.  Its priced effect is the armor
-reduction the empowered attack leaves for 4 seconds, emitted as a
-``target_debuff`` the fight engine shreds with.
-R's ambush rider, "deals 100% AD additional physical damage", stays named and
-unpriced on two authority conflicts: the binary's ``BonusDamage`` reads bonus
-AD at coefficient 1.0 against the wiki's ambiguous "100% AD", and its
-``ArmorShred`` carries seven values against the wiki's three-value leveling
-row.  No marked-target proc kernel exists to gate the trigger either.
-"""
-
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -29,53 +10,29 @@ from ..state_timeline import SourceReceipt
 from ..timed_stacks import TimedStackState
 from .contract_vocabulary import REQUIRED_CHAMPION_SLOTS
 from .engine import DEBUFF, SlotCtx
-from .inputs import bool_option, int_option
 from .module_helpers import ability_slot, no_damage, ranked_slot
 from .packet_module import build_packet_module
 from .shared_option_keys import RENGAR_FEROCITY
 from .slot_cc import CC_PER_PART
 from .slot_entries import STEROID_ZERO, damage_entry
-from .slot_extract import (
-    ability_name,
-    extract_cooldown,
-    extract_named,
-    extract_value,
-    find_named_leveling,
-    sum_modifiers,
-)
+from .slot_extract import (ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling, sum_modifiers,)
 
 PACKET_SHA256 = "bc9f962c63c4eaabd3333b892d9f7d876578e1d3ae0f9fe1fb0256afb3232d50"
 
 _RENGAR_P_SPELL = spell_object("Rengar", "RengarPassive")
 _FEROCITY_MAX = int(data_value(_RENGAR_P_SPELL, "MaxFerocity"))
 
-# Rooted in RengarR.ArmorShredDuration; the cached R prose corroborates the
-# four-second armor-reduction window.
 _R_SHRED_SECONDS = data_value(spell_object("Rengar", "RengarR"), "ArmorShredDuration")
 
-
 @ranked_slot
-def _thrill_of_the_hunt(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """R: the empowered attack's flat armour shred on the marked target."""
+def _thrill_of_the_hunt(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
     landed = bool(ctx.option("r_thrill_attack"))
     shred = extract_value(ability, "Armor Reduction", rank)
     movement = extract_value(ability, "Bonus Movement Speed", rank)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        0.0,
-        "physical",
-        zero_policy=STEROID_ZERO,
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), 0.0, "physical", zero_policy=STEROID_ZERO,)
     if landed and shred > 0.0:
-        entry["target_debuff"] = {
-            "armor_reduction_flat": shred,
-            "duration": _R_SHRED_SECONDS,
-        }
+        entry["target_debuff"] = {"armor_reduction_flat": shred, "duration": _R_SHRED_SECONDS}
     entry["detail"] = (
         f"the empowered attack shreds {shred:g} armour for "
         f"{_R_SHRED_SECONDS:g}s (the engine weights it by the share of "
@@ -84,28 +41,12 @@ def _thrill_of_the_hunt(
         f"+{movement:g}% movement speed, the camouflage and the 100% AD "
         "rider on that attack have no channel here"
         if landed
-        else (
-            "not armed: r_thrill_attack is off, so no empowered attack "
-            f"lands and the {shred:g} armour shred is not applied"
-        )
+        else ("not armed: r_thrill_attack is off, so no empowered attack " f"lands and the {shred:g} armour shred is not applied")
     )
     return entry
 
-
 _thrill_of_the_hunt.phase = DEBUFF
 
-
-# Ferocity is a typed kernel state (state_lifecycle.StackRule).  The cap is
-# rooted in RengarPassive.MaxFerocity; the other numbers are prose in the
-# reviewed cache entry (Rengar P effect 0:
-# "Rengar generates a stack of Ferocity for 1 second, stacking up 4 times
-# but not refreshing on subsequent triggers (unexpected) ... Generated
-# Ferocity is prevented from expiring for 10 seconds after dealing or
-# taking damage, excluding damage dealt by damage over time or proc
-# effects."), so the module pins them beside the P template source
-# receipt.  The 1-second value comes from the 2019 P template revision
-# (Data_Rengar/I rev 2864152) — the same revision the module's SOURCES
-# publishes; verify against current game files on patch updates.
 RENGAR_FEROCITY_STACK_RULE = StackRule(
     name="Rengar — Unseen Predator (Ferocity stacks)",
     max_stacks=4,
@@ -123,16 +64,7 @@ RENGAR_FEROCITY_STACK_RULE = StackRule(
     ),
 )
 
-
-def _ferocity_bonus(
-    ctx: SlotCtx, ability: Mapping[str, Any], attribute: str
-) -> float | None:
-    """Extract the Ferocity-Bonus leveling value for one ability.
-
-    The W ability stores two "Bonus Magic Damage" arrays (the monster
-    bonus and the Ferocity bonus); the Ferocity one is the effect whose
-    description carries "Ferocity Bonus".  Returns None when absent.
-    """
+def _ferocity_bonus(ctx: SlotCtx, ability: Mapping[str, Any], attribute: str) -> float | None:
     for effect in ability.get("effects", []):
         if "Ferocity Bonus" not in effect.get("description", ""):
             continue
@@ -142,25 +74,14 @@ def _ferocity_bonus(
         return sum_modifiers(leveling, ctx.level, ctx.stats, ctx.target)
     return None
 
-
 def _ferocity_state(ctx: SlotCtx) -> TimedStackState:
-    """The kernel-owned Ferocity stack state seeded from the option.
-
-    ``p_ferocity`` is the pre-stack state; in-fight gains are not wired.
-    """
-    return TimedStackState(
-        RENGAR_FEROCITY_STACK_RULE,
-        starting_stacks=max(0, min(int(ctx.option(RENGAR_FEROCITY)), _FEROCITY_MAX)),
-    )
-
+    return TimedStackState(RENGAR_FEROCITY_STACK_RULE, starting_stacks=max(0, min(int(ctx.option(RENGAR_FEROCITY)), _FEROCITY_MAX)),)
 
 def _ferocity(ctx: SlotCtx) -> int:
     return _ferocity_state(ctx).stacks
 
-
 @ability_slot()
 def _unseen_predator(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
-    """P: Ferocity stack state row (no enemy damage)."""
     stacks = _ferocity(ctx)
     state = (
         "next basic ability is EMPOWERED (consumes all 4 stacks)"
@@ -170,21 +91,10 @@ def _unseen_predator(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | 
     return no_damage(
         ctx,
         name=ability_name(ability),
-        reason=(
-            f"Ferocity: {state}.  Bonetooth Necklace trophies (up to 5, "
-            "1-36% bonus AD) are state; brush leap is mobility state."
-        ),
+        reason=(f"Ferocity: {state}.  Bonetooth Necklace trophies (up to 5, " "1-36% bonus AD) are state; brush leap is mobility state."),
     )
 
-
 class _FerocityBranch(NamedTuple):
-    """The rows, the published details and the control one basic ability has.
-
-    The Ferocity branch is a different cached row, a different published
-    sentence and (on E) a different control kind, so a slot states all
-    three once and the shared body reads them.
-    """
-
     dmg_type: str
     base_row: str
     ferocity_row: str
@@ -192,7 +102,6 @@ class _FerocityBranch(NamedTuple):
     empowered_detail: str
     base_cc: str | None = None
     ferocity_cc: str | None = None
-
 
 _SAVAGERY = _FerocityBranch(
     dmg_type="physical",
@@ -203,34 +112,20 @@ _SAVAGERY = _FerocityBranch(
         "empowered basic attack; the attack can crit at "
         "(100% + 30%) AD effectiveness."
     ),
-    empowered_detail=(
-        "Ferocity-empowered: 35 : 260 by level + 20% AD (the wiki "
-        "Ferocity Bonus), consuming all 4 stacks."
-    ),
+    empowered_detail=("Ferocity-empowered: 35 : 260 by level + 20% AD (the wiki " "Ferocity Bonus), consuming all 4 stacks."),
 )
 _BATTLE_ROAR = _FerocityBranch(
     dmg_type="magic",
     base_row="Magic Damage",
     ferocity_row="Bonus Magic Damage",
-    base_detail=(
-        "Base Battle Roar: 50 : 170 by rank + 80% AP; the grey-health " "heal is state."
-    ),
-    empowered_detail=(
-        "Ferocity-empowered: 50 : 240 by level + 80% AP (the wiki "
-        "Ferocity Bonus), consuming all 4 stacks."
-    ),
+    base_detail=("Base Battle Roar: 50 : 170 by rank + 80% AP; the grey-health " "heal is state."),
+    empowered_detail=("Ferocity-empowered: 50 : 240 by level + 80% AP (the wiki " "Ferocity Bonus), consuming all 4 stacks."),
 )
-# E is declared ``CC_PER_PART`` because the Ferocity bonus changes the kind:
-# the base bola "slows them for 1.75 seconds", and the empowered one roots
-# "instead of slowed".
 _BOLA_STRIKE = _FerocityBranch(
     dmg_type="physical",
     base_row="Physical Damage",
     ferocity_row="Bonus Physical Damage",
-    base_detail=(
-        "Base Bola Strike: 55 : 235 by rank + 80% bonus AD; the bola "
-        "slows the first enemy hit for 1.75 seconds."
-    ),
+    base_detail=("Base Bola Strike: 55 : 235 by rank + 80% bonus AD; the bola " "slows the first enemy hit for 1.75 seconds."),
     empowered_detail=(
         "Ferocity-empowered: 50 : 335 by level + 80% bonus AD (the "
         "wiki Ferocity Bonus), consuming all 4 stacks; the target "
@@ -240,20 +135,7 @@ _BOLA_STRIKE = _FerocityBranch(
     ferocity_cc="root",
 )
 
-
-def _ferocity_entry(
-    ctx: SlotCtx, ability: Mapping[str, Any], rank: int, branch: _FerocityBranch
-) -> dict[str, Any]:
-    """One basic ability in both Ferocity branches, base parts and empowered parts.
-
-    Both part sets are emitted unconditionally (P3 package 3V): the engine
-    prices the FEROCITY parts for a live empowered cast (the post-rotation
-    stack walk's consume) and the base parts otherwise, so the seeded
-    static read only picks the headline ``total_raw`` the parse panel
-    shows and the detail text.  The two sets carry their own crowd-control
-    answers, so whichever set the engine prices states the control that
-    cast applied.
-    """
+def _ferocity_entry(ctx: SlotCtx, ability: Mapping[str, Any], rank: int, branch: _FerocityBranch) -> dict[str, Any]:
     dmg_type = branch.dmg_type
     base = extract_named(ability, branch.base_row, rank, ctx.stats, ctx.target)
     ferocity = _ferocity_bonus(ctx, ability, branch.ferocity_row) or 0.0
@@ -267,45 +149,22 @@ def _ferocity_entry(
         event_order_certified="single_hit",
     )
     entry["parts"] = (DamagePart(dmg_type, base, cc_kind=branch.base_cc),)
-    entry["ferocity_parts"] = (
-        DamagePart(dmg_type, ferocity, cc_kind=branch.ferocity_cc),
-    )
+    entry["ferocity_parts"] = (DamagePart(dmg_type, ferocity, cc_kind=branch.ferocity_cc),)
     entry["detail"] = branch.empowered_detail if empowered else branch.base_detail
     return entry
 
-
 @ranked_slot
-def _savagery(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """Q: Savagery — base or Ferocity-empowered (level array) bonus damage."""
+def _savagery(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return _ferocity_entry(ctx, ability, rank, _SAVAGERY)
 
-
 @ranked_slot
-def _battle_roar(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """W: Battle Roar — base or Ferocity-empowered (level array) magic damage."""
+def _battle_roar(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return _ferocity_entry(ctx, ability, rank, _BATTLE_ROAR)
 
-
 @ranked_slot
-def _bola_strike(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
-    """E: Bola Strike — base or Ferocity-empowered (level array) physical damage."""
+def _bola_strike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     return _ferocity_entry(ctx, ability, rank, _BOLA_STRIKE)
 
-
-# Cached kit review.  Q's empowered stab only "deal[s] additional physical
-# damage" and W's roar "deal[s] magic damage to nearby enemies" while
-# healing Rengar — neither applies control in either Ferocity branch.  E
-# answers per cast because its Ferocity bonus changes the kind
-# (``_bola_strike``).  R is absent: Thrill of the Hunt's damage row is the
-# empowered basic attack's armour reduction rider, which the reviewed
-# packet prices as no enemy-damage of its own, and P is the Ferocity state
-# row.
 MODULE_CC = {"Q": "none", "W": "none", "E": CC_PER_PART, "P": "none", "R": "none"}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
@@ -345,42 +204,7 @@ parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
         "No marked-target or Unseen-Predator proc kernel exists to gate the ambush "
         "attack.",
     ),
-    slot_parsers={
-        "P": _unseen_predator,
-        "Q": _savagery,
-        "W": _battle_roar,
-        "E": _bola_strike,
-        "R": _thrill_of_the_hunt,
-    },
+    slot_parsers={"P": _unseen_predator, "Q": _savagery, "W": _battle_roar, "E": _bola_strike, "R": _thrill_of_the_hunt},
     slot_order=REQUIRED_CHAMPION_SLOTS,
     cc_kinds=MODULE_CC,
 )
-
-OPTIONS = [
-    int_option(
-        RENGAR_FEROCITY,
-        0,
-        minimum=0,
-        maximum=_FEROCITY_MAX,
-        label="Ferocity stacks (4 = empowered next)",
-        state=RENGAR_FEROCITY_STACK_RULE.public_receipt(),
-        rotation={"role": "self_state", "slot": "P"},
-    ),
-    bool_option(
-        "r_thrill_attack",
-        True,
-        label="Thrill of the Hunt's empowered attack lands (armour shred)",
-        rotation={
-            "role": "self_state",
-            "slot": "R",
-            "note": (
-                "Arms R's own armour shred, which is already a parsed "
-                "target_debuff atom."
-            ),
-        },
-    ),
-]
-
-
-# No MODULE_COVERAGE: every one of the five slots emits a priced row now
-# (R's is the target_debuff armour shred).

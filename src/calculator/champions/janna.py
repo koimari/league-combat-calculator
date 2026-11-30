@@ -1,13 +1,3 @@
-"""Janna's charge-scaled whirlwind, Zephyr damage and utility branches.
-
-E (Eye of the Storm) shields the selected teammate and R (Monsoon) heals the
-caster and all allies.  Both events are authored by the engine's ally-support
-scanner from cached leveling at the cast times, and E and R are declared in
-SLOTS so the fight rotation casts them.  R's heal is delivered as the sourced
-Total Heal at cast time; the cached per-tick row is the cadence detail, twelve
-ticks summing to that total.
-"""
-
 from __future__ import annotations
 
 from typing import Any
@@ -16,155 +6,53 @@ from ..ability_spec import DamagePart
 from ..cast_event_row import cast_time as _row_cast_time
 from .engine import SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import float_option
-from .module_helpers import (
-    ability_slot,
-    between_rows,
-    named_damage,
-    no_damage,
-    ranked_slot,
-)
+from .module_helpers import (ability_slot, between_rows, named_damage, no_damage, ranked_slot,)
 from .slot_entries import damage_entry, on_hit_entry
 from .slot_extract import ability_name, extract_cooldown
-from .source_receipts import load_champion_sources
-
 
 @ability_slot()
 def _tailwind(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
     bonus_ms = max(0.0, float(ctx.option("bonus_movement_speed")))
     value = 0.30 * bonus_ms
     entry = on_hit_entry(ability_name(ability), value, "magic")
-    entry["detail"] = (
-        f"30% of the explicit {bonus_ms:g} bonus movement speed is bonus magic damage "
-        f"on attacks and Zephyr."
-    )
+    entry["detail"] = (f"30% of the explicit {bonus_ms:g} bonus movement speed is bonus magic damage " f"on attacks and Zephyr.")
     return entry
-
 
 @ranked_slot
-def _howling_gale(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _howling_gale(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     charge = min(max(float(ctx.option("q_charge")), 0.0), 1.0)
-    value = between_rows(
-        ctx,
-        ability,
-        rank,
-        "Minimum Magic Damage",
-        high="Maximum Magic Damage",
-        fraction=charge,
-    )
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        value,
-        "magic",
-    )
+    value = between_rows(ctx, ability, rank, "Minimum Magic Damage", high="Maximum Magic Damage", fraction=charge,)
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), value, "magic",)
     entry["parts"] = (DamagePart("magic", value, time_offset=1.25),)
-    entry["detail"] = (
-        f"{charge:.2f} charge fraction; knock-up and recast direction are utility state."
-    )
+    entry["detail"] = (f"{charge:.2f} charge fraction; knock-up and recast direction are utility state.")
     return entry
-
 
 _zephyr = named_damage(
     "Magic Damage",
     "magic",
     event_order_certified="single_hit",
-    detail=(
-        "Passive movement speed and active slow are sourced utility; the active "
-        "is one magic hit."
-    ),
+    detail=("Passive movement speed and active slow are sourced utility; the active " "is one magic hit."),
 )
-
 
 SLOTS = {
     "P": _tailwind,
     "Q": _howling_gale,
     "W": _zephyr,
-    "E": lambda ctx: no_damage(
-        ctx,
-        name="Eye of the Storm",
-        reason="Shield and bonus attack damage are ally-facing defensive utility.",
-    ),
+    "E": lambda ctx: no_damage(ctx, name="Eye of the Storm", reason="Shield and bonus attack damage are ally-facing defensive utility.",),
     "R": lambda ctx: no_damage(
         ctx,
         name="Monsoon",
-        reason=(
-            "Knockback and channelled healing are utility; the parent entry has no "
-            "outgoing champion damage formula."
-        ),
+        reason=("Knockback and channelled healing are utility; the parent entry has no " "outgoing champion damage formula."),
     ),
 }
-# Q's whirlwind deals magic damage "and knock[s] them up"; W's air
-# elemental "deals magic damage and slows them for 2 seconds".  P is the
-# on-hit bonus row and E/R author no damage part at all (Monsoon's
-# knockback has no damage formula in the cached entry).
 MODULE_CC = {"Q": "knockup", "W": "slow", "P": "none", "E": "none", "R": "knockback"}
 
 parse_abilities = build_parser(SLOTS, "Janna", cc_kinds=MODULE_CC)
-OPTIONS = [
-    float_option(
-        "bonus_movement_speed",
-        0.0,
-        minimum=0.0,
-        maximum=500.0,
-        label="Bonus movement speed",
-        rotation={"role": "self_state", "slot": "auto_stream"},
-    ),
-    float_option(
-        "q_charge",
-        1.0,
-        minimum=0.0,
-        maximum=1.0,
-        label="Howling Gale charge fraction",
-        step=0.25,
-        rotation={"role": "self_state", "slot": "Q"},
-    ),
-]
-ASSUMPTIONS = [
-    "Tailwind's 30% bonus-movement-speed on-hit uses the explicit movement-speed input.",
-    "Howling Gale interpolates the sourced minimum and maximum charge packet.",
-    "W's passive movement speed is never counted twice as damage.",
-    "Eye of the Storm and Monsoon are visible ally/defensive utility, not TDD.",
-    "E (Eye of the Storm) shields the selected teammate for 80 to 240 + 55% AP over "
-    "4s, the sourced row.",
-    "Its bonus attack damage of 10 to 30 + 10% AP while the shield holds is "
-    "documented only.",
-    "The roster model prices ally survivability, not ally outgoing damage, so that "
-    "rider does nothing.",
-    "R (Monsoon) heals Janna and every selected teammate 12 ticks of the sourced 300 "
-    "to 600 + 150% AP total.",
-    "It fans out through the E1 rule; the knockback and channel are state.",
-]
-SOURCES = load_champion_sources("Janna")
-
 
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Monsoon pays its sourced per-tick heal on its own 0.25s channel.
-
-    Monsoon channels for up to 3 seconds, healing Janna herself and nearby
-    allies every 0.25 seconds (wiki: "Heal Per Tick: 25 / 37.5 / 50
-    (+ 12.5% AP)"; "Total Heal: 300 / 450 / 600 (+ 150% AP)").  The tick
-    count is sourced from the total/per-tick ratio so the authored sum
-    stays exact at every rank.
-
-    This rule is the ONE ledger owner of the R heal.
-    The support scanner defers the slot (``_MODULE_AUTHORED_HEAL_SLOTS``)
-    and the participant timeline fans every tick out to all selected
-    teammates (``target_scope: self_and_all_teammates``), so the ally heal
-    is the same ticked sourced heal as the self heal instead of the
-    scanner's 600 lump.  R emits no damage, so the schedule is the cast's
-    own — never inferred from the damage ledger.
-    """
     healing: list[dict] = []
     per_tick, total = ctx.ranked_rows("R", "Heal Per Tick", "Total Heal")
-    tick_count = (
-        max(1, min(100, round(total / per_tick)))
-        if per_tick > 0.0 and total > 0.0
-        else 12
-    )
+    tick_count = (max(1, min(100, round(total / per_tick))) if per_tick > 0.0 and total > 0.0 else 12)
     if per_tick > 0.0:
         for cast_index, cast in enumerate(ctx.cast_timeline or []):
             if cast.get("slot") != "R":
@@ -183,6 +71,5 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 for index in range(1, tick_count + 1)
             )
     return healing
-
 
 SELF_HEALING_RULE = self_healing_rule("Janna")(derive_self_healing)

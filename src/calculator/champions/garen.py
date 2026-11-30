@@ -1,5 +1,3 @@
-"""Garen's empowered Q, spin cadence and missing-health ultimate."""
-
 from __future__ import annotations
 
 from typing import Any
@@ -8,17 +6,12 @@ from .. import healing_helpers as _healing
 from ..ability_spec import DamagePart
 from .engine import BUFF, SlotCtx, build_parser
 from .healing_contract import SelfHealCtx, self_healing_rule
-from .inputs import bool_option, champion_stat
+from .inputs import champion_stat
 from .module_helpers import named_damage, no_damage_slot, ranked_slot
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
-from .source_receipts import load_champion_sources
 
-_perseverance = no_damage_slot(
-    "Out-of-combat regeneration is self sustain, not outgoing damage.",
-    name="Perseverance",
-)
-
+_perseverance = no_damage_slot("Out-of-combat regeneration is self sustain, not outgoing damage.", name="Perseverance",)
 
 _decisive_strike = named_damage(
     "Bonus Physical Damage",
@@ -30,48 +23,25 @@ _decisive_strike = named_damage(
     "speed are state-only.",
 )
 
-
-_courage = no_damage_slot(
-    "Courage resist stacks, shield and damage reduction are defensive state.",
-    name="Courage",
-)
-
+_courage = no_damage_slot("Courage resist stacks, shield and damage reduction are defensive state.", name="Courage",)
 
 _courage.phase = BUFF
 
-
 @ranked_slot
-def _judgment(
-    ctx: SlotCtx, ability: dict[str, Any], rank: int
-) -> dict[str, Any] | None:
+def _judgment(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     nearest = bool(ctx.option("e_nearest_target"))
     spins = 7 + int(max(0.0, ctx.stat("bonus_attack_speed")) // 25.0)
     spins = min(max(spins, 7), 15)
     attr = "Increased Damage Per Spin" if nearest else "Physical Damage Per Spin"
     per_spin = extract_named(ability, attr, rank, ctx.stats, ctx.target)
-    entry = damage_entry(
-        ability_name(ability),
-        rank,
-        extract_cooldown(ability, rank),
-        per_spin * spins,
-        "physical",
-    )
-    entry["parts"] = (
-        DamagePart(
-            "physical", per_spin, count=spins, time_offset=0.0, hit_interval=3.0 / spins
-        ),
-    )
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_spin * spins, "physical",)
+    entry["parts"] = (DamagePart("physical", per_spin, count=spins, time_offset=0.0, hit_interval=3.0 / spins),)
     entry["detail"] = (
         f"{spins} spin(s); nearest-target 25% branch={'on' if nearest else 'off'}. Six "
         f"hits apply the sourced 25% armor reduction."
     )
-    entry["target_debuff"] = {
-        "armor_reduction_percent": 25.0,
-        "duration": 6.0,
-        "threshold_hits": 6,
-    }
+    entry["target_debuff"] = {"armor_reduction_percent": 25.0, "duration": 6.0, "threshold_hits": 6}
     return entry
-
 
 _demacian_justice = named_damage(
     "True Damage",
@@ -83,45 +53,12 @@ _demacian_justice = named_damage(
     "is target state.",
 )
 
-
-SLOTS = {
-    "P": _perseverance,
-    "Q": _decisive_strike,
-    "W": _courage,
-    "E": _judgment,
-    "R": _demacian_justice,
-}
-# Garen's damaging casts apply no immobilize and no slow: Q's empowered
-# attack silences (a silence is neither, and the vocabulary has no kind for
-# it), E only spins and shreds armor, R deals true damage and reveals.  Q's
-# own text cleanses slows *from Garen* rather than applying one.  P and W
-# author no damage part.
+SLOTS = {"P": _perseverance, "Q": _decisive_strike, "W": _courage, "E": _judgment, "R": _demacian_justice}
 MODULE_CC = {"Q": "none", "E": "none", "R": "none", "P": "none", "W": "none"}
 
 parse_abilities = build_parser(SLOTS, "Garen", cc_kinds=MODULE_CC)
 
-OPTIONS = [
-    bool_option(
-        "e_nearest_target",
-        True,
-        label="Judgment nearest-target branch",
-        rotation={"role": "irrelevant", "slot": "E"},
-    ),
-]
-
-ASSUMPTIONS = [
-    "Judgment uses the sourced 7 + 1 per 25% bonus attack speed spin count and "
-    "exposes the nearest-target 25% branch.",
-    "The armor reduction is an ordered effect after the six-hit threshold, never "
-    "boosting the first six spins.",
-    "Perseverance and Courage are defensive/self-state rows and do not enter TDD.",
-]
-
-SOURCES = load_champion_sources("Garen")
-
-
 def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
-    """Resolve Garen self-healing events from its authored packet."""
     healing = []
     p = _healing.ability_json(ctx.champion_data, "P")
     p_level = int(champion_stat(ctx.champion_stats, "level"))
@@ -146,11 +83,7 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
                 {
                     "time": tick,
                     "amount": 0.0,
-                    "amount_formula": (
-                        lambda _current_health, maximum_health, ratio=per_tick: (
-                            maximum_health * ratio
-                        )
-                    ),
+                    "amount_formula": (lambda _current_health, maximum_health, ratio=per_tick: (maximum_health * ratio)),
                     "source": "Perseverance",
                     "kind": "regen",
                     "actor_wide": True,
@@ -161,6 +94,5 @@ def derive_self_healing(ctx: SelfHealCtx) -> list[dict[str, Any]]:
             sequence += 1
             tick += 0.5
     return healing
-
 
 SELF_HEALING_RULE = self_healing_rule("Garen")(derive_self_healing)
