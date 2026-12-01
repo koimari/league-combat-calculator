@@ -1,4 +1,4 @@
-"""Native C compiled evaluator for uncoupled one-rotation optimizer searches."""
+"""Canonical Rust compiled evaluator for uncoupled one-rotation optimizer searches."""
 
 from __future__ import annotations
 
@@ -20,15 +20,9 @@ from .stats import calculate_total_stats, champion_stat_conversion, item_mana_re
 
 _ITEM_ROW_CACHE: dict[tuple[Any, ...], tuple[Any, ...]] = {}
 
-try:
-    from . import _fast_kernel as _c_fast_kernel
-except ImportError:
-    _c_fast_kernel = None
+_kernel_backend: Any = rust_kernel if rust_kernel.is_available() else None
 
-_kernel_backend: Any = rust_kernel if rust_kernel.is_available() else _c_fast_kernel
-_fast_kernel: Any = _kernel_backend
-
-# Passive flag bits (must match _fast_kernel.c)
+# Passive flag bits (must match kernel/src/one_rot.rs)
 PF_RABADON = 1 << 0
 PF_ACTUALIZER = 1 << 1
 PF_SHADOWFLAME = 1 << 2

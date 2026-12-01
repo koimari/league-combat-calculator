@@ -573,23 +573,23 @@ def test_fast_c_kernel_exact_parity_and_memory_safety() -> None:
     from src.calculator.fight_params import FightParams
     from src.calculator.pipeline import run_fight
 
-    if fast_eval._fast_kernel is None:
-        pytest.skip("_fast_kernel extension not compiled (run scripts/build_fast_kernel.py)")
+    if fast_eval._kernel_backend is None:
+        pytest.skip("Rust combat kernel not compiled (run scripts/build_rust_kernel.py)")
 
     fp = FightParams.from_request({"target_health": 2200, "target_armor": 80, "target_mr": 60}, deterministic=True)
     pool = item_coverage.optimizer_supported_items(
         optimizer_candidates.get_eligible_legendaries()
     ) + item_coverage.optimizer_supported_items(optimizer_candidates.get_eligible_boots(tier=2))
 
-    # 1. C API memory safety: non-list/tuple sequence, bad index type, and >128 events dynamic buffer growth
+    # 1. Native Rust kernel memory safety: non-list/tuple sequence, bad index type, and >128 events dynamic buffer growth
     ahri = get_champion("Ahri")
     ev_ahri = fast_eval.compile_one_rot_evaluator(ahri, 18, fp, pool)
     assert ev_ahri is not None
-    assert fast_eval._fast_kernel.eval_one_rot(ev_ahri.ctx, range(1)) is None or isinstance(
-        fast_eval._fast_kernel.eval_one_rot(ev_ahri.ctx, range(1)), float
+    assert fast_eval._kernel_backend.eval_one_rot(ev_ahri.ctx, range(1)) is None or isinstance(
+        fast_eval._kernel_backend.eval_one_rot(ev_ahri.ctx, range(1)), float
     )
     with pytest.raises(TypeError):
-        fast_eval._fast_kernel.eval_one_rot(ev_ahri.ctx, ["not_an_int"])
+        fast_eval._kernel_backend.eval_one_rot(ev_ahri.ctx, ["not_an_int"])
 
     # >128 events via high hit_count + Liandry + Blackfire + Immolate + Shadowflame
     fp_long = FightParams.from_request(
@@ -634,3 +634,34 @@ def test_fast_c_kernel_exact_parity_and_memory_safety() -> None:
                 continue
             c_val = ev.eval_items(build)
             assert c_val is not None and abs(c_val - py_val) <= 1e-2, (cname, [b["name"] for b in build], py_val, c_val)
+
+
+def test_build_evaluation_has_zero_observer_effect() -> None:
+    """Passing timeline_audit must never alter the objective score returned by evaluate_build."""
+    from src.calculator.build_evaluation import evaluate_build
+    from src.calculator.champion_loadout import ChampionLoadout
+    from src.calculator.data_fetcher import get_champion, get_item_by_name
+    from src.calculator.fight_params import FightParams
+
+    ahri = get_champion("Ahri")
+    enemy = ChampionLoadout.from_request(
+        {"champion": "Garen", "level": 18, "items": ["Sunfire Aegis"], "role": "top"}, field="enemies[0]"
+    ).resolve()
+    items = [get_item_by_name("Malignance"), get_item_by_name("Shadowflame")]
+    fp = FightParams.from_request({"fight_mode": "time_based", "fight_duration": 6.0}, deterministic=True)
+    ctx_a = {"enemies": [enemy], "allies": [], "pair_result_cache": {}, "score_memo": {}}
+    ctx_b = {"enemies": [enemy], "allies": [], "pair_result_cache": {}, "score_memo": {}}
+    audit = {
+        "evaluations": 0,
+        "partial_evaluations": 0,
+        "excluded_evaluations": 0,
+        "exact_sources": set(),
+        "coarse_sources": set(),
+        "excluded_sources": set(),
+        "build_coverages": {},
+        "withheld_builds": {},
+    }
+    unaudited = evaluate_build(ahri, 18, items, fp, objective="total_damage", timeline_audit=None, combat_context=ctx_a)
+    audited = evaluate_build(ahri, 18, items, fp, objective="total_damage", timeline_audit=audit, combat_context=ctx_b)
+    assert unaudited == audited
+    assert audit["evaluations"] == 1

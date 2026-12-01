@@ -1,22 +1,20 @@
+"""Single-home League Wiki resistance math delegating to the canonical Rust kernel."""
+
+from __future__ import annotations
+
+from . import rust_kernel
+
+
 def apply_resistance(raw_damage: float, resistance: float) -> float:
-    if resistance >= 0:
-        return raw_damage * (100.0 / (100.0 + resistance))
-    return raw_damage * (2.0 - 100.0 / (100.0 - resistance))
+    return rust_kernel.apply_resistance(raw_damage, resistance)
 
 
 def reduce_resistance(resistance: float, reduction_percent: float = 0.0, reduction_flat: float = 0.0) -> float:
-    resistance -= reduction_flat
-    if reduction_percent and resistance > 0:
-        resistance *= 1.0 - reduction_percent / 100.0
-    return resistance
+    return rust_kernel.effective_resistance(resistance, None, reduction_flat, reduction_percent / 100.0, 0.0, 0.0, 0.0)
 
 
 def apply_magic_penetration(target_magic_resistance: float, flat_penetration: float, percent_penetration: float) -> float:
-    if target_magic_resistance <= 0:
-        return target_magic_resistance
-    effective = target_magic_resistance * (1.0 - percent_penetration)
-    effective = effective - flat_penetration
-    return max(0.0, effective)
+    return rust_kernel.effective_resistance(target_magic_resistance, None, 0.0, 0.0, percent_penetration, 0.0, flat_penetration)
 
 
 def apply_armor_penetration(
@@ -27,17 +25,10 @@ def apply_armor_penetration(
     *,
     bonus_armor: float | None = None,
 ) -> float:
-    if target_armor <= 0:
-        return target_armor
-    if percent_bonus_penetration > 0.0 and bonus_armor is not None:
-        bonus = min(max(0.0, bonus_armor), target_armor)
-        base = target_armor - bonus
-        effective = base * (1.0 - percent_penetration) + bonus * (1.0 - percent_penetration) * (1.0 - percent_bonus_penetration)
-    else:
-        effective = target_armor * (1.0 - percent_penetration)
-    effective = effective - flat_penetration
-    return max(0.0, effective)
+    return rust_kernel.effective_resistance(
+        target_armor, bonus_armor, 0.0, 0.0, percent_penetration, percent_bonus_penetration, flat_penetration
+    )
 
 
 def rescale_mitigated(mitigated: float, met: float, meets: float) -> float:
-    return mitigated * (apply_resistance(1.0, meets) / apply_resistance(1.0, met))
+    return mitigated * (rust_kernel.resist_multiplier(meets) / rust_kernel.resist_multiplier(met))

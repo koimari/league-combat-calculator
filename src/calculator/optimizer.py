@@ -70,6 +70,7 @@ def optimize_build(
         "objective": objective,
         "gold_budget": gold_budget,
         "timeline_audit": timeline_audit,
+        "include_tiebreakers": True,
         "require_complete_timeline": require_complete_timeline,
         "combat_context": (
             {"enemies": list(enemy_loadouts or ()), "allies": list(ally_loadouts or ())} if enemy_loadouts or ally_loadouts else None
