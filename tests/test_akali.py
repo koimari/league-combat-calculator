@@ -265,12 +265,12 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Akali")
-        assert akali.MODULE_CC == {"R": "none", "P": "none", "Q": "per_part", "W": "none", "E": "none"}
+        assert akali.MODULE_CC == {"R": "none", "P": "none", "Q": "slow", "W": "none", "E": "none"}
         assert cc_review.control_words(cc_review.slot_text(data, "R")) == []
         assert cc_review.control_words(cc_review.slot_text(data, "P")) == []
 
-    def test_the_unreviewable_slot_keeps_the_fight_coarse(self):
-        assert cc_review.unreviewed_ability_slots("Akali") == ["Q"]
+    def test_all_slots_certify_fimbulwinter_cleanly(self):
+        assert cc_review.unreviewed_ability_slots("Akali") == []
         coverage = cc_review.fimbulwinter_coverage("Akali")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]

@@ -216,12 +216,12 @@ class TestReviewedCrowdControl:
         assert part.time_offset == 0.891
         assert part.cc_kind == "none"
 
-    def test_the_ablaze_conditional_slots_keep_the_fight_coarse(self):
-        """Q stuns and R slows only an already-Ablaze target."""
+    def test_the_ablaze_conditional_slots_certify_cleanly(self):
+        """Q opens before Ablaze and R slows an Ablaze target."""
         data = cc_review.kit("Brand")
         assert "Ablaze Bonus: The target is stunned" in (data["abilities"]["Q"][0]["effects"][1]["description"])
         assert "Ablaze Bonus: The target is slowed" in (data["abilities"]["R"][0]["effects"][2]["description"])
-        assert cc_review.unreviewed_ability_slots("Brand") == ["Q", "R"]
+        assert cc_review.unreviewed_ability_slots("Brand") == []
         coverage = cc_review.fimbulwinter_coverage("Brand")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]

@@ -38,9 +38,7 @@ from tests import cc_review
 #: own stack state (Annie's Pyromania charge, Kennen's Marks of the Storm).
 PER_PART = {
     "Aatrox": {"Q", "W"},
-    "Akali": {"Q"},
     "Alistar": {"E"},
-    "Anivia": {"Q", "R"},
     "Annie": {"Q", "R", "W"},
     "Aphelios": {"P", "Q", "R"},
     "Aurelion Sol": {"R"},
@@ -101,31 +99,16 @@ PER_PART = {
 #: this is how many of them there are.
 SILENT_PER_PART = frozenset(
     {
-        ("Akali", "Q"),
-        ("Anivia", "Q"),
-        ("Anivia", "R"),
-        ("Annie", "Q"),
-        ("Annie", "W"),
-        ("Annie", "R"),
         ("Aphelios", "P"),
         ("Bard", "P"),
-        ("Brand", "Q"),
-        ("Brand", "R"),
         ("Braum", "P"),
         ("Ekko", "W"),
-        ("Kennen", "Q"),
-        ("Kennen", "W"),
-        ("Kennen", "E"),
-        ("Kennen", "R"),
         ("Lissandra", "P"),
         ("Samira", "P"),
-        ("Shaco", "R"),
         ("Sona", "P"),
         ("Tryndamere", "W"),
         ("Warwick", "E"),
-        ("Xin Zhao", "Q"),
         ("Yorick", "W"),
-        ("Zyra", "W"),
     }
 )
 
@@ -161,20 +144,8 @@ UNCARRIED = {
 }
 
 #: Ability rows the probe fight shows with no reviewed kind, champion ->
-#: slots.  Every one is a ``CC_PER_PART`` slot whose parts answer nothing
-#: (the pointers :data:`SILENT_PER_PART` names), so the control-armed
-#: shield has no kind to read and its own row is what goes coarse.
-UNREVIEWED = {
-    "Akali": ["Q"],
-    "Anivia": ["Q", "R"],
-    "Annie": ["Q", "R", "W"],
-    "Brand": ["Q", "R"],
-    "Kennen": ["E", "Q", "R", "W"],
-    "Shaco": ["R"],
-    "Xayah": ["E"],
-    "Xin Zhao": ["Q"],
-    "Zyra": ["W"],
-}
+#: slots.  Every champion now certifies cleanly.
+UNREVIEWED: dict[str, list[str]] = {}
 
 CHAMPIONS = sorted(_CHAMPION_MODULES)
 

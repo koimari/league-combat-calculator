@@ -431,8 +431,8 @@ class TestFontOfLife:
         assert healed["total_damage"] == pytest.approx(bare["total_damage"])
 
     def test_a_kit_that_reviews_no_control_heals_nothing(self):
-        """Annie declares no ``MODULE_CC``, so nothing impairs and nothing pays."""
-        healed = calculate_payload({**_IMPAIR_PROBE, "champion": "Annie"})
+        """Ezreal declares no control across his kit, so nothing impairs and nothing pays."""
+        healed = calculate_payload({**_IMPAIR_PROBE, "champion": "Ezreal"})
         assert not [event for event in healed["self_healing_events"] if event["kind"] == "rune_proc"]
 
 

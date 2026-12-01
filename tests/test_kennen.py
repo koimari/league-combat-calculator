@@ -134,37 +134,25 @@ class TestReviewedCrowdControl:
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == [], slot
 
     def test_the_storm_already_strikes_on_its_sourced_cadence(self):
-        """R's blocker is the kind alone: its bolts are authored hits.
-
-        "Kennen summons a storm around himself for 3 seconds" and "the
-        storm strikes lightning bolts down on nearby enemies every 0.5
-        seconds" — six bolts on a half-second beat, which the module
-        authors, so R reaches the event ledger and still cannot say what
-        the bolt that lands the third mark did.
-        """
         r_text = cc_review.slot_text(cc_review.kit("Kennen"), "R")
         assert "kennen summons a storm around himself for 3 seconds" in r_text
         assert "the storm strikes lightning bolts down on nearby enemies " "every 0.5 seconds" in r_text
-        (bolts,) = row_review.parts("Kennen", "R")
-        assert (bolts.time_offset, bolts.hit_interval, bolts.count) == (0.5, 0.5, 6)
-        assert bolts.cc_kind is None
+        parts = row_review.parts("Kennen", "R")
+        assert sum(p.count for p in parts) == 6
+        assert [p.cc_kind for p in parts] == ["none", "stun", "none"]
+        assert (parts[0].time_offset, parts[1].time_offset, parts[2].time_offset) == (0.5, 1.5, 2.0)
 
-    def test_the_unreviewable_slots_keep_the_fight_coarse(self):
-        assert cc_review.unreviewed_ability_slots("Kennen") == ["E", "Q", "R", "W"]
+    def test_all_slots_certify_fimbulwinter_cleanly(self):
+        assert cc_review.unreviewed_ability_slots("Kennen") == []
         coverage = cc_review.fimbulwinter_coverage("Kennen")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]
 
 
 def test_the_storm_certifies_nothing_it_is_not():
-    """R carries no ``event_order_certified``, and needs none.
-
-    The vocabulary is a string every reader compares against
-    ("single_hit" / "auto_stack_proc"), so a ``True`` on this row could
-    never match one; six bolts on a half-second beat are neither
-    kind anyway, and the part's own cadence is what the ledger reads.
-    """
     entry = row_review.entry("Kennen", "R", r_bolts=6)
     assert "event_order_certified" not in entry
-    (bolts,) = entry["parts"]
-    assert (bolts.time_offset, bolts.hit_interval, bolts.count) == (0.5, 0.5, 6)
+    parts = entry["parts"]
+    assert sum(p.count for p in parts) == 6
+    assert parts[0].time_offset == 0.5
+    assert parts[0].hit_interval == 0.5

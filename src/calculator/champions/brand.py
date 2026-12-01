@@ -27,11 +27,35 @@ def _r_bounces(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> int:
 
 
 @ranked_slot
+def _sear(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    dmg = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
+    return damage_entry(
+        ability_name(ability),
+        rank,
+        extract_cooldown(ability, rank),
+        dmg,
+        "magic",
+        parts=(DamagePart("magic", dmg, time_offset=0.0, cc_kind="none"),),
+        event_order_certified="single_hit",
+    )
+
+
+@ranked_slot
 def _pyroclasm(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    bounces = _r_bounces(ctx, ability, rank)
     per_bounce = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
-    total = per_bounce * _r_bounces(ctx, ability, rank)
+    total = per_bounce * bounces
     entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "magic")
-    entry["parts"] = (DamagePart("magic", per_bounce, count=_r_bounces(ctx, ability, rank), time_offset=0.0, hit_interval=0.15),)
+    already_ablaze = any(slot in ctx.results for slot in ("Q", "W", "E"))
+    if already_ablaze:
+        entry["parts"] = (DamagePart("magic", per_bounce, count=bounces, time_offset=0.0, hit_interval=0.15, cc_kind="slow"),)
+    elif bounces == 1:
+        entry["parts"] = (DamagePart("magic", per_bounce, count=1, time_offset=0.0, hit_interval=0.15, cc_kind="none"),)
+    else:
+        entry["parts"] = (
+            DamagePart("magic", per_bounce, count=1, time_offset=0.0, cc_kind="none"),
+            DamagePart("magic", per_bounce, count=bounces - 1, time_offset=0.15, hit_interval=0.15, cc_kind="slow"),
+        )
     return entry
 
 
@@ -75,7 +99,7 @@ def _blaze(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] | None:
 MODULE_CC = {"E": "none", "W": "none", "P": "none", "Q": CC_PER_PART, "R": CC_PER_PART}
 
 SLOTS = {
-    "Q": simple_damage(attr="Magic Damage", dmg_type="magic"),
+    "Q": _sear,
     "W": delayed_damage(delay=_W_ERUPTION_FROM_CAST_START_S, attr="Increased Damage", dmg_type="magic"),
     "E": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": _pyroclasm,

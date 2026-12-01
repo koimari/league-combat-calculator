@@ -99,7 +99,7 @@ def _hallucinate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     )
     ad = float(ctx.stat("attack_damage"))
     per_clone_hit = _CLONE_ATTACK_AD_RATIO * ad
-    parts: list[DamagePart] = [DamagePart("magic", explosion)]
+    parts: list[DamagePart] = [DamagePart("magic", explosion, time_offset=0.0, cc_kind="fear")]
     if clone_attacks > 0:
         parts.append(
             DamagePart(
@@ -108,6 +108,7 @@ def _hallucinate(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
                 count=clone_attacks,
                 time_offset=0.0,
                 hit_interval=1.0 / max(0.1, float(ctx.stat("attack_speed"))),
+                cc_kind="none",
             )
         )
     entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), explosion + per_clone_hit * clone_attacks, "magic")

@@ -56,11 +56,11 @@ class TestReviewedCrowdControl:
         # knocks up, so no slot-wide kind answers for it.
         assert xin_zhao.SLOTS.packet_spec["slots"]["Q"]["base"] == [15.0, 30.0, 45.0, 60.0, 75.0]
 
-    def test_the_unreviewable_slot_keeps_the_fight_coarse(self):
-        assert cc_review.unreviewed_ability_slots("Xin Zhao") == ["Q"]
+    def test_all_slots_certify_fimbulwinter_cleanly(self):
+        assert cc_review.unreviewed_ability_slots("Xin Zhao") == []
         coverage = cc_review.fimbulwinter_coverage("Xin Zhao")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]
 
 
 class TestPricedRows:
@@ -103,8 +103,9 @@ class TestCritVocabulary:
     def test_three_talon_strike_declares_the_clause_its_row_states(self):
         text = cc_review.slot_text(cc_review.kit("Xin Zhao"), "Q")
         assert "bonus damage is affected by critical strike modifiers" in text
-        (part,) = row_review.entry("Xin Zhao", "Q")["parts"]
-        assert part.crit_effectiveness == xin_zhao._Q_CRIT_EFFECTIVENESS == 1.0
+        parts = row_review.entry("Xin Zhao", "Q")["parts"]
+        assert [p.cc_kind for p in parts] == ["none", "knockup"]
+        assert all(p.crit_effectiveness == xin_zhao._Q_CRIT_EFFECTIVENESS == 1.0 for p in parts)
         # The declaration is on the probability axis only: the priced
         # amount is still the cached row, at any crit chance.
         for crit in (0.0, 100.0):

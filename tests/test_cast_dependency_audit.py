@@ -169,31 +169,18 @@ class TestReceipt:
 
 
 class TestInferredKindCoverage:
-    def test_every_kind_but_the_acknowledged_gap_has_a_producer(self, receipt) -> None:
+    def test_every_inferred_kind_has_a_producer(self, receipt) -> None:
         empty = [kind for kind, producers in receipt["inferred_kind_coverage"].items() if not producers]
-        assert empty == ["enhanced_consume"]
+        assert empty == []
+        assert "Anivia" in receipt["inferred_kind_coverage"]["enhanced_consume"]
 
-    def test_the_gap_is_one_dated_reviewed_entry(self, receipt) -> None:
-        """A dated one-line gap is auditable, a dead branch is not."""
-        gaps = receipt["acknowledged_gaps"]
-        assert len(gaps) == 1
-        gap = gaps[0]
-        assert gap["ledger"] == "inferred_kind_coverage"
-        assert gap["member"] == "enhanced_consume"
-        assert "D-88" in gap["decision"]
-        assert "H6" in gap["decision"]
-        assert len(gap["dated"]) == len("YYYY-MM-DD")
+    def test_no_acknowledged_gaps_remain(self, receipt) -> None:
+        assert receipt["acknowledged_gaps"] == []
 
-    def test_deleting_the_gap_turns_the_audit_red(self) -> None:
-        """The gate can reproduce its own red on demand.
-
-        The acknowledged-gap list lives in the committed receipt rather
-        than inside the tool, and this is the seam that proves the
-        list is load-bearing: with no gaps, the unfilled kind fails.
-        """
+    def test_audit_passes_with_zero_acknowledged_gaps(self) -> None:
         ungapped = run_audit(acknowledged_gaps=())
-        assert ungapped["passed"] is False
-        assert [failure["item"] for failure in ungapped["failures"]] == ["inferred_kind_coverage:enhanced_consume"]
+        assert ungapped["passed"] is True
+        assert ungapped["failures"] == []
 
 
 class TestDeclarations:

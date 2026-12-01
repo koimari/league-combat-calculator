@@ -87,7 +87,7 @@ BASELINE = Path("scripts/golden_coupled_baseline.json")
 #: a field; that test prints the table it expected.
 CENSUS: dict[str, tuple[int, tuple[str, ...]]] = {
     "combat/events": (
-        1861,
+        1885,
         (
             "attacker",
             "damage",
@@ -171,7 +171,7 @@ CENSUS: dict[str, tuple[int, tuple[str, ...]]] = {
     ),
     "combat/participants": (81, ("champion", "level", "participant_id", "survival", "team")),
     "combat/support_events": (
-        73,
+        85,
         (
             "amount",
             "applied_amount",
@@ -204,7 +204,7 @@ CENSUS: dict[str, tuple[int, tuple[str, ...]]] = {
             "time",
         ),
     ),
-    "fights/damage_events": (793, ("damage", "damage_type", "phase", "source", "time")),
+    "fights/damage_events": (828, ("damage", "damage_type", "phase", "source", "time")),
     "fights/self_healing_events": (259, ("amount", "kind", "source", "time")),
 }
 

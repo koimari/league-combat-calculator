@@ -38,11 +38,11 @@ class TestReviewedCrowdControl:
         assert "the clone will explode upon dying or expiring to deal magic " "damage to nearby enemies" in r_text
         assert shaco.MODULE_CC["R"] == "per_part"
 
-    def test_the_unreviewable_slot_keeps_the_fight_coarse(self):
-        assert cc_review.unreviewed_ability_slots("Shaco") == ["R"]
+    def test_all_slots_certify_fimbulwinter_cleanly(self):
+        assert cc_review.unreviewed_ability_slots("Shaco") == []
         coverage = cc_review.fimbulwinter_coverage("Shaco")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]
 
 
 class TestBackstab:

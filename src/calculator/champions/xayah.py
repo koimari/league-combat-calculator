@@ -159,7 +159,9 @@ def _bladecaller(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, 
     feathers = min(max(feathers, 0), _MAX_FEATHERS)
 
     entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), per_feather * feathers, "physical")
-    entry["parts"] = (DamagePart("physical", per_feather, count=feathers),)
+    entry["parts"] = (
+        DamagePart("physical", per_feather, count=feathers, time_offset=0.0, hit_interval=0.0, cc_kind="root" if feathers >= 3 else "none"),
+    )
     if feathers >= 3:
         root_source = "Xayah.E[0].effects[2].description"
         root_atom = required_ability_atom(

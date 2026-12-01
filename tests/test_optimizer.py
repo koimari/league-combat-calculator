@@ -508,6 +508,19 @@ def test_candidate_coverage_alone_does_not_certify_a_coarse_search(monkeypatch):
         },
     )
 
+    from src.calculator import build_evaluation
+
+    real_run = build_evaluation.run_fight
+
+    def _coarse_fimbulwinter(champion_data, level, items, *args, **kwargs):
+        res = real_run(champion_data, level, items, *args, **kwargs)
+        if any(it.get("name") == "Fimbulwinter" for it in items):
+            res = dict(res)
+            res["timeline_coverage"] = {**res["timeline_coverage"], "complete": False, "coarse_sources": ["synthetic_coarse"]}
+        return res
+
+    monkeypatch.setattr(build_evaluation, "run_fight", _coarse_fimbulwinter)
+
     result = optimize_build(
         "Anivia",
         get_champion("Anivia"),
@@ -524,8 +537,8 @@ def test_candidate_coverage_alone_does_not_certify_a_coarse_search(monkeypatch):
     coverage = result["search_timeline_coverage"]
     assert coverage["complete"] is False
     assert coverage["excluded_evaluations"] == 0
-    assert coverage["partial_evaluations"] == 1
-    assert coverage["coarse_sources"] == ["fimbulwinter_everlasting"]
+    assert coverage["partial_evaluations"] >= 1
+    assert coverage["coarse_sources"] == ["synthetic_coarse"]
 
 
 def test_one_open_slot_is_certified_when_candidates_and_timelines_are_complete(monkeypatch):

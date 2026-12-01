@@ -810,12 +810,9 @@ def test_additional_structured_cc_rows_emit_typed_duration(champion: str, slot: 
 @pytest.mark.parametrize(
     ("champion", "slot", "declared", "withheld_duration_attr"),
     [
-        # Flash Frost's one priced row is "Total Magic Damage" — the
-        # pass-through AND the recast shatter in a single number.  The
-        # shatter's "Stun Duration" is sourced, but a row that is two
-        # landings certifies no single hit, so no kind on it could reach
-        # the ledger and the slot stays unreviewed rather than guessing.
-        ("Anivia", "Q", "per_part", "Stun Duration"),
+        # Flash Frost's shatter stuns; the duration atom stays withheld until
+        # pass-through and detonation are separately timed.
+        ("Anivia", "Q", "stun", "Stun Duration"),
         # Sear's stun is an "Ablaze Bonus" branch: whether a cast controls
         # depends on the target's stack state at that cast, not on the
         # slot, and one kind per slot cannot say both.

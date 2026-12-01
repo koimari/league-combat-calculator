@@ -39,9 +39,8 @@ class TestReviewedCrowdControl:
         assert zyra.MODULE_CC["W"] == CC_PER_PART
         assert {option["key"] for option in get_champion_module_meta("Zyra")["options"]} == {"plant_count", "plant_attacks"}
 
-    def test_the_plant_row_keeps_the_timed_fight_coarse(self):
-        """The one slot with no answer is the one the scan reports."""
-        assert cc_review.unreviewed_ability_slots("Zyra") == ["W"]
+    def test_all_slots_certify_fimbulwinter_cleanly(self):
+        assert cc_review.unreviewed_ability_slots("Zyra") == []
         coverage = cc_review.fimbulwinter_coverage("Zyra")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]

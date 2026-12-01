@@ -441,9 +441,10 @@
           "cast_time": 0.25,
           "cooldown": 1.5,
           "damage_type": "magic",
+          "event_order_certified": "single_hit",
           "name": "Five Point Strike",
           "parts": [
-            "DamagePart(magic, amount=204.15, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=204.15, count=1, hp_scaled=no, crit_effectiveness=0.0, cc_kind='slow')"
           ],
           "rank": 5,
           "resource_cost": 70.0,
@@ -1672,9 +1673,10 @@
           "cast_time": 0.25,
           "cooldown": 7.0,
           "damage_type": "magic",
+          "event_order_certified": "single_hit",
           "name": "Flash Frost",
           "parts": [
-            "DamagePart(magic, amount=330.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=330.0, count=1, hp_scaled=no, crit_effectiveness=0.0, cc_kind='stun')"
           ],
           "rank": 5,
           "resource_cost": 100.0,
@@ -1688,8 +1690,8 @@
           "damage_type": "magic",
           "name": "Glacial Storm",
           "parts": [
-            "DamagePart(magic, amount=22.5, count=3, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, hit_interval=0.5)",
-            "DamagePart(magic, amount=67.5, count=7, hp_scaled=no, crit_effectiveness=0.0, time_offset=1.5, hit_interval=0.5)"
+            "DamagePart(magic, amount=22.5, count=3, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, hit_interval=0.5, cc_kind='slow')",
+            "DamagePart(magic, amount=67.5, count=7, hp_scaled=no, crit_effectiveness=0.0, time_offset=1.5, hit_interval=0.5, cc_kind='slow')"
           ],
           "rank": 2,
           "resource_cost": 60.0,
@@ -1879,9 +1881,10 @@
           "cast_time": 0.25,
           "cooldown": 4.0,
           "damage_type": "magic",
+          "event_order_certified": "single_hit",
           "name": "Disintegrate",
           "parts": [
-            "DamagePart(magic, amount=260.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=260.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='stun')"
           ],
           "rank": 5,
           "resource_cost": 80.0,
@@ -1896,7 +1899,7 @@
           "initial_burst": 275.0,
           "name": "Summon: Tibbers",
           "parts": [
-            "DamagePart(magic, amount=335.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=335.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='none')"
           ],
           "rank": 2,
           "resource_cost": 100.0,
@@ -1916,9 +1919,10 @@
           "cast_time": 0.25,
           "cooldown": 7.0,
           "damage_type": "magic",
+          "event_order_certified": "single_hit",
           "name": "Incinerate",
           "parts": [
-            "DamagePart(magic, amount=150.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=150.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='none')"
           ],
           "rank": 3,
           "resource_cost": 80.0,
@@ -3886,9 +3890,10 @@
           "cast_time": 0.25,
           "cooldown": 7.0,
           "damage_type": "magic",
+          "event_order_certified": "single_hit",
           "name": "Sear",
           "parts": [
-            "DamagePart(magic, amount=130.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=130.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='none')"
           ],
           "rank": 3,
           "resource_cost": 70.0,
@@ -3903,7 +3908,7 @@
           "damage_type": "magic",
           "name": "Pyroclasm",
           "parts": [
-            "DamagePart(magic, amount=175.0, count=3, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, hit_interval=0.15)"
+            "DamagePart(magic, amount=175.0, count=3, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, hit_interval=0.15, cc_kind='slow')"
           ],
           "rank": 2,
           "resource_cost": 100.0,
@@ -14329,9 +14334,10 @@
           "cooldown": 10.0,
           "damage_type": "magic",
           "detail": "+40% bonus attack speed for 4s from the cast (one window per fight); the recast's grant, placed at the cast itself (the lightning form's 0.5s minimum before the recast and its no-attack time are not modeled).",
+          "event_order_certified": "single_hit",
           "name": "Lightning Rush",
           "parts": [
-            "DamagePart(magic, amount=80.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=80.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='none')"
           ],
           "rank": 1,
           "resource_cost": 80.0,
@@ -14345,9 +14351,10 @@
           "cast_time": 0.17,
           "cooldown": 4.0,
           "damage_type": "magic",
+          "event_order_certified": "single_hit",
           "name": "Thundering Shuriken",
           "parts": [
-            "DamagePart(magic, amount=275.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=275.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='none')"
           ],
           "rank": 5,
           "resource_cost": 40.0,
@@ -14363,7 +14370,9 @@
           "detail": "6 ordered bolts; later strikes use the sourced escalating storm packet.",
           "name": "Slicing Maelstrom",
           "parts": [
-            "DamagePart(magic, amount=80.0, count=6, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.5, hit_interval=0.5)"
+            "DamagePart(magic, amount=80.0, count=2, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.5, hit_interval=0.5, cc_kind='none')",
+            "DamagePart(magic, amount=80.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=1.5, cc_kind='stun')",
+            "DamagePart(magic, amount=80.0, count=3, hp_scaled=no, crit_effectiveness=0.0, time_offset=2.0, hit_interval=0.5, cc_kind='none')"
           ],
           "rank": 2,
           "resource_cost": 0.0,
@@ -14375,6 +14384,7 @@
           "cooldown": 9.5,
           "damage_type": "magic",
           "detail": "Active surge plus an explicit four-stack empowered on-hit branch.",
+          "event_order_certified": "single_hit",
           "name": "Electrical Surge",
           "on_hit": {
             "damage_per_hit": 55.0,
@@ -14382,7 +14392,7 @@
             "name": "Electrical Surge passive"
           },
           "parts": [
-            "DamagePart(magic, amount=120.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=120.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='none')"
           ],
           "rank": 3,
           "resource_cost": 40.0,
@@ -26873,7 +26883,7 @@
           "detail": "clone death-explosion (225 magic) plus 0 commanded clone basic attack(s) at 75% AD (66.75 physical each); the clone is a controllable summon, so its attack count is the r_clone_attacks option",
           "name": "Hallucinate",
           "parts": [
-            "DamagePart(magic, amount=225.0, count=1, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(magic, amount=225.0, count=1, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, cc_kind='fear')"
           ],
           "rank": 2,
           "resource_cost": 100.0,
@@ -35302,7 +35312,7 @@
           "detail": "7 recalled Feather(s) x 50 per-Feather damage",
           "name": "Bladecaller",
           "parts": [
-            "DamagePart(physical, amount=50.0, count=7, hp_scaled=no, crit_effectiveness=0.0)"
+            "DamagePart(physical, amount=50.0, count=7, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, hit_interval=0.0, cc_kind='root')"
           ],
           "rank": 1,
           "resource_cost": 20.0,
@@ -35753,7 +35763,8 @@
           "damage_type": "physical",
           "name": "Three Talon Strike",
           "parts": [
-            "DamagePart(physical, amount=225.0, count=1, hp_scaled=no, crit_effectiveness=1.0)"
+            "DamagePart(physical, amount=75.0, count=2, hp_scaled=no, crit_effectiveness=1.0, time_offset=0.0, hit_interval=0.0, cc_kind='none')",
+            "DamagePart(physical, amount=75.0, count=1, hp_scaled=no, crit_effectiveness=1.0, time_offset=0.0, cc_kind='knockup')"
           ],
           "rank": 5,
           "resource_cost": 30.0,
@@ -38814,7 +38825,7 @@
           "detail": "1 plant(s) x 4 attacks = 4 attacks of 50.29 magic (15 : 75 based on level + 20% AP) spread over the 5s window; Thorn Spitter (Q) and Vine Lasher (E) share the formula, 0.8 attack speed (1.25s interval), 8s duration",
           "name": "Garden of Thorns (Plants)",
           "parts": [
-            "DamagePart(magic, amount=50.294117647058826, count=4, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, hit_interval=1.25)"
+            "DamagePart(magic, amount=50.294117647058826, count=4, hp_scaled=no, crit_effectiveness=0.0, time_offset=0.0, hit_interval=1.25, cc_kind='none')"
           ],
           "resource_cost": 1.0,
           "resource_type": "MANA",
@@ -54217,18 +54228,18 @@
     "champions_fetched_at": 1787268652.393148,
     "fingerprint": {
       "entries": 672,
-      "leaves": 61233,
+      "leaves": 61244,
       "numeric_leaves": 46999,
       "sections": "champion_baselines,item_sweep,keystone_fights,registered_champion_fights"
     },
-    "git_head": "a6aaecbd3e80c1ab34b835b3797e072a81b54725",
+    "git_head": "519a6fbc90dea4065ce6fe2c0e204618a47303d4",
     "item_count": 324,
     "item_sweep_error_count": 0,
     "items_fetched_at": 1787268672.008812,
     "patch_last_changed_max": "26.16",
     "registered_champion_count": 173,
     "snapshot_kind": "pair",
-    "src_tree_sha": "30c7992063540b7daa6e460de6c09ff6406f9b41"
+    "src_tree_sha": "4233fcd5e2bfc5777b1c4749c2a8f996a273dbc3"
   },
   "registered_champion_fights": {
     "Aatrox": {
@@ -54654,49 +54665,49 @@
             "breakdown_totals": {
               "E": 517.76,
               "Q": 1501.92,
-              "R": 936.32,
+              "R": 920.24,
               "W": 0.0,
               "auto_attacks": 242.67,
               "passive": 1062.72,
               "proc_Luden's Echo": 155.36,
-              "shadowflame_Shadowflame": 569.24
+              "shadowflame_Shadowflame": 566.02
             },
-            "total_damage": 4985.99
+            "total_damage": 4966.69
           },
           "no_items": {
             "breakdown_totals": {
               "E": 115.0,
               "Q": 437.46,
-              "R": 328.1,
+              "R": 313.52,
               "W": 0.0,
               "auto_attacks": 242.67,
               "passive": 254.29
             },
-            "total_damage": 1377.52
+            "total_damage": 1362.94
           },
           "physical_build": {
             "breakdown_totals": {
               "E": 225.71,
               "Q": 653.36,
-              "R": 421.66,
+              "R": 399.88,
               "W": 0.0,
               "auto_attacks": 1838.04,
               "on_hit_Kraken Slayer": 356.35,
               "passive": 520.0
             },
-            "total_damage": 4015.11
+            "total_damage": 3993.33
           },
           "spellblade_build": {
             "breakdown_totals": {
               "E": 194.29,
               "Q": 789.43,
-              "R": 414.84,
+              "R": 395.1,
               "W": 0.0,
               "auto_attacks": 1070.6,
               "passive": 444.57,
               "spellblade_Trinity Force": 242.67
             },
-            "total_damage": 3156.39
+            "total_damage": 3136.65
           }
         }
       },
@@ -54765,36 +54776,36 @@
             "breakdown_totals": {
               "E": 334.29,
               "Q": 475.07,
-              "R": 542.48,
+              "R": 518.72,
               "W": 0.0,
               "auto_attacks": 393.33,
               "passive": 520.0
             },
-            "total_damage": 2265.17
+            "total_damage": 2241.41
           },
           "physical_build": {
             "breakdown_totals": {
               "E": 445.0,
               "Q": 690.96,
-              "R": 655.13,
+              "R": 620.58,
               "W": 0.0,
               "auto_attacks": 2039.77,
               "on_hit_Kraken Slayer": 447.31,
               "passive": 785.71
             },
-            "total_damage": 5063.89
+            "total_damage": 5029.34
           },
           "spellblade_build": {
             "breakdown_totals": {
               "E": 413.57,
               "Q": 839.57,
-              "R": 654.63,
+              "R": 623.15,
               "W": 0.0,
               "auto_attacks": 1415.98,
               "passive": 710.29,
               "spellblade_Trinity Force": 314.67
             },
-            "total_damage": 4348.71
+            "total_damage": 4317.23
           }
         }
       }
@@ -55583,9 +55594,9 @@
             "W": 0.0,
             "auto_attacks": 0.0,
             "proc_Luden's Echo": 155.36,
-            "shadowflame_Shadowflame": 192.48
+            "shadowflame_Shadowflame": 184.46
           },
-          "total_damage": 2378.72
+          "total_damage": 2370.7
         },
         "no_items": {
           "breakdown_totals": {
@@ -55626,9 +55637,9 @@
               "W": 0.0,
               "auto_attacks": 210.67,
               "proc_Luden's Echo": 155.36,
-              "shadowflame_Shadowflame": 303.87
+              "shadowflame_Shadowflame": 295.85
             },
-            "total_damage": 3257.74
+            "total_damage": 3249.72
           },
           "no_items": {
             "breakdown_totals": {
@@ -55673,9 +55684,9 @@
             "W": 0.0,
             "auto_attacks": 0.0,
             "proc_Luden's Echo": 155.36,
-            "shadowflame_Shadowflame": 221.28
+            "shadowflame_Shadowflame": 212.06
           },
-          "total_damage": 2631.52
+          "total_damage": 2622.3
         },
         "no_items": {
           "breakdown_totals": {
@@ -55716,9 +55727,9 @@
               "W": 0.0,
               "auto_attacks": 280.0,
               "proc_Luden's Echo": 155.36,
-              "shadowflame_Shadowflame": 348.67
+              "shadowflame_Shadowflame": 339.45
             },
-            "total_damage": 3675.87
+            "total_damage": 3666.65
           },
           "no_items": {
             "breakdown_totals": {
@@ -76591,9 +76602,9 @@
               "auto_attacks": 456.0,
               "on_hit_ability_passive": 20.0,
               "proc_Luden's Echo": 155.36,
-              "shadowflame_Shadowflame": 280.27
+              "shadowflame_Shadowflame": 210.64
             },
-            "total_damage": 3392.12
+            "total_damage": 3322.49
           },
           "no_items": {
             "breakdown_totals": {
@@ -83842,94 +83853,94 @@
           "breakdown_totals": {
             "E": 464.32,
             "Q": 150.0,
-            "R": 625.8,
+            "R": 640.8,
             "W": 376.07,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 47.27,
             "proc_Luden's Echo": 155.36
           },
-          "total_damage": 1818.81
+          "total_damage": 1833.81
         },
         "no_items": {
           "breakdown_totals": {
             "E": 35.71,
             "Q": 150.0,
-            "R": 301.67,
+            "R": 316.67,
             "W": 184.53,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 17.8
           },
-          "total_damage": 689.71
+          "total_damage": 704.71
         },
         "physical_build": {
           "breakdown_totals": {
             "E": 35.71,
             "Q": 511.81,
-            "R": 417.53,
+            "R": 475.47,
             "W": 391.96,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 55.25
           },
-          "total_damage": 1412.26
+          "total_damage": 1470.2
         },
         "spellblade_build": {
           "breakdown_totals": {
             "E": 35.71,
             "Q": 316.41,
-            "R": 359.03,
+            "R": 390.67,
             "W": 289.98,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 40.0
           },
-          "total_damage": 1041.13
+          "total_damage": 1072.77
         },
         "sustained": {
           "magic_build": {
             "breakdown_totals": {
               "E": 464.32,
               "Q": 300.0,
-              "R": 573.19,
+              "R": 588.19,
               "W": 376.07,
               "auto_attacks": 415.33,
               "on_hit_ability_passive": 212.7,
               "proc_Luden's Echo": 155.36
             },
-            "total_damage": 2496.97
+            "total_damage": 2511.97
           },
           "no_items": {
             "breakdown_totals": {
               "E": 35.71,
               "Q": 300.0,
-              "R": 268.21,
+              "R": 283.21,
               "W": 184.53,
               "auto_attacks": 356.0,
               "on_hit_ability_passive": 71.2
             },
-            "total_damage": 1215.66
+            "total_damage": 1230.66
           },
           "physical_build": {
             "breakdown_totals": {
               "E": 35.71,
               "Q": 1023.62,
-              "R": 315.22,
+              "R": 373.16,
               "W": 391.96,
               "auto_attacks": 2126.94,
               "on_hit_Kraken Slayer": 364.67,
               "on_hit_ability_passive": 248.6
             },
-            "total_damage": 4506.73
+            "total_damage": 4564.67
           },
           "spellblade_build": {
             "breakdown_totals": {
               "E": 35.71,
               "Q": 632.82,
-              "R": 298.39,
+              "R": 330.03,
               "W": 289.98,
               "auto_attacks": 1413.33,
               "on_hit_ability_passive": 200.0,
               "spellblade_Trinity Force": 237.33
             },
-            "total_damage": 3107.57
+            "total_damage": 3139.21
           }
         }
       },
@@ -83938,94 +83949,94 @@
           "breakdown_totals": {
             "E": 544.32,
             "Q": 150.0,
-            "R": 692.47,
+            "R": 707.47,
             "W": 456.07,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 69.69,
             "proc_Luden's Echo": 155.36
           },
-          "total_damage": 2067.9
+          "total_damage": 2082.9
         },
         "no_items": {
           "breakdown_totals": {
             "E": 107.14,
             "Q": 150.0,
-            "R": 368.33,
+            "R": 383.33,
             "W": 264.53,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 30.4
           },
-          "total_damage": 920.41
+          "total_damage": 935.41
         },
         "physical_build": {
           "breakdown_totals": {
             "E": 107.14,
             "Q": 511.81,
-            "R": 493.0,
+            "R": 550.94,
             "W": 494.15,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 81.21
           },
-          "total_damage": 1687.31
+          "total_damage": 1745.25
         },
         "spellblade_build": {
           "breakdown_totals": {
             "E": 107.14,
             "Q": 316.41,
-            "R": 425.69,
+            "R": 457.33,
             "W": 375.12,
             "auto_attacks": 0.0,
             "on_hit_ability_passive": 60.0
           },
-          "total_damage": 1284.36
+          "total_damage": 1316.0
         },
         "sustained": {
           "magic_build": {
             "breakdown_totals": {
               "E": 544.32,
               "Q": 300.0,
-              "R": 631.86,
+              "R": 646.86,
               "W": 456.07,
               "auto_attacks": 684.0,
               "on_hit_ability_passive": 383.29,
               "proc_Luden's Echo": 155.36
             },
-            "total_damage": 3154.9
+            "total_damage": 3169.9
           },
           "no_items": {
             "breakdown_totals": {
               "E": 107.14,
               "Q": 300.0,
-              "R": 326.88,
+              "R": 341.88,
               "W": 264.53,
               "auto_attacks": 532.0,
               "on_hit_ability_passive": 136.8
             },
-            "total_damage": 1667.36
+            "total_damage": 1682.36
           },
           "physical_build": {
             "breakdown_totals": {
               "E": 107.14,
               "Q": 1023.62,
-              "R": 379.12,
+              "R": 437.06,
               "W": 494.15,
               "auto_attacks": 3014.83,
               "on_hit_Kraken Slayer": 721.76,
               "on_hit_ability_passive": 446.64
             },
-            "total_damage": 6187.27
+            "total_damage": 6245.21
           },
           "spellblade_build": {
             "breakdown_totals": {
               "E": 107.14,
               "Q": 632.82,
-              "R": 356.54,
+              "R": 388.18,
               "W": 375.12,
               "auto_attacks": 1788.75,
               "on_hit_ability_passive": 330.0,
               "spellblade_Trinity Force": 304.0
             },
-            "total_damage": 3894.37
+            "total_damage": 3926.01
           }
         }
       }

@@ -22,19 +22,19 @@ class TestReviewedCrowdControl:
         for slot in ("Q", "W", "R"):
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == [], slot
 
-    def test_bladecaller_withholds_on_its_aggregated_feather_row(self):
-        """E's root is real, and its row has no per-feather timing."""
+    def test_bladecaller_stamps_root_when_three_or_more_feathers(self):
         data = cc_review.kit("Xayah")
         assert xayah.MODULE_CC["E"] == "per_part"
         assert "rooted for 1.25 seconds" in cc_review.slot_text(data, "E")
         parsed = parse_champion_abilities(data, 18, 0.0, {"Q": 5, "W": 5, "E": 5, "R": 3})
         (part,) = parsed["E"]["parts"]
         assert part.count > 1
-        assert part.time_offset is None
-        assert part.hit_interval is None
+        assert part.time_offset == 0.0
+        assert part.hit_interval == 0.0
+        assert part.cc_kind == "root"
 
-    def test_the_unreviewable_slot_keeps_the_fight_coarse(self):
-        assert cc_review.unreviewed_ability_slots("Xayah") == ["E"]
+    def test_all_slots_certify_fimbulwinter_cleanly(self):
+        assert cc_review.unreviewed_ability_slots("Xayah") == []
         coverage = cc_review.fimbulwinter_coverage("Xayah")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]

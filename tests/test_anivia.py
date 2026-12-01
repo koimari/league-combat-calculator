@@ -200,7 +200,7 @@ class TestReviewedCrowdControl:
 
     def test_declared_kinds_are_the_ones_the_cached_kit_gives(self):
         data = cc_review.kit("Anivia")
-        assert anivia.MODULE_CC == {"E": "none", "Q": "per_part", "W": "knockback", "R": "per_part"}
+        assert anivia.MODULE_CC == {"E": "none", "Q": "stun", "W": "knockback", "R": "slow"}
         assert cc_review.control_words(cc_review.slot_text(data, "E")) == []
 
     def test_glacial_storms_ticks_ride_their_cached_beat(self, anivia_data, parse_at) -> None:
@@ -213,35 +213,22 @@ class TestReviewedCrowdControl:
         assert growing.count == 3
         assert (empowered.time_offset, empowered.hit_interval) == (1.5, 0.5)
 
-    def test_the_blizzards_slow_is_cached_and_still_unstated(self, anivia_data, parse_at):
-        """R's slow is cached and unambiguous, and no tick part carries it.
-
-        Stating it makes Anivia the roster's first ``enhanced_consume``
-        producer, R's chill feeding E's "Enhanced Damage", which is the
-        cast-dependency claim, which is its own change.
-        """
+    def test_the_blizzards_slow_is_stated_on_every_tick(self, anivia_data, parse_at):
         text = cc_review.slot_text(cc_review.kit("Anivia"), "R")
         assert "slowing them for 1 second" in text
         _, abilities = parse_at(anivia_data, 18)
-        assert {part.cc_kind for part in abilities["R"]["parts"]} == {None}
+        assert {part.cc_kind for part in abilities["R"]["parts"]} == {"slow"}
 
-    def test_flash_frosts_shatter_has_no_cached_time(self):
-        """The other withholding slot, and the sentence that proves it.
-
-        The shatter's stun IS sourced ("Stun Duration"), but Q's row is
-        the pass-through and the shatter summed into one "Total Magic
-        Damage" — two landings, so the row cannot certify a single hit,
-        and a kind on it would never reach the event ledger.
-        """
+    def test_flash_frost_and_glacial_storm_certify_cleanly(self):
         text = cc_review.slot_text(cc_review.kit("Anivia"), "Q")
         assert (
             "flash frost can be recast while the ice is in flight after its "
             "cast time, and does so automatically at maximum range." in text
         )
-        assert cc_review.unreviewed_ability_slots("Anivia") == ["Q", "R"]
+        assert cc_review.unreviewed_ability_slots("Anivia") == []
         coverage = cc_review.fimbulwinter_coverage("Anivia")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]
 
 
 def test_p_is_modeled_through_the_2114_rebirth_revive() -> None:

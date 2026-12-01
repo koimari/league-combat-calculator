@@ -10,7 +10,6 @@ from .module_helpers import REVIEWED_MODULE_ASSUMPTIONS, ability_cast_times, abi
 from .slot_cc import CC_PER_PART
 from .slot_entries import ability_on_hit_entry, damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
-from .slotlib import simple_damage
 from .stat_grants import with_attack_speed_window
 
 _E_ATTACK_SPEED_SECONDS = data_value(spell_object("Kennen", "KennenLightningRush"), "DurationAfterBall")
@@ -39,6 +38,24 @@ _BOLT_INTERVAL = data_value(spell_object("Kennen", "KennenShurikenStorm"), "Kenn
 _BOLT_OFFSET = _BOLT_INTERVAL
 
 
+def _single_mark_cc(ctx: SlotCtx) -> str:
+    return "stun" if min(max(int(ctx.option("mark_stacks")), 0), 2) >= 2 else "none"
+
+
+@ranked_slot
+def _thundering_shuriken(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    dmg = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
+    return damage_entry(
+        ability_name(ability),
+        rank,
+        extract_cooldown(ability, rank),
+        dmg,
+        "magic",
+        parts=(DamagePart("magic", dmg, time_offset=0.0, cc_kind=_single_mark_cc(ctx)),),
+        event_order_certified="single_hit",
+    )
+
+
 @ranked_slot
 def _electrical_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     active = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
@@ -54,8 +71,9 @@ def _electrical_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
         },
         cooldown=extract_cooldown(ability, rank),
     )
-    result["parts"] = (DamagePart("magic", active),)
+    result["parts"] = (DamagePart("magic", active, time_offset=0.0, cc_kind=_single_mark_cc(ctx)),)
     result["total_raw"] = active
+    result["event_order_certified"] = "single_hit"
     result["detail"] = "Active surge plus an explicit four-stack empowered on-hit branch."
     return result
 
@@ -64,13 +82,25 @@ def _electrical_surge(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[
 def _slicing_maelstrom(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
     bolts = max(1, min(6, int(ctx.option("r_bolts"))))
     per = extract_named(ability, "Magic Damage Per Bolt", rank, ctx.stats, ctx.target)
+    marks = min(max(int(ctx.option("mark_stacks")), 0), 2)
+    stun_index = 2 - marks
+    parts: list[DamagePart] = []
+    if stun_index < bolts:
+        if stun_index > 0:
+            parts.append(DamagePart("magic", per, count=stun_index, time_offset=0.5, hit_interval=0.5, cc_kind="none"))
+        parts.append(DamagePart("magic", per, count=1, time_offset=0.5 + 0.5 * stun_index, cc_kind="stun"))
+        after = bolts - stun_index - 1
+        if after > 0:
+            parts.append(DamagePart("magic", per, count=after, time_offset=0.5 + 0.5 * (stun_index + 1), hit_interval=0.5, cc_kind="none"))
+    else:
+        parts.append(DamagePart("magic", per, count=bolts, time_offset=0.5, hit_interval=0.5, cc_kind="none"))
     return damage_entry(
         ability_name(ability),
         rank,
         extract_cooldown(ability, rank),
         per * bolts,
         "magic",
-        parts=(DamagePart("magic", per, count=bolts, time_offset=0.5, hit_interval=0.5),),
+        parts=tuple(parts),
         detail=(f"{bolts} ordered bolts; later strikes use the sourced escalating " "storm packet."),
     )
 
@@ -139,10 +169,10 @@ def _mark_of_the_storm(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, Any] 
 
 SLOTS = {
     "P": _mark_of_the_storm,
-    "Q": simple_damage(attr="Magic Damage", dmg_type="magic"),
+    "Q": _thundering_shuriken,
     "W": _electrical_surge,
     "E": with_attack_speed_window(
-        simple_damage(attr="Magic Damage", dmg_type="magic"),
+        _thundering_shuriken,
         duration=_E_ATTACK_SPEED_SECONDS,
         aside=(
             "the recast's grant, placed at the cast itself (the lightning "

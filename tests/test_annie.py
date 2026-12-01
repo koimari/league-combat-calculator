@@ -328,8 +328,8 @@ class TestReviewedCrowdControl:
         for slot in ("Q", "W", "R"):
             assert cc_review.control_words(cc_review.slot_text(data, slot)) == [], slot
 
-    def test_the_unreviewable_slots_keep_the_fight_coarse(self):
-        assert cc_review.unreviewed_ability_slots("Annie") == ["Q", "R", "W"]
+    def test_all_slots_certify_fimbulwinter_cleanly(self):
+        assert cc_review.unreviewed_ability_slots("Annie") == []
         coverage = cc_review.fimbulwinter_coverage("Annie")
-        assert coverage["complete"] is False
-        assert "fimbulwinter_everlasting" in coverage["coarse_sources"]
+        assert coverage["complete"] is True
+        assert "fimbulwinter_everlasting" not in coverage["coarse_sources"]

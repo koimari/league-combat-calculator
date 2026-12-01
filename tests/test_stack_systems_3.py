@@ -448,10 +448,10 @@ class TestXayah:
         combat = _fight("Xayah")
         events = _main_events(combat, "E")
         damage_events = [event for event in events if float(event["damage"]) > 0.0]
-        assert len(damage_events) == 1  # the multi-Feather part aggregates at the cast
+        assert len(damage_events) == 7
         per_feather = _value("Xayah", "E", "Physical Damage Per Feather", 5)
-        assert float(damage_events[0]["raw_damage"]) == pytest.approx(per_feather * 7, abs=0.5)
-        control = next(event for event in events if event.get("cc_kind") == "root")
+        assert sum(float(event["raw_damage"]) for event in damage_events) == pytest.approx(per_feather * 7, abs=0.5)
+        control = next(event for event in events if event.get("cc_kind") == "root" and float(event.get("cc_duration", 0.0)) > 0.0)
         assert control["cc_duration"] == pytest.approx(1.25)
 
 

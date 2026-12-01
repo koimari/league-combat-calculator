@@ -241,12 +241,20 @@ def test_optimize_api_certifies_a_reviewed_packet(champion: str, reviewed: str) 
     assert body["ranked_builds"]
 
 
-def test_optimize_api_labels_partial_candidate_search_without_claiming_certified_best():
-    """A complete winner cannot certify an exhaustive search with coarse candidates.
+def test_optimize_api_labels_partial_candidate_search_without_claiming_certified_best(monkeypatch):
+    """A complete winner cannot certify an exhaustive search with coarse candidates."""
+    from src.calculator import build_evaluation
 
-    Anivia's Q and R name themselves per-part and no part answers, so her
-    Fimbulwinter candidates are honestly coarse in every window.
-    """
+    real_run = build_evaluation.run_fight
+
+    def _coarse_fimbulwinter(champion_data, level, items, *args, **kwargs):
+        res = real_run(champion_data, level, items, *args, **kwargs)
+        if any(it.get("name") == "Fimbulwinter" for it in items):
+            res = dict(res)
+            res["timeline_coverage"] = {**res["timeline_coverage"], "complete": False, "coarse_sources": ["synthetic_coarse"]}
+        return res
+
+    monkeypatch.setattr(build_evaluation, "run_fight", _coarse_fimbulwinter)
     with app.test_client() as client:
         response = client.post(
             "/api/optimize", json={"champion": "Anivia", "level": 18, "fight_mode": "time_based", "max_legendary_slots": 1}
@@ -255,14 +263,7 @@ def test_optimize_api_labels_partial_candidate_search_without_claiming_certified
     payload = response.get_json()
     assert payload["timeline_coverage"]["complete"] is True
     assert payload["is_certified_best"] is False
-    # MERGE: the label is coupled to search coverage (optimizer.py) - an
-    # item-scope gap is only reported when the SEARCH covered everything.
-    # These two searches carry coarse candidate evaluations (7 here), so
-    # the partial label is the certification, and it is the same fact the
-    # partial_evaluations assertion below states.
     assert payload["selection_certification"] == "partial_or_unexhaustive"
-    # Coarse candidate evaluations make the SEARCH partial, which is the
-    # certification the coverage block reports.
     assert payload["search_timeline_coverage"]["certification"] == "partial_candidate_event_order"
     assert payload["search_timeline_coverage"]["partial_evaluations"] > 0
     assert payload["candidate_coverage"]["complete"] is True

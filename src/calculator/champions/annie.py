@@ -9,7 +9,6 @@ from .module_helpers import ability_cast_times, ranked_slot
 from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry, fixed_count_pet_row
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value, find_named_leveling
-from .slotlib import simple_damage
 
 _TIBBERS_AURA_BASE_PER_TICK = [2.0, 3.0, 4.0]
 _TIBBERS_AURA_AP_RATIO_PER_TICK = 0.01
@@ -71,6 +70,15 @@ def _tibbers_attacks_row(ctx: SlotCtx, rank: int) -> dict[str, Any] | None:
     )
 
 
+def _pyromania_opening_cc(ctx: SlotCtx, slot: str) -> str:
+    if int(ctx.option("pyromania_stacks")) < 4:
+        return "none"
+    for candidate in ("Q", "W", "R"):
+        if ctx.rank_for(candidate) > 0:
+            return "stun" if candidate == slot else "none"
+    return "none"
+
+
 @ranked_slot
 def _summon_tibbers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
 
@@ -97,7 +105,7 @@ def _summon_tibbers(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[st
         "rank": rank,
         "cooldown": cooldown,
         "damage_type": "magic",
-        "parts": (DamagePart("magic", total),),
+        "parts": (DamagePart("magic", total, time_offset=0.0, cc_kind=_pyromania_opening_cc(ctx, "R")),),
         "total_raw": total,
         "initial_burst": burst,
         "tibbers_aura": {"damage_per_tick": aura_per_tick, "total_ticks": total_ticks, "aura_total": aura_total},
@@ -195,13 +203,21 @@ def _molten_shield(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str
     return entry
 
 
-SLOTS = {
-    "R": _summon_tibbers,
-    "P": _pyromania,
-    "Q": simple_damage(attr="Magic Damage", dmg_type="magic"),
-    "W": simple_damage(attr="Magic Damage", dmg_type="magic"),
-    "E": _molten_shield,
-}
+@ranked_slot
+def _pyromania_spender(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    dmg = extract_named(ability, "Magic Damage", rank, ctx.stats, ctx.target)
+    return damage_entry(
+        ability_name(ability),
+        rank,
+        extract_cooldown(ability, rank),
+        dmg,
+        "magic",
+        parts=(DamagePart("magic", dmg, time_offset=0.0, cc_kind=_pyromania_opening_cc(ctx, ctx.slot)),),
+        event_order_certified="single_hit",
+    )
+
+
+SLOTS = {"R": _summon_tibbers, "P": _pyromania, "Q": _pyromania_spender, "W": _pyromania_spender, "E": _molten_shield}
 
 MODULE_CC: dict[str, str] = {"P": "stun", "Q": CC_PER_PART, "W": CC_PER_PART, "E": "none", "R": CC_PER_PART}
 

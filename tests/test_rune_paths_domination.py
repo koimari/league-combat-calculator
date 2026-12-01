@@ -79,19 +79,14 @@ class TestCheapShot:
         assert not applies_control({})
 
     def test_a_charming_kit_procs_and_an_unreviewed_kit_does_not(self):
-        """Ahri's charm and Ashe's slow proc it; Annie's kit reviews nothing.
-
-        Ahri's E is ``immobilize`` and Ashe's W a ``slow``, both reviewed in
-        their modules' ``MODULE_CC``; Annie declares none, so her fight books
-        no proc and says so rather than assuming she impairs.
-        """
+        """Ahri's charm and Ashe's slow proc it; Ezreal's control-free kit does not."""
         charmer = calculate_payload({**_TIMED, "champion": "Ahri"})
         slower = calculate_payload({**_TIMED, "champion": "Ashe"})
-        unreviewed = calculate_payload({**_TIMED, "champion": "Annie"})
+        no_control = calculate_payload({**_TIMED, "champion": "Ezreal"})
         rows = [result["breakdown"].get("rune_Cheap Shot") for result in (charmer, slower)]
         assert [(row["count"], row["total_damage"]) for row in rows] == [(2, pytest.approx(90.0)), (5, pytest.approx(225.0))]
-        assert "rune_Cheap Shot" not in unreviewed["breakdown"]
-        assert any("Cheap Shot never procced" in note for note in unreviewed["notes"])
+        assert "rune_Cheap Shot" not in no_control["breakdown"]
+        assert any("Cheap Shot never procced" in note for note in no_control["notes"])
 
     def test_the_procs_are_the_fight_s_own_control_casts(self):
         """45 true damage each, and the total moves by exactly that."""

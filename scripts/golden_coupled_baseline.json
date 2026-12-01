@@ -57850,7 +57850,7 @@
               }
             ],
             "support_shield_received": 0.0,
-            "support_value": 4.8,
+            "support_value": 8.4,
             "survived_window": false,
             "team": "main",
             "total_damage": 2513.4,
@@ -58035,9 +58035,9 @@
               },
               "contract": "utility_outcomes_v1",
               "damage_reduction": {
-                "event_count": 18,
+                "event_count": 30,
                 "multiplier_windows": [],
-                "ratio_seconds": 28.8
+                "ratio_seconds": 50.4
               },
               "dimensions": [],
               "economy": {
@@ -58058,7 +58058,7 @@
                 "bonus_mana": 0,
                 "event_count": 0
               },
-              "scored_support_amount": 4.8,
+              "scored_support_amount": 8.4,
               "slow": {
                 "event_count": 0,
                 "percent_seconds": 0
@@ -58493,12 +58493,12 @@
           },
           "events[102].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[102].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[102].pair_damage": {
@@ -58515,12 +58515,12 @@
           },
           "events[103].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[103].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[103].pair_damage": {
@@ -58581,12 +58581,12 @@
           },
           "events[106].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[106].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[106].pair_damage": {
@@ -58603,12 +58603,12 @@
           },
           "events[107].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[107].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[107].pair_damage": {
@@ -58733,12 +58733,12 @@
           },
           "events[112].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[112].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[112].pair_damage": {
@@ -58755,12 +58755,12 @@
           },
           "events[113].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[113].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[113].pair_damage": {
@@ -58863,22 +58863,14 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[118].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[118].control_source_atoms[0].values[0]": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[118].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[118].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[118].pair_damage": {
@@ -58893,22 +58885,14 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[119].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[119].control_source_atoms[0].values[0]": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[119].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[119].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[119].pair_damage": {
@@ -58945,12 +58929,12 @@
           },
           "events[120].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[120].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[120].pair_damage": {
@@ -58967,12 +58951,12 @@
           },
           "events[121].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[121].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "target_dead",
             "view_tag": "applied"
           },
           "events[121].pair_damage": {
@@ -59077,12 +59061,12 @@
           },
           "events[126].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[126].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[126].pair_damage": {
@@ -59099,12 +59083,12 @@
           },
           "events[127].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[127].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[127].pair_damage": {
@@ -59121,12 +59105,12 @@
           },
           "events[128].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[128].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[128].pair_damage": {
@@ -59143,12 +59127,12 @@
           },
           "events[129].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[129].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[129].pair_damage": {
@@ -59193,12 +59177,12 @@
           },
           "events[130].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[130].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[130].pair_damage": {
@@ -59215,12 +59199,12 @@
           },
           "events[131].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[131].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[131].pair_damage": {
@@ -59281,12 +59265,12 @@
           },
           "events[134].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "outside_window",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[134].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "outside_window",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[134].pair_damage": {
@@ -59303,12 +59287,12 @@
           },
           "events[135].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "outside_window",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[135].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "outside_window",
+            "reason": "attacker_dead",
             "view_tag": "applied"
           },
           "events[135].pair_damage": {
@@ -59320,6 +59304,94 @@
             "view_tag": "applied"
           },
           "events[135].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[136].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[136].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[136].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[136].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[136].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[137].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[137].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[137].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[137].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[137].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[138].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[138].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[138].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[138].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[138].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[139].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[139].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[139].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[139].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[139].time": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -59343,6 +59415,242 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[140].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[140].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[140].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[140].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[140].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[141].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[141].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[141].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[141].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[141].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[142].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[142].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[142].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[142].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[142].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[143].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[143].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[143].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[143].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[143].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[144].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[144].control_source_atoms[0].values[0]": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[144].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[144].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[144].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[144].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[144].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[145].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[145].control_source_atoms[0].values[0]": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[145].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[145].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[145].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[145].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[145].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[146].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[146].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[146].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[146].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[146].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[147].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[147].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[147].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[147].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[147].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[148].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[148].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[148].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[148].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[148].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[149].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[149].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[149].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[149].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[149].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[14].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59360,6 +59668,226 @@
             "view_tag": "applied"
           },
           "events[14].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[150].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[150].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[150].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[150].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[150].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[151].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[151].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[151].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[151].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[151].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[152].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[152].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[152].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[152].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[152].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[153].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[153].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[153].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[153].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[153].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[154].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[154].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[154].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[154].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[154].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[155].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[155].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "target_dead",
+            "view_tag": "applied"
+          },
+          "events[155].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[155].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[155].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[156].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[156].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[156].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[156].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[156].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[157].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[157].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_dead",
+            "view_tag": "applied"
+          },
+          "events[157].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[157].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[157].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[158].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "outside_window",
+            "view_tag": "applied"
+          },
+          "events[158].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "outside_window",
+            "view_tag": "applied"
+          },
+          "events[158].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[158].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[158].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[159].damage": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "outside_window",
+            "view_tag": "applied"
+          },
+          "events[159].overkill": {
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "outside_window",
+            "view_tag": "applied"
+          },
+          "events[159].pair_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[159].raw_damage": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[159].time": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -59623,22 +60151,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[26].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[26].control_source_atoms[0].values[0]": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[26].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[26].crowd_control.until": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[26].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59656,22 +60168,6 @@
             "view_tag": "applied"
           },
           "events[26].time": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[27].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[27].control_source_atoms[0].values[0]": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[27].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[27].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -59823,14 +60319,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[32].support_resistance_reduction[0].factor": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[32].support_resistance_reduction[0].fraction": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[32].time": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59935,6 +60423,22 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[38].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[38].control_source_atoms[0].values[0]": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[38].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[38].crowd_control.until": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[38].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -59952,6 +60456,22 @@
             "view_tag": "applied"
           },
           "events[38].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[39].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[39].control_source_atoms[0].values[0]": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[39].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[39].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -60103,6 +60623,14 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[44].support_resistance_reduction[0].factor": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[44].support_resistance_reduction[0].fraction": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[44].time": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -60167,18 +60695,6 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
-          "events[48].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[48].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[48].crowd_control.until": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
           "events[48].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -60196,18 +60712,6 @@
             "view_tag": "applied"
           },
           "events[48].time": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[49].cc_duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[49].crowd_control.duration": {
-            "disposition": "MEASURED",
-            "view_tag": "applied"
-          },
-          "events[49].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -60292,13 +60796,11 @@
             "view_tag": "applied"
           },
           "events[52].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[52].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[52].pair_damage": {
@@ -60314,13 +60816,11 @@
             "view_tag": "applied"
           },
           "events[53].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[53].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[53].pair_damage": {
@@ -60376,13 +60876,11 @@
             "view_tag": "applied"
           },
           "events[56].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[56].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[56].pair_damage": {
@@ -60398,13 +60896,11 @@
             "view_tag": "applied"
           },
           "events[57].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[57].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[57].pair_damage": {
@@ -60479,6 +60975,18 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "events[60].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[60].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[60].crowd_control.until": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "events[60].damage": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -60496,6 +61004,18 @@
             "view_tag": "applied"
           },
           "events[60].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[61].cc_duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[61].crowd_control.duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "events[61].crowd_control.until": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -60644,11 +61164,13 @@
             "view_tag": "applied"
           },
           "events[68].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[68].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[68].pair_damage": {
@@ -60664,11 +61186,13 @@
             "view_tag": "applied"
           },
           "events[69].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[69].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[69].pair_damage": {
@@ -60704,13 +61228,11 @@
             "view_tag": "applied"
           },
           "events[70].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[70].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[70].pair_damage": {
@@ -60726,13 +61248,11 @@
             "view_tag": "applied"
           },
           "events[71].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[71].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[71].pair_damage": {
@@ -60932,13 +61452,11 @@
             "view_tag": "applied"
           },
           "events[80].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[80].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[80].pair_damage": {
@@ -60954,13 +61472,11 @@
             "view_tag": "applied"
           },
           "events[81].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[81].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_state_blocked",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[81].pair_damage": {
@@ -60976,11 +61492,13 @@
             "view_tag": "applied"
           },
           "events[82].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[82].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[82].pair_damage": {
@@ -60996,11 +61514,13 @@
             "view_tag": "applied"
           },
           "events[83].damage": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[83].overkill": {
-            "disposition": "MEASURED",
+            "disposition": "STRUCTURAL_ZERO",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[83].pair_damage": {
@@ -61097,12 +61617,12 @@
           },
           "events[88].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[88].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[88].pair_damage": {
@@ -61119,12 +61639,12 @@
           },
           "events[89].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[89].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[89].pair_damage": {
@@ -61160,13 +61680,11 @@
             "view_tag": "applied"
           },
           "events[90].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[90].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[90].pair_damage": {
@@ -61182,13 +61700,11 @@
             "view_tag": "applied"
           },
           "events[91].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[91].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[91].pair_damage": {
@@ -61205,12 +61721,12 @@
           },
           "events[92].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[92].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[92].pair_damage": {
@@ -61227,12 +61743,12 @@
           },
           "events[93].damage": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[93].overkill": {
             "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "reason": "attacker_state_blocked",
             "view_tag": "applied"
           },
           "events[93].pair_damage": {
@@ -61248,13 +61764,11 @@
             "view_tag": "applied"
           },
           "events[94].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[94].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[94].pair_damage": {
@@ -61270,13 +61784,11 @@
             "view_tag": "applied"
           },
           "events[95].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[95].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "attacker_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[95].pair_damage": {
@@ -61292,13 +61804,11 @@
             "view_tag": "applied"
           },
           "events[96].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[96].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[96].pair_damage": {
@@ -61314,13 +61824,11 @@
             "view_tag": "applied"
           },
           "events[97].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[97].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[97].pair_damage": {
@@ -61336,13 +61844,11 @@
             "view_tag": "applied"
           },
           "events[98].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[98].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[98].pair_damage": {
@@ -61358,13 +61864,11 @@
             "view_tag": "applied"
           },
           "events[99].damage": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[99].overkill": {
-            "disposition": "STRUCTURAL_ZERO",
-            "reason": "target_dead",
+            "disposition": "MEASURED",
             "view_tag": "applied"
           },
           "events[99].pair_damage": {
@@ -65259,6 +65763,78 @@
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
+          "support_events[18].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[18].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[19].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
           "support_events[1].amount": {
             "disposition": "MEASURED",
             "view_tag": "applied"
@@ -65292,6 +65868,366 @@
             "view_tag": "applied"
           },
           "support_events[1].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[20].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[21].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[22].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[23].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[24].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[25].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[26].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[27].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[28].time": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].applied_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].armor_reduction_percent": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].duration": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].expires_at": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].raw_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].reduced_amount": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].stack_count": {
+            "disposition": "MEASURED",
+            "view_tag": "applied"
+          },
+          "support_events[29].time": {
             "disposition": "MEASURED",
             "view_tag": "applied"
           },
@@ -65863,7 +66799,7 @@
             "overkill": 0.0,
             "pair_damage": 85.8,
             "raw_damage": 164.0,
-            "sequence": 7,
+            "sequence": 19,
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
             "time": 0.16
@@ -65877,7 +66813,7 @@
             "overkill": 0.0,
             "pair_damage": 90.8,
             "raw_damage": 164.0,
-            "sequence": 7,
+            "sequence": 19,
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 0.16
@@ -66011,13 +66947,14 @@
           {
             "area_damage": true,
             "attacker": "main",
-            "damage": 468.6,
+            "cc_kind": "root",
+            "damage": 66.9,
             "damage_type": "physical",
             "event_id": "main:enemy:Aatrox:3",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 468.6,
-            "raw_damage": 448.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
             "sequence": 4,
             "skillshot": true,
             "source": "E",
@@ -66027,14 +66964,219 @@
           {
             "area_damage": true,
             "attacker": "main",
-            "damage": 496.2,
+            "cc_kind": "root",
+            "damage": 70.9,
             "damage_type": "physical",
             "event_id": "main:enemy:Veigar:3",
             "event_precision": "exact",
             "overkill": 0.0,
-            "pair_damage": 496.2,
-            "raw_damage": 448.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
             "sequence": 4,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 66.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:4",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 5,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 70.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:4",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 5,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 66.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:5",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 6,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 70.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:5",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 6,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 66.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:6",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 7,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 70.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:6",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 7,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 66.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:7",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 8,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 70.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:7",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 8,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 66.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:8",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 9,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 70.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:8",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 9,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 66.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:9",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 10,
+            "skillshot": true,
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 0.25
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 70.9,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:9",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 10,
             "skillshot": true,
             "source": "E",
             "target": "enemy:Veigar",
@@ -66124,12 +67266,12 @@
             "attacker": "main",
             "damage": 107.2,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:4",
+            "event_id": "main:enemy:Aatrox:10",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 107.2,
             "raw_damage": 205.0,
-            "sequence": 8,
+            "sequence": 20,
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
             "time": 0.87
@@ -66138,12 +67280,12 @@
             "attacker": "main",
             "damage": 113.5,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:4",
+            "event_id": "main:enemy:Veigar:10",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 113.5,
             "raw_damage": 205.0,
-            "sequence": 8,
+            "sequence": 20,
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 0.87
@@ -66222,12 +67364,12 @@
             "cc_kind": "none",
             "damage": 232.7,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:5",
+            "event_id": "main:enemy:Aatrox:11",
             "event_precision": "hit",
             "overkill": 0.0,
             "pair_damage": 232.7,
             "raw_damage": 445.0,
-            "sequence": 6,
+            "sequence": 18,
             "skillshot": true,
             "source": "R",
             "target": "enemy:Aatrox",
@@ -66239,12 +67381,12 @@
             "cc_kind": "none",
             "damage": 246.5,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:5",
+            "event_id": "main:enemy:Veigar:11",
             "event_precision": "hit",
             "overkill": 0.0,
             "pair_damage": 246.5,
             "raw_damage": 445.0,
-            "sequence": 6,
+            "sequence": 18,
             "skillshot": true,
             "source": "R",
             "target": "enemy:Veigar",
@@ -66370,12 +67512,12 @@
             "attacker": "main",
             "damage": 107.2,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:6",
+            "event_id": "main:enemy:Aatrox:12",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 107.2,
             "raw_damage": 205.0,
-            "sequence": 9,
+            "sequence": 21,
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
             "time": 1.56
@@ -66384,12 +67526,12 @@
             "attacker": "main",
             "damage": 113.5,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:6",
+            "event_id": "main:enemy:Veigar:12",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 113.5,
             "raw_damage": 205.0,
-            "sequence": 9,
+            "sequence": 21,
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 1.56
@@ -66566,12 +67708,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:7",
+            "event_id": "main:enemy:Aatrox:13",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 107.2,
             "raw_damage": 205.0,
-            "sequence": 10,
+            "sequence": 22,
             "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
@@ -66581,12 +67723,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:7",
+            "event_id": "main:enemy:Veigar:13",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 113.5,
             "raw_damage": 205.0,
-            "sequence": 10,
+            "sequence": 22,
             "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
@@ -66680,12 +67822,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:8",
+            "event_id": "main:enemy:Aatrox:14",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 107.2,
             "raw_damage": 205.0,
-            "sequence": 11,
+            "sequence": 23,
             "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
@@ -66695,12 +67837,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:8",
+            "event_id": "main:enemy:Veigar:14",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 113.5,
             "raw_damage": 205.0,
-            "sequence": 11,
+            "sequence": 23,
             "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
@@ -66860,12 +68002,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:9",
+            "event_id": "main:enemy:Aatrox:15",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 107.2,
             "raw_damage": 205.0,
-            "sequence": 12,
+            "sequence": 24,
             "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
@@ -66875,12 +68017,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:9",
+            "event_id": "main:enemy:Veigar:15",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 113.5,
             "raw_damage": 205.0,
-            "sequence": 12,
+            "sequence": 24,
             "skipped_reason": "attacker_state_blocked",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
@@ -66982,12 +68124,12 @@
             "attacker": "main",
             "damage": 85.8,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:10",
+            "event_id": "main:enemy:Aatrox:16",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 85.8,
             "raw_damage": 164.0,
-            "sequence": 13,
+            "sequence": 25,
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
             "time": 4.32
@@ -66996,12 +68138,12 @@
             "attacker": "main",
             "damage": 90.8,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:10",
+            "event_id": "main:enemy:Veigar:16",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 90.8,
             "raw_damage": 164.0,
-            "sequence": 13,
+            "sequence": 25,
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 4.32
@@ -67098,12 +68240,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:11",
+            "event_id": "main:enemy:Aatrox:17",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 85.8,
             "raw_damage": 164.0,
-            "sequence": 14,
+            "sequence": 26,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
@@ -67113,12 +68255,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:11",
+            "event_id": "main:enemy:Veigar:17",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 90.8,
             "raw_damage": 164.0,
-            "sequence": 14,
+            "sequence": 26,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
@@ -67248,12 +68390,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:12",
+            "event_id": "main:enemy:Aatrox:18",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 85.8,
             "raw_damage": 164.0,
-            "sequence": 15,
+            "sequence": 27,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
@@ -67263,12 +68405,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:12",
+            "event_id": "main:enemy:Veigar:18",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 90.8,
             "raw_damage": 164.0,
-            "sequence": 15,
+            "sequence": 27,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
@@ -67404,7 +68546,7 @@
             "cc_kind": "none",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:13",
+            "event_id": "main:enemy:Aatrox:19",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 66.7,
@@ -67422,7 +68564,7 @@
             "cc_kind": "none",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:13",
+            "event_id": "main:enemy:Veigar:19",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 70.6,
@@ -67440,7 +68582,7 @@
             "cc_kind": "none",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:14",
+            "event_id": "main:enemy:Aatrox:20",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 66.7,
@@ -67458,7 +68600,7 @@
             "cc_kind": "none",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:14",
+            "event_id": "main:enemy:Veigar:20",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 70.6,
@@ -67474,12 +68616,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:15",
+            "event_id": "main:enemy:Aatrox:21",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 85.8,
             "raw_damage": 164.0,
-            "sequence": 16,
+            "sequence": 28,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
@@ -67489,16 +68631,268 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:15",
+            "event_id": "main:enemy:Veigar:21",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 90.8,
             "raw_damage": 164.0,
-            "sequence": 16,
+            "sequence": 28,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
             "time": 7.06
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:22",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 11,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:22",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 11,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:23",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 12,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:23",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 12,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:24",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 13,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:24",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 13,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:25",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 14,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:25",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 14,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:26",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 15,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:26",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 15,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:27",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 16,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:27",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 16,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Aatrox:28",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 66.9,
+            "raw_damage": 128.0,
+            "sequence": 17,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Aatrox",
+            "time": 7.17
+          },
+          {
+            "area_damage": true,
+            "attacker": "main",
+            "cc_kind": "root",
+            "damage": 0.0,
+            "damage_type": "physical",
+            "event_id": "main:enemy:Veigar:28",
+            "event_precision": "exact",
+            "overkill": 0.0,
+            "pair_damage": 70.9,
+            "raw_damage": 128.0,
+            "sequence": 17,
+            "skillshot": true,
+            "skipped_reason": "attacker_dead",
+            "source": "E",
+            "target": "enemy:Veigar",
+            "time": 7.17
           },
           {
             "attacker": "main",
@@ -67566,40 +68960,6 @@
             "pair_damage": 0.0,
             "raw_damage": 0.0,
             "sequence": 1000001,
-            "skillshot": true,
-            "skipped_reason": "attacker_dead",
-            "source": "E",
-            "target": "enemy:Veigar",
-            "time": 7.17
-          },
-          {
-            "area_damage": true,
-            "attacker": "main",
-            "damage": 0.0,
-            "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:16",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 468.6,
-            "raw_damage": 448.0,
-            "sequence": 5,
-            "skillshot": true,
-            "skipped_reason": "attacker_dead",
-            "source": "E",
-            "target": "enemy:Aatrox",
-            "time": 7.17
-          },
-          {
-            "area_damage": true,
-            "attacker": "main",
-            "damage": 0.0,
-            "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:16",
-            "event_precision": "exact",
-            "overkill": 0.0,
-            "pair_damage": 496.2,
-            "raw_damage": 448.0,
-            "sequence": 5,
             "skillshot": true,
             "skipped_reason": "attacker_dead",
             "source": "E",
@@ -67764,12 +69124,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Aatrox:17",
+            "event_id": "main:enemy:Aatrox:29",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 85.8,
             "raw_damage": 164.0,
-            "sequence": 17,
+            "sequence": 29,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Aatrox",
@@ -67779,12 +69139,12 @@
             "attacker": "main",
             "damage": 0.0,
             "damage_type": "physical",
-            "event_id": "main:enemy:Veigar:17",
+            "event_id": "main:enemy:Veigar:29",
             "event_precision": "exact",
             "overkill": 0.0,
             "pair_damage": 90.8,
             "raw_damage": 164.0,
-            "sequence": 17,
+            "sequence": 29,
             "skipped_reason": "attacker_dead",
             "source": "auto_attacks",
             "target": "enemy:Veigar",
@@ -68838,7 +70198,7 @@
           "focus_damage_before_death": 2513.4,
           "focus_healing": 0.0,
           "focus_participant_id": "main",
-          "focus_support_value": 4.8,
+          "focus_support_value": 8.4,
           "focus_survival": {
             "action_downtime": 5.97,
             "action_downtime_intervals": [
@@ -68958,9 +70318,9 @@
             },
             "contract": "utility_outcomes_v1",
             "damage_reduction": {
-              "event_count": 18,
+              "event_count": 30,
               "multiplier_windows": [],
-              "ratio_seconds": 28.8
+              "ratio_seconds": 50.4
             },
             "dimensions": [],
             "economy": {
@@ -68981,7 +70341,7 @@
               "bonus_mana": 0,
               "event_count": 0
             },
-            "scored_support_amount": 4.8,
+            "scored_support_amount": 8.4,
             "slow": {
               "event_count": 0,
               "percent_seconds": 0
@@ -69003,7 +70363,7 @@
           "main_team_effective_health": 5352.0,
           "surviving_main_team": 0,
           "total_healing_reduced": 0.0,
-          "total_support_value": 4.8
+          "total_support_value": 8.4
         },
         "participants": [
           {
@@ -69757,6 +71117,138 @@
             "attacker": "main",
             "duration": 6.0,
             "event_id": "enemy:Aatrox:support:4",
+            "expires_at": 6.25,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 0.25
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:5",
+            "expires_at": 6.25,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 0.25
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:6",
+            "expires_at": 6.25,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 0.25
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:7",
+            "expires_at": 6.25,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 0.25
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:8",
+            "expires_at": 6.25,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 0.25
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:9",
+            "expires_at": 6.25,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 0.25
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:10",
             "expires_at": 6.87,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69778,7 +71270,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:5",
+            "event_id": "enemy:Aatrox:support:11",
             "expires_at": 7.25,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69800,7 +71292,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:6",
+            "event_id": "enemy:Aatrox:support:12",
             "expires_at": 7.56,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69822,7 +71314,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:7",
+            "event_id": "enemy:Aatrox:support:13",
             "expires_at": 8.24,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69844,7 +71336,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:8",
+            "event_id": "enemy:Aatrox:support:14",
             "expires_at": 8.93,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69866,7 +71358,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:9",
+            "event_id": "enemy:Aatrox:support:15",
             "expires_at": 9.62,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69888,7 +71380,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:10",
+            "event_id": "enemy:Aatrox:support:16",
             "expires_at": 10.32,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69910,7 +71402,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:11",
+            "event_id": "enemy:Aatrox:support:17",
             "expires_at": 11.24,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69932,7 +71424,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:12",
+            "event_id": "enemy:Aatrox:support:18",
             "expires_at": 12.15,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69954,7 +71446,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:13",
+            "event_id": "enemy:Aatrox:support:19",
             "expires_at": 12.92,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69976,7 +71468,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:14",
+            "event_id": "enemy:Aatrox:support:20",
             "expires_at": 13.02,
             "kind": "damage_modifier",
             "owner": "main",
@@ -69998,7 +71490,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:15",
+            "event_id": "enemy:Aatrox:support:21",
             "expires_at": 13.06,
             "kind": "damage_modifier",
             "owner": "main",
@@ -70020,7 +71512,7 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:16",
+            "event_id": "enemy:Aatrox:support:22",
             "expires_at": 13.17,
             "kind": "damage_modifier",
             "owner": "main",
@@ -70042,7 +71534,139 @@
             "armor_reduction_percent": 0.3,
             "attacker": "main",
             "duration": 6.0,
-            "event_id": "enemy:Aatrox:support:17",
+            "event_id": "enemy:Aatrox:support:23",
+            "expires_at": 13.17,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 7.17
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:24",
+            "expires_at": 13.17,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 7.17
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:25",
+            "expires_at": 13.17,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 7.17
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:26",
+            "expires_at": 13.17,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 7.17
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:27",
+            "expires_at": 13.17,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 7.17
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:28",
+            "expires_at": 13.17,
+            "kind": "damage_modifier",
+            "owner": "main",
+            "raw_amount": 0.3,
+            "recipient": "enemy:Aatrox",
+            "reduced_amount": 0.3,
+            "resistance_type": "armor",
+            "source": "Black Cleaver \u2014 Carve",
+            "stack_count": 5.0,
+            "target": "enemy:Aatrox",
+            "target_policy": "explicit_selected_roster_target",
+            "target_scope": "one_teammate",
+            "target_selection_key": "damage_modifier:Black Cleaver \u2014 Carve",
+            "time": 7.17
+          },
+          {
+            "amount": 0.3,
+            "applied_amount": 0.3,
+            "armor_reduction_percent": 0.3,
+            "attacker": "main",
+            "duration": 6.0,
+            "event_id": "enemy:Aatrox:support:29",
             "expires_at": 13.98,
             "kind": "damage_modifier",
             "owner": "main",
@@ -70093,9 +71717,9 @@
             },
             "contract": "utility_outcomes_v1",
             "damage_reduction": {
-              "event_count": 18,
+              "event_count": 30,
               "multiplier_windows": [],
-              "ratio_seconds": 28.8
+              "ratio_seconds": 50.4
             },
             "dimensions": [],
             "economy": {
@@ -70116,7 +71740,7 @@
               "bonus_mana": 0,
               "event_count": 0
             },
-            "scored_support_amount": 4.8,
+            "scored_support_amount": 8.4,
             "slow": {
               "event_count": 0,
               "percent_seconds": 0
@@ -70289,9 +71913,9 @@
               },
               "contract": "utility_outcomes_v1",
               "damage_reduction": {
-                "event_count": 18,
+                "event_count": 30,
                 "multiplier_windows": [],
-                "ratio_seconds": 28.8
+                "ratio_seconds": 50.4
               },
               "dimensions": [],
               "economy": {
@@ -70312,7 +71936,7 @@
                 "bonus_mana": 0,
                 "event_count": 0
               },
-              "scored_support_amount": 4.8,
+              "scored_support_amount": 8.4,
               "slow": {
                 "event_count": 0,
                 "percent_seconds": 0
@@ -70578,8 +72202,70 @@
               "time": 0.16
             },
             {
-              "damage": 468.6,
+              "cc_kind": "root",
+              "damage": 66.9,
               "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "E",
@@ -70679,8 +72365,70 @@
               "time": 7.06
             },
             {
-              "damage": 468.6,
+              "cc_kind": "root",
+              "damage": 66.9,
               "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 66.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "E",
@@ -71194,8 +72942,70 @@
               "time": 0.16
             },
             {
-              "damage": 496.2,
+              "cc_kind": "root",
+              "damage": 70.9,
               "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 0.25
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "E",
@@ -71295,8 +73105,70 @@
               "time": 7.06
             },
             {
-              "damage": 496.2,
+              "cc_kind": "root",
+              "damage": 70.9,
               "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "E",
+              "time": 7.17
+            },
+            {
+              "cc_kind": "root",
+              "damage": 70.9,
+              "damage_type": "physical",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "E",
@@ -151631,8 +153503,10 @@
           },
           "damage_events": [
             {
+              "cc_kind": "none",
               "damage": 374.3,
               "damage_type": "magic",
+              "event_precision": "hit",
               "phase": "ability",
               "source": "R",
               "time": 0.0
@@ -151645,16 +153519,20 @@
               "time": 0.0
             },
             {
+              "cc_kind": "stun",
               "damage": 221.4,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
               "time": 0.25
             },
             {
+              "cc_kind": "none",
               "damage": 201.8,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "W",
@@ -151693,8 +153571,10 @@
               "time": 2.95
             },
             {
+              "cc_kind": "stun",
               "damage": 221.4,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
@@ -151717,16 +153597,20 @@
               "time": 5.9
             },
             {
+              "cc_kind": "none",
               "damage": 201.8,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "W",
               "time": 6.13
             },
             {
+              "cc_kind": "stun",
               "damage": 221.4,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
@@ -152112,7 +153996,7 @@
             "shield_absorbed": 0.0,
             "sources": [],
             "support_shield_received": 0.0,
-            "support_value": 528.0,
+            "support_value": 528.1,
             "survived_window": true,
             "team": "main",
             "total_damage": 1684.0
@@ -152138,7 +154022,7 @@
           },
           {
             "champion": "Aatrox",
-            "death_time": 6.35,
+            "death_time": 6.27,
             "effective_health": 2588.0,
             "healing_output": 0.0,
             "healing_received": 0.0,
@@ -153015,7 +154899,7 @@
             "level": 18,
             "participant_id": "enemy:Aatrox",
             "survival": {
-              "action_downtime": 2.65,
+              "action_downtime": 2.73,
               "action_downtime_intervals": [
                 {
                   "end": 1.0,
@@ -153028,8 +154912,8 @@
                   "end": 8.0,
                   "kind": "death",
                   "recipient": "enemy:Aatrox",
-                  "source": "W",
-                  "start": 6.35
+                  "source": "Q",
+                  "start": 6.27
                 }
               ],
               "aftershock": {
@@ -153053,8 +154937,8 @@
               "damage_deferral_cleared": 0.0,
               "damage_deferral_fraction": 0.0,
               "damage_deferral_pending": 0.0,
-              "damage_taken": 2691.7,
-              "death_time": 6.35,
+              "damage_taken": 2766.0,
+              "death_time": 6.27,
               "defy_heal_received": 0.0,
               "defy_trigger_time": null,
               "defy_triggered": false,
@@ -153063,7 +154947,7 @@
               "ending_health_ratio": 0.0,
               "execute_source": "",
               "execute_time": null,
-              "first_death_time": 6.35,
+              "first_death_time": 6.27,
               "force_of_nature": {
                 "dynamic_bonus_magic_resistance": 0.0,
                 "events": [],
@@ -153089,7 +154973,7 @@
               },
               "max_health": 2588.0,
               "overhealing": 0.0,
-              "overkill": 103.7,
+              "overkill": 178.0,
               "permanent_bonus_health_events": [],
               "permanent_bonus_health_received": 0.0,
               "projectile_defense": null,
@@ -153136,6 +155020,7 @@
             "Q",
             "R",
             "W",
+            "damage_amp_Imperial Mandate",
             "proc_Luden's Echo",
             "tibbers_attacks"
           ],
@@ -153144,7 +155029,7 @@
       },
       "fights": {
         "0:Aatrox": {
-          "ability_damage": 2089.8,
+          "ability_damage": 2182.1,
           "auto_attack_damage": 0.0,
           "auto_attack_policy": {
             "assumptions": [
@@ -153216,6 +155101,19 @@
               "num_non_crits": null,
               "total_amount": null,
               "total_damage": 466.1,
+              "unit": null
+            },
+            "damage_amp_Imperial Mandate": {
+              "casts": null,
+              "count": null,
+              "crit_damage_per_hit": null,
+              "damage_per_hit": null,
+              "name": "Damage Amplification (Imperial Mandate \u2014 Command)",
+              "non_crit_damage_per_hit": null,
+              "num_crits": null,
+              "num_non_crits": null,
+              "total_amount": null,
+              "total_damage": 92.2,
               "unit": null
             },
             "proc_Luden's Echo": {
@@ -153305,37 +155203,37 @@
               "cast_id": "Q:2",
               "name": "Disintegrate",
               "ordinal": 2,
-              "resource_after": 1052.96,
-              "resource_before": 1132.96,
+              "resource_after": 1048.19,
+              "resource_before": 1128.19,
               "resource_cost": 80.0,
               "resource_restored": 0.0,
               "slot": "Q",
               "target_id": "target:0",
-              "time": 3.7
-            },
-            {
-              "cast_id": "W:2",
-              "name": "Incinerate",
-              "ordinal": 2,
-              "resource_after": 991.58,
-              "resource_before": 1081.58,
-              "resource_cost": 90.0,
-              "resource_restored": 0.0,
-              "slot": "W",
-              "target_id": "target:0",
-              "time": 6.35
+              "time": 3.26
             },
             {
               "cast_id": "Q:3",
               "name": "Disintegrate",
               "ordinal": 3,
-              "resource_after": 920.22,
-              "resource_before": 1000.22,
+              "resource_after": 1000.69,
+              "resource_before": 1080.69,
               "resource_cost": 80.0,
               "resource_restored": 0.0,
               "slot": "Q",
               "target_id": "target:0",
-              "time": 7.15
+              "time": 6.27
+            },
+            {
+              "cast_id": "W:2",
+              "name": "Incinerate",
+              "ordinal": 2,
+              "resource_after": 913.39,
+              "resource_before": 1003.39,
+              "resource_cost": 90.0,
+              "resource_restored": 0.0,
+              "slot": "W",
+              "target_id": "target:0",
+              "time": 6.52
             },
             {
               "cast_id": "E:2",
@@ -153397,14 +155295,16 @@
           },
           "champion_stats_state": "fight_effective",
           "damage_by_type": {
-            "magic": 2089.8,
+            "magic": 2182.1,
             "physical": 0.0,
             "true": 0.0
           },
           "damage_events": [
             {
+              "cc_kind": "none",
               "damage": 411.5,
               "damage_type": "magic",
+              "event_precision": "hit",
               "phase": "ability",
               "source": "R",
               "time": 0.0
@@ -153417,19 +155317,30 @@
               "time": 0.0
             },
             {
+              "cc_kind": "stun",
               "damage": 252.6,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
               "time": 0.25
             },
             {
+              "cc_kind": "none",
               "damage": 233.1,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "W",
+              "time": 0.5
+            },
+            {
+              "damage": 16.3,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
               "time": 0.5
             },
             {
@@ -153441,11 +155352,25 @@
               "time": 0.58
             },
             {
+              "damage": 3.5,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 0.58
+            },
+            {
               "damage": 49.5,
               "damage_type": "magic",
               "event_precision": "exact",
               "phase": "effect",
               "source": "tibbers_attacks",
+              "time": 1.23
+            },
+            {
+              "damage": 3.5,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
               "time": 1.23
             },
             {
@@ -153457,6 +155382,13 @@
               "time": 1.99
             },
             {
+              "damage": 3.5,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 1.99
+            },
+            {
               "damage": 49.5,
               "damage_type": "magic",
               "event_precision": "exact",
@@ -153465,12 +155397,28 @@
               "time": 2.95
             },
             {
+              "damage": 3.5,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 2.95
+            },
+            {
+              "cc_kind": "stun",
               "damage": 252.6,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
-              "time": 3.7
+              "time": 3.26
+            },
+            {
+              "damage": 17.7,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 3.26
             },
             {
               "damage": 49.5,
@@ -153478,6 +155426,13 @@
               "event_precision": "exact",
               "phase": "effect",
               "source": "tibbers_attacks",
+              "time": 4.3
+            },
+            {
+              "damage": 3.5,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
               "time": 4.3
             },
             {
@@ -153489,20 +155444,45 @@
               "time": 5.9
             },
             {
-              "damage": 233.1,
+              "damage": 3.5,
               "damage_type": "magic",
-              "phase": "ability",
-              "skillshot": true,
-              "source": "W",
-              "time": 6.35
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 5.9
             },
             {
+              "cc_kind": "stun",
               "damage": 252.6,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
-              "time": 7.15
+              "time": 6.27
+            },
+            {
+              "damage": 17.7,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 6.27
+            },
+            {
+              "cc_kind": "none",
+              "damage": 233.1,
+              "damage_type": "magic",
+              "event_precision": "exact",
+              "phase": "ability",
+              "skillshot": true,
+              "source": "W",
+              "time": 6.52
+            },
+            {
+              "damage": 16.3,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 6.52
             },
             {
               "damage": 49.5,
@@ -153511,12 +155491,19 @@
               "phase": "effect",
               "source": "tibbers_attacks",
               "time": 7.5
+            },
+            {
+              "damage": 3.5,
+              "damage_type": "magic",
+              "phase": "amplifier",
+              "source": "damage_amp_Imperial Mandate",
+              "time": 7.5
             }
           ],
           "effective_armor": 120.0,
           "effective_mr": 53.6,
           "general_shield_absorbed": 0.0,
-          "health_damage": 2089.8,
+          "health_damage": 2182.1,
           "magic_shield_absorbed": 0.0,
           "notes": [],
           "overkill": 0.0,
@@ -153652,9 +155639,9 @@
               },
               {
                 "accepted": true,
-                "amount": 34.56,
+                "amount": 29.79,
                 "atoms": [],
-                "current_after": 1132.96,
+                "current_after": 1128.19,
                 "current_before": 1098.4,
                 "kind": "mana",
                 "maximum_after": 1443.0,
@@ -153665,14 +155652,14 @@
                 "sequence": 6,
                 "source": "base regeneration",
                 "tier": 0.0,
-                "time": 3.7
+                "time": 3.26
               },
               {
                 "accepted": true,
                 "amount": 80.0,
                 "atoms": [],
-                "current_after": 1052.96,
-                "current_before": 1132.96,
+                "current_after": 1048.19,
+                "current_before": 1128.19,
                 "detail": {
                   "ordinal": 2,
                   "slot": "Q"
@@ -153686,14 +155673,14 @@
                 "sequence": 7,
                 "source": "ability Q cast",
                 "tier": 1.0,
-                "time": 3.7
+                "time": 3.26
               },
               {
                 "accepted": true,
-                "amount": 28.62,
+                "amount": 32.49,
                 "atoms": [],
-                "current_after": 1081.58,
-                "current_before": 1052.96,
+                "current_after": 1080.69,
+                "current_before": 1048.19,
                 "kind": "mana",
                 "maximum_after": 1443.0,
                 "maximum_before": 1443.0,
@@ -153703,52 +155690,14 @@
                 "sequence": 8,
                 "source": "base regeneration",
                 "tier": 0.0,
-                "time": 6.35
-              },
-              {
-                "accepted": true,
-                "amount": 90.0,
-                "atoms": [],
-                "current_after": 991.58,
-                "current_before": 1081.58,
-                "detail": {
-                  "ordinal": 2,
-                  "slot": "W"
-                },
-                "kind": "mana",
-                "maximum_after": 1443.0,
-                "maximum_before": 1443.0,
-                "operation": "spend",
-                "owner": "main",
-                "reason": "accepted",
-                "sequence": 9,
-                "source": "ability W cast",
-                "tier": 1.0,
-                "time": 6.35
-              },
-              {
-                "accepted": true,
-                "amount": 8.64,
-                "atoms": [],
-                "current_after": 1000.22,
-                "current_before": 991.58,
-                "kind": "mana",
-                "maximum_after": 1443.0,
-                "maximum_before": 1443.0,
-                "operation": "regen",
-                "owner": "main",
-                "reason": "accepted",
-                "sequence": 10,
-                "source": "base regeneration",
-                "tier": 0.0,
-                "time": 7.15
+                "time": 6.27
               },
               {
                 "accepted": true,
                 "amount": 80.0,
                 "atoms": [],
-                "current_after": 920.22,
-                "current_before": 1000.22,
+                "current_after": 1000.69,
+                "current_before": 1080.69,
                 "detail": {
                   "ordinal": 3,
                   "slot": "Q"
@@ -153759,17 +155708,55 @@
                 "operation": "spend",
                 "owner": "main",
                 "reason": "accepted",
-                "sequence": 11,
+                "sequence": 9,
                 "source": "ability Q cast",
                 "tier": 1.0,
-                "time": 7.15
+                "time": 6.27
               },
               {
                 "accepted": true,
-                "amount": 9.18,
+                "amount": 2.7,
+                "atoms": [],
+                "current_after": 1003.39,
+                "current_before": 1000.69,
+                "kind": "mana",
+                "maximum_after": 1443.0,
+                "maximum_before": 1443.0,
+                "operation": "regen",
+                "owner": "main",
+                "reason": "accepted",
+                "sequence": 10,
+                "source": "base regeneration",
+                "tier": 0.0,
+                "time": 6.52
+              },
+              {
+                "accepted": true,
+                "amount": 90.0,
+                "atoms": [],
+                "current_after": 913.39,
+                "current_before": 1003.39,
+                "detail": {
+                  "ordinal": 2,
+                  "slot": "W"
+                },
+                "kind": "mana",
+                "maximum_after": 1443.0,
+                "maximum_before": 1443.0,
+                "operation": "spend",
+                "owner": "main",
+                "reason": "accepted",
+                "sequence": 11,
+                "source": "ability W cast",
+                "tier": 1.0,
+                "time": 6.52
+              },
+              {
+                "accepted": true,
+                "amount": 16.01,
                 "atoms": [],
                 "current_after": 929.4,
-                "current_before": 920.22,
+                "current_before": 913.39,
                 "kind": "mana",
                 "maximum_after": 1443.0,
                 "maximum_before": 1443.0,
@@ -153824,8 +155811,8 @@
               "Q",
               "W",
               "Q",
-              "W",
               "Q",
+              "W",
               "E"
             ],
             "rationale": "E (Molten Shield) opens so the shield is up before the engage; Pyromania (P) stuns with the next damaging ability once 4 stacks are held \u2014 the stun rides the burst. R (Tibbers) opens the damage: initial blast, magic-pen shred, aura, and Tibbers autos (tibbers_attacks row); then Q and W land while the target is stunned.",
@@ -153845,7 +155832,7 @@
           "shield_absorbed": 0.0,
           "target_effective_health": 2588.0,
           "target_effective_max_health": 2588,
-          "target_ending_health": 498.2,
+          "target_ending_health": 405.9,
           "target_healing_received": 0.0,
           "threshold_health_bonus_gained": 0.0,
           "threshold_health_triggered": false,
@@ -153858,12 +155845,13 @@
               "Q",
               "R",
               "W",
+              "damage_amp_Imperial Mandate",
               "proc_Luden's Echo",
               "tibbers_attacks"
             ],
             "note": "Every active damage source has authored event or cast-boundary order."
           },
-          "total_damage": 2089.8
+          "total_damage": 2182.1
         }
       }
     },
@@ -155124,8 +157112,10 @@
           },
           "damage_events": [
             {
+              "cc_kind": "none",
               "damage": 374.3,
               "damage_type": "magic",
+              "event_precision": "hit",
               "phase": "ability",
               "source": "R",
               "time": 0.0
@@ -155138,16 +157128,20 @@
               "time": 0.0
             },
             {
+              "cc_kind": "stun",
               "damage": 221.4,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
               "time": 0.25
             },
             {
+              "cc_kind": "none",
               "damage": 201.8,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "W",
@@ -155186,8 +157180,10 @@
               "time": 2.95
             },
             {
+              "cc_kind": "stun",
               "damage": 221.4,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "Q",
@@ -155210,8 +157206,10 @@
               "time": 5.9
             },
             {
+              "cc_kind": "none",
               "damage": 201.8,
               "damage_type": "magic",
+              "event_precision": "exact",
               "phase": "ability",
               "skillshot": true,
               "source": "W",
@@ -210989,15 +212987,15 @@
     "exact": false,
     "fingerprint": {
       "entries": 28,
-      "leaves": 134743,
-      "numeric_leaves": 43605,
+      "leaves": 136141,
+      "numeric_leaves": 43928,
       "sections": "coupled_scenarios"
     },
-    "git_head": "56623365ca449900a003bb1a5ab3667a10919e38",
+    "git_head": "519a6fbc90dea4065ce6fe2c0e204618a47303d4",
     "items_fetched_at": 1787268672.008812,
     "producer_count": 6,
     "scenario_count": 28,
     "snapshot_kind": "coupled",
-    "src_tree_sha": "a7340cca1ecef9e0db920df3528a0f24e915fd68"
+    "src_tree_sha": "4233fcd5e2bfc5777b1c4749c2a8f996a273dbc3"
   }
 }
