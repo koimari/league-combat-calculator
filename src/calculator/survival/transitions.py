@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, NamedTuple, Protocol
 
-from ..state_machines import CelestialOppositionFSM, RegenWindowFSM, VenomWindowFSM
+from ..state_machines import BonePlatingFSM, CelestialOppositionFSM, RegenWindowFSM, VenomWindowFSM
 from .. import shield_ledger, shield_pools
 from ..ability_spec import DamageClass
 from ..cleanse_declarations import item_declaration, resolve_cleanse_item
@@ -23,7 +23,7 @@ from ..crowd_control_eligibility import (
 )
 from ..delivery_facts import CombatantFacts, DefenseWindow, stable_event_key
 from ..healing_reduction import GRIEVOUS_WOUNDS_FACTOR, heal_and_shield_power_factor, matching_healing_reduction
-from ..resistance import apply_resistance, reduce_resistance, rescale_mitigated
+from ..resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance, reduce_resistance, rescale_mitigated
 from ..spell_shield_eligibility import (
     SPELL_SHIELD_ONE_USE_RULE,
     SpellShieldComposition,
@@ -1953,30 +1953,73 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             first_key = (flat_shreds or pct_shreds)[0][1]
             ctx.ledger.write(action, support_resistance_reduction_unavailable=first_key)
         else:
-            current_res = baseline
-            for modifier, reduction_key, flat_val in flat_shreds:
-                raw_target_res = (
-                    (
-                        float(ctx.combatants[action.subject].stats.get("armor", baseline))
-                        if action.damage_type == "physical"
-                        else float(ctx.combatants[action.subject].stats.get("magic_resistance", baseline))
-                    )
-                    if 0 <= action.subject < len(ctx.combatants)
-                    else baseline
+            is_phys = action.damage_type == "physical"
+            combatants = ctx.combatants if hasattr(ctx, "combatants") else ()
+            attacker_stats = combatants[action.attacker].stats if 0 <= action.attacker < len(combatants) else {}
+            subject_stats = combatants[action.subject].stats if 0 <= action.subject < len(combatants) else {}
+            if is_phys:
+                raw_target_res = float(subject_stats["armor"]) if "armor" in subject_stats else baseline
+                raw_bonus_armor = float(subject_stats["bonus_armor"]) if "bonus_armor" in subject_stats else None
+                flat_pen = float(attacker_stats["flat_armor_penetration"]) if "flat_armor_penetration" in attacker_stats else 0.0
+                pct_pen = (
+                    (float(attacker_stats["armor_penetration_percent"]) / 100.0) if "armor_penetration_percent" in attacker_stats else 0.0
                 )
-                min_allowed = min(0.0, raw_target_res - flat_val)
-                reduced = max(min_allowed, reduce_resistance(current_res, 0.0, flat_val))
-                step_factor = rescale_mitigated(1.0, current_res, reduced)
-                amount = rescale_mitigated(max(0.0, amount), current_res, reduced)
+                bonus_pen = (
+                    (float(attacker_stats["armor_penetration_bonus_percent"]) / 100.0)
+                    if "armor_penetration_bonus_percent" in attacker_stats
+                    else 0.0
+                )
+
+                def _pen(pre_res: float) -> float:
+                    scaled_bonus = (
+                        None
+                        if raw_bonus_armor is None
+                        else (
+                            0.0
+                            if pre_res <= 0.0
+                            else (raw_bonus_armor * (pre_res / raw_target_res) if raw_target_res > 0.0 else raw_bonus_armor)
+                        )
+                    )
+                    return apply_armor_penetration(pre_res, flat_pen, pct_pen, bonus_pen, bonus_armor=scaled_bonus)
+
+            else:
+                raw_target_res = float(subject_stats["magic_resistance"]) if "magic_resistance" in subject_stats else baseline
+                flat_pen = float(attacker_stats["magic_penetration_flat"]) if "magic_penetration_flat" in attacker_stats else 0.0
+                pct_pen = (
+                    (float(attacker_stats["magic_penetration_percent"]) / 100.0) if "magic_penetration_percent" in attacker_stats else 0.0
+                )
+                bonus_pen = 0.0
+
+                def _pen(pre_res: float) -> float:
+                    return apply_magic_penetration(pre_res, flat_pen, pct_pen)
+
+            # Recover pre-penetration target resistance so cross-ally flat/% shreds
+            # strictly precede attacker %pen and flat pen / lethality (League Wiki order).
+            if flat_pen == 0.0 and pct_pen == 0.0 and bonus_pen == 0.0:
+                pre_pen_res = baseline
+            elif abs(_pen(raw_target_res) - baseline) <= 1e-6:
+                pre_pen_res = raw_target_res
+            elif baseline > 0.0 and bonus_pen == 0.0 and pct_pen < 1.0:
+                pre_pen_res = (baseline + flat_pen) / (1.0 - pct_pen)
+            else:
+                pre_pen_res = raw_target_res if baseline >= 0.0 else baseline
+
+            current_eff = baseline
+            for modifier, reduction_key, flat_val in flat_shreds:
+                pre_pen_res = reduce_resistance(pre_pen_res, 0.0, flat_val)
+                next_eff = _pen(pre_pen_res)
+                step_factor = rescale_mitigated(1.0, current_eff, next_eff)
+                amount = rescale_mitigated(max(0.0, amount), current_eff, next_eff)
                 if action.event is not None:
                     action.event.setdefault("support_resistance_reduction", []).append(
                         {"source": modifier["source"], "type": reduction_key, "flat": round(flat_val, 6), "factor": round(step_factor, 6)}
                     )
-                current_res = reduced
+                current_eff = next_eff
             for modifier, reduction_key, percentage in pct_shreds:
-                reduced = reduce_resistance(current_res, percentage * 100.0)
-                step_factor = rescale_mitigated(1.0, current_res, reduced)
-                amount = rescale_mitigated(max(0.0, amount), current_res, reduced)
+                pre_pen_res = reduce_resistance(pre_pen_res, percentage * 100.0)
+                next_eff = _pen(pre_pen_res)
+                step_factor = rescale_mitigated(1.0, current_eff, next_eff)
+                amount = rescale_mitigated(max(0.0, amount), current_eff, next_eff)
                 if action.event is not None:
                     action.event.setdefault("support_resistance_reduction", []).append(
                         {
@@ -1986,7 +2029,7 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
                             "factor": round(step_factor, 6),
                         }
                     )
-                current_res = reduced
+                current_eff = next_eff
 
     for modifier in other_modifiers:
         if modifier.get("damage_reduction"):
@@ -2027,9 +2070,7 @@ def _apply_source_on_hit_magic(action: SurvivalAction, source_state: dict[str, A
     return amount
 
 
-_PLATING_ACTIVE_UNTIL = "plating_active_until"
-_PLATING_HITS_LEFT = "plating_hits_left"
-_PLATING_READY_AT = "plating_ready_at"
+_PLATING_FSM_KEY = "_bone_plating_fsm"
 
 
 def _apply_plating(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any], amount: float) -> float:
@@ -2038,19 +2079,12 @@ def _apply_plating(ctx: TransitionContext, action: SurvivalAction, state: dict[s
     plating = ctx.defense_profile(action.subject).plating
     if plating is None:
         return amount
-    event_time = float(action.time)
-    active_until = state.get(_PLATING_ACTIVE_UNTIL)
-    hits_left = int(state.get(_PLATING_HITS_LEFT, 0))
-    if active_until is not None and event_time <= float(active_until) + 1e-9 and hits_left > 0:
-        state[_PLATING_HITS_LEFT] = hits_left - 1
-        return max(0.0, amount - plating.flat)
-    ready_at = float(state.get(_PLATING_READY_AT, 0.0) or 0.0)
-    if event_time + 1e-9 < ready_at:
-        return amount
-    state[_PLATING_ACTIVE_UNTIL] = event_time + plating.window
-    state[_PLATING_HITS_LEFT] = plating.hits
-    state[_PLATING_READY_AT] = event_time + plating.cooldown
-    return amount
+    fsm = state.get(_PLATING_FSM_KEY)
+    if fsm is None:
+        fsm = BonePlatingFSM(flat_reduction=plating.flat, hits_max=plating.hits, window=plating.window, cooldown=plating.cooldown)
+        state[_PLATING_FSM_KEY] = fsm
+    reduced, flat = fsm.on_hit(float(action.time))
+    return max(0.0, amount - flat) if reduced else amount
 
 
 def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[str, Any]) -> None:

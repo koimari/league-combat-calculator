@@ -2959,16 +2959,16 @@ def _ally_stat_buff_request(request: Composition, ledgers: Ledgers) -> PassReque
             source = str(packet.get("source", ""))
             if source not in _COUPLED_STAT_BUFF_SOURCES:
                 continue
+            ap = float(packet.get("ability_power", 0.0) or 0.0)
+            ah = float(packet.get("ability_haste", 0.0) or 0.0)
+            as_pct = float(packet.get("bonus_attack_speed_percent", 0.0) or 0.0)
             if source == "Staff of Flowing Water — Rapids":
                 # Holder already receives Rapids AP via item_effects.flowing_water_bonus_ap,
                 # and scenario.py may already have applied ally Rapids onto main pre-combat.
                 if recipient_id == packet.get("attacker"):
                     continue
-                if recipient_id == "main" and main_pre_ap > 0.0:
+                if recipient_id == "main" and main_pre_ap >= ap > 0.0:
                     continue
-            ap = float(packet.get("ability_power", 0.0) or 0.0)
-            ah = float(packet.get("ability_haste", 0.0) or 0.0)
-            as_pct = float(packet.get("bonus_attack_speed_percent", 0.0) or 0.0)
             if ap <= 0.0 and ah <= 0.0 and as_pct <= 0.0:
                 continue
             slot = by_recipient_source.setdefault(recipient_id, {}).setdefault(source, {})

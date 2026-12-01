@@ -28,12 +28,6 @@ class BonePlatingPhase(str, Enum):
     COOLDOWN = "Cooldown"
 
 
-class SpellShieldPhase(str, Enum):
-    UNARMED = "Unarmed"
-    ARMED = "Armed"
-    CONSUMED = "Consumed"
-
-
 @dataclass(slots=True)
 class LifeStateMachine:
     phase: LifePhase = LifePhase.ALIVE
@@ -119,7 +113,7 @@ class BonePlatingFSM:
     ready_at: float = 0.0
 
     def _advance(self, now: float) -> None:
-        if self.phase is BonePlatingPhase.ARMED and (self.hits_left <= 0 or now >= self.active_until - _EPS):
+        if self.phase is BonePlatingPhase.ARMED and (self.hits_left <= 0 or now > self.active_until + _EPS):
             self.phase = BonePlatingPhase.COOLDOWN
         if self.phase is BonePlatingPhase.COOLDOWN and now >= self.ready_at - _EPS:
             self.phase = BonePlatingPhase.READY

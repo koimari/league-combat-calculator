@@ -83,17 +83,23 @@ class Resists:
         self.effective_armor_pen_percent = self._served_pen(self.armor_pen_percent)
         self._resolve_armor_from_target()
 
+    def scaled_bonus_armor(self) -> float | None:
+        if self.target_bonus_armor is None:
+            return None
+        if self.reduced_armor <= 0.0:
+            return 0.0
+        if self.opening_armor > 0.0:
+            return self.target_bonus_armor * (self.reduced_armor / self.opening_armor)
+        return self.target_bonus_armor
+
     def _resolve_armor_from_target(self) -> None:
         self.reduced_armor = reduce_resistance(self.target_armor, self.bc_reduction * 100.0)
-        scaled_bonus = self.target_bonus_armor
-        if scaled_bonus is not None and self.opening_armor > 0.0 and self.reduced_armor > 0.0:
-            scaled_bonus = scaled_bonus * (self.reduced_armor / self.opening_armor)
         self.effective_armor = apply_armor_penetration(
             self.reduced_armor,
             self.flat_armor_pen,
             self.effective_armor_pen_percent,
             self.armor_pen_bonus_percent,
-            bonus_armor=scaled_bonus,
+            bonus_armor=self.scaled_bonus_armor(),
         )
 
     def _resolve_mr_from_target(self) -> None:

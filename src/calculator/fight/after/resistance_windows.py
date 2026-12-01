@@ -176,7 +176,7 @@ class _LiveResistance:
                 resists.flat_armor_pen + extra_lethality,
                 resists.effective_armor_pen_percent,
                 resists.armor_pen_bonus_percent,
-                bonus_armor=resists.target_bonus_armor,
+                bonus_armor=resists.scaled_bonus_armor(),
             )
         else:
             served = resists.effective_armor
