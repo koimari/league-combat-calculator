@@ -25,8 +25,7 @@ from .healing import derive_self_healing, self_heal_rule_owner
 from .interpreters.crit_profile import declared_crit_profile
 from .item_effects import BuildDamageEffects, resolve_damage_effects, resolved_item_name
 from .item_sustain_events import _item_self_healing_events
-from .ledger_inputs import LedgerInputs, ResultProjection
-from .ledger_projection import ledger_projection
+from .ledger_inputs import LedgerInputs
 from .rotation_resolver import build_rotation_receipt, resolve_cast_order
 from .rune_sustain_events import _keystone_self_healing_events, _rune_self_healing_events
 from .self_state_effects import derive_self_state_effects
@@ -177,14 +176,7 @@ def run_fight(
             )
             if params.keystone == "Deathfire Touch":
                 _annotate_deathfire_categories(ability_damages, champion_data)
-    tuple_ledger = score_only and (
-        ledger_projection(
-            resolve_ledger_inputs(
-                params, champion_data, items, item_damage_effects, fight_stats=fight_stats, ability_damages=ability_damages
-            )
-        )
-        is ResultProjection.LIGHT_TUPLE_LEDGER
-    )
+    tuple_ledger = False
     ultimate_recasts = get_champion_ultimate_recasts(champion_data.get("name", ""))
     windup = champion_windup(champion_data)
     champion_name = champion_data.get("name")

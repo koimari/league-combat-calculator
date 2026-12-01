@@ -46,6 +46,11 @@ pub struct PoolItemC {
     pub active_ap_ratio: f64,
     pub active_total_ad_ratio: f64,
     pub shaped_charge_lethality_ratio: f64,
+    pub actualizer_amp_per_100_bmana: f64,
+    pub hullbreaker_base_ad_ratio: f64,
+    pub hullbreaker_max_hp_ratio: f64,
+    pub first_auto_max_hp_ratio: f64,
+    pub first_auto_lethality_ratio: f64,
     pub gold: i32,
 }
 
@@ -92,9 +97,14 @@ pub fn combine_pool_items(items: &[&PoolItemC], stats: &ComputedStats) -> ItemFi
             out.guinsoo_stacks_required = f.guinsoo_stacks_required;
             out.guinsoo_phantom_every = f.guinsoo_phantom_every;
         }
-        if f.hullbreaker_damage > out.hullbreaker_damage {
+        let hb_dmg = if it.hullbreaker_base_ad_ratio > 0.0 || it.hullbreaker_max_hp_ratio > 0.0 {
+            it.hullbreaker_base_ad_ratio * stats.base_attack_damage + it.hullbreaker_max_hp_ratio * stats.health
+        } else {
+            f.hullbreaker_damage
+        };
+        if hb_dmg > out.hullbreaker_damage {
             out.hullbreaker_every = f.hullbreaker_every;
-            out.hullbreaker_damage = f.hullbreaker_damage;
+            out.hullbreaker_damage = hb_dmg;
         }
         if f.item_ramp.active != 0 && out.item_ramp.active == 0 {
             out.item_ramp = f.item_ramp;
@@ -147,7 +157,14 @@ pub fn combine_pool_items(items: &[&PoolItemC], stats: &ComputedStats) -> ItemFi
         // First-auto / charged strikes
         for fi in 0..(f.num_first_autos as usize).min(f.first_autos.len()) {
             if (out.num_first_autos as usize) < out.first_autos.len() {
-                out.first_autos[out.num_first_autos as usize] = f.first_autos[fi];
+                let mut fa = f.first_autos[fi];
+                if it.first_auto_max_hp_ratio > 0.0 {
+                    fa.raw_damage += it.first_auto_max_hp_ratio * stats.health;
+                }
+                if it.first_auto_lethality_ratio > 0.0 {
+                    fa.raw_damage += it.first_auto_lethality_ratio * stats.flat_armor_penetration;
+                }
+                out.first_autos[out.num_first_autos as usize] = fa;
                 out.num_first_autos += 1;
             }
         }
@@ -193,8 +210,13 @@ pub fn combine_pool_items(items: &[&PoolItemC], stats: &ComputedStats) -> ItemFi
             out.shojin_max_stacks = f.shojin_max_stacks;
         }
         out.abyssal_magic_amp = out.abyssal_magic_amp.max(f.abyssal_magic_amp);
-        if f.actualizer_ability_amp > out.actualizer_ability_amp {
-            out.actualizer_ability_amp = f.actualizer_ability_amp;
+        let act_amp = if f.actualizer_ability_amp > 0.0 || it.actualizer_amp_per_100_bmana > 0.0 {
+            f.actualizer_ability_amp + (stats.bonus_mana / 100.0) * it.actualizer_amp_per_100_bmana
+        } else {
+            0.0
+        };
+        if act_amp > out.actualizer_ability_amp {
+            out.actualizer_ability_amp = act_amp;
             out.actualizer_dur = f.actualizer_dur;
             out.actualizer_cd_speed = f.actualizer_cd_speed;
             out.actualizer_mana_mult = f.actualizer_mana_mult;

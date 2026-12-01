@@ -384,6 +384,10 @@ pub struct FightConfigC {
     pub stat_ramp_filled_mult: f64,
     pub champ_spellblade_bonus_true_ratio: f64, // Corki Hextech Munitions (+20% bonus true damage on Spellblade)
     pub champ_crit_magic_ratio: f64,            // Yunara passive (+10% crit damage as bonus magic)
+    pub use_authored_casts: i32,
+    pub num_authored_casts: u32,
+    pub authored_slot_ord: [u32; 32],
+    pub authored_time: [f64; 32],
 }
 
 #[repr(C)]
@@ -420,6 +424,8 @@ pub struct FightResultC {
     pub health_damage: f64,
     pub overkill: f64,
     pub event_count: u32,
+    pub phantom_hit_count: i32,
+    pub shadowflame_bonus: f64,
 }
 
 // ── Internal Event Representation ────────────────────────────────────────────
@@ -1049,7 +1055,15 @@ pub fn run_fight_rust(
             eff_cds[i] = cd;
         }
 
-        if one_rot {
+        if cfg.use_authored_casts != 0 {
+            let n_auth = (cfg.num_authored_casts as usize).min(cfg.authored_slot_ord.len());
+            for k in 0..n_auth {
+                let s_idx = cfg.authored_slot_ord[k] as usize;
+                if s_idx < slots.len() {
+                    scheduled.push((cfg.authored_time[k], s_idx, s_idx));
+                }
+            }
+        } else if one_rot {
             for (i, sl) in slots.iter().enumerate() {
                 if sl.is_passive != 0 {
                     continue;
@@ -3010,7 +3024,7 @@ pub fn run_fight_rust(
                 let per_raw = total_raw / (ticks as f64);
                 let per_mit = mitigate_base(per_raw, cls);
                 for ti in 0..ticks {
-                    let tt = (ti as f64) * interval;
+                    let tt = ((ti + 1) as f64) * interval;
                     events.push(InternalEvent {
                         time: tt,
                         raw: per_raw,
@@ -3253,7 +3267,7 @@ pub fn run_fight_rust(
                         dmg_type: cls,
                         source_kind: 5,
                         source_id: 999,
-                        is_ability: false,
+                        is_ability: true,
                         is_basic: false,
                         is_dot: false,
                         is_ult: false,
@@ -3514,28 +3528,187 @@ pub fn run_fight_rust(
                 });
             }
         }
-    } else if matches!(runes.keystone_kind, 1 | 3 | 4 | 8) && runes.ks_raw > 0.0 && !hit_times.is_empty() {
+    } else if runes.keystone_kind == 1 && runes.ks_raw > 0.0 && !hit_times.is_empty() {
+        // Electrocute: requires 3 distinct damaging hits within a 3.0s window
         let cls = dmg_class(runes.ks_dmg_type);
         let mit = mitigate_base(runes.ks_raw, cls);
-        let trig_t = hit_times[0].0;
+        let cd = if runes.ks_cooldown > 0.0 { runes.ks_cooldown } else { f64::INFINITY };
+        let mut next_t = -1.0_f64;
+        let mut win: Vec<f64> = Vec::new();
+        for &(ht, _, _) in &hit_times {
+            if ht + EPS < next_t {
+                continue;
+            }
+            win.retain(|&wt| ht - wt <= 3.0 + EPS);
+            win.push(ht);
+            if win.len() >= 3 {
+                events.push(InternalEvent {
+                    time: ht,
+                    raw: runes.ks_raw,
+                    mitigated: mit,
+                    dmg_type: cls,
+                    source_kind: 7,
+                    source_id: 1,
+                    base_eff_armor,
+                    base_eff_mr,
+                    ..Default::default()
+                });
+                win.clear();
+                next_t = ht + cd;
+                if one_rot {
+                    break;
+                }
+            }
+        }
+    } else if matches!(runes.keystone_kind, 3 | 4 | 8) && runes.ks_raw > 0.0 && !hit_times.is_empty() {
+        let cls = dmg_class(runes.ks_dmg_type);
+        let mit = mitigate_base(runes.ks_raw, cls);
+        let cd = if runes.ks_cooldown > 0.0 { runes.ks_cooldown } else { f64::INFINITY };
+        let mut next_t = -1.0_f64;
+        for &(ht, is_ab, _) in &hit_times {
+            if runes.keystone_kind == 3 && !is_ab {
+                continue;
+            }
+            if ht + EPS >= next_t {
+                events.push(InternalEvent {
+                    time: ht,
+                    raw: runes.ks_raw,
+                    mitigated: mit,
+                    dmg_type: cls,
+                    source_kind: 7,
+                    source_id: runes.keystone_kind,
+                    base_eff_armor,
+                    base_eff_mr,
+                    ..Default::default()
+                });
+                next_t = ht + cd;
+                if one_rot {
+                    break;
+                }
+            }
+        }
+    } else if runes.keystone_kind == 6 && runes.ks_raw > 0.0 && swing_times.len() >= 3 {
+        // Press the Attack: 3rd auto attack triggers adaptive burst
+        let cls = dmg_class(runes.ks_dmg_type);
+        let mit = mitigate_base(runes.ks_raw, cls);
         events.push(InternalEvent {
-            time: trig_t,
+            time: swing_times[2],
             raw: runes.ks_raw,
             mitigated: mit,
             dmg_type: cls,
             source_kind: 7,
-            source_id: runes.keystone_kind,
-            is_ability: false,
-            is_basic: false,
-            is_dot: false,
-            is_ult: false,
+            source_id: 6,
             base_eff_armor,
             base_eff_mr,
-            cc_kind: 0,
-            cc_duration: 0.0,
-            amp_exempt: false,
             ..Default::default()
         });
+    } else if runes.keystone_kind == 9 && runes.ks_raw > 0.0 {
+        // Aftershock: magic burst 2.5s after first immobilize
+        if let Some(cc_t) = events.iter().filter(|e| e.cc_kind != 0).map(|e| e.time).reduce(f64::min) {
+            let det_t = cc_t + 2.5;
+            if !clip_end || det_t <= duration + EPS {
+                let mit = mitigate_base(runes.ks_raw, DamageClass::Magic);
+                events.push(InternalEvent {
+                    time: det_t,
+                    raw: runes.ks_raw,
+                    mitigated: mit,
+                    dmg_type: DamageClass::Magic,
+                    source_kind: 7,
+                    source_id: 9,
+                    base_eff_armor,
+                    base_eff_mr,
+                    ..Default::default()
+                });
+            }
+        }
+    } else if runes.keystone_kind == 13 && runes.ks_raw > 0.0 {
+        // Deathfire Touch: magic DoT on first ability hit
+        if let Some(&(ht, _, _)) = hit_times.iter().find(|&&(_, is_ab, _)| is_ab) {
+            let mit = mitigate_base(runes.ks_raw, DamageClass::Magic);
+            events.push(InternalEvent {
+                time: ht,
+                raw: runes.ks_raw,
+                mitigated: mit,
+                dmg_type: DamageClass::Magic,
+                source_kind: 7,
+                source_id: 13,
+                is_dot: true,
+                base_eff_armor,
+                base_eff_mr,
+                ..Default::default()
+            });
+        }
+    }
+    // Minor rune procs (Sudden Impact, Cheap Shot, Scorch)
+    if runes.sudden_impact_raw > 0.0 && !hit_times.is_empty() {
+        let cd = if runes.sudden_impact_cd > 0.0 { runes.sudden_impact_cd } else { f64::INFINITY };
+        let mut next_t = -1.0_f64;
+        for &(ht, _, _) in &hit_times {
+            if ht + EPS >= next_t {
+                events.push(InternalEvent {
+                    time: ht,
+                    raw: runes.sudden_impact_raw,
+                    mitigated: runes.sudden_impact_raw,
+                    dmg_type: DamageClass::True,
+                    source_kind: 7,
+                    source_id: 20,
+                    base_eff_armor,
+                    base_eff_mr,
+                    ..Default::default()
+                });
+                next_t = ht + cd;
+                if one_rot {
+                    break;
+                }
+            }
+        }
+    }
+    if runes.cheap_shot_raw > 0.0 {
+        if let Some(cc_t) = events.iter().filter(|e| e.cc_kind != 0).map(|e| e.time).reduce(f64::min) {
+            if let Some(&(ht, _, _)) = hit_times.iter().find(|&&(t, _, _)| t >= cc_t - EPS) {
+                events.push(InternalEvent {
+                    time: ht,
+                    raw: runes.cheap_shot_raw,
+                    mitigated: runes.cheap_shot_raw,
+                    dmg_type: DamageClass::True,
+                    source_kind: 7,
+                    source_id: 21,
+                    base_eff_armor,
+                    base_eff_mr,
+                    ..Default::default()
+                });
+            }
+        }
+    }
+    if runes.scorch_raw > 0.0 {
+        let cd = if runes.scorch_cd > 0.0 { runes.scorch_cd } else { f64::INFINITY };
+        let mut next_t = -1.0_f64;
+        for &(ht, is_ab, _) in &hit_times {
+            if !is_ab {
+                continue;
+            }
+            if ht + EPS >= next_t {
+                let det = ht + 1.0;
+                if !clip_end || det <= duration + EPS {
+                    let mit = mitigate_base(runes.scorch_raw, DamageClass::Magic);
+                    events.push(InternalEvent {
+                        time: det,
+                        raw: runes.scorch_raw,
+                        mitigated: mit,
+                        dmg_type: DamageClass::Magic,
+                        source_kind: 7,
+                        source_id: 22,
+                        base_eff_armor,
+                        base_eff_mr,
+                        ..Default::default()
+                    });
+                }
+                next_t = ht + cd;
+                if one_rot {
+                    break;
+                }
+            }
+        }
     }
 
     // 12. Sort events chronologically with exact phase ordering:
@@ -3996,6 +4169,10 @@ pub fn run_fight_rust(
     let mut auto_damage = 0.0;
     let mut shadowflame_bonus = 0.0;
     let mut execute_damage = 0.0;
+    let mut coup_bonus = 0.0;
+    let mut cut_down_bonus = 0.0;
+    let mut dark_harvest_used = false;
+    let mut dark_harvest_ev: Option<(f64, f64, f64, u32)> = None;
 
     for ev in &mut events {
         let mut amt = ev.mitigated;
@@ -4009,12 +4186,41 @@ pub fn run_fight_rust(
             amt += delta;
             shadowflame_bonus += delta;
         }
-        // Coup de Grace / Cut Down
+        // Coup de Grace / Cut Down / Axiom Arcanist / PTA / First Strike
+        if runes.axiom_ult_amp > 0.0 && ev.is_ult {
+            amt *= 1.0 + runes.axiom_ult_amp;
+        }
         if runes.coup_amp > 0.0 && pools.max_health > 0.0 && pools.health < pools.max_health * runes.coup_threshold {
-            amt *= 1.0 + runes.coup_amp;
+            let d = amt * runes.coup_amp;
+            coup_bonus += d;
+            total_damage += d;
+            let _ = pools.absorb(d, ev.dmg_type, ev.time);
         }
         if runes.cut_down_amp > 0.0 && pools.max_health > 0.0 && pools.health > pools.max_health * runes.cut_down_threshold {
-            amt *= 1.0 + runes.cut_down_amp;
+            let d = amt * runes.cut_down_amp;
+            cut_down_bonus += d;
+            total_damage += d;
+            let _ = pools.absorb(d, ev.dmg_type, ev.time);
+        }
+        if runes.keystone_kind == 6 && runes.ks_amp_pct > 0.0 && swing_times.len() >= 3 && ev.time > swing_times[2] + EPS {
+            amt *= 1.0 + runes.ks_amp_pct;
+        }
+        if runes.keystone_kind == 7 && runes.ks_amp_pct > 0.0 && !hit_times.is_empty() {
+            let fs_start = hit_times[0].0;
+            if ev.time >= fs_start - EPS && ev.time <= fs_start + 3.0 + EPS {
+                amt *= 1.0 + runes.ks_amp_pct;
+            }
+        }
+        // Guardian's Horn flat champion / DoT damage reduction (post-resistance, never affects true damage)
+        if ev.dmg_type != DamageClass::True {
+            let flat_red = if ev.is_dot && cfg.target_defenses.champion_dot_damage_flat_reduction > 0.0 {
+                cfg.target_defenses.champion_dot_damage_flat_reduction
+            } else {
+                cfg.target_defenses.champion_damage_flat_reduction
+            };
+            if flat_red > 0.0 {
+                amt = (amt - flat_red).max(0.0);
+            }
         }
         ev.mitigated = amt;
         let _out = pools.absorb(amt, ev.dmg_type, ev.time);
@@ -4023,6 +4229,15 @@ pub fn run_fight_rust(
             ability_damage += amt;
         } else if ev.source_kind == 1 {
             auto_damage += amt;
+        }
+        // Dark Harvest: triggers once when target HP drops below threshold (0.50)
+        if runes.keystone_kind == 2 && runes.ks_raw > 0.0 && !dark_harvest_used && pools.max_health > 0.0 && pools.health < pools.max_health * runes.ks_threshold_ratio {
+            dark_harvest_used = true;
+            let dh_cls = dmg_class(runes.ks_dmg_type);
+            let dh_mit = mitigate_base(runes.ks_raw, dh_cls);
+            let _ = pools.absorb(dh_mit, dh_cls, ev.time);
+            total_damage += dh_mit;
+            dark_harvest_ev = Some((ev.time, runes.ks_raw, dh_mit, dmg_code(dh_cls)));
         }
         // Collector execute
         if items.collector_threshold > 0.0 && pools.health > 0.0 && pools.health < pools.max_health * items.collector_threshold {
@@ -4034,6 +4249,7 @@ pub fn run_fight_rust(
 
     // 14. Post-walk delta amplifiers (matching amplifiers.py: Expose Weakness, Whole-Total, Imperial Mandate, Horizon Focus)
     // Bloodsong Expose Weakness: amplifies all events strictly after first Spellblade proc
+    let mut expose_weakness_bonus = 0.0_f64;
     if items.expose_weakness_amp > 0.0 {
         if let Some(sb_t) = first_spellblade_time {
             let pool_sum: f64 = events
@@ -4042,6 +4258,7 @@ pub fn run_fight_rust(
                 .map(|ev| ev.mitigated)
                 .sum();
             let bonus = pool_sum * items.expose_weakness_amp;
+            expose_weakness_bonus = bonus;
             total_damage += bonus;
         }
     }
@@ -4066,11 +4283,17 @@ pub fn run_fight_rust(
     if items.ldr_max_amp > 0.0 && items.ldr_bonus_hp_cap > 0.0 && cfg.target_bonus_health > 0.0 {
         whole_amp_sum += items.ldr_max_amp * (cfg.target_bonus_health / items.ldr_bonus_hp_cap).min(1.0);
     }
+    if runes.last_stand_amp > 0.0 {
+        whole_amp_sum += runes.last_stand_amp;
+    }
+    let mut whole_amp_bonus = 0.0_f64;
     if whole_amp_sum > 0.0 {
-        total_damage += total_damage * whole_amp_sum;
+        whole_amp_bonus = total_damage * whole_amp_sum;
+        total_damage += whole_amp_bonus;
     }
 
     // Imperial Mandate (POST_IMMOBILIZE: OPEN_CLOSED window (t_cc, t_cc + 4.0])
+    let mut mandate_bonus = 0.0_f64;
     if items.imperial_mandate_amp > 0.0 && items.imperial_mandate_dur > 0.0 && !immobilize_times.is_empty() {
         let mandate_pool: f64 = events
             .iter()
@@ -4081,16 +4304,20 @@ pub fn run_fight_rust(
             })
             .map(|ev| ev.mitigated)
             .sum();
-        total_damage += mandate_pool * items.imperial_mandate_amp;
+        mandate_bonus = mandate_pool * items.imperial_mandate_amp;
+        total_damage += mandate_bonus;
     }
 
     // Horizon Focus (HYPERSHOT: amplifies total_damage - first_ability_damage)
+    let mut horizon_bonus = 0.0_f64;
     if items.horizon_amp > 0.0 && first_ability_ord.is_some() {
         let amped = (total_damage - first_ability_damage).max(0.0);
-        total_damage += amped * items.horizon_amp;
+        horizon_bonus = amped * items.horizon_amp;
+        total_damage += horizon_bonus;
     }
 
     // Stored damage (e.g., Yone E Soul Unbound / Zed R Death Mark: stores damage from subsequent abilities + autos)
+    let mut stored_records: Vec<(u32, f64, f64, f64, u32)> = Vec::new();
     for (sl_ord, sl) in slots.iter().enumerate() {
         if sl.stored_damage_ratio > 0.0 {
             let e_cast_t = cast_times
@@ -4126,17 +4353,34 @@ pub fn run_fight_rust(
                 let _ = pools.absorb(stored_mit, cls, sl.stored_damage_delay);
                 total_damage += stored_mit;
                 ability_damage += stored_mit;
+                stored_records.push((sl_ord as u32, e_cast_t + sl.stored_damage_delay, stored_raw, stored_mit, dmg_code(cls)));
             }
         }
     }
 
-    let _ = (shadowflame_bonus, execute_damage);
     pools.expire_timed(duration);
+
+    let mut phantom_hit_count = 0i32;
+    if items.guinsoo_phantom_enabled != 0 && items.guinsoo_phantom_every > 0 {
+        let req = items.guinsoo_stacks_required.max(0) as usize;
+        let every = items.guinsoo_phantom_every as usize;
+        for i in 0..swing_times.len() {
+            if i >= req && (i - req) % every == 0 {
+                phantom_hit_count += 1;
+            }
+        }
+    }
 
     let mut written = 0u32;
     if let Some(buf) = events_out {
-        for (i, ev) in events.iter().take(buf.len()).enumerate() {
-            buf[i] = FightEventOut {
+        let mut push_out = |row: FightEventOut| {
+            if (written as usize) < buf.len() {
+                buf[written as usize] = row;
+                written += 1;
+            }
+        };
+        for ev in &events {
+            push_out(FightEventOut {
                 time: ev.time,
                 raw_damage: ev.raw,
                 mitigated_damage: ev.mitigated,
@@ -4150,8 +4394,147 @@ pub fn run_fight_rust(
                 baseline_eff_mr: ev.base_eff_mr,
                 cc_kind: ev.cc_kind,
                 cc_duration: ev.cc_duration,
-            };
-            written += 1;
+            });
+        }
+        if let Some((t_dh, dh_raw, dh_mit, dh_dcode)) = dark_harvest_ev {
+            push_out(FightEventOut {
+                time: t_dh,
+                raw_damage: dh_raw,
+                mitigated_damage: dh_mit,
+                damage_type: dh_dcode,
+                source_kind: 7,
+                source_id: 2,
+                baseline_eff_armor: base_eff_armor,
+                baseline_eff_mr: base_eff_mr,
+                ..Default::default()
+            });
+        }
+        if coup_bonus > 0.0 {
+            push_out(FightEventOut {
+                time: duration,
+                raw_damage: coup_bonus,
+                mitigated_damage: coup_bonus,
+                damage_type: 2,
+                source_kind: 7,
+                source_id: 23,
+                ..Default::default()
+            });
+        }
+        if cut_down_bonus > 0.0 {
+            push_out(FightEventOut {
+                time: duration,
+                raw_damage: cut_down_bonus,
+                mitigated_damage: cut_down_bonus,
+                damage_type: 2,
+                source_kind: 7,
+                source_id: 24,
+                ..Default::default()
+            });
+        }
+        if execute_damage > 0.0 {
+            push_out(FightEventOut {
+                time: duration,
+                raw_damage: execute_damage,
+                mitigated_damage: execute_damage,
+                damage_type: 2,
+                source_kind: 10,
+                source_id: 1,
+                baseline_eff_armor: base_eff_armor,
+                baseline_eff_mr: base_eff_mr,
+                ..Default::default()
+            });
+        }
+        if expose_weakness_bonus > 0.0 {
+            push_out(FightEventOut {
+                time: first_spellblade_time.unwrap_or(0.0),
+                raw_damage: expose_weakness_bonus,
+                mitigated_damage: expose_weakness_bonus,
+                damage_type: 2,
+                source_kind: 8,
+                source_id: 1,
+                ..Default::default()
+            });
+        }
+        if whole_amp_bonus > 0.0 {
+            push_out(FightEventOut {
+                time: duration,
+                raw_damage: whole_amp_bonus,
+                mitigated_damage: whole_amp_bonus,
+                damage_type: 2,
+                source_kind: 8,
+                source_id: 2,
+                ..Default::default()
+            });
+        }
+        if mandate_bonus > 0.0 {
+            push_out(FightEventOut {
+                time: immobilize_times.first().copied().unwrap_or(0.0),
+                raw_damage: mandate_bonus,
+                mitigated_damage: mandate_bonus,
+                damage_type: 1,
+                source_kind: 8,
+                source_id: 3,
+                ..Default::default()
+            });
+        }
+        if horizon_bonus > 0.0 {
+            push_out(FightEventOut {
+                time: duration,
+                raw_damage: horizon_bonus,
+                mitigated_damage: horizon_bonus,
+                damage_type: 2,
+                source_kind: 8,
+                source_id: 4,
+                ..Default::default()
+            });
+        }
+        for (sl_ord, t_det, s_raw, s_mit, dcode) in stored_records {
+            push_out(FightEventOut {
+                time: t_det,
+                raw_damage: s_raw,
+                mitigated_damage: s_mit,
+                damage_type: dcode,
+                source_kind: 9,
+                source_id: sl_ord,
+                is_ability: 1,
+                baseline_eff_armor: base_eff_armor,
+                baseline_eff_mr: base_eff_mr,
+                ..Default::default()
+            });
+        }
+        for &(si, ct) in &cast_times {
+            push_out(FightEventOut {
+                time: ct,
+                source_kind: 11,
+                source_id: si as u32,
+                ..Default::default()
+            });
+        }
+        for w in &shred_windows {
+            if w.armor_flat > 0.0 || w.armor_pct > 0.0 {
+                push_out(FightEventOut {
+                    time: w.start,
+                    cc_duration: (w.end - w.start).max(0.0),
+                    raw_damage: w.armor_flat,
+                    mitigated_damage: w.armor_pct,
+                    damage_type: 0,
+                    source_kind: 12,
+                    source_id: w.source_ord,
+                    ..Default::default()
+                });
+            }
+            if w.mr_flat > 0.0 || w.mr_pct > 0.0 {
+                push_out(FightEventOut {
+                    time: w.start,
+                    cc_duration: (w.end - w.start).max(0.0),
+                    raw_damage: w.mr_flat,
+                    mitigated_damage: w.mr_pct,
+                    damage_type: 1,
+                    source_kind: 12,
+                    source_id: w.source_ord,
+                    ..Default::default()
+                });
+            }
         }
     }
 
@@ -4169,5 +4552,7 @@ pub fn run_fight_rust(
         health_damage: pools.health_damage,
         overkill: pools.overkill,
         event_count: written,
+        phantom_hit_count,
+        shadowflame_bonus,
     }
 }

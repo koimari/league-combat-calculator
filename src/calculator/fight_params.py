@@ -12,7 +12,7 @@ from .cast_dependency import BASE_CAST_SLOTS, orderable_slots
 from .champions import get_custom_cast_order_refusal
 from .champions.skill_orders import get_ability_rank
 from .combat_events import parse_combat_events, parse_combat_events_mode
-from .fight.config import FightConfig
+from .fight_config import FightConfig
 from .fight_request_bounds import (
     _PUBLIC_FIGHT_MODES,
     DEFAULT_AUTO_ATTACK_UPTIME,

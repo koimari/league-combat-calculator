@@ -30,7 +30,13 @@ def evaluate_build(
 ) -> float:
     if work_counters is not None:
         work_counters.measured_proposals += 1
-    if fast_evaluator is not None and combat_context is None and objective == "total_damage" and not require_complete_timeline:
+    if (
+        fast_evaluator is not None
+        and run_fight is _DEFAULT_RUN_FIGHT
+        and combat_context is None
+        and objective in {"total_damage", "dps", "damage_per_gold", "effective_health"}
+        and not require_complete_timeline
+    ):
         if gold_budget is not None and _build_gold(items) > gold_budget:
             return float("-inf")
         fast_score = fast_evaluator.eval_items(items)

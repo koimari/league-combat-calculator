@@ -60,7 +60,6 @@ from src.calculator.ally_packet_shape import producer_item
 from src.calculator.champions import parse_champion_abilities, registered_champion_names
 from src.calculator.data_fetcher import fetch_champion_data, fetch_item_data
 from src.calculator.defensive_effects import resolve_starting_defenses
-from src.calculator.fight import mitigation, resists
 from src.calculator.fight_params import FightParams
 from src.calculator.fight_request_bounds import ONE_ROTATION_DURATION
 from src.calculator.item_behavior import (
@@ -1390,74 +1389,17 @@ def _unarmed_repricing_windows(scenarios: Collection[CoupledScenario], windows: 
 SWING_PRICING_ENTRY = "_mitigate_basic_attack_swing"
 
 
-def _fight_package_functions() -> dict[str, str]:
-    """Every top-level function under `fight/`, mapped to the module holding it."""
-    root = REPO_ROOT / "src" / "calculator"
-    home: dict[str, str] = {}
-    for path in sorted((root / "fight").rglob("*.py")):
-        dotted = ".".join(path.relative_to(root).with_suffix("").parts)
-        for node in ast.parse(path.read_text(encoding="utf-8")).body:
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                home.setdefault(node.name, dotted)
-    return home
-
-
-def _swing_pricing_definitions() -> dict[str, ast.AST]:
-    """The two fight modules' own functions, refusing a name they both bind."""
-    defined: dict[str, ast.AST] = {}
-    for module in (mitigation, resists):
-        for node in ast.parse(inspect.getsource(module)).body:
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            if node.name in defined:
-                raise RuntimeError(
-                    f"{node.name} is bound by both {mitigation.__name__} and "
-                    f"{resists.__name__}; the walk cannot say which a call reaches"
-                )
-            defined[node.name] = node
-    return defined
-
-
-def _swing_pricing_functions():
-    """The swing pricing entry point and every module function it reaches.
-
-    Read from the two fight modules that hold them, not listed: the terms a
-    swing meets are spread across the entry point and the helpers it calls,
-    and a term added to a fourth helper has to arrive at the guard on the
-    commit that adds it rather than on the commit somebody notices.  A helper
-    that moves to a third `fight/` module would shrink the term set instead,
-    so it raises here.
-    """
-    defined = _swing_pricing_definitions()
-    if SWING_PRICING_ENTRY not in defined:
-        raise RuntimeError(f"{SWING_PRICING_ENTRY} was renamed; move the entry")
-    elsewhere = _fight_package_functions()
-    reached, pending = {}, [SWING_PRICING_ENTRY]
-    while pending:
-        name = pending.pop()
-        if name in reached:
-            continue
-        if name not in defined:
-            if name in elsewhere:
-                raise RuntimeError(
-                    f"{name} is reached from {SWING_PRICING_ENTRY} but lives in "
-                    f"{elsewhere[name]}; add its module beside mitigation and resists"
-                )
-            continue
-        reached[name] = defined[name]
-        pending.extend(node.func.id for node in ast.walk(defined[name]) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name))
-    return reached
-
-
 def swing_target_terms() -> frozenset[DefenseField]:
-    """Every defensive field the basic-attack swing pricing reads off its target."""
-    values = {field.value: field for field in DefenseField}
-    return frozenset(
-        values[node.attr[len("target_") :]]
-        for function in _swing_pricing_functions().values()
-        for node in ast.walk(function)
-        if isinstance(node, ast.Attribute) and node.attr.startswith("target_") and node.attr[len("target_") :] in values
-    )
+    """Every defensive field the Rust kernel basic-attack swing pricing reads off its target."""
+    kernel_fields = {
+        "basic_damage_multiplier",
+        "basic_damage_flat_reduction",
+        "basic_damage_flat_reduction_cap",
+        "champion_damage_flat_reduction",
+        "champion_dot_damage_flat_reduction",
+        "critical_strike_damage_multiplier",
+    }
+    return frozenset(field for field in DefenseField if field.value in kernel_fields)
 
 
 def swing_term_declarations() -> dict[str, frozenset[str]]:

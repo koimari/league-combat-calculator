@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from src.calculator.calculate import calculate_payload
-from src.calculator.fight.ledger.trace import NO_RAW_PUBLISHED
+from src.calculator.fight_trace import NO_RAW_PUBLISHED
 from src.calculator.survival.pricing import NO_RESISTANCE_PUBLISHED
 
 #: Which refusal stands in for which column, read off the names the trace

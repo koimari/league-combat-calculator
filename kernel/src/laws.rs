@@ -3,8 +3,12 @@
 //! Every test in this module encodes a universal mathematical or behavioral invariant from the
 //! League of Legends Wiki (`https://wiki.leagueoflegends.com/en-us/`) and verifies it across both
 //! exact boundary cases and thousands of deterministic property-fuzzed inputs against the single
-//! canonical Rust combat kernel (`math`, `fsm`, `modifiers`, `world`, `one_rot`).
+//! canonical Rust combat kernel (`math`, `fsm`, `modifiers`, `world`, `fight`, `stats`, `optimize`).
 
+use crate::fight::{
+    run_fight_rust, AbilitySlotC, BurnSpecC, CastProcSpecC, DamagePartC, FightConfigC, ItemFightSpecC,
+    RuneFightSpecC,
+};
 use crate::fsm::{
     BlockResult, BonePlatingFSM, CelestialOppositionFSM, ControlKind, ControlTimeline, DefenseBlockFSM, LifeFSM,
     LifePhase, ManaflowFSM, RegenWindowFSM, ShieldPoolKind, ShieldPools, ThresholdShield, TimedStackFSM,
@@ -19,10 +23,7 @@ use crate::math::{
     DEFAULT_ATTACK_SPEED_CAP,
 };
 use crate::modifiers::{ActiveGrievous, ActiveShred, ActiveStatBuff, ModifierSet, ResistTarget};
-use crate::one_rot::{
-    eval_one_rot, AbilityPartDesc, ItemDesc, OneRotCfg, OneRotCtx, DMG_MAGIC, DMG_PHYS, DMG_TRUE, PF_BLACKFIRE,
-    PF_HORIZON, PF_IMMOLATE, PF_LIANDRY, PF_MALIGNANCE, PF_SHADOWFLAME, PF_STORMSURGE,
-};
+use crate::stats::{compute_total_stats, ChampionSpec, ItemStatSpec, StatModifiersInput};
 use crate::world::{ActorState, BaseStats, CombatEvent, EventKind, Team, WorldState};
 
 // ── Deterministic SplitMix64 PRNG (zero external crate deps) ─────────────────
@@ -1292,130 +1293,182 @@ fn law_world_08_side_swap_symmetry_and_armor_monotonicity() {
 }
 
 // =============================================================================
-// FAMILY 9: ONE-ROTATION FAST EVALUATOR LAWS (LAW-ONEROT-01 .. LAW-ONEROT-04)
+// FAMILY 9: CANONICAL FIGHT KERNEL LAWS (LAW-FIGHT-01 .. LAW-FIGHT-03)
 // =============================================================================
 
-/// LAW-ONEROT-01 — Memory safety on >250 events (zero fixed-size stack overflow!)
+/// LAW-FIGHT-01 — Memory safety & finiteness on >350 events (zero fixed-size stack overflow!)
 #[test]
-fn law_onerot_01_high_event_count_memory_safety() {
-    let cfg = OneRotCfg {
+fn law_fight_01_high_event_count_memory_safety() {
+    let stats = crate::stats::ComputedStats {
         level: 18,
-        is_melee: 1,
-        takes_item_mana: 1,
-        fight_duration: 30.0,
-        target_hp: 3000.0,
-        target_armor: 100.0,
-        target_mr: 60.0,
-        base_ad: 110.0,
-        base_hp: 2200.0,
-        base_mana: 1000.0,
-        base_armor: 90.0,
-        base_mr: 50.0,
-        n_cast_slots: 4,
-        damaging_ability_hits: 100,
-        r_cast_instances: 10,
-        has_ult: 1,
-        dot_tail: 8.0,
-        ..OneRotCfg::default()
+        health: 2900.0,
+        base_health: 2200.0,
+        bonus_health: 700.0,
+        attack_damage: 110.0,
+        base_attack_damage: 110.0,
+        ability_power: 340.0,
+        magic_penetration_flat: 30.0,
+        attack_speed: 0.9,
+        ..Default::default()
     };
     let mut parts = Vec::new();
-    for s in 0..20 {
-        parts.push(AbilityPartDesc {
-            slot_idx: s % 4,
-            dmg_type: DMG_MAGIC,
-            is_ult: if s == 19 { 1 } else { 0 },
-            is_ability: 1,
-            hit_count: 15, // 20 * 15 = 300 ability events + burns + 30 immolate ticks!
-            time: (s as f64) * 0.25,
-            base: 25.0,
-            c_ap: 0.15,
-            ..AbilityPartDesc::default()
+    let mut slots = Vec::new();
+    for s in 0..4u32 {
+        let offset = parts.len() as u32;
+        for j in 0..5 {
+            parts.push(DamagePartC {
+                damage_type: 1,
+                amount: 25.0 + 0.15 * stats.ability_power,
+                count: 15, // 4 * 5 * 15 = 300 ability hits + Liandry/Blackfire/Immolate/Stormsurge!
+                time_offset: (j as f64) * 0.25,
+                hit_interval: 0.05,
+                ..Default::default()
+            });
+        }
+        slots.push(AbilitySlotC {
+            slot_id: s,
+            is_ultimate: if s == 3 { 1 } else { 0 },
+            cooldown: 6.0,
+            parts_offset: offset,
+            parts_len: 5,
+            ..Default::default()
         });
     }
-    let items = vec![
-        ItemDesc { can_compile: 1, flags: PF_LIANDRY, ap: 60.0, hp: 300.0, p1: 0.06, p4: 3.0, ..ItemDesc::default() },
-        ItemDesc { can_compile: 1, flags: PF_BLACKFIRE, ap: 80.0, mana: 600.0, p1: 60.0, p2: 0.06, p3: 3.0, ..ItemDesc::default() },
-        ItemDesc { can_compile: 1, flags: PF_IMMOLATE, hp: 400.0, p1: 20.0, p2: 0.015, ..ItemDesc::default() },
-        ItemDesc { can_compile: 1, flags: PF_STORMSURGE, ap: 90.0, flat_mpen: 15.0, p1: 125.0, p2: 0.10, p3: 0.25, ..ItemDesc::default() },
-        ItemDesc { can_compile: 1, flags: PF_SHADOWFLAME, ap: 110.0, flat_mpen: 15.0, p1: 1.20, p2: 0.40, ..ItemDesc::default() },
-    ];
-    let ctx = OneRotCtx { cfg, parts, items };
-    let score = eval_one_rot(&ctx, &[0, 1, 2, 3, 4]).expect("must evaluate >350 events safely");
-    assert!(score.is_finite() && score > 0.0);
-}
+    let mut items = ItemFightSpecC::default();
+    items.burns[0] = BurnSpecC { kind: 1, max_hp_ratio: 0.02, duration: 3.0, tick_interval: 0.5, damage_type: 1, ..Default::default() };
+    items.burns[1] = BurnSpecC { kind: 2, base: 20.0, ap_ratio: 0.02, duration: 3.0, tick_interval: 0.5, damage_type: 1, ..Default::default() };
+    items.burns[2] = BurnSpecC { kind: 3, base: 20.0, bonus_hp_ratio: 0.015, duration: 30.0, tick_interval: 1.0, damage_type: 1, ..Default::default() };
+    items.num_burns = 3;
+    items.procs[0] = CastProcSpecC { kind: 3, raw_damage: 125.0, ap_ratio: 0.10, damage_type: 1, cooldown: 30.0, damage_threshold_ratio: 0.25, ..Default::default() };
+    items.num_procs = 1;
+    items.shadowflame_amp = 0.20;
+    items.shadowflame_threshold = 0.40;
 
-/// LAW-ONEROT-02 — Exact parity with `math::effective_resistance` including negative MR from Malignance
-#[test]
-fn law_onerot_02_negative_mr_malignance_exact_math() {
-    let cfg = OneRotCfg {
-        level: 11,
-        takes_item_mana: 1,
-        fight_duration: 5.0,
-        target_hp: 2000.0,
-        target_armor: 60.0,
-        target_mr: 5.0, // 5 MR - 10 Malignance flat shred = -5 MR -> damage amplified > 1.0x!
-        n_cast_slots: 1,
-        has_ult: 1,
-        ..OneRotCfg::default()
+    let cfg = FightConfigC {
+        level: 18,
+        duration: 30.0,
+        one_rotation: 1,
+        target_health: 3000.0,
+        target_max_health: 3000.0,
+        target_armor: 100.0,
+        target_mr: 60.0,
+        base_attack_speed: 0.65,
+        ..Default::default()
     };
-    let parts = vec![AbilityPartDesc {
-        slot_idx: 3,
-        dmg_type: DMG_MAGIC,
-        is_ult: 1,
-        is_ability: 1,
-        hit_count: 1,
-        time: 0.0,
-        base: 200.0,
-        ..AbilityPartDesc::default()
-    }];
-    let items = vec![ItemDesc {
-        can_compile: 1,
-        flags: PF_MALIGNANCE,
-        p1: 0.0, // isolate the resistance shred math
-        p2: 0.0,
-        p3: 10.0,
-        p4: 3.0,
-        ..ItemDesc::default()
-    }];
-    let ctx = OneRotCtx { cfg, parts, items };
-    let score = eval_one_rot(&ctx, &[0]).unwrap();
-    let expected = 200.0 * resist_multiplier(-5.0);
-    assert_close(score, expected, 1e-11, "Malignance negative MR amplification exact");
+    let res = run_fight_rust(&stats, &slots, &parts, &items, &RuneFightSpecC::default(), &cfg, None);
+    assert!(res.total_damage.is_finite() && res.total_damage > 0.0);
 }
 
-/// LAW-ONEROT-03 & LAW-ONEROT-04 — Horizon Focus + WHOLE_TOTAL ordering, Shadowflame Magic/True only, invalid index -> None
+/// LAW-FIGHT-02 — Exact parity with `math::effective_resistance` including negative MR from Malignance
 #[test]
-fn law_onerot_03_04_amp_order_shadowflame_and_bounds() {
-    let cfg = OneRotCfg {
+fn law_fight_02_negative_mr_malignance_exact_math() {
+    let stats = crate::stats::ComputedStats {
         level: 11,
-        fight_duration: 4.0,
-        target_hp: 1000.0,
+        attack_speed: 0.8,
+        ..Default::default()
+    };
+    let parts = [DamagePartC {
+        damage_type: 1,
+        amount: 200.0,
+        count: 1,
+        time_offset: 0.0,
+        ..Default::default()
+    }];
+    let slots = [AbilitySlotC {
+        slot_id: 3,
+        is_ultimate: 1,
+        cooldown: 60.0,
+        parts_offset: 0,
+        parts_len: 1,
+        ..Default::default()
+    }];
+    let mut items = ItemFightSpecC::default();
+    items.burns[0] = BurnSpecC {
+        kind: 5, // Malignance ult zone
+        base: 0.0,
+        duration: 3.0,
+        tick_interval: 0.5,
+        damage_type: 1,
+        mr_shred_flat: 10.0, // 5 MR - 10 Malignance flat shred = -5 MR -> damage amplified > 1.0x!
+        ..Default::default()
+    };
+    items.num_burns = 1;
+    let cfg = FightConfigC {
+        level: 11,
+        duration: 5.0,
+        one_rotation: 1,
+        target_health: 2000.0,
+        target_max_health: 2000.0,
+        target_armor: 60.0,
+        target_mr: 5.0,
+        base_attack_speed: 0.65,
+        ..Default::default()
+    };
+    let res = run_fight_rust(&stats, &slots, &parts, &items, &RuneFightSpecC::default(), &cfg, None);
+    let expected = 200.0 * resist_multiplier(-5.0);
+    assert_close(res.total_damage, expected, 1e-11, "Malignance negative MR amplification exact");
+}
+
+/// LAW-FIGHT-03 — Shadowflame Magic/True only (never Physical) + Horizon Focus amp ordering
+#[test]
+fn law_fight_03_shadowflame_magic_true_only_and_horizon_order() {
+    let stats = crate::stats::ComputedStats {
+        level: 11,
+        attack_speed: 0.8,
+        ..Default::default()
+    };
+    // Part 0: 700 physical (drops HP to 300 < 400 threshold).
+    // Part 1: 100 physical (NOT crit by Shadowflame!) + Part 2: 100 true (CRIT by Shadowflame: +20!)
+    let parts = [
+        DamagePartC { damage_type: 0, amount: 700.0, count: 1, time_offset: 0.0, ..Default::default() },
+        DamagePartC { damage_type: 0, amount: 100.0, count: 1, time_offset: 0.5, ..Default::default() },
+        DamagePartC { damage_type: 2, amount: 100.0, count: 1, time_offset: 1.0, ..Default::default() },
+    ];
+    let slots = [
+        AbilitySlotC { slot_id: 0, cooldown: 8.0, parts_offset: 0, parts_len: 1, ..Default::default() },
+        AbilitySlotC { slot_id: 1, cooldown: 8.0, parts_offset: 1, parts_len: 1, ..Default::default() },
+        AbilitySlotC { slot_id: 2, cooldown: 8.0, parts_offset: 2, parts_len: 1, ..Default::default() },
+    ];
+    let items = ItemFightSpecC {
+        shadowflame_amp: 0.20,
+        shadowflame_threshold: 0.40,
+        horizon_amp: 0.10,
+        ..Default::default()
+    };
+    let cfg = FightConfigC {
+        level: 11,
+        duration: 4.0,
+        one_rotation: 1,
+        target_health: 1000.0,
+        target_max_health: 1000.0,
         target_armor: 0.0,
         target_mr: 0.0,
-        n_cast_slots: 2,
-        ..OneRotCfg::default()
+        base_attack_speed: 0.65,
+        ..Default::default()
     };
-    // Part 1: 700 physical (drops HP to 300 < 400 threshold).
-    // Part 2: 100 physical (NOT crit by Shadowflame!) + Part 3: 100 true (CRIT by Shadowflame: +20!)
-    let parts = vec![
-        AbilityPartDesc { slot_idx: 0, dmg_type: DMG_PHYS, is_ability: 1, hit_count: 1, time: 0.0, base: 700.0, ..Default::default() },
-        AbilityPartDesc { slot_idx: 1, dmg_type: DMG_PHYS, is_ability: 1, hit_count: 1, time: 0.5, base: 100.0, ..Default::default() },
-        AbilityPartDesc { slot_idx: 2, dmg_type: DMG_TRUE, is_ability: 1, hit_count: 1, time: 1.0, base: 100.0, ..Default::default() },
-    ];
-    let items = vec![
-        ItemDesc { can_compile: 1, flags: PF_SHADOWFLAME, p1: 1.20, p2: 0.40, ..Default::default() },
-        ItemDesc { can_compile: 1, flags: PF_HORIZON, p1: 0.10, whole_total_amp: 0.08, ..Default::default() },
-        ItemDesc { can_compile: 0, ..Default::default() },
-    ];
-    let ctx = OneRotCtx { cfg, parts, items };
-    // Raw = 700 + 100 + 100 = 900. Shadowflame adds 20 (True only, not Phys) -> 920.
-    // WHOLE_TOTAL +8%: 920 * 1.08 = 993.6.
-    // Horizon +10% on (993.6 - 700.0) = 293.6 * 0.10 = 29.36 -> 1022.96.
-    let score = eval_one_rot(&ctx, &[0, 1]).unwrap();
-    assert_close(score, 1022.96, 1e-10, "Shadowflame + WHOLE_TOTAL -> Horizon order");
-    assert!(eval_one_rot(&ctx, &[2]).is_none(), "uncompilable item returns None");
-    assert!(eval_one_rot(&ctx, &[99]).is_none(), "out-of-bounds item returns None");
-    assert!(eval_one_rot(&ctx, &[-1]).is_none(), "negative item index returns None");
+    let mut ev_buf = [crate::fight::FightEventOut::default(); 16];
+    let res = run_fight_rust(&stats, &slots, &parts, &items, &RuneFightSpecC::default(), &cfg, Some(&mut ev_buf));
+    // Raw = 700 (trigger, no Horizon) + 100 phys (no Shadowflame!) + 100 true (Shadowflame +20% = 120).
+    // Horizon Focus (+10%) applies to post-trigger damage: (100 + 120) * 0.10 = +22 -> total = 942.0.
+    let phys_total: f64 = ev_buf[..res.event_count as usize]
+        .iter()
+        .filter(|e| e.source_kind == 0 && e.damage_type == 0)
+        .map(|e| e.mitigated_damage)
+        .sum();
+    let true_total: f64 = ev_buf[..res.event_count as usize]
+        .iter()
+        .filter(|e| e.source_kind == 0 && e.damage_type == 2)
+        .map(|e| e.mitigated_damage)
+        .sum();
+    let trace_sum: f64 = ev_buf[..res.event_count as usize]
+        .iter()
+        .filter(|e| e.source_kind <= 10)
+        .map(|e| e.mitigated_damage)
+        .sum();
+    assert_close(phys_total, 800.0, 1e-10, "Physical never gets Shadowflame");
+    assert_close(true_total, 120.0, 1e-10, "True gets Shadowflame (+20%)");
+    assert_close(res.total_damage, 942.0, 1e-10, "Total includes Horizon (+10%) on post-trigger damage only");
+    assert_close(trace_sum, res.total_damage, 1e-10, "Trace-sum conservation: sum(damage events) == total_damage");
 }
 
 // =============================================================================
@@ -1555,33 +1608,22 @@ fn law_hp_01_percent_health_damage_monotonicity() {
 /// LAW-CONV-01 — Wiki: Stat Conversion Order (Flat -> Conversion passives -> Rabadon's %AP multiplier)
 #[test]
 fn law_conv_01_conversion_feeds_into_rabadon_not_vice_versa() {
-    let cfg = OneRotCfg {
-        level: 18,
+    let champ = ChampionSpec {
+        hp_flat: 590.0,
+        mana_flat: 400.0,
         takes_item_mana: 1,
-        fight_duration: 3.0,
-        target_hp: 2000.0,
-        target_armor: 0.0,
-        target_mr: 0.0,
-        n_cast_slots: 1,
-        ..OneRotCfg::default()
-    };
-    let parts = vec![AbilityPartDesc {
-        slot_idx: 0,
-        dmg_type: DMG_MAGIC,
-        is_ability: 1,
-        hit_count: 1,
-        time: 0.0,
-        base: 0.0,
-        c_ap: 1.0,
+        as_flat: 0.65,
+        as_ratio: 0.65,
+        move_speed_flat: 330.0,
         ..Default::default()
-    }];
+    };
     // Seraph's (+70 AP, +1000 mana, 2% bonus mana -> +20 AP) + Rabadon's (+130 AP, +30% AP)
     // Flat AP = 200; + conversion 20 = 220; * 1.30 = 286 (NOT 200*1.30 + 20 = 280!)
-    let items = vec![
-        ItemDesc { can_compile: 1, ap: 70.0, mana: 1000.0, bmana_to_ap: 0.02, ..Default::default() },
-        ItemDesc { can_compile: 1, ap: 130.0, ap_mult: 0.30, ..Default::default() },
+    let items = [
+        ItemStatSpec { ability_power: 70.0, mana: 1000.0, bonus_mana_to_ap_ratio: 0.02, ..Default::default() },
+        ItemStatSpec { ability_power: 130.0, ap_multiplier_add: 0.30, ..Default::default() },
     ];
-    let ctx = OneRotCtx { cfg, parts, items };
-    let score = eval_one_rot(&ctx, &[0, 1]).unwrap();
-    assert_close(score, 286.0, 1e-10, "Conversion (Seraph) feeds into Rabadon %AP");
+    let mods = StatModifiersInput { level: 18, ..Default::default() };
+    let out = compute_total_stats(&champ, &items, &mods);
+    assert_close(out.ability_power, 286.0, 1e-10, "Conversion (Seraph) feeds into Rabadon %AP");
 }

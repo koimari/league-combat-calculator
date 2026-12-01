@@ -6,7 +6,7 @@ from typing import Any
 from . import item_effects, minion_stats
 from .auto_attack_policy import AUTO_ATTACK_UPTIME_MODE_CALCULATED
 from .cast_dependency import BASE_CAST_SLOTS
-from .fight.config import MINION_SOURCED_TARGET_FIELDS, sourced_minion_target
+from .fight_config import MINION_SOURCED_TARGET_FIELDS, sourced_minion_target
 from .rank_allocation import SPECIAL_CHAMPIONS, rank_rules
 from .request_parsing import request_string
 

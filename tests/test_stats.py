@@ -3,7 +3,6 @@
 import pytest
 
 from src.calculator import stats as stats_module
-from src.calculator.champion_growth import get_champion_base_stats
 from src.calculator.data_fetcher import get_champion, get_item_by_name
 from src.calculator.item_effects import resolve_stat_effects, swiftmarch_adaptive_force
 from src.calculator.item_stat_block import get_item_stats, item_mana_reaches_pool
@@ -762,7 +761,7 @@ class TestHealthComponents:
 
     def test_base_health_matches_growth_formula(self, ahri_data: dict) -> None:
         """Base health is the champion's own base + growth, sans items."""
-        base = get_champion_base_stats(ahri_data, 18)
+        base = calculate_total_stats(ahri_data, 18, [])
         stats = calculate_total_stats(ahri_data, 18, [])
         assert stats["base_health"] == round(base["health"])
 

@@ -477,6 +477,24 @@ pub fn run_survival_walk_rust(
     inits: &[SurvivalActorInit],
     actions_in: &[SurvivalActionC],
 ) -> Vec<SurvivalActorOut> {
+    run_survival_walk_rust_ex(duration, inits, actions_in, None)
+}
+
+pub fn run_survival_walk_rust_ex(
+    duration: f64,
+    inits: &[SurvivalActorInit],
+    actions_in: &[SurvivalActionC],
+    mut out_applied: Option<&mut [f64]>,
+) -> Vec<SurvivalActorOut> {
+    let mut write_applied = |slot: i32, val: f64| {
+        if slot >= 0 {
+            if let Some(buf) = out_applied.as_deref_mut() {
+                if (slot as usize) < buf.len() {
+                    buf[slot as usize] += val;
+                }
+            }
+        }
+    };
     let mut actors: Vec<ActorState> = inits.iter().copied().map(ActorState::from_init).collect();
     let mut slot_applied: HashSet<i32> = HashSet::new();
     let mut aidx_applied: HashSet<i32> = HashSet::new();
@@ -751,6 +769,7 @@ pub fn run_survival_walk_rust(
                 let exp = if act.duration > 0.0 { Some(t + act.duration) } else { None };
                 s.pools.grant(amt, pool, exp, false);
                 s.support_shield_received += amt;
+                write_applied(act.event_slot, amt);
             }
             mark_applied(&act, &mut slot_applied, &mut aidx_applied);
             continue;
@@ -828,6 +847,7 @@ pub fn run_survival_walk_rust(
             s.healing_received += applied;
             s.overhealing += over;
             s.healing_reduced += reduced;
+            write_applied(act.event_slot, applied);
             if over > 0.0 && act.overheal_to_shield != 0 {
                 let cap = if act.overheal_shield_cap > 0.0 {
                     act.overheal_shield_cap
@@ -1125,8 +1145,10 @@ pub fn run_survival_walk_rust(
         }
 
         // Credit attacker damage_dealt
+        let total_dealt = outcome.absorbed + outcome.applied_to_health + rider_dealt;
+        write_applied(act.event_slot, total_dealt);
         if act.attacker >= 0 && (act.attacker as usize) < actors.len() {
-            actors[act.attacker as usize].damage_dealt += outcome.absorbed + outcome.applied_to_health + rider_dealt;
+            actors[act.attacker as usize].damage_dealt += total_dealt;
         }
 
         // Reactive shield (Armored Advance / Chainlaced Crushers)

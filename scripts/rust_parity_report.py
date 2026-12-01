@@ -470,7 +470,9 @@ def measure_survival_parity() -> None:
                     celestial_linger=float(d.incoming_damage_linger),
                     celestial_cooldown=float(d.incoming_damage_cooldown),
                     reactive_shield_amount=float(d.reactive_shield_amount),
-                    reactive_shield_damage_type=(1 if d.reactive_shield_damage_type == "physical" else (2 if d.reactive_shield_damage_type == "magic" else 0)),
+                    reactive_shield_damage_type=(
+                        1 if d.reactive_shield_damage_type == "physical" else (2 if d.reactive_shield_damage_type == "magic" else 0)
+                    ),
                     reactive_shield_duration=float(d.reactive_shield_duration),
                     reactive_shield_cooldown=float(d.reactive_shield_cooldown),
                     ichorshield_cap=float(d.bloodthirster_shield_cap),

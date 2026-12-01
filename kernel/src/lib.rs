@@ -6,7 +6,6 @@ pub mod fight;
 pub mod fsm;
 pub mod math;
 pub mod modifiers;
-pub mod one_rot;
 pub mod optimize;
 pub mod stats;
 pub mod survival;
@@ -28,10 +27,9 @@ use crate::fight::{
     run_fight_rust, AbilitySlotC, DamagePartC, FightConfigC, FightEventOut, FightResultC, ItemFightSpecC,
     RuneFightSpecC,
 };
-use crate::one_rot::{eval_one_rot, AbilityPartDesc, ItemDesc, OneRotCfg, OneRotCtx};
 use crate::optimize::{eval_build_batch, PartScalingC, PoolItemC};
 use crate::stats::{compute_total_stats, ChampionSpec, ComputedStats, ItemStatSpec, StatModifiersInput};
-use crate::survival::{run_survival_walk_rust, SurvivalActionC, SurvivalActorInit, SurvivalActorOut};
+use crate::survival::{run_survival_walk_rust, run_survival_walk_rust_ex, SurvivalActionC, SurvivalActorInit, SurvivalActorOut};
 
 // ── C ABI exports for zero-dependency Python ctypes bridge ───────────────────
 
@@ -118,79 +116,6 @@ pub extern "C" fn lcc_effective_cooldown(base_cd: f64, ability_haste: f64) -> f6
 #[no_mangle]
 pub extern "C" fn lcc_resolve_move_speed(flat_ms: f64, percent_ms: f64) -> f64 {
     resolve_move_speed(flat_ms, percent_ms)
-}
-
-/// Allocate an opaque OneRotCtx for fast optimizer evaluation.
-///
-/// # Safety
-/// `cfg`, `parts` (len `n_parts`), and `items` (len `n_items`) must be valid non-null pointers.
-#[no_mangle]
-pub unsafe extern "C" fn lcc_one_rot_create(
-    cfg: *const OneRotCfg,
-    parts: *const AbilityPartDesc,
-    n_parts: usize,
-    items: *const ItemDesc,
-    n_items: usize,
-) -> *mut OneRotCtx {
-    if cfg.is_null() || (n_parts > 0 && parts.is_null()) || (n_items > 0 && items.is_null()) {
-        return std::ptr::null_mut();
-    }
-    let cfg_val = unsafe { *cfg };
-    let parts_vec = if n_parts == 0 {
-        Vec::new()
-    } else {
-        unsafe { std::slice::from_raw_parts(parts, n_parts) }.to_vec()
-    };
-    let items_vec = if n_items == 0 {
-        Vec::new()
-    } else {
-        unsafe { std::slice::from_raw_parts(items, n_items) }.to_vec()
-    };
-    Box::into_raw(Box::new(OneRotCtx {
-        cfg: cfg_val,
-        parts: parts_vec,
-        items: items_vec,
-    }))
-}
-
-/// Free an opaque OneRotCtx allocated by `lcc_one_rot_create`.
-///
-/// # Safety
-/// `ctx` must be a pointer previously returned by `lcc_one_rot_create` and not yet freed.
-#[no_mangle]
-pub unsafe extern "C" fn lcc_one_rot_free(ctx: *mut OneRotCtx) {
-    if !ctx.is_null() {
-        drop(unsafe { Box::from_raw(ctx) });
-    }
-}
-
-/// Evaluate a build of `n_sel` item indices on `ctx`. Returns `1` on success (writing `*out_score`), `0` on fallback.
-///
-/// # Safety
-/// `ctx`, `out_score`, and `idxs` (if `n_sel > 0`) must be valid pointers.
-#[no_mangle]
-pub unsafe extern "C" fn lcc_one_rot_eval(
-    ctx: *const OneRotCtx,
-    idxs: *const i32,
-    n_sel: usize,
-    out_score: *mut f64,
-) -> i32 {
-    if ctx.is_null() || out_score.is_null() || (n_sel > 0 && idxs.is_null()) {
-        return 0;
-    }
-    let ctx_ref = unsafe { &*ctx };
-    let slice = if n_sel == 0 {
-        &[]
-    } else {
-        unsafe { std::slice::from_raw_parts(idxs, n_sel) }
-    };
-    match eval_one_rot(ctx_ref, slice) {
-        Some(score) => {
-            unsafe { *out_score = score };
-            1
-        }
-        None => 0,
-    }
 }
 
 /// Compute complete pre-combat stats in Rust. Returns 1 on success, 0 on null pointer.
@@ -309,6 +234,38 @@ pub unsafe extern "C" fn lcc_run_survival_walk(
     let init_slice = if n_actors == 0 { &[] } else { unsafe { std::slice::from_raw_parts(inits, n_actors) } };
     let act_slice = if n_actions == 0 { &[] } else { unsafe { std::slice::from_raw_parts(actions, n_actions) } };
     let res = run_survival_walk_rust(duration, init_slice, act_slice);
+    if !res.is_empty() {
+        unsafe { std::ptr::copy_nonoverlapping(res.as_ptr(), out, res.len()) };
+    }
+    res.len() as i32
+}
+
+/// Extended 5v5 survival walk that also writes per-event-slot applied amounts.
+///
+/// # Safety
+/// Pointer arguments must be valid for their declared lengths.
+#[no_mangle]
+pub unsafe extern "C" fn lcc_run_survival_walk_ex(
+    duration: f64,
+    inits: *const SurvivalActorInit,
+    n_actors: usize,
+    actions: *const SurvivalActionC,
+    n_actions: usize,
+    out: *mut SurvivalActorOut,
+    out_applied: *mut f64,
+    n_slots: usize,
+) -> i32 {
+    if (n_actors > 0 && (inits.is_null() || out.is_null())) || (n_actions > 0 && actions.is_null()) {
+        return -1;
+    }
+    let init_slice = if n_actors == 0 { &[] } else { unsafe { std::slice::from_raw_parts(inits, n_actors) } };
+    let act_slice = if n_actions == 0 { &[] } else { unsafe { std::slice::from_raw_parts(actions, n_actions) } };
+    let app_opt = if !out_applied.is_null() && n_slots > 0 {
+        Some(unsafe { std::slice::from_raw_parts_mut(out_applied, n_slots) })
+    } else {
+        None
+    };
+    let res = run_survival_walk_rust_ex(duration, init_slice, act_slice, app_opt);
     if !res.is_empty() {
         unsafe { std::ptr::copy_nonoverlapping(res.as_ptr(), out, res.len()) };
     }
