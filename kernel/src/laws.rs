@@ -1627,3 +1627,66 @@ fn law_conv_01_conversion_feeds_into_rabadon_not_vice_versa() {
     let out = compute_total_stats(&champ, &items, &mods);
     assert_close(out.ability_power, 286.0, 1e-10, "Conversion (Seraph) feeds into Rabadon %AP");
 }
+
+/// LAW-FIGHT-04 — Wiki: Lethal_Tempo max-stack adaptive bolts MUST be mitigated by target Armor/MR
+#[test]
+fn law_fight_04_lethal_tempo_bolt_wiki_mitigated() {
+    use crate::autos::WindupSpec;
+    use crate::fight::FightEventOut;
+    let stats = crate::stats::ComputedStats {
+        health: 2200.0,
+        attack_damage: 120.0,
+        base_attack_damage: 100.0,
+        bonus_attack_damage: 20.0,
+        attack_speed: 1.5,
+        attack_speed_ratio: 0.65,
+        bonus_attack_speed: 100.0,
+        level: 18,
+        is_melee: 1,
+        ..Default::default()
+    };
+    let runes = RuneFightSpecC {
+        keystone_kind: 11, // Lethal Tempo
+        ks_bonus_as_pct: 6.0,
+        ks_max_stacks: 6,
+        ks_stack_duration: 6.0,
+        ks_expiry_step: 1.0,
+        ks_bolt_raw: 30.0,
+        ks_bolt_as_scale: 0.0,
+        ks_dmg_type: 0, // Physical adaptive
+        ..Default::default()
+    };
+    let items = ItemFightSpecC::default();
+    let make_cfg = |armor: f64| FightConfigC {
+        level: 18,
+        duration: 10.0,
+        auto_attacks_only: 1,
+        auto_attack_uptime: 1.0,
+        deterministic: 1,
+        clip_to_window: 1,
+        target_health: 5000.0,
+        target_max_health: 5000.0,
+        target_armor: armor,
+        target_mr: 0.0,
+        windup: WindupSpec { percent: 0.2, modifier: 1.0, base_attack_speed: 0.65 },
+        base_attack_speed: 0.65,
+        lethal_bolt_unmitigated: 0,
+        ..Default::default()
+    };
+    let mut ev0 = vec![FightEventOut::default(); 64];
+    let mut ev100 = vec![FightEventOut::default(); 64];
+    let r0 = run_fight_rust(&stats, &[], &[], &items, &runes, &make_cfg(0.0), Some(&mut ev0));
+    let r100 = run_fight_rust(&stats, &[], &[], &items, &runes, &make_cfg(100.0), Some(&mut ev100));
+    let bolt_0: f64 = ev0[..r0.event_count as usize]
+        .iter()
+        .filter(|e| e.source_kind == 7 && e.source_id == 11)
+        .map(|e| e.mitigated_damage)
+        .sum();
+    let bolt_100: f64 = ev100[..r100.event_count as usize]
+        .iter()
+        .filter(|e| e.source_kind == 7 && e.source_id == 11)
+        .map(|e| e.mitigated_damage)
+        .sum();
+    assert!(bolt_0 > 0.0, "Lethal Tempo must fire bolts at 6 stacks");
+    assert_close(bolt_100, bolt_0 * 0.5, 1e-6, "100 armor halves physical Lethal Tempo bolt damage");
+}

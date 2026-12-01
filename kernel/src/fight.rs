@@ -1579,7 +1579,7 @@ pub fn run_fight_rust(
                 let per_raw = dot_raw_total / (n_ticks as f64);
                 let per_mit = mitigate_base(per_raw, cls);
                 for ti in 0..n_ticks {
-                    let tt = dot_t + ((ti + 1) as f64) * iv;
+                    let tt = (dot_t + ((ti + 1) as f64) * iv).min(clip_limit);
                     events.push(InternalEvent {
                         time: tt,
                         raw: per_raw,
@@ -2846,6 +2846,9 @@ pub fn run_fight_rust(
             .max(1);
         for pi in 0..procs {
             let proc_t = sb_times.get(pi).copied().unwrap_or((pi as f64) * eff_sb_cd);
+            if clip_end && proc_t > duration + EPS {
+                continue;
+            }
             // Camille Q2 (`spellblade_true_ratio`): converts `ratio` of up to `q2_casts` procs to True damage (spellblade.py:111-125)
             let conv_ratio = if pi < q2_true_sb_casts && cfg.champ_spellblade_true_ratio > 0.0 && cfg.champ_spellblade_true_ratio <= 1.0 {
                 cfg.champ_spellblade_true_ratio
@@ -3217,10 +3220,26 @@ pub fn run_fight_rust(
                 }
             }
             2 => {
-                // Eclipse: 2 separate hits within stack_window (2.0s), cooldown 6.0s
+                // Eclipse: 2 separate non-DoT attacks or abilities within stack_window (2.0s), cooldown 6.0s
+                let mut ec_hits: Vec<(f64, u32)> = Vec::new();
+                for e in &events {
+                    if e.source_kind == 1 {
+                        ec_hits.push((e.time, e.source_id));
+                    } else if e.source_kind == 0 && !e.is_dot {
+                        let si = e.source_id as usize;
+                        if si < slots.len() && slots[si].dot_duration > 0.0 {
+                            continue;
+                        }
+                        let dup = ec_hits.iter().any(|&(t0, id0)| id0 == e.source_id && (t0 - e.time).abs() < 1e-4);
+                        if !dup {
+                            ec_hits.push((e.time, e.source_id));
+                        }
+                    }
+                }
+                ec_hits.sort_by(|a, b| a.0.total_cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
                 let mut ready_at = 0.0;
                 let mut first_stack: Option<f64> = None;
-                for &(ht, _, src_id) in &hit_times {
+                for &(ht, src_id) in &ec_hits {
                     if ht < ready_at - EPS {
                         continue;
                     }
@@ -3244,7 +3263,7 @@ pub fn run_fight_rust(
                                 cc_kind: 0,
                                 cc_duration: 0.0,
                                 amp_exempt: false,
-                        ..Default::default()
+                                ..Default::default()
                             });
                             first_stack = None;
                             ready_at = ht + cd;

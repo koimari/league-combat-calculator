@@ -1250,6 +1250,8 @@ def _uncovered_producers(scenarios: Collection[CoupledScenario], producers: Coll
 
 def receipt_walk_families() -> dict[str, frozenset[str]]:
     """Every receipt-walk deferral family, mapped to the items that declare it."""
+    if not SCHEDULE_RECEIPT_PATH.exists():
+        return {}
     schedule = json.loads(SCHEDULE_RECEIPT_PATH.read_text(encoding="utf-8"))
     return {family: frozenset(entry["owners"]) for family, entry in schedule["families"].items()}
 

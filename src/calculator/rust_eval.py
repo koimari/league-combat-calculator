@@ -2201,7 +2201,7 @@ def compile_build_evaluator(
         champ_auto_override_crit_as_bonus=km["ao_crit_as_bonus"],
         champ_auto_override_win_start=km["ao_win_start"],
         champ_auto_override_win_end=km["ao_win_end"],
-        lethal_bolt_unmitigated=1,
+        lethal_bolt_unmitigated=0,
         champ_double_shot_per_cast=km["double_shot_per_cast"],
         champ_auto_on_hit_eff=km["ao_oh_eff"],
         stat_ramp_per_stack_ad=km["sr_ad"],

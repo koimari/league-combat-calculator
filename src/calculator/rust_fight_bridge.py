@@ -846,7 +846,7 @@ def run_fight_full(
         champ_auto_override_win_end=km["ao_win_end"],
         num_extra_as_windows=n_extra,
         extra_as_windows=extra_as,
-        lethal_bolt_unmitigated=1,
+        lethal_bolt_unmitigated=0,
         champ_double_shot_per_cast=km["double_shot_per_cast"],
         champ_auto_on_hit_eff=km["ao_oh_eff"],
         stat_ramp_per_stack_ad=km["sr_ad"],
@@ -993,6 +993,44 @@ def run_fight_full(
             {"time": round(float(ev.time), 6), "slot": ev.slot, "name": str(ability_damages.get(ev.slot, {}).get("name", ev.slot))}
             for ev in actor_evs
         ]
+
+    # Stamp 1-based per-slot ordinal, cast_id, and target_id on every cast_timeline row
+    slot_ordinals: dict[str, int] = {}
+    target_tag = f"target:{config.roster_target_index}"
+    for ce in cast_timeline:
+        s = str(ce["slot"])
+        nxt = slot_ordinals.get(s, 0) + 1
+        slot_ordinals[s] = nxt
+        ce["ordinal"] = nxt
+        ce["cast_id"] = f"{s}:{nxt}"
+        ce["target_id"] = target_tag
+
+    if cname == "Rengar":
+        fero = 0
+        f_events: list[dict[str, Any]] = []
+        for ce in cast_timeline:
+            s = str(ce["slot"])
+            if s not in ("Q", "W", "E"):
+                continue
+            if fero >= 4:
+                f_events.append(
+                    {"time": ce["time"], "slot": s, "ordinal": ce["ordinal"], "empowered": True, "stacks_before": fero, "stacks_after": 0}
+                )
+                fero = 0
+            else:
+                nxt_f = min(4, fero + 1)
+                f_events.append(
+                    {
+                        "time": ce["time"],
+                        "slot": s,
+                        "ordinal": ce["ordinal"],
+                        "empowered": False,
+                        "stacks_before": fero,
+                        "stacks_after": nxt_f,
+                    }
+                )
+                fero = nxt_f
+        breakdown["ferocity"] = {"name": "Unseen Predator (Ferocity)", "informational": True, "stack_events": f_events}
 
     # Emit exact authored/declared control_events from ability specs (covers zero-damage CC slots like Lulu W / Nasus W / Elise E / Rammus E / Zilean E)
     ctrl_casts = (
@@ -1250,6 +1288,21 @@ def run_fight_full(
             res_spent = auth_cost
             res_rem = max(0.0, max_m - res_spent)
 
+    res_ledger: dict[str, Any] = {"kind": "mana" if float(champion_stats.get("max_mana", 0.0)) > 0.0 else "none"}
+    if "Catalyst of Aeons" in equipped and res_ledger["kind"] == "mana":
+        cat_eff = ITEM_EFFECTS.get("Catalyst of Aeons", {})
+        h_ratio = float(cat_eff.get("mana_spent_heal_ratio", 0.25))
+        h_cap = float(cat_eff.get("mana_spent_heal_cap_per_cast", 20.0))
+        cat_heals: list[dict[str, Any]] = []
+        for ce in cast_timeline:
+            c_slot = str(ce["slot"])
+            c_cost = float(ability_damages.get(c_slot, {}).get("resource_cost", 0.0) or 0.0)
+            if c_cost > 0.0:
+                amt = min(h_cap, c_cost * h_ratio)
+                if amt > 0.0:
+                    cat_heals.append({"time": ce["time"], "amount": amt, "slot": c_slot, "ordinal": ce["ordinal"]})
+        res_ledger["catalyst"] = {"heals": cat_heals}
+
     return {
         "breakdown": breakdown,
         "total_damage": float(out.total_damage),
@@ -1260,7 +1313,7 @@ def run_fight_full(
         "cast_timeline": cast_timeline,
         "resource_spent": res_spent,
         "resource_remaining": res_rem,
-        "resource_ledger": {"kind": "mana" if float(champion_stats.get("max_mana", 0.0)) > 0.0 else "none"},
+        "resource_ledger": res_ledger,
         "resource_restore_events": [
             {"time": round(float(t), 6), "amount": round(float(a), 6), "source": "Catalyst of Aeons (Eternity)"}
             for t, a in config.resource_restore_events

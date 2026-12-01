@@ -23,12 +23,12 @@ RUN apt-get update \
 
 COPY --chown=app:app src/ src/
 COPY --chown=app:app kernel/ kernel/
-COPY --chown=app:app scripts/build_rust_kernel.py scripts/build_rust_kernel.py
 RUN apt-get update \
     && apt-get install --no-install-recommends --yes cargo rustc \
-    && python scripts/build_rust_kernel.py \
+    && cargo build --release --manifest-path kernel/Cargo.toml \
+    && cp kernel/target/release/liblcc_kernel.so src/calculator/liblcc_kernel.so \
     && chown app:app src/calculator/liblcc_kernel.so \
-    && rm -rf kernel/ scripts/build_rust_kernel.py \
+    && rm -rf kernel/ \
     && apt-get purge --yes --auto-remove cargo rustc \
     && rm -rf /var/lib/apt/lists/*
 COPY --chown=app:app static/ static/

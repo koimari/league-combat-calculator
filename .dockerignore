@@ -12,3 +12,5 @@ docs
 Notes.txt
 run_web.bat
 data/icons/
+kernel/target
+src/calculator/liblcc_kernel.*

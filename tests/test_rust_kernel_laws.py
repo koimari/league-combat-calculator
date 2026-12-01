@@ -18,8 +18,6 @@ from src.calculator.pipeline import run_fight
 
 pytestmark = pytest.mark.skipif(not rust_kernel.is_available(), reason="liblcc_kernel not built")
 
-_IMPACT_TIME_RESIST_IMPROVEMENTS = frozenset({"Jarvan IV", "Jayce", "Renekton", "Rumble"})
-
 
 def test_rust_python_math_abi_parity() -> None:
     rng = random.Random(2026)
@@ -179,13 +177,13 @@ def test_all_173_champions_golden_parity() -> None:
                         n_sust += 1
                         got = float(actual[cname][lvl_str]["sustained"][sbname]["total_damage"])
                         want = float(sexp["total_damage"])
-                        if abs(got - want) > max(0.05, abs(want) * 1e-3) and cname not in _IMPACT_TIME_RESIST_IMPROVEMENTS:
+                        if abs(got - want) > max(0.05, abs(want) * 1e-4):
                             unexpected_sust.append(f"{cname}/L{lvl_str}/{sbname}: got={got:.2f} want={want:.2f}")
                 else:
                     n_1rot += 1
                     got = float(actual[cname][lvl_str][bname]["total_damage"])
                     want = float(exp["total_damage"])
-                    if abs(got - want) > max(0.05, abs(want) * 1e-3):
+                    if abs(got - want) > max(0.05, abs(want) * 1e-4):
                         mismatches_1rot.append(f"{cname}/L{lvl_str}/{bname}: got={got:.2f} want={want:.2f}")
 
     assert n_1rot == 1384 and n_sust == 1384
