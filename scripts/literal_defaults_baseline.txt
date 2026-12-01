@@ -179,6 +179,7 @@ root|role_quests.py
 root|rotation_resolver.py
 root|rune_effects.py
 root|rune_paths
+root|rust_kernel.py
 root|self_state_effects.py
 root|shield_ledger.py
 root|shield_pools.py

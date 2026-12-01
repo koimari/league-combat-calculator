@@ -14,6 +14,10 @@ fi
 PYTEST="$(ci_python_tool pytest)" || { ci_fail "pytest missing from the venv (pip install -r requirements.txt)"; ci_summary; }
 
 ci_section "test: native fast kernel"
+if command -v cargo >/dev/null 2>&1; then
+  run_step "cargo test (Wiki LAWS)" cargo test --manifest-path kernel/Cargo.toml
+  run_step "build_rust_kernel" "$CI_PY" scripts/build_rust_kernel.py
+fi
 if command -v gcc >/dev/null 2>&1 || command -v cc >/dev/null 2>&1; then
   run_step "build_fast_kernel" "$CI_PY" scripts/build_fast_kernel.py
 fi

@@ -6,7 +6,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any
 
-from . import data_registry, item_effects
+from . import data_registry, item_effects, rust_kernel
 from .champion_growth import get_champion_base_stats
 from .champions import parse_champion_abilities
 from .fight_params import FightParams
@@ -21,9 +21,12 @@ from .stats import calculate_total_stats, champion_stat_conversion, item_mana_re
 _ITEM_ROW_CACHE: dict[tuple[Any, ...], tuple[Any, ...]] = {}
 
 try:
-    from . import _fast_kernel
+    from . import _fast_kernel as _c_fast_kernel
 except ImportError:
-    _fast_kernel = None
+    _c_fast_kernel = None
+
+_kernel_backend: Any = rust_kernel if rust_kernel.is_available() else _c_fast_kernel
+_fast_kernel: Any = _kernel_backend
 
 # Passive flag bits (must match _fast_kernel.c)
 PF_RABADON = 1 << 0
@@ -108,7 +111,7 @@ class FastOneRotEvaluator:
             if idx is None:
                 return None
             idxs.append(idx)
-        return _fast_kernel.eval_one_rot(self.ctx, idxs)
+        return _kernel_backend.eval_one_rot(self.ctx, idxs)
 
     def coverage_for(self, items: Sequence[Mapping[str, Any]]) -> tuple[set[str], set[str], bool]:
         exact = set(self.exact_sources_base)
@@ -300,7 +303,8 @@ def _item_row(
     elif etype == "immolate":
         flags |= PF_IMMOLATE
         p1 = float(eff["base_per_second"])
-        p2 = float(eff["bonus_hp_ratio_per_second"])
+        if eff["formula"] == "bonus_hp_dps":
+            p2 = float(eff["bonus_hp_ratio_per_second"])
     elif etype == "periodic_aoe":
         flags |= PF_UNENDING
         p1 = float(eff["bonus_hp_ratio"])
@@ -442,7 +446,7 @@ def _has_unsupported_kit_features(ab: Mapping[str, Any], base_res: Mapping[str, 
 def compile_one_rot_evaluator(
     champion_data: dict[str, Any], level: int, params: FightParams, candidate_items: Sequence[dict[str, Any]]
 ) -> FastOneRotEvaluator | None:
-    if _fast_kernel is None:
+    if _kernel_backend is None:
         return None
     if (
         not params.one_rotation
@@ -686,10 +690,10 @@ def compile_one_rot_evaluator(
         if row[0]:
             compilable.add(name)
 
-    ctx = _fast_kernel.create_one_rot_ctx(cfg_tuple, parts_rows, items_rows)
+    ctx = _kernel_backend.create_one_rot_ctx(cfg_tuple, parts_rows, items_rows)
 
     # Verify empty build matches Python to < 1e-4
-    c0 = _fast_kernel.eval_one_rot(ctx, [])
+    c0 = _kernel_backend.eval_one_rot(ctx, [])
     if c0 is None or abs(c0 - float(base_res["total_damage"])) > 1e-4:
         return None
 
@@ -719,7 +723,7 @@ def compile_one_rot_evaluator(
         except Exception:
             compilable.discard(name)
             continue
-        c_val = _fast_kernel.eval_one_rot(ctx, [idx])
+        c_val = _kernel_backend.eval_one_rot(ctx, [idx])
         if c_val is None or abs(c_val - float(py_res["total_damage"])) > 1e-3:
             compilable.discard(name)
             continue

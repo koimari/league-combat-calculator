@@ -9,6 +9,9 @@ __pycache__/
 *.pyc
 *.pyo
 src/calculator/_fast_kernel*.so
+src/calculator/liblcc_kernel.*
+kernel/target/
+kernel/Cargo.lock
 
 # lolstaticdata download cache
 vendor/lolstaticdata/__cache__/
