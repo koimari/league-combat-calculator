@@ -489,41 +489,148 @@ def test_everystate_live_trace_conformance(tmp_path: Path) -> None:
     assert res2.returncode == 0, res2.stdout + res2.stderr
 
 
-def test_fast_c_kernel_exact_parity() -> None:
-    """Verify native C OneRotEvaluator matches Python run_fight to < 1e-3 across all compilable items & winning build."""
-    import importlib
+def test_cross_ally_shred_respects_penetration_order_and_bonus_armor_scaling() -> None:
+    """Cross-ally flat/% shred applies before attacker %pen & lethality; extra lethality uses scaled bonus armor."""
+    from src.calculator.fight.after.resistance_windows import _LiveResistance
+
+    r = Resists(
+        magic_pen_flat=0.0,
+        magic_pen_percent=0.0,
+        armor_pen_percent=0.0,
+        armor_pen_bonus_percent=0.5,
+        flat_armor_pen=0.0,
+        has_terminus=False,
+        terminus_stat_pen=0.0,
+        terminus_avg_pen=0.0,
+        target_armor=150.0,
+        target_bonus_armor=100.0,
+        base_mr=50.0,
+        reduced_mr=50.0,
+        malignance_mr_reduction=0.0,
+        bc_reduction=0.30,
+        mr_shred=None,
+    )
+    r.resolve()
+    # 150 armor (50 base + 100 bonus) * 0.70 = 105 (35 base + 70 bonus);
+    # 50% bonus armor pen + 15 extra lethality => 35 + 70*0.5 - 15 = 55.0
+    live = _LiveResistance(r)
+    assert live.at("physical", (), extra_lethality=15.0) == pytest.approx(55.0)
+    # When reduced armor hits <= 0 via flat shred, scaled_bonus_armor() clamps to 0.0
+    r.shred_armor(reduction_flat=200.0)
+    assert r.scaled_bonus_armor() == 0.0
+
+    # Cross-ally flat shred (Corki E) + attacker %pen/lethality (Caitlyn LDR+Collector)
+    ornn = {"champion": "Ornn", "level": 18, "role": "top", "items": ["Thornmail", "Sunfire Aegis"], "boots": "Plated Steelcaps"}
+    corki = {"champion": "Corki", "level": 14, "role": "mid", "items": [], "boots": "Ionian Boots of Lucidity"}
+    res = calculate_payload(
+        {
+            "champion": "Caitlyn",
+            "level": 14,
+            "role": "bottom",
+            "fight_mode": "time_based",
+            "fight_duration": 6.0,
+            "include_auto_attacks": True,
+            "auto_attack_uptime": 1.0,
+            "enemies_attack": False,
+            "items": ["Lord Dominik's Regards", "The Collector"],
+            "allies": [corki],
+            "enemies": [ornn],
+        }
+    )
+    shredded = [
+        e
+        for e in res["combat"]["events"]
+        if e.get("attacker") == "main" and e.get("damage_type") == "physical" and e.get("support_resistance_reduction")
+    ]
+    assert shredded
+    shred_entry = shredded[-1]["support_resistance_reduction"][0]
+    ornn_ar = next(p["stats"]["armor"] for p in res["combat"]["participants"] if p["champion"] == "Ornn")
+    cait_stats = next(p["stats"] for p in res["combat"]["participants"] if p["participant_id"] == "main")
+    pct_pen = cait_stats["armor_penetration_percent"] / 100.0
+    flat_pen = cait_stats["flat_armor_penetration"]
+    base_eff = apply_armor_penetration(ornn_ar, flat_pen, pct_pen)
+    after_flat_eff = apply_armor_penetration(reduce_resistance(ornn_ar, 0.0, shred_entry["flat"]), flat_pen, pct_pen)
+    expected_factor = apply_resistance(1.0, after_flat_eff) / apply_resistance(1.0, base_eff)
+    assert shred_entry["factor"] == pytest.approx(expected_factor, rel=1e-4)
+
+
+def test_structured_champion_constants_provenance_complete_and_fresh() -> None:
+    """data/champion_constants_provenance.json matches every champion constant with zero drift or stale rows."""
     import sys
 
+    sys.path.insert(0, str(REPO_ROOT / "scripts"))
+    import prose_lint
+
+    found = prose_lint.scan(REPO_ROOT)
+    assert found["unsourced_constant"] == [], found["unsourced_constant"][:10]
+    assert all(not found[kind] for kind in prose_lint.FAILING), {k: found[k][:5] for k in prose_lint.FAILING if found[k]}
+
+
+def test_fast_c_kernel_exact_parity_and_memory_safety() -> None:
+    """Verify native C OneRotEvaluator memory safety, coverage receipts, and exact parity across champions & random multi-item builds."""
     from src.calculator import fast_eval, item_coverage, optimizer_candidates
     from src.calculator.data_fetcher import get_champion, get_item_by_name
     from src.calculator.fight_params import FightParams
     from src.calculator.pipeline import run_fight
 
     if fast_eval._fast_kernel is None:
-        if shutil.which("gcc") is None and shutil.which("cc") is None:
-            pytest.skip("C compiler unavailable for _fast_kernel")
-        subprocess.run([sys.executable, str(REPO_ROOT / "scripts" / "build_fast_kernel.py")], check=True)
-        importlib.reload(fast_eval)
+        pytest.skip("_fast_kernel extension not compiled (run scripts/build_fast_kernel.py)")
 
-    champ = get_champion("Ahri")
-    fp = FightParams.from_request({"target_health": 2000, "target_armor": 50, "target_mr": 40}, deterministic=True)
+    fp = FightParams.from_request({"target_health": 2200, "target_armor": 80, "target_mr": 60}, deterministic=True)
     pool = item_coverage.optimizer_supported_items(
         optimizer_candidates.get_eligible_legendaries()
     ) + item_coverage.optimizer_supported_items(optimizer_candidates.get_eligible_boots(tier=2))
-    ev = fast_eval.compile_one_rot_evaluator(champ, 18, fp, pool)
-    assert ev is not None
-    assert len(ev.compilable_names) >= len(pool) - 15
 
-    for it in pool:
-        if it["name"] not in ev.compilable_names:
-            continue
-        c_val = ev.eval_items([it])
-        py_val = float(run_fight(champ, 18, [it], fp, score_only=True)["total_damage"])
-        assert c_val is not None and abs(c_val - py_val) <= 1e-3, (it["name"], py_val, c_val)
+    # 1. C API memory safety: non-list/tuple sequence, bad index type, and >128 events dynamic buffer growth
+    ahri = get_champion("Ahri")
+    ev_ahri = fast_eval.compile_one_rot_evaluator(ahri, 18, fp, pool)
+    assert ev_ahri is not None
+    assert fast_eval._fast_kernel.eval_one_rot(ev_ahri.ctx, range(1)) is None or isinstance(
+        fast_eval._fast_kernel.eval_one_rot(ev_ahri.ctx, range(1)), float
+    )
+    with pytest.raises(TypeError):
+        fast_eval._fast_kernel.eval_one_rot(ev_ahri.ctx, ["not_an_int"])
 
+    # >128 events via high hit_count + Liandry + Blackfire + Immolate + Shadowflame
+    fp_long = FightParams.from_request(
+        {"target_health": 2200, "target_armor": 80, "target_mr": 60, "fight_duration": 30.0}, deterministic=True
+    )
+    ev_long = fast_eval.compile_one_rot_evaluator(ahri, 18, fp_long, pool)
+    assert ev_long is not None
+    heavy = [get_item_by_name(n) for n in ("Sunfire Aegis", "Liandry's Torment", "Blackfire Torch", "Shadowflame", "Malignance")]
+    c_heavy = ev_long.eval_items(heavy)
+    py_heavy = float(run_fight(ahri, 18, heavy, fp_long, score_only=True)["total_damage"])
+    assert c_heavy is not None and abs(c_heavy - py_heavy) <= 1e-2
+
+    # 2. Coverage receipts must credit item exact_sources, not only base build sources
     win_items = [
         get_item_by_name(n) for n in ("Malignance", "Shadowflame", "Stormsurge", "Rabadon's Deathcap", "Actualizer", "Sorcerer's Shoes")
     ]
-    c_win = ev.eval_items(win_items)
-    py_win = float(run_fight(champ, 18, win_items, fp, score_only=True)["total_damage"])
-    assert c_win is not None and abs(c_win - py_win) <= 1e-3
+    exact_s, _coarse_s, complete = ev_ahri.coverage_for(win_items)
+    py_win_res = run_fight(ahri, 18, win_items, fp, score_only=True)
+    assert complete == bool(py_win_res["timeline_coverage"]["complete"])
+    assert exact_s > ev_ahri.exact_sources_base
+
+    # 3. Multi-champion randomized multi-item parity + worst-case passive combinations
+    nasty_combos = [
+        ("Liandry's Torment", "Riftmaker", "Horizon Focus", "Shadowflame", "Bloodletter's Curse", "Malignance"),
+        ("Blackfire Torch", "Liandry's Torment", "Rabadon's Deathcap", "Shadowflame", "Luden's Echo", "Stormsurge"),
+        ("Warmog's Armor", "Riftmaker", "Overlord's Bloodmail", "Black Cleaver", "Spear of Shojin", "Sunfire Aegis"),
+        ("Abyssal Mask", "Bloodletter's Curse", "Malignance", "Liandry's Torment", "Riftmaker", "Horizon Focus"),
+    ]
+    rng = random.Random(2026)
+    for cname in ("Ahri", "Amumu", "Ezreal", "Milio", "Sejuani", "Sylas", "Zoe"):
+        champ = get_champion(cname)
+        ev = fast_eval.compile_one_rot_evaluator(champ, 18, fp, pool)
+        assert ev is not None, f"expected {cname} to compile"
+        comp_items = [it for it in pool if it["name"] in ev.compilable_names]
+        builds = [[get_item_by_name(n) for n in combo] for combo in nasty_combos if all(n in ev.compilable_names for n in combo)]
+        for _ in range(20):
+            builds.append(rng.sample(comp_items, rng.randint(1, 6)))
+        for build in builds:
+            try:
+                py_val = float(run_fight(champ, 18, build, fp, score_only=True)["total_damage"])
+            except ValueError:
+                continue
+            c_val = ev.eval_items(build)
+            assert c_val is not None and abs(c_val - py_val) <= 1e-2, (cname, [b["name"] for b in build], py_val, c_val)

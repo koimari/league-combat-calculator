@@ -165,8 +165,46 @@ def _assignment_runs(tree: ast.Module) -> dict[int, int]:
     return heads
 
 
-def _unsourced_constants(source: str, tree: ast.Module, blocks: Iterable[tuple[int, list[str]]], where: str) -> list[str]:
-    """Module-level numbers whose provenance no comment beside them states."""
+def _load_structured_provenance(root: Path) -> Mapping[str, Mapping[str, Mapping[str, object]]]:
+    path = root / "data" / "champion_constants_provenance.json"
+    if not path.exists():
+        return {}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return data if isinstance(data, Mapping) else {}
+
+
+def _structured_provenance_matches(
+    provenance: Mapping[str, Mapping[str, Mapping[str, object]]], where: str, node: ast.Assign | ast.AnnAssign
+) -> bool:
+    mod = Path(where).name
+    entries = provenance.get(mod)
+    if not isinstance(entries, Mapping) or node.value is None:
+        return False
+    targets = node.targets if isinstance(node, ast.Assign) else [node.target]
+    names = [t.id for t in targets if isinstance(t, ast.Name)]
+    if len(names) != 1:
+        return False
+    record = entries.get(names[0])
+    if not isinstance(record, Mapping):
+        return False
+    source_note = record.get("source")
+    if not isinstance(source_note, str) or not source_note.strip():
+        return False
+    try:
+        actual = ast.literal_eval(node.value)
+    except (ValueError, SyntaxError):
+        return False
+    return record.get("value") == actual
+
+
+def _unsourced_constants(
+    source: str,
+    tree: ast.Module,
+    blocks: Iterable[tuple[int, list[str]]],
+    where: str,
+    provenance: Mapping[str, Mapping[str, Mapping[str, object]]] = (),
+) -> list[str]:
+    """Module-level numbers whose provenance neither structured JSON nor an inline comment states."""
     trailing = _trailing_comments(source)
     over = {line + len(block): " ".join(block) for line, block in blocks}
     runs = _assignment_runs(tree)
@@ -176,6 +214,8 @@ def _unsourced_constants(source: str, tree: ast.Module, blocks: Iterable[tuple[i
         if not isinstance(node, (ast.Assign, ast.AnnAssign)) or node.value is None:
             continue
         if not _is_number(node.value):
+            continue
+        if isinstance(provenance, Mapping) and _structured_provenance_matches(provenance, where, node):
             continue
         notes = (trailing.get(node.lineno, ""), over.get(runs[node.lineno], ""))
         if not any(PROVENANCE.search(note) for note in notes):
@@ -317,10 +357,7 @@ def _stated_strings(tree: ast.Module) -> Iterable[ast.Constant]:
 
 
 def _resolves(raw: str, root: Path, cited: str) -> bool:
-    """Whether this line names an existing path that holds the citation.
-
-    A path that is not the thing cited answers for nothing.
-    """
+    """Whether this line names an existing path that holds the citation."""
     return any(".." not in match and cited.lower() in match.lower() and (root / match).exists() for match in REPO_PATH.findall(raw))
 
 
@@ -350,6 +387,7 @@ def scan(root: Path = ROOT, exclude: tuple[str, ...] = ()) -> dict[str, list[str
     alone.
     """
     found: dict[str, list[str]] = {key: [] for key in (*FAILING, *REPORTING)}
+    structured_provenance = _load_structured_provenance(root)
     scopes = (*TARGETS, TESTS_SCOPE)
     paths = (p for t in scopes for p in (root / t).rglob("*.py") if p.name not in exclude)
     for path in sorted(paths, key=lambda p: p.as_posix()):
@@ -380,7 +418,7 @@ def scan(root: Path = ROOT, exclude: tuple[str, ...] = ()) -> dict[str, list[str
         for line in _dead_banners(blocks, tree):
             found["dead_banner"].append(f"{where}:{line}: banner over nothing")
         if where.startswith(CHAMPIONS_SCOPE):
-            found["unsourced_constant"] += _unsourced_constants(source, tree, blocks, where)
+            found["unsourced_constant"] += _unsourced_constants(source, tree, blocks, where, structured_provenance)
             found["long_module_docstring"] += _overlong_module_docstring(tree, where)
             found["long_assumption"] += _long_assumptions(tree, where)
     return found

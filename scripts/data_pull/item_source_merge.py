@@ -171,20 +171,7 @@ def _merge_one_item(item: Mapping[str, Any], wiki_table: Mapping[str, Any], wiki
 
 
 def merge_item_sources(items: Mapping[str, Any], wiki_table: Mapping[str, Any], riot_descriptions: Mapping[int, str]) -> dict[str, Any]:
-    """Record every source fact the calculator needs on each cached item.
-
-    Args:
-        items: The generated item cache, keyed by item id.
-        wiki_table: The decoded ``Module:ItemData/data`` table, keyed by name.
-        riot_descriptions: CommunityDragon descriptions, keyed by item id.
-
-    Returns:
-        A new cache whose entries carry mode availability, champion
-        restriction, acquisition note, special stat line, Riot description,
-        and the complete branch list of every passive and active.  Anything
-        that could not be matched is named in ``sourceWarnings`` rather than
-        dropped.
-    """
+    """Record every source fact the calculator needs on each cached item."""
     wiki_by_id = {entry["id"]: name for name, entry in wiki_table.items() if isinstance(entry, Mapping) and "id" in entry}
 
     def wiki_name_for(item: Mapping[str, Any], key: str) -> str | None:

@@ -42,12 +42,7 @@ _COLUMNS = (
 
 
 def _traces(payload: Mapping[str, Any]) -> list[tuple[str, Mapping[str, Any]]]:
-    """Every trace the payload carries, named by the fight that produced it.
-
-    A roster fight is keyed by index and champion, the spelling
-    ``golden_snapshot.coupled_entry`` already uses, because two of one
-    champion is a legal roster and a name alone would collapse them.
-    """
+    """Every trace the payload carries, named by the fight that produced it."""
     if "trace" in payload:
         return [("manual target", payload["trace"])]
     return [

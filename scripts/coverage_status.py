@@ -311,12 +311,7 @@ def _receipt(name: str) -> dict[str, Any]:
 
 
 def _refused_runes() -> list[str]:
-    """Compiled runes that price nothing.
-
-    Each compiles to a ``RuneNoDamageEffect``: selectable, listed as
-    implemented, and reaching no channel, so "62 compiled" alone
-    overstates what the roster prices.
-    """
+    """Compiled runes that price nothing."""
     names = [str(entry["name"]) for entry in rune_effects.rune_catalog()]
     return sorted(name for name in names if isinstance(rune_effects.resolve_rune(name), rune_effects.RuneNoDamageEffect))
 

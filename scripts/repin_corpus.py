@@ -124,11 +124,7 @@ def check_pins(corpus: Mapping[str, Any], *, parametrized: Collection[str], expe
 
 
 def _head_commit() -> str:
-    """The commit a re-probe stamps, or ``""`` when git cannot say.
-
-    The one git call in this module, and it names HEAD: nothing above reads a
-    commit at all, so the corpus gate runs on a shallow checkout.
-    """
+    """The commit a re-probe stamps, or ``""`` when git cannot say."""
     result = subprocess.run(["git", "rev-parse", "HEAD"], cwd=REPO_ROOT, capture_output=True, text=True, check=False)
     return result.stdout.strip() if result.returncode == 0 else ""
 

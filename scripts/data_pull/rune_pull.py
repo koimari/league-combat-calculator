@@ -55,13 +55,7 @@ def _wiki_api(**params: Any) -> dict[str, Any]:
 
 
 def _wiki_page(title: str) -> tuple[int, str]:
-    """One wiki page's current revision id and wikitext.
-
-    The revision travels with the text because the two pages read this way
-    — the Rune page's shard table and ``Template:Adaptive`` — have no
-    ``Rune data`` template to re-derive them from, so the cache records
-    which revision it read.
-    """
+    """One wiki page's current revision id and wikitext."""
     page = _wiki_api(action="query", prop="revisions", rvprop="ids|content", rvslots="main", titles=title)["query"]["pages"][0]
     revision = page["revisions"][0]
     return int(revision["revid"]), revision["slots"]["main"]["content"]
@@ -84,13 +78,7 @@ def rune_roster(latest_version: str) -> list[dict[str, Any]]:
 
 
 def _rune_template_titles() -> dict[str, str]:
-    """Every ``Template:Rune data`` page title, keyed by casefolded rune name.
-
-    Data Dragon and the wiki capitalise differently ("Jack Of All Trades"
-    against "Jack of All Trades"), and a title guessed from the roster name
-    404s on exactly those runes.  One index read resolves every name against
-    the wiki's own titles instead.
-    """
+    """Every ``Template:Rune data`` page title, keyed by casefolded rune name."""
     pages = _wiki_api(action="query", list="allpages", apprefix="Rune data ", apnamespace=10, aplimit="500")["query"]["allpages"]
     return {
         page["title"][len(_RUNE_TEMPLATE_PREFIX) :].casefold(): page["title"]
@@ -159,11 +147,7 @@ def _adaptive_force_facts(runes: dict[str, Any]) -> None:
 
 
 def _ordered_roster(roster: list[dict[str, Any]], wikitext: str) -> list[dict[str, Any]]:
-    """Sort the roster into the Rune page's own path order, then by row.
-
-    Data Dragon returns paths in its own order; the cache is written in the
-    order the game shows them.  The sort is stable, so within a path a rune's
-    position stays Data Dragon's fact."""
+    """Sort the roster into the Rune page's own path order, then by row."""
     rank = {name: index for index, name in enumerate(path_order(wikitext))}
     unknown = len(rank)
     return sorted(roster, key=lambda entry: (rank.get(entry["path"], unknown), entry["row"]))

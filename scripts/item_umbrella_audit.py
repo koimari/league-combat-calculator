@@ -52,11 +52,7 @@ def _names(items: Iterable[Mapping[str, Any]]) -> set[str]:
 
 
 def _keyed_by_item(receipt: Mapping[str, Any]) -> dict[str, Any]:
-    """The receipt with its entry list re-keyed by item name.
-
-    Comparison is by name, never by list position: a cache that gains an item
-    would otherwise report every entry after it as moved.
-    """
+    """The receipt with its entry list re-keyed by item name."""
 
     keyed = dict(receipt)
     keyed["entries"] = {str(entry.get("name", "")): entry for entry in receipt.get("entries", [])}

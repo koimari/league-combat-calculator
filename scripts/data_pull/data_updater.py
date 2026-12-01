@@ -212,11 +212,7 @@ def _wiki_item_table() -> dict[str, Any]:
 
 
 def _riot_item_descriptions() -> dict[int, str]:
-    """Riot's rich item descriptions from CommunityDragon, keyed by item id.
-
-    Caching them is what lets the source audit verify the Wiki cache against
-    Riot offline, on any machine, without a second patch-day pull.
-    """
+    """Riot's rich item descriptions from CommunityDragon, keyed by item id."""
     from lolstaticdata.items.pull_items_dragon import DragonItem
 
     return {int(entry["id"]): str(entry.get("description") or "") for entry in DragonItem.get_cdragon() if entry.get("id") is not None}

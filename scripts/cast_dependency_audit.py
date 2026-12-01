@@ -358,12 +358,7 @@ def slot_option_keys(champion_name: str) -> dict[str, list[str]]:
 
 
 def _marker_authored(entry: Mapping[str, Any], marker: str) -> bool:
-    """Whether one parsed entry authors *marker*.
-
-    ``cc_kind`` lives on a damage part rather than on the entry, which is
-    why the detector reads it through ``parts``; every other marker is an
-    entry key.
-    """
+    """Whether one parsed entry authors *marker*."""
     if marker == "cc_kind":
         return any(getattr(part, "cc_kind", None) not in (None, "none") for part in entry.get("parts", ()) or ())
     return bool(entry.get(marker))
@@ -565,12 +560,7 @@ def _derived_order(
     options: Mapping[str, Any],
     declarations: Sequence[CastDependency],
 ) -> tuple[str, ...] | None:
-    """The order the derivation returns against *declarations*.
-
-    ``None`` means the derivation refused to return one — a declared cycle
-    is a module/interpreter disagreement, and "the answer changed from an
-    order to a refusal" is a change like any other.
-    """
+    """The order the derivation returns against *declarations*."""
     try:
         rule = derive_champion_rule(name, parsed, champion_data, certified, dict(options) or None, declarations=declarations)
     except ResolvedCycleError:
@@ -664,14 +654,7 @@ def resolve_source(source: str, revisions: Mapping[str, int]) -> dict[str, Any]:
 
 
 def committed_acknowledged_gaps() -> tuple[dict[str, Any], ...]:
-    """The acknowledged-gap list carried in the committed receipt.
-
-    The exclusion list lives in the receipt, never inside this tool: a
-    counter whose exclusions live in the measuring script can be
-    driven to zero by editing the script, and nobody reading the number
-    would see it happen.  With no committed receipt there are no
-    exclusions and the audit fails closed.
-    """
+    """The acknowledged-gap list carried in the committed receipt."""
     if not RECEIPT_PATH.exists():
         return ()
     receipt = json.loads(RECEIPT_PATH.read_text(encoding="utf-8"))
@@ -1013,22 +996,7 @@ def _gap_failures(gaps: Sequence[Mapping[str, Any]], unfilled: Sequence[tuple[st
 
 
 def _override_frontier() -> dict[str, Any]:
-    """The remaining hand-held cast orders and why each is still held.
-
-    The retirement frontier is a count this audit publishes rather than a
-    claim a document makes: every surviving entry of
-    ``CAST_ORDER_OVERRIDES`` carries a reason from the closed set, and the
-    histogram is what a later change drives down.
-
-    ``head_only`` is the second half of that frontier and is derived, not
-    listed: a seed whose champion also declares a ``CastDependency`` is
-    head-only — the declaration decides the head of the order and the hand
-    seed still decides the tail — where a seed whose champion declares
-    nothing is hand-held end to end.  Every survivor carries the same
-    ``dps_tiebreak`` reason, so without this the histogram cannot tell Zed
-    and Brand apart from a pure Tier 3 seed and the distinction lives only
-    in ``declared_dependency_activation``.
-    """
+    """The remaining hand-held cast orders and why each is still held."""
     histogram = dict.fromkeys(sorted(ORDER_OVERRIDE_REASONS), 0)
     unclassified: list[str] = []
     for name, rule in sorted(CAST_ORDER_OVERRIDES.items()):
