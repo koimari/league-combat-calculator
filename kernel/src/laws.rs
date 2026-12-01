@@ -689,7 +689,6 @@ fn law_cc_01_blocking_vs_non_blocking_partition() {
         ControlKind::Taunt,
         ControlKind::Sleep,
         ControlKind::Polymorph,
-        ControlKind::Silence,
         ControlKind::Stasis,
     ] {
         assert!(k.blocks_actions(), "{k:?} must block actions");
@@ -699,7 +698,13 @@ fn law_cc_01_blocking_vs_non_blocking_partition() {
         assert!(!k.blocks_actions(), "{k:?} must NOT block attacks/casts");
         assert!(k.is_hard_cc(), "{k:?} IS hard CC (triggers Aftershock/Horizon)");
     }
-    for &k in &[ControlKind::Slow, ControlKind::Blind, ControlKind::Ground, ControlKind::Nearsight] {
+    for &k in &[
+        ControlKind::Slow,
+        ControlKind::Blind,
+        ControlKind::Ground,
+        ControlKind::Nearsight,
+        ControlKind::Silence,
+    ] {
         assert!(!k.blocks_actions());
         assert!(!k.is_hard_cc());
     }

@@ -102,12 +102,24 @@ pub struct ThresholdShield {
     pub triggered: bool,
 }
 
+#[derive(Debug, Clone, Copy)]
+pub struct ThresholdHealth {
+    pub bonus: f64,
+    pub heal: f64,
+    pub health_ratio: f64,
+    pub duration: f64,
+    pub triggered: bool,
+    pub expires_at: Option<f64>,
+    pub expired: bool,
+}
+
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AbsorbOutcome {
     pub absorbed: f64,
     pub applied_to_health: f64,
     pub overkill: f64,
     pub lifeline_triggered: bool,
+    pub threshold_health_healed: f64,
 }
 
 #[derive(Debug, Clone)]
@@ -120,6 +132,7 @@ pub struct ShieldPools {
     pub magic_shield: f64,
     pub timed: Vec<TimedShield>,
     pub threshold_shield: Option<ThresholdShield>,
+    pub threshold_health: Option<ThresholdHealth>,
     // Exact conservation accounting
     pub total_shield_granted: f64,
     pub shield_absorbed: f64,
@@ -143,6 +156,7 @@ impl ShieldPools {
             magic_shield: 0.0,
             timed: Vec::new(),
             threshold_shield: None,
+            threshold_health: None,
             total_shield_granted: 0.0,
             shield_absorbed: 0.0,
             shield_expired: 0.0,
@@ -188,6 +202,18 @@ impl ShieldPools {
             }
         }
         self.timed.retain(|ts| ts.amount > EPS);
+        if let Some(ref mut th) = self.threshold_health {
+            if th.triggered && !th.expired {
+                if let Some(exp) = th.expires_at {
+                    if now >= exp - EPS {
+                        th.expired = true;
+                        let removed = th.bonus.max(0.0).min(self.max_health);
+                        self.max_health -= removed;
+                        self.health = self.health.min(self.max_health);
+                    }
+                }
+            }
+        }
     }
 
     /// Wiki: Black Shield immunity skips expired/depleted grants and finds any active positive grant.
@@ -232,6 +258,16 @@ impl ShieldPools {
     ///   4. Check Lifeline threshold on remaining damage vs HP; if triggered, grant & absorb
     ///   5. Apply remaining damage to HP; book exact overkill
     pub fn absorb(&mut self, dmg: f64, class: DamageClass, now: f64) -> AbsorbOutcome {
+        self.absorb_with_healing_factor(dmg, class, now, 1.0)
+    }
+
+    pub fn absorb_with_healing_factor(
+        &mut self,
+        dmg: f64,
+        class: DamageClass,
+        now: f64,
+        healing_factor: f64,
+    ) -> AbsorbOutcome {
         self.expire_timed(now);
         if dmg <= 0.0 {
             return AbsorbOutcome::default();
@@ -259,8 +295,9 @@ impl ShieldPools {
         rem -= u_gen;
         absorbed += u_gen;
 
-        // 3. Lifeline threshold check on post-shield HP
+        // 3. Lifeline & ThresholdHealth (Protoplasm Harness) check on post-shield HP
         let mut lifeline_triggered = false;
+        let mut threshold_health_healed = 0.0;
         if rem > 0.0 {
             if let Some(ts) = self.threshold_shield.as_mut() {
                 let can_block = match (ts.kind, class) {
@@ -283,6 +320,24 @@ impl ShieldPools {
                     }
                 }
             }
+            if let Some(th) = self.threshold_health.as_mut() {
+                let thresh = self.max_health * th.health_ratio;
+                if !th.triggered && th.bonus > 0.0 && th.duration > 0.0 && self.health - rem < thresh {
+                    th.triggered = true;
+                    th.expires_at = Some(now + th.duration);
+                    let bonus = th.bonus;
+                    let raw_heal = th.heal;
+                    self.max_health += bonus;
+                    self.health += bonus;
+                    if raw_heal > 0.0 {
+                        let eff = raw_heal * healing_factor.max(0.0);
+                        let healed = eff.min((self.max_health - self.health).max(0.0));
+                        self.health += healed;
+                        self.heal_received += healed;
+                        threshold_health_healed = healed;
+                    }
+                }
+            }
         }
 
         // 4. Health & overkill
@@ -299,6 +354,7 @@ impl ShieldPools {
             applied_to_health: hp_dmg,
             overkill: ovk,
             lifeline_triggered,
+            threshold_health_healed,
         }
     }
 
@@ -368,7 +424,6 @@ impl ControlKind {
                 | Self::Taunt
                 | Self::Sleep
                 | Self::Polymorph
-                | Self::Silence
                 | Self::Stasis
         )
     }
