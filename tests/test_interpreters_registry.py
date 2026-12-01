@@ -62,21 +62,14 @@ def test_every_family_declares_the_lanes_that_owe_it_an_answer() -> None:
     # The pair set is exactly the declaration table, read back: a family whose
     # lanes the table forgot, or a pair the set carries that no family
     # declares, is the drift this reads rather than a count somebody re-typed.
-    assert interpreters.declared_pairs() == frozenset(
-        (family, lane)
-        for family in RuleFamily
-        for lane in interpreters.lanes_for(family)
-    )
+    assert interpreters.declared_pairs() == frozenset((family, lane) for family in RuleFamily for lane in interpreters.lanes_for(family))
 
 
 def test_counter_four_is_the_gap_between_the_table_and_the_registry() -> None:
     """Every declared pair with no interpreter is counted, never assumed away."""
     gap = frozenset(interpreters.uninterpreted_pairs())
     assert gap == interpreters.declared_pairs() - frozenset(interpreters.INTERPRETERS)
-    assert (
-        RuleFamily.DELTA_AMP,
-        EngineLane.PAIR_ENGINE,
-    ) in interpreters.INTERPRETERS
+    assert (RuleFamily.DELTA_AMP, EngineLane.PAIR_ENGINE) in interpreters.INTERPRETERS
 
 
 def test_the_compiled_score_walk_gap_is_a_dated_route_and_not_a_zero() -> None:
@@ -95,14 +88,10 @@ def test_the_compiled_score_walk_gap_is_a_dated_route_and_not_a_zero() -> None:
     assert pair in interpreters.UNSERVED_LANE_RECEIPTS
     assert interpreters.UNSERVED_LANE_RECEIPTS[pair].via == (EngineLane.PAIR_ENGINE,)
     for scope in ReceiptScope:
-        assert isinstance(
-            interpreters.compilability_for("Horizon Focus", scope), Compilable
-        ), scope
+        assert isinstance(interpreters.compilability_for("Horizon Focus", scope), Compilable), scope
 
 
-def test_an_owner_whose_behaviour_is_still_engine_code_is_not_compilable(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_owner_whose_behaviour_is_still_engine_code_is_not_compilable(monkeypatch: pytest.MonkeyPatch) -> None:
     """The fold fails closed: an absence never becomes a compiled-lane promise.
 
     No real owner takes this branch, so the frontier cannot supply a subject.
@@ -138,9 +127,7 @@ def test_an_owner_with_no_registry_entry_has_nothing_to_represent() -> None:
         assert isinstance(interpreters.compilability_for("Boots", scope), Compilable)
 
 
-def test_the_fold_concatenates_receipt_only_reasons_in_declaration_order(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_fold_concatenates_receipt_only_reasons_in_declaration_order(monkeypatch: pytest.MonkeyPatch) -> None:
     """The compilability fold, stated here rather than left to each caller."""
 
     class _Rule:
@@ -157,9 +144,7 @@ def test_the_fold_concatenates_receipt_only_reasons_in_declaration_order(
             _Rule(ReceiptOnly("other scope", ReceiptScope.SUPPORT_TEMPLATE_SHAPE)),
         ),
     )
-    verdict = interpreters.compilability_for(
-        "Anything", ReceiptScope.SURVIVAL_LEDGER_TRANSITION
-    )
+    verdict = interpreters.compilability_for("Anything", ReceiptScope.SURVIVAL_LEDGER_TRANSITION)
     assert isinstance(verdict, ReceiptOnly)
     assert verdict.reason == "first; second"
     # The fourth rule refuses too, and in a scope nobody asked about; folding
@@ -174,15 +159,8 @@ def test_all_compilable_folds_to_compilable(monkeypatch: pytest.MonkeyPatch) -> 
         def __init__(self, compilability) -> None:
             self.compilability = compilability
 
-    monkeypatch.setattr(
-        interpreters, "behavior_rules", lambda owner: (_Rule(Compilable()),)
-    )
-    assert isinstance(
-        interpreters.compilability_for(
-            "Anything", ReceiptScope.SURVIVAL_LEDGER_TRANSITION
-        ),
-        Compilable,
-    )
+    monkeypatch.setattr(interpreters, "behavior_rules", lambda owner: (_Rule(Compilable()),))
+    assert isinstance(interpreters.compilability_for("Anything", ReceiptScope.SURVIVAL_LEDGER_TRANSITION), Compilable)
 
 
 def test_no_registered_interpreter_is_an_orphan_branch() -> None:
@@ -193,16 +171,11 @@ def test_no_registered_interpreter_is_an_orphan_branch() -> None:
 def test_a_declaration_no_lane_serves_is_reported_rather_than_silent() -> None:
     """The other direction: the compiled lane owes Hypershot an answer it has not got."""
     report = interpreters.reachability_report(registry_owners())
-    assert any(
-        "horizon_focus.hypershot" in entry and "compiled_score_walk" in entry
-        for entry in report.unreached_declarations
-    )
+    assert any("horizon_focus.hypershot" in entry and "compiled_score_walk" in entry for entry in report.unreached_declarations)
     assert all("pair_engine" not in entry for entry in report.unreached_declarations)
 
 
-def test_an_interpreter_no_declaration_reaches_is_an_orphan_branch(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_interpreter_no_declaration_reaches_is_an_orphan_branch(monkeypatch: pytest.MonkeyPatch) -> None:
     """The interpreter->author direction, with a red it can reproduce.
 
     The pair is read off the frontier rather than named, so a hard-coded
@@ -210,16 +183,9 @@ def test_an_interpreter_no_declaration_reaches_is_an_orphan_branch(
     exists for.
     """
     family, lane = interpreters.uninterpreted_pairs()[0]
-    monkeypatch.setattr(
-        interpreters,
-        "INTERPRETERS",
-        dict(interpreters.INTERPRETERS) | {(family, lane): _stub_fields},
-    )
+    monkeypatch.setattr(interpreters, "INTERPRETERS", dict(interpreters.INTERPRETERS) | {(family, lane): _stub_fields})
     report = interpreters.reachability_report(frozenset())
-    assert (
-        f"{family.value}/{lane.value} is registered and no declaration reaches it"
-        in report.orphan_branches
-    )
+    assert f"{family.value}/{lane.value} is registered and no declaration reaches it" in report.orphan_branches
     # And the gate raises on it: the owner set is narrowed to the holders
     # that declare nothing of this family, which is what "no declaration
     # reaches this branch" means once the family itself has declarations.
@@ -227,31 +193,21 @@ def test_an_interpreter_no_declaration_reaches_is_an_orphan_branch(
         interpreters,
         "rule_owners",
         lambda: frozenset(
-            owner
-            for owner in catalog.rule_owners()
-            if all(rule.family is not family for rule in catalog.behavior_rules(owner))
+            owner for owner in catalog.rule_owners() if all(rule.family is not family for rule in catalog.behavior_rules(owner))
         ),
     )
     with pytest.raises(RuntimeError, match=r"orphan|reaches"):
         interpreters.validate_registrations()
 
 
-def test_a_registration_on_a_lane_the_family_never_declared_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_registration_on_a_lane_the_family_never_declared_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """A reading on an undeclared lane can never be reached."""
-    monkeypatch.setattr(
-        interpreters,
-        "INTERPRETERS",
-        {(RuleFamily.ALLY_PACKET, EngineLane.PAIR_ENGINE): _stub_fields},
-    )
+    monkeypatch.setattr(interpreters, "INTERPRETERS", {(RuleFamily.ALLY_PACKET, EngineLane.PAIR_ENGINE): _stub_fields})
     with pytest.raises(RuntimeError, match="declares no"):
         interpreters.validate_registrations()
 
 
-def test_a_defence_family_with_no_resolver_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_defence_family_with_no_resolver_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """The two defence tables name the same families, checked at import.
 
     Compiling a defence is uniform and resolving one is not, so the resolver
@@ -261,11 +217,7 @@ def test_a_defence_family_with_no_resolver_is_refused(
     monkeypatch.setattr(
         interpreters,
         "RESOLVERS",
-        {
-            family: resolver
-            for family, resolver in interpreters.RESOLVERS.items()
-            if family is not RuleFamily.SUSTAIN
-        },
+        {family: resolver for family, resolver in interpreters.RESOLVERS.items() if family is not RuleFamily.SUSTAIN},
     )
     with pytest.raises(RuntimeError, match="no resolver answers"):
         interpreters.validate_registrations()
@@ -274,15 +226,7 @@ def test_a_defence_family_with_no_resolver_is_refused(
 def test_the_registered_reading_compiles_the_lane_it_is_registered_for() -> None:
     """Every field a registered reading emits carries the lane it served."""
     rule = catalog.behavior_rules("Blade of the Ruined King")[0]
-    ctx = catalog.build_context(
-        rule.owner,
-        FightFacts(
-            level=13,
-            fight_duration_seconds=8.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
-    )
+    ctx = catalog.build_context(rule.owner, FightFacts(level=13, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=True))
     reading = interpreters.INTERPRETERS[(rule.family, EngineLane.PAIR_ENGINE)]
     fields = reading(rule, ctx, EngineLane.PAIR_ENGINE)
     assert fields
@@ -296,9 +240,7 @@ def test_validate_registrations_runs_at_import() -> None:
     called = {
         node.value.func.id
         for node in tree.body
-        if isinstance(node, ast.Expr)
-        and isinstance(node.value, ast.Call)
-        and isinstance(node.value.func, ast.Name)
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
     }
     assert "validate_registrations" in called
 
@@ -310,35 +252,24 @@ def test_nothing_under_survival_imports_the_interpreter_package() -> None:
         text = path.read_text(encoding="utf-8")
         for node in ast.walk(ast.parse(text)):
             if isinstance(node, ast.ImportFrom) and node.module:
-                if "interpreters" in node.module or "item_behavior_catalog" in (
-                    node.module
-                ):
+                if "interpreters" in node.module or "item_behavior_catalog" in (node.module):
                     offenders.append(f"{path.name}: {node.module}")
             elif isinstance(node, ast.Import):
                 offenders.extend(
                     f"{path.name}: {alias.name}"
                     for alias in node.names
-                    if "interpreters" in alias.name
-                    or "item_behavior_catalog" in alias.name
+                    if "interpreters" in alias.name or "item_behavior_catalog" in alias.name
                 )
     assert offenders == []
 
 
 def _owners_declaring(family: RuleFamily) -> tuple[str, ...]:
     """Every owner whose declarations include *family*, in a stated order."""
-    return tuple(
-        owner
-        for owner in sorted(catalog.rule_owners())
-        if any(rule.family is family for rule in catalog.behavior_rules(owner))
-    )
+    return tuple(owner for owner in sorted(catalog.rule_owners()) if any(rule.family is family for rule in catalog.behavior_rules(owner)))
 
 
-@pytest.mark.parametrize(
-    "family", sorted(RuleFamily, key=lambda member: member.value), ids=lambda f: f.value
-)
-def test_deleting_a_families_interpreter_withholds_it_rather_than_pricing_zero(
-    family: RuleFamily, monkeypatch: pytest.MonkeyPatch
-) -> None:
+@pytest.mark.parametrize("family", sorted(RuleFamily, key=lambda member: member.value), ids=lambda f: f.value)
+def test_deleting_a_families_interpreter_withholds_it_rather_than_pricing_zero(family: RuleFamily, monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 11, one case per family: the interpreter *is* the coverage.
 
     The registry is not a lookup table beside the answer, it is the reason
@@ -356,25 +287,18 @@ def test_deleting_a_families_interpreter_withholds_it_rather_than_pricing_zero(
     owners = _owners_declaring(family)
     assert owners, f"{family.value} declares no rule, so nothing exercises it"
     for lane in sorted(interpreters.lanes_for(family), key=lambda member: member.value):
-        reduced = {
-            key: value
-            for key, value in interpreters.INTERPRETERS.items()
-            if key != (family, lane)
-        }
+        reduced = {key: value for key, value in interpreters.INTERPRETERS.items() if key != (family, lane)}
         registered = (family, lane) in interpreters.INTERPRETERS
         needed = frozenset({lane})
         for owner in owners:
             before = item_coverage.item_model_coverage(owner, needed)
             monkeypatch.setattr(item_coverage, "INTERPRETERS", reduced)
             after = item_coverage.item_model_coverage(owner, needed)
-            monkeypatch.setattr(
-                item_coverage, "INTERPRETERS", interpreters.INTERPRETERS
-            )
+            monkeypatch.setattr(item_coverage, "INTERPRETERS", interpreters.INTERPRETERS)
             pair = f"{family.value}/{lane.value}"
             if registered:
                 assert pair not in before.reason, (
-                    f"{owner} already refuses {pair} with the interpreter "
-                    "present, so its deletion proves nothing here"
+                    f"{owner} already refuses {pair} with the interpreter " "present, so its deletion proves nothing here"
                 )
             assert after.status == "withheld"
             assert pair in after.reason
@@ -400,9 +324,7 @@ def _only_rule(monkeypatch: pytest.MonkeyPatch, rule) -> None:
     monkeypatch.setattr(interpreters, "behavior_rules", lambda owner: (rule,))
 
 
-def test_an_unserved_lane_with_no_receipt_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_unserved_lane_with_no_receipt_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 12's first clause: a declared family with no interpreter.
 
     Deleting a registration does not merely change a counter — it makes every
@@ -414,11 +336,7 @@ def test_an_unserved_lane_with_no_receipt_is_refused(
     monkeypatch.setattr(
         interpreters,
         "INTERPRETERS",
-        {
-            key: value
-            for key, value in interpreters.INTERPRETERS.items()
-            if key != (RuleFamily.ON_HIT_STRIKE, EngineLane.PAIR_ENGINE)
-        },
+        {key: value for key, value in interpreters.INTERPRETERS.items() if key != (RuleFamily.ON_HIT_STRIKE, EngineLane.PAIR_ENGINE)},
     )
     with pytest.raises(RuntimeError, match="unreceipted zero") as raised:
         interpreters.validate_registrations()
@@ -426,9 +344,7 @@ def test_an_unserved_lane_with_no_receipt_is_refused(
     assert "pair_engine" in str(raised.value)
 
 
-def test_a_dated_gap_receipt_no_declaration_reaches_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_dated_gap_receipt_no_declaration_reaches_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """The reverse direction: a receipt for a lane that is served.
 
     A gap table nobody prunes is a hand-maintained exception list, so a row
@@ -444,26 +360,19 @@ def test_a_dated_gap_receipt_no_declaration_reaches_is_refused(
         "UNSERVED_LANE_RECEIPTS",
         dict(interpreters.UNSERVED_LANE_RECEIPTS)
         | {
-            (
-                RuleFamily.SUSTAIN,
-                EngineLane.DEFENSE_RESOLVER,
-            ): interpreters.UnservedLane(
-                reason="a lane that is in fact served",
-                via=(EngineLane.PAIR_ENGINE,),
+            (RuleFamily.SUSTAIN, EngineLane.DEFENSE_RESOLVER): interpreters.UnservedLane(
+                reason="a lane that is in fact served", via=(EngineLane.PAIR_ENGINE,)
             )
         },
     )
     with pytest.raises(RuntimeError, match="receipt for nothing") as raised:
         interpreters.validate_registrations()
     assert "routes to" not in str(raised.value), (
-        "the planted row's route is sound, so the only complaint must be that "
-        "the row itself is unnecessary"
+        "the planted row's route is sound, so the only complaint must be that " "the row itself is unnecessary"
     )
 
 
-def test_a_compiled_gap_is_excused_by_the_rules_own_receipt(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_compiled_gap_is_excused_by_the_rules_own_receipt(monkeypatch: pytest.MonkeyPatch) -> None:
     """The per-rule form, which is the one every amp carries.
 
     Both halves are asserted on one stub: the same family and lane passes with
@@ -483,19 +392,10 @@ def test_a_compiled_gap_is_excused_by_the_rules_own_receipt(
     registered, and a fixture excusing a lane the tree serves would be
     testing a tree nobody has.
     """
-    assert (
-        RuleFamily.DELTA_AMP,
-        EngineLane.COMPILED_SCORE_WALK,
-    ) in interpreters.UNSERVED_LANE_RECEIPTS
+    assert (RuleFamily.DELTA_AMP, EngineLane.COMPILED_SCORE_WALK) in interpreters.UNSERVED_LANE_RECEIPTS
 
     _only_rule(
-        monkeypatch,
-        _StubRule(
-            RuleFamily.DELTA_AMP,
-            ReceiptOnly(
-                "the kernel cannot amp", ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER
-            ),
-        ),
+        monkeypatch, _StubRule(RuleFamily.DELTA_AMP, ReceiptOnly("the kernel cannot amp", ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER))
     )
     # The registry is narrowed with the declaration set: every other
     # registration would otherwise be an orphan branch of this one-rule tree,
@@ -504,9 +404,7 @@ def test_a_compiled_gap_is_excused_by_the_rules_own_receipt(
         interpreters,
         "INTERPRETERS",
         {
-            (RuleFamily.DELTA_AMP, lane): interpreters.INTERPRETERS[
-                (RuleFamily.DELTA_AMP, lane)
-            ]
+            (RuleFamily.DELTA_AMP, lane): interpreters.INTERPRETERS[(RuleFamily.DELTA_AMP, lane)]
             for lane in (EngineLane.PAIR_ENGINE, EngineLane.RECEIPT_WALK)
         },
     )
@@ -521,9 +419,7 @@ def test_a_compiled_gap_is_excused_by_the_rules_own_receipt(
         interpreters.validate_registrations()
 
 
-def test_a_subject_its_authority_cannot_see_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_subject_its_authority_cannot_see_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """Criterion 12's third clause, and the incident's own shape.
 
     A rule acting on any roster attacker under a ``PAIR_ONLY`` authority is a
@@ -536,8 +432,7 @@ def test_a_subject_its_authority_cannot_see_is_refused(
         rule
         for owner in sorted(catalog.rule_owners())
         for rule in catalog.behavior_rules(owner)
-        if getattr(rule.payload, "subject", None) is not None
-        and Authority.PAIR_ONLY not in SUBJECT_AUTHORITY[rule.payload.subject]
+        if getattr(rule.payload, "subject", None) is not None and Authority.PAIR_ONLY not in SUBJECT_AUTHORITY[rule.payload.subject]
     ]
     assert roster_scoped, "no declaration acts on a roster-scoped subject"
     rule = roster_scoped[0]
@@ -545,12 +440,7 @@ def test_a_subject_its_authority_cannot_see_is_refused(
     monkeypatch.setattr(
         interpreters,
         "CAPABILITIES",
-        dict(interpreters.CAPABILITIES)
-        | {
-            rule.mechanic_id: dataclasses.replace(
-                capability, authority=Authority.PAIR_ONLY
-            )
-        },
+        dict(interpreters.CAPABILITIES) | {rule.mechanic_id: dataclasses.replace(capability, authority=Authority.PAIR_ONLY)},
     )
     with pytest.raises(RuntimeError, match="which cannot see it"):
         interpreters.validate_registrations()
@@ -585,10 +475,7 @@ def test_every_dated_gap_row_routes_to_a_lane_the_registry_serves() -> None:
         for route in row.via:
             assert route is not lane, f"{pair} routes to itself"
             assert route in interpreters.lanes_for(family), f"{pair} -> {route.value}"
-            assert (
-                family,
-                route,
-            ) in interpreters.INTERPRETERS, f"{pair} routes through an unserved lane"
+            assert (family, route) in interpreters.INTERPRETERS, f"{pair} routes through an unserved lane"
 
 
 @pytest.mark.parametrize(
@@ -601,9 +488,7 @@ def test_every_dated_gap_row_routes_to_a_lane_the_registry_serves() -> None:
     ],
     ids=("empty", "unserved", "undeclared", "circular"),
 )
-def test_a_route_the_registry_does_not_serve_is_refused(
-    via, unregister: bool, complaint: str, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_route_the_registry_does_not_serve_is_refused(via, unregister: bool, complaint: str, monkeypatch: pytest.MonkeyPatch) -> None:
     """The red for the route clause, one shape per way a route can lie.
 
     ``spellblade``'s compiled lane is the subject because its real route —
@@ -625,22 +510,11 @@ def test_a_route_the_registry_does_not_serve_is_refused(
         interpreters,
         "UNSERVED_LANE_RECEIPTS",
         dict(interpreters.UNSERVED_LANE_RECEIPTS)
-        | {
-            pair: interpreters.UnservedLane(
-                reason=interpreters.UNSERVED_LANE_RECEIPTS[pair].reason,
-                via=via,
-            )
-        },
+        | {pair: interpreters.UnservedLane(reason=interpreters.UNSERVED_LANE_RECEIPTS[pair].reason, via=via)},
     )
     if unregister:
         monkeypatch.setattr(
-            interpreters,
-            "INTERPRETERS",
-            {
-                key: value
-                for key, value in interpreters.INTERPRETERS.items()
-                if key != (pair[0], via[0])
-            },
+            interpreters, "INTERPRETERS", {key: value for key, value in interpreters.INTERPRETERS.items() if key != (pair[0], via[0])}
         )
     with pytest.raises(RuntimeError, match=complaint):
         interpreters.validate_registrations()
@@ -669,14 +543,8 @@ def test_the_walk_lane_serves_the_family_that_authors_its_own_recoveries() -> No
     ticks and the below-half healing bonus — so its lane owes an interpreter
     rather than a route to somebody else's number.
     """
-    assert (
-        RuleFamily.SUSTAIN,
-        EngineLane.RECEIPT_WALK,
-    ) in interpreters.INTERPRETERS
-    assert (
-        RuleFamily.SUSTAIN,
-        EngineLane.RECEIPT_WALK,
-    ) not in interpreters.UNSERVED_LANE_RECEIPTS
+    assert (RuleFamily.SUSTAIN, EngineLane.RECEIPT_WALK) in interpreters.INTERPRETERS
+    assert (RuleFamily.SUSTAIN, EngineLane.RECEIPT_WALK) not in interpreters.UNSERVED_LANE_RECEIPTS
 
 
 def test_the_fold_is_what_bis_publishes() -> None:
@@ -695,10 +563,7 @@ def test_the_fold_is_what_bis_publishes() -> None:
     uncertified = sorted(set(catalog.rule_owners()) - set(derived))
     assert uncertified
     for owner in uncertified:
-        assert (
-            bis_objective.bis_defensive_effect_receipt(owner, {})["status"]
-            == "no_special_defensive_effect"
-        )
+        assert bis_objective.bis_defensive_effect_receipt(owner, {})["status"] == "no_special_defensive_effect"
 
 
 def test_each_certification_names_the_declaration_it_was_read_from() -> None:
@@ -719,32 +584,21 @@ def test_a_declaration_that_drops_its_ledger_component_stops_certifying() -> Non
     makes the published certification an observation rather than a claim.
     """
     (rule,) = [
-        candidate
-        for candidate in catalog.behavior_rules("Eclipse")
-        if interpreters.survival_ledger_contribution(candidate) is not None
+        candidate for candidate in catalog.behavior_rules("Eclipse") if interpreters.survival_ledger_contribution(candidate) is not None
     ]
-    assert (
-        interpreters.survival_ledger_contribution(rule)
-        is interpreters.SurvivalLedgerContribution.SELF_SHIELD
-    )
-    shieldless = dataclasses.replace(
-        rule, payload=dataclasses.replace(rule.payload, self_shield=None)
-    )
+    assert interpreters.survival_ledger_contribution(rule) is interpreters.SurvivalLedgerContribution.SELF_SHIELD
+    shieldless = dataclasses.replace(rule, payload=dataclasses.replace(rule.payload, self_shield=None))
     assert interpreters.survival_ledger_contribution(shieldless) is None
 
 
-def test_a_forced_strike_that_heals_somebody_else_is_not_a_holder_ledger_entry() -> (
-    None
-):
+def test_a_forced_strike_that_heals_somebody_else_is_not_a_holder_ledger_entry() -> None:
     """The subject clause: this fold answers about the *holder's* ledger."""
     (rule,) = [
         candidate
         for candidate in catalog.behavior_rules("Sundered Sky")
         if interpreters.survival_ledger_contribution(candidate) is not None
     ]
-    elsewhere = dataclasses.replace(
-        rule, payload=dataclasses.replace(rule.payload, subject=Subject.TARGET)
-    )
+    elsewhere = dataclasses.replace(rule, payload=dataclasses.replace(rule.payload, subject=Subject.TARGET))
     assert interpreters.survival_ledger_contribution(elsewhere) is None
 
 
@@ -760,9 +614,7 @@ def test_a_forced_strike_that_heals_somebody_else_is_not_a_holder_ledger_entry()
 
 
 @pytest.mark.parametrize("holder_is_melee", [True, False])
-def test_the_walk_venom_equals_the_registry_accessor_it_replaced(
-    holder_is_melee: bool,
-) -> None:
+def test_the_walk_venom_equals_the_registry_accessor_it_replaced(holder_is_melee: bool) -> None:
     """Serpent's Fang: the barrier-state adjustment, on both range classes.
 
     The registry declares the CUT; the interpreter returns the SURVIVING
@@ -776,13 +628,7 @@ def test_the_walk_venom_equals_the_registry_accessor_it_replaced(
         item_effects.numeric_effect_value("Serpent's Fang", "venom_duration"),
     )
     after = damage_routing.walk_venom(
-        ["Serpent's Fang"],
-        facts=FightFacts(
-            level=13,
-            fight_duration_seconds=8.0,
-            target_bonus_health=0.0,
-            holder_is_melee=holder_is_melee,
-        ),
+        ["Serpent's Fang"], facts=FightFacts(level=13, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=holder_is_melee)
     )
     assert after is not None
     assert (after.keep, after.duration) == before
@@ -797,13 +643,7 @@ def test_the_walk_execution_equals_the_pair_engines_stamp() -> None:
     """
     stamped = damage_routing.declared_execution(["The Collector"])
     rider = damage_routing.walk_execution(
-        ["The Collector"],
-        facts=FightFacts(
-            level=13,
-            fight_duration_seconds=8.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        ["The Collector"], facts=FightFacts(level=13, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=True)
     )
     assert stamped is not None
     assert rider is not None
@@ -812,9 +652,7 @@ def test_the_walk_execution_equals_the_pair_engines_stamp() -> None:
 
 
 @pytest.mark.parametrize("holder_is_melee", [True, False])
-def test_the_walk_deferral_equals_the_resolved_defensive_state(
-    holder_is_melee: bool,
-) -> None:
+def test_the_walk_deferral_equals_the_resolved_defensive_state(holder_is_melee: bool) -> None:
     """Death's Dance: the Defer rider, against the resolver's own schedule.
 
     The resolver still builds this family's schedule and still publishes it
@@ -823,24 +661,12 @@ def test_the_walk_deferral_equals_the_resolved_defensive_state(
     so the fixture is what makes that a checked fact -- including the
     melee/ranged share, which is resolved against the holder paying it.
     """
-    (rule,) = [
-        candidate
-        for candidate in catalog.behavior_rules("Death's Dance")
-        if candidate.family is RuleFamily.DAMAGE_ROUTING
-    ]
-    subject = DefenseSubject(
-        level=13, stats={"is_melee": float(holder_is_melee)}, options={}
-    )
+    (rule,) = [candidate for candidate in catalog.behavior_rules("Death's Dance") if candidate.family is RuleFamily.DAMAGE_ROUTING]
+    subject = DefenseSubject(level=13, stats={"is_melee": float(holder_is_melee)}, options={})
     outcome = interpreters.resolve_defense(rule, subject)
     resolved = {grant.name: grant.value for grant in outcome.fields}
     rider = damage_routing.walk_deferral(
-        ["Death's Dance"],
-        facts=FightFacts(
-            level=13,
-            fight_duration_seconds=8.0,
-            target_bonus_health=0.0,
-            holder_is_melee=holder_is_melee,
-        ),
+        ["Death's Dance"], facts=FightFacts(level=13, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=holder_is_melee)
     )
     assert rider is not None
     assert rider.fraction == resolved[DefenseField.DAMAGE_DEFERRAL_FRACTION.value]
@@ -856,22 +682,12 @@ def test_no_routing_declaration_is_left_without_a_walk_branch() -> None:
     instead of reaching a payload as a silently unstaged rider.
     """
     rules = rules_of(sorted(catalog.rule_owners()), RuleFamily.DAMAGE_ROUTING)
-    assert {rule.mechanic_id for rule in rules} == {
-        "deaths_dance.ignore_pain",
-        "serpents_fang.shield_bypass",
-        "the_collector.execute",
-    }
+    assert {rule.mechanic_id for rule in rules} == {"deaths_dance.ignore_pain", "serpents_fang.shield_bypass", "the_collector.execute"}
     for rule in rules:
         fields = damage_routing.walk_fields(
             rule,
             catalog.build_context(
-                rule.owner,
-                FightFacts(
-                    level=13,
-                    fight_duration_seconds=8.0,
-                    target_bonus_health=0.0,
-                    holder_is_melee=True,
-                ),
+                rule.owner, FightFacts(level=13, fight_duration_seconds=8.0, target_bonus_health=0.0, holder_is_melee=True)
             ),
             EngineLane.RECEIPT_WALK,
         )
@@ -892,21 +708,12 @@ def test_no_routing_declaration_is_left_without_a_walk_branch() -> None:
 
 _SHRED_OWNERS = (
     ("Black Cleaver", Resistance.ARMOR, AllyProducer.CARVE, "armor_reduction"),
-    (
-        "Bloodletter's Curse",
-        Resistance.MAGIC_RESIST,
-        AllyProducer.VILE_DECAY,
-        "mr_reduction",
-    ),
+    ("Bloodletter's Curse", Resistance.MAGIC_RESIST, AllyProducer.VILE_DECAY, "mr_reduction"),
 )
 
 
-@pytest.mark.parametrize(
-    ("owner", "resistance", "producer", "prefix"), _SHRED_OWNERS, ids=str
-)
-def test_the_walk_shred_ramp_equals_the_ally_packet_numbers_it_replaced(
-    owner: str, resistance, producer, prefix: str
-) -> None:
+@pytest.mark.parametrize(("owner", "resistance", "producer", "prefix"), _SHRED_OWNERS, ids=str)
+def test_the_walk_shred_ramp_equals_the_ally_packet_numbers_it_replaced(owner: str, resistance, producer, prefix: str) -> None:
     """The ramp the walk stages, against the second spelling it stopped reading.
 
     ``item_support_effects`` built this family's ``damage_modifier`` packet
@@ -917,31 +724,17 @@ def test_the_walk_shred_ramp_equals_the_ally_packet_numbers_it_replaced(
     makes "the same numbers" a measured fact rather than a claim about two
     registry entries nobody compared.
     """
-    (ally_rule,) = [
-        candidate
-        for candidate in catalog.behavior_rules(owner)
-        if candidate.family is RuleFamily.ALLY_PACKET
-    ]
+    (ally_rule,) = [candidate for candidate in catalog.behavior_rules(owner) if candidate.family is RuleFamily.ALLY_PACKET]
     ally = AllyPacketSlot(ally_rule)
     assert ally.producer is producer
     slot = resistance_shred.walk_slot(
-        [owner],
-        resistance,
-        facts=FightFacts(
-            level=13,
-            fight_duration_seconds=0.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        [owner], resistance, facts=FightFacts(level=13, fight_duration_seconds=0.0, target_bonus_health=0.0, holder_is_melee=True)
     )
     assert slot is not None
     assert slot.owner == owner
     assert slot.per_stack == ally.value(f"{prefix}_per_stack")
     assert slot.max_stacks == int(ally.value(f"{prefix}_max_stacks"))
-    assert all(
-        field.lane is EngineLane.RECEIPT_WALK and field.rule_id == slot.rule.mechanic_id
-        for field in slot.fields
-    )
+    assert all(field.lane is EngineLane.RECEIPT_WALK and field.rule_id == slot.rule.mechanic_id for field in slot.fields)
 
 
 def test_both_lanes_of_a_shred_compile_one_declaration_to_one_ramp() -> None:
@@ -954,19 +747,12 @@ def test_both_lanes_of_a_shred_compile_one_declaration_to_one_ramp() -> None:
     differs.
     """
     for owner, resistance, _producer, _prefix in _SHRED_OWNERS:
-        facts = FightFacts(
-            level=13,
-            fight_duration_seconds=0.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        )
+        facts = FightFacts(level=13, fight_duration_seconds=0.0, target_bonus_health=0.0, holder_is_melee=True)
         pair = resistance_shred.resolve_slot([owner], resistance, facts=facts)
         walk = resistance_shred.walk_slot([owner], resistance, facts=facts)
         assert pair is not None
         assert walk is not None
-        assert [(field.name, field.value) for field in pair.fields] == [
-            (field.name, field.value) for field in walk.fields
-        ]
+        assert [(field.name, field.value) for field in pair.fields] == [(field.name, field.value) for field in walk.fields]
         assert {field.lane for field in pair.fields} == {EngineLane.PAIR_ENGINE}
         assert {field.lane for field in walk.fields} == {EngineLane.RECEIPT_WALK}
 
@@ -984,12 +770,7 @@ def test_a_cross_participant_shred_packet_with_no_declared_ramp_is_a_stop() -> N
         resistance_shred.walk_slot(
             ["Bloodletter's Curse"],
             Resistance.ARMOR,
-            facts=FightFacts(
-                level=13,
-                fight_duration_seconds=0.0,
-                target_bonus_health=0.0,
-                holder_is_melee=True,
-            ),
+            facts=FightFacts(level=13, fight_duration_seconds=0.0, target_bonus_health=0.0, holder_is_melee=True),
         )
         is None
     )

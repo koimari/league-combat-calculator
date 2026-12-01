@@ -17,25 +17,11 @@ import pytest
 
 from src.calculator import item_behavior_catalog as catalog
 from src.calculator.data_fetcher import fetch_item_data
-from src.calculator.item_behavior import (
-    Compilable,
-    DefenseMechanic,
-    FightFacts,
-    ReceiptOnly,
-    ReceiptScope,
-    RuleFamily,
-)
-from src.calculator.item_effects import (
-    ALLY_ITEM_EFFECTS,
-    ITEM_EFFECTS,
-    SLAY_OMNIVAMP_KEY,
-    known_effect_types,
-)
+from src.calculator.item_behavior import Compilable, DefenseMechanic, FightFacts, ReceiptOnly, ReceiptScope, RuleFamily
+from src.calculator.item_effects import ALLY_ITEM_EFFECTS, ITEM_EFFECTS, SLAY_OMNIVAMP_KEY, known_effect_types
 from src.calculator.survival.typed_action import ActionKind
 
-MODULE_PATH = (
-    Path(__file__).parents[1] / "src" / "calculator" / "item_behavior_catalog.py"
-)
+MODULE_PATH = Path(__file__).parents[1] / "src" / "calculator" / "item_behavior_catalog.py"
 
 
 # ── closure ───────────────────────────────────────────────────────────────
@@ -50,20 +36,12 @@ def test_the_tag_map_is_total_and_single_valued() -> None:
 def test_a_new_effect_tag_fails_the_catalog() -> None:
     """The red for the tag closure, through the validator's seam."""
     with pytest.raises(RuntimeError, match="unmapped"):
-        catalog._validate_tag_closure(
-            frozenset(known_effect_types()) | {"brand_new_mechanic"}
-        )
+        catalog._validate_tag_closure(frozenset(known_effect_types()) | {"brand_new_mechanic"})
 
 
-def test_the_catalog_import_runs_the_tag_closure(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_the_catalog_import_runs_the_tag_closure(monkeypatch: pytest.MonkeyPatch) -> None:
     """The seam above is the same gate the import runs — not a parallel check."""
-    monkeypatch.setattr(
-        catalog.item_effects,
-        "known_effect_types",
-        lambda: frozenset(known_effect_types()) | {"brand_new_mechanic"},
-    )
+    monkeypatch.setattr(catalog.item_effects, "known_effect_types", lambda: frozenset(known_effect_types()) | {"brand_new_mechanic"})
     with pytest.raises(RuntimeError, match=r"unmapped=\['brand_new_mechanic'\]"):
         catalog.validate_catalog()
 
@@ -74,9 +52,7 @@ def test_validate_catalog_is_called_at_import() -> None:
     called = {
         node.value.func.id
         for node in tree.body
-        if isinstance(node, ast.Expr)
-        and isinstance(node.value, ast.Call)
-        and isinstance(node.value.func, ast.Name)
+        if isinstance(node, ast.Expr) and isinstance(node.value, ast.Call) and isinstance(node.value.func, ast.Name)
     }
     assert "validate_catalog" in called
 
@@ -92,17 +68,13 @@ def test_every_action_kind_has_a_family() -> None:
     """
     assert frozenset(catalog.ACTION_KIND_FAMILY) == frozenset(ActionKind)
     assert len(ActionKind) == 21
-    assert catalog.ACTION_KIND_FAMILY[ActionKind.CROWD_CONTROL] is (
-        catalog.ACTION_KIND_FAMILY[ActionKind.CROWD_CONTROL_RESIST]
-    )
+    assert catalog.ACTION_KIND_FAMILY[ActionKind.CROWD_CONTROL] is (catalog.ACTION_KIND_FAMILY[ActionKind.CROWD_CONTROL_RESIST])
 
 
 def test_a_new_action_kind_fails_the_catalog() -> None:
     """The red for the ActionKind closure."""
     with pytest.raises(RuntimeError, match="ActionKind"):
-        catalog._validate_action_kind_closure(
-            frozenset(ActionKind) | {"a_new_transition"}
-        )
+        catalog._validate_action_kind_closure(frozenset(ActionKind) | {"a_new_transition"})
 
 
 def test_every_defense_mechanic_has_a_family() -> None:
@@ -112,47 +84,32 @@ def test_every_defense_mechanic_has_a_family() -> None:
 
 def test_every_defense_mechanic_is_declared_or_cited() -> None:
     """A mechanic with no declaration says why, and both reasons are named."""
-    covered = frozenset(catalog.DEFENSE_DECLARATIONS) | frozenset(
-        catalog.UNDECLARED_DEFENSE_MECHANICS
-    )
+    covered = frozenset(catalog.DEFENSE_DECLARATIONS) | frozenset(catalog.UNDECLARED_DEFENSE_MECHANICS)
     assert covered == frozenset(DefenseMechanic)
-    assert not frozenset(catalog.DEFENSE_DECLARATIONS) & frozenset(
-        catalog.UNDECLARED_DEFENSE_MECHANICS
-    )
+    assert not frozenset(catalog.DEFENSE_DECLARATIONS) & frozenset(catalog.UNDECLARED_DEFENSE_MECHANICS)
 
 
 def test_a_new_defense_mechanic_fails_the_catalog() -> None:
     """The red for the defensive closure."""
     with pytest.raises(RuntimeError, match="unmapped"):
-        catalog._validate_defense_source_closure(
-            frozenset(DefenseMechanic) | {"a_new_defence"}
-        )
+        catalog._validate_defense_source_closure(frozenset(DefenseMechanic) | {"a_new_defence"})
 
 
 def test_one_compiler_per_family() -> None:
     """The compiler registry: closed enum key, module-level defs, totality."""
     compilers = catalog._COMPILERS
     assert frozenset(compilers) == frozenset(RuleFamily)
-    assert all(
-        getattr(compiler, "__name__", "") and compiler.__name__ != "<lambda>"
-        for compiler in compilers.values()
-    )
+    assert all(getattr(compiler, "__name__", "") and compiler.__name__ != "<lambda>" for compiler in compilers.values())
 
 
 def test_the_delta_amp_family_is_fully_migrated() -> None:
     """Every delta-amp tag is migrated; the unmigrated set stays empty."""
-    delta_tags = frozenset(
-        tag
-        for tag, family in catalog.TAG_FAMILY.items()
-        if family is RuleFamily.DELTA_AMP
-    )
+    delta_tags = frozenset(tag for tag, family in catalog.TAG_FAMILY.items() if family is RuleFamily.DELTA_AMP)
     assert delta_tags == catalog.MIGRATED_DELTA_AMP_TAGS
     assert not catalog.DELTA_AMP_UNMIGRATED_TAGS
 
 
-def test_an_unnamed_delta_amp_tag_fails_the_catalog(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_unnamed_delta_amp_tag_fails_the_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
     """The red for the partial-migration closure."""
     monkeypatch.setattr(catalog, "MIGRATED_DELTA_AMP_TAGS", frozenset())
     with pytest.raises(RuntimeError, match="unnamed"):
@@ -164,27 +121,10 @@ def test_an_unnamed_delta_amp_tag_fails_the_catalog(
 
 def test_the_ten_undispatched_tags_are_declared_four_and_six() -> None:
     """The split is the phase document's; this table must agree with it."""
+    assert frozenset({"conditional_attack_speed", "shield_reduction", "target_state", "target_attack_speed_aura"}) == catalog.H4_DEAD_TAGS
     assert (
         frozenset(
-            {
-                "conditional_attack_speed",
-                "shield_reduction",
-                "target_state",
-                "target_attack_speed_aura",
-            }
-        )
-        == catalog.H4_DEAD_TAGS
-    )
-    assert (
-        frozenset(
-            {
-                "defensive_start",
-                "stat_conversion",
-                "sustain",
-                "target_mitigation",
-                "target_threshold_health",
-                "target_threshold_shield",
-            }
+            {"defensive_start", "stat_conversion", "sustain", "target_mitigation", "target_threshold_health", "target_threshold_shield"}
         )
         == catalog.H4_SELF_REFERENTIAL_TAGS
     )
@@ -199,9 +139,7 @@ def test_each_h4_tag_fails_closed_into_a_family_with_a_reason() -> None:
         assert isinstance(catalog.TAG_FAMILY[tag], RuleFamily)
 
 
-def test_an_h4_tag_without_a_reason_fails_the_catalog(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_h4_tag_without_a_reason_fails_the_catalog(monkeypatch: pytest.MonkeyPatch) -> None:
     """A fail-closed mapping with no stated cause is the prose this phase kills."""
     reasons = dict(catalog.H4_TAG_REASONS)
     reasons.pop("target_state")
@@ -216,13 +154,9 @@ def test_an_h4_tag_without_a_reason_fails_the_catalog(
 def test_what_is_not_declared_yet_is_named_rather_than_zeroed() -> None:
     """Counter 3's population is entries, and every undeclared one is named."""
     entries = len(ITEM_EFFECTS) + len(ALLY_ITEM_EFFECTS)
-    declared_entries = sum(
-        len(catalog.registry_entries(owner)) for owner in catalog.declared_owners()
-    )
+    declared_entries = sum(len(catalog.registry_entries(owner)) for owner in catalog.declared_owners())
     assert catalog.undeclared_entry_count() == entries - declared_entries
-    assert catalog.declared_owners() | catalog.undeclared_owners() == (
-        catalog.registry_owners()
-    )
+    assert catalog.declared_owners() | catalog.undeclared_owners() == (catalog.registry_owners())
     assert not catalog.declared_owners() & catalog.undeclared_owners()
 
 
@@ -254,9 +188,7 @@ def test_an_item_with_no_registry_entry_has_no_rules_and_no_refusal() -> None:
     assert catalog.registry_entries("Boots") == ()
 
 
-def test_an_unknown_tag_in_the_registry_raises_rather_than_compiling_nothing(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_an_unknown_tag_in_the_registry_raises_rather_than_compiling_nothing(monkeypatch: pytest.MonkeyPatch) -> None:
     """A tag no family claims is a stop, not an item that quietly does nothing."""
     entry = dict(ITEM_EFFECTS["Black Cleaver"])
     entry["type"] = "not_a_known_tag"
@@ -270,13 +202,7 @@ def test_the_build_context_carries_the_data_version() -> None:
     from src.calculator import data_registry
 
     context = catalog.build_context(
-        "Black Cleaver",
-        FightFacts(
-            level=18,
-            fight_duration_seconds=5.0,
-            target_bonus_health=0.0,
-            holder_is_melee=True,
-        ),
+        "Black Cleaver", FightFacts(level=18, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
     )
     assert context.data_version == data_registry.data_version()
     assert context.owner == "Black Cleaver"
@@ -286,40 +212,23 @@ def test_the_build_context_carries_the_data_version() -> None:
 class TestBuiltPerRule:
     """Every declared rule, built in its owner's context, in build order."""
 
-    _FACTS = FightFacts(
-        level=13,
-        fight_duration_seconds=5.0,
-        target_bonus_health=0.0,
-        holder_is_melee=True,
-    )
+    _FACTS = FightFacts(level=13, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True)
 
     def test_each_rule_is_built_against_its_own_owners_context(self) -> None:
-        rules = catalog.behavior_rules("Black Cleaver") + catalog.behavior_rules(
-            "Horizon Focus"
-        )
-        built = catalog.built_per_rule(
-            rules,
-            lambda rule, ctx: (rule.owner, ctx.owner, ctx.level),
-            facts=self._FACTS,
-        )
+        rules = catalog.behavior_rules("Black Cleaver") + catalog.behavior_rules("Horizon Focus")
+        built = catalog.built_per_rule(rules, lambda rule, ctx: (rule.owner, ctx.owner, ctx.level), facts=self._FACTS)
         assert [owner for owner, _, _ in built] == [rule.owner for rule in rules]
         assert all(owner == ctx_owner for owner, ctx_owner, _ in built)
         assert {level for _, _, level in built} == {13}
 
     def test_build_order_is_the_order_the_rules_arrive_in(self) -> None:
         """Purchase order, the registry's append order and the breakdown order."""
-        rules = catalog.behavior_rules("Horizon Focus") + catalog.behavior_rules(
-            "Black Cleaver"
-        )
-        built = catalog.built_per_rule(
-            rules, lambda rule, ctx: rule.mechanic_id, facts=self._FACTS
-        )
+        rules = catalog.behavior_rules("Horizon Focus") + catalog.behavior_rules("Black Cleaver")
+        built = catalog.built_per_rule(rules, lambda rule, ctx: rule.mechanic_id, facts=self._FACTS)
         assert list(built) == [rule.mechanic_id for rule in rules]
 
     def test_no_rules_build_nothing_rather_than_one_empty_row(self) -> None:
-        assert (
-            catalog.built_per_rule((), lambda rule, ctx: rule, facts=self._FACTS) == ()
-        )
+        assert catalog.built_per_rule((), lambda rule, ctx: rule, facts=self._FACTS) == ()
 
     def test_a_builder_that_refuses_is_not_swallowed(self) -> None:
         """The fold adds no error handling of its own: a stop reaches the caller."""
@@ -328,9 +237,7 @@ class TestBuiltPerRule:
             raise RuntimeError(f"{rule.owner} cannot build")
 
         with pytest.raises(RuntimeError, match="cannot build"):
-            catalog.built_per_rule(
-                catalog.behavior_rules("Black Cleaver"), build, facts=self._FACTS
-            )
+            catalog.built_per_rule(catalog.behavior_rules("Black Cleaver"), build, facts=self._FACTS)
 
 
 def test_an_unexplained_certified_mechanic_fails_the_catalog() -> None:
@@ -349,10 +256,7 @@ def test_every_certified_mechanic_is_one_the_catalog_declares() -> None:
     """The live set passes the closure the seam above reproduces red."""
     catalog._validate_event_certification()
     assert catalog.EVENT_CERTIFIED_MECHANICS
-    assert all(
-        isinstance(mechanic, DefenseMechanic)
-        for mechanic in catalog.EVENT_CERTIFIED_MECHANICS
-    )
+    assert all(isinstance(mechanic, DefenseMechanic) for mechanic in catalog.EVENT_CERTIFIED_MECHANICS)
 
 
 # ── the refusal scope axis ────────────────────────────────────────────────
@@ -390,10 +294,7 @@ def test_every_refusal_scope_is_reached_by_a_live_declaration() -> None:
     """
     reached = {refusal.scope for refusal in _live_refusals()}
     assert reached == set(ReceiptScope) - {ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER}
-    assert (
-        catalog.COMPILED_KERNEL_CANNOT_AMP.scope
-        is ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER
-    )
+    assert catalog.COMPILED_KERNEL_CANNOT_AMP.scope is ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER
 
 
 def test_the_amp_flip_took_delta_amp_and_nothing_else() -> None:
@@ -430,8 +331,7 @@ def _ledger_refusing_owners() -> frozenset[str]:
         owner
         for owner in catalog.rule_owners()
         for rule in catalog.behavior_rules(owner)
-        if isinstance(rule.compilability, ReceiptOnly)
-        and rule.compilability.scope is ReceiptScope.SURVIVAL_LEDGER_TRANSITION
+        if isinstance(rule.compilability, ReceiptOnly) and rule.compilability.scope is ReceiptScope.SURVIVAL_LEDGER_TRANSITION
     )
 
 
@@ -455,16 +355,13 @@ def test_each_unstageable_sustain_shape_refuses_and_the_others_do_not() -> None:
             if shape in catalog.LEDGER_UNSTAGEABLE_SUSTAIN:
                 refused.setdefault(shape, set()).add(owner)
                 assert isinstance(rule.compilability, ReceiptOnly)
-                assert (
-                    rule.compilability.scope is ReceiptScope.SURVIVAL_LEDGER_TRANSITION
-                )
+                assert rule.compilability.scope is ReceiptScope.SURVIVAL_LEDGER_TRANSITION
             else:
                 allowed.add(shape)
                 assert isinstance(rule.compilability, Compilable)
 
     assert set(refused) == set(catalog.LEDGER_UNSTAGEABLE_SUSTAIN), (
-        "a declared unstageable shape that no live rule carries is a refusal "
-        "for nobody (D-92)"
+        "a declared unstageable shape that no live rule carries is a refusal " "for nobody (D-92)"
     )
     assert allowed, "every sustain shape is refused; the table is a blanket"
 
@@ -484,10 +381,7 @@ def test_a_self_shield_is_one_refusal_in_the_two_shapes_that_declare_one() -> No
         for rule in catalog.behavior_rules(owner)
         if rule.compilability is catalog.COMPILED_KERNEL_CANNOT_SELF_SHIELD
     }
-    assert carriers == {
-        "Eclipse": RuleFamily.CAST_PROC,
-        "Fimbulwinter": RuleFamily.ALLY_PACKET,
-    }
+    assert carriers == {"Eclipse": RuleFamily.CAST_PROC, "Fimbulwinter": RuleFamily.ALLY_PACKET}
 
 
 def test_the_ledger_scope_is_derived_from_shapes_and_never_from_a_name() -> None:
@@ -499,17 +393,11 @@ def test_the_ledger_scope_is_derived_from_shapes_and_never_from_a_name() -> None
     mechanic, and an item joins or leaves the withheld population by growing
     or losing that shape.
     """
-    names = frozenset(
-        entry["name"]
-        for entry in fetch_item_data().values()
-        if isinstance(entry, dict) and entry.get("name")
-    )
+    names = frozenset(entry["name"] for entry in fetch_item_data().values() if isinstance(entry, dict) and entry.get("name"))
     literals = {
         node.value
         for node in ast.walk(ast.parse(MODULE_PATH.read_text(encoding="utf-8")))
-        if isinstance(node, ast.Constant)
-        and isinstance(node.value, str)
-        and node.value in names
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and node.value in names
     }
     assert literals == set()
     assert _ledger_refusing_owners()
@@ -526,11 +414,7 @@ def test_one_entry_declares_both_halves_of_a_health_state_passive() -> None:
     just the count.
     """
     families = {rule.family for rule in catalog.behavior_rules("Immortal Path")}
-    assert families == {
-        RuleFamily.DELTA_AMP,
-        RuleFamily.SUSTAIN,
-        RuleFamily.STAT_DERIVATION,
-    }
+    assert families == {RuleFamily.DELTA_AMP, RuleFamily.SUSTAIN, RuleFamily.STAT_DERIVATION}
     secondary = catalog.SECONDARY_KEY_FAMILY["ITEM_EFFECTS"]
     assert secondary[catalog.BELOW_HALF_HEALING_KEY] is RuleFamily.SUSTAIN
     assert secondary[SLAY_OMNIVAMP_KEY] is RuleFamily.STAT_DERIVATION
@@ -555,11 +439,10 @@ def test_the_two_halves_answer_in_two_scopes() -> None:
         if isinstance(rule.compilability, ReceiptOnly)
     }
     assert scopes == {RuleFamily.SUSTAIN: ReceiptScope.SURVIVAL_LEDGER_TRANSITION}
-    assert {
-        rule.family
-        for rule in catalog.behavior_rules("Immortal Path")
-        if isinstance(rule.compilability, Compilable)
-    } == {RuleFamily.DELTA_AMP, RuleFamily.STAT_DERIVATION}
+    assert {rule.family for rule in catalog.behavior_rules("Immortal Path") if isinstance(rule.compilability, Compilable)} == {
+        RuleFamily.DELTA_AMP,
+        RuleFamily.STAT_DERIVATION,
+    }
 
 
 # ── a dropped signature key is a stop, not an un-declaration ──────────────
@@ -573,11 +456,7 @@ def test_the_two_halves_answer_in_two_scopes() -> None:
 
 SECONDARY_SIGNATURE_KEYS = (
     ("Riftmaker", "max_stack_omnivamp", RuleFamily.SUSTAIN),
-    (
-        "Guinsoo's Rageblade",
-        "seething_attack_speed_per_stack",
-        RuleFamily.CHARGED_STRIKE,
-    ),
+    ("Guinsoo's Rageblade", "seething_attack_speed_per_stack", RuleFamily.CHARGED_STRIKE),
     ("Yun Tal Wildarrows", "attack_refund_base", RuleFamily.CHARGED_STRIKE),
 )
 

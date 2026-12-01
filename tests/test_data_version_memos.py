@@ -34,13 +34,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from src.calculator import (
-    data_registry,
-    economy,
-    item_behavior_catalog,
-    item_stat_block,
-    support_scan,
-)
+from src.calculator import data_registry, economy, item_behavior_catalog, item_stat_block, support_scan
 
 SRC_ROOT = Path(__file__).resolve().parent.parent / "src"
 
@@ -58,12 +52,7 @@ def _combatant_stub() -> SimpleNamespace:
         champion_data={"name": ""},
         request=SimpleNamespace(champion_options=None),
         defenses=StartingDefenses(),
-        stats={
-            "armor": 40.0,
-            "magic_resistance": 32.0,
-            "bonus_armor": 0.0,
-            "bonus_magic_resistance": 0.0,
-        },
+        stats={"armor": 40.0, "magic_resistance": 32.0, "bonus_armor": 0.0, "bonus_magic_resistance": 0.0},
     )
 
 
@@ -126,11 +115,7 @@ def _filled_lazily(tree: ast.Module, names: Iterable[str]) -> set[str]:
         for inner in ast.walk(node):
             if isinstance(inner, ast.Assign):
                 for target in inner.targets:
-                    if (
-                        isinstance(target, ast.Subscript)
-                        and isinstance(target.value, ast.Name)
-                        and target.value.id in wanted
-                    ):
+                    if isinstance(target, ast.Subscript) and isinstance(target.value, ast.Name) and target.value.id in wanted:
                         found.add(target.value.id)
             elif (
                 isinstance(inner, ast.Call)
@@ -175,9 +160,7 @@ def scan_memos() -> frozenset[str]:
         module = _module_name(path)
         bound = _module_level_dicts(tree)
         by_name = {name for name in bound if name.endswith(MEMO_SUFFIXES)}
-        by_shape = _filled_lazily(
-            tree, (name for name, value in bound.items() if not value.keys)
-        )
+        by_shape = _filled_lazily(tree, (name for name, value in bound.items() if not value.keys))
         found.update(f"{module}.{name}" for name in by_name | by_shape)
     return frozenset(found)
 
@@ -187,12 +170,7 @@ def _bumped_version(monkeypatch: pytest.MonkeyPatch):
     """Advance the runtime-cache generation without writing a file."""
 
     def bump() -> None:
-        monkeypatch.setattr(
-            data_registry,
-            "_DATA_VERSION",
-            data_registry.data_version() + 1,
-            raising=True,
-        )
+        monkeypatch.setattr(data_registry, "_DATA_VERSION", data_registry.data_version() + 1, raising=True)
 
     return bump
 
@@ -271,10 +249,7 @@ def test_a_governance_with_no_invalidator_is_not_constructible() -> None:
 
 def test_a_governance_with_no_reason_is_not_constructible() -> None:
     with pytest.raises(ValueError, match="undeclared"):
-        data_registry.MemoGovernance(
-            invalidated_by=frozenset({data_registry.Invalidator.DATA_VERSION}),
-            why="   ",
-        )
+        data_registry.MemoGovernance(invalidated_by=frozenset({data_registry.Invalidator.DATA_VERSION}), why="   ")
 
 
 def test_what_stales_a_cache_has_one_reader() -> None:
@@ -288,17 +263,10 @@ def test_what_stales_a_cache_has_one_reader() -> None:
 def test_the_keyed_tables_all_say_data_version_and_the_others_do_not() -> None:
     """The vocabulary is shared; the claims each table makes are still four."""
     version = data_registry.Invalidator.DATA_VERSION
-    for table in (
-        data_registry.DATA_VERSION_KEYED_MEMOS,
-        data_registry.ROTATION_MEMOS,
-    ):
+    for table in (data_registry.DATA_VERSION_KEYED_MEMOS, data_registry.ROTATION_MEMOS):
         for name, governance in table.items():
             assert version in governance.invalidated_by, name
-    for table in (
-        data_registry.UNGOVERNED_MEMOS,
-        data_registry.DEFERRED_MEMOS,
-        data_registry.REFRESH_CLEARED_MEMOS,
-    ):
+    for table in (data_registry.UNGOVERNED_MEMOS, data_registry.DEFERRED_MEMOS, data_registry.REFRESH_CLEARED_MEMOS):
         for name, governance in table.items():
             assert version not in governance.invalidated_by, name
 
@@ -327,21 +295,12 @@ def test_item_stats_memo_recomputes_after_a_version_bump(bumped_version) -> None
         "id": 3031,
         "name": "Synthetic Blade",
         "stats": {
-            "attackDamage": {
-                "flat": 40.0,
-                "percent": 0.0,
-                "perLevel": 0.0,
-                "percentPerLevel": 0.0,
-                "percentBase": 0.0,
-                "percentBonus": 0.0,
-            }
+            "attackDamage": {"flat": 40.0, "percent": 0.0, "perLevel": 0.0, "percentPerLevel": 0.0, "percentBase": 0.0, "percentBonus": 0.0}
         },
     }
     assert item_stat_block.get_item_stats(item)["attack_damage"] == 40.0
     item["stats"]["attackDamage"]["flat"] = 70.0
-    assert (
-        item_stat_block.get_item_stats(item)["attack_damage"] == 40.0
-    ), "memo should hold"
+    assert item_stat_block.get_item_stats(item)["attack_damage"] == 40.0, "memo should hold"
     bumped_version()
     assert item_stat_block.get_item_stats(item)["attack_damage"] == 70.0
 
@@ -356,14 +315,7 @@ def test_item_by_id_memo_rebuilds_after_a_version_bump(bumped_version) -> None:
 
 def test_support_attrs_memo_recomputes_after_a_version_bump(bumped_version) -> None:
     """A champion's support verdict follows the cache it was read from."""
-    champion = {
-        "abilities": {
-            "Q": [{"effects": [{"leveling": [{"attribute": "Damage"}]}]}],
-            "W": [],
-            "E": [],
-            "R": [],
-        }
-    }
+    champion = {"abilities": {"Q": [{"effects": [{"leveling": [{"attribute": "Damage"}]}]}], "W": [], "E": [], "R": []}}
     assert support_scan._has_support_attributes(champion) is False
     champion["abilities"]["Q"][0]["effects"][0]["leveling"][0]["attribute"] = "Heal"
     assert support_scan._has_support_attributes(champion) is False, "memo holds"
@@ -382,26 +334,11 @@ def test_support_profile_memo_recomputes_after_a_version_bump(bumped_version) ->
 
 
 UNBOUNDED_KEYED_MEMOS = {
-    "calculator.item_behavior_catalog._BEHAVIOR_RULES_MEMO": (
-        item_behavior_catalog,
-        "_BEHAVIOR_RULES_MEMO",
-    ),
-    "calculator.item_stat_block._ITEM_STATS_MEMO": (
-        item_stat_block,
-        "_ITEM_STATS_MEMO",
-    ),
-    "calculator.item_stat_block._ITEM_STATS_VALIDATION_MEMO": (
-        item_stat_block,
-        "_ITEM_STATS_VALIDATION_MEMO",
-    ),
-    "calculator.support_scan._SUPPORT_ATTRS_MEMO": (
-        support_scan,
-        "_SUPPORT_ATTRS_MEMO",
-    ),
-    "calculator.support_scan._SUPPORT_PROFILE_MEMO": (
-        support_scan,
-        "_SUPPORT_PROFILE_MEMO",
-    ),
+    "calculator.item_behavior_catalog._BEHAVIOR_RULES_MEMO": (item_behavior_catalog, "_BEHAVIOR_RULES_MEMO"),
+    "calculator.item_stat_block._ITEM_STATS_MEMO": (item_stat_block, "_ITEM_STATS_MEMO"),
+    "calculator.item_stat_block._ITEM_STATS_VALIDATION_MEMO": (item_stat_block, "_ITEM_STATS_VALIDATION_MEMO"),
+    "calculator.support_scan._SUPPORT_ATTRS_MEMO": (support_scan, "_SUPPORT_ATTRS_MEMO"),
+    "calculator.support_scan._SUPPORT_PROFILE_MEMO": (support_scan, "_SUPPORT_PROFILE_MEMO"),
 }
 """The version-keyed memos with no size bound, and therefore no other evictor.
 
@@ -412,9 +349,7 @@ is why their writes go through ``store_for_generation``.
 """
 
 
-def test_a_superseded_generation_is_evicted_rather_than_retained(
-    bumped_version, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_superseded_generation_is_evicted_rather_than_retained(bumped_version, monkeypatch: pytest.MonkeyPatch) -> None:
     """Unreachable is not gone: the version prefix must also collect.
 
     Keying on ``(data_version(), id(x))`` makes a stale entry unreachable —
@@ -438,24 +373,10 @@ def test_a_superseded_generation_is_evicted_rather_than_retained(
         "id": 3031,
         "name": "Synthetic Blade",
         "stats": {
-            "attackDamage": {
-                "flat": 40.0,
-                "percent": 0.0,
-                "perLevel": 0.0,
-                "percentPerLevel": 0.0,
-                "percentBase": 0.0,
-                "percentBonus": 0.0,
-            }
+            "attackDamage": {"flat": 40.0, "percent": 0.0, "perLevel": 0.0, "percentPerLevel": 0.0, "percentBase": 0.0, "percentBonus": 0.0}
         },
     }
-    champion = {
-        "abilities": {
-            "Q": [{"effects": [{"leveling": [{"attribute": "Damage"}]}]}],
-            "W": [],
-            "E": [],
-            "R": [],
-        }
-    }
+    champion = {"abilities": {"Q": [{"effects": [{"leveling": [{"attribute": "Damage"}]}]}], "W": [], "E": [], "R": []}}
     ability = {"effects": [{"leveling": [{"attribute": "Damage"}]}]}
 
     def touch_every_memo() -> None:
@@ -471,27 +392,15 @@ def test_a_superseded_generation_is_evicted_rather_than_retained(
         monkeypatch.setattr(module, attribute, {})
 
     touch_every_memo()
-    before = {
-        name: len(getattr(module, attribute))
-        for name, (module, attribute) in UNBOUNDED_KEYED_MEMOS.items()
-    }
+    before = {name: len(getattr(module, attribute)) for name, (module, attribute) in UNBOUNDED_KEYED_MEMOS.items()}
     assert all(size > 0 for size in before.values()), before
 
     bumped_version()
     touch_every_memo()
 
-    after = {
-        name: len(getattr(module, attribute))
-        for name, (module, attribute) in UNBOUNDED_KEYED_MEMOS.items()
-    }
-    assert after == before, (
-        "a bumped generation must replace the previous one, not accumulate "
-        f"beside it: {before} -> {after}"
-    )
-    versions = {
-        name: {key[0] for key in getattr(module, attribute)}
-        for name, (module, attribute) in UNBOUNDED_KEYED_MEMOS.items()
-    }
+    after = {name: len(getattr(module, attribute)) for name, (module, attribute) in UNBOUNDED_KEYED_MEMOS.items()}
+    assert after == before, "a bumped generation must replace the previous one, not accumulate " f"beside it: {before} -> {after}"
+    versions = {name: {key[0] for key in getattr(module, attribute)} for name, (module, attribute) in UNBOUNDED_KEYED_MEMOS.items()}
     assert all(len(seen) == 1 for seen in versions.values()), versions
 
 
@@ -521,13 +430,14 @@ def test_the_unbounded_memo_set_is_the_keyed_set_minus_the_bounded_ones() -> Non
         # and each row set pins the cached ability dicts it came from.
         # The eviction claim is the test below.
         "calculator.ability_atoms._ABILITY_ATOMS_MEMO",
+        # Both write through store_for_generation so a generation flip evicts
+        # the whole table before inserting into the new generation.
+        "calculator.fast_eval._ITEM_ROW_CACHE",
+        "calculator.interpreters.rule_selection._RULES_OF_MEMO",
     }
 
 
-def test_the_ability_atoms_memo_drops_its_superseded_generation(
-    bumped_version,
-    cold_memo,
-) -> None:
+def test_the_ability_atoms_memo_drops_its_superseded_generation(bumped_version, cold_memo) -> None:
     """The eviction claim, for the memo the merge added to the keyed table."""
     from src.calculator import ability_atoms
     from src.calculator.data_fetcher import get_champion
@@ -577,9 +487,7 @@ def test_the_state_proto_key_covers_every_stat_the_prototype_reads() -> None:
     """
     from src.calculator.survival import receipt_state
 
-    source = (SRC_ROOT / "calculator" / "survival" / "receipt_state.py").read_text(
-        encoding="utf-8"
-    )
+    source = (SRC_ROOT / "calculator" / "survival" / "receipt_state.py").read_text(encoding="utf-8")
     read = {
         node.args[0].value
         for node in ast.walk(ast.parse(source))
@@ -619,19 +527,11 @@ def test_the_prototype_builder_never_reaches_the_health_read() -> None:
     """Read off the source, because the point is that it is unreachable."""
     from src.calculator.survival import receipt_state
 
-    source = (SRC_ROOT / "calculator" / "survival" / "receipt_state.py").read_text(
-        encoding="utf-8"
-    )
+    source = (SRC_ROOT / "calculator" / "survival" / "receipt_state.py").read_text(encoding="utf-8")
     builder = next(
-        node
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.FunctionDef) and node.name == "_build_state_uncached"
+        node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef) and node.name == "_build_state_uncached"
     )
-    called = {
-        node.func.id
-        for node in ast.walk(builder)
-        if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
-    }
+    called = {node.func.id for node in ast.walk(builder) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
     assert "participant_pools" not in called
     assert "participant_pools" in receipt_state.__dict__
 
@@ -661,9 +561,7 @@ def test_cast_order_params_memo_key_carries_the_version() -> None:
     assert "key = (data_version(), id(params), tuple(declared_order))" in source
 
 
-def test_threshold_health_owner_memo_recomputes_after_a_version_bump(
-    bumped_version, monkeypatch
-) -> None:
+def test_threshold_health_owner_memo_recomputes_after_a_version_bump(bumped_version, monkeypatch) -> None:
     """Which item declares the temporary-health Lifeline follows the cache.
 
     The derivation is a scan over the catalog, so it is memoized — and a memo
@@ -681,16 +579,8 @@ def test_threshold_health_owner_memo_recomputes_after_a_version_bump(
     real = threshold_defense.behavior_rules
     assert threshold_defense.threshold_health_owner() == "Protoplasm Harness"
 
-    renamed = tuple(
-        replace(rule, owner="Cytoplasm Harness") for rule in real("Protoplasm Harness")
-    )
-    monkeypatch.setattr(
-        threshold_defense,
-        "behavior_rules",
-        lambda owner: renamed if owner == "Protoplasm Harness" else real(owner),
-    )
-    assert (
-        threshold_defense.threshold_health_owner() == "Protoplasm Harness"
-    ), "memo should hold"
+    renamed = tuple(replace(rule, owner="Cytoplasm Harness") for rule in real("Protoplasm Harness"))
+    monkeypatch.setattr(threshold_defense, "behavior_rules", lambda owner: renamed if owner == "Protoplasm Harness" else real(owner))
+    assert threshold_defense.threshold_health_owner() == "Protoplasm Harness", "memo should hold"
     bumped_version()
     assert threshold_defense.threshold_health_owner() == "Cytoplasm Harness"

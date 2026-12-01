@@ -31,41 +31,26 @@ import pytest
 from src.calculator.ability_spec import AttackClass, DamageClass
 from src.calculator.data_fetcher import get_item_by_name
 from src.calculator.interpreters import crit_profile, damage_routing, part_amp
-from src.calculator.interpreters.crit_profile import (
-    CRIT_PAYLOAD_REFERENCES,
-    declared_crit_profile,
-)
-from src.calculator.interpreters.damage_routing import (
-    FLAT_ROUTING_REFERENCES,
-    declared_execution,
-)
+from src.calculator.interpreters.crit_profile import CRIT_PAYLOAD_REFERENCES, declared_crit_profile
+from src.calculator.interpreters.damage_routing import FLAT_ROUTING_REFERENCES, declared_execution
 from src.calculator.interpreters.interpretation_error import InterpretationError
 from src.calculator.interpreters.rule_selection import rules_of
-from src.calculator.interpreters.stat_derivation import (
-    declared_stat_derivations,
-    reference_fields,
-)
+from src.calculator.interpreters.stat_derivation import declared_stat_derivations, reference_fields
 from src.calculator.interpreters.sustain import declared_sustain
-from src.calculator.item_behavior import (
-    EngineLane,
-    FightFacts,
-    FlatStatGrantRule,
-    OnHitHealRule,
-    RuleFamily,
-)
-from src.calculator.item_behavior_catalog import (
-    DELTA_AMP_UNMIGRATED_TAGS,
-    TAG_FAMILY,
-    behavior_rules,
-    build_context,
-)
-from src.calculator.item_effects import (
-    ITEM_EFFECTS,
-    known_effect_types,
-    required_effect_value,
-    resolve_damage_effects,
-)
-from tests.coverage_resolver import tag_dispatch_branches
+from src.calculator.item_behavior import EngineLane, FightFacts, FlatStatGrantRule, OnHitHealRule, RuleFamily
+from src.calculator.item_behavior_catalog import DELTA_AMP_UNMIGRATED_TAGS, TAG_FAMILY, behavior_rules, build_context
+from src.calculator.item_effects import ITEM_EFFECTS, known_effect_types, required_effect_value, resolve_damage_effects
+import ast
+
+
+def tag_dispatch_branches(module_text: str, qualname: str) -> frozenset[str]:
+    wanted = qualname.rsplit(".", 1)[-1]
+    tree = ast.parse(module_text)
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name == wanted:
+            return frozenset(inner.value for inner in ast.walk(node) if isinstance(inner, ast.Constant) and isinstance(inner.value, str))
+    return frozenset()
+
 
 # The fight the catalog's contextual resolvers are asked about.  Declared
 # here rather than defaulted anywhere: the ladder answers with no fight at
@@ -96,16 +81,9 @@ def _sole(tag: str) -> str:
 
 def test_the_ladder_branches_on_exactly_the_tags_this_file_compares():
     """The ladder's own source names its tags; a ninth branch fails here."""
-    source = (
-        Path(__file__).resolve().parents[1] / "src" / "calculator" / "item_effects.py"
-    ).read_text(encoding="utf-8")
-    branches = tag_dispatch_branches(
-        source, "item_effects._resolve_damage_effects_uncached"
-    ) & set(known_effect_types())
-    assert branches == {
-        "ult_empowered_autos",
-        "ult_attack_speed_buff",
-    }
+    source = (Path(__file__).resolve().parents[1] / "src" / "calculator" / "item_effects.py").read_text(encoding="utf-8")
+    branches = tag_dispatch_branches(source, "item_effects._resolve_damage_effects_uncached") & set(known_effect_types())
+    assert branches == {"ult_empowered_autos", "ult_attack_speed_buff"}
     # Every one of them is a tag the catalog also files under a family: the
     # overlap is total, so there is no ladder-only tag to leave alone.
     assert branches <= set(TAG_FAMILY)
@@ -134,9 +112,7 @@ def test_crit_modifier_is_retired_from_the_ladder_and_owned_by_the_catalog():
     owner = "Infinity Edge"
     assert ITEM_EFFECTS[owner]["type"] == "crit_modifier"
     catalog = declared_crit_profile([owner])
-    assert catalog.damage_bonus == pytest.approx(
-        required_effect_value(owner, "bonus_crit_damage")
-    )
+    assert catalog.damage_bonus == pytest.approx(required_effect_value(owner, "bonus_crit_damage"))
     assert catalog.forced_crit is None
     assert catalog.cooldown_refund is None
 
@@ -146,18 +122,14 @@ def test_attack_cooldown_refund_is_the_catalogs_alone():
     assert ITEM_EFFECTS[owner]["type"] == "crit_modifier"
     catalog = declared_crit_profile([owner])
     assert catalog.cooldown_refund.owner == owner
-    assert catalog.cooldown_refund.fraction == pytest.approx(
-        required_effect_value(owner, "cd_refund_percent")
-    )
+    assert catalog.cooldown_refund.fraction == pytest.approx(required_effect_value(owner, "cd_refund_percent"))
 
 
 def test_a_build_holding_both_crit_items_folds_both_sub_branches():
     """The two crit_modifier sub-branches compose the way the ladder folded
     them: the bonus sums into one slot and the refund fills another."""
     catalog = declared_crit_profile(["Infinity Edge", "Navori Flickerblade"])
-    assert catalog.damage_bonus == pytest.approx(
-        required_effect_value("Infinity Edge", "bonus_crit_damage")
-    )
+    assert catalog.damage_bonus == pytest.approx(required_effect_value("Infinity Edge", "bonus_crit_damage"))
     assert catalog.cooldown_refund.owner == "Navori Flickerblade"
 
 
@@ -175,9 +147,7 @@ def test_first_auto_crit_is_retired_from_the_ladder_and_owned_by_the_catalog():
         ("heal_missing_health_ratio", "heal_missing_health_ratio"),
         ("temporary_health_duration", "temporary_health_duration"),
     ):
-        assert getattr(catalog, field) == pytest.approx(
-            required_effect_value(owner, key)
-        )
+        assert getattr(catalog, field) == pytest.approx(required_effect_value(owner, key))
 
 
 def test_on_hit_heal_is_retired_from_the_ladder_and_owned_by_the_catalog():
@@ -188,9 +158,7 @@ def test_on_hit_heal_is_retired_from_the_ladder_and_owned_by_the_catalog():
     owner = _sole("on_hit_heal")
     catalog = declared_sustain([owner], OnHitHealRule)
     assert catalog.owner == owner
-    assert catalog.value("amount") == pytest.approx(
-        required_effect_value(owner, "health_per_on_hit")
-    )
+    assert catalog.value("amount") == pytest.approx(required_effect_value(owner, "health_per_on_hit"))
 
 
 # ---------------------------------------------------------------------------
@@ -206,9 +174,7 @@ def test_the_flat_crit_reader_answers_for_every_crit_holder():
     That is what lets a caller with item names and no fight read the
     declaration instead of the ladder's projection."""
     flat = declared_crit_profile(list(CRIT_HOLDERS))
-    assert flat.damage_bonus == pytest.approx(
-        required_effect_value("Infinity Edge", "bonus_crit_damage")
-    )
+    assert flat.damage_bonus == pytest.approx(required_effect_value("Infinity Edge", "bonus_crit_damage"))
     assert flat.cooldown_refund.owner == "Navori Flickerblade"
     assert flat.forced_crit.owner == "Sundered Sky"
 
@@ -219,12 +185,7 @@ def test_the_flat_execution_reader_answers_nothing_for_an_empty_build():
 
 def test_every_declared_crit_payload_has_a_reference_row():
     """A fourth crit payload fails here rather than compiling no fields."""
-    declared = {
-        type(rule.payload)
-        for owner in ITEM_EFFECTS
-        for rule in behavior_rules(owner)
-        if rule.family is RuleFamily.CRIT_PROFILE
-    }
+    declared = {type(rule.payload) for owner in ITEM_EFFECTS for rule in behavior_rules(owner) if rule.family is RuleFamily.CRIT_PROFILE}
     assert declared
     assert declared <= set(CRIT_PAYLOAD_REFERENCES)
 
@@ -235,29 +196,18 @@ def test_every_declared_routing_payload_has_a_reference_row():
     The empty rows are the answer and not an omission: a shield bypass and a
     deferral both carry a melee/ranged share, so the fight-free reader stops
     on them instead of picking a range class nobody supplied."""
-    declared = {
-        type(rule.payload)
-        for owner in ITEM_EFFECTS
-        for rule in rules_of([owner], RuleFamily.DAMAGE_ROUTING)
-    }
+    declared = {type(rule.payload) for owner in ITEM_EFFECTS for rule in rules_of([owner], RuleFamily.DAMAGE_ROUTING)}
     assert declared
     assert declared <= set(FLAT_ROUTING_REFERENCES)
-    assert {
-        shape for shape, refs in FLAT_ROUTING_REFERENCES.items() if not refs
-    } < declared
+    assert {shape for shape, refs in FLAT_ROUTING_REFERENCES.items() if not refs} < declared
 
 
 def test_a_flat_reader_stops_rather_than_defaulting_a_shape_it_cannot_read():
     """Both refusals are raised, not returned as a zero."""
     with pytest.raises(InterpretationError, match="melee/ranged share"):
-        damage_routing._flat_fields(
-            rules_of([_sole("shield_reduction")], RuleFamily.DAMAGE_ROUTING)[0],
-            EngineLane.PAIR_ENGINE,
-        )
+        damage_routing._flat_fields(rules_of([_sole("shield_reduction")], RuleFamily.DAMAGE_ROUTING)[0], EngineLane.PAIR_ENGINE)
     with pytest.raises(InterpretationError, match="not a crit-profile rule"):
-        crit_profile.crit_references(
-            rules_of([_sole("execute")], RuleFamily.DAMAGE_ROUTING)[0]
-        )
+        crit_profile.crit_references(rules_of([_sole("execute")], RuleFamily.DAMAGE_ROUTING)[0])
 
 
 # ---------------------------------------------------------------------------
@@ -275,13 +225,9 @@ def test_magic_damage_amp_is_retired_from_the_ladder_and_owned_by_the_catalog():
     owner = _sole("magic_damage_amp")
     assert TAG_FAMILY["magic_damage_amp"] is RuleFamily.DELTA_AMP
     assert not DELTA_AMP_UNMIGRATED_TAGS
-    (rule,) = [
-        rule for rule in behavior_rules(owner) if rule.family is RuleFamily.DELTA_AMP
-    ]
+    (rule,) = [rule for rule in behavior_rules(owner) if rule.family is RuleFamily.DELTA_AMP]
     assert rule.mechanic_id == "abyssal_mask.magic_amp"
-    assert part_amp.declared_magic_amp([owner]) == pytest.approx(
-        1.0 + required_effect_value(owner, "magic_amp")
-    )
+    assert part_amp.declared_magic_amp([owner]) == pytest.approx(1.0 + required_effect_value(owner, "magic_amp"))
     assert part_amp.declared_magic_amp([]) == 1.0
 
 
@@ -291,11 +237,7 @@ def test_the_two_part_amp_selectors_are_disjoint_and_total():
     The engine multiplies the magic reading by the attack-class one, so a
     rule both selectors matched would be counted twice and one neither matched
     would vanish."""
-    every = {
-        rule.mechanic_id
-        for owner in ITEM_EFFECTS
-        for rule in part_amp._part_amps([owner])
-    }
+    every = {rule.mechanic_id for owner in ITEM_EFFECTS for rule in part_amp._part_amps([owner])}
     by_attack = {
         rule.mechanic_id
         for owner in ITEM_EFFECTS
@@ -326,12 +268,8 @@ def test_secondary_target_is_retired_and_was_always_the_catalogs_alone():
     ladder = _ladder(owner)
     assert ladder.conditional_notes == ()
     assert declared_crit_profile([owner]) == crit_profile.CritProfile(0.0, None, None)
-    assert [rule.family for rule in behavior_rules(owner)] == [
-        RuleFamily.SECONDARY_TARGET
-    ]
-    assert not {"unmodeled_splash_note", "secondary_behavior", "phantom_hit"} & set(
-        ITEM_EFFECTS[owner]
-    )
+    assert [rule.family for rule in behavior_rules(owner)] == [RuleFamily.SECONDARY_TARGET]
+    assert not {"unmodeled_splash_note", "secondary_behavior", "phantom_hit"} & set(ITEM_EFFECTS[owner])
 
 
 def test_the_empowered_auto_note_quotes_the_catalogs_number():
@@ -364,12 +302,7 @@ def test_the_overdrive_note_quotes_the_catalogs_numbers():
             rule,
             build_context(
                 owner,
-                FightFacts(
-                    level=LEVEL,
-                    fight_duration_seconds=DURATION,
-                    target_bonus_health=TARGET_BONUS_HEALTH,
-                    holder_is_melee=melee,
-                ),
+                FightFacts(level=LEVEL, fight_duration_seconds=DURATION, target_bonus_health=TARGET_BONUS_HEALTH, holder_is_melee=melee),
             ),
             EngineLane.STAT_RESOLVER,
         )
@@ -385,13 +318,4 @@ def test_a_second_holder_is_a_stop_on_one_lane_and_the_last_word_on_the_other():
     registry carries one item per tag, so no build reaches the difference —
     this pins it, and pins that the arithmetic is not what differs."""
     assert len(HOLDERS.get("execute", ())) == 1
-    assert (
-        len(
-            [
-                name
-                for name in HOLDERS.get("crit_modifier", ())
-                if "cd_refund_percent" in ITEM_EFFECTS[name]
-            ]
-        )
-        == 1
-    )
+    assert len([name for name in HOLDERS.get("crit_modifier", ()) if "cd_refund_percent" in ITEM_EFFECTS[name]]) == 1

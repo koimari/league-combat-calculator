@@ -130,6 +130,10 @@ DATA_VERSION_KEYED_MEMOS: dict[str, MemoGovernance] = {
     "calculator.survival.receipt_state._STATE_PROTO_MEMO": _version_keyed(
         "a participant's survival prototype, derived from cached item stats"
     ),
+    "calculator.fast_eval._ITEM_ROW_CACHE": _version_keyed("compiled C kernel item descriptor row, keyed on data_version()"),
+    "calculator.interpreters.rule_selection._RULES_OF_MEMO": _governed(Invalidator.DATA_VERSION, Invalidator.REFRESH_CLEAR)(
+        "selected BehaviorRules per owner set, keyed on data_version() and cleared by refresh_item_effects()"
+    ),
 }
 
 ROTATION_MEMOS: dict[str, MemoGovernance] = {
@@ -154,6 +158,9 @@ UNGOVERNED_MEMOS: dict[str, MemoGovernance] = {
         "object.  Both key and value are members of a module-level enum "
         "vocabulary, so nothing in data/ appears in it and a refresh cannot "
         "make an entry wrong.  Bounded by the vocabulary at 2**N entries"
+    ),
+    "calculator.healing._HEALING_RULES": _governed(Invalidator.IMPORTED_MODULE)(
+        "lazily imported per-champion SELF_HEALING_RULE declarations from champion modules; modules cannot mutate in-process"
     ),
 }
 

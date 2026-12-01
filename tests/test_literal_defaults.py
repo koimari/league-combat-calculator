@@ -76,10 +76,7 @@ def test_the_frontier_only_ever_moves_towards_the_covered_set():
 def test_the_scanner_still_finds_a_planted_cached_data_default(tmp_path):
     """The gate is driven by a real scan, not by an empty one."""
     planted = tmp_path / "planted.py"
-    planted.write_text(
-        "def f(info):" + chr(10) + "    return info.get('dot_duration', 0.0)" + chr(10),
-        encoding="utf-8",
-    )
+    planted.write_text("def f(info):" + chr(10) + "    return info.get('dot_duration', 0.0)" + chr(10), encoding="utf-8")
     assert [f.key for f in literal_defaults.scan([planted])] == ["'dot_duration'"]
 
 
@@ -87,10 +84,6 @@ def test_an_accumulator_index_and_a_none_coalesce_stay_exempt(tmp_path):
     """Both exemptions are shape rules, so a planted pair proves them."""
     planted = tmp_path / "exempt.py"
     planted.write_text(
-        "def f(by_type, dtype, maybe):"
-        + chr(10)
-        + "    return by_type.get(dtype, 0.0), (maybe or 0.0)"
-        + chr(10),
-        encoding="utf-8",
+        "def f(by_type, dtype, maybe):" + chr(10) + "    return by_type.get(dtype, 0.0), (maybe or 0.0)" + chr(10), encoding="utf-8"
     )
     assert literal_defaults.scan([planted]) == []

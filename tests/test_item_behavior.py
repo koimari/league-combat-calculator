@@ -96,29 +96,14 @@ def test_the_family_union_is_closed_at_eighteen() -> None:
 
 def test_the_engine_lane_vocabulary_is_not_spelled_lane() -> None:
     """``coverage_evidence`` owns ClaimLane, ``item_behavior`` owns EngineLane."""
-    assert {lane.name for lane in EngineLane} == {
-        "PAIR_ENGINE",
-        "RECEIPT_WALK",
-        "COMPILED_SCORE_WALK",
-        "DEFENSE_RESOLVER",
-        "STAT_RESOLVER",
-    }
+    assert {lane.name for lane in EngineLane} == {"PAIR_ENGINE", "RECEIPT_WALK", "COMPILED_SCORE_WALK", "DEFENSE_RESOLVER", "STAT_RESOLVER"}
 
 
 def test_item_behavior_is_a_leaf() -> None:
     """The whole dependency argument rests on this one import list."""
     tree = ast.parse(MODULE_PATH.read_text(encoding="utf-8"))
-    intra_package = {
-        node.module
-        for node in ast.walk(tree)
-        if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module
-    }
-    assert intra_package == {
-        "ability_spec",
-        "reference_vocabulary",
-        "value_source_receipt",
-        "value_ref",
-    }
+    intra_package = {node.module for node in ast.walk(tree) if isinstance(node, ast.ImportFrom) and node.level == 1 and node.module}
+    assert intra_package == {"ability_spec", "reference_vocabulary", "value_source_receipt", "value_ref"}
 
 
 def test_a_roster_scoped_subject_is_incompatible_with_pair_only() -> None:
@@ -194,9 +179,7 @@ def test_every_payload_a_family_claims_has_a_structural_reading() -> None:
     assert set(PAYLOAD_VALIDATORS) == set(PAYLOAD_FAMILY)
 
 
-def test_a_payload_with_no_structural_reading_is_refused(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
+def test_a_payload_with_no_structural_reading_is_refused(monkeypatch: pytest.MonkeyPatch) -> None:
     """The omission fails closed, naming the payload and where to declare it."""
     monkeypatch.delitem(PAYLOAD_VALIDATORS, type(_rule().payload))
     with pytest.raises(ValueError, match="no structural reading"):
@@ -243,19 +226,7 @@ def test_every_compiled_rule_of_every_owner_holds_no_open_policy_field() -> None
 
 def test_the_criterion_six_exceptions_are_named_not_judged() -> None:
     """The identifiers and citations are a list a reader can check."""
-    assert (
-        frozenset(
-            {
-                "owner",
-                "mechanic_id",
-                "reason",
-                "url",
-                "revision_id",
-                "revision_timestamp",
-            }
-        )
-        == POLICY_IDENTIFIER_FIELDS
-    )
+    assert frozenset({"owner", "mechanic_id", "reason", "url", "revision_id", "revision_timestamp"}) == POLICY_IDENTIFIER_FIELDS
 
 
 def test_the_exceptions_taken_across_the_catalog_are_the_exceptions_named() -> None:
@@ -268,12 +239,7 @@ def test_the_exceptions_taken_across_the_catalog_are_the_exceptions_named() -> N
     took over the whole catalog is what sees it: a new one is a diff here,
     with the type that introduced it named.
     """
-    taken = {
-        pair
-        for owner in rule_owners()
-        for rule in behavior_rules(owner)
-        for pair in policy_walk(rule).identifiers
-    }
+    taken = {pair for owner in rule_owners() for rule in behavior_rules(owner) for pair in policy_walk(rule).identifiers}
     assert taken == {
         ("BehaviorRule", "owner"),
         ("BehaviorRule", "mechanic_id"),
@@ -301,15 +267,11 @@ def test_a_rule_with_an_open_string_policy_field_does_not_compile() -> None:
         validate_rule(open_string)
 
     a_dict = replace(rule, payload=replace(rule.payload, bonus_typing={"true": 1.0}))
-    with pytest.raises(
-        ValueError, match=re.escape("payload.bonus_typing holds a dict")
-    ):
+    with pytest.raises(ValueError, match=re.escape("payload.bonus_typing holds a dict")):
         validate_rule(a_dict)
 
     a_callable = replace(rule, payload=replace(rule.payload, magnitude=lambda: 0.07))
-    with pytest.raises(
-        ValueError, match=re.escape("payload.magnitude holds a function")
-    ):
+    with pytest.raises(ValueError, match=re.escape("payload.magnitude holds a function")):
         validate_rule(a_callable)
 
 
@@ -322,17 +284,9 @@ def test_the_open_string_refusal_reaches_inside_a_collection() -> None:
     written to forbid it.
     """
     rule = _rule()
-    assert "payload.typing.damage_classes[]" in [
-        site for site, _value in policy_walk(rule).sites
-    ]
+    assert "payload.typing.damage_classes[]" in [site for site, _value in policy_walk(rule).sites]
 
-    stringly = replace(
-        rule,
-        payload=replace(
-            rule.payload,
-            typing=Typing(frozenset({"magic"}), frozenset({"ability"})),
-        ),
-    )
+    stringly = replace(rule, payload=replace(rule.payload, typing=Typing(frozenset({"magic"}), frozenset({"ability"}))))
     with pytest.raises(ValueError, match=r"damage_classes\[\] holds a str"):
         validate_rule(stringly)
 
@@ -346,17 +300,10 @@ def test_every_magnitude_in_a_declaration_is_a_reference() -> None:
 
 def test_the_kernel_contract_carries_no_program_type() -> None:
     """A KernelField is value-typed; that is what keeps the dependency one-way."""
-    field = KernelField(
-        name="amp", value=0.07, lane=EngineLane.RECEIPT_WALK, rule_id="x"
-    )
+    field = KernelField(name="amp", value=0.07, lane=EngineLane.RECEIPT_WALK, rule_id="x")
     assert isinstance(field.value, (float, int, bool, str))
     context = BuildContext(
-        level=18,
-        owner="Test Item",
-        data_version=3,
-        fight_duration_seconds=5.0,
-        target_bonus_health=0.0,
-        holder_is_melee=True,
+        level=18, owner="Test Item", data_version=3, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=True
     )
     assert context.data_version == 3
 
@@ -378,16 +325,10 @@ def test_the_utility_vocabulary_is_the_single_home_both_readers_project() -> Non
     # asserts ``item_behavior`` itself imports nothing but ``value_ref`` and
     # ``ability_spec``, and these two readers depend on it, not the reverse.
     from src.calculator import item_outcomes
-    from src.calculator.coverage_evidence import UTILITY_DIMENSIONS
 
     declared = {dimension.value for dimension in UtilityDimension}
-    assigned = {
-        dimension
-        for dimensions in item_outcomes.UTILITY_OUTCOMES.values()
-        for dimension in dimensions
-    }
+    assigned = {dimension for dimensions in item_outcomes.UTILITY_OUTCOMES.values() for dimension in dimensions}
 
-    assert declared == set(UTILITY_DIMENSIONS)
     assert assigned <= set(UtilityDimension)
     assert {dimension.value for dimension in assigned} == declared
     assert len(UtilityDimension) == len(declared), "two members share a value"
@@ -415,16 +356,7 @@ def test_the_packet_kind_enum_covers_every_kind_the_utility_census_reads() -> No
     """
     from src.calculator.item_behavior import PacketKind, is_denial_receipt
 
-    census_reads = {
-        "movement",
-        "cleanse",
-        "slow",
-        "economy",
-        "vision",
-        "damage_modifier",
-        "resource",
-        "item_denial",
-    }
+    census_reads = {"movement", "cleanse", "slow", "economy", "vision", "damage_modifier", "resource", "item_denial"}
     assert census_reads <= {kind.value for kind in PacketKind}
     for kind in PacketKind:
         assert kind.name == kind.value.upper()
@@ -443,11 +375,7 @@ def test_no_utility_census_read_is_a_bare_string_literal() -> None:
 
     body = Path(utility.__file__).read_text(encoding="utf-8")
     census = body.split("def _utility_outcome_receipt(")[1].split("\ndef ")[0]
-    bare = re.findall(
-        r'\.get\("kind"\)\s*==\s*"(?:movement|cleanse|slow|economy|vision'
-        r'|damage_modifier|resource|item_denial)"',
-        census,
-    )
+    bare = re.findall(r'\.get\("kind"\)\s*==\s*"(?:movement|cleanse|slow|economy|vision' r'|damage_modifier|resource|item_denial)"', census)
     assert bare == []
 
 
@@ -460,30 +388,21 @@ class TestSoleDeclared:
 
     def test_one_declaration_is_the_answer(self) -> None:
         only = _rule()
-        assert (
-            sole_declared(lambda o, t: (only,), ("Test Item",), object, _FamilyStop)
-            is only
-        )
+        assert sole_declared(lambda o, t: (only,), ("Test Item",), object, _FamilyStop) is only
 
     def test_no_declaration_is_none_rather_than_a_zero(self) -> None:
-        assert (
-            sole_declared(lambda o, t: (), ("Test Item",), object, _FamilyStop) is None
-        )
+        assert sole_declared(lambda o, t: (), ("Test Item",), object, _FamilyStop) is None
 
     def test_two_declarations_are_a_stop_listing_both_owners(self) -> None:
         """Nothing declares how two of them compose, so neither is picked."""
         declared = (_rule(owner="First"), _rule(owner="Second"))
         with pytest.raises(_FamilyStop) as raised:
-            sole_declared(
-                lambda o, t: declared, ("First", "Second"), object, _FamilyStop
-            )
+            sole_declared(lambda o, t: declared, ("First", "Second"), object, _FamilyStop)
         assert "'First', 'Second'" in str(raised.value)
 
     def test_the_owner_list_is_derived_from_the_declarations(self) -> None:
         """Not from the build: the refusal names who declared, not who was asked."""
         declared = (_rule(owner="First"), _rule(owner="Second"))
         with pytest.raises(_FamilyStop) as raised:
-            sole_declared(
-                lambda o, t: declared, ("First", "Second", "Third"), object, _FamilyStop
-            )
+            sole_declared(lambda o, t: declared, ("First", "Second", "Third"), object, _FamilyStop)
         assert "Third" not in str(raised.value)

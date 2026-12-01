@@ -57,6 +57,7 @@ FieldsFn = Callable[[BehaviorRule, BuildContext, EngineLane], tuple[KernelField,
 
 ResolveFn = Callable[[BehaviorRule, DefenseSubject], DefenseOutcome]
 
+
 _FAMILY_LANES: Mapping[RuleFamily, frozenset[EngineLane]] = {
     RuleFamily.ON_HIT_STRIKE: frozenset({EngineLane.PAIR_ENGINE, EngineLane.RECEIPT_WALK, EngineLane.COMPILED_SCORE_WALK}),
     RuleFamily.CHARGED_STRIKE: frozenset({EngineLane.PAIR_ENGINE, EngineLane.RECEIPT_WALK, EngineLane.COMPILED_SCORE_WALK}),
@@ -81,6 +82,7 @@ _FAMILY_LANES: Mapping[RuleFamily, frozenset[EngineLane]] = {
     RuleFamily.STAT_DERIVATION: frozenset({EngineLane.STAT_RESOLVER, EngineLane.PAIR_ENGINE}),
     RuleFamily.ALLY_PACKET: frozenset({EngineLane.RECEIPT_WALK, EngineLane.COMPILED_SCORE_WALK}),
 }
+
 
 INTERPRETERS: Mapping[tuple[RuleFamily, EngineLane], FieldsFn] = {
     (RuleFamily.ACTIVE_CAST, EngineLane.PAIR_ENGINE): active_cast.active_fields,
@@ -118,6 +120,7 @@ INTERPRETERS: Mapping[tuple[RuleFamily, EngineLane], FieldsFn] = {
     (RuleFamily.THRESHOLD_DEFENSE, EngineLane.DEFENSE_RESOLVER): defense_state.compiled_shape,
 }
 
+
 RESOLVERS: Mapping[RuleFamily, ResolveFn] = {
     RuleFamily.COMBAT_STATE: combat_state.resolve_combat_state,
     RuleFamily.DAMAGE_ROUTING: damage_deferral.resolve_deferral,
@@ -126,6 +129,94 @@ RESOLVERS: Mapping[RuleFamily, ResolveFn] = {
     RuleFamily.SUSTAIN: sustain.resolve_received_healing,
     RuleFamily.THRESHOLD_DEFENSE: threshold_defense.resolve_threshold_defense,
 }
+
+
+@dataclass(frozen=True, slots=True)
+class UnservedLane:
+
+    reason: str
+    via: tuple[EngineLane, ...]
+
+
+_PACKET_FED = (
+    "both walks consume this family as the pair engine's timed rows — "
+    "participant_timeline._pair_run_fight prices the pair and "
+    "survival/compile.py stages the resulting packets — so the declaration "
+    "reaches them through the pair interpreter rather than through one of "
+    "its own"
+)
+_COMPILED_PACKET_FED = (
+    "the compiled score walk consumes this family as the pair engine's timed "
+    "rows — participant_timeline._pair_run_fight prices the pair and "
+    "survival/compile.py stages the resulting packets — so the declaration "
+    "reaches it through the pair interpreter rather than through one of its "
+    "own; the receipt walk reads the declaration itself since this family "
+    "retired"
+)
+_COMPILED_PACKET_FED_PAIR_ONLY = (
+    "the compiled score walk consumes this family as the pair engine's timed "
+    "rows — participant_timeline._pair_run_fight prices the pair and "
+    "survival/compile.py stages the resulting packets — so the declaration "
+    "reaches it through the pair interpreter rather than through one of its "
+    "own; the receipt walk is owed nothing by this family, whose declarations "
+    "author no pair row and fold only into the holder's own"
+)
+_COMPILED_RESOLVER_FED = (
+    "the compiled score walk stages what the defence resolver already built, "
+    "so the declaration reaches it through the resolver interpreter; a "
+    "walk-lane interpreter here would be a second producer of one number, "
+    "which is why the receipt walk no longer declares a lane for this family "
+    "at all"
+)
+_TEMPLATE_FED = (
+    "the compiled kernel stages support templates from the packets "
+    "item_support_effects emits, not from the declaration; the packet kinds "
+    "it cannot stage are refused per rule by compilability_for"
+)
+_PROFILE_FED = (
+    "the two reactive shields reach the compiled ledger as the resolved "
+    "defensive state the resolver granted, and the strike-back reaches it as "
+    "the profile participant_timeline compiled through this family's walk "
+    "interpreter — survival/compile.py prices it against the striker's own "
+    "resistances — so neither half arrives as the rule"
+)
+_COMPILED_PAIR_PRICED_OR_PACKET_FED = (
+    "the compiled score walk reads no amp declaration: a holder-side amp "
+    "reaches it already priced inside the pair engine's damage rows, and a "
+    "cross-participant one as the damage_modifier packet item_support_effects "
+    "emits, which survival/transitions stages as an ActionKind.DAMAGE_MODIFIER"
+    " — two routes, neither of them the rule"
+)
+
+_AMP_LANE = UnservedLane(_COMPILED_PAIR_PRICED_OR_PACKET_FED, (EngineLane.PAIR_ENGINE,))
+
+UNSERVED_LANE_RECEIPTS: Mapping[tuple[RuleFamily, EngineLane], UnservedLane] = {
+    (RuleFamily.CRIT_PROFILE, EngineLane.COMPILED_SCORE_WALK): UnservedLane(_COMPILED_PACKET_FED_PAIR_ONLY, (EngineLane.PAIR_ENGINE,)),
+    **{
+        (family, EngineLane.COMPILED_SCORE_WALK): UnservedLane(_COMPILED_PACKET_FED, (EngineLane.PAIR_ENGINE,))
+        for family in (
+            RuleFamily.ACTIVE_CAST,
+            RuleFamily.CAST_PROC,
+            RuleFamily.CHARGED_STRIKE,
+            RuleFamily.DAMAGE_ROUTING,
+            RuleFamily.ON_HIT_STRIKE,
+            RuleFamily.PERIODIC,
+            RuleFamily.RESISTANCE_SHRED,
+            RuleFamily.SPELLBLADE,
+        )
+    },
+    (RuleFamily.SUSTAIN, EngineLane.COMPILED_SCORE_WALK): UnservedLane(_PACKET_FED, (EngineLane.PAIR_ENGINE,)),
+    **{
+        (family, EngineLane.COMPILED_SCORE_WALK): UnservedLane(reason=_COMPILED_RESOLVER_FED, via=(EngineLane.DEFENSE_RESOLVER,))
+        for family in (RuleFamily.OPENING_DEFENSE, RuleFamily.THRESHOLD_DEFENSE, RuleFamily.COMBAT_STATE)
+    },
+    (RuleFamily.REACTIVE, EngineLane.COMPILED_SCORE_WALK): UnservedLane(
+        reason=_PROFILE_FED, via=(EngineLane.DEFENSE_RESOLVER, EngineLane.RECEIPT_WALK)
+    ),
+    (RuleFamily.ALLY_PACKET, EngineLane.COMPILED_SCORE_WALK): UnservedLane(reason=_TEMPLATE_FED, via=(EngineLane.RECEIPT_WALK,)),
+    (RuleFamily.DELTA_AMP, EngineLane.COMPILED_SCORE_WALK): _AMP_LANE,
+}
+
 
 DEFENSE_FAMILIES: frozenset[RuleFamily] = frozenset(
     family for family, lanes in _FAMILY_LANES.items() if EngineLane.DEFENSE_RESOLVER in lanes
@@ -207,6 +298,7 @@ def uncompilable_item_receipt(
 
 
 class SurvivalLedgerContribution(Enum):
+
     SELF_SHIELD = "self_shield"
     DEFERRED_DAMAGE = "deferred_damage"
     STRIKE_HEAL = "strike_heal"
@@ -230,6 +322,7 @@ _LEDGER_CONTRIBUTION_NOTES: Mapping[SurvivalLedgerContribution, str] = {
     ),
 }
 
+
 _SHIELD_STACKING_DISCLOSURES: Mapping[ShieldStacking, str] = {
     ShieldStacking.ADDITIVE: ("Overlapping grants add; the strongest-shield rule is not modelled.")
 }
@@ -237,6 +330,7 @@ _SHIELD_STACKING_DISCLOSURES: Mapping[ShieldStacking, str] = {
 
 @dataclass(frozen=True, slots=True)
 class SurvivalLedgerEntry:
+
     owner: str
     mechanic_id: str
     contribution: SurvivalLedgerContribution
@@ -285,16 +379,161 @@ def survival_ledger_certifications() -> Mapping[str, str]:
     return {owner: note for owner in sorted(rule_owners()) if (note := survival_ledger_note(owner)) is not None}
 
 
+@dataclass(frozen=True, slots=True)
+class ReachabilityReport:
+
+    unreached_declarations: tuple[str, ...]
+    orphan_branches: tuple[str, ...]
+
+
+def reachability_report(owners: frozenset[str] | None = None) -> ReachabilityReport:
+    subjects = rule_owners() if owners is None else owners
+    unreached: list[str] = []
+    reached: set[tuple[RuleFamily, EngineLane]] = set()
+    for owner in sorted(subjects):
+        for rule in behavior_rules(owner):
+            for lane in lanes_for(rule.family):
+                pair = (rule.family, lane)
+                if pair in INTERPRETERS:
+                    reached.add(pair)
+                else:
+                    unreached.append(f"{rule.mechanic_id} declares {rule.family.value} and no " f"interpreter serves lane {lane.value}")
+    orphans = [
+        f"{family.value}/{lane.value} is registered and no declaration reaches it"
+        for family, lane in sorted(INTERPRETERS, key=_pair_key)
+        if (family, lane) not in reached
+    ]
+    return ReachabilityReport(unreached_declarations=tuple(unreached), orphan_branches=tuple(orphans))
+
+
+def _validate_declared_lanes() -> tuple[str, ...]:
+    return tuple(
+        f"{family.value} declares no {lane.value} lane, so an interpreter " "registered there can never be reached"
+        for family, lane in sorted(INTERPRETERS, key=_pair_key)
+        if lane not in lanes_for(family)
+    )
+
+
+def _validate_authority_agreement(owners: frozenset[str]) -> tuple[str, ...]:
+    failures: list[str] = []
+    for owner in sorted(owners):
+        for rule in behavior_rules(owner):
+            subject = getattr(rule.payload, "subject", None)
+            if subject is None:
+                continue
+            allowed = SUBJECT_AUTHORITY[subject]
+            capability = CAPABILITIES.get(rule.mechanic_id)
+            if capability is None:
+                if allowed != frozenset(Authority):
+                    failures.append(
+                        f"{rule.mechanic_id} acts on {subject.value} but declares "
+                        "no MechanicCapability, so no engine has claimed its "
+                        "roster inputs"
+                    )
+                continue
+            if capability.authority not in allowed:
+                failures.append(
+                    f"{rule.mechanic_id} acts on {subject.value} under authority " f"{capability.authority.value}, which cannot see it"
+                )
+    return tuple(failures)
+
+
+def _validate_unserved_lanes(owners: frozenset[str]) -> tuple[str, ...]:
+    failures: list[str] = []
+    reached: set[tuple[RuleFamily, EngineLane]] = set()
+    for owner in sorted(owners):
+        for rule in behavior_rules(owner):
+            for lane in lanes_for(rule.family):
+                pair = (rule.family, lane)
+                if pair in INTERPRETERS:
+                    continue
+                if lane is EngineLane.COMPILED_SCORE_WALK and isinstance(rule.compilability, ReceiptOnly):
+                    continue
+                if pair in UNSERVED_LANE_RECEIPTS:
+                    reached.add(pair)
+                    continue
+                failures.append(
+                    f"{rule.mechanic_id} declares {rule.family.value} and no "
+                    f"interpreter serves lane {lane.value}; neither the rule's "
+                    "own compilability nor UNSERVED_LANE_RECEIPTS names the "
+                    "gap, so its contribution would be an unreceipted zero"
+                )
+    failures.extend(
+        f"UNSERVED_LANE_RECEIPTS names {family.value}/{lane.value}, which no "
+        "declaration reaches — a dated gap for a lane nobody asks about is a "
+        "receipt for nothing"
+        for family, lane in sorted(set(UNSERVED_LANE_RECEIPTS) - reached, key=_pair_key)
+    )
+    return tuple(failures)
+
+
+def _validate_unserved_routes() -> tuple[str, ...]:
+    failures: list[str] = []
+    for (family, lane), row in sorted(UNSERVED_LANE_RECEIPTS.items(), key=lambda item: (item[0][0].value, item[0][1].value)):
+        pair = f"{family.value}/{lane.value}"
+        if not row.via:
+            failures.append(
+                f"UNSERVED_LANE_RECEIPTS[{pair}] names no route, so its reason " "is a sentence and the gap is excused by nothing"
+            )
+            continue
+        declared = lanes_for(family)
+        for route in row.via:
+            if route is lane:
+                failures.append(f"UNSERVED_LANE_RECEIPTS[{pair}] routes the lane to itself")
+            elif route not in declared:
+                failures.append(f"UNSERVED_LANE_RECEIPTS[{pair}] routes to {route.value}, " f"which {family.value} does not declare")
+            elif (family, route) not in INTERPRETERS:
+                failures.append(
+                    f"UNSERVED_LANE_RECEIPTS[{pair}] routes to {route.value}, "
+                    "which no interpreter serves — the route is a claim about "
+                    "a number nobody produces"
+                )
+    return tuple(failures)
+
+
+def _validate_resolvers() -> tuple[str, ...]:
+    failures = [
+        f"{family.value} declares the defense_resolver lane and no resolver "
+        "answers for it, so its defence would be withheld at every build"
+        for family in sorted(DEFENSE_FAMILIES - frozenset(RESOLVERS), key=lambda f: f.value)
+    ]
+    failures.extend(
+        f"RESOLVERS answers for {family.value}, which declares no " "defense_resolver lane, so nothing ever calls it"
+        for family in sorted(frozenset(RESOLVERS) - DEFENSE_FAMILIES, key=lambda f: f.value)
+    )
+    return tuple(failures)
+
+
+def validate_registrations() -> None:
+    owners = rule_owners()
+    failures = list(_validate_declared_lanes())
+    failures.extend(_validate_resolvers())
+    failures.extend(_validate_unserved_lanes(owners))
+    failures.extend(_validate_unserved_routes())
+    failures.extend(_validate_authority_agreement(owners))
+    failures.extend(reachability_report(owners).orphan_branches)
+    if failures:
+        raise RuntimeError("; ".join(failures))
+
+
+validate_registrations()
+
+
 __all__ = [
     "DEFENSE_FAMILIES",
     "INTERPRETERS",
     "RESOLVERS",
+    "UNSERVED_LANE_RECEIPTS",
     "FieldsFn",
+    "ReachabilityReport",
     "ResolveFn",
+    "UnservedLane",
     "compilability_for",
     "declared_pairs",
     "lanes_for",
+    "reachability_report",
     "resolve_defense",
     "uncompilable_item_receipt",
     "uninterpreted_pairs",
+    "validate_registrations",
 ]
