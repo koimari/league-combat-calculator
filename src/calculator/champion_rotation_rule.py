@@ -10,7 +10,7 @@ from .cast_edge_resolution import _kahn_order, resolved_edges
 from .cast_order_overrides import ComboRule
 from .champions import get_champion_cast_dependencies, get_champion_option_rotation, get_champion_options_meta, parse_champion_abilities
 from .data_registry import data_version
-from .fight.cast_slots import DEFAULT_CAST_ORDER
+from .fight_config import DEFAULT_CAST_ORDER
 from .stats import calculate_total_stats
 
 _DERIVED_RULE_CACHE: dict[tuple[str, frozenset[tuple[str, Any]] | None, int], ComboRule] = {}

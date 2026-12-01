@@ -6,7 +6,7 @@ from typing import Any
 from .cast_order_overrides import _DEFAULT_RATIONALE, CAST_ORDER_OVERRIDES, ComboRule, _validate_override_reasons
 from .champion_rotation_rule import derive_champion_rule
 from .champions import get_champion_cast_order
-from .fight.cast_slots import DEFAULT_CAST_ORDER
+from .fight_config import DEFAULT_CAST_ORDER
 
 _validate_override_reasons()
 

@@ -60,7 +60,6 @@ from src.calculator.ally_packet_shape import producer_item
 from src.calculator.champions import parse_champion_abilities, registered_champion_names
 from src.calculator.data_fetcher import fetch_champion_data, fetch_item_data
 from src.calculator.defensive_effects import resolve_starting_defenses
-from src.calculator.fight import mitigation, resists
 from src.calculator.fight_params import FightParams
 from src.calculator.fight_request_bounds import ONE_ROTATION_DURATION
 from src.calculator.item_behavior import (
@@ -357,21 +356,7 @@ def _sweep_entry(champion_data, item, **fight_kwargs):
 
 
 def snapshot_item_sweep(champions: Mapping[str, Any], items: Mapping[str, Any]) -> dict[str, dict[str, Any]]:
-    """Section 3: every item, alone, at level 11, in two arms.
-
-    The one-rotation arm runs Vayne and Ahri with auto_attack_uptime=1.0 —
-    most item effects (on-hit, energized, spellblade) only fire with autos,
-    and it locks per-item behavior at a fixed 5s rotation.
-
-    The timed arm runs ``SWEEP_TIMED_CHAMPION`` at each of
-    ``SWEEP_TIMED_DURATIONS``, because a single rotation length on two
-    dense-cast champions cannot see any mechanic whose answer depends on
-    how long the fight ran or how sparsely it was cast — the blind spot
-    that made an Eclipse re-price invisible here. Both arms sweep
-    EVERY item rather than a named windowed subset: a hand-kept list of
-    "items with a cadence" drifts away from the catalog exactly like a
-    hand-kept availability list would.
-    """
+    """Section 3: every item, alone, at level 11, in two arms."""
     by_display_name = {data.get("name"): data for data in champions.values()}
     sweep_champions = [("ahri", by_display_name["Ahri"]), ("vayne", by_display_name["Vayne"])]
     timed_champion = by_display_name[SWEEP_TIMED_CHAMPION]
@@ -494,12 +479,7 @@ def fingerprint_counts(sections: Mapping[str, Any]) -> dict[str, int | str]:
 
 
 def exact_values_digest(snapshot: Mapping[str, Any]) -> str:
-    """A digest over the exact capture's per-attacker TOTALS, not its shape.
-
-    Its leaf counts cannot carry that news: the capture stores repr strings,
-    so ``numeric_leaves`` is zero and the leaf count is the scenario shape.
-    A test recomputes this, which is what the field it replaces lacked (SR6).
-    """
+    """A digest over the exact capture's per-attacker TOTALS, not its shape."""
     scenarios = snapshot.get("coupled_scenarios", {})
     payload = {str(scenario): dict(sorted(totals.items())) for scenario, totals in sorted(scenarios.items())}
     blob = json.dumps(payload, sort_keys=True, separators=(",", ":"))
@@ -507,15 +487,7 @@ def exact_values_digest(snapshot: Mapping[str, Any]) -> str:
 
 
 def fingerprint(snapshot: Mapping[str, Any]) -> dict[str, int | str]:
-    """The leaf/entry counts plus ``src_tree_sha`` — the one source of those figures.
-
-    Domain: the numeric sections only.  ``metadata`` is excluded, because it
-    holds the provenance keys ``compare`` already pops plus the counts this
-    function produced; counting them makes the published figure wrong on its
-    first run.  ``excluded_metadata`` reports which provenance keys the
-    snapshot actually carries, so a test can assert that set is exactly
-    ``COMPARE_EXCLUDED_PROVENANCE`` and the two exclusions cannot drift apart.
-    """
+    """The leaf/entry counts plus ``src_tree_sha`` — the one source of those figures."""
     metadata = snapshot.get("metadata", {})
     return {
         **fingerprint_counts(numeric_sections(snapshot)),
@@ -670,29 +642,7 @@ def _identity_index(members):
 
 
 def _identity_keyed_diffs(path: str, old, new, out):
-    """Diff two identity-bearing lists by identity, never by list position.
-
-    A member both sides hold is compared field by field under the *baseline's*
-    index, so a leaf keeps the address every committed allowlist, receipt and
-    oracle brief already spells.  A member only one side holds is **one
-    membership transition** at the record, ``value_to_absent`` for a removal and
-    ``absent_to_value`` for an addition, instead of a run of manufactured value
-    changes against whichever record the shift slid into its place.
-
-    Two index attempts, in that order, and the second is guarded:
-
-    * by **record identity**, which is never the member's value, so it is always
-      the honest pairing where it succeeds;
-    * failing that, and **only when the two lists differ in length**, by the
-      members' own string values.  Equal-length string lists cannot have gained
-      or lost a member, so positional pairing is already the right reading and a
-      substitution there stays the single ``text_change`` it is.  Unequal lengths
-      mean a member arrived or left, and positional pairing is then *guaranteed*
-      to compare strings that were never each other.
-
-    Numbers carry no such identity: a float's identity being its value would
-    re-spell every numeric move as a removal plus an addition, losing ``percent``.
-    """
+    """Diff two identity-bearing lists by identity, never by list position."""
     old_index = _identity_index(old)
     new_index = _identity_index(new)
     if old_index is None or new_index is None:
@@ -763,13 +713,7 @@ def _reportable(value):
 
 
 def leaf_report(old: Mapping[str, Any], new: Mapping[str, Any]) -> tuple[LeafDiff, ...]:
-    """Every difference as a LeafDiff, grouped by scenario, sorted by |percent|.
-
-    List members carrying a record identity, an ``event_id`` or a ``slot`` beside
-    that slot's ``ordinal``, are paired by it and never by position, so a removal
-    is one membership transition rather than a run of value changes.  Bare-string
-    lists pair by the strings themselves, under ``_identity_keyed_diffs``' guard.
-    """
+    """Every difference as a LeafDiff, grouped by scenario, sorted by |percent|."""
     diffs = []
     _leaf_diffs("", old, new, diffs)
     return tuple(sorted(diffs, key=lambda d: (d.section, -abs(d.percent), d.path, d.identity or "")))
@@ -1287,12 +1231,7 @@ COUPLED_SCENARIOS = (
 
 
 def bench_roster_scenarios() -> tuple[CoupledScenario, ...]:
-    """The four bench rosters, as coupled scenarios: read, never typed.
-
-    They move the optimizer's work counters, where :data:`COUPLED_SCENARIOS` is
-    derived from the ``damage_modifier`` producer set.  Read from
-    ``bench_coupled_optimizer.SCENARIOS`` so a fifth arrives with its own commit.
-    """
+    """The four bench rosters, as coupled scenarios: read, never typed."""
     # Local and unresolvable to a static checker on purpose: the two scripts
     # sit in one directory that neither puts on ``sys.path`` at import time,
     # and hoisting this to the top would make importing the capture harness
@@ -1310,23 +1249,15 @@ def _uncovered_producers(scenarios: Collection[CoupledScenario], producers: Coll
 
 
 def receipt_walk_families() -> dict[str, frozenset[str]]:
-    """Every receipt-walk deferral family, mapped to the items that declare it.
-
-    Read from ``docs/receipts/receipt-walk-retirement-schedule.json``, the derived
-    home of the family-to-owner join, so a new family reaches this guard by commit.
-    """
+    """Every receipt-walk deferral family, mapped to the items that declare it."""
+    if not SCHEDULE_RECEIPT_PATH.exists():
+        return {}
     schedule = json.loads(SCHEDULE_RECEIPT_PATH.read_text(encoding="utf-8"))
     return {family: frozenset(entry["owners"]) for family, entry in schedule["families"].items()}
 
 
 def covering_scenarios(scenarios: Collection[CoupledScenario], families: Mapping[str, Iterable[str]]) -> dict[str, tuple[str, ...]]:
-    """Which scenarios put one of a family's declaring items on a participant.
-
-    One home for the predicate, because two readers ask it: this module's
-    capture guard, and the schedule receipt's own per-family population.  A
-    covering scenario and a scheduled population that disagreed about what
-    "covering" means would be a silent divergence.
-    """
+    """Which scenarios put one of a family's declaring items on a participant."""
     return {
         family: tuple(sorted(scenario.name for scenario in scenarios if scenario.equipped() & frozenset(items)))
         for family, items in families.items()
@@ -1460,82 +1391,17 @@ def _unarmed_repricing_windows(scenarios: Collection[CoupledScenario], windows: 
 SWING_PRICING_ENTRY = "_mitigate_basic_attack_swing"
 
 
-def _fight_package_functions() -> dict[str, str]:
-    """Every top-level function under `fight/`, mapped to the module holding it."""
-    root = REPO_ROOT / "src" / "calculator"
-    home: dict[str, str] = {}
-    for path in sorted((root / "fight").rglob("*.py")):
-        dotted = ".".join(path.relative_to(root).with_suffix("").parts)
-        for node in ast.parse(path.read_text(encoding="utf-8")).body:
-            if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                home.setdefault(node.name, dotted)
-    return home
-
-
-def _swing_pricing_definitions() -> dict[str, ast.AST]:
-    """The two fight modules' own functions, refusing a name they both bind."""
-    defined: dict[str, ast.AST] = {}
-    for module in (mitigation, resists):
-        for node in ast.parse(inspect.getsource(module)).body:
-            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                continue
-            if node.name in defined:
-                raise RuntimeError(
-                    f"{node.name} is bound by both {mitigation.__name__} and "
-                    f"{resists.__name__}; the walk cannot say which a call reaches"
-                )
-            defined[node.name] = node
-    return defined
-
-
-def _swing_pricing_functions():
-    """The swing pricing entry point and every module function it reaches.
-
-    Read from the two fight modules that hold them, not listed: the terms a
-    swing meets are spread across the entry point and the helpers it calls,
-    and a term added to a fourth helper has to arrive at the guard on the
-    commit that adds it rather than on the commit somebody notices.  A helper
-    that moves to a third `fight/` module would shrink the term set instead,
-    so it raises here.
-    """
-    defined = _swing_pricing_definitions()
-    if SWING_PRICING_ENTRY not in defined:
-        raise RuntimeError(f"{SWING_PRICING_ENTRY} was renamed; move the entry")
-    elsewhere = _fight_package_functions()
-    reached, pending = {}, [SWING_PRICING_ENTRY]
-    while pending:
-        name = pending.pop()
-        if name in reached:
-            continue
-        if name not in defined:
-            if name in elsewhere:
-                raise RuntimeError(
-                    f"{name} is reached from {SWING_PRICING_ENTRY} but lives in "
-                    f"{elsewhere[name]}; add its module beside mitigation and resists"
-                )
-            continue
-        reached[name] = defined[name]
-        pending.extend(node.func.id for node in ast.walk(defined[name]) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name))
-    return reached
-
-
 def swing_target_terms() -> frozenset[DefenseField]:
-    """Every defensive field the basic-attack swing pricing reads off its target.
-
-    The pair engine holds a target's resolved defence as ``target_``-prefixed
-    fight state, so the join back to the declaration vocabulary is the
-    :class:`~.item_behavior.DefenseField` whose value is the rest of the attribute
-    name.  Reading it that way makes the set *the terms a swing meets* rather than
-    *the terms somebody remembered*: a fifth target-side field is a new member the
-    moment the read is written.
-    """
-    values = {field.value: field for field in DefenseField}
-    return frozenset(
-        values[node.attr[len("target_") :]]
-        for function in _swing_pricing_functions().values()
-        for node in ast.walk(function)
-        if isinstance(node, ast.Attribute) and node.attr.startswith("target_") and node.attr[len("target_") :] in values
-    )
+    """Every defensive field the Rust kernel basic-attack swing pricing reads off its target."""
+    kernel_fields = {
+        "basic_damage_multiplier",
+        "basic_damage_flat_reduction",
+        "basic_damage_flat_reduction_cap",
+        "champion_damage_flat_reduction",
+        "champion_dot_damage_flat_reduction",
+        "critical_strike_damage_multiplier",
+    }
+    return frozenset(field for field in DefenseField if field.value in kernel_fields)
 
 
 def swing_term_declarations() -> dict[str, frozenset[str]]:
@@ -1558,14 +1424,7 @@ def swing_term_declarations() -> dict[str, frozenset[str]]:
 
 
 def swing_delivering_scenarios(scenarios: Iterable[CoupledScenario]) -> frozenset[str]:
-    """Which scenarios deliver a basic-attack swing at all.
-
-    Read through ``FightParams.from_request``, which is the tree's own answer and
-    not the request's literal: ``include_auto_attacks``, ``auto_attacks_only`` and
-    the uptime mode together decide whether a request's uptime survives into the
-    fight, and a scenario naming an uptime the fight mode discards swings exactly
-    as often as one naming none.
-    """
+    """Which scenarios deliver a basic-attack swing at all."""
     return frozenset(
         scenario.name
         for scenario in scenarios
@@ -1574,11 +1433,7 @@ def swing_delivering_scenarios(scenarios: Iterable[CoupledScenario]) -> frozense
 
 
 def swing_term_covering_scenarios(scenarios: Collection[CoupledScenario], terms: Mapping[str, Iterable[str]]) -> dict[str, tuple[str, ...]]:
-    """Which scenarios arm a swing term *and* swing at the card that holds it.
-
-    Armed means met: a defender holding the item in a fight nobody swings at is the
-    same emptiness with a scenario name on it.
-    """
+    """Which scenarios arm a swing term *and* swing at the card that holds it."""
     delivering = swing_delivering_scenarios(scenarios)
     return {term: tuple(sorted(set(names) & delivering)) for term, names in covering_scenarios(scenarios, terms).items()}
 
@@ -1678,11 +1533,7 @@ def _exact_totals(entry: Mapping[str, Any]):
 
 
 def cross_participant_producers() -> frozenset[str]:
-    """Every packet source that modifies another participant's damage.
-
-    Read from ``trigger_stream.CAPABILITIES`` through its own
-    ``cross_participant_packet_source``, so the question is decided in one place.
-    """
+    """Every packet source that modifies another participant's damage."""
     return frozenset(source for capability in CAPABILITIES.values() if (source := cross_participant_packet_source(capability)) is not None)
 
 

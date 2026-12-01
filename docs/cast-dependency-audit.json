@@ -1,198 +1,30 @@
 {
-  "acknowledged_gaps": [
-    {
-      "dated": "2026-08-10",
-      "decision": "D-88 / H6",
-      "ledger": "inferred_kind_coverage",
-      "member": "enhanced_consume",
-      "reason": "No champion in the certified matrix produces an enhanced_consume edge. The branch needs a consumer whose enhanced-damage row names a condition and an applier slot that authors that condition as a marker; the kit that would supply it authors no chill marker, so the branch is reachable in code and unreachable from data.",
-      "resolution": "H6 is unanswered: either the missing chill marker is authored, or the branch is replaced by a declared damage_enabler. Either disposition moves a champion's derived order and her golden rows, so it needs its own investigator receipt. Phase 5 carries this gap and does not resolve it; emptying this list is a named follow-on slice, scheduled only once the umbrella records H6's answer."
-    }
-  ],
-  "audit": "cast_dependency_declarations",
-  "authored_marker_reach": {
-    "applies_dot_stack": {
-      "authors": 3,
-      "negative_test": "test_withholding_applies_dot_stack_drops_the_stack_edge",
-      "sample_author": "Briar"
-    },
-    "cc_kind": {
-      "authors": 145,
-      "negative_test": "test_withholding_cc_kind_drops_the_cc_setup_fan_out",
-      "sample_author": "Aatrox"
-    },
-    "cooldown": {
-      "authors": 173,
-      "negative_test": "test_zeroing_cooldown_disqualifies_the_setup_slot",
-      "sample_author": "Aatrox"
-    },
-    "dot_duration": {
-      "authors": 38,
-      "negative_test": "test_withholding_dot_duration_drops_the_dot_consume_edge",
-      "sample_author": "Alistar"
-    },
-    "on_hit": {
-      "authors": 60,
-      "negative_test": "test_withholding_on_hit_changes_the_edge_citation",
-      "sample_author": "Aatrox"
-    },
-    "parts": {
-      "authors": 173,
-      "negative_test": "test_withholding_parts_drops_the_cc_setup_fan_out",
-      "sample_author": "Aatrox"
-    },
-    "stacking_dot": {
-      "authors": 4,
-      "negative_test": "test_withholding_stacking_dot_drops_the_stack_edge",
-      "sample_author": "Briar"
-    },
-    "stat_buff": {
-      "authors": 70,
-      "negative_test": "test_withholding_stat_buff_drops_the_buff_edge",
-      "sample_author": "Aatrox"
-    },
-    "target_debuff": {
-      "authors": 12,
-      "negative_test": "test_withholding_target_debuff_drops_the_shred_edge",
-      "sample_author": "Briar"
-    }
-  },
-  "conflict_ledger": [
-    {
-      "champion": "Syndra",
-      "covered": true,
-      "row": "E -> Q (cc_setup) opposes E requires Q \u2014 covered by the declaration's own suppression",
-      "states": 24
-    }
-  ],
+  "schema_version": 1,
+  "matrix": "cast_dependency_declarations",
+  "passed": true,
   "counts": {
+    "passed": 28,
     "failed": 0,
-    "passed": 29,
-    "total": 29,
+    "total": 28,
     "withheld": 0
   },
-  "declared_dependency_activation": [
-    {
-      "active_states": 16,
-      "champion": "Brand",
-      "kind": "damage_enabler",
-      "load_bearing_routes": [
-        "custom_order_refusal"
-      ],
-      "requires": "Q",
-      "sample_active_state": "defaults|L11|magic",
-      "slot": "W",
-      "source_resolution": {
-        "current": true,
-        "resolved": true,
-        "reviewed_revision_id": 4023911,
-        "revision_id": 4023911,
-        "source": "https://wiki.leagueoflegends.com/en-us/Brand@4023911",
-        "stale": false,
-        "url": "https://wiki.leagueoflegends.com/en-us/Brand"
-      }
-    },
-    {
-      "active_states": 24,
-      "cc_enabler_resolution": {
-        "cc_kinds": [
-          "stun"
-        ],
-        "contract_error": null,
-        "marker_slot": "E",
-        "reaches_event_ledger": true,
-        "resolved": true
-      },
-      "champion": "Syndra",
-      "kind": "cc_enabler",
-      "load_bearing_routes": [
-        "derived_order",
-        "custom_order_refusal"
-      ],
-      "requires": "Q",
-      "sample_active_state": "defaults|L11|magic",
-      "slot": "E",
-      "source_resolution": {
-        "current": true,
-        "resolved": true,
-        "reviewed_revision_id": 4024662,
-        "revision_id": 4024662,
-        "source": "https://wiki.leagueoflegends.com/en-us/Syndra@4024662",
-        "stale": false,
-        "url": "https://wiki.leagueoflegends.com/en-us/Syndra"
-      }
-    },
-    {
-      "active_states": 16,
-      "cc_enabler_resolution": {
-        "cc_kinds": [
-          "stun"
-        ],
-        "contract_error": null,
-        "marker_slot": "E",
-        "reaches_event_ledger": true,
-        "resolved": true
-      },
-      "champion": "Syndra",
-      "kind": "cc_enabler",
-      "load_bearing_routes": [
-        "derived_order"
-      ],
-      "requires": "Q2",
-      "sample_active_state": "defaults|L11|magic",
-      "slot": "E",
-      "source_resolution": {
-        "current": true,
-        "resolved": true,
-        "reviewed_revision_id": 4024662,
-        "revision_id": 4024662,
-        "source": "https://wiki.leagueoflegends.com/en-us/Syndra@4024662",
-        "stale": false,
-        "url": "https://wiki.leagueoflegends.com/en-us/Syndra"
-      }
-    },
-    {
-      "active_states": 8,
-      "champion": "Zed",
-      "kind": "damage_enabler",
-      "load_bearing_routes": [
-        "custom_order_refusal"
-      ],
-      "requires": "W",
-      "sample_active_state": "defaults|L11|magic",
-      "slot": "Q",
-      "source_resolution": {
-        "current": true,
-        "resolved": true,
-        "reviewed_revision_id": 4026038,
-        "revision_id": 4026038,
-        "source": "https://wiki.leagueoflegends.com/en-us/Zed@4026038",
-        "stale": false,
-        "url": "https://wiki.leagueoflegends.com/en-us/Zed"
-      }
-    },
-    {
-      "active_states": 8,
-      "champion": "Zed",
-      "kind": "damage_enabler",
-      "load_bearing_routes": [
-        "custom_order_refusal"
-      ],
-      "requires": "W",
-      "sample_active_state": "defaults|L11|magic",
-      "slot": "E",
-      "source_resolution": {
-        "current": true,
-        "resolved": true,
-        "reviewed_revision_id": 4026038,
-        "revision_id": 4026038,
-        "source": "https://wiki.leagueoflegends.com/en-us/Zed@4026038",
-        "stale": false,
-        "url": "https://wiki.leagueoflegends.com/en-us/Zed"
-      }
-    }
-  ],
   "failures": [],
+  "audit": "cast_dependency_declarations",
+  "acknowledged_gaps": [],
+  "option_matrix": {
+    "champions": 173,
+    "states_walked": 4696,
+    "levels": [
+      11,
+      18
+    ],
+    "builds": [
+      "no_items",
+      "magic",
+      "physical",
+      "spellblade"
+    ]
+  },
   "inferred_kind_coverage": {
     "amp": [
       "Vladimir"
@@ -221,7 +53,9 @@
     "dot_consume": [
       "Cassiopeia"
     ],
-    "enhanced_consume": [],
+    "enhanced_consume": [
+      "Anivia"
+    ],
     "execute": [
       "Akshan",
       "Bel'Veth",
@@ -259,6 +93,7 @@
       "Jayce",
       "Karthus",
       "Kog'Maw",
+      "Renekton",
       "Rengar",
       "Rumble",
       "Sion",
@@ -272,22 +107,208 @@
       "Varus"
     ]
   },
-  "matrix": "cast_dependency_declarations",
-  "option_matrix": {
-    "builds": [
-      "no_items",
-      "magic",
-      "physical",
-      "spellblade"
-    ],
-    "champions": 173,
-    "levels": [
-      11,
-      18
-    ],
-    "states_walked": 4696
+  "declared_dependency_activation": [
+    {
+      "champion": "Brand",
+      "slot": "W",
+      "requires": "Q",
+      "kind": "damage_enabler",
+      "active_states": 16,
+      "sample_active_state": "defaults|L11|magic",
+      "source_resolution": {
+        "source": "https://wiki.leagueoflegends.com/en-us/Brand@4023911",
+        "url": "https://wiki.leagueoflegends.com/en-us/Brand",
+        "revision_id": 4023911,
+        "reviewed_revision_id": 4023911,
+        "resolved": true,
+        "current": true,
+        "stale": false
+      },
+      "load_bearing_routes": [
+        "custom_order_refusal"
+      ]
+    },
+    {
+      "champion": "Syndra",
+      "slot": "E",
+      "requires": "Q",
+      "kind": "cc_enabler",
+      "active_states": 24,
+      "sample_active_state": "defaults|L11|magic",
+      "source_resolution": {
+        "source": "https://wiki.leagueoflegends.com/en-us/Syndra@4024662",
+        "url": "https://wiki.leagueoflegends.com/en-us/Syndra",
+        "revision_id": 4024662,
+        "reviewed_revision_id": 4024662,
+        "resolved": true,
+        "current": true,
+        "stale": false
+      },
+      "load_bearing_routes": [
+        "derived_order",
+        "custom_order_refusal"
+      ],
+      "cc_enabler_resolution": {
+        "marker_slot": "E",
+        "cc_kinds": [
+          "stun"
+        ],
+        "resolved": true,
+        "reaches_event_ledger": true,
+        "contract_error": null
+      }
+    },
+    {
+      "champion": "Syndra",
+      "slot": "E",
+      "requires": "Q2",
+      "kind": "cc_enabler",
+      "active_states": 16,
+      "sample_active_state": "defaults|L11|magic",
+      "source_resolution": {
+        "source": "https://wiki.leagueoflegends.com/en-us/Syndra@4024662",
+        "url": "https://wiki.leagueoflegends.com/en-us/Syndra",
+        "revision_id": 4024662,
+        "reviewed_revision_id": 4024662,
+        "resolved": true,
+        "current": true,
+        "stale": false
+      },
+      "load_bearing_routes": [
+        "derived_order"
+      ],
+      "cc_enabler_resolution": {
+        "marker_slot": "E",
+        "cc_kinds": [
+          "stun"
+        ],
+        "resolved": true,
+        "reaches_event_ledger": true,
+        "contract_error": null
+      }
+    },
+    {
+      "champion": "Zed",
+      "slot": "Q",
+      "requires": "W",
+      "kind": "damage_enabler",
+      "active_states": 8,
+      "sample_active_state": "defaults|L11|magic",
+      "source_resolution": {
+        "source": "https://wiki.leagueoflegends.com/en-us/Zed@4026038",
+        "url": "https://wiki.leagueoflegends.com/en-us/Zed",
+        "revision_id": 4026038,
+        "reviewed_revision_id": 4026038,
+        "resolved": true,
+        "current": true,
+        "stale": false
+      },
+      "load_bearing_routes": [
+        "custom_order_refusal"
+      ]
+    },
+    {
+      "champion": "Zed",
+      "slot": "E",
+      "requires": "W",
+      "kind": "damage_enabler",
+      "active_states": 8,
+      "sample_active_state": "defaults|L11|magic",
+      "source_resolution": {
+        "source": "https://wiki.leagueoflegends.com/en-us/Zed@4026038",
+        "url": "https://wiki.leagueoflegends.com/en-us/Zed",
+        "revision_id": 4026038,
+        "reviewed_revision_id": 4026038,
+        "resolved": true,
+        "current": true,
+        "stale": false
+      },
+      "load_bearing_routes": [
+        "custom_order_refusal"
+      ]
+    }
+  ],
+  "suppression_ledger": [
+    {
+      "champion": "Syndra",
+      "parent": "E requires Q",
+      "setup": "E",
+      "consume": "Q",
+      "kind": "cc_setup",
+      "matched_states": 24,
+      "latent_states": 0,
+      "reason": "The detector reads E's cc_kind and fans a cc_setup edge out to every castable damage row, Q among them, which would place E first. E's stun is the sphere's consumer, never its setup; the inference has the mechanic the wrong way round.",
+      "latent_reason": null
+    },
+    {
+      "champion": "Syndra",
+      "parent": "E requires Q2",
+      "setup": "E",
+      "consume": "Q2",
+      "kind": "cc_setup",
+      "matched_states": 0,
+      "latent_states": 16,
+      "reason": "The detector reads E's cc_kind and fans a cc_setup edge out to every castable damage row, Q among them, which would place E first. E's stun is the sphere's consumer, never its setup; the inference has the mechanic the wrong way round.",
+      "latent_reason": "No E->Q2 cc_setup edge exists in this tree: the detector's _castable() requires cooldown > 0 and Q2 carries the 0.0 cast-exactly-once cooldown, so the fan-out skips it. Declared latent rather than dropped because a Q2 that ever gains a real charge cooldown brings the reversed edge with it. This is the fact the ('E','Q2') seed exception in tests/test_rotation_derivation_every_champion.py claimed while silently passing, moved where the audit can see it (D-84)."
+    }
+  ],
+  "conflict_ledger": [
+    {
+      "champion": "Syndra",
+      "row": "E -> Q (cc_setup) opposes E requires Q \u2014 covered by the declaration's own suppression",
+      "covered": true,
+      "states": 24
+    }
+  ],
+  "authored_marker_reach": {
+    "applies_dot_stack": {
+      "authors": 3,
+      "sample_author": "Briar",
+      "negative_test": "test_withholding_applies_dot_stack_drops_the_stack_edge"
+    },
+    "cc_kind": {
+      "authors": 151,
+      "sample_author": "Aatrox",
+      "negative_test": "test_withholding_cc_kind_drops_the_cc_setup_fan_out"
+    },
+    "cooldown": {
+      "authors": 173,
+      "sample_author": "Aatrox",
+      "negative_test": "test_zeroing_cooldown_disqualifies_the_setup_slot"
+    },
+    "dot_duration": {
+      "authors": 38,
+      "sample_author": "Alistar",
+      "negative_test": "test_withholding_dot_duration_drops_the_dot_consume_edge"
+    },
+    "on_hit": {
+      "authors": 60,
+      "sample_author": "Aatrox",
+      "negative_test": "test_withholding_on_hit_changes_the_edge_citation"
+    },
+    "parts": {
+      "authors": 173,
+      "sample_author": "Aatrox",
+      "negative_test": "test_withholding_parts_drops_the_cc_setup_fan_out"
+    },
+    "stacking_dot": {
+      "authors": 4,
+      "sample_author": "Briar",
+      "negative_test": "test_withholding_stacking_dot_drops_the_stack_edge"
+    },
+    "stat_buff": {
+      "authors": 71,
+      "sample_author": "Aatrox",
+      "negative_test": "test_withholding_stat_buff_drops_the_buff_edge"
+    },
+    "target_debuff": {
+      "authors": 13,
+      "sample_author": "Briar",
+      "negative_test": "test_withholding_target_debuff_drops_the_shred_edge"
+    }
   },
   "order_override_frontier": {
+    "entries": 7,
     "champions": [
       "Annie",
       "Brand",
@@ -297,43 +318,16 @@
       "Vladimir",
       "Zed"
     ],
-    "entries": 7,
-    "head_only": [
-      "Brand",
-      "Zed"
-    ],
     "reasons": {
       "defensive_precast": 0,
       "dps_tiebreak": 7,
       "pending_primitive": 0,
       "scheduling_preference": 0
     },
-    "unclassified": []
-  },
-  "passed": true,
-  "schema_version": 1,
-  "suppression_ledger": [
-    {
-      "champion": "Syndra",
-      "consume": "Q",
-      "kind": "cc_setup",
-      "latent_reason": null,
-      "latent_states": 0,
-      "matched_states": 24,
-      "parent": "E requires Q",
-      "reason": "The detector reads E's cc_kind and fans a cc_setup edge out to every castable damage row, Q among them, which would place E first. E's stun is the sphere's consumer, never its setup; the inference has the mechanic the wrong way round.",
-      "setup": "E"
-    },
-    {
-      "champion": "Syndra",
-      "consume": "Q2",
-      "kind": "cc_setup",
-      "latent_reason": "No E->Q2 cc_setup edge exists in this tree: the detector's _castable() requires cooldown > 0 and Q2 carries the 0.0 cast-exactly-once cooldown, so the fan-out skips it. Declared latent rather than dropped because a Q2 that ever gains a real charge cooldown brings the reversed edge with it. This is the fact the ('E','Q2') seed exception in tests/test_rotation_derivation_every_champion.py claimed while silently passing, moved where the audit can see it (D-84).",
-      "latent_states": 16,
-      "matched_states": 0,
-      "parent": "E requires Q2",
-      "reason": "The detector reads E's cc_kind and fans a cc_setup edge out to every castable damage row, Q among them, which would place E first. E's stun is the sphere's consumer, never its setup; the inference has the mechanic the wrong way round.",
-      "setup": "E"
-    }
-  ]
+    "unclassified": [],
+    "head_only": [
+      "Brand",
+      "Zed"
+    ]
+  }
 }

@@ -607,12 +607,7 @@ def load_wiki_damage_types() -> dict[str, list[WikiEntry]]:
 
 
 def _entry_name_tokens(name: str, champ_norm: str = "") -> set[str]:
-    """Distinctive tokens of an ability name.
-
-    Stopwords, slot letters and tokens that overlap the champion name are
-    dropped: the champion-name token sits in every script name of that
-    champion (e.g. Gnar's R "GNAR!" must not match every Gnar object), so it
-    carries no ability-discriminating signal."""
+    """Distinctive tokens of an ability name."""
     toks = {t for t in tokens(name) if len(t) > 3 and t not in _STOP_TOKENS}
     if champ_norm:
         toks = {t for t in toks if not (champ_norm in t or (len(t) >= 4 and t in champ_norm))}
@@ -670,22 +665,7 @@ def _slot_damage_type(entries: Iterable[WikiEntry], slot: str, obj_toks: set[str
 
 
 def wiki_object_slot(entries: list[WikiEntry], champ_norm: str, name: str, alt: str) -> tuple[str | None, WikiEntry | None, set[str]]:
-    """Which ability slot a SpellObject belongs to, with the entry it matched.
-
-    Matching order, all driven by data/champions.json (no champion names
-    hardcoded):
-      1. script-name prefix (champion name + slot letter: "VladimirQ" -> Q,
-         "AatroxPassive" -> P) — the letter must sit at the end or be followed
-         by an uppercase letter / digit, so "RivenWindslash" is not read as W;
-      2. a standalone slot-letter token in the object name ("GnarBigQ" -> Q);
-      3. ability-name tokens in the object name ("VladimirHemoplague" -> R,
-         "JayceShockBlast" -> Q, "Glory_in_Death" -> P).
-
-    The first two resolve a slot and no entry; the third resolves both. An
-    object none of them reach answers ``(None, None, tokens)`` rather than a
-    guess. One resolution, two readers: the damage-type bridge below and the
-    ally-target bridge.
-    """
+    """Which ability slot a SpellObject belongs to, with the entry it matched."""
     obj_toks = set(tokens(name)) | set(tokens(alt))
     stripped = strip_champ_prefix(name, champ_norm)
     if stripped != name and stripped:

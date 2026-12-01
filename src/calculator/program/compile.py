@@ -26,7 +26,8 @@ from ..healing_reduction import amplifies_recovery
 from ..interpreters.part_amp import StaticHolderAmps
 from ..item_effects import ThornsEffect
 from ..ledger_inputs import LightRow
-from ..resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance, rescale_mitigated
+from .. import rust_kernel
+from ..resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance
 from ..survival.action_families import CORE, FAMILY_OF, BarrierAction, DamageAction, HealAction, ModifierAction, StateAction
 from ..survival.actions import action_key, event_sequence, participant_order
 from ..survival.classify import UTILITY_KINDS, classify_event_kind, classify_prefetched, declared_class_set, support_transition_rank
@@ -1306,7 +1307,7 @@ def stage_knights_vow_redirect_actions(
             baseline = damage_class.resistance_term(armor=action.baseline_effective_armor, magic_resistance=action.baseline_effective_mr)
             if baseline is not None:
                 try:
-                    raw_amount = rescale_mitigated(original_amount, float(baseline), 0.0)
+                    raw_amount = original_amount / rust_kernel.resist_multiplier(float(baseline))
                 except (TypeError, ValueError, ZeroDivisionError):
                     raw_amount = None
         if raw_amount is None or not math.isfinite(raw_amount):

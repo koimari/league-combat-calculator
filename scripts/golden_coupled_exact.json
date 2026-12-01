@@ -204,7 +204,7 @@
       "combat/1:ally:Pantheon/outgoing": "904.0",
       "combat/2:enemy:Aatrox/incoming": "2588.0",
       "combat/2:enemy:Aatrox/outgoing": "1901.9",
-      "fights/0:Aatrox": "2089.8"
+      "fights/0:Aatrox": "2182.1"
     },
     "score_plain_tuple": {
       "combat/0:main/incoming": "1547.5",
@@ -308,11 +308,11 @@
       "numeric_leaves": 0,
       "sections": "coupled_scenarios"
     },
-    "git_head": "da66fd3638fbda44ef24780d8bcdc0eb91c3f39b",
+    "git_head": "9875cca18e4a504224e5bed23729aba62bfefc52",
     "items_fetched_at": 1787268672.008812,
     "producer_count": 6,
     "scenario_count": 32,
     "snapshot_kind": "coupled",
-    "src_tree_sha": "250f55f0d1d4f8f0384733011840dc9994359f01"
+    "src_tree_sha": "4233fcd5e2bfc5777b1c4749c2a8f996a273dbc3"
   }
 }

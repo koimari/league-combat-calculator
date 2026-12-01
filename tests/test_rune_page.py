@@ -24,7 +24,7 @@ from src.calculator import rune_effects
 from src.calculator.ability_spec import DamagePart
 from src.calculator.calculate import calculate_payload
 from src.calculator.damage import calculate_fight_damage
-from src.calculator.fight.config import FightConfig
+from src.calculator.fight_config import FightConfig
 
 # ---------------------------------------------------------------------------
 # The roster

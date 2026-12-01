@@ -61,7 +61,6 @@ sys.path.insert(0, str(ROOT))
 
 from src.calculator import item_behavior_catalog, item_effects, pipeline
 from src.calculator.data_fetcher import get_champion, get_item_by_name
-from src.calculator.fight.ledger import event_ledger
 from src.calculator.fight_params import FightParams
 from src.calculator.optimizer import optimize_build
 from src.calculator.optimizer_candidates import get_selectable_items
@@ -186,7 +185,7 @@ class Term(NamedTuple):
     key: tuple[str, str]
 
 
-CAPTURED = ((pipeline, "parse_champion_abilities"), (event_ledger, "_damage_event_row"))
+CAPTURED = ((pipeline, "parse_champion_abilities"),)
 
 
 def _capture_calls(champion: dict, items: list[dict], params: FightParams) -> dict:

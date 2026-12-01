@@ -10,20 +10,22 @@ _DEFAULT_RUN_FIGHT: Any = None
 
 
 def _load_deps() -> None:
-    global _DEPS_LOADED, _DEFAULT_RUN_FIGHT
+    global _DEPS_LOADED, _DEFAULT_RUN_FIGHT, run_fight
     if _DEPS_LOADED:
+        if run_fight is None:
+            run_fight = _DEFAULT_RUN_FIGHT
         return
     global engine_registration_kind, resolve_starting_defenses, authorship, fight_trace
     global FightParams, result_timeline_coverage, ONE_ROTATION_DURATION
-    global require_certified_target_timeline, build_participant_timeline, run_fight
+    global require_certified_target_timeline, build_participant_timeline
     global LeafWriter, name_every_number, aggregate_public_results, public_engine_mode
     global public_loadout_summary, serialize_fight_result, role_quest_meta
     global ResolvedScenario, ScenarioRequest, parse_scenario_request, resolve_scenario
     global displayed_prediction
     from .champions import engine_registration_kind
     from .defensive_effects import resolve_starting_defenses
-    from .fight import authorship
-    from .fight.ledger.trace import fight_trace
+    from . import fight_trace as authorship
+    from .fight_trace import fight_trace
     from .fight_params import FightParams
     from .fight_result_row import result_timeline_coverage
     from .fight_request_bounds import ONE_ROTATION_DURATION

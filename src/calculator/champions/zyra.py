@@ -65,7 +65,7 @@ def _plants(ctx: SlotCtx, _ability: dict[str, Any]) -> dict[str, Any] | None:
         "cast_while_disabled": True,
         "cooldown": 0.0,
         "total_raw": per * count,
-        "parts": (DamagePart("magic", per, count=count, time_offset=0.0, hit_interval=1.0 / _PLANT_AS),),
+        "parts": (DamagePart("magic", per, count=count, time_offset=0.0, hit_interval=1.0 / _PLANT_AS, cc_kind="none"),),
         "detail": (
             f"{plants} plant(s) x {attacks} attacks = {count} attacks of {per:.2f} "
             "magic (15 : 75 based on level + 20% AP) spread over the 5s window; "

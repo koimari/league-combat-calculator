@@ -1,0 +1,1314 @@
+{
+  "aatrox.py": {
+    "_Q_STRIKE_INTERVAL_SECONDS": {
+      "source": "The Darkin Blade's three strikes are one second apart: \"Aatrox can activate The Darkin Blade three times before the ability goes on cooldown, with a 1-second static cooldown between casts\" (data/ champions.json Aatrox Q), and the cache names each strike's damage on its own row, so the triad lands at 0, 1 and 2 seconds from the first.  The hyphenated \"1-second\" is why this is a module constant rather than a ``extract_description_duration`` read: that reader wants \"1 second\", and the next seconds value in the same sentence is the 4-second recast window. ``tests/test_aatrox.py`` pins the constant against the cached sentence.",
+      "value": 1.0
+    },
+    "_W_HITS": {
+      "source": "Infernal Chains' tether effect is the cached effect row that times the second hit: \"a tether is formed between the target and the ground beneath them for 1.5 seconds\", and the row after it says that at the tether's end \"the target is dealt the same physical damage again\".",
+      "value": 2
+    },
+    "_W_TETHER_EFFECT_INDEX": {
+      "source": "Infernal Chains' tether effect is the cached effect row that times the second hit: \"a tether is formed between the target and the ground beneath them for 1.5 seconds\", and the row after it says that at the tether's end \"the target is dealt the same physical damage again\".",
+      "value": 1
+    }
+  },
+  "akshan.py": {
+    "_E_SHOT_INTERVAL_S": {
+      "source": "Heroic Swing's shots are on a cached beat, not on Akshan's attack speed: \"While swinging, he fires at the nearest visible enemy every 0.231 seconds\" (data/champions.json Akshan E).",
+      "value": 0.231
+    }
+  },
+  "alistar.py": {
+    "_E_DURATION": {
+      "source": "E (Trample) ticks 10 times over its 5-second duration \u2014 the JSON's \"Total Magic Damage\" row is exactly 10x the \"Magic Damage Per Tick\" row at every rank (80/8 .. 200/20), so the tick count is sourced rather than invented.  Each tick is one second of the channel's 0.5s cadence (5s / 10 ticks).",
+      "value": 5.0
+    },
+    "_E_TICKS": {
+      "source": "E (Trample) ticks 10 times over its 5-second duration \u2014 the JSON's \"Total Magic Damage\" row is exactly 10x the \"Magic Damage Per Tick\" row at every rank (80/8 .. 200/20), so the tick count is sourced rather than invented.  Each tick is one second of the channel's 0.5s cadence (5s / 10 ticks).",
+      "value": 10
+    },
+    "_TRIUMPH_CARRY_MAX": {
+      "source": "A carried set of 7 would consume itself before the fight, so the option stops one short: 0-6 stacks in hand, and Q/W supply the rest.",
+      "value": 6
+    }
+  },
+  "ambessa.py": {
+    "_R_SUPPRESSION_S": {
+      "source": "Public Execution's damage is the landing, and the landing is on the far side of the suppression: Ambessa \"blinks behind the farthest enemy champion within the area and seizes them ... and suppresses them for 0.75 seconds.  While the target is suppressed, they are revealed and Ambessa picks them up off the ground before crashing them back down, afterwards dealing physical damage and stunning them for 0.4 seconds\" (data/ champions.json Ambessa R).  The seize happens at the end of the cast (\"Ambessa is displacement immune and unable to act during the cast time and while the target is suppressed\" names the two as consecutive), so the offset from cast start is the cached castTime plus the cached suppression.",
+      "value": 0.75
+    }
+  },
+  "amumu.py": {
+    "_W_TICK_SECONDS": {
+      "source": "Despair \"deal[s] magic damage every 0.5 seconds\"",
+      "value": 0.5
+    }
+  },
+  "anivia.py": {
+    "REVIVE_COOLDOWN_SECONDS": {
+      "source": "E8d: sourced Rebirth revive values.  The cached passive prose (data/ champions.json, Anivia P Rebirth) is the authoritative source: \"Periodically, upon taking fatal damage, Anivia enters resurrection for 6 seconds and restores all of her health. ... If Anivia remains alive by the end of the duration, she is revived with her current health.\"  The CDragon live-game description agrees (\"reborn with full health\").  The engine's revive state transition consumes ``StartingDefenses.revive_*`` fields, so the module exposes the sourced revive contract here and the shared defense resolver wires it in per champion.",
+      "value": 240.0
+    },
+    "REVIVE_DELAY_SECONDS": {
+      "source": "E8d: sourced Rebirth revive values.  The cached passive prose (data/ champions.json, Anivia P Rebirth) is the authoritative source: \"Periodically, upon taking fatal damage, Anivia enters resurrection for 6 seconds and restores all of her health. ... If Anivia remains alive by the end of the duration, she is revived with her current health.\"  The CDragon live-game description agrees (\"reborn with full health\").  The engine's revive state transition consumes ``StartingDefenses.revive_*`` fields, so the module exposes the sourced revive contract here and the shared defense resolver wires it in per champion.",
+      "value": 6.0
+    },
+    "REVIVE_MAX_HEALTH_RATIO": {
+      "source": "E8d: sourced Rebirth revive values.  The cached passive prose (data/ champions.json, Anivia P Rebirth) is the authoritative source: \"Periodically, upon taking fatal damage, Anivia enters resurrection for 6 seconds and restores all of her health. ... If Anivia remains alive by the end of the duration, she is revived with her current health.\"  The CDragon live-game description agrees (\"reborn with full health\").  The engine's revive state transition consumes ``StartingDefenses.revive_*`` fields, so the module exposes the sourced revive contract here and the shared defense resolver wires it in per champion. | \"restores all of her health\"",
+      "value": 1.0
+    }
+  },
+  "annie.py": {
+    "_ENERGIZED_EFFECT": {
+      "source": "HARDCODED: verify on patch updates \u2014 against the GAME FILES, because the cached entry states \"1.25 / 1.5 / 1.75 (based on level)\" and names no level at all: https://raw.communitydragon.org/latest/game/data/characters/ annie/annie.bin.json, Characters/Annie/Spells/AnniePassiveAbility/ AnniePassive -> mSpellCalculations.StunDuration, a ByCharLevelBreakpointsCalculationPart with mLevel1Value 1.25 and mBreakpoints at mLevel 6 and mLevel 11 (+0.25 each).  The same record's MaxStacks 4 corroborates the charge cap the innate's sentence states. Descending, so the walk takes the first breakpoint the level clears.",
+      "value": 1
+    },
+    "_MAX_RETALIATIONS": {
+      "source": ": Molten Shield retaliates \"once per enemy per cast\", so a Summoner's Rift : team is the most landings one cast can ever have.",
+      "value": 5
+    },
+    "_TIBBERS_AURA_AP_RATIO_PER_TICK": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not in the JSON. Tibbers pet numbers come from the LoL Wiki \"Annie#Pets\" entry: https://wiki.leagueoflegends.com/en-us/Annie - Flame Aura ticks every 0.25 seconds; base damage per tick 2/3/4 at R rank 1/2/3; AP ratio per tick 1% AP (0.01). - Auto attack: 30 / 45 / 60 (based on R rank) + 10% AP magic damage. - Base attack speed 0.625; on summon Tibbers ENRAGES for 3 seconds, attacking at 1.736 AS for his next 5 attacks, decaying with each attack (wiki formula: 1.736*(1-(11.505*(x-1)+0.3*((x-2)^3-(x-2))/6+1.7*(x-2)*(x-1)/2)/100) for x = attacks consumed 1..5), then returning to 0.625 AS.",
+      "value": 0.01
+    },
+    "_TIBBERS_AURA_TICK_INTERVAL": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not in the JSON. Tibbers pet numbers come from the LoL Wiki \"Annie#Pets\" entry: https://wiki.leagueoflegends.com/en-us/Annie - Flame Aura ticks every 0.25 seconds; base damage per tick 2/3/4 at R rank 1/2/3; AP ratio per tick 1% AP (0.01). - Auto attack: 30 / 45 / 60 (based on R rank) + 10% AP magic damage. - Base attack speed 0.625; on summon Tibbers ENRAGES for 3 seconds, attacking at 1.736 AS for his next 5 attacks, decaying with each attack (wiki formula: 1.736*(1-(11.505*(x-1)+0.3*((x-2)^3-(x-2))/6+1.7*(x-2)*(x-1)/2)/100) for x = attacks consumed 1..5), then returning to 0.625 AS.",
+      "value": 0.25
+    },
+    "_TIBBERS_BASE_ATTACK_SPEED": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not in the JSON. Tibbers pet numbers come from the LoL Wiki \"Annie#Pets\" entry: https://wiki.leagueoflegends.com/en-us/Annie - Flame Aura ticks every 0.25 seconds; base damage per tick 2/3/4 at R rank 1/2/3; AP ratio per tick 1% AP (0.01). - Auto attack: 30 / 45 / 60 (based on R rank) + 10% AP magic damage. - Base attack speed 0.625; on summon Tibbers ENRAGES for 3 seconds, attacking at 1.736 AS for his next 5 attacks, decaying with each attack (wiki formula: 1.736*(1-(11.505*(x-1)+0.3*((x-2)^3-(x-2))/6+1.7*(x-2)*(x-1)/2)/100) for x = attacks consumed 1..5), then returning to 0.625 AS.",
+      "value": 0.625
+    },
+    "_TIBBERS_DEFAULT_WINDOW": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not in the JSON. Tibbers pet numbers come from the LoL Wiki \"Annie#Pets\" entry: https://wiki.leagueoflegends.com/en-us/Annie - Flame Aura ticks every 0.25 seconds; base damage per tick 2/3/4 at R rank 1/2/3; AP ratio per tick 1% AP (0.01). - Auto attack: 30 / 45 / 60 (based on R rank) + 10% AP magic damage. - Base attack speed 0.625; on summon Tibbers ENRAGES for 3 seconds, attacking at 1.736 AS for his next 5 attacks, decaying with each attack (wiki formula: 1.736*(1-(11.505*(x-1)+0.3*((x-2)^3-(x-2))/6+1.7*(x-2)*(x-1)/2)/100) for x = attacks consumed 1..5), then returning to 0.625 AS. | one rotation; timed fights pass the real window",
+      "value": 5.0
+    },
+    "_TIBBERS_ENRAGE_ATTACK_COUNT": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not in the JSON. Tibbers pet numbers come from the LoL Wiki \"Annie#Pets\" entry: https://wiki.leagueoflegends.com/en-us/Annie - Flame Aura ticks every 0.25 seconds; base damage per tick 2/3/4 at R rank 1/2/3; AP ratio per tick 1% AP (0.01). - Auto attack: 30 / 45 / 60 (based on R rank) + 10% AP magic damage. - Base attack speed 0.625; on summon Tibbers ENRAGES for 3 seconds, attacking at 1.736 AS for his next 5 attacks, decaying with each attack (wiki formula: 1.736*(1-(11.505*(x-1)+0.3*((x-2)^3-(x-2))/6+1.7*(x-2)*(x-1)/2)/100) for x = attacks consumed 1..5), then returning to 0.625 AS.",
+      "value": 5
+    },
+    "_TIBBERS_ENRAGE_BASE_AS": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not in the JSON. Tibbers pet numbers come from the LoL Wiki \"Annie#Pets\" entry: https://wiki.leagueoflegends.com/en-us/Annie - Flame Aura ticks every 0.25 seconds; base damage per tick 2/3/4 at R rank 1/2/3; AP ratio per tick 1% AP (0.01). - Auto attack: 30 / 45 / 60 (based on R rank) + 10% AP magic damage. - Base attack speed 0.625; on summon Tibbers ENRAGES for 3 seconds, attacking at 1.736 AS for his next 5 attacks, decaying with each attack (wiki formula: 1.736*(1-(11.505*(x-1)+0.3*((x-2)^3-(x-2))/6+1.7*(x-2)*(x-1)/2)/100) for x = attacks consumed 1..5), then returning to 0.625 AS.",
+      "value": 1.736
+    },
+    "_TIBBERS_MAX_ATTACKS": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not in the JSON. Tibbers pet numbers come from the LoL Wiki \"Annie#Pets\" entry: https://wiki.leagueoflegends.com/en-us/Annie - Flame Aura ticks every 0.25 seconds; base damage per tick 2/3/4 at R rank 1/2/3; AP ratio per tick 1% AP (0.01). - Auto attack: 30 / 45 / 60 (based on R rank) + 10% AP magic damage. - Base attack speed 0.625; on summon Tibbers ENRAGES for 3 seconds, attacking at 1.736 AS for his next 5 attacks, decaying with each attack (wiki formula: 1.736*(1-(11.505*(x-1)+0.3*((x-2)^3-(x-2))/6+1.7*(x-2)*(x-1)/2)/100) for x = attacks consumed 1..5), then returning to 0.625 AS.",
+      "value": 30
+    }
+  },
+  "aphelios.py": {
+    "_R_FOLLOWUP_CRIT_CHANCE_BONUS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the Moonlight Vigil follow-up prose (cached R effect[1]): \"attacks based on Aphelios' current main weapon will launch from the sky against each locked-on target, dealing 100% AD physical damage and applying on-hit effects. These attacks can critically strike for 100% : 130% (+ 0% : 9%) (based on critical strike chance)\".  The follow-up crit DAMAGE ramps with crit chance (100% at 0% crit to 130% at 100%, plus 0-9%), so the expected multiplier is 1 + (0.30 + 0.09) x crit^2 \u2014 the attacks are basic attacks, not spells, but their crits are far weaker than the 200% normal attacks use. | (+ 0% : 9%) by crit chance",
+      "value": 0.09
+    },
+    "_R_FOLLOWUP_DELAY": {
+      "source": "HARDCODED: verify on patch updates \u2014 the Moonlight Vigil follow-up prose (cached R effect[1]): \"attacks based on Aphelios' current main weapon will launch from the sky against each locked-on target, dealing 100% AD physical damage and applying on-hit effects. These attacks can critically strike for 100% : 130% (+ 0% : 9%) (based on critical strike chance)\".  The follow-up crit DAMAGE ramps with crit chance (100% at 0% crit to 130% at 100%, plus 0-9%), so the expected multiplier is 1 + (0.30 + 0.09) x crit^2 \u2014 the attacks are basic attacks, not spells, but their crits are far weaker than the 200% normal attacks use. | \"After 0.3 seconds of the illumination\"",
+      "value": 0.3
+    }
+  },
+  "aphelios_weapons.py": {
+    "_CALIBRUM_MARK_FLAT": {
+      "source": "HARDCODED: verify on patch updates.  Both weapon innates below state their damage in prose over an empty ``leveling`` list, so the numbers are reviewed constants and ``tests/test_aphelios.py`` pins the cached sentence each one is read from: Calibrum  \"dealing 15 (+ 15% bonus AD) bonus physical damage to the main target for each mark consumed\" Infernum  \"The fire bolt deals 110% AD physical damage to the primary target\" \u2014 ten points above the 100% AD the basic attack already deals, so the branch prices the difference on the same swing, at the crit effectiveness a basic attack has.",
+      "value": 15.0
+    }
+  },
+  "aurelion_sol.py": {
+    "_E_TICKS": {
+      "source": "E (Singularity) ticks 20 times over its 5-second zone \u2014 the JSON's \"Total Magic Damage\" row is exactly 20x the \"Magic Damage per Tick\" row at every rank (50/2.5 .. 150/7.5), so the tick count is sourced rather than invented.  Each tick is one 0.25s step of the zone.",
+      "value": 20
+    },
+    "_Q_CANCEL_LOCKOUT": {
+      "source": "Sourced channel bounds: the 0.25s recast lockout (binary mSpellCooldownOrSealedQueueThreshold 0.25, wiki effects[5]) means a channel shorter than 0.25s cannot start; rank 5 caps at 160s (wiki effects[4]; binary MaxChannelDuration 9999.0 is effectively unlimited but the wiki's 160s is the practical game cap).",
+      "value": 0.25
+    },
+    "_Q_TICKS_PER_SECOND": {
+      "source": "The beam ticks 8 times per second \u2014 the JSON's per-tick row is exactly 1/8 of the per-second row at every rank (5.625 = 45/8 ... 13.125 = 105/8), and its \"Total Maximum Magic Damage\" is 26 ticks of it (146.25 = 26 x 5.625 at rank 1), i.e. one full 3.25s channel.  A burst lands on the primary target at each full second of the channel.",
+      "value": 8
+    },
+    "_RANK5_CHANNEL_CAP": {
+      "source": "Sourced channel bounds: the 0.25s recast lockout (binary mSpellCooldownOrSealedQueueThreshold 0.25, wiki effects[5]) means a channel shorter than 0.25s cannot start; rank 5 caps at 160s (wiki effects[4]; binary MaxChannelDuration 9999.0 is effectively unlimited but the wiki's 160s is the practical game cap).",
+      "value": 160.0
+    },
+    "_R_FALLING_STAR_SECONDS": {
+      "source": "Both R branches strike after their own sourced delay, from cast start: \"calls down a star that strikes the target location after 1.25 seconds, dealing magic damage to enemies hit and stunning them for 1 second\" (R[0]) and \"calls down a giant star that strikes the target location after 2 seconds, dealing 25% increased damage in a larger area and knocking up enemies hit for 1 second\" (R[1]).",
+      "value": 1.25
+    },
+    "_R_SKIES_DESCEND_SECONDS": {
+      "source": "Both R branches strike after their own sourced delay, from cast start: \"calls down a star that strikes the target location after 1.25 seconds, dealing magic damage to enemies hit and stunning them for 1 second\" (R[0]) and \"calls down a giant star that strikes the target location after 2 seconds, dealing 25% increased damage in a larger area and knocking up enemies hit for 1 second\" (R[1]).",
+      "value": 2.0
+    }
+  },
+  "aurelion_sol_stardust.py": {
+    "_PER_STACK_BURST_MAXHP_PCT": {
+      "source": "Atom-backed certification surface: every priced constant maps to its evidence root.  The Q burst's Stardust term roots in the HALF-PARSED atom (values zeroed, the 3.1% lives in the units string, d7b0a266cad8da3f) with the binary QMaxHealthTrueDamagePerStack 0.00031 as the value root; the E execute constants have no JSON home (the binary BaseExecutionThreshold 5.0 / ExecutionGrowthPerBreakpoint 0.026 are the root); the +2/burst roots in the binary QMassStolen 2.0.  The certified values the atom ids map are pinned beside them, so a patch that moves an atom or a binary root trips the tests rather than drifting silently.",
+      "value": 0.031
+    }
+  },
+  "aurora.py": {
+    "_SPIRIT_PCT_PER_100_AP": {
+      "source": "HARDCODED: verify on patch updates \u2014 the wiki JSON only carries the passive's monster damage cap (attribute \"Bonus Damage\", 100-270 by level); the champion-target formula is wiki prose: https://wiki.leagueoflegends.com/en-us/Aurora Spirit Abjuration: on the 3rd stack, all stacks consume dealing bonus magic damage equal to 1% (+ 2.7% per 100 AP) of the target's MAX health. | additional % per 100 AP",
+      "value": 2.7
+    },
+    "_SPIRIT_STACKS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the wiki JSON only carries the passive's monster damage cap (attribute \"Bonus Damage\", 100-270 by level); the champion-target formula is wiki prose: https://wiki.leagueoflegends.com/en-us/Aurora Spirit Abjuration: on the 3rd stack, all stacks consume dealing bonus magic damage equal to 1% (+ 2.7% per 100 AP) of the target's MAX health.",
+      "value": 3
+    }
+  },
+  "bard.py": {
+    "_DEFAULT_CHIMES": {
+      "source": "Wiki-verified constant in bard.py (cached champion module)",
+      "value": 35
+    }
+  },
+  "belveth.py": {
+    "E_BONUS_AS_PER_EXTRA_SLASH": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki-prose values with no JSON home. https://wiki.leagueoflegends.com/en-us/Bel%27Veth | +1 slash per 40% bonus attack speed",
+      "value": 40.0
+    },
+    "E_DURATION_SECONDS": {
+      "source": "The frenzy's own length, which is also the slashes' schedule: \"Bel'Veth enters a frenzy for 1.5 seconds\" and \"she rapidly slashes at the nearest enemy ... up to 6 (+ 1 per 40% bonus attack speed) times over the duration\" (data/champions.json Bel'Veth E).  A count over a duration is a whole schedule, so the slashes are spaced across it evenly.",
+      "value": 1.5
+    },
+    "E_ON_HIT_MAX_EFFECTIVENESS": {
+      "source": "The frenzy's own length, which is also the slashes' schedule: \"Bel'Veth enters a frenzy for 1.5 seconds\" and \"she rapidly slashes at the nearest enemy ... up to 6 (+ 1 per 40% bonus attack speed) times over the duration\" (data/champions.json Bel'Veth E).  A count over a duration is a whole schedule, so the slashes are spaced across it evenly. | per-slash on-hits at 100% missing HP",
+      "value": 0.24
+    },
+    "E_ON_HIT_MIN_EFFECTIVENESS": {
+      "source": "The frenzy's own length, which is also the slashes' schedule: \"Bel'Veth enters a frenzy for 1.5 seconds\" and \"she rapidly slashes at the nearest enemy ... up to 6 (+ 1 per 40% bonus attack speed) times over the duration\" (data/champions.json Bel'Veth E).  A count over a duration is a whole schedule, so the slashes are spaced across it evenly. | per-slash on-hits at 0% missing HP",
+      "value": 0.12
+    },
+    "PASSIVE_TEMP_BONUS_AS": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki-prose values with no JSON home. https://wiki.leagueoflegends.com/en-us/Bel%27Veth | refreshed for 3 seconds by every ability cast",
+      "value": 20.0
+    },
+    "Q_ON_HIT_EFFECTIVENESS": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki-prose values with no JSON home. https://wiki.leagueoflegends.com/en-us/Bel%27Veth | 26.15 removed the 75% Q on-hit reduction",
+      "value": 1.0
+    },
+    "R_ONHIT_CADENCE": {
+      "source": "The frenzy's own length, which is also the slashes' schedule: \"Bel'Veth enters a frenzy for 1.5 seconds\" and \"she rapidly slashes at the nearest enemy ... up to 6 (+ 1 per 40% bonus attack speed) times over the duration\" (data/champions.json Bel'Veth E).  A count over a duration is a whole schedule, so the slashes are spaced across it evenly. | patch 26.15: R passive procs on every attack",
+      "value": 1
+    }
+  },
+  "blitzcrank.py": {
+    "POWER_FIST_AP_RATIO": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki prose, not in the JSON. https://wiki.leagueoflegends.com/en-us/Blitzcrank E (Power Fist) has zero leveling data: the next basic attack deals 100% total AD (+ 25% AP) bonus physical damage, rank-independent (only the cooldown scales). W's buff duration is prose too.",
+      "value": 0.25
+    },
+    "POWER_FIST_TOTAL_AD_RATIO": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki prose, not in the JSON. https://wiki.leagueoflegends.com/en-us/Blitzcrank E (Power Fist) has zero leveling data: the next basic attack deals 100% total AD (+ 25% AP) bonus physical damage, rank-independent (only the cooldown scales). W's buff duration is prose too.",
+      "value": 1.0
+    }
+  },
+  "brand.py": {
+    "_ABLAZE_DURATION_S": {
+      "source": "Cached P prose: \"apply a stack of Ablaze to enemies hit for 4 seconds, stacking up to 3 times\".  Every tick is ability damage, so it refreshes item burns.",
+      "value": 4.0
+    },
+    "_ABLAZE_MAX_STACKS": {
+      "source": "Cached P prose: \"apply a stack of Ablaze to enemies hit for 4 seconds, stacking up to 3 times\".  Every tick is ability damage, so it refreshes item burns.",
+      "value": 3
+    },
+    "_W_ERUPTION_FROM_CAST_START_S": {
+      "source": "Pillar of Flame erupts on its own delay, and the cached note fixes the offset's origin for us: \"After a 0.627 seconds delay, Brand erupts a pillar of flame at the target location that deals magic damage to enemies hit\", with \"The delay before the eruption does not include the cast time. The delay would be a total of 0.891 seconds if it included the cast time.\"  ``time_offset`` is measured from the cast start, so the sourced total is the number to author.",
+      "value": 0.891
+    }
+  },
+  "braum.py": {
+    "_AUTO": {
+      "source": "Event kinds for the passive's hit timeline; Q sorts before autos on equal timestamps (the rotation leads the fight model, as in damage.py).",
+      "value": 1
+    },
+    "_Q_HIT": {
+      "source": "Event kinds for the passive's hit timeline; Q sorts before autos on equal timestamps (the rotation leads the fight model, as in damage.py).",
+      "value": 0
+    },
+    "_TRIGGER_BASE": {
+      "source": "HARDCODED: verify on patch updates \u2014 Concussive Blows' trigger damage, stack count, stack duration, and immunity period remain description/prose roots.  The binary's AlreadyStunnedDamageAmp roots the 40% bonus-autos term. https://wiki.leagueoflegends.com/en-us/Braum | trigger magic damage = 16 + 10 x level",
+      "value": 16.0
+    },
+    "_TRIGGER_PER_LEVEL": {
+      "source": "HARDCODED: verify on patch updates \u2014 Concussive Blows' trigger damage, stack count, stack duration, and immunity period remain description/prose roots.  The binary's AlreadyStunnedDamageAmp roots the 40% bonus-autos term. https://wiki.leagueoflegends.com/en-us/Braum",
+      "value": 10.0
+    }
+  },
+  "briar.py": {
+    "E_FULL_CHARGE_SECONDS": {
+      "source": "This module always prices the fully-charged scream (\"Maximum Magic Damage\"), and the cache says how long that charge takes: Briar \"prepares to unleash a scream in the target direction, charging for up to 1 second\" and \"Chilling Scream can be recast within the duration, and does so automatically afterwards\" (data/champions.json Briar E).  A full charge is therefore the whole cached second, and the scream lands at its end. The charge's own healing stays inside the charge: it is declared ``HealAnchor.CAST_SCHEDULE`` and counts its four 0.25-second ticks from the cast, not from the damage the scream eventually deals.",
+      "value": 1.0
+    },
+    "P_BLEED_BASE_MAX": {
+      "source": "The P/Q/R effect records carry the duration, stack, and ratio values; the level-banded bleed base and bonus-AD ratio remain prose/leveling-backed. https://wiki.leagueoflegends.com/en-us/Briar | single-stack total at level 18",
+      "value": 50.0
+    },
+    "P_BLEED_BASE_MIN": {
+      "source": "The P/Q/R effect records carry the duration, stack, and ratio values; the level-banded bleed base and bonus-AD ratio remain prose/leveling-backed. https://wiki.leagueoflegends.com/en-us/Briar | single-stack total at level 1",
+      "value": 10.0
+    },
+    "P_BLEED_BONUS_AD_RATIO": {
+      "source": "The P/Q/R effect records carry the duration, stack, and ratio values; the level-banded bleed base and bonus-AD ratio remain prose/leveling-backed. https://wiki.leagueoflegends.com/en-us/Briar | + 50% bonus AD per stack",
+      "value": 0.5
+    },
+    "P_BLEED_LEVEL_CAP": {
+      "source": "The P/Q/R effect records carry the duration, stack, and ratio values; the level-banded bleed base and bonus-AD ratio remain prose/leveling-backed. https://wiki.leagueoflegends.com/en-us/Briar | wiki defines levels 1-18; clamp past that",
+      "value": 18
+    }
+  },
+  "caitlyn.py": {
+    "_HEADSHOT_CADENCE": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki values with no JSON home (the P entry has no leveling data; R's crit scaling is prose). https://wiki.leagueoflegends.com/en-us/Caitlyn | every 6th basic attack is a Headshot",
+      "value": 6
+    }
+  },
+  "cassiopeia.py": {
+    "_Q_FIRST_TICK": {
+      "source": "Q's poison ticks are the wiki packet's authored 0.429s cadence (seven over 3s); W's five ticks are the Total/Per-Second ratio (each tick is one second of the per-second row), which is the count the worklist sources.  Keeping the ticks explicit lets the coupled fight ledger order burns and incoming effects against Cassiopeia's damage instead of marking Q/W as aggregate cast-boundary damage.",
+      "value": 0.429
+    },
+    "_Q_TICK_INTERVAL": {
+      "source": "Q's poison ticks are the wiki packet's authored 0.429s cadence (seven over 3s); W's five ticks are the Total/Per-Second ratio (each tick is one second of the per-second row), which is the count the worklist sources.  Keeping the ticks explicit lets the coupled fight ledger order burns and incoming effects against Cassiopeia's damage instead of marking Q/W as aggregate cast-boundary damage.",
+      "value": 0.429
+    },
+    "_W_TICKS": {
+      "source": "Q's poison ticks are the wiki packet's authored 0.429s cadence (seven over 3s); W's five ticks are the Total/Per-Second ratio (each tick is one second of the per-second row), which is the count the worklist sources.  Keeping the ticks explicit lets the coupled fight ledger order burns and incoming effects against Cassiopeia's damage instead of marking Q/W as aggregate cast-boundary damage.",
+      "value": 5
+    }
+  },
+  "chogath.py": {
+    "SPIKES_ATTACKS_PER_CAST": {
+      "source": "E empowers the next 3 basic attacks per cast. The count has no JSON attribute of its own; the JSON's \"Total Magic Damage\" entry is exactly 3x the per-hit values (locked by tests/test_chogath.py).",
+      "value": 3
+    },
+    "_DEFAULT_FEAST_STACKS": {
+      "source": "Default Feast stacks: the minion / non-epic-monster stack cap.",
+      "value": 6
+    },
+    "_Q_RUPTURE_DELAY_S": {
+      "source": "Rupture erupts on its own delay: \"Cho'Gath ruptures the target location after a 0.627 seconds delay ... dealing magic damage to enemies within and knocking them up for 1 second\", with the cached note \"The delay before the rupture does not include the cast time.\"  ``time_offset`` is measured from the cast start, so the cached castTime is added to the cached delay; both numbers come from the same Q entry.",
+      "value": 0.627
+    }
+  },
+  "corki.py": {
+    "_PASSIVE_TRUE_AD_RATIO": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki values with no JSON home. https://wiki.leagueoflegends.com/en-us/Corki P: \"Corki's basic attacks deal bonus true damage equal to 20% AD. This damage is affected by critical strike modifiers.\" The passive's leveling list is empty, so nothing in the JSON carries this ratio.",
+      "value": 0.2
+    },
+    "_R_AUTO_RECHARGE_MAX": {
+      "source": "R: \"up to a maximum of 4\" charges; \"every third missile ... is a Big One\"; basic attacks on-hit against champions cut 2-6s (scaling with critical strike chance) off the remaining recharge.",
+      "value": 6.0
+    },
+    "_R_AUTO_RECHARGE_MIN": {
+      "source": "R: \"up to a maximum of 4\" charges; \"every third missile ... is a Big One\"; basic attacks on-hit against champions cut 2-6s (scaling with critical strike chance) off the remaining recharge.",
+      "value": 2.0
+    },
+    "_R_BIG_ONE_CYCLE": {
+      "source": "R: \"up to a maximum of 4\" charges; \"every third missile ... is a Big One\"; basic attacks on-hit against champions cut 2-6s (scaling with critical strike chance) off the remaining recharge.",
+      "value": 3
+    },
+    "_R_MAX_CHARGES": {
+      "source": "R: \"up to a maximum of 4\" charges; \"every third missile ... is a Big One\"; basic attacks on-hit against champions cut 2-6s (scaling with critical strike chance) off the remaining recharge.",
+      "value": 4
+    }
+  },
+  "darius.py": {
+    "E_CAST_TIME": {
+      "source": "HARDCODED cast lockouts: the wiki's ``castTime`` field understates how long these casts occupy Darius' hands, and a too-short cast lets an ability both overcount its own throughput and avoid displacing others on the shared timed-mode timeline (the Cassiopeia cast-time bug). | 0.25 cast + 0.4 pull",
+      "value": 0.65
+    },
+    "NOXIAN_MIGHT_DURATION": {
+      "source": "The bleed ticks every 1.25s \u2014 the JSON's own per-tick arrays are exactly quarters of the 5s totals (test-locked in test_darius.py), so the cadence is sourced; the engine authors bleed tick events from it.  DOCUMENTED DRIFT: the binary's DariusHemoMarker.SecondsPerTick reads 1.26; the wiki cache and the module price 4 ticks over the 5s window (1.25s).  Kept on the wiki root until a patch settles it \u2014 flagged for patch day.",
+      "value": 5.0
+    },
+    "NOXIAN_MIGHT_TRIGGER_STACKS": {
+      "source": "The bleed ticks every 1.25s \u2014 the JSON's own per-tick arrays are exactly quarters of the 5s totals (test-locked in test_darius.py), so the cadence is sourced; the engine authors bleed tick events from it.  DOCUMENTED DRIFT: the binary's DariusHemoMarker.SecondsPerTick reads 1.26; the wiki cache and the module price 4 ticks over the 5s window (1.25s).  Kept on the wiki root until a patch settles it \u2014 flagged for patch day.",
+      "value": 5
+    },
+    "P_BLEED_EXTRA_STACK_EFFECTIVENESS": {
+      "source": "The bleed ticks every 1.25s \u2014 the JSON's own per-tick arrays are exactly quarters of the 5s totals (test-locked in test_darius.py), so the cadence is sourced; the engine authors bleed tick events from it.  DOCUMENTED DRIFT: the binary's DariusHemoMarker.SecondsPerTick reads 1.26; the wiki cache and the module price 4 ticks over the 5s window (1.25s).  Kept on the wiki root until a patch settles it \u2014 flagged for patch day. | every stack ticks at full rate",
+      "value": 1.0
+    },
+    "P_BLEED_TICK_INTERVAL": {
+      "source": "The bleed ticks every 1.25s \u2014 the JSON's own per-tick arrays are exactly quarters of the 5s totals (test-locked in test_darius.py), so the cadence is sourced; the engine authors bleed tick events from it.  DOCUMENTED DRIFT: the binary's DariusHemoMarker.SecondsPerTick reads 1.26; the wiki cache and the module price 4 ticks over the 5s window (1.25s).  Kept on the wiki root until a patch settles it \u2014 flagged for patch day.",
+      "value": 1.25
+    },
+    "Q_CAST_TIME": {
+      "source": "HARDCODED cast lockouts: the wiki's ``castTime`` field understates how long these casts occupy Darius' hands, and a too-short cast lets an ability both overcount its own throughput and avoid displacing others on the shared timed-mode timeline (the Cassiopeia cast-time bug). | JSON says \"none\"; Decimate winds up for 0.75s",
+      "value": 0.75
+    },
+    "R_CAST_TIME": {
+      "source": "HARDCODED cast lockouts: the wiki's ``castTime`` field understates how long these casts occupy Darius' hands, and a too-short cast lets an ability both overcount its own throughput and avoid displacing others on the shared timed-mode timeline (the Cassiopeia cast-time bug). | 0.3667 cast + 0.25 recovery",
+      "value": 0.6167
+    },
+    "W_KILL_COOLDOWN_FACTOR": {
+      "source": "HARDCODED rule declaration \u2014 Crippling Strike's kill-triggered cooldown halving and mana refund.  The cached W effects[1] prose (\"If this attack kills the target, half of Crippling Strike's cooldown is reduced and its mana cost is refunded.\") has no leveling row, so the atom catalog holds no atom for it; the game binary corroborates the HALF via the W hit spell's PercentCDRefund [50.0 x7] (the magnitude is data, the kill check script-side) and the flat 40 via the cached cost row [40 x5] + the binary mana [40 x6].  The kill is ASSERTED by the w_kill_assertion option \u2014 the fight model's target never dies, so no input can prove it.",
+      "value": 0.5
+    },
+    "W_KILL_REFUND_FLAT": {
+      "source": "HARDCODED rule declaration \u2014 Crippling Strike's kill-triggered cooldown halving and mana refund.  The cached W effects[1] prose (\"If this attack kills the target, half of Crippling Strike's cooldown is reduced and its mana cost is refunded.\") has no leveling row, so the atom catalog holds no atom for it; the game binary corroborates the HALF via the W hit spell's PercentCDRefund [50.0 x7] (the magnitude is data, the kill check script-side) and the flat 40 via the cached cost row [40 x5] + the binary mana [40 x6].  The kill is ASSERTED by the w_kill_assertion option \u2014 the fight model's target never dies, so no input can prove it.",
+      "value": 40.0
+    },
+    "_P_BLEED_EFFECT": {
+      "source": "The passive's four bleed arrays ALL share attribute=\"Per-Level Scaling\", so ``extract_named`` cannot tell them apart \u2014 index them positionally instead. effects[1].leveling[], values at level 18 / 20: [0] one stack over 5s .......... 30 / 32   <- the only one we read [1] one stack per 1.25s tick ... 7.5 / 8   ([0] / 4) [2] five stacks over 5s ........ 150 / 160 ([0] x 5) [3] five stacks per tick ....... 37.5 / 40 ([2] / 4) (tests/test_darius.py asserts those relationships still hold.)",
+      "value": 1
+    },
+    "_P_MIGHT_BONUS_AD": {
+      "source": "The passive's four bleed arrays ALL share attribute=\"Per-Level Scaling\", so ``extract_named`` cannot tell them apart \u2014 index them positionally instead. effects[1].leveling[], values at level 18 / 20: [0] one stack over 5s .......... 30 / 32   <- the only one we read [1] one stack per 1.25s tick ... 7.5 / 8   ([0] / 4) [2] five stacks over 5s ........ 150 / 160 ([0] x 5) [3] five stacks per tick ....... 37.5 / 40 ([2] / 4) (tests/test_darius.py asserts those relationships still hold.) | 230 / 280 \u2014 non-linear, read by level index",
+      "value": 0
+    },
+    "_P_MIGHT_EFFECT": {
+      "source": "The passive's four bleed arrays ALL share attribute=\"Per-Level Scaling\", so ``extract_named`` cannot tell them apart \u2014 index them positionally instead. effects[1].leveling[], values at level 18 / 20: [0] one stack over 5s .......... 30 / 32   <- the only one we read [1] one stack per 1.25s tick ... 7.5 / 8   ([0] / 4) [2] five stacks over 5s ........ 150 / 160 ([0] x 5) [3] five stacks per tick ....... 37.5 / 40 ([2] / 4) (tests/test_darius.py asserts those relationships still hold.)",
+      "value": 3
+    },
+    "_P_PER_STACK_TOTAL": {
+      "source": "The passive's four bleed arrays ALL share attribute=\"Per-Level Scaling\", so ``extract_named`` cannot tell them apart \u2014 index them positionally instead. effects[1].leveling[], values at level 18 / 20: [0] one stack over 5s .......... 30 / 32   <- the only one we read [1] one stack per 1.25s tick ... 7.5 / 8   ([0] / 4) [2] five stacks over 5s ........ 150 / 160 ([0] x 5) [3] five stacks per tick ....... 37.5 / 40 ([2] / 4) (tests/test_darius.py asserts those relationships still hold.)",
+      "value": 0
+    }
+  },
+  "diana.py": {
+    "_R_MAX_CHAMPIONS_PULLED": {
+      "source": "The binary roots the cleave's 2-stack cycle; R's beam bonus counts champions pulled beyond the first, up to 5 total, which remains a mechanic cap. https://wiki.leagueoflegends.com/en-us/Diana",
+      "value": 5
+    },
+    "_TRIPLED_AS_OCCURRENCE": {
+      "source": "P stores base and tripled attack speed as the 1st and 2nd \"Per-Level Scaling\" leveling entries (both arrays run 40 entries, indexed by level - 1). The base values (37.35% at level 20) are deliberately unused: tripled uptime is assumed 100%.",
+      "value": 1
+    }
+  },
+  "dr_mundo.py": {
+    "E_MAX_DAMAGE_AMP": {
+      "source": "ROOTED IN THE BINARY: E's amp caps at 70% missing health (DrMundoE.MaxMissingHealthThreshold; the wiki page publishes no threshold \u2014 V25.23 patch notes corroborate), and at rank 3 R's base health grows a further 5% per nearby enemy champion (DrMundoR.BonusPerNearbyChampion).  The JSON leveling carries no trace of either.",
+      "value": 0.4
+    },
+    "R_MAX_NEARBY_CHAMPIONS": {
+      "source": "HARDCODED: verify on patch updates \u2014 at rank 3 ONLY, R's increased base health is further increased by 5% per enemy champion within 1200 units at cast time (game file ``BonusPerNearbyChampion`` = 0.05). The JSON leveling carries no trace of it.",
+      "value": 4
+    },
+    "R_NEARBY_BONUS_RANK": {
+      "source": "HARDCODED: verify on patch updates \u2014 at rank 3 ONLY, R's increased base health is further increased by 5% per enemy champion within 1200 units at cast time (game file ``BonusPerNearbyChampion`` = 0.05). The JSON leveling carries no trace of it.",
+      "value": 3
+    },
+    "W_CHARGE_TICKS": {
+      "source": "ROOTED IN THE BINARY (data/bin/characters/drmundo.bin.json): W's field duration and auto-detonation instant are DrMundoW DataValues (Duration); the tick cadence (0.25s \u2192 12 ticks) is the game formula \"4 ticks/sec \u00d7 Duration\" with no DataValue home, so it stays a documented derived constant.  DO NOT read W's total from the JSON's \"Total Magic Damage\" attribute: that template still carries 16 ticks from the pre-V12.23 four-second duration (stale by a third). https://wiki.leagueoflegends.com/en-us/Dr._Mundo",
+      "value": 12
+    },
+    "W_TICK_INTERVAL": {
+      "source": "ROOTED IN THE BINARY (data/bin/characters/drmundo.bin.json): W's field duration and auto-detonation instant are DrMundoW DataValues (Duration); the tick cadence (0.25s \u2192 12 ticks) is the game formula \"4 ticks/sec \u00d7 Duration\" with no DataValue home, so it stays a documented derived constant.  DO NOT read W's total from the JSON's \"Total Magic Damage\" attribute: that template still carries 16 ticks from the pre-V12.23 four-second duration (stale by a third). https://wiki.leagueoflegends.com/en-us/Dr._Mundo | 4 ticks/sec, script-side \u2014 see above",
+      "value": 0.25
+    },
+    "_DEFAULT_MISSING_HEALTH_PERCENT": {
+      "source": "Wiki-verified constant in dr_mundo.py (cached champion module)",
+      "value": 30
+    },
+    "_DEFAULT_NEARBY_CHAMPIONS": {
+      "source": "Wiki-verified constant in dr_mundo.py (cached champion module)",
+      "value": 0
+    }
+  },
+  "entry_shape.py": {
+    "_SHARED_INSTANT": {
+      "source": "The instant a multi-part ``single_hit`` row occupies: the cast boundary itself, which is where its one landing has always been priced.",
+      "value": 0.0
+    }
+  },
+  "ezreal.py": {
+    "Q_MIN_PERIOD": {
+      "source": "ROOTED IN THE BINARY (data/bin/characters/ezreal.bin.json): the passive stack shape is EzrealPassive DataValues, Q's cooldown refund is EzrealQ.CDRefund, and Essence Flux's mark lifetime/refund flat are EzrealW.DetonationTimeout / ManaReturn.  A patch that moves a root moves the module; a missing dump fails closed at import. https://wiki.leagueoflegends.com/en-us/Ezreal | sanity floor on Q's post-refund cast period (model choice)",
+      "value": 1.0
+    }
+  },
+  "galio.py": {
+    "_E_DASH_SPEED": {
+      "source": "cached E speed field: \"2300\"",
+      "value": 2300.0
+    },
+    "_Q_TORNADO_FIRST_TICK": {
+      "source": "Wiki-verified constant in galio.py (cached champion module)",
+      "value": 0.75
+    },
+    "_W_DAMAGE_CAP_TIME": {
+      "source": "cached W: \"over the first 1.25 seconds of the channel\"",
+      "value": 1.25
+    },
+    "_W_DAMAGE_STEP": {
+      "source": "Wiki-verified constant in galio.py (cached champion module)",
+      "value": 0.16
+    },
+    "_W_RECAST_LOCKOUT": {
+      "source": "cached W: \"for 0.4 seconds after the recast\"",
+      "value": 0.4
+    }
+  },
+  "gangplank.py": {
+    "_P_MAX_PROCS": {
+      "source": "The ceiling on the derived count: the packet count a proc row publishes is what the walk may fill, and ten empowered attacks is longer than any fight this engine prices.",
+      "value": 10
+    },
+    "_W_HEAL_AP_PERCENT": {
+      "source": "Remove Scurvy's typed declaration.  The heal values are the cached W rows (atom-backed: ability.heal.modifier_0/1/2 + timing.cooldown, hashes verified); the cleanse scope (CC-only, airborne displacement-override) is wiki prose plus the game file (canCastWhileDisabled true / cannotBeSuppressed true, the QSS/ Mercurial flag pair).  The heal is authored by the self-heal rule (healing.py: flat + 90% AP + 13% missing health); the cleanse rides the item-cleanse kernel via one kind=\"cleanse\" packet per W cast. W stays OUT of outgoing damage. | binary calculation coefficient; no direct DataValue",
+      "value": 90.0
+    }
+  },
+  "gnar.py": {
+    "_HYPER_STACKS": {
+      "source": "Hyper procs on every 3rd basic attack (wiki prose, not JSON).",
+      "value": 3
+    }
+  },
+  "gwen.py": {
+    "_Q_FIRST_SNIP_SECONDS": {
+      "source": "Snip Snip!'s snips are individually timed in the cached entry's notes: \"The first snip happens at 0.13 seconds, the last one at the end of the cast time.  Bonus snips from Snippy stacks each happen at 0.45, 0.4, 0.35 and 0.23 seconds into the cast time.\"  The last snip's instant is the cached ``castTime``, read below rather than copied here.",
+      "value": 0.13
+    }
+  },
+  "hecarim.py": {
+    "_W_TICKS": {
+      "source": "W (Spirit of Dread) ticks once per second for 5 seconds \u2014 the JSON's \"Total Magic Damage\" row is exactly 5x the \"Magic Damage Per Tick\" row at every rank (100/20 .. 300/60), so the tick count is sourced rather than invented.",
+      "value": 5
+    }
+  },
+  "heimerdinger.py": {
+    "_E_TIME_OFFSET": {
+      "source": "W/E timing + upgraded-E constants (P3 package 3Z).  0.35 / 0.08 / 0.6 have NO JSON home: they are module-authored timing pins (the wiki's rocket cadence), declared with provenance in the typed rule receipts and flagged uncertified.  The first rocket rides the cached W ``castTime`` instead.",
+      "value": 0.6
+    },
+    "_E_UPGRADED_AP_RATIO": {
+      "source": "W/E timing + upgraded-E constants (P3 package 3Z).  0.35 / 0.08 / 0.6 have NO JSON home: they are module-authored timing pins (the wiki's rocket cadence), declared with provenance in the typed rule receipts and flagged uncertified.  The first rocket rides the cached W ``castTime`` instead.",
+      "value": 0.6
+    },
+    "_W_HIT_INTERVAL": {
+      "source": "W/E timing + upgraded-E constants (P3 package 3Z).  0.35 / 0.08 / 0.6 have NO JSON home: they are module-authored timing pins (the wiki's rocket cadence), declared with provenance in the typed rule receipts and flagged uncertified.  The first rocket rides the cached W ``castTime`` instead.",
+      "value": 0.08
+    },
+    "_W_LATER_TIME_OFFSET": {
+      "source": "W/E timing + upgraded-E constants (P3 package 3Z).  0.35 / 0.08 / 0.6 have NO JSON home: they are module-authored timing pins (the wiki's rocket cadence), declared with provenance in the typed rule receipts and flagged uncertified.  The first rocket rides the cached W ``castTime`` instead.",
+      "value": 0.35
+    }
+  },
+  "ivern.py": {
+    "_DAISY_BASE_AS": {
+      "source": "HARDCODED: verify on patch updates \u2014 Daisy's attack stats are not in the champion JSON (the R text says only \"See Pets for more details\").  Sourced from the Community Dragon game files (current patch) and the wiki pet infobox: https://raw.communitydragon.org/latest/game/data/characters/ ivern/ivern.bin.json (IvernR DataValues: DaisyAD, DaisyAS, ShockwaveBaseDamage) and ivernminion/ivernminion.bin.json (unit AS 0.75 base) https://wiki.leagueoflegends.com/en-us/Ivern (Daisy pet section) Daisy basic attack: 70/100/130 (R rank 1/2/3) (+ 15% AP) physical at 0.75 (+ 30/45/60% based on R rank) attack speed -> 1.2 at R rank 3, so the default 6 attacks fill the 5-second one-rotation window. Daisy Smash!: every third basic attack is empowered (after 2 stacks) to deal 90/140/190 (R rank) (+ 50% AP) magic damage and knock up \u2014 priced as the sourced magic part below; the 3s post-smash lockout is state.",
+      "value": 0.75
+    },
+    "_DAISY_FALLBACK_WINDOW": {
+      "source": "A clockless parse (a direct parse_abilities call, a one-rotation fight) carries no fight duration, and this is the window such a reading uses: the five seconds the declared count was written against, so a parse with no clock prices exactly what it always did.",
+      "value": 5.0
+    },
+    "_DAISY_MAX_ATTACKS": {
+      "source": "Daisy's lifetime is in neither the cache nor the spell object, so the derived count is bounded by this declared rail rather than by her own clock: at her rank-1 cadence it is about seventeen seconds of attacking. A fight longer than that prices the rail and says so, instead of pricing a pet that would have expired.",
+      "value": 20
+    }
+  },
+  "jarvan_iv.py": {
+    "Q_SHRED_DURATION": {
+      "source": "Dragon Strike inflicts \"armor reduction for 3 seconds\".",
+      "value": 3.0
+    }
+  },
+  "jayce.py": {
+    "_TRANSFORM_RANK": {
+      "source": "R is never leveled: it is permanently rank 1. | cached R: Transform \"cannot increase its rank\"",
+      "value": 1
+    }
+  },
+  "kaisa.py": {
+    "_AUTO_HIT": {
+      "source": "Plasma application stream kinds; W applications sort before basic attacks on equal timestamps (casts lead the fight model, as in damage.py).",
+      "value": 1
+    },
+    "_EVOLUTION_THRESHOLD": {
+      "source": "Cached prose: Q \"releases a swarm of 6 missiles ... each one hitting their target after 0.4 seconds\" and evolved \"instead fires 12 missiles\"; W \"applies 2 Plasma\", evolved \"applies 3 Plasma instead\"; Plasma stacks \"up to 5 times\"; each evolution \"Requires 100\" of its stat.",
+      "value": 100.0
+    },
+    "_E_ATTACK_CD_REFUND_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 these live in cached description prose (data/champions.json Kaisa P effect[1], W effect[1], E effects [0]-[2]), not in leveling arrays: - Plasma stacks last 4s, refreshing on application. - Evolved Void Seeker refunds 75% of its cooldown on champion hit. - Supercharge grants its bonus attack speed for 4s after the charge, its current cooldown drops 0.5s on-attack, and the charge (castTime \"1.2 : 0.6 (based on bonus attack speed)\") scales 1.2s -> 0.6s over 0-100% bonus attack speed.",
+      "value": 0.5
+    },
+    "_E_CHARGE_TIME_MAX": {
+      "source": "HARDCODED: verify on patch updates \u2014 these live in cached description prose (data/champions.json Kaisa P effect[1], W effect[1], E effects [0]-[2]), not in leveling arrays: - Plasma stacks last 4s, refreshing on application. - Evolved Void Seeker refunds 75% of its cooldown on champion hit. - Supercharge grants its bonus attack speed for 4s after the charge, its current cooldown drops 0.5s on-attack, and the charge (castTime \"1.2 : 0.6 (based on bonus attack speed)\") scales 1.2s -> 0.6s over 0-100% bonus attack speed.",
+      "value": 1.2
+    },
+    "_E_CHARGE_TIME_MIN": {
+      "source": "HARDCODED: verify on patch updates \u2014 these live in cached description prose (data/champions.json Kaisa P effect[1], W effect[1], E effects [0]-[2]), not in leveling arrays: - Plasma stacks last 4s, refreshing on application. - Evolved Void Seeker refunds 75% of its cooldown on champion hit. - Supercharge grants its bonus attack speed for 4s after the charge, its current cooldown drops 0.5s on-attack, and the charge (castTime \"1.2 : 0.6 (based on bonus attack speed)\") scales 1.2s -> 0.6s over 0-100% bonus attack speed.",
+      "value": 0.6
+    },
+    "_E_WINDOW_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 these live in cached description prose (data/champions.json Kaisa P effect[1], W effect[1], E effects [0]-[2]), not in leveling arrays: - Plasma stacks last 4s, refreshing on application. - Evolved Void Seeker refunds 75% of its cooldown on champion hit. - Supercharge grants its bonus attack speed for 4s after the charge, its current cooldown drops 0.5s on-attack, and the charge (castTime \"1.2 : 0.6 (based on bonus attack speed)\") scales 1.2s -> 0.6s over 0-100% bonus attack speed.",
+      "value": 4.0
+    },
+    "_PLASMA_STACKS_TO_RUPTURE": {
+      "source": "Cached prose: Q \"releases a swarm of 6 missiles ... each one hitting their target after 0.4 seconds\" and evolved \"instead fires 12 missiles\"; W \"applies 2 Plasma\", evolved \"applies 3 Plasma instead\"; Plasma stacks \"up to 5 times\"; each evolution \"Requires 100\" of its stat.",
+      "value": 5
+    },
+    "_Q_EVOLVED_MISSILES": {
+      "source": "Cached prose: Q \"releases a swarm of 6 missiles ... each one hitting their target after 0.4 seconds\" and evolved \"instead fires 12 missiles\"; W \"applies 2 Plasma\", evolved \"applies 3 Plasma instead\"; Plasma stacks \"up to 5 times\"; each evolution \"Requires 100\" of its stat.",
+      "value": 12
+    },
+    "_Q_FIRST_HIT_DELAY": {
+      "source": "Cached prose: Q \"releases a swarm of 6 missiles ... each one hitting their target after 0.4 seconds\" and evolved \"instead fires 12 missiles\"; W \"applies 2 Plasma\", evolved \"applies 3 Plasma instead\"; Plasma stacks \"up to 5 times\"; each evolution \"Requires 100\" of its stat.",
+      "value": 0.4
+    },
+    "_Q_NORMAL_MISSILES": {
+      "source": "Cached prose: Q \"releases a swarm of 6 missiles ... each one hitting their target after 0.4 seconds\" and evolved \"instead fires 12 missiles\"; W \"applies 2 Plasma\", evolved \"applies 3 Plasma instead\"; Plasma stacks \"up to 5 times\"; each evolution \"Requires 100\" of its stat.",
+      "value": 6
+    },
+    "_Q_VOLLEY_DURATION": {
+      "source": "cached Q: \"It takes 1 second for all missiles to fire\"",
+      "value": 1.0
+    },
+    "_W_EVOLVED_COOLDOWN_REFUND": {
+      "source": "HARDCODED: verify on patch updates \u2014 these live in cached description prose (data/champions.json Kaisa P effect[1], W effect[1], E effects [0]-[2]), not in leveling arrays: - Plasma stacks last 4s, refreshing on application. - Evolved Void Seeker refunds 75% of its cooldown on champion hit. - Supercharge grants its bonus attack speed for 4s after the charge, its current cooldown drops 0.5s on-attack, and the charge (castTime \"1.2 : 0.6 (based on bonus attack speed)\") scales 1.2s -> 0.6s over 0-100% bonus attack speed.",
+      "value": 0.75
+    },
+    "_W_EVOLVED_STACKS": {
+      "source": "Cached prose: Q \"releases a swarm of 6 missiles ... each one hitting their target after 0.4 seconds\" and evolved \"instead fires 12 missiles\"; W \"applies 2 Plasma\", evolved \"applies 3 Plasma instead\"; Plasma stacks \"up to 5 times\"; each evolution \"Requires 100\" of its stat.",
+      "value": 3
+    },
+    "_W_HIT": {
+      "source": "Plasma application stream kinds; W applications sort before basic attacks on equal timestamps (casts lead the fight model, as in damage.py).",
+      "value": 0
+    },
+    "_W_NORMAL_STACKS": {
+      "source": "Cached prose: Q \"releases a swarm of 6 missiles ... each one hitting their target after 0.4 seconds\" and evolved \"instead fires 12 missiles\"; W \"applies 2 Plasma\", evolved \"applies 3 Plasma instead\"; Plasma stacks \"up to 5 times\"; each evolution \"Requires 100\" of its stat.",
+      "value": 2
+    }
+  },
+  "karthus.py": {
+    "_E_MAX_SELECTED_TICKS": {
+      "source": "Wiki-verified constant in karthus.py (cached champion module)",
+      "value": 40
+    },
+    "_E_PULSE_SECONDS": {
+      "source": "Timed mode prices the toggle in one-second pulses: the sourced drain is \"mana per second\" and 4 ticks x the sourced per-tick row is exactly the sourced \"Damage Per Second\" row (cross-checked at parse time).",
+      "value": 1.0
+    },
+    "_E_TICK_INTERVAL": {
+      "source": "Cached Q: it \"detonates after 0.528 seconds - 0.759 seconds\", and the cached note says that delay \"is inconsistent, but always matches up with the VFX\" (a game bug), so there is no axis to price it along: the late bound, read off that sentence, is the conservative pick. | cached E: \"deals magic damage every 0.25 seconds\"",
+      "value": 0.25
+    },
+    "_R_CHANNEL_DURATION": {
+      "source": "Timed mode prices the toggle in one-second pulses: the sourced drain is \"mana per second\" and 4 ticks x the sourced per-tick row is exactly the sourced \"Damage Per Second\" row (cross-checked at parse time).",
+      "value": 3.0
+    }
+  },
+  "kennen.py": {
+    "_MARK_EFFECT": {
+      "source": "Mark of the Storm is prose only \u2014 its cached effects carry no leveling row \u2014 so the cap, the repeat-stun rule and Slicing Maelstrom's own stack limit are read from the sentences that state them and raise when a patch stops stating them.  The mark window (6s) and the full stun (1.25s) come from the typed prose readers.",
+      "value": 0
+    },
+    "_STUN_EFFECT": {
+      "source": "Mark of the Storm is prose only \u2014 its cached effects carry no leveling row \u2014 so the cap, the repeat-stun rule and Slicing Maelstrom's own stack limit are read from the sentences that state them and raise when a patch stops stating them.  The mark window (6s) and the full stun (1.25s) come from the typed prose readers.",
+      "value": 1
+    }
+  },
+  "kindred.py": {
+    "_E_STACK_MAX": {
+      "source": "cached E: \"The third stack directs Wolf to pounce\"",
+      "value": 3
+    },
+    "_MARK_MAX": {
+      "source": "Wiki-verified constant in kindred.py (cached champion module)",
+      "value": 25
+    }
+  },
+  "ksante.py": {
+    "_W_PHYS_RESIST_PCT_PER_100": {
+      "source": "W bonus-resistance ratios (P3 package 4A \u2014 typed declaration with receipts).  The wiki's W rows carry the ratios ONLY inside the degraded units text (\"(+ 2% per 100 bonus armor) (+ 2% per 100 bonus magic resistance) of target's maximum health\"); the game file prices them as MaxHealthDamageResistRatio 0.0002 per 1 bonus armor/MR (= 2% per 100) and the All Out true-damage fraction RDamageIncreaseMin 0.1 / RDamageIncreaseMax 0.8 of the physical formula \u2014 the wiki min/max true rows are exactly those fractions (0.8% = 0.1 x 8%, 0.2% = 0.1 x 2%, 6.4% = 0.8 x 8%, 1.6% = 0.8 x 2%).  The resist terms MUST use the caster's BONUS armor/magic resistance (the game's mStat 1/6) \u2014 the generic compound-unit resolver misattributes them to TOTAL stats.",
+      "value": 2.0
+    },
+    "_W_TRUE_MAX_RESIST_PCT_PER_100": {
+      "source": "W bonus-resistance ratios (P3 package 4A \u2014 typed declaration with receipts).  The wiki's W rows carry the ratios ONLY inside the degraded units text (\"(+ 2% per 100 bonus armor) (+ 2% per 100 bonus magic resistance) of target's maximum health\"); the game file prices them as MaxHealthDamageResistRatio 0.0002 per 1 bonus armor/MR (= 2% per 100) and the All Out true-damage fraction RDamageIncreaseMin 0.1 / RDamageIncreaseMax 0.8 of the physical formula \u2014 the wiki min/max true rows are exactly those fractions (0.8% = 0.1 x 8%, 0.2% = 0.1 x 2%, 6.4% = 0.8 x 8%, 1.6% = 0.8 x 2%).  The resist terms MUST use the caster's BONUS armor/magic resistance (the game's mStat 1/6) \u2014 the generic compound-unit resolver misattributes them to TOTAL stats.",
+      "value": 1.6
+    },
+    "_W_TRUE_MIN_RESIST_PCT_PER_100": {
+      "source": "W bonus-resistance ratios (P3 package 4A \u2014 typed declaration with receipts).  The wiki's W rows carry the ratios ONLY inside the degraded units text (\"(+ 2% per 100 bonus armor) (+ 2% per 100 bonus magic resistance) of target's maximum health\"); the game file prices them as MaxHealthDamageResistRatio 0.0002 per 1 bonus armor/MR (= 2% per 100) and the All Out true-damage fraction RDamageIncreaseMin 0.1 / RDamageIncreaseMax 0.8 of the physical formula \u2014 the wiki min/max true rows are exactly those fractions (0.8% = 0.1 x 8%, 0.2% = 0.1 x 2%, 6.4% = 0.8 x 8%, 1.6% = 0.8 x 2%).  The resist terms MUST use the caster's BONUS armor/magic resistance (the game's mStat 1/6) \u2014 the generic compound-unit resolver misattributes them to TOTAL stats.",
+      "value": 0.2
+    }
+  },
+  "lee_sin.py": {
+    "_RECAST_TIME_OFFSET": {
+      "source": "HARDCODED: verify on patch updates \u2014 the recast lands ~0.5s after the wave (Sonic Wave's 0.25s cast time plus the recast reaction); the wiki only sources the 3-second recast window, so this is the authored cadence, not a cached number.",
+      "value": 0.5
+    }
+  },
+  "leona.py": {
+    "_ECLIPSE_REDUCTION_CAP": {
+      "source": "HARDCODED: verify on patch updates \u2014 Eclipse's defense rows are cached leveling data (data/champions.json, Leona W): Flat Damage Reduction 8/12/16/20/24 (prose: \"up to 50% of the damage instance\"), Bonus Armor and Bonus Magic Resistance 20/27.5/35/42.5/50 + 20% of bonus, duration 3s extended 3s on hit (prose).  The ledger's shield events cannot price per-instance pre-mitigation reduction or resistance buffs, so these stay documented constants. | capped at 50% of the damage instance",
+      "value": 0.5
+    },
+    "_R_IMPACT_SECONDS": {
+      "source": "Solar Flare \"strikes upon the target location after 0.625 seconds\"; the cached entry attaches no cast-time qualifier to that number, so it is read from the cast start as written.",
+      "value": 0.625
+    },
+    "_W_DETONATION_SECONDS": {
+      "source": "Eclipse's damage is its detonation, not its cast: \"Leona raises her guard for 3 seconds ... Her shield detonates after the duration, dealing magic damage to nearby enemies\" (data/champions.json Leona W).",
+      "value": 3.0
+    }
+  },
+  "lux.py": {
+    "_P_ILLUMINATION_DEFAULT_PROCS": {
+      "source": "Default Illumination procs in a one-rotation combo: Q, E and R each mark the target, and the following auto/Final Spark consumes the mark.",
+      "value": 3
+    }
+  },
+  "malphite.py": {
+    "_DEFAULT_FIGHT_WINDOW_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 Granite Shield's 10% ratio and until-broken lifetime are prose-only in the cached passive description (data/champions.json, Malphite P): \"grants himself a shield equal to 10% of his maximum health. The shield lasts until it is broken, and replenishes to full strength after a few seconds of not taking damage.\" | one-rotation fallback",
+      "value": 5.0
+    }
+  },
+  "malzahar.py": {
+    "_VOIDLING_AS_BASE": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet attack-speed growth is not in the champion JSON (the wiki's Malzahar#Pets entry): https://wiki.leagueoflegends.com/en-us/Malzahar Voidling attack speed = 0.665*(1 + 0.02*(level-1)*(0.7025+0.0175*(level-1))). Summon cadence: first Voidling after 0.5s, each extra 0.5s later (the W description).  The per-attack damage rows themselves are read from the champion JSON (\"Magic Damage\" leveling entry).",
+      "value": 0.665
+    },
+    "_VOIDLING_AS_GROWTH": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet attack-speed growth is not in the champion JSON (the wiki's Malzahar#Pets entry): https://wiki.leagueoflegends.com/en-us/Malzahar Voidling attack speed = 0.665*(1 + 0.02*(level-1)*(0.7025+0.0175*(level-1))). Summon cadence: first Voidling after 0.5s, each extra 0.5s later (the W description).  The per-attack damage rows themselves are read from the champion JSON (\"Magic Damage\" leveling entry).",
+      "value": 0.02
+    },
+    "_VOIDLING_DEFAULT_WINDOW": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet attack-speed growth is not in the champion JSON (the wiki's Malzahar#Pets entry): https://wiki.leagueoflegends.com/en-us/Malzahar Voidling attack speed = 0.665*(1 + 0.02*(level-1)*(0.7025+0.0175*(level-1))). Summon cadence: first Voidling after 0.5s, each extra 0.5s later (the W description).  The per-attack damage rows themselves are read from the champion JSON (\"Magic Damage\" leveling entry). | one rotation; timed fights pass the real window",
+      "value": 5.0
+    },
+    "_VOIDLING_MAX_ATTACKS_PER_UNIT": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet attack-speed growth is not in the champion JSON (the wiki's Malzahar#Pets entry): https://wiki.leagueoflegends.com/en-us/Malzahar Voidling attack speed = 0.665*(1 + 0.02*(level-1)*(0.7025+0.0175*(level-1))). Summon cadence: first Voidling after 0.5s, each extra 0.5s later (the W description).  The per-attack damage rows themselves are read from the champion JSON (\"Magic Damage\" leveling entry).",
+      "value": 40
+    },
+    "_VOIDLING_SUMMON_STAGGER": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet attack-speed growth is not in the champion JSON (the wiki's Malzahar#Pets entry): https://wiki.leagueoflegends.com/en-us/Malzahar Voidling attack speed = 0.665*(1 + 0.02*(level-1)*(0.7025+0.0175*(level-1))). Summon cadence: first Voidling after 0.5s, each extra 0.5s later (the W description).  The per-attack damage rows themselves are read from the champion JSON (\"Magic Damage\" leveling entry).",
+      "value": 0.5
+    }
+  },
+  "maokai.py": {
+    "_ATTACHED_TICKS": {
+      "source": "HARDCODED cadence: the attached-sapling burn ticks every 0.75 seconds over 1.5 seconds (2 ticks) \u2014 wiki description of the brush-empowered Sapling Toss, cross-checked against the cache's leveling rows (Total Attached Sapling Damage == 2 x Magic Damage per Instance).",
+      "value": 2
+    },
+    "_ATTACHED_TICK_INTERVAL": {
+      "source": "HARDCODED cadence: the attached-sapling burn ticks every 0.75 seconds over 1.5 seconds (2 ticks) \u2014 wiki description of the brush-empowered Sapling Toss, cross-checked against the cache's leveling rows (Total Attached Sapling Damage == 2 x Magic Damage per Instance).",
+      "value": 0.75
+    }
+  },
+  "master_yi.py": {
+    "_DOUBLE_STRIKE_STACKS": {
+      "source": "HARDCODED: verify on patch updates \u2014 Double Strike's 3-hit cadence is wiki prose.  The second-strike ratio is rooted in the passive calculation. DOCUMENTED CONFLICT: the binary's MasterYiPassive.AttackCount reads 4 \u2014 kept on the wiki root until a patch settles it, pinned by test_binary_roots.",
+      "value": 3
+    },
+    "_Q_REAPPEAR_SECONDS": {
+      "source": "Alpha Strike's priced hit is its primary damage, and the cached entry puts that after the whole vanish: Master Yi \"reappears ... and then becomes able to act again[ after 0.165 seconds. ][ 1.087 seconds total after the start of the cast with 4 bounces. ]\" with the note \"Alpha Strike's primary damage applies after Master Yi reappears.\"  The cached number is already measured from the cast start, which is where ``time_offset`` starts.  The lesser marks that \"detonate instantly upon application to deal 25% damage\" are a multi-target branch this single-target packet does not price.",
+      "value": 1.087
+    },
+    "_SECOND_STRIKE_CRIT_EFFECTIVENESS": {
+      "source": "\"The second strike ... is affected by critical strike modifiers\" (cached P effect 1), and the entry's notes add that it \"separately rolls a critical strike\" \u2014 full crit probability on its own roll, which is the axis this key scales.",
+      "value": 1.0
+    }
+  },
+  "mel.py": {
+    "_P_PER_MISSILE_TOLERANCE": {
+      "source": "The cached wiki rows the game-file ladder must reproduce.  Occurrence 0 is the per-projectile ramp (\"8 : 30 (based on level)\"); occurrence 1 is the all-9-projectiles total (\"72 : 270\"), which corroborates the 9-missile cap independently of the binary. Rounding headroom: the cached rows are stored to 2 decimals, so the per-projectile check allows +/- 0.01 and the 9x total check allows the same error amplified nine-fold (worst observed 0.0047 and 0.04).",
+      "value": 0.01
+    },
+    "_P_TOTAL_TOLERANCE": {
+      "source": "The cached wiki rows the game-file ladder must reproduce.  Occurrence 0 is the per-projectile ramp (\"8 : 30 (based on level)\"); occurrence 1 is the all-9-projectiles total (\"72 : 270\"), which corroborates the 9-missile cap independently of the binary. Rounding headroom: the cached rows are stored to 2 decimals, so the per-projectile check allows +/- 0.01 and the 9x total check allows the same error amplified nine-fold (worst observed 0.0047 and 0.04).",
+      "value": 0.06
+    },
+    "_R_DEFAULT_OVERWHELM_STACKS": {
+      "source": "Default Overwhelm stacks the blast detonates in a one-rotation combo. P prose: \"Mel's basic attacks and abilities apply a stack of Overwhelm for each instance of damage they deal\"; Q alone fires 10 bolts, so a modest 3-stack default is conservative and user-tunable.",
+      "value": 3
+    },
+    "_R_MAX_OVERWHELM_STACKS": {
+      "source": "\"stacking infinitely\" \u2014 the cache states no cap, so the rail the option already declared is the bound, and it is a declared one, not a sourced.",
+      "value": 50
+    },
+    "_R_PER_STACK_AP_RATIO": {
+      "source": "The per-stack term's fixed AP ratio: \" (+ 4% AP) per Overwhelm stack\".",
+      "value": 0.04
+    }
+  },
+  "milio.py": {
+    "_FIRED_UP_AP_RATIO": {
+      "source": "The burn's ability-power share, on top of the cached per-level row.  The AD share of the same hit (\"7% / 11% / 15% (based on level) of enchanted target's AD\") is prose with no cached row and no stated level breakpoints on the wiki either, and it reads the *enchanted target's* AD (an ally this single-attacker engine cannot stand in for), so it is disclosed rather than guessed; the burn is the half the cache sources.",
+      "value": 0.2
+    },
+    "_FIRED_UP_PROCS_PER_CAST": {
+      "source": "\"Cozy Campfire may grant Fired Up! upon being summoned and at most once every 3 seconds thereafter\" \u2014 one enchantment per cast is the default.",
+      "value": 1
+    }
+  },
+  "miss_fortune.py": {
+    "_LOVE_TAP_BREAKPOINT_STEP": {
+      "source": "HARDCODED game-file rule declaration \u2014 verify on patch updates. data/gamefiles/characters/missfortune.bin.json, Characters/MissFortune/Spells/MissFortunePassiveAbility/MissFortunePassive, mSpellCalculations.TotalDamage: a single StatBySubPartCalculationPart with mStat 2 and NO mStatFormula \u2014 TOTAL attack damage under the repo-pinned convention (the Senna P Relic Cannon reading) \u2014 over a ByCharLevelBreakpointsCalculationPart with mLevel1Value 0.5 and eight Breakpoints each adding mAdditionalBonusAtThisLevel 0.1 at the levels below.  (MinionDamage is the same calculation x 0.5, which reproduces the cache's \"halved to 25% : 50% against minions\" clause; minions are not modeled here.)  The binary is the level ladder's only home: the wiki cache stores the six tier VALUES but not the levels they start at, and only the binary carries the level-20 tier this calculator can actually reach (MAX_LEVEL is 20).",
+      "value": 0.1
+    },
+    "_LOVE_TAP_LEVEL1_AD_RATIO": {
+      "source": "HARDCODED game-file rule declaration \u2014 verify on patch updates. data/gamefiles/characters/missfortune.bin.json, Characters/MissFortune/Spells/MissFortunePassiveAbility/MissFortunePassive, mSpellCalculations.TotalDamage: a single StatBySubPartCalculationPart with mStat 2 and NO mStatFormula \u2014 TOTAL attack damage under the repo-pinned convention (the Senna P Relic Cannon reading) \u2014 over a ByCharLevelBreakpointsCalculationPart with mLevel1Value 0.5 and eight Breakpoints each adding mAdditionalBonusAtThisLevel 0.1 at the levels below.  (MinionDamage is the same calculation x 0.5, which reproduces the cache's \"halved to 25% : 50% against minions\" clause; minions are not modeled here.)  The binary is the level ladder's only home: the wiki cache stores the six tier VALUES but not the levels they start at, and only the binary carries the level-20 tier this calculator can actually reach (MAX_LEVEL is 20).",
+      "value": 0.5
+    },
+    "_STRUT_ACTIVE_SECONDS": {
+      "source": "Cached W active prose: \"Miss Fortune gains bonus attack speed for 4 seconds.\"  The window has no leveling row of its own.",
+      "value": 4.0
+    }
+  },
+  "mordekaiser.py": {
+    "_P_AURA_TICK_SECONDS": {
+      "source": "Darkness Rise, from the binary MordekaiserPassive: every basic attack carries PercentAPAddedToAutos as bonus magic damage; a basic attack or basic ability that damages a champion adds a stack (MaximumStacks), and at the cap the aura ticks AuraDamagePerStack (5 + 30% AP) plus PercentHealthForAura (1% to 5% by level) of the target's maximum health every second (the cached P prose: \"magic damage every second\").  The aura's 0.125-second sub-ticks sum to the same per-second amount.",
+      "value": 1.0
+    }
+  },
+  "naafiri.py": {
+    "_R_CHANNEL_TIME": {
+      "source": "Wiki R: \"Naafiri and her Packmates channel for 0.75 seconds ... upon completion of the channel, they dash to the target\".  The pack lands with her, so every packmate hit is authored at the end of the channel.",
+      "value": 0.75
+    }
+  },
+  "nasus.py": {
+    "_E_INITIAL_DELAY": {
+      "source": "E2-sourced tick cadences (data/worklists/e2-dot-ticks.json and the ability descriptions): Spirit Fire's zone ticks every 0.5s over 5s (first tick 0.5s after the initial hit's 0.264s delay); Fury of the Sands ticks every 0.5s over 15s.  HARDCODED: verify on patch updates \u2014 wiki prose, not a leveling row: the cached R description states \"Siphoning Strike's cooldown is halved\" while Fury of the Sands is active (eff[1] prose). ROOTED IN THE BINARY: NasusR.QCDR / NasusE.Duration DataValues; the cached R prose (\"Siphoning Strike's cooldown is halved\") corroborates the multiplier.",
+      "value": 0.264
+    },
+    "_E_TICKS": {
+      "source": "E2-sourced tick cadences (data/worklists/e2-dot-ticks.json and the ability descriptions): Spirit Fire's zone ticks every 0.5s over 5s (first tick 0.5s after the initial hit's 0.264s delay); Fury of the Sands ticks every 0.5s over 15s.  HARDCODED: verify on patch updates \u2014 wiki prose, not a leveling row: the cached R description states \"Siphoning Strike's cooldown is halved\" while Fury of the Sands is active (eff[1] prose). ROOTED IN THE BINARY: NasusR.QCDR / NasusE.Duration DataValues; the cached R prose (\"Siphoning Strike's cooldown is halved\") corroborates the multiplier.",
+      "value": 10
+    },
+    "_E_TICK_INTERVAL": {
+      "source": "E2-sourced tick cadences (data/worklists/e2-dot-ticks.json and the ability descriptions): Spirit Fire's zone ticks every 0.5s over 5s (first tick 0.5s after the initial hit's 0.264s delay); Fury of the Sands ticks every 0.5s over 15s.  HARDCODED: verify on patch updates \u2014 wiki prose, not a leveling row: the cached R description states \"Siphoning Strike's cooldown is halved\" while Fury of the Sands is active (eff[1] prose). ROOTED IN THE BINARY: NasusR.QCDR / NasusE.Duration DataValues; the cached R prose (\"Siphoning Strike's cooldown is halved\") corroborates the multiplier.",
+      "value": 0.5
+    }
+  },
+  "nautilus.py": {
+    "_W_SECOND_INSTANCE_DELAY": {
+      "source": "HARDCODED: verify on patch updates \u2014 Pain of Wrath's second instance lands 1.25 seconds after the first (wiki W effect prose; the JSON carries no timing).",
+      "value": 1.25
+    }
+  },
+  "nidalee.py": {
+    "_W_TRAP_CAP": {
+      "source": "\"Up to a maximum of 4 / 6 / 8 / 10 (based on level) traps may be active at once\" \u2014 10 at level 18 (the test level).",
+      "value": 10
+    }
+  },
+  "nilah.py": {
+    "_NILAH_EXCESS_SHIELD_DURATION_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 Joy Unending (P) converts each self-heal instance beyond maximum health into a shield lasting 6 seconds (cached passive description).  The conversion is an excess-heal mechanic the shared ledger only prices for Bloodthirster (its ichorshield path is item-gated), and the conversion % rides the healing source itself: Q's Formless Blade autos heal 0% : 20% (based on crit chance) of post-mitigation damage, R's Apotheosis heals 20% : 50% (based on crit).  The mechanic is documented here with the sourced conversion ratios; no flat shield amount is invented because the excess is a live healing state, not a parse-time value.",
+      "value": 6.0
+    },
+    "_NILAH_Q_HEAL_TO_SHIELD_MAX_RATIO": {
+      "source": "HARDCODED: verify on patch updates \u2014 Joy Unending (P) converts each self-heal instance beyond maximum health into a shield lasting 6 seconds (cached passive description).  The conversion is an excess-heal mechanic the shared ledger only prices for Bloodthirster (its ichorshield path is item-gated), and the conversion % rides the healing source itself: Q's Formless Blade autos heal 0% : 20% (based on crit chance) of post-mitigation damage, R's Apotheosis heals 20% : 50% (based on crit).  The mechanic is documented here with the sourced conversion ratios; no flat shield amount is invented because the excess is a live healing state, not a parse-time value. | Q autos: 0% : 20% by crit",
+      "value": 0.2
+    },
+    "_NILAH_R_HEAL_TO_SHIELD_MIN_RATIO": {
+      "source": "HARDCODED: verify on patch updates \u2014 Joy Unending (P) converts each self-heal instance beyond maximum health into a shield lasting 6 seconds (cached passive description).  The conversion is an excess-heal mechanic the shared ledger only prices for Bloodthirster (its ichorshield path is item-gated), and the conversion % rides the healing source itself: Q's Formless Blade autos heal 0% : 20% (based on crit chance) of post-mitigation damage, R's Apotheosis heals 20% : 50% (based on crit).  The mechanic is documented here with the sourced conversion ratios; no flat shield amount is invented because the excess is a live healing state, not a parse-time value. | R: 20% : 50% by crit",
+      "value": 0.2
+    },
+    "_Q_CRIT_MULTIPLIER_AT_MAX": {
+      "source": "Q's damage \"increased by 0% : 70% (+ 0% : 21%) (based on critical strike chance)\": the Maximum row is the Minimum row x 1.91 (= 1 + 0.70 + 0.21) at every rank (40 x 1.91 == 76.4; 100% AD x 1.91 == 191% AD), so the per-crit multiplier is 1 + 0.91 x crit_chance.",
+      "value": 1.91
+    }
+  },
+  "nocturne.py": {
+    "_E_TETHER_SECONDS": {
+      "source": "Unspeakable Horror's fear lands when the tether completes: \"if the tether is not broken, the target is feared for a duration\" (cached E prose), and the packet's four 0.5s ticks below span exactly that 2-second tether.",
+      "value": 2.0
+    }
+  },
+  "olaf.py": {
+    "TOUGH_IT_OUT_MISSING_HEALTH_CAP": {
+      "source": "Tough It Out's shield duration and missing-health ratio are binary DataValues (OlafFrenziedStrikes \u2014 W \u2014 ShieldDuration / ShieldPercMissingHP); the cached leveling corroborates (\"grants himself a shield for 2.5 seconds\" + Shield Strength 10/40/70/100/130 (+ 17.5% missing health)).  The 70% missing-health cap has no binary home (the dump carries no cap row) and stays a documented prose constant.  The scanner emits the flat component at the full-health floor; the missing-health term is documented.",
+      "value": 0.7
+    },
+    "_DEFAULT_MISSING_HEALTH_PERCENT": {
+      "source": "Dr. Mundo's declared self-missing-health default, the one convention this tree has for a fight state the engine does not track.",
+      "value": 30
+    },
+    "_P_ATTACK_SPEED_OCCURRENCE": {
+      "source": "HARDCODED: verify on patch updates \u2014 the two Per-Level Scaling rows on Berserker Rage are ordered attack speed first, life steal second (\"bonus attack speed and 8% : 27.67% (based on level) life steal\"), and the sourced buff windows are cached prose: Tough It Out \"for 5 seconds\", Ragnarok \"enraged for 3 seconds\".",
+      "value": 0
+    },
+    "_P_LIFE_STEAL_OCCURRENCE": {
+      "source": "HARDCODED: verify on patch updates \u2014 the two Per-Level Scaling rows on Berserker Rage are ordered attack speed first, life steal second (\"bonus attack speed and 8% : 27.67% (based on level) life steal\"), and the sourced buff windows are cached prose: Tough It Out \"for 5 seconds\", Ragnarok \"enraged for 3 seconds\".",
+      "value": 1
+    },
+    "_R_DURATION_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the two Per-Level Scaling rows on Berserker Rage are ordered attack speed first, life steal second (\"bonus attack speed and 8% : 27.67% (based on level) life steal\"), and the sourced buff windows are cached prose: Tough It Out \"for 5 seconds\", Ragnarok \"enraged for 3 seconds\".",
+      "value": 3.0
+    },
+    "_W_DURATION_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the two Per-Level Scaling rows on Berserker Rage are ordered attack speed first, life steal second (\"bonus attack speed and 8% : 27.67% (based on level) life steal\"), and the sourced buff windows are cached prose: Tough It Out \"for 5 seconds\", Ragnarok \"enraged for 3 seconds\".",
+      "value": 5.0
+    }
+  },
+  "ornn.py": {
+    "_R_RECAST_DELAY": {
+      "source": "\"Call of the Forge God can be recast after 1.25 seconds while the elemental is active\" \u2014 the cadence between the two priced passes.",
+      "value": 1.25
+    },
+    "_TEMPER_GAME_FILE_PERCENT_AT_1": {
+      "source": "HARDCODED, and only as the drift guard on the prose above: the game file (CommunityDragon ``characters/ornn/ornn.bin.json``, ``OrnnWAbility`` -> ``mSpellCalculations.BrittlePercentMaxHPCalc``) interpolates ``mStartValue`` 0.09 to ``mEndValue`` 0.17 with a bare ``ByCharLevelInterpolationCalculationPart``, i.e. across levels 1-18. That slope extrapolated to today's level cap of 20 is what makes the wiki's second endpoint 17.94% rather than 17%, so the prose endpoints span 1..MAX_LEVEL and reproduce the game file's level-18 value to well inside the tolerance below.  Verify both on patch updates.",
+      "value": 9.0
+    },
+    "_TEMPER_GAME_FILE_PERCENT_AT_18": {
+      "source": "HARDCODED, and only as the drift guard on the prose above: the game file (CommunityDragon ``characters/ornn/ornn.bin.json``, ``OrnnWAbility`` -> ``mSpellCalculations.BrittlePercentMaxHPCalc``) interpolates ``mStartValue`` 0.09 to ``mEndValue`` 0.17 with a bare ``ByCharLevelInterpolationCalculationPart``, i.e. across levels 1-18. That slope extrapolated to today's level cap of 20 is what makes the wiki's second endpoint 17.94% rather than 17%, so the prose endpoints span 1..MAX_LEVEL and reproduce the game file's level-18 value to well inside the tolerance below.  Verify both on patch updates.",
+      "value": 17.0
+    },
+    "_TEMPER_GAME_FILE_TOP_LEVEL": {
+      "source": "HARDCODED, and only as the drift guard on the prose above: the game file (CommunityDragon ``characters/ornn/ornn.bin.json``, ``OrnnWAbility`` -> ``mSpellCalculations.BrittlePercentMaxHPCalc``) interpolates ``mStartValue`` 0.09 to ``mEndValue`` 0.17 with a bare ``ByCharLevelInterpolationCalculationPart``, i.e. across levels 1-18. That slope extrapolated to today's level cap of 20 is what makes the wiki's second endpoint 17.94% rather than 17%, so the prose endpoints span 1..MAX_LEVEL and reproduce the game file's level-18 value to well inside the tolerance below.  Verify both on patch updates.",
+      "value": 18
+    },
+    "_TEMPER_PERCENT_TOLERANCE": {
+      "source": "HARDCODED, and only as the drift guard on the prose above: the game file (CommunityDragon ``characters/ornn/ornn.bin.json``, ``OrnnWAbility`` -> ``mSpellCalculations.BrittlePercentMaxHPCalc``) interpolates ``mStartValue`` 0.09 to ``mEndValue`` 0.17 with a bare ``ByCharLevelInterpolationCalculationPart``, i.e. across levels 1-18. That slope extrapolated to today's level cap of 20 is what makes the wiki's second endpoint 17.94% rather than 17%, so the prose endpoints span 1..MAX_LEVEL and reproduce the game file's level-18 value to well inside the tolerance below.  Verify both on patch updates.",
+      "value": 0.01
+    }
+  },
+  "rakan.py": {
+    "_P_SHIELD_AP_RATIO": {
+      "source": "HARDCODED: verify on patch updates \u2014 Fey Feathers' shield is the cached \"Shield\" per-level row (30 : 247.94 based on level) + 95% AP; the \"until broken\" shield is modeled as the fight window (E8c passive-shield convention).  The shield rides the first damaging cast (Q) so the shared ledger can grant it as a timed self-shield.",
+      "value": 0.95
+    },
+    "_P_SHIELD_BASE_LEVEL_1": {
+      "source": "HARDCODED: verify on patch updates \u2014 Fey Feathers' shield is the cached \"Shield\" per-level row (30 : 247.94 based on level) + 95% AP; the \"until broken\" shield is modeled as the fight window (E8c passive-shield convention).  The shield rides the first damaging cast (Q) so the shared ledger can grant it as a timed self-shield.",
+      "value": 30.0
+    },
+    "_P_SHIELD_BASE_LEVEL_18": {
+      "source": "HARDCODED: verify on patch updates \u2014 Fey Feathers' shield is the cached \"Shield\" per-level row (30 : 247.94 based on level) + 95% AP; the \"until broken\" shield is modeled as the fight window (E8c passive-shield convention).  The shield rides the first damaging cast (Q) so the shared ledger can grant it as a timed self-shield.",
+      "value": 247.94
+    },
+    "_P_SHIELD_DURATION_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 Fey Feathers' shield is the cached \"Shield\" per-level row (30 : 247.94 based on level) + 95% AP; the \"until broken\" shield is modeled as the fight window (E8c passive-shield convention).  The shield rides the first damaging cast (Q) so the shared ledger can grant it as a timed self-shield.",
+      "value": 10.0
+    }
+  },
+  "renekton.py": {
+    "_E_SHRED_DURATION": {
+      "source": "Cached E prose: \"inflicts armor reduction to enemies hit for 4 seconds\".",
+      "value": 4.0
+    }
+  },
+  "riven.py": {
+    "_RUNIC_BLADE_CRIT_EFFECTIVENESS": {
+      "source": "Runic Blade's own cached sentence: \"The bonus damage is affected by critical strike modifiers and applies life steal at 100% effectiveness\" (P effect 1) \u2014 full crit probability, which is what this key scales.",
+      "value": 1.0
+    }
+  },
+  "rumble.py": {
+    "_OVERHEAT_EFFECT_INDEX": {
+      "source": "The slots whose cast the cache says generates Heat.  R is deliberately absent: The Equalizer delays the decay (\"or The Equalizer within 2 seconds\") and generates none.  One sentence, one refusal per slot.",
+      "value": 2
+    },
+    "_Q_TICKS": {
+      "source": "Flamespitter's cadence is the cache's own, and it is stated twice.  The entry reads \"Rumble generates 20 Heat to activate his flamethrower for 3 seconds, spewing forth flames in a frontal cone every 0.25 seconds. Enemies hit by the flame are scorched for 0.6 seconds, taking magic damage every 0.25 seconds as well as upon being hit if not currently scorched\" \u2014 flames at 0.00 through 3.00 are thirteen instances on the beat, and the last flame's 0.6-second scorch tails two more at 3.25 and 3.50.  Fifteen, which is exactly the ratio the rank rows already carry (Maximum Magic Damage == 15 x Magic Damage per Tick at every rank), the equality ``_flamespitter_dot`` re-checks against the cache.",
+      "value": 15
+    }
+  },
+  "samira.py": {
+    "RIDER_MISSING_HEALTH_AMP": {
+      "source": "The blade rider's two cached rows both live on P's third innate and both carry a full 20-level array: \"Bonus Magic Damage\" is the flat term (2 : 21) and the first \"Per-Level Scaling\" is the total-AD percentage (3.5% : 11.32%).  The two later \"Per-Level Scaling\" rows are the same numbers doubled \u2014 the wiki's \"up to\" maximum at the target's full missing health, which is the amplification below rather than a term of its own (tests/test_samira.py pins the doubling against them).",
+      "value": 1.0
+    },
+    "_STYLE_MAX": {
+      "source": "cached P: a 16.5% movement speed cap / 2.75% per Style stack",
+      "value": 6
+    }
+  },
+  "senna.py": {
+    "_MARK_STACKS": {
+      "source": "Mist's per-stack shape is binary DataValues (SennaPassive.ADPerStack / StacksForBonus / BonusRange; CritDamageMod and BonusCritChance carry the per-threshold crit terms); the cached prose corroborates. | apply on hit 1, consume on hit 2",
+      "value": 2
+    },
+    "_MIST_CRIT_PER_THRESHOLD": {
+      "source": "Mist's per-stack shape is binary DataValues (SennaPassive.ADPerStack / StacksForBonus / BonusRange; CritDamageMod and BonusCritChance carry the per-threshold crit terms); the cached prose corroborates. | % crit chance",
+      "value": 10.0
+    },
+    "_RELIC_CANNON_AD_RATIO": {
+      "source": "HARDCODED: verify on patch updates \u2014 Relic Cannon's per-auto bonus physical damage is 20% of TOTAL AD (wiki prose, P effects[3], leveling empty \u2014 no atom).  The binary carries the same value: data/bin/ characters/senna.bin.json Characters/Senna/Spells/SennaPassiveAbility/ SennaPassive mSpellCalculations.BonusOnHitDamage = StatByCoefficient (mStat 2 = attack damage, NO mStatFormula => total AD \u2014 the repo-pinned convention; Senna Q's mStatFormula 2 is the bonus-AD shape), mCoefficient 0.2.  The prose's \"20% AD\" unqualified matches the total-AD reading (the cache writes \"60% bonus AD\" for Q when bonus-only).",
+      "value": 0.2
+    }
+  },
+  "seraphine.py": {
+    "_MAX_NOTES": {
+      "source": "The sourced cap on Notes held by one unit: \"stacks up to 4 times on each unit\" (cached P effect 1), corroborated by the game binary's SeraphinePassive ``MaxNotes`` = 4.  Unlike the Rumble/Rammus rails this IS a modeled game value, so it doubles as the option's ceiling.",
+      "value": 4
+    },
+    "_NOTE_CAP": {
+      "source": "Notes \"stack up to 4 times on each unit\" and every ability cast grants one, so a full Q/W/E/R rotation puts the cap on Seraphine \u2014 the default.",
+      "value": 4
+    }
+  },
+  "shaco.py": {
+    "BACKSTAB_CRIT_EFFECTIVENESS": {
+      "source": "\"This damage is affected by critical strike modifiers\" (cached P effect 0) \u2014 an ordinary crit, so the on-hit row crits at full effectiveness on Shaco's own crit chance and multiplier.",
+      "value": 1.0
+    },
+    "_BOX_ATTACK_INTERVAL": {
+      "source": "Sourced box attack pattern (wiki Shaco W + \"Champion summoned units\" page): the sprung box fires every 0.5 seconds for its 5-second lifetime == 10 attacks max.",
+      "value": 0.5
+    },
+    "_BOX_SPRUNG_SECONDS": {
+      "source": "Sourced box attack pattern (wiki Shaco W + \"Champion summoned units\" page): the sprung box fires every 0.5 seconds for its 5-second lifetime == 10 attacks max.",
+      "value": 5.0
+    },
+    "_CLONE_ATTACK_AD_RATIO": {
+      "source": "The clone's basic attacks deal 75% of Shaco's total attack damage (wiki \"Pets\" page prose; the cached R JSON carries no leveling row). DOCUMENTED CONFLICT: the binary's HallucinateFull.CloneAADamagePercent reads 0.60 \u2014 kept on the wiki root until a patch settles it, pinned by test_binary_roots so the divergence stays visible.",
+      "value": 0.75
+    },
+    "_CLONE_FALLBACK_WINDOW": {
+      "source": "A clockless parse reads the window the declared count was written against, so such a parse prices what it always did.",
+      "value": 0.0
+    },
+    "_CLONE_MAX_ATTACKS": {
+      "source": "A clockless parse reads the window the declared count was written against, so such a parse prices what it always did.",
+      "value": 30
+    }
+  },
+  "shared_mechanics.py": {
+    "SECONDARY_TARGET_CAP": {
+      "source": ": How many extra targets a widened or returning projectile may be told it hit.",
+      "value": 5
+    }
+  },
+  "shyvana.py": {
+    "_SCALEMAIL_MAX_STACKS": {
+      "source": "Scalemail's per-stack resists are cached PROSE with no leveling row of any kind, so the sentence itself is the source and is read here rather than copied \u2014 the Ornn P (Temper) shape.  ``_SCALEMAIL_MAX_STACKS`` is the option's own bound, not a game cap: takedown stacks have none.",
+      "value": 100
+    },
+    "_W_RECAST_WINDOW_SECONDS": {
+      "source": "Rooted in ShyvanaW.Duration; the cached W description corroborates the 2.5-second shield window. The 1-second recast window remains prose.",
+      "value": 1.0
+    }
+  },
+  "sivir.py": {
+    "_SPELL_SHIELD_HEAL_DELAY_SECONDS": {
+      "source": "Sourced from the cached Spell Shield description.  The duration is read through the typed ability-atom accessor (``timing.active_duration``, the description's \"for 1.5 seconds\" prose atom); the 0.25s heal delay has NO atom in the catalog (prose-only, a recorded SOURCE GAP), so it stays a module-authored sourced literal.",
+      "value": 0.25
+    }
+  },
+  "skarner.py": {
+    "_Q_EMPOWERED_ATTACKS": {
+      "source": "Shattered Earth empowers \"up to three of his next basic attacks\" (cached Q prose), the same three the packet's Bonus Physical Damage per Hit x 3 prices; the number of casts the walk mirrors is the rotation's.",
+      "value": 3
+    }
+  },
+  "slot_extract.py": {
+    "_PER_LEVEL_VALUES": {
+      "source": "An ability's rank array holds one value per rank \u2014 five, or six for Jayce's dual-form kit, which is the longest rank axis the cache carries. An array this long can only hold one value per champion level.  It is the same rule ``extract_resource_cost`` applies to cost rows, and it is a length test rather than a unit test because the Wiki emits per-level terms under a bare unit.  Level-*bracket* arrays (Pyke R's levels 6-18, Aphelios P's every-third-level steps) are shorter than this and stay on the rank axis, unchanged: reading them needs their own sourced domain, not this rule.",
+      "value": 18
+    }
+  },
+  "smolder.py": {
+    "_Q_CRIT_INCREASE_PER_CRIT": {
+      "source": "HARDCODED: verify on patch updates \u2014 wiki prose on Q: \"increased by 0% : 75% (+ 0% : 22.5%) (based on critical strike chance)\" -> the damage multiplier is 1 + (0.75 + 0.225) x crit_chance.  The tier-3 burn ratio is rooted in the Q binary below; its stack rider and duration remain sourced from the binary/cache rows.",
+      "value": 0.975
+    }
+  },
+  "sona.py": {
+    "_POWER_CHORDS_PER_ROTATION": {
+      "source": "Power Chord fires once every three basic abilities, and Sona has exactly three (Q, W, E), so one rotation is worth one chord \u2014 the default.",
+      "value": 1
+    },
+    "_POWER_CHORD_AP_RATIO": {
+      "source": "The chord's ability-power share, on top of the cached per-level row.  The FIRST \"Per-Level Scaling\" row is the unmodified chord (20 : 270); the second is Staccato, which only the Hymn of Valor tag applies.  The module's rotation ends its basic abilities on Tempo (E), which modifies movement speed rather than the chord's damage, so the base row is the one this cast order fires.",
+      "value": 0.2
+    }
+  },
+  "swain.py": {
+    "_P_MAX_FRAGMENTS": {
+      "source": "Rooted in SwainPassive.HealthIncrement; the passive carries no leveling row, and the cache states no cap, so the option's ceiling remains the module's declared input bound.",
+      "value": 30
+    }
+  },
+  "sylas.py": {
+    "_MAX_UNSHACKLED_STACKS": {
+      "source": "Sourced cap on held Unshackled stacks: \"stacking up to 3 times\" (cached P effect 0). The binary's ``PassiveCharges=2`` is not the gameplay cap itself, so it remains a documented non-rooted boundary.",
+      "value": 3
+    }
+  },
+  "syndra.py": {
+    "W_TRUE_RATIO_BASE": {
+      "source": "HARDCODED: verify on patch updates \u2014 W's 60-splinter bonus true damage is (12% + 2% per 100 AP) of W's magic damage. Implemented from the wiki formula: the JSON's effect[3] rows are a garbled expansion of this same formula (squared-AP units parse as '  2') and are unusable. https://wiki.leagueoflegends.com/en-us/Syndra",
+      "value": 0.12
+    },
+    "W_TRUE_RATIO_PER_100_AP": {
+      "source": "HARDCODED: verify on patch updates \u2014 W's 60-splinter bonus true damage is (12% + 2% per 100 AP) of W's magic damage. Implemented from the wiki formula: the JSON's effect[3] rows are a garbled expansion of this same formula (squared-AP units parse as '  2') and are unusable. https://wiki.leagueoflegends.com/en-us/Syndra",
+      "value": 0.02
+    },
+    "_DEFAULT_SPLINTERS": {
+      "source": "Wiki-verified constant in syndra.py (cached champion module)",
+      "value": 120
+    }
+  },
+  "taliyah.py": {
+    "_Q_ORIGIN_OFFSET": {
+      "source": "Wiki-verified constant in taliyah.py (cached champion module)",
+      "value": 50.0
+    },
+    "_Q_WORKED_SPEED": {
+      "source": "cached Q speed field: \"3600 - 1800 \u2022 2000\"",
+      "value": 2000.0
+    },
+    "_W_ERUPTION_DELAY": {
+      "source": "cached W: \"After 0.792 seconds, a ledge erupts\"",
+      "value": 0.792
+    }
+  },
+  "talon.py": {
+    "_P_BLEED_TICKS": {
+      "source": "Sourced bleed cadence (wiki P): \"5 : 18.97 (based on level) (+ 13.125% bonus AD) physical damage every 0.125 seconds\" \u2014 16 ticks of the per-tick array == the total array at every level (80/16 == 5, 303.53/16 == 18.97).  The total bleed's +210% bonus AD ratio is wiki prose (the JSON carries only the flat per-level arrays), pinned here with the source cited.",
+      "value": 16
+    },
+    "_P_BLEED_TICK_INTERVAL": {
+      "source": "Sourced bleed cadence (wiki P): \"5 : 18.97 (based on level) (+ 13.125% bonus AD) physical damage every 0.125 seconds\" \u2014 16 ticks of the per-tick array == the total array at every level (80/16 == 5, 303.53/16 == 18.97).  The total bleed's +210% bonus AD ratio is wiki prose (the JSON carries only the flat per-level arrays), pinned here with the source cited.",
+      "value": 0.125
+    }
+  },
+  "teemo.py": {
+    "_R_TICKS": {
+      "source": "Sourced cadence for one Noxious Trap detonation (cache + wiki): \"the target takes magic damage every second over 4 seconds\" \u2014 4 ticks at 1s; per-tick x4 == the wiki Total Magic Damage row.",
+      "value": 4
+    },
+    "_R_TICK_INTERVAL": {
+      "source": "Sourced cadence for one Noxious Trap detonation (cache + wiki): \"the target takes magic damage every second over 4 seconds\" \u2014 4 ticks at 1s; per-tick x4 == the wiki Total Magic Damage row.",
+      "value": 1.0
+    }
+  },
+  "thresh.py": {
+    "_DEFAULT_SOULS": {
+      "source": "Rooted in ThreshPassiveSouls.StatValuePerSoul; the cached P prose corroborates one AP and one bonus armor per soul.",
+      "value": 40
+    },
+    "_MAX_SOULS": {
+      "source": "Rooted in ThreshPassiveSouls.StatValuePerSoul; the cached P prose corroborates one AP and one bonus armor per soul.",
+      "value": 500
+    }
+  },
+  "udyr.py": {
+    "_Q_EMPOWERED_ATTACKS_DEFAULT": {
+      "source": "The Awaken lightning chain's strike COUNT is the binary UdyrQ.Bounces DataValue; the strike INTERVAL (0.2s) has no binary home (script-side) and stays a documented prose constant.  The stance empowers the next two basic attacks by cached prose.",
+      "value": 2
+    },
+    "_Q_LIGHTNING_HIT_INTERVAL": {
+      "source": "The Awaken lightning chain's strike COUNT is the binary UdyrQ.Bounces DataValue; the strike INTERVAL (0.2s) has no binary home (script-side) and stays a documented prose constant.  The stance empowers the next two basic attacks by cached prose.",
+      "value": 0.2
+    }
+  },
+  "vayne.py": {
+    "_SILVER_BOLTS_STACKS": {
+      "source": "Silver Bolts procs on every 3rd basic attack (wiki prose, not JSON).",
+      "value": 3
+    }
+  },
+  "velkoz.py": {
+    "_R_CHANNEL_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the 13-tick channel count is the sourced Total/PerTick ratio (Maximum Damage 450/700/925 == 13 x Damage Per Tick 34.62/53.85/71.15 at every rank); the 0.2-second cadence and 2.6-second channel length are prose in the cached R description (\"channels for up to 2.6 seconds\" / \"deals magic damage ... every 0.2 seconds\").",
+      "value": 2.6
+    },
+    "_R_TICKS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the 13-tick channel count is the sourced Total/PerTick ratio (Maximum Damage 450/700/925 == 13 x Damage Per Tick 34.62/53.85/71.15 at every rank); the 0.2-second cadence and 2.6-second channel length are prose in the cached R description (\"channels for up to 2.6 seconds\" / \"deals magic damage ... every 0.2 seconds\").",
+      "value": 13
+    },
+    "_R_TICK_INTERVAL_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the 13-tick channel count is the sourced Total/PerTick ratio (Maximum Damage 450/700/925 == 13 x Damage Per Tick 34.62/53.85/71.15 at every rank); the 0.2-second cadence and 2.6-second channel length are prose in the cached R description (\"channels for up to 2.6 seconds\" / \"deals magic damage ... every 0.2 seconds\").",
+      "value": 0.2
+    }
+  },
+  "vex.py": {
+    "_R_MARK_EFFECT_INDEX": {
+      "source": "The cached R effect whose description times the mark the recast lives in (\"mark them for 4 seconds\"), read live by ``_shadow_surge``.",
+      "value": 1
+    },
+    "_R_RECAST_DELAY_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the recast's instant is the player's, anywhere inside that mark, so the cache times the window and not the hit.  The authored cadence is Lee Sin Q's (``lee_sin.py``): the 0.25-second cast the game file gives VexR plus the recast reaction. VexR2 itself has spellCastTime 0.",
+      "value": 0.5
+    }
+  },
+  "vi.py": {
+    "_ABILITY_HIT": {
+      "source": "Hit kinds for the timed Denting Blows stream; ability hits sort before ambient attacks on equal timestamps (the rotation leads the fight model).",
+      "value": 0
+    },
+    "_ATTACK": {
+      "source": "Hit kinds for the timed Denting Blows stream; ability hits sort before ambient attacks on equal timestamps (the rotation leads the fight model).",
+      "value": 1
+    },
+    "_Q_MAX_SPEED": {
+      "source": "The named DataValue is the dash-range delta; mCastRangeGrowthMax is a separate targeting field and is not the Q endpoint used by this module.",
+      "value": 1540.0
+    },
+    "_Q_MIN_SPEED": {
+      "source": "The named DataValue is the dash-range delta; mCastRangeGrowthMax is a separate targeting field and is not the Q endpoint used by this module.",
+      "value": 1450.0
+    },
+    "_R_GRAB_DAMAGE_DELAY": {
+      "source": "Cached R: \"Upon approaching within 300 units of the target\" she grabs them, \"dealing physical damage after 0.75 seconds into the grab duration\".",
+      "value": 0.75
+    },
+    "_R_GRAB_RANGE": {
+      "source": "Cached R: \"Upon approaching within 300 units of the target\" she grabs them, \"dealing physical damage after 0.75 seconds into the grab duration\".",
+      "value": 300.0
+    }
+  },
+  "volibear.py": {
+    "_R_IMPACT_SECONDS": {
+      "source": "Stormbringer's damage is its landing: \"Volibear impacts after 1 second, slowing nearby enemies by 50% decaying over 1 second. Enemies within the epicenter are also dealt physical damage\" (data/champions.json Volibear R), and he \"leaps to the target location ... over 1 second\" regardless of distance, so the offset is a constant, not a travel estimate.",
+      "value": 1.0
+    }
+  },
+  "warwick.py": {
+    "_BLOOD_HUNT_DOUBLED_MISSING": {
+      "source": "Blood Hunt's two tiers are the TARGET's health: the passive triggers below 50% maximum health and both bonuses are \"doubled against enemies who are below 25% of their maximum health\".  Below 25% maximum health is more than 75% missing.",
+      "value": 0.75
+    }
+  },
+  "xayah.py": {
+    "_DEFAULT_FEATHERS": {
+      "source": "HARDCODED: verify on patch updates \u2014 Clean Cuts' stack bookkeeping (3 stacks per cast, 5 cap, 8-second window) and the 35/45/55% AD secondary-feather damage are wiki prose; the JSON carries no leveling for the passive.  The values ARE cached in the P description (\"35% / 45% / 55% (based on level) AD physical damage to other enemies hit. The secondary target damage can critically strike for (200% + 30%) damage if the triggering attack does\"), and ``_secondary_feather_ratio`` / ``_secondary_feather_crit_extra`` read them from that prose with the standard 1/7/13 level brackets. | 5 empowered autos + 2 Q daggers (expected)",
+      "value": 7
+    },
+    "_MAX_FEATHERS": {
+      "source": "HARDCODED: verify on patch updates \u2014 Clean Cuts' stack bookkeeping (3 stacks per cast, 5 cap, 8-second window) and the 35/45/55% AD secondary-feather damage are wiki prose; the JSON carries no leveling for the passive.  The values ARE cached in the P description (\"35% / 45% / 55% (based on level) AD physical damage to other enemies hit. The secondary target damage can critically strike for (200% + 30%) damage if the triggering attack does\"), and ``_secondary_feather_ratio`` / ``_secondary_feather_crit_extra`` read them from that prose with the standard 1/7/13 level brackets. | + 5 R feathers (sourced maximum)",
+      "value": 12
+    }
+  },
+  "xerath.py": {
+    "_BLAST_DELAY_SECONDS": {
+      "source": "Both basic-ability hits land 0.528 seconds after their cast: Arcanopulse's recast makes Xerath \"unable to act for 0.528 seconds and afterwards fires a beam\", and Eye of Destruction \"strikes the target location after 0.528 seconds\" (cached Q and W prose).",
+      "value": 0.528
+    },
+    "_R_BARRAGE_INTERVAL_SECONDS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the 0.627-second barrage cadence is prose in the cached R description (\"Each cast has a static cooldown of 0.627 seconds\"); the recast count, per-shot damage, stacks, and per-stack bonus are cached leveling rows read live.",
+      "value": 0.627
+    }
+  },
+  "xin_zhao.py": {
+    "DETERMINATION_STACKS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the cached Determination entry has no leveling rows; every number is wiki prose, and the level breakpoints come from Template:Data Xin Zhao/Determination (\"15 to 60 for 4|1 to 16\" and \"5 to 20 for 4|1;6;11;16\" \u2014 levels 1/6/11/16 for both damage terms).  The heal's bands live in the healing rule that pays it (this module's ``derive_self_healing``).",
+      "value": 3
+    },
+    "_Q_CRIT_EFFECTIVENESS": {
+      "source": "Q's bonus damage \"is affected by critical strike modifiers\" (cached Q effect 2), which is the crit-PROBABILITY axis ``crit_effectiveness`` names: the row crits at the fight's own chance and multiplier.",
+      "value": 1.0
+    }
+  },
+  "yasuo_yone.py": {
+    "CRIT_CHANCE_MULTIPLIER": {
+      "source": "Cached P prose: total critical strike chance \"is doubled\", and \"every 1% critical strike chance in excess of 100% is converted into 0.5 bonus attack damage\".",
+      "value": 2.0
+    },
+    "EXCESS_CRIT_BONUS_AD_PER_PERCENT": {
+      "source": "Cached P prose: total critical strike chance \"is doubled\", and \"every 1% critical strike chance in excess of 100% is converted into 0.5 bonus attack damage\".",
+      "value": 0.5
+    }
+  },
+  "yone.py": {
+    "_R_GUST_DELAY_SECONDS": {
+      "source": "Fate Sealed's damage is the gust's, not the mark's: \"After 0.3 seconds, a gust rushes along the same area that deals equal parts physical and magic damage to marked enemies\" (cached R prose).  No binary root carries the 0.3s gust delay (script-side), so it stays a documented prose constant.",
+      "value": 0.3
+    }
+  },
+  "yorick.py": {
+    "_MAIDEN_AS": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not scraped into data/champions.json (the ability text points to \"See Pets for more details\").  Sourced from the Community Dragon game files (current patch; the wiki pet infobox on the fandom mirror is stale \u2014 it still lists the Maiden at 0/10/40 + 50% AD while the game file says 50/75/100 + 30% bonus AD; the 13.21 patch moved the rank bases): https://raw.communitydragon.org/latest/game/data/characters/ yorick/yorick.bin.json  (YorickPassive / YorickR spell calcs) yorickghoulmelee/yorickghoulmelee.bin.json  (Mist Walker unit) yorickbigghoul/yorickbigghoul.bin.json      (Maiden unit) Mist Walker attack: YorickPassiveGhoulDamage = 15 : 100 (based on level; by-char-level interpolation scaled by the stat progression multiplier \u2014 exactly 100 at level 18) (+ 20% AD, GhoulADRatio), physical.  Attack speed 0.5 : 1.18 (based on level, wiki) -> 5 attacks in the 5s window at level 18. Maiden attack: YorickBigGhoulDamage = RBigGhoulBonusAD (50/75/100 at R rank 1/2/3, the 13.21 rank bases) (+ 30% bonus AD, MaidenADRatio), magic.  Attack speed 1.0 -> 5 attacks in the 5s window. The two pets' attack speeds, from the same reviewed block above: the Mist Walker's ramps 0.5 to 1.18 by level and the Maiden's is flat 1.0. They are the cadences the fight walks to count each pet's attacks (champions/pet_window.py), so they are named here rather than left in a comment beside a frozen five-second reading.",
+      "value": 1.0
+    },
+    "_MAIDEN_MAX_ATTACKS": {
+      "source": "Neither pet has a cached lifetime: the Maiden and her walkers \"remain on the battlefield until she or Yorick dies\", so the fight window is the bound, and these rails cap what a long one may price.",
+      "value": 10
+    },
+    "_MIST_WALKER_AS_END": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not scraped into data/champions.json (the ability text points to \"See Pets for more details\").  Sourced from the Community Dragon game files (current patch; the wiki pet infobox on the fandom mirror is stale \u2014 it still lists the Maiden at 0/10/40 + 50% AD while the game file says 50/75/100 + 30% bonus AD; the 13.21 patch moved the rank bases): https://raw.communitydragon.org/latest/game/data/characters/ yorick/yorick.bin.json  (YorickPassive / YorickR spell calcs) yorickghoulmelee/yorickghoulmelee.bin.json  (Mist Walker unit) yorickbigghoul/yorickbigghoul.bin.json      (Maiden unit) Mist Walker attack: YorickPassiveGhoulDamage = 15 : 100 (based on level; by-char-level interpolation scaled by the stat progression multiplier \u2014 exactly 100 at level 18) (+ 20% AD, GhoulADRatio), physical.  Attack speed 0.5 : 1.18 (based on level, wiki) -> 5 attacks in the 5s window at level 18. Maiden attack: YorickBigGhoulDamage = RBigGhoulBonusAD (50/75/100 at R rank 1/2/3, the 13.21 rank bases) (+ 30% bonus AD, MaidenADRatio), magic.  Attack speed 1.0 -> 5 attacks in the 5s window. The two pets' attack speeds, from the same reviewed block above: the Mist Walker's ramps 0.5 to 1.18 by level and the Maiden's is flat 1.0. They are the cadences the fight walks to count each pet's attacks (champions/pet_window.py), so they are named here rather than left in a comment beside a frozen five-second reading.",
+      "value": 1.18
+    },
+    "_MIST_WALKER_AS_START": {
+      "source": "HARDCODED: verify on patch updates \u2014 pet stats are not scraped into data/champions.json (the ability text points to \"See Pets for more details\").  Sourced from the Community Dragon game files (current patch; the wiki pet infobox on the fandom mirror is stale \u2014 it still lists the Maiden at 0/10/40 + 50% AD while the game file says 50/75/100 + 30% bonus AD; the 13.21 patch moved the rank bases): https://raw.communitydragon.org/latest/game/data/characters/ yorick/yorick.bin.json  (YorickPassive / YorickR spell calcs) yorickghoulmelee/yorickghoulmelee.bin.json  (Mist Walker unit) yorickbigghoul/yorickbigghoul.bin.json      (Maiden unit) Mist Walker attack: YorickPassiveGhoulDamage = 15 : 100 (based on level; by-char-level interpolation scaled by the stat progression multiplier \u2014 exactly 100 at level 18) (+ 20% AD, GhoulADRatio), physical.  Attack speed 0.5 : 1.18 (based on level, wiki) -> 5 attacks in the 5s window at level 18. Maiden attack: YorickBigGhoulDamage = RBigGhoulBonusAD (50/75/100 at R rank 1/2/3, the 13.21 rank bases) (+ 30% bonus AD, MaidenADRatio), magic.  Attack speed 1.0 -> 5 attacks in the 5s window. The two pets' attack speeds, from the same reviewed block above: the Mist Walker's ramps 0.5 to 1.18 by level and the Maiden's is flat 1.0. They are the cadences the fight walks to count each pet's attacks (champions/pet_window.py), so they are named here rather than left in a comment beside a frozen five-second reading.",
+      "value": 0.5
+    },
+    "_MIST_WALKER_MAX_ATTACKS": {
+      "source": "Neither pet has a cached lifetime: the Maiden and her walkers \"remain on the battlefield until she or Yorick dies\", so the fight window is the bound, and these rails cap what a long one may price.",
+      "value": 12
+    },
+    "_PET_FALLBACK_WINDOW": {
+      "source": "A clockless parse reads the five-second window the declared counts were written against, so such a parse prices what it always did.",
+      "value": 5.0
+    }
+  },
+  "yunara.py": {
+    "_W_LINGER_TICKS": {
+      "source": "HARDCODED: verify on patch updates \u2014 the linger cadence (4 ticks at 0.25s over the 1-second linger) is wiki W prose, reconciled by Total Expanded Damage / Linger Magic Damage per Tick == 4 at every rank.  Arc of Ruin's 120% bonus AD and 75% AP ratios live only in the cached W[1] description prose.",
+      "value": 4
+    },
+    "_W_LINGER_TICK_INTERVAL": {
+      "source": "HARDCODED: verify on patch updates \u2014 the linger cadence (4 ticks at 0.25s over the 1-second linger) is wiki W prose, reconciled by Total Expanded Damage / Linger Magic Damage per Tick == 4 at every rank.  Arc of Ruin's 120% bonus AD and 75% AP ratios live only in the cached W[1] description prose.",
+      "value": 0.25
+    }
+  },
+  "zaahen.py": {
+    "_P_MAX_STACK_OCCURRENCE": {
+      "source": "FallOffDuration is how long one stack stands before the decay begins. The cache spells the decay itself as a staged one (\"expire by 1 / 2 / 3 / 4 / 5 (based on seconds elapsed) every 0.5 seconds\"), which the ramp does not walk: each stack here simply expires its own five seconds after it lands.",
+      "value": 1
+    },
+    "_P_PER_STACK_OCCURRENCE": {
+      "source": "FallOffDuration is how long one stack stands before the decay begins. The cache spells the decay itself as a staged one (\"expire by 1 / 2 / 3 / 4 / 5 (based on seconds elapsed) every 0.5 seconds\"), which the ramp does not walk: each stack here simply expires its own five seconds after it lands.",
+      "value": 0
+    },
+    "_R_SLAM_DELAY_SECONDS": {
+      "source": "Grim Deliverance's damage is the slam's, not the launch's: \"He then slams his glaive down after a 0.6-second delay, unleashing a shockwave that deals physical damage to nearby enemies\" (cached R prose).",
+      "value": 0.6
+    }
+  },
+  "zac.py": {
+    "_REVIVE_MAX_HEALTH_RATIO": {
+      "source": "E8d: sourced Cell Division revive values.  Cached passive prose (data/ champions.json, Zac P Cell Division): \"enters resurrection for 8 / 7 / 6 / 5 / 4 (based on level) seconds, instantly restoring 50% of his maximum health ... After the duration, Zac is revived with 10 : 50% maximum health.\"  The binary ZacPassiveChunkDrop.ReviveCooldown corroborates the 300-second cooldown; the wiki's level brackets (levels 1 / 6 / 10 / 13 / 17) map to the 8 / 7 / 6 / 5 / 4 second resurrection windows, and the revive restores between 10% and 50% maximum health based on how many of the four bloblets survive.  The deterministic fight model assumes all four bloblets survive (no bloblet damage is modeled), so the sourced revive is 50% maximum health.  The engine's revive state transition consumes ``StartingDefenses.revive_*`` fields; the shared defense resolver wires these per champion.",
+      "value": 0.5
+    }
+  },
+  "zeri.py": {
+    "_BURST_ROUND_INTERVAL": {
+      "source": "Burst Fire fires 7 rounds (Total Physical Damage / per-hit on Q, locked by tests/test_dot_tick_counts_3.py) \"in the target direction over the cast time\", and the cached Q entry carries no castTime of its own (\"Burst Fire's cooldown and cast time are reduced with attack speed\"), so the burst is authored at the cast with no interval between rounds.  E's Lightning Rounds bonus rides these same seven rounds, so both slots read the placement from here \u2014 a rider on Burst Fire cannot land anywhere else.",
+      "value": 0.0
+    },
+    "_BURST_ROUND_TIME_OFFSET": {
+      "source": "Burst Fire fires 7 rounds (Total Physical Damage / per-hit on Q, locked by tests/test_dot_tick_counts_3.py) \"in the target direction over the cast time\", and the cached Q entry carries no castTime of its own (\"Burst Fire's cooldown and cast time are reduced with attack speed\"), so the burst is authored at the cast with no interval between rounds.  E's Lightning Rounds bonus rides these same seven rounds, so both slots read the placement from here \u2014 a rider on Burst Fire cannot land anywhere else.",
+      "value": 0.0
+    },
+    "_E_BONUS_CRIT_MULTIPLIER_AT_MAX": {
+      "source": "Lightning Rounds bonus \"increased by 0% : 100% (+ 0% : 30%) (based on critical strike chance)\": x2.3 at 100% crit -> 1 + 1.3 x crit_chance.",
+      "value": 2.3
+    }
+  },
+  "zilean.py": {
+    "REVIVE_DELAY_SECONDS": {
+      "source": "E8d: sourced Chronoshift revive values.  The cached R leveling row ``Heal`` (600 / 850 / 1100 + 200% AP by rank) and the cached R cooldown row (120 / 90 / 60) are read below rather than copied; only the resurrection window is prose, from the same effect's description: \"If the target takes fatal damage within the duration, they enter resurrection for 3 seconds ... Afterwards, they revive while being healed.\"  The engine's revive state transition consumes ``StartingDefenses.revive_*`` fields; the shared defense resolver wires these per champion.",
+      "value": 3.0
+    },
+    "_Q_FUSE_SECONDS": {
+      "source": "Time Bomb's damage is the detonation's, not the throw's: \"After 3 seconds, or when the attached unit dies, the bomb explodes to deal magic damage to nearby enemies\" (cached Q prose).",
+      "value": 3.0
+    },
+    "_REVIVE_MAX_RANK": {
+      "source": "E8d: sourced Chronoshift revive values.  The cached R leveling row ``Heal`` (600 / 850 / 1100 + 200% AP by rank) and the cached R cooldown row (120 / 90 / 60) are read below rather than copied; only the resurrection window is prose, from the same effect's description: \"If the target takes fatal damage within the duration, they enter resurrection for 3 seconds ... Afterwards, they revive while being healed.\"  The engine's revive state transition consumes ``StartingDefenses.revive_*`` fields; the shared defense resolver wires these per champion.",
+      "value": 3
+    }
+  },
+  "zoe.py": {
+    "_W_BOLTS": {
+      "source": "Wheeeee fires three bolts; the \"Total Magic Damage\" row is exactly 3 x \"Magic Damage Per Bolt\" at every rank (45/3 == 15, ..., 165/3 == 55).",
+      "value": 3
+    }
+  },
+  "zyra.py": {
+    "_PLANT_AS": {
+      "source": "HARDCODED: verify on patch updates \u2014 plant attack damage is not scraped into data/champions.json (the Q/E text says only \"lasts for 8 seconds\"; the ability descriptions point to \"See Pets for more details\"). Sourced from the Community Dragon game files (current patch) and the wiki pet infobox: https://raw.communitydragon.org/latest/game/data/characters/ zyra/zyra.bin.json  (ZyraP \"PlantDamage\" spell calc: 15 : 75 by char level + 20% AP; PlantDuration 8s) https://wiki.leagueoflegends.com/en-us/Zyra (Thorn Spitter / Vine Lasher: attack speed 0.8, duration 8s) Plant attack: 15 : 75 (based on level) (+ 20% AP) magic \u2014 the same for Thorn Spitters (Q) and Vine Lashers (E); 0.8 attack speed -> 4 attacks in the 5-second one-rotation window.",
+      "value": 0.8
+    },
+    "_PLANT_FALLBACK_WINDOW": {
+      "source": "A clockless parse reads the five-second one-rotation window the declared count was written against, so such a parse prices what it always did.",
+      "value": 5.0
+    },
+    "_PLANT_MAX_ATTACKS": {
+      "source": "A clockless parse reads the five-second one-rotation window the declared count was written against, so such a parse prices what it always did.",
+      "value": 20
+    },
+    "_Q_SPROUT_SECONDS": {
+      "source": "Deadly Spines lands on its own delay: \"Zyra sprouts thorny spines at the target location that appear after a 0.625-seconds delay, dealing magic damage to enemies hit\" (data/champions.json Zyra Q).  The cached entry attaches no cast-time qualifier to the number, so it is read from the cast start as written.",
+      "value": 0.625
+    }
+  }
+}

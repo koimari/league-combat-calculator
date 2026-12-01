@@ -22,6 +22,15 @@ RUN apt-get update \
     && adduser --system --ingroup app app
 
 COPY --chown=app:app src/ src/
+COPY --chown=app:app kernel/ kernel/
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes cargo rustc \
+    && cargo build --release --manifest-path kernel/Cargo.toml \
+    && cp kernel/target/release/liblcc_kernel.so src/calculator/liblcc_kernel.so \
+    && chown app:app src/calculator/liblcc_kernel.so \
+    && rm -rf kernel/ \
+    && apt-get purge --yes --auto-remove cargo rustc \
+    && rm -rf /var/lib/apt/lists/*
 COPY --chown=app:app static/ static/
 COPY --chown=app:app templates/ templates/
 COPY --chown=app:app data/ data/

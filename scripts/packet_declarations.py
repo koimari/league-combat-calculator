@@ -48,11 +48,7 @@ class Site(NamedTuple):
 
 
 def block_modules() -> tuple[ModuleType, ...]:
-    """The modules the dispatch tables send a packet block to, in table order.
-
-    Read off the tables rather than listed, so a sixth block module is walked
-    the day it is registered.
-    """
+    """The modules the dispatch tables send a packet block to, in table order."""
     return tuple(dict.fromkeys(sys.modules[build.__module__] for table in item_support_effects.PRODUCER_TABLES for build in table.values()))
 
 

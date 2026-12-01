@@ -4,7 +4,6 @@ from ..ability_spec import DamagePart
 from .engine import SlotCtx, build_parser
 from .module_helpers import level_row, ranked_slot
 from .shared_option_keys import PASSIVE_PROCS_OPTION
-from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named, extract_value
 from .slotlib import proc_damage, simple_damage
@@ -49,7 +48,7 @@ def _perfect_execution(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict
 
 
 SLOTS = {
-    "Q": simple_damage(attr="Magic Damage", dmg_type="magic"),
+    "Q": simple_damage(attr="Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "W": _twilight_shroud,
     "E": simple_damage(attr="Total Magic Damage", dmg_type="magic"),
     "R": _perfect_execution,
@@ -58,6 +57,6 @@ SLOTS = {
     ),
 }
 
-MODULE_CC = {"R": "none", "P": "none", "Q": CC_PER_PART, "W": "none", "E": "none"}
+MODULE_CC = {"R": "none", "P": "none", "Q": "slow", "W": "none", "E": "none"}
 
 parse_abilities = build_parser(SLOTS, "Akali", cc_kinds=MODULE_CC)

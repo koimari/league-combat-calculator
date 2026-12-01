@@ -33,12 +33,12 @@
   "crossover_unavailable": 0,
   "enemy_item_entries": 0,
   "expiry_refusals": 0,
-  "item_pair_coarse": 36,
+  "item_pair_coarse": 0,
   "item_pair_failures": 0,
   "keystone_failures": 0,
   "keystone_unmodeled": 0,
   "mode_refusals": 0,
-  "total": 36
+  "total": 0
  },
  "frontier": {
   "attacker_kit_coarse": {},
@@ -47,116 +47,7 @@
   "crossover_unavailable": {},
   "enemy_item_entries": {},
   "expiry_refusals": {},
-  "item_pair_coarse": {
-   "Akali|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Akali|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Akali|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Akali|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Anivia|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Anivia|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Anivia|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Anivia|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Annie|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Annie|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Annie|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Annie|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Brand|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Brand|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Brand|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Brand|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Kennen|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Kennen|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Kennen|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Kennen|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Shaco|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Shaco|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Shaco|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Shaco|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xayah|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xayah|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xayah|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xayah|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xin Zhao|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xin Zhao|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xin Zhao|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Xin Zhao|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Zyra|Fimbulwinter|one_rotation|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Zyra|Fimbulwinter|time_based|autos=True": [
-    "fimbulwinter_everlasting"
-   ],
-   "Zyra|Fimbulwinter|timed|autos=False": [
-    "fimbulwinter_everlasting"
-   ],
-   "Zyra|Fimbulwinter|timed|autos=True": [
-    "fimbulwinter_everlasting"
-   ]
-  },
+  "item_pair_coarse": {},
   "item_pair_failures": {},
   "keystone_failures": {},
   "keystone_unmodeled": [],

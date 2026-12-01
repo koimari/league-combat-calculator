@@ -101,7 +101,7 @@ from .program.views import score as _score_view
 from .program.views import survival as _survival_view
 from .program.views.leaf import DISCARD, LeafWriter
 from .program.walk import AttackerOutcome, WalkResult, walk
-from .resistance import rescale_mitigated
+from . import rust_kernel
 from .roster_composition import (
     ActorRequest,
     Combatant,
@@ -1632,7 +1632,7 @@ def _simulate_survival(
                             else ("_baseline_effective_mr" if damage_type == "magic" else "")
                         )
                         try:
-                            raw_amount = rescale_mitigated(original_amount, float(event[baseline_key]), 0.0)
+                            raw_amount = original_amount / rust_kernel.resist_multiplier(float(event[baseline_key]))
                         except (KeyError, TypeError, ValueError, ZeroDivisionError):
                             raw_amount = None
                     if raw_amount is None or not math.isfinite(raw_amount):
@@ -2766,7 +2766,18 @@ def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
     request = ctx.request
     pair_params = replace(pair.actor_params, roster_target_index=pair.defender_index, roster_target_count=pair.defender_count)
     cache = request.pair_result_cache if pair.cacheable else None
-    ally_stat_sig = tuple(sorted((key, round(float(val), 6)) for key, val in (pair.actor_params.ally_stat_bonuses or {}).items() if val))
+    ally_stat_sig = tuple(
+        sorted(
+            [
+                *((key, round(float(val), 6)) for key, val in (pair.actor_params.ally_stat_bonuses or {}).items() if val),
+                *(
+                    (f"as_win:{w.stack_group}:{round(w.start, 6)}:{round(w.end, 6)}", round(float(w.bonus_percent), 6))
+                    for w in pair.actor_params.event_attack_speed_windows
+                    if w.recipient_id == pair.attacker.participant_id
+                ),
+            ]
+        )
+    )
     cache_key = _pair_cache_key(
         pair.attacker.participant_id,
         pair.defender.participant_id,
@@ -2952,35 +2963,46 @@ def _ally_stat_buff_request(request: Composition, ledgers: Ledgers) -> PassReque
         return None
     main_pre_ap = float((request.params.ally_stat_bonuses or {}).get("ability_power", 0.0) or 0.0)
     by_recipient_source: dict[str, dict[str, dict[str, float]]] = {}
+    as_windows: list[AttackSpeedWindow] = []
     for recipient_id, packets in ledgers.support_effects.items():
-        for packet in packets:
+        for idx, packet in enumerate(packets):
             if packet.get("kind") != "stat_buff":
                 continue
             source = str(packet.get("source", ""))
             if source not in _COUPLED_STAT_BUFF_SOURCES:
                 continue
-            if source == "Staff of Flowing Water — Rapids":
-                # Holder already receives Rapids AP via item_effects.flowing_water_bonus_ap,
-                # and scenario.py may already have applied ally Rapids onto main pre-combat.
-                if recipient_id == packet.get("attacker"):
-                    continue
-                if recipient_id == "main" and main_pre_ap > 0.0:
-                    continue
             ap = float(packet.get("ability_power", 0.0) or 0.0)
             ah = float(packet.get("ability_haste", 0.0) or 0.0)
             as_pct = float(packet.get("bonus_attack_speed_percent", 0.0) or 0.0)
-            if ap <= 0.0 and ah <= 0.0 and as_pct <= 0.0:
+            if source == "Staff of Flowing Water — Rapids":
+                if recipient_id == packet.get("attacker"):
+                    continue
+                if recipient_id == "main" and main_pre_ap >= ap > 0.0:
+                    continue
+            if as_pct > 0.0:
+                start = float(packet.get("time", 0.0) or 0.0)
+                dur = float(packet.get("duration", 0.0) or 0.0)
+                if dur > 0.0:
+                    as_windows.append(
+                        AttackSpeedWindow(
+                            event_id=str(packet.get("_event_id") or f"ally_buff:{recipient_id}:{source}:{idx}"),
+                            recipient_id=recipient_id,
+                            start=start,
+                            end=start + dur,
+                            bonus_percent=as_pct,
+                            stack_group=source,
+                        )
+                    )
+            if ap <= 0.0 and ah <= 0.0:
                 continue
             slot = by_recipient_source.setdefault(recipient_id, {}).setdefault(source, {})
             if ap > 0.0:
                 slot["ability_power"] = max(slot.get("ability_power", 0.0), ap)
             if ah > 0.0:
                 slot["ability_haste"] = max(slot.get("ability_haste", 0.0), ah)
-            if as_pct > 0.0:
-                slot["attack_speed_percent"] = max(slot.get("attack_speed_percent", 0.0), as_pct)
-    if not by_recipient_source:
+    if not by_recipient_source and not as_windows:
         return None
-    totals: dict[str, dict[str, float]] = {}
+    totals: dict[str, Any] = {}
     for recipient_id, sources in by_recipient_source.items():
         merged: dict[str, float] = {}
         for stats in sources.values():
@@ -2988,6 +3010,8 @@ def _ally_stat_buff_request(request: Composition, ledgers: Ledgers) -> PassReque
                 merged[key] = merged.get(key, 0.0) + val
         if merged:
             totals[recipient_id] = merged
+    if as_windows:
+        totals["__as_windows__"] = tuple(as_windows)
     if not totals:
         return None
     return PassRequest(_ALLY_STAT_BUFF_DEPENDENCY, totals)

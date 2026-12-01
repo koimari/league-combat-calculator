@@ -14,6 +14,7 @@ from .value_source_receipt import SourceReceipt
 
 
 class EngineLane(Enum):
+
     PAIR_ENGINE = "pair_engine"
     RECEIPT_WALK = "receipt_walk"
     COMPILED_SCORE_WALK = "compiled_score_walk"
@@ -22,6 +23,7 @@ class EngineLane(Enum):
 
 
 class RuleFamily(Enum):
+
     ON_HIT_STRIKE = "on_hit_strike"
     CHARGED_STRIKE = "charged_strike"
     SPELLBLADE = "spellblade"
@@ -46,6 +48,7 @@ RULE_FAMILY_COUNT = 18
 
 
 class UtilityDimension(Enum):
+
     ALLY_SUPPORT = "ally_support"
     ATTACK_SPEED_REDUCTION = "attack_speed_reduction"
     CLEANSE = "cleanse"
@@ -78,6 +81,7 @@ class UtilityDimension(Enum):
 
 
 class ReceiptScope(Enum):
+
     SURVIVAL_LEDGER_TRANSITION = "survival_ledger_transition"
     SUPPORT_TEMPLATE_SHAPE = "support_template_shape"
     SCORE_KERNEL_DAMAGE_MODIFIER = "score_kernel_damage_modifier"
@@ -85,11 +89,12 @@ class ReceiptScope(Enum):
 
 @dataclass(frozen=True, slots=True)
 class Compilable:
-    pass
+    """The compiled score kernel can represent this rule."""
 
 
 @dataclass(frozen=True, slots=True)
 class ReceiptOnly:
+
     reason: str
     scope: ReceiptScope
 
@@ -104,6 +109,7 @@ COMPILABILITY_TYPES: tuple[type, ...] = (Compilable, ReceiptOnly)
 
 
 class TriggerEvent(Enum):
+
     IMMOBILIZE = "immobilize"
     ANY_CROWD_CONTROL = "any_crowd_control"
     CHAMPION_DAMAGE = "champion_damage"
@@ -114,27 +120,32 @@ class TriggerEvent(Enum):
 
 
 class WindowMerge(Enum):
+
     EXTEND = "extend"
     REFRESH = "refresh"
     INDEPENDENT = "independent"
 
 
 class WindowBoundary(Enum):
+
     OPEN_CLOSED = "open_closed"
     CLOSED_CLOSED = "closed_closed"
 
 
 class Isolation(Enum):
+
     TRIGGER_EVENT_ONLY = "trigger_event_only"
     TRIGGER_SEQUENCE = "trigger_sequence"
 
 
 class Probe(Enum):
+
     TARGET_HEALTH_FRACTION = "target_health_fraction"
     HOLDER_HEALTH_FRACTION = "holder_health_fraction"
 
 
 class Comparison(Enum):
+
     LT = "lt"
     LE = "le"
     GT = "gt"
@@ -143,17 +154,19 @@ class Comparison(Enum):
 
 @dataclass(frozen=True, slots=True)
 class Always:
-    pass
+    """The rule is armed for the whole fight."""
 
 
 @dataclass(frozen=True, slots=True)
 class AbsoluteWindow:
+
     start: AnyValueRef
     end: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class TriggerWindow:
+
     trigger: TriggerEvent
     duration: AnyValueRef
     merge: WindowMerge
@@ -162,18 +175,21 @@ class TriggerWindow:
 
 @dataclass(frozen=True, slots=True)
 class AfterTrigger:
+
     trigger: TriggerEvent
     strict: bool
 
 
 @dataclass(frozen=True, slots=True)
 class ExcludeTrigger:
+
     trigger: TriggerEvent
     isolation: Isolation
 
 
 @dataclass(frozen=True, slots=True)
 class LivePredicate:
+
     probe: Probe
     cmp: Comparison
     threshold: AnyValueRef
@@ -186,16 +202,21 @@ ACTIVATION_TYPES: tuple[type, ...] = (Always, AbsoluteWindow, TriggerWindow, Aft
 
 @dataclass(frozen=True, slots=True)
 class Persist:
-    pass
+    """The rule stays armed for its whole activation."""
 
 
 @dataclass(frozen=True, slots=True)
 class NextEventOnly:
-    pass
+    """The rule is spent by the first event it applies to.
+
+    Dream Maker's Blue Dream Bubble is the reason this axis exists at all:
+    it is expressible in no activation shape without it.
+    """
 
 
 @dataclass(frozen=True, slots=True)
 class NEvents:
+
     count: AnyValueRef
 
 
@@ -205,29 +226,34 @@ CONSUMPTION_TYPES: tuple[type, ...] = (Persist, NextEventOnly, NEvents)
 
 
 class RampModel(Enum):
+
     EXACT = "exact"
     CESARO_APPROX = "cesaro_approx"
 
 
 @dataclass(frozen=True, slots=True)
 class Fixed:
+
     value: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class RampPerSecond:
+
     per_second: AnyValueRef
     maximum: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class TargetBonusHealthScaled:
+
     maximum: AnyValueRef
     bonus_health_cap: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class RampPerStack:
+
     per_stack: AnyValueRef
     max_stacks: AnyValueRef
     seconds_per_stack: AnyValueRef
@@ -236,16 +262,19 @@ class RampPerStack:
 
 @dataclass(frozen=True, slots=True)
 class MeleeRangedSplit:
+
     melee: AnyValueRef
     ranged: AnyValueRef
 
 
 class HolderStat(Enum):
+
     BONUS_MANA = "bonus_mana"
 
 
 @dataclass(frozen=True, slots=True)
 class StatScaled:
+
     base: AnyValueRef
     per_hundred: AnyValueRef
     stat: HolderStat
@@ -257,17 +286,20 @@ MAGNITUDE_TYPES: tuple[type, ...] = (Fixed, RampPerSecond, TargetBonusHealthScal
 
 
 class Pool(Enum):
+
     ALL_EVENTS = "all_events"
     CERTIFIED_ONLY = "certified_only"
     COARSE_ROW = "coarse_row"
 
 
 class BonusTyping(Enum):
+
     SAME_AS_SOURCE = "same_as_source"
     TRUE = "true"
 
 
 class Subject(Enum):
+
     HOLDER = "holder"
     TARGET = "target"
     ALLY = "ally"
@@ -284,6 +316,7 @@ SUBJECT_AUTHORITY: dict[Subject, frozenset[Authority]] = {
 
 @dataclass(frozen=True, slots=True)
 class Typing:
+
     damage_classes: frozenset[DamageClass]
     attack_classes: frozenset[AttackClass]
 
@@ -295,6 +328,7 @@ class Typing:
 
 
 class AmpChainSlot(Enum):
+
     CINDERBLOOM = "cinderbloom"
     EXPOSE_WEAKNESS = "expose_weakness"
     OPENING_WINDOW = "opening_window"
@@ -321,7 +355,19 @@ def chain_rank(slot: AmpChainSlot) -> int:
     return AMP_CHAIN_ORDER.index(slot)
 
 
+def _validate_amp_chain() -> None:
+    if len(AMP_CHAIN_ORDER) != len(frozenset(AMP_CHAIN_ORDER)):
+        raise ValueError("AMP_CHAIN_ORDER holds a slot twice")
+    if frozenset(AMP_CHAIN_ORDER) != frozenset(AmpChainSlot):
+        missing = sorted(slot.value for slot in frozenset(AmpChainSlot) - frozenset(AMP_CHAIN_ORDER))
+        raise ValueError(f"AMP_CHAIN_ORDER omits chain slots: {missing}")
+
+
+_validate_amp_chain()
+
+
 class Basis(Enum):
+
     FLAT = "flat"
     ABILITY_POWER = "ability_power"
     BASE_ATTACK_DAMAGE = "base_attack_damage"
@@ -340,6 +386,7 @@ class Basis(Enum):
 
 @dataclass(frozen=True, slots=True)
 class LevelSteppedRate:
+
     base: AnyValueRef | MeleeRangedSplit
     per_level: AnyValueRef | MeleeRangedSplit
     from_level: AnyValueRef
@@ -347,17 +394,19 @@ class LevelSteppedRate:
 
 @dataclass(frozen=True, slots=True)
 class Term:
+
     coefficient: AnyValueRef | MeleeRangedSplit | LevelSteppedRate
     basis: Basis
 
 
 @dataclass(frozen=True, slots=True)
 class NoFloor:
-    pass
+    """The formula's sum stands as computed."""
 
 
 @dataclass(frozen=True, slots=True)
 class AtLeast:
+
     value: AnyValueRef
 
 
@@ -368,16 +417,18 @@ FLOOR_TYPES: tuple[type, ...] = (NoFloor, AtLeast)
 
 @dataclass(frozen=True, slots=True)
 class NoScaling:
-    pass
+    """The formula's sum stands as summed."""
 
 
 @dataclass(frozen=True, slots=True)
 class TimesValue:
+
     factor: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class TimesMissingHealth:
+
     bonus_at_full_missing: AnyValueRef
 
 
@@ -388,6 +439,7 @@ SCALING_TYPES: tuple[type, ...] = (NoScaling, TimesValue, TimesMissingHealth)
 
 @dataclass(frozen=True, slots=True)
 class DamageFormula:
+
     terms: tuple[Term, ...]
     scaling: Scaling
     floor: Floor
@@ -408,11 +460,13 @@ class DamageFormula:
 
 @dataclass(frozen=True, slots=True)
 class OnHitStrikeRule:
+
     formula: DamageFormula
     superseded_by_ability_proc: bool
 
 
 class SecondaryDelivery(Enum):
+
     WINDS_FURY = ("winds_fury", "Wind's Fury bolt", "runaan_bolt")
 
     @property
@@ -433,6 +487,7 @@ class SecondaryDelivery(Enum):
 
 @dataclass(frozen=True, slots=True)
 class SecondaryTargetRule:
+
     max_targets: AnyValueRef
     damage_share: AnyValueRef
     applies_on_hit: bool
@@ -441,6 +496,7 @@ class SecondaryTargetRule:
 
 @dataclass(frozen=True, slots=True)
 class EnergizedCharge:
+
     max_stacks: AnyValueRef
     stacks_per_attack: AnyValueRef
     abilities_also_charge: bool
@@ -448,6 +504,7 @@ class EnergizedCharge:
 
 @dataclass(frozen=True, slots=True)
 class TemporaryLethality:
+
     melee: AnyValueRef
     ranged: AnyValueRef
     duration: AnyValueRef
@@ -455,12 +512,14 @@ class TemporaryLethality:
 
 @dataclass(frozen=True, slots=True)
 class ChainTargets:
+
     minimum: AnyValueRef
     maximum: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class EmpoweredHitRule:
+
     formula: DamageFormula
     max_procs: AnyValueRef
     basic_damage: bool
@@ -471,6 +530,7 @@ class EmpoweredHitRule:
 
 @dataclass(frozen=True, slots=True)
 class RepeatingStrikeRule:
+
     formula: DamageFormula
     hits_required: AnyValueRef
     basic_damage: bool
@@ -478,12 +538,14 @@ class RepeatingStrikeRule:
 
 @dataclass(frozen=True, slots=True)
 class ShapedChargeRule:
+
     formula: DamageFormula
     cooldown: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class EmpoweredAutoBuffRule:
+
     bonus_attack_speed_percent: AnyValueRef
     empowered_auto_count: AnyValueRef
     duration: AnyValueRef
@@ -493,6 +555,7 @@ class EmpoweredAutoBuffRule:
 
 @dataclass(frozen=True, slots=True)
 class DecayingAttackStacks:
+
     per_stack: AnyValueRef
     max_stacks: AnyValueRef
     stack_duration: AnyValueRef
@@ -500,6 +563,7 @@ class DecayingAttackStacks:
 
 @dataclass(frozen=True, slots=True)
 class RefundedAttackWindow:
+
     bonus_attack_speed_percent: AnyValueRef
     duration: AnyValueRef
     cooldown: AnyValueRef
@@ -509,12 +573,14 @@ class RefundedAttackWindow:
 
 @dataclass(frozen=True, slots=True)
 class SwingScheduleRule:
+
     decaying_stacks: DecayingAttackStacks | None
     refunded_window: RefundedAttackWindow | None
     schedules_single_rotation: bool
 
 
 class ProcTrigger(Enum):
+
     COARSE = "coarse"
     CHAMPION_DAMAGE = "champion_damage"
     ABILITY_DAMAGE = "ability_damage"
@@ -523,28 +589,33 @@ class ProcTrigger(Enum):
 
 @dataclass(frozen=True, slots=True)
 class DamageThreshold:
+
     share_of_max_health: AnyValueRef
     window_seconds: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class ChargedSplash:
+
     charges: AnyValueRef
     single_target_multiplier: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class StackGate:
+
     required: AnyValueRef
     window_seconds: AnyValueRef
 
 
 class ShieldStacking(Enum):
+
     ADDITIVE = "additive"
 
 
 @dataclass(frozen=True, slots=True)
 class SelfShield:
+
     melee_base: AnyValueRef
     ranged_base: AnyValueRef
     melee_bonus_ad_ratio: AnyValueRef
@@ -555,6 +626,7 @@ class SelfShield:
 
 @dataclass(frozen=True, slots=True)
 class CooldownProcRule:
+
     formula: DamageFormula
     cooldown: AnyValueRef
     trigger: ProcTrigger
@@ -571,6 +643,7 @@ class CooldownProcRule:
 
 @dataclass(frozen=True, slots=True)
 class UltimateProcRule:
+
     formula: DamageFormula
     duration: AnyValueRef
     mr_reduction: AnyValueRef | None
@@ -578,6 +651,7 @@ class UltimateProcRule:
 
 @dataclass(frozen=True, slots=True)
 class SpellbladeRule:
+
     formula: DamageFormula
     cooldown: AnyValueRef
     weave_delay: AnyValueRef
@@ -590,6 +664,7 @@ class SpellbladeRule:
 
 
 class PeriodicCadence(Enum):
+
     REFRESHED_BURN = "refreshed_burn"
     CONTINUOUS_AURA = "continuous_aura"
     FIXED_INTERVAL = "fixed_interval"
@@ -597,6 +672,7 @@ class PeriodicCadence(Enum):
 
 @dataclass(frozen=True, slots=True)
 class PeriodicRule:
+
     formula: DamageFormula
     cadence: PeriodicCadence
     interval: AnyValueRef
@@ -607,18 +683,21 @@ class PeriodicRule:
 
 @dataclass(frozen=True, slots=True)
 class ActiveCastRule:
+
     formula: DamageFormula
     cooldown: AnyValueRef
     lifesteal_effectiveness: AnyValueRef | None
 
 
 class Resistance(Enum):
+
     ARMOR = "armor"
     MAGIC_RESIST = "magic_resist"
 
 
 @dataclass(frozen=True, slots=True)
 class StackRamp:
+
     per_stack: AnyValueRef
     max_stacks: AnyValueRef
     accrual: TriggerEvent
@@ -628,6 +707,7 @@ class StackRamp:
 
 @dataclass(frozen=True, slots=True)
 class ResistanceShredRule:
+
     resistance: Resistance
     ramp: StackRamp
     typing: Typing
@@ -636,6 +716,7 @@ class ResistanceShredRule:
 
 @dataclass(frozen=True, slots=True)
 class DeltaAmpRule:
+
     pool: Pool
     activation: Activation
     consumption: Consumption
@@ -648,6 +729,7 @@ class DeltaAmpRule:
 
 @dataclass(frozen=True, slots=True)
 class PartAmpRule:
+
     pool: Pool
     activation: Activation
     consumption: Consumption
@@ -658,11 +740,13 @@ class PartAmpRule:
 
 
 class CritOccurrence(Enum):
+
     FIRST_ATTACK = "first_attack"
 
 
 @dataclass(frozen=True, slots=True)
 class ForcedCritHeal:
+
     base_ad_ratio: AnyValueRef
     base_ad_ratio_ranged: AnyValueRef
     missing_health_ratio: AnyValueRef
@@ -671,6 +755,7 @@ class ForcedCritHeal:
 
 @dataclass(frozen=True, slots=True)
 class CritDamageBonusRule:
+
     bonus: AnyValueRef
     typing: Typing
     subject: Subject
@@ -678,6 +763,7 @@ class CritDamageBonusRule:
 
 @dataclass(frozen=True, slots=True)
 class ForcedCritRule:
+
     occurrence: CritOccurrence
     reduced_ratio: AnyValueRef
     cooldown: AnyValueRef
@@ -688,6 +774,7 @@ class ForcedCritRule:
 
 @dataclass(frozen=True, slots=True)
 class AttackCooldownRefundRule:
+
     refund_fraction: AnyValueRef
     trigger: TriggerEvent
     subject: Subject
@@ -695,6 +782,7 @@ class AttackCooldownRefundRule:
 
 @dataclass(frozen=True, slots=True)
 class ExecuteRule:
+
     threshold: AnyValueRef
     typing: Typing
     subject: Subject
@@ -702,6 +790,7 @@ class ExecuteRule:
 
 @dataclass(frozen=True, slots=True)
 class ShieldBypassRule:
+
     fraction: MeleeRangedSplit
     duration: AnyValueRef
     trigger: TriggerEvent
@@ -711,6 +800,7 @@ class ShieldBypassRule:
 
 @dataclass(frozen=True, slots=True)
 class DamageDeferralRule:
+
     mechanic: DefenseMechanic
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
@@ -718,18 +808,21 @@ class DamageDeferralRule:
 
 
 class SustainStat(Enum):
+
     LIFESTEAL_PERCENT = "lifesteal_percent"
     OMNIVAMP_PERCENT = "omnivamp_percent"
 
 
 @dataclass(frozen=True, slots=True)
 class RampSaturation:
+
     per_second: AnyValueRef
     maximum: AnyValueRef
 
 
 @dataclass(frozen=True, slots=True)
 class SustainStatRule:
+
     stat: SustainStat
     percent: AnyValueRef | MeleeRangedSplit
     overrides_cached_stat: bool
@@ -739,6 +832,7 @@ class SustainStatRule:
 
 @dataclass(frozen=True, slots=True)
 class PostMitigationHealRule:
+
     ratio: AnyValueRef
     area_effectiveness: AnyValueRef
     subject: Subject
@@ -746,6 +840,7 @@ class PostMitigationHealRule:
 
 @dataclass(frozen=True, slots=True)
 class OnHitHealRule:
+
     amount: AnyValueRef
     trigger: TriggerEvent
     subject: Subject
@@ -753,6 +848,7 @@ class OnHitHealRule:
 
 @dataclass(frozen=True, slots=True)
 class ResourceDrainRule:
+
     restoration_per_second: AnyValueRef
     combat_restoration_per_second: AnyValueRef
     combat_window: AnyValueRef
@@ -763,6 +859,7 @@ class ResourceDrainRule:
 
 @dataclass(frozen=True, slots=True)
 class ManaSpentHealRule:
+
     heal_ratio: AnyValueRef
     cap_per_cast: AnyValueRef
     cap_per_second: AnyValueRef
@@ -772,6 +869,7 @@ class ManaSpentHealRule:
 
 @dataclass(frozen=True, slots=True)
 class RegenerationRule:
+
     total_melee: AnyValueRef
     total_reduced: AnyValueRef
     duration: AnyValueRef
@@ -782,12 +880,14 @@ class RegenerationRule:
 
 @dataclass(frozen=True, slots=True)
 class BelowHalfHealingRule:
+
     bonus: AnyValueRef
     subject: Subject
 
 
 @dataclass(frozen=True, slots=True)
 class ReceivedHealingRule:
+
     mechanic: DefenseMechanic
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
@@ -795,6 +895,7 @@ class ReceivedHealingRule:
 
 
 class DerivedStat(Enum):
+
     ABILITY_POWER = "ability_power"
     ATTACK_DAMAGE = "attack_damage"
     HEALTH = "health"
@@ -812,6 +913,7 @@ class DerivedStat(Enum):
 
 
 class StatBasis(Enum):
+
     BONUS_MANA = "bonus_mana"
     MAX_MANA = "max_mana"
     BONUS_HEALTH = "bonus_health"
@@ -822,6 +924,7 @@ class StatBasis(Enum):
 
 
 class StatAvailability(Enum):
+
     ALWAYS = "always"
     ASSUMED_ACTIVE = "assumed_active"
     BUILD_OPTION = "build_option"
@@ -829,6 +932,7 @@ class StatAvailability(Enum):
 
 @dataclass(frozen=True, slots=True)
 class StatConversionRule:
+
     basis: StatBasis
     granted: DerivedStat
     ratio: AnyValueRef | MeleeRangedSplit
@@ -840,6 +944,7 @@ class StatConversionRule:
 
 @dataclass(frozen=True, slots=True)
 class StatMultiplierRule:
+
     granted: DerivedStat
     share: AnyValueRef
     availability: StatAvailability
@@ -848,18 +953,21 @@ class StatMultiplierRule:
 
 @dataclass(frozen=True, slots=True)
 class PenetrationChannelRule:
+
     granted: DerivedStat
     availability: StatAvailability
     subject: Subject
 
 
 class RestrictedChannel(Enum):
+
     SUMMONER_SPELL_HASTE = "summoner_spell_haste"
     MINION_CLASS_ON_HIT = "minion_class_on_hit"
 
 
 @dataclass(frozen=True, slots=True)
 class RestrictedPacket:
+
     target_class: str
     damage_class: DamageClass
     mechanic: str
@@ -875,6 +983,7 @@ RESTRICTED_CHANNEL_PACKETS: dict[RestrictedChannel, RestrictedPacket | None] = {
 
 @dataclass(frozen=True, slots=True)
 class RestrictedChannelRule:
+
     channel: RestrictedChannel
     amount: AnyValueRef
     availability: StatAvailability
@@ -883,6 +992,7 @@ class RestrictedChannelRule:
 
 @dataclass(frozen=True, slots=True)
 class ResourceRestoreRule:
+
     granted: DerivedStat
     share_of_maximum: AnyValueRef
     duration: AnyValueRef
@@ -893,6 +1003,7 @@ class ResourceRestoreRule:
 
 @dataclass(frozen=True, slots=True)
 class ManaflowRule:
+
     granted: DerivedStat
     charge_interval: AnyValueRef
     bonus_mana_per_trigger: AnyValueRef
@@ -906,6 +1017,7 @@ class ManaflowRule:
 
 @dataclass(frozen=True, slots=True)
 class StackedStatRule:
+
     granted: DerivedStat
     per_stack: AnyValueRef | MeleeRangedSplit
     max_stacks: AnyValueRef | MeleeRangedSplit | None
@@ -919,6 +1031,7 @@ class StackedStatRule:
 
 @dataclass(frozen=True, slots=True)
 class FlatStatGrantRule:
+
     granted: DerivedStat
     amount: AnyValueRef | MeleeRangedSplit
     duration: AnyValueRef | None
@@ -930,6 +1043,7 @@ class FlatStatGrantRule:
 
 @dataclass(frozen=True, slots=True)
 class StatAuraRule:
+
     granted: DerivedStat
     reduction: AnyValueRef
     radius: AnyValueRef
@@ -939,6 +1053,7 @@ class StatAuraRule:
 
 @dataclass(frozen=True, slots=True)
 class ThresholdRegenRule:
+
     granted: DerivedStat
     bonus_health_threshold: AnyValueRef
     share_of_max_health: AnyValueRef
@@ -951,6 +1066,7 @@ class ThresholdRegenRule:
 
 @dataclass(frozen=True, slots=True)
 class UltimateRefundRule:
+
     base_ratio: AnyValueRef
     per_lethality_ratio: AnyValueRef
     trigger_window: AnyValueRef
@@ -960,6 +1076,7 @@ class UltimateRefundRule:
 
 @dataclass(frozen=True, slots=True)
 class ActiveWindowCastEconomyRule:
+
     resource_cost_multiplier: AnyValueRef
     basic_cooldown_progress_multiplier: AnyValueRef
     window: AnyValueRef
@@ -971,6 +1088,7 @@ DURABILITY_STATS: frozenset[DerivedStat] = frozenset({DerivedStat.HEALTH, Derive
 
 
 class DefenseMechanic(Enum):
+
     SHIELD_OF_DURAND = "shield_of_durand"
     NOXIAN_ENDURANCE = "noxian_endurance"
     NOXIAN_PERSISTENCE = "noxian_persistence"
@@ -999,6 +1117,7 @@ class DefenseMechanic(Enum):
 
 
 class DefenseField(Enum):
+
     MAGIC_SHIELD = "magic_shield"
     PHYSICAL_SHIELD = "physical_shield"
     GENERAL_SHIELD = "general_shield"
@@ -1057,6 +1176,7 @@ class DefenseField(Enum):
 
 
 class DefenseCombine(Enum):
+
     SET = "set"
     ADD = "add"
     MULTIPLY = "multiply"
@@ -1123,6 +1243,7 @@ DEFENSE_FIELD_COMBINE: dict[DefenseField, DefenseCombine] = {
 
 
 class DefenseExclusivity(Enum):
+
     NONE = "none"
     LIFELINE = "lifeline"
     ANNUL = "annul"
@@ -1130,11 +1251,13 @@ class DefenseExclusivity(Enum):
 
 
 class DefenseOption(Enum):
+
     STARTING_ICHORSHIELD = "starting_ichorshield"
     STASIS_ACTIVE_SECONDS = "stasis_active_seconds"
 
 
 class ShieldAbsorbs(Enum):
+
     ALL = "all"
     MAGIC = "magic"
     PHYSICAL = "physical"
@@ -1142,6 +1265,7 @@ class ShieldAbsorbs(Enum):
 
 @dataclass(frozen=True, slots=True)
 class OpeningDefenseRule:
+
     mechanic: DefenseMechanic
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
@@ -1151,6 +1275,7 @@ class OpeningDefenseRule:
 
 @dataclass(frozen=True, slots=True)
 class ThresholdDefenseRule:
+
     mechanic: DefenseMechanic
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
@@ -1162,6 +1287,7 @@ class ThresholdDefenseRule:
 
 @dataclass(frozen=True, slots=True)
 class CombatStateRule:
+
     mechanic: DefenseMechanic
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
@@ -1171,6 +1297,7 @@ class CombatStateRule:
 
 @dataclass(frozen=True, slots=True)
 class ReactiveRule:
+
     mechanic: DefenseMechanic
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
@@ -1181,6 +1308,7 @@ class ReactiveRule:
 
 
 class AllyProducer(Enum):
+
     EVERLASTING = "everlasting"
     LIFE_FROM_DEATH = "life_from_death"
     STARLIT_GRACE = "starlit_grace"
@@ -1211,6 +1339,7 @@ class AllyProducer(Enum):
 
 
 class PacketKind(Enum):
+
     HEAL = "heal"
     SHIELD = "shield"
     TEMPORARY_HEALTH = "temporary_health"
@@ -1236,6 +1365,7 @@ def is_denial_receipt(packet: Mapping[str, object]) -> bool:
 
 
 class PacketTrigger(Enum):
+
     FIGHT_START = "fight_start"
     BASIC_ATTACK = "basic_attack"
     CROWD_CONTROL = "crowd_control"
@@ -1247,6 +1377,7 @@ class PacketTrigger(Enum):
 
 
 class Recipients(Enum):
+
     SELF = "self"
     SELECTED_ALLY = "selected_ally"
     OTHER_ALLY = "other_ally"
@@ -1259,6 +1390,7 @@ class Recipients(Enum):
 
 
 class Persistence(Enum):
+
     SINGLE_MOMENT = "single_moment"
     TIMED_WINDOW = "timed_window"
     PERSISTENT_AURA = "persistent_aura"
@@ -1266,17 +1398,20 @@ class Persistence(Enum):
 
 @dataclass(frozen=True, slots=True)
 class PacketSpec:
+
     kind: PacketKind
     recipients: Recipients
 
 
 class LevelSubject(Enum):
+
     HOLDER = "your level"
     RECIPIENT = "target's level"
 
 
 @dataclass(frozen=True, slots=True)
 class DeclaredRamp:
+
     min_key: str
     max_key: str
     subject: LevelSubject
@@ -1284,6 +1419,7 @@ class DeclaredRamp:
 
 @dataclass(frozen=True, slots=True)
 class LevelRamp:
+
     reference: LevelValueRef
     subject: LevelSubject
 
@@ -1294,6 +1430,7 @@ class LevelRamp:
 
 @dataclass(frozen=True, slots=True)
 class AllyPacketRule:
+
     producer: AllyProducer
     trigger: PacketTrigger
     packets: tuple[PacketSpec, ...]
@@ -1408,6 +1545,7 @@ DEFENSE_PAYLOAD_TYPES: tuple[type[DefensePayload], ...] = get_args(DefensePayloa
 
 @dataclass(frozen=True, slots=True)
 class BehaviorRule:
+
     family: RuleFamily
     owner: str
     mechanic_id: str
@@ -1418,11 +1556,41 @@ class BehaviorRule:
 
 
 def validate_rule(rule: BehaviorRule) -> None:
-    pass
+    if not rule.owner.strip():
+        raise ValueError("a BehaviorRule names an owner")
+    if not rule.mechanic_id.strip():
+        raise ValueError(f"{rule.owner!r}: a BehaviorRule names a mechanic_id")
+    declared = PAYLOAD_FAMILY.get(type(rule.payload))
+    if declared is None:
+        raise ValueError(
+            f"{rule.mechanic_id}: {type(rule.payload).__name__} is not a declared "
+            "payload type; add it to PAYLOAD_FAMILY in the slice that migrates "
+            "its family"
+        )
+    if declared is not rule.family:
+        raise ValueError(
+            f"{rule.mechanic_id}: payload {type(rule.payload).__name__} belongs to " f"{declared.value}, not {rule.family.value}"
+        )
+    if not isinstance(rule.compilability, COMPILABILITY_TYPES):
+        raise ValueError(f"{rule.mechanic_id}: compilability is not declared")
+    _validate_policy_types(rule)
+    _validate_payload(rule)
+
+
+def _validate_payload(rule: BehaviorRule) -> None:
+    payload = rule.payload
+    validate = PAYLOAD_VALIDATORS.get(type(payload))
+    if validate is None:
+        raise ValueError(
+            f"{rule.mechanic_id}: {type(payload).__name__} has no structural "
+            "reading; add it to PAYLOAD_VALIDATORS beside its PAYLOAD_FAMILY row"
+        )
+    validate(rule, payload)
 
 
 @dataclass(frozen=True, slots=True)
 class PayloadStructure:
+
     formula: bool = False
     required: tuple[str, ...] = ()
     optional: tuple[str, ...] = ()
@@ -1440,11 +1608,201 @@ STRIKE_PAYLOAD_STRUCTURE: dict[type, PayloadStructure] = {
     ),
 }
 
+
+def _validate_structure(rule: BehaviorRule, payload: RulePayload) -> None:
+    structure = STRIKE_PAYLOAD_STRUCTURE[type(payload)]
+    if structure.formula:
+        _validate_formula(rule, payload.formula)
+    for names, optional in ((structure.required, False), (structure.optional, True)):
+        if names:
+            _validate_refs(rule, {name: getattr(payload, name) for name in names}, optional=optional)
+
+
 PERIODIC_CADENCE_FIELDS: dict[PeriodicCadence, frozenset[str]] = {
     PeriodicCadence.REFRESHED_BURN: frozenset({"duration"}),
     PeriodicCadence.CONTINUOUS_AURA: frozenset(),
     PeriodicCadence.FIXED_INTERVAL: frozenset({"aoe_range_units", "self_heal_share"}),
 }
+
+
+def _validate_cooldown_proc(rule: BehaviorRule, payload: CooldownProcRule) -> None:
+    _validate_formula(rule, payload.formula)
+    _validate_refs(rule, {"cooldown": payload.cooldown})
+    _validate_refs(rule, {"attack_cooldown_refund": payload.attack_cooldown_refund}, optional=True)
+    for name in ("repeat_on_cooldown", "is_ability_damage", "basic_damage", "late_phase"):
+        if not isinstance(getattr(payload, name), bool):
+            raise ValueError(f"{rule.mechanic_id}: {name} is a declared bool with no default")
+    if (payload.threshold is not None) != (payload.trigger is ProcTrigger.DAMAGE_THRESHOLD):
+        raise ValueError(
+            f"{rule.mechanic_id}: a damage-threshold trigger carries its share "
+            "and window, and no other trigger may; the two are one statement"
+        )
+
+
+def _validate_spellblade(rule: BehaviorRule, payload: SpellbladeRule) -> None:
+    _validate_formula(rule, payload.formula)
+    _validate_refs(rule, {"cooldown": payload.cooldown, "weave_delay": payload.weave_delay})
+    _validate_refs(
+        rule,
+        {
+            "bonus_attack_speed_percent": payload.bonus_attack_speed_percent,
+            "mana_restore_base_ad_ratio": payload.mana_restore_base_ad_ratio,
+            "mana_restore_crit_ratio": payload.mana_restore_crit_ratio,
+            "self_heal_ap_ratio": payload.self_heal_ap_ratio,
+            "self_heal_bonus_health_ratio": payload.self_heal_bonus_health_ratio,
+        },
+        optional=True,
+    )
+    for pair in (
+        (payload.mana_restore_base_ad_ratio, payload.mana_restore_crit_ratio),
+        (payload.self_heal_ap_ratio, payload.self_heal_bonus_health_ratio),
+    ):
+        if (pair[0] is None) != (pair[1] is None):
+            raise ValueError(
+                f"{rule.mechanic_id}: a sibling mechanic is declared whole or " "not at all; half of one is a parse that dropped a number"
+            )
+
+
+def _validate_periodic(rule: BehaviorRule, payload: PeriodicRule) -> None:
+    _validate_formula(rule, payload.formula)
+    _validate_refs(rule, {"interval": payload.interval})
+    allowed = PERIODIC_CADENCE_FIELDS[payload.cadence]
+    optional = {"duration": payload.duration, "aoe_range_units": payload.aoe_range_units, "self_heal_share": payload.self_heal_share}
+    _validate_refs(rule, optional, optional=True)
+    for name, value in optional.items():
+        if value is not None and name not in allowed:
+            raise ValueError(
+                f"{rule.mechanic_id}: a {payload.cadence.value} strike declares " f"{name}, which belongs to a different cadence"
+            )
+    if payload.cadence is PeriodicCadence.REFRESHED_BURN and payload.duration is None:
+        raise ValueError(f"{rule.mechanic_id}: a burn is a window one hit re-arms and has to " "say how long that window is")
+
+
+def _validate_refs(rule: BehaviorRule, fields: Mapping[str, object], *, optional: bool = False) -> None:
+    for name, value in fields.items():
+        if optional and value is None:
+            continue
+        if not isinstance(value, VALUE_REF_TYPES):
+            raise ValueError(
+                f"{rule.mechanic_id}: {name} is a sourced reference, never a "
+                "number in the declaration" + (" (or None where the mechanic has none)" if optional else "")
+            )
+
+
+def _validate_swing_schedule(rule: BehaviorRule, payload: SwingScheduleRule) -> None:
+    stacks, window = payload.decaying_stacks, payload.refunded_window
+    if stacks is None and window is None:
+        raise ValueError(
+            f"{rule.mechanic_id}: a swing schedule declares a ramp, a re-armed "
+            "window or both; one that schedules neither is a dropped key group "
+            "rather than an item whose attacks land at the ordinary rate"
+        )
+    if stacks is not None:
+        _validate_refs(rule, {"per_stack": stacks.per_stack, "max_stacks": stacks.max_stacks, "stack_duration": stacks.stack_duration})
+    if window is not None:
+        _validate_refs(
+            rule,
+            {
+                "bonus_attack_speed_percent": window.bonus_attack_speed_percent,
+                "duration": window.duration,
+                "cooldown": window.cooldown,
+                "refund_per_attack": window.refund_per_attack,
+                "refund_per_crit": window.refund_per_crit,
+            },
+        )
+
+
+def _validate_formula(rule: BehaviorRule, formula: DamageFormula) -> None:
+    for term in formula.terms:
+        if not isinstance(term, Term):
+            raise ValueError(f"{rule.mechanic_id}: a formula holds Terms")
+        if not isinstance(term.basis, Basis):
+            raise ValueError(f"{rule.mechanic_id}: a term says what it is a share of")
+        if not isinstance(term.coefficient, (*VALUE_REF_TYPES, MeleeRangedSplit, LevelSteppedRate)):
+            raise ValueError(f"{rule.mechanic_id}: a term's coefficient is a sourced " "reference, never a number in the declaration")
+
+
+def _validate_secondary_target(rule: BehaviorRule, payload: SecondaryTargetRule) -> None:
+    for field_name in ("max_targets", "damage_share"):
+        if not isinstance(getattr(payload, field_name), VALUE_REF_TYPES):
+            raise ValueError(f"{rule.mechanic_id}: {field_name} is a sourced reference")
+
+
+def _validate_defense(rule: BehaviorRule, payload: RulePayload) -> None:
+    if not isinstance(payload.mechanic, DefenseMechanic):
+        raise ValueError(f"{rule.mechanic_id}: a defence names one DefenseMechanic")
+    for field in payload.writes:
+        if field not in DEFENSE_FIELD_COMBINE:
+            raise ValueError(f"{rule.mechanic_id}: {field!r} is not a defensive field with a " "declared combine rule")
+    for index, reference in enumerate(payload.values):
+        if not isinstance(reference, VALUE_REF_TYPES):
+            raise ValueError(f"{rule.mechanic_id}: value {index} is a sourced reference, " "never a number in the declaration")
+    if isinstance(payload, ThresholdDefenseRule):
+        _validate_refs(rule, {"threshold": payload.threshold, "duration": payload.duration}, optional=True)
+    if isinstance(payload, ReactiveRule) and not isinstance(payload.trigger, TriggerEvent):
+        raise ValueError(f"{rule.mechanic_id}: a reactive defence says what arms it")
+
+
+def _validate_ally_packet(rule: BehaviorRule, payload: AllyPacketRule) -> None:
+    if not payload.packets:
+        raise ValueError(f"{rule.mechanic_id}: a producer that emits no packet is an item " "that quietly does nothing")
+    kinds: list[PacketKind] = []
+    for spec in payload.packets:
+        if not isinstance(spec, PacketSpec):
+            raise ValueError(f"{rule.mechanic_id}: packets holds PacketSpecs")
+        if not isinstance(spec.kind, PacketKind) or not isinstance(spec.recipients, Recipients):
+            raise ValueError(f"{rule.mechanic_id}: a packet names a kind and its recipients")
+        if spec.kind in kinds:
+            raise ValueError(f"{rule.mechanic_id}: declares {spec.kind.value} twice; one kind " "is one declared packet")
+        kinds.append(spec.kind)
+    _validate_secondary_recipients(rule, payload)
+    if not payload.values:
+        raise ValueError(f"{rule.mechanic_id}: a producer declares the numbers it reads")
+    for reference in payload.values:
+        if not isinstance(reference, VALUE_REF_TYPES):
+            raise ValueError(f"{rule.mechanic_id}: values holds sourced references, never " "numbers in the declaration")
+    _validate_ramp_subjects(rule, payload)
+
+
+def _validate_ramp_subjects(rule: BehaviorRule, payload: AllyPacketRule) -> None:
+    for ramp in payload.ramps:
+        if not isinstance(ramp, LevelRamp) or not isinstance(ramp.subject, LevelSubject):
+            raise ValueError(f"{rule.mechanic_id}: a level ramp names its two ends and " "whose level reads it")
+    declared = sorted((ramp.reference.min_key, ramp.reference.max_key) for ramp in payload.ramps)
+    scaled = sorted((reference.min_key, reference.max_key) for reference in payload.values if isinstance(reference, LevelValueRef))
+    if declared != scaled:
+        raise ValueError(
+            f"{rule.mechanic_id}: level ramps {declared} and level-scaled "
+            f"values {scaled} disagree; a ramp with no declared subject is a "
+            "number read at a guessed level"
+        )
+
+
+def _validate_secondary_recipients(rule: BehaviorRule, payload: AllyPacketRule) -> None:
+    primary = payload.packets[0].recipients
+    others = {spec.recipients for spec in payload.packets if spec.recipients is not primary}
+    if len(others) > 1:
+        raise ValueError(
+            f"{rule.mechanic_id}: reaches {len(others) + 1} recipient classes and "
+            "secondary_target names one; a third class needs its own declared axis"
+        )
+    if not others:
+        if payload.secondary_target is not None:
+            raise ValueError(f"{rule.mechanic_id}: every packet lands on {primary.value} and " "the rule still declares a secondary_target")
+        return
+    (second,) = others
+    if payload.secondary_target is not second:
+        raise ValueError(
+            f"{rule.mechanic_id}: emits to {second.value} beside {primary.value} "
+            f"and declares secondary_target={payload.secondary_target}; the "
+            "second class a producer reaches is declared, never inferred (D-50)"
+        )
+
+
+def _validate_shred_payload(rule: BehaviorRule, payload: ResistanceShredRule) -> None:
+    if payload.subject is not Subject.TARGET:
+        raise ValueError(f"{rule.mechanic_id}: a resistance shred acts on the target's " "resistances; no other subject has any to reduce")
+
 
 SUSTAIN_PAYLOAD_REFERENCES: dict[type, tuple[str, ...]] = {
     SustainStatRule: ("percent",),
@@ -1457,6 +1815,7 @@ SUSTAIN_PAYLOAD_REFERENCES: dict[type, tuple[str, ...]] = {
 }
 
 SUSTAIN_VALUE_PAYLOADS: tuple[type, ...] = tuple(SUSTAIN_PAYLOAD_REFERENCES)
+
 
 STAT_DERIVATION_REQUIRED_REFERENCES: dict[type, tuple[str, ...]] = {
     StatConversionRule: ("ratio",),
@@ -1502,9 +1861,215 @@ STAT_DERIVATION_UNGRANTED_PAYLOADS: tuple[type, ...] = (UltimateRefundRule, Acti
 
 STAT_CHANNEL_PAYLOADS: tuple[type, ...] = (PenetrationChannelRule, RestrictedChannelRule)
 
+
+def _validate_stat_reference(rule: BehaviorRule, name: str, value: object, *, optional: bool) -> None:
+    if optional and value is None:
+        return
+    if isinstance(value, MeleeRangedSplit):
+        _validate_refs(rule, {f"{name}.melee": value.melee, f"{name}.ranged": value.ranged})
+        return
+    _validate_refs(rule, {name: value}, optional=optional)
+
+
+def _validate_stat_derivation(rule: BehaviorRule, payload: RulePayload) -> None:
+    if not isinstance(payload.availability, StatAvailability):
+        raise ValueError(
+            f"{rule.mechanic_id}: a stat derivation declares when the stat is "
+            "in the block the engines read; an undeclared availability is the "
+            "assumed-active claim this family exists to make visible"
+        )
+    expected = Subject.TARGET if isinstance(payload, STAT_DERIVATION_TARGET_PAYLOADS) else Subject.HOLDER
+    if payload.subject is not expected:
+        raise ValueError(f"{rule.mechanic_id}: a stat derivation acts on {expected.value}; " "only an aura reduces a stat on somebody else")
+    if isinstance(payload, StatConversionRule) and not isinstance(payload.basis, StatBasis):
+        raise ValueError(f"{rule.mechanic_id}: a conversion names the stat it reads")
+    if isinstance(payload, RestrictedChannelRule) and not isinstance(payload.channel, RestrictedChannel):
+        raise ValueError(
+            f"{rule.mechanic_id}: a restricted channel names the channel its "
+            "number reaches; an unnamed one is the mis-channelling the "
+            "declaration exists to refuse"
+        )
+    if not isinstance(payload, STAT_DERIVATION_UNGRANTED_PAYLOADS) and not isinstance(getattr(payload, "granted", None), DerivedStat):
+        raise ValueError(f"{rule.mechanic_id}: a stat derivation names the stat it grants")
+    if isinstance(payload, ManaflowRule) and payload.transform_bonus_mana is not None and payload.max_charges is None:
+        raise ValueError(
+            f"{rule.mechanic_id}: a manaflow ledger that transforms declares "
+            "the charge ceiling it transforms at; a transform with no ceiling "
+            "is a parse that dropped a key"
+        )
+    for name in STAT_DERIVATION_REQUIRED_REFERENCES[type(payload)]:
+        _validate_stat_reference(rule, name, getattr(payload, name), optional=False)
+    for name in STAT_DERIVATION_OPTIONAL_REFERENCES[type(payload)]:
+        _validate_stat_reference(rule, name, getattr(payload, name), optional=True)
+
+
+def _validate_sustain(rule: BehaviorRule, payload: RulePayload) -> None:
+    if payload.subject is not Subject.HOLDER:
+        raise ValueError(
+            f"{rule.mechanic_id}: a sustain rule puts health back on the holder "
+            "and declares no other subject; a heal aimed elsewhere is an ally "
+            "packet"
+        )
+    if isinstance(payload, SustainStatRule):
+        if not isinstance(payload.stat, SustainStat):
+            raise ValueError(f"{rule.mechanic_id}: a stat grant says which vampirism stat it feeds")
+        _validate_saturating_grant(rule, payload)
+        return
+    _validate_refs(rule, {name: getattr(payload, name) for name in SUSTAIN_PAYLOAD_REFERENCES[type(payload)]})
+
+
+def _validate_saturating_grant(rule: BehaviorRule, payload: SustainStatRule) -> None:
+    if isinstance(payload.percent, MeleeRangedSplit):
+        _validate_refs(rule, {"percent.melee": payload.percent.melee, "percent.ranged": payload.percent.ranged})
+    else:
+        _validate_refs(rule, {"percent": payload.percent})
+    if payload.arms_at is not None:
+        _validate_refs(rule, {"arms_at.per_second": payload.arms_at.per_second, "arms_at.maximum": payload.arms_at.maximum})
+
+
+def _validate_damage_routing(rule: BehaviorRule, payload: ExecuteRule | ShieldBypassRule) -> None:
+    if not isinstance(payload.typing, Typing):
+        raise ValueError(f"{rule.mechanic_id}: typing is not declared (D-04)")
+    if payload.subject is not Subject.TARGET:
+        raise ValueError(f"{rule.mechanic_id}: a routing rule changes where damage lands on " "the target and has no other subject")
+
+
+def _validate_crit_profile(rule: BehaviorRule, payload: CritDamageBonusRule | ForcedCritRule) -> None:
+    if not isinstance(payload.typing, Typing):
+        raise ValueError(f"{rule.mechanic_id}: typing is not declared (D-04)")
+    if payload.subject is not Subject.HOLDER:
+        raise ValueError(f"{rule.mechanic_id}: a crit profile changes the holder's own " "critical strikes and has no other subject")
+    if isinstance(payload, CritDamageBonusRule):
+        _validate_refs(rule, {"bonus": payload.bonus})
+        return
+    if not isinstance(payload.occurrence, CritOccurrence):
+        raise ValueError(f"{rule.mechanic_id}: a forced crit says which strike it lands on")
+    _validate_refs(rule, {"reduced_ratio": payload.reduced_ratio, "cooldown": payload.cooldown})
+    if payload.heal is None:
+        return
+    if not isinstance(payload.heal, ForcedCritHeal):
+        raise ValueError(f"{rule.mechanic_id}: heal is not a ForcedCritHeal")
+    _validate_refs(
+        rule,
+        {
+            "heal.base_ad_ratio": payload.heal.base_ad_ratio,
+            "heal.base_ad_ratio_ranged": payload.heal.base_ad_ratio_ranged,
+            "heal.missing_health_ratio": payload.heal.missing_health_ratio,
+            "heal.temporary_health_duration": payload.heal.temporary_health_duration,
+        },
+    )
+
+
+def _validate_execute(rule: BehaviorRule, payload: ExecuteRule) -> None:
+    _validate_damage_routing(rule, payload)
+    _validate_refs(rule, {"threshold": payload.threshold})
+
+
+def _validate_shield_bypass(rule: BehaviorRule, payload: RulePayload) -> None:
+    _validate_damage_routing(rule, payload)
+    if not isinstance(payload.fraction, MeleeRangedSplit):
+        raise ValueError(f"{rule.mechanic_id}: a shield bypass pays melee and ranged " "holders differently and declares both")
+    _validate_refs(
+        rule, {"fraction.melee": payload.fraction.melee, "fraction.ranged": payload.fraction.ranged, "duration": payload.duration}
+    )
+    if not isinstance(payload.trigger, TriggerEvent):
+        raise ValueError(f"{rule.mechanic_id}: a shield bypass says what opens its window")
+
+
+def _validate_cooldown_refund(rule: BehaviorRule, payload: RulePayload) -> None:
+    _validate_refs(rule, {"refund_fraction": payload.refund_fraction})
+    if not isinstance(payload.trigger, TriggerEvent):
+        raise ValueError(f"{rule.mechanic_id}: a cooldown refund names the event that refunds it")
+
+
+def _validate_amp_axes(rule: BehaviorRule, payload: RulePayload) -> None:
+    if not isinstance(payload.activation, ACTIVATION_TYPES):
+        raise ValueError(f"{rule.mechanic_id}: activation is not in the union")
+    if not isinstance(payload.consumption, CONSUMPTION_TYPES):
+        raise ValueError(f"{rule.mechanic_id}: consumption is not in the union")
+    if not isinstance(payload.magnitude, MAGNITUDE_TYPES):
+        raise ValueError(f"{rule.mechanic_id}: magnitude is not in the union")
+    if not isinstance(payload.typing, Typing):
+        raise ValueError(f"{rule.mechanic_id}: typing is not declared (D-04)")
+    if not isinstance(payload.bonus_typing, BonusTyping):
+        raise ValueError(f"{rule.mechanic_id}: bonus_typing must say what the bonus lands as")
+
+
+def _validate_delta_amp(rule: BehaviorRule, payload: RulePayload) -> None:
+    _validate_amp_axes(rule, payload)
+    if isinstance(payload.lane_chain_rank, bool) or not isinstance(payload.lane_chain_rank, int):
+        raise ValueError(f"{rule.mechanic_id}: lane_chain_rank must be an int")
+    if not 0 <= payload.lane_chain_rank < len(AMP_CHAIN_ORDER):
+        raise ValueError(f"{rule.mechanic_id}: lane_chain_rank {payload.lane_chain_rank} names no " "slot in AMP_CHAIN_ORDER")
+
+
 PayloadValidator = Callable[[BehaviorRule, RulePayload], None]
 
-PAYLOAD_VALIDATORS: dict[type, object] = {}
+PAYLOAD_VALIDATORS: dict[type, PayloadValidator] = {
+    **dict.fromkeys(DEFENSE_PAYLOAD_TYPES, _validate_defense),
+    **dict.fromkeys(STRIKE_PAYLOAD_STRUCTURE, _validate_structure),
+    **dict.fromkeys(SUSTAIN_VALUE_PAYLOADS, _validate_sustain),
+    **dict.fromkeys(STAT_DERIVATION_PAYLOADS, _validate_stat_derivation),
+    **dict.fromkeys((CritDamageBonusRule, ForcedCritRule), _validate_crit_profile),
+    AllyPacketRule: _validate_ally_packet,
+    SwingScheduleRule: _validate_swing_schedule,
+    CooldownProcRule: _validate_cooldown_proc,
+    SpellbladeRule: _validate_spellblade,
+    PeriodicRule: _validate_periodic,
+    SecondaryTargetRule: _validate_secondary_target,
+    ResistanceShredRule: _validate_shred_payload,
+    ExecuteRule: _validate_execute,
+    ShieldBypassRule: _validate_shield_bypass,
+    AttackCooldownRefundRule: _validate_cooldown_refund,
+    DeltaAmpRule: _validate_delta_amp,
+    PartAmpRule: _validate_amp_axes,
+}
+
+POLICY_IDENTIFIER_FIELDS: frozenset[str] = frozenset({"owner", "mechanic_id", "reason", "url", "revision_id", "revision_timestamp"})
+
+
+class PolicyWalk(NamedTuple):
+
+    sites: tuple[tuple[str, object], ...]
+    identifiers: tuple[tuple[str, str], ...]
+
+
+def _walk_policy(value: object, path: str, sites: list[tuple[str, object]], identifiers: list[tuple[str, str]]) -> None:
+    if is_value_reference(value):
+        return
+    if isinstance(value, (tuple, list, frozenset, set)):
+        for member in value:
+            sites.append((f"{path}[]", member))
+            _walk_policy(member, f"{path}[]", sites, identifiers)
+        return
+    if not is_dataclass(value) or isinstance(value, type):
+        return
+    for spec in dataclass_fields(value):
+        child = getattr(value, spec.name)
+        site = f"{path}.{spec.name}" if path else spec.name
+        if spec.name in POLICY_IDENTIFIER_FIELDS:
+            identifiers.append((type(value).__name__, spec.name))
+            continue
+        sites.append((site, child))
+        _walk_policy(child, site, sites, identifiers)
+
+
+def policy_walk(rule: BehaviorRule) -> PolicyWalk:
+    sites: list[tuple[str, object]] = []
+    identifiers: list[tuple[str, str]] = []
+    _walk_policy(rule, "", sites, identifiers)
+    return PolicyWalk(tuple(sites), tuple(identifiers))
+
+
+def _validate_policy_types(rule: BehaviorRule) -> None:
+    for site, value in policy_walk(rule).sites:
+        if callable(value) or isinstance(value, (dict, str)):
+            raise ValueError(
+                f"{rule.mechanic_id}: policy field {site} holds a "
+                f"{type(value).__name__}; every policy axis is a closed union "
+                "or a ValueRef, and the identifier and citation fields are the "
+                f"named exceptions {sorted(POLICY_IDENTIFIER_FIELDS)}"
+            )
 
 
 def is_value_reference(value: object) -> bool:
@@ -1512,6 +2077,7 @@ def is_value_reference(value: object) -> bool:
 
 
 class KernelField(NamedTuple):
+
     name: str
     value: float | int | bool | str
     lane: EngineLane
@@ -1520,6 +2086,7 @@ class KernelField(NamedTuple):
 
 @dataclass(frozen=True, slots=True)
 class FightFacts:
+
     level: int
     fight_duration_seconds: float
     target_bonus_health: float
@@ -1528,6 +2095,7 @@ class FightFacts:
 
 @dataclass(frozen=True, slots=True)
 class BuildContext:
+
     level: int
     owner: str
     data_version: int
@@ -1538,6 +2106,7 @@ class BuildContext:
 
 @dataclass(frozen=True, slots=True)
 class DefenseSubject:
+
     level: int
     stats: Mapping[str, float]
     options: Mapping[str, Mapping[str, int | float]]
@@ -1564,6 +2133,7 @@ class DefenseSubject:
 
 @dataclass(frozen=True, slots=True)
 class DefenseOutcome:
+
     fields: tuple[KernelField, ...]
     notes: tuple[str, ...]
 
@@ -1612,6 +2182,7 @@ def flat_fields(
 
 
 class CompiledSlot:
+
     __slots__ = ()
     rule: BehaviorRule
     fields: tuple[KernelField, ...]
@@ -1635,6 +2206,7 @@ __all__ = [
     "PAYLOAD_FAMILY",
     "PAYLOAD_VALIDATORS",
     "PERIODIC_CADENCE_FIELDS",
+    "POLICY_IDENTIFIER_FIELDS",
     "RESTRICTED_CHANNEL_PACKETS",
     "RULE_FAMILY_COUNT",
     "SCALING_TYPES",
@@ -1727,6 +2299,7 @@ __all__ = [
     "PeriodicRule",
     "Persist",
     "Persistence",
+    "PolicyWalk",
     "Pool",
     "PostMitigationHealRule",
     "Probe",
@@ -1795,6 +2368,7 @@ __all__ = [
     "is_denial_receipt",
     "is_packet_kind",
     "is_value_reference",
+    "policy_walk",
     "sole_declaration",
     "sole_declared",
     "validate_rule",

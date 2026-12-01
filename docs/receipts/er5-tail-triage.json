@@ -1,9 +1,0 @@
-{
- "candidates_by_module": {},
- "totals": {
-  "ADJUDICATED": 22,
-  "NOT_A_ROW_FIELD": 412,
-  "NOT_A_ROW_RECEIVER": 102,
-  "TOLERANCE_CONTRACT": 145
- }
-}

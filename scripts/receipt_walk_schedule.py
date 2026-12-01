@@ -341,21 +341,12 @@ def population_size(node: object) -> int:
 
 
 def registered_lanes(family: str) -> set[str]:
-    """The lanes ``INTERPRETERS`` already holds an interpreter of *family* in.
-
-    Read from the registry, the one place a family's served lanes are written.
-    """
+    """The lanes ``INTERPRETERS`` already holds an interpreter of *family* in."""
     return {lane.value for declared, lane in interpreters.INTERPRETERS if declared.value == family}
 
 
 def priced_rows(result: Mapping[str, Any]) -> frozenset[str]:
-    """The breakdown rows a fight's own ``total_damage`` holds.
-
-    Exact rather than heuristic: summing ``total_damage`` over these rows
-    reproduces the fight's own, which :mod:`tests.test_receipt_walk_schedule`
-    asserts.  An ``informational`` row publishes a difference a priced row
-    already holds; a row with no ``total_damage`` is not damage.
-    """
+    """The breakdown rows a fight's own ``total_damage`` holds."""
     return frozenset(
         key
         for key, entry in (result.get("breakdown") or {}).items()
@@ -412,22 +403,7 @@ def _probe_rows(champion: str, items: Sequence[str]) -> frozenset[str]:
 
 
 def authored_rows(owners: Sequence[str], covering: Sequence[str]) -> tuple[str, ...]:
-    """Which priced pair-engine rows *owners*' declarations author.
-
-    Ablation, over two domains, and the union of what both find.
-
-    The first is the **covering population**: every committed coupled
-    scenario putting one of this family's
-    owners on a participant, run pair fight by pair fight with the family's
-    items on and off.  A row present with them and absent without them is a
-    row this family authors.
-
-    The second is one probe per owner, on a ranged and a melee champion, which
-    makes a zero a claim about the FAMILY rather than about the scenarios that
-    happen to hold it.  Two of ``crit_profile``'s three owners are equipped by
-    no covering scenario, so without the probes a row they authored would be
-    invisible to the check meant to reopen the closed row.
-    """
+    """Which priced pair-engine rows *owners*' declarations author."""
     held = frozenset(owners)
     found: set[str] = set()
     by_name = {scenario.name: scenario for scenario in golden_snapshot.COUPLED_SCENARIOS}
@@ -445,17 +421,7 @@ def authored_rows(owners: Sequence[str], covering: Sequence[str]) -> tuple[str, 
 
 
 def _subjects(family: str, owners: Sequence[str]) -> tuple[str, ...]:
-    """Each declaration's declared ``Subject``, or ``undeclared`` for none.
-
-    The umbrella's semantic-authority rule decides authority by what a rule's
-    inputs and effects reach, and the catalog already declares that per
-    payload.  ``Subject.HOLDER`` is a pair-local fold into the holder's own
-    rows; ``Subject.TARGET`` lands on a shared defender every roster
-    participant meets; a payload declaring no subject at all writes
-    ``DefenseField``s the defence resolver owns, and the subject's live state
-    under combined fire is a roster input by that rule's own words.  So this
-    is read rather than judged.
-    """
+    """Each declaration's declared ``Subject``, or ``undeclared`` for none."""
     return tuple(
         sorted(
             (rule.payload.subject.value if isinstance(getattr(rule.payload, "subject", None), Subject) else "undeclared")
@@ -490,12 +456,7 @@ def _cross_participant_halves(owners: Sequence[str]) -> dict[str, list[str]]:
 
 
 def _kernel_mechanisms() -> dict[str, frozenset[str]]:
-    """Every mechanism a named delivery may land in, read from the kernel.
-
-    A rider family :data:`~..program.events.RIDER_KINDS` declares, or a field
-    of a kernel record, each read off its declaring object so a mechanism
-    that leaves the kernel stops resolving on the commit that removes it.
-    """
+    """Every mechanism a named delivery may land in, read from the kernel."""
     return {
         "program.events": frozenset(kind.__name__ for kind in events.RIDER_KINDS),
         "survival.typed_action.SurvivalAction": frozenset(ACTION_FIELDS),
@@ -831,14 +792,7 @@ def _family_member(family: str) -> interpreters.RuleFamily:
 
 
 def _probe_subject(owners: Sequence[str]) -> DefenseSubject:
-    """The subject the resolver is run against to see what a declaration writes.
-
-    Every declared :class:`DefenseOption` is armed for every owner, read off
-    the enum rather than listed.  A gated defence pays nothing without its
-    input by design, so an unarmed probe would report the two stasis
-    declarations writing no field at all -- and "writes nothing" is exactly the
-    answer the consumption check below must not get for the wrong reason.
-    """
+    """The subject the resolver is run against to see what a declaration writes."""
     options = {owner: {option.value: 1.0 for option in DefenseOption} for owner in owners}
     return DefenseSubject(level=PROBE_LEVEL, stats=PROBE_LEVEL_STATS, options=options, option_value=option_reader(options))
 

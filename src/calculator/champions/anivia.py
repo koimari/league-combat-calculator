@@ -6,7 +6,6 @@ from .contract_vocabulary import coverage
 from .engine import SlotCtx, build_parser
 from .inputs import champion_stat
 from .module_helpers import no_damage_slot, ranked_slot
-from .slot_cc import CC_PER_PART
 from .slot_entries import damage_entry
 from .slot_extract import ability_name, extract_named
 from .slotlib import simple_damage
@@ -58,13 +57,13 @@ def starting_revive_defense(level: int, stats: dict[str, float]) -> dict[str, fl
 
 
 SLOTS = {
-    "Q": simple_damage(attr="Total Magic Damage", dmg_type="magic"),
+    "Q": simple_damage(attr="Total Magic Damage", dmg_type="magic", event_order_certified="single_hit"),
     "W": _crystallize,
     "E": simple_damage(attr="Enhanced Damage", dmg_type="magic", event_order_certified="single_hit"),
     "R": _glacial_storm,
 }
 
-MODULE_CC = {"E": "none", "Q": CC_PER_PART, "W": "knockback", "R": CC_PER_PART}
+MODULE_CC = {"E": "none", "Q": "stun", "W": "knockback", "R": "slow"}
 
 parse_abilities = build_parser(SLOTS, "Anivia", cc_kinds=MODULE_CC)
 

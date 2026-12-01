@@ -8,12 +8,11 @@ from ..damage_event_row import event_damage as _row_damage
 from .engine import ONHIT, SlotCtx
 from .healing_contract import SelfHealCtx, self_healing_rule
 from .inputs import champion_stat
-from .module_helpers import ability_slot, at_level
+from .module_helpers import ability_slot, at_level, ranked_slot
 from .packet_module import build_packet_module
 from .slot_cc import CC_PER_PART
 from .slot_entries import ability_on_hit_entry, damage_entry
 from .slot_extract import ability_name, extract_cooldown, extract_named
-from .slotlib import simple_damage
 from .stat_grants import with_attack_speed_window
 
 PACKET_SHA256 = "c39efd0eac006d4b59799a0b3c5de44ef6ec31f9f9a23bea7ab8a25d2f4ccf64"
@@ -82,17 +81,27 @@ def _wind_becomes_lightning(ctx: SlotCtx, ability: dict[str, Any]) -> dict[str, 
     return entry
 
 
+@ranked_slot
+def _three_talon_strike(ctx: SlotCtx, ability: dict[str, Any], rank: int) -> dict[str, Any] | None:
+    total = extract_named(ability, "Total Bonus Physical Damage", rank, ctx.stats, ctx.target)
+    per_hit = total / 3.0
+    entry = damage_entry(ability_name(ability), rank, extract_cooldown(ability, rank), total, "physical")
+    entry["parts"] = (
+        DamagePart(
+            "physical", per_hit, count=2, time_offset=0.0, hit_interval=0.0, crit_effectiveness=_Q_CRIT_EFFECTIVENESS, cc_kind="none"
+        ),
+        DamagePart("physical", per_hit, count=1, time_offset=0.0, crit_effectiveness=_Q_CRIT_EFFECTIVENESS, cc_kind="knockup"),
+    )
+    return entry
+
+
 MODULE_CC = {"W": "slow", "E": "slow", "R": "none", "P": "none", "Q": CC_PER_PART}
 
 parse_abilities, SLOTS, ASSUMPTIONS, SOURCES, OPTIONS = build_packet_module(
     "Xin Zhao",
     PACKET_SHA256,
     single_hit_slots=frozenset({"E", "R"}),
-    slot_parsers={
-        "P": _determination,
-        "Q": simple_damage(attr="Total Bonus Physical Damage", dmg_type="physical", crit_effectiveness=_Q_CRIT_EFFECTIVENESS),
-        "W": _wind_becomes_lightning,
-    },
+    slot_parsers={"P": _determination, "Q": _three_talon_strike, "W": _wind_becomes_lightning},
     assumption_overrides=(
         "Q (Three Talon Strike) prices all three empowered attacks: the cached Total " "Bonus Physical row.",
         "That is 45/90/135/180/225 + 120% bonus AD, three times the per-attack row.",

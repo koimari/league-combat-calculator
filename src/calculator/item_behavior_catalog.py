@@ -197,6 +197,93 @@ H4_SELF_REFERENTIAL_TAGS: frozenset[str] = frozenset(
     {"defensive_start", "stat_conversion", "sustain", "target_mitigation", "target_threshold_health", "target_threshold_shield"}
 )
 
+H4_TAG_REASONS: Mapping[str, str] = {
+    "conditional_attack_speed": (
+        "was dead — read nowhere in src/ — until the stat-derivation "
+        "migration declared Yun Tal Wildarrows' crit stacks and its "
+        "assumed-active attack speed as STAT_DERIVATION, which is the family "
+        "this tag always named. H4's decision on the tag stands"
+    ),
+    "shield_reduction": (
+        "was dead — read nowhere in src/ — until 3.7 declared Serpent's Fang's "
+        "venom as DAMAGE_ROUTING: the share of the target's shielding a strike "
+        "passes through is a routing rule and not a defence the holder owns, "
+        "and it now reaches a real dispatch. H4's decision on the tag stands"
+    ),
+    "target_state": (
+        "was dead — read nowhere in src/ — until 3.5 gave Force of Nature's "
+        "and Jak'Sho's stack ledgers a COMBAT_STATE declaration, which is the "
+        "family this tag always named. Whether the *tag* is then deleted or "
+        "kept is still H4's, the human's"
+    ),
+    "target_attack_speed_aura": (
+        "was dead — read nowhere in src/ — until the stat-derivation "
+        "migration gave Winter's Caress a STAT_DERIVATION aura declaration, "
+        "which is the family this tag always named. H4's decision on the tag "
+        "stands"
+    ),
+    "defensive_start": (
+        "was self-referential — read only by item_coverage's own claim while "
+        "the behaviour was reached by item name in defensive_effects — until "
+        "3.5 made it a real dispatch: every entry carrying it now compiles an "
+        "OPENING_DEFENSE declaration. H4's decision on the tag stands"
+    ),
+    "stat_conversion": (
+        "was self-referential — read only by item_coverage's own claim while "
+        "the behaviour was reached by item name in item_effects' stat fold — "
+        "until the stat-derivation migration gave every entry carrying it a "
+        "STAT_DERIVATION declaration. H4's decision on the tag stands"
+    ),
+    "sustain": (
+        "was self-referential — read only by item_coverage's own claim while "
+        "the behaviour was reached by item name — until 3.7 gave every entry "
+        "carrying it a SUSTAIN declaration, which is the family this tag "
+        "always named. H4's decision on the tag stands"
+    ),
+    "target_mitigation": (
+        "was self-referential — read only by item_coverage's own claim while "
+        "the behaviour was reached by item name — until 3.5 declared "
+        "Plated Steelcaps-class mitigation as OPENING_DEFENSE. H4's decision "
+        "on the tag stands"
+    ),
+    "target_threshold_health": (
+        "was self-referential — read only by item_coverage's own claim — "
+        "until 3.5 declared Protoplasm Harness's temporary health as "
+        "THRESHOLD_DEFENSE. H4's decision on the tag stands"
+    ),
+    "target_threshold_shield": (
+        "was self-referential — read only by item_coverage's own claim — "
+        "until 3.5 declared the Lifeline shields as THRESHOLD_DEFENSE. H4's "
+        "decision on the tag stands"
+    ),
+}
+
+
+ACTION_KIND_FAMILY: Mapping[ActionKind, RuleFamily] = {
+    ActionKind.PLAIN_DAMAGE: RuleFamily.DAMAGE_ROUTING,
+    ActionKind.DAMAGE: RuleFamily.DAMAGE_ROUTING,
+    ActionKind.EXECUTE: RuleFamily.DAMAGE_ROUTING,
+    ActionKind.DEFER: RuleFamily.DAMAGE_ROUTING,
+    ActionKind.REDIRECT: RuleFamily.DAMAGE_ROUTING,
+    ActionKind.HEAL: RuleFamily.SUSTAIN,
+    ActionKind.OVERHEAL_SHIELD: RuleFamily.SUSTAIN,
+    ActionKind.ICHOR_CONVERT: RuleFamily.SUSTAIN,
+    ActionKind.SHIELD: RuleFamily.OPENING_DEFENSE,
+    ActionKind.TEMP_HEALTH: RuleFamily.THRESHOLD_DEFENSE,
+    ActionKind.REVIVE: RuleFamily.THRESHOLD_DEFENSE,
+    ActionKind.STASIS: RuleFamily.COMBAT_STATE,
+    ActionKind.INVULNERABLE: RuleFamily.COMBAT_STATE,
+    ActionKind.UNTARGETABLE: RuleFamily.COMBAT_STATE,
+    ActionKind.SPELL_SHIELD: RuleFamily.COMBAT_STATE,
+    ActionKind.CROWD_CONTROL: RuleFamily.COMBAT_STATE,
+    ActionKind.CROWD_CONTROL_RESIST: RuleFamily.COMBAT_STATE,
+    ActionKind.STAT_BUFF: RuleFamily.STAT_DERIVATION,
+    ActionKind.DAMAGE_MODIFIER: RuleFamily.DELTA_AMP,
+    ActionKind.ON_HIT_MAGIC: RuleFamily.ON_HIT_STRIKE,
+    ActionKind.UTILITY: RuleFamily.ALLY_PACKET,
+}
+
+
 DEFENSE_SOURCE_FAMILY: Mapping[DefenseMechanic, RuleFamily] = {
     DefenseMechanic.SHIELD_OF_DURAND: RuleFamily.OPENING_DEFENSE,
     DefenseMechanic.NOXIAN_ENDURANCE: RuleFamily.REACTIVE,
@@ -223,6 +310,18 @@ DEFENSE_SOURCE_FAMILY: Mapping[DefenseMechanic, RuleFamily] = {
     DefenseMechanic.UNDAUNTED: RuleFamily.OPENING_DEFENSE,
     DefenseMechanic.RESILIENCE: RuleFamily.OPENING_DEFENSE,
     DefenseMechanic.THORNS: RuleFamily.REACTIVE,
+}
+
+UNDECLARED_DEFENSE_MECHANICS: Mapping[DefenseMechanic, str] = {
+    DefenseMechanic.SHIELD_OF_DURAND: (
+        "champion-owned: Galio's W has no registry entry, so there is no " "entry for a declaration to be compiled from"
+    ),
+    DefenseMechanic.EVERLASTING: (
+        "declared once already, as the ally packet that grants the shield; "
+        "the opening resolver cites that mechanic to disclose that its "
+        "trigger needs authored crowd-control metadata this model will not "
+        "infer, and a second declaration would be two homes for one mechanic"
+    ),
 }
 
 EVENT_CERTIFIED_MECHANICS: Mapping[DefenseMechanic, str] = {
@@ -252,6 +351,7 @@ EVENT_CERTIFIED_MECHANICS: Mapping[DefenseMechanic, str] = {
     ),
 }
 
+
 CACHED_ITEM_SOURCE = "cached data/items.json (patch 16.15)"
 CACHED_RUNE_SOURCE = "cached data/runes.json (patch 16.15)"
 
@@ -268,6 +368,7 @@ _WIKI_MODULE = f"{_WIKI}/Module:ItemData/data"
 
 @dataclass(frozen=True, slots=True)
 class DefenseShape:
+
     requires: tuple[str, ...]
     excludes: frozenset[str] = frozenset()
     signature: tuple[str, ...] = ()
@@ -284,6 +385,7 @@ class DefenseShape:
 
 @dataclass(frozen=True, slots=True)
 class DefenseDeclaration:
+
     shape: DefenseShape
     writes: tuple[DefenseField, ...]
     exclusivity: DefenseExclusivity
@@ -327,7 +429,11 @@ _REACTIVE_SHIELD_WRITES: tuple[DefenseField, ...] = (
 
 _REACTIVE_SHIELD_READS: tuple[str, ...] = ("reactive_shield_bonus_health_ratio", "reactive_shield_duration", "reactive_shield_cooldown")
 
-_REACTIVE_SHIELD_ZERO = ZeroPolicy(Disposition.MEASURED, "declared")
+_REACTIVE_SHIELD_ZERO = ZeroPolicy(
+    Disposition.MEASURED,
+    "the shield is a sourced level ramp plus a share of the subject's bonus "
+    "health; a zero means both resolved to zero, which the rule measured",
+)
 
 _THRESHOLD_SHIELD_WRITES: tuple[DefenseField, ...] = (
     DefenseField.THRESHOLD_SHIELD_AMOUNT,
@@ -338,9 +444,18 @@ _THRESHOLD_SHIELD_WRITES: tuple[DefenseField, ...] = (
 
 _LIFELINE_POLICY_KEYS: tuple[str, ...] = ("health_threshold", "duration", "damage_type")
 
-_LIFELINE_ZERO = ZeroPolicy(Disposition.MEASURED, "declared")
+_LIFELINE_ZERO = ZeroPolicy(
+    Disposition.MEASURED,
+    "the Lifeline is a sum of sourced shares of the subject's own stats at "
+    "the level the build is priced at; a zero means every share resolved to "
+    "zero, which the rule measured",
+)
 
-_SOURCED_MULTIPLIER_ZERO = ZeroPolicy(Disposition.MEASURED, "declared")
+_SOURCED_MULTIPLIER_ZERO = ZeroPolicy(
+    Disposition.MEASURED,
+    "the reduction is a sourced multiplier read live from the registry; a "
+    "zero would mean the registry holds zero, which is a measurement",
+)
 
 DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
     DefenseMechanic.NOXIAN_ENDURANCE: DefenseDeclaration(
@@ -383,21 +498,37 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
         exclusivity=DefenseExclusivity.NONE,
         option=DefenseOption.STARTING_ICHORSHIELD,
         late_ramps=(("ichorshield_min", "ichorshield_max", "ichorshield_scale_start_level", "ichorshield_scale_end_level"),),
-        zero_policy=ZeroPolicy(Disposition.STRUCTURAL_ZERO, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.STRUCTURAL_ZERO,
+            "the Ichorshield starts empty unless the scenario supplies one — "
+            "excess life-steal healing before the modeled exchange is not "
+            "guessed — so a zero starting shield is the declared absence of an "
+            "input rather than a shield that resolved to nothing",
+        ),
     ),
     DefenseMechanic.ANNUL: DefenseDeclaration(
         shape=DefenseShape(("spell_shield_ready", "spell_shield_cooldown")),
         writes=(DefenseField.SPELL_SHIELD_READY, DefenseField.SPELL_SHIELD_SOURCE),
         exclusivity=DefenseExclusivity.ANNUL,
         reads=("spell_shield_cooldown",),
-        zero_policy=ZeroPolicy(Disposition.STRUCTURAL_ZERO, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.STRUCTURAL_ZERO,
+            "a spell shield is a state rather than a quantity: it consumes one "
+            "hostile ability and grants no number, so it has no measured value "
+            "that could be zero",
+        ),
     ),
     DefenseMechanic.MAGEBANE: DefenseDeclaration(
         shape=DefenseShape(("magic_shield_max_health_ratio",)),
         writes=(DefenseField.MAGIC_SHIELD,),
         exclusivity=DefenseExclusivity.NONE,
         reads=("magic_shield_max_health_ratio",),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the shield is a sourced share of the subject's own maximum "
+            "health; a zero means the subject has none, which the rule "
+            "measured",
+        ),
     ),
     DefenseMechanic.LIFELINE_SHIELDBOW: DefenseDeclaration(
         shape=DefenseShape(("shield_base", "shield_max", "shield_scale_start_level", "shield_scale_end_level", *_LIFELINE_POLICY_KEYS)),
@@ -496,7 +627,12 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
         writes=(DefenseField.REVIVE_HEALTH_AMOUNT, DefenseField.REVIVE_DELAY, DefenseField.REVIVE_COOLDOWN, DefenseField.REVIVE_SOURCE),
         exclusivity=DefenseExclusivity.NONE,
         reads=("revive_health_ratio", "revive_delay", "revive_cooldown"),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the resurrection restores a sourced share of the subject's own "
+            "base health; a zero means the subject has none, which the rule "
+            "measured",
+        ),
     ),
     DefenseMechanic.IGNORE_PAIN: DefenseDeclaration(
         shape=DefenseShape(
@@ -531,7 +667,12 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
             "defy_heal_duration",
             "defy_heal_ticks",
         ),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the deferral is a sourced fraction of each post-mitigation "
+            "packet; a zero would mean the registry holds zero, which is a "
+            "measurement",
+        ),
     ),
     DefenseMechanic.STEADFAST: DefenseDeclaration(
         shape=DefenseShape(
@@ -561,14 +702,25 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
             "steadfast_bonus_magic_resistance",
             "steadfast_bonus_move_speed_percent",
         ),
-        zero_policy=ZeroPolicy(Disposition.STRUCTURAL_ZERO, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.STRUCTURAL_ZERO,
+            "Steadfast starts at zero stacks and the ordered ledger arms them "
+            "one per eligible cast instance: the resolver publishes the "
+            "schedule, so a zero here is the declared opening state rather "
+            "than a resistance bonus that resolved to nothing",
+        ),
     ),
     DefenseMechanic.VOIDBORN_RESILIENCE: DefenseDeclaration(
         shape=DefenseShape(("voidborn_stack_interval", "voidborn_max_stacks", "voidborn_bonus_resistance_multiplier")),
         writes=(DefenseField.JAKSHO_STACK_INTERVAL, DefenseField.JAKSHO_MAX_STACKS, DefenseField.JAKSHO_BONUS_RESISTANCE_MULTIPLIER),
         exclusivity=DefenseExclusivity.NONE,
         reads=("voidborn_stack_interval", "voidborn_max_stacks", "voidborn_bonus_resistance_multiplier"),
-        zero_policy=ZeroPolicy(Disposition.STRUCTURAL_ZERO, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.STRUCTURAL_ZERO,
+            "Voidborn Resilience starts at zero combat seconds and the ordered "
+            "ledger counts them: the resolver publishes the schedule, so a "
+            "zero here is the declared opening state",
+        ),
     ),
     DefenseMechanic.TIME_STOP: DefenseDeclaration(
         shape=DefenseShape(("stasis_duration",)),
@@ -576,7 +728,12 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
         exclusivity=DefenseExclusivity.STASIS,
         option=DefenseOption.STASIS_ACTIVE_SECONDS,
         reads=("stasis_duration",),
-        zero_policy=ZeroPolicy(Disposition.STRUCTURAL_ZERO, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.STRUCTURAL_ZERO,
+            "stasis is never assumed active by item presence alone: without "
+            "the scenario's own active-seconds input the mechanic does not "
+            "apply, which is what a zero here says",
+        ),
     ),
     DefenseMechanic.BOUNDLESS_VITALITY: DefenseDeclaration(
         shape=DefenseShape(("shield_received_multiplier",)),
@@ -597,7 +754,12 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
         writes=(DefenseField.BASIC_DAMAGE_FLAT_REDUCTION, DefenseField.BASIC_DAMAGE_FLAT_REDUCTION_CAP),
         exclusivity=DefenseExclusivity.NONE,
         reads=("basic_damage_flat_reduction", "basic_damage_flat_reduction_cap"),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the reduction is a sourced flat amount capped at a sourced share "
+            "of the packet; a zero would mean the registry holds zero, which "
+            "is a measurement",
+        ),
     ),
     DefenseMechanic.UNDAUNTED: DefenseDeclaration(
         shape=DefenseShape(("champion_damage_flat_reduction", "champion_dot_damage_flat_reduction")),
@@ -608,7 +770,10 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
         ),
         exclusivity=DefenseExclusivity.NONE,
         reads=("champion_damage_flat_reduction", "champion_dot_damage_flat_reduction"),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "both reductions are sourced flat amounts; a zero would mean the " "registry holds zero, which is a measurement",
+        ),
     ),
     DefenseMechanic.RESILIENCE: DefenseDeclaration(
         shape=DefenseShape(("critical_strike_damage_multiplier",)),
@@ -624,7 +789,12 @@ DEFENSE_DECLARATIONS: Mapping[DefenseMechanic, DefenseDeclaration] = {
         trigger=TriggerEvent.BASIC_ATTACK_HIT,
         damage_class_key="damage_type",
         reads=("base", "bonus_armor_ratio", "grievous_duration"),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the strike-back is a sourced flat amount plus a share of the "
+            "holder's bonus armour; a zero means both resolved to zero, which "
+            "the rule measured",
+        ),
     ),
 }
 
@@ -697,6 +867,7 @@ DEFENSE_RECEIPTS: Mapping[DefenseMechanic, SourceReceipt] = {
     DefenseMechanic.THORNS: SourceReceipt(url=_WIKI_MODULE, revision_id=0, revision_timestamp=CACHED_ITEM_SOURCE),
 }
 
+
 LEDGER_UNSTAGEABLE_SUSTAIN: Mapping[type, ReceiptOnly] = {
     ManaSpentHealRule: ReceiptOnly(
         "the compiled score kernel cannot stage a mana-spent heal: the "
@@ -739,13 +910,53 @@ COMPILED_KERNEL_CANNOT_SELF_SHIELD = ReceiptOnly(
     scope=ReceiptScope.SURVIVAL_LEDGER_TRANSITION,
 )
 
+
+COMPILED_KERNEL_CANNOT_AMP = ReceiptOnly(
+    "the compiled score kernel cannot represent a timed, typed damage "
+    "modifier: unrepresentable_template_receipt returns support_kind=<kind> "
+    "for anything but shield/heal and add_support_templates raises on it",
+    scope=ReceiptScope.SCORE_KERNEL_DAMAGE_MODIFIER,
+)
+
 COMPILED_KERNEL_CAN_AMP = Compilable()
 
 AMP_COMPILABILITY: Compilability = COMPILED_KERNEL_CAN_AMP
 
+
 Compiler = Callable[[RuleFamily, ValueSource, Mapping[str, Any]], tuple[BehaviorRule, ...]]
 
+MIGRATED_DELTA_AMP_TAGS: frozenset[str] = frozenset(
+    {"ability_damage_amp", "basic_damage_amp", "damage_amp", "hypershot_amp", "magic_damage_amp", "magic_true_crit"}
+)
+
+DELTA_AMP_UNMIGRATED_TAGS: Mapping[str, str] = {}
+
 MAGIC_AMP_KEY = "magic_amp"
+
+
+ACKNOWLEDGED_READING_DIVERGENCES: Mapping[str, str] = {
+    "imperial_mandate.command": (
+        "Merge policy, ruled REFRESH against the Wiki's wording. The League "
+        "Wiki's Imperial Mandate page says 'Subsequent immobilizes against a "
+        "target extend the duration of the effect', which admits an additive "
+        "reading — a second immobilize adding its own 4 s to whatever is "
+        "left. Riot's own sources do not: the in-client tooltip "
+        "(CommunityDragon items.json id 4005) says only 'mark them as 7% "
+        "Vulnerable for 4 seconds', and items.cdtb.bin.json Items/4005 "
+        "carries DamageAmp 0.07 and DamageAmpDuration 4.0 with no merge "
+        "script at all. So the sources settle that the amp never stacks and "
+        "leave refresh-versus-additive open. Both engines have always "
+        "computed refresh — delta_amp.trigger_windows moves the window's end "
+        "to trigger + duration, and survival.transitions._refresh_live_modifier "
+        "keeps one modifier at the later expiry — so REFRESH is the shipped "
+        "reading and the conservative one. WindowMerge.EXTEND stays in the "
+        "enum, unreached, as the additive answer a source could still "
+        "settle. tests/test_command_amp_roster.py prices what the additive "
+        "reading would add, over the champions who author two immobilizes "
+        "inside one window."
+    )
+}
+
 
 ALLY_DELTA_AMP_SLOTS: Mapping[AmpChainSlot, tuple[str, ...]] = {
     AmpChainSlot.EXPOSE_WEAKNESS: ("expose_weakness_melee", "expose_weakness_ranged"),
@@ -802,12 +1013,14 @@ CACHED_HEALTH_GATE_WORDS: Mapping[str, Comparison] = {"target_below": Comparison
 
 
 class LevelRampKeys(NamedTuple):
+
     min_key: str
     max_key: str
     scale: LevelScale
 
 
 class LevelSteppedKeys(NamedTuple):
+
     base: str | tuple[str, str]
     per_level: str | tuple[str, str]
     from_level_key: str
@@ -1010,7 +1223,12 @@ def _ability_part_amp_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the amp is a sourced base plus a sourced rate on the holder's "
+            "own bonus mana; a zero means the holder bought no mana, which "
+            "the rule measured",
+        ),
     )
 
 
@@ -1043,7 +1261,12 @@ def _basic_part_amp_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the amp is a sourced ratio scaled by the declared range "
+            "assumption; a zero would mean the registry holds zero, which is "
+            "a measurement",
+        ),
     )
 
 
@@ -1063,7 +1286,12 @@ def _magic_part_amp_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the curse is a sourced share added to every magic packet the "
+            "target takes; a zero would mean the registry holds zero, which "
+            "is a measurement",
+        ),
     )
 
 
@@ -1084,7 +1312,11 @@ def _hypershot_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the amp is a sourced ratio read live from the registry; a zero "
+            "here would mean the registry holds zero, which is a measurement",
+        ),
     )
 
 
@@ -1127,7 +1359,12 @@ def _whole_total_rule(source: ValueSource, entry: Mapping[str, Any]) -> Behavior
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the amp is a sourced ratio scaled by declared fight facts; a "
+            "zero means the ramp had no time or the target no bonus health, "
+            "both of which the rule measured",
+        ),
     )
 
 
@@ -1148,7 +1385,12 @@ def _opening_window_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_RUNE_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the bonus is a sourced ratio of the certified damage inside the "
+            "window; a zero means nothing certified landed there, which the "
+            "rule measured over the ledger",
+        ),
     )
 
 
@@ -1174,7 +1416,13 @@ def _post_immobilize_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the amp is a sourced ratio of the damage inside a window an "
+            "authored immobilize opened; a zero means no immobilize was "
+            "authored or nothing landed inside the window, and the walk over "
+            "the ledger is what measured that",
+        ),
     )
 
 
@@ -1195,7 +1443,12 @@ def _expose_weakness_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the amp is a sourced ratio of the total left after the arming "
+            "chain; a zero means the spellblade never procced or nothing "
+            "landed after it, which the rule measured over the ledger",
+        ),
     )
 
 
@@ -1216,7 +1469,14 @@ def _cinderbloom_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the bonus is a sourced ratio of the magic and true damage that "
+            "landed while the target was under the declared health "
+            "threshold; a zero means the target never went low enough or "
+            "nothing qualifying landed there, which the ordered ledger "
+            "measured",
+        ),
     )
 
 
@@ -1269,7 +1529,12 @@ def _lasting_proc_amp_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_RUNE_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the amp is a sourced ratio of the certified non-true damage after "
+            "the first proc; a zero means nothing qualifying landed after it, "
+            "which the rule measured over the ledger",
+        ),
     )
 
 
@@ -1310,7 +1575,12 @@ def _target_health_gate_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=AMP_COMPILABILITY,
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_RUNE_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the bonus is a sourced ratio of the timestamped damage that "
+            "landed while the target's health satisfied the declared gate; a "
+            "zero means none did, which the ordered ledger measured",
+        ),
     )
 
 
@@ -1346,6 +1616,8 @@ def _compile_delta_amp(family: RuleFamily, source: ValueSource, entry: Mapping[s
             rules.append(_cinderbloom_rule(source))
         if tag == "damage_amp" or _declares_secondary(source.registry, entry, RuleFamily.DELTA_AMP):
             rules.append(_whole_total_rule(source, entry))
+    for rule in rules:
+        validate_rule(rule)
     return tuple(rules)
 
 
@@ -1414,13 +1686,19 @@ def _on_hit_strike_rule(source: ValueSource, entry: Mapping[str, Any]) -> Behavi
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the strike is a sum of sourced shares of the holder's stats and "
+            "the target's pools; a zero means every share resolved to zero, "
+            "which the formula measured",
+        ),
     )
 
 
 def _compile_on_hit_strike(family: RuleFamily, source: ValueSource, entry: Mapping[str, Any]) -> tuple[BehaviorRule, ...]:
     del family
     rule = _on_hit_strike_rule(source, entry)
+    validate_rule(rule)
     return (rule,)
 
 
@@ -1445,8 +1723,14 @@ def _compile_secondary_target(family: RuleFamily, source: ValueSource, entry: Ma
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the bolts are a sourced share of the attack that fired them, "
+            "priced over the roster's own event ledger; a zero means no extra "
+            "target was in range, which the ledger measured",
+        ),
     )
+    validate_rule(rule)
     return (rule,)
 
 
@@ -1513,7 +1797,12 @@ def _cooldown_proc_rule(source: ValueSource, entry: Mapping[str, Any]) -> Behavi
         ),
         compilability=(COMPILED_KERNEL_CANNOT_SELF_SHIELD if shield_refs is not None else Compilable()),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the proc is a sum of sourced shares priced once per arming; a "
+            "zero means the trigger never armed or every share resolved to "
+            "zero, both of which the rule measured",
+        ),
     )
 
 
@@ -1529,7 +1818,12 @@ def _ultimate_proc_rule(source: ValueSource, entry: Mapping[str, Any]) -> Behavi
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the ultimate proc is a sum of sourced shares spread over its "
+            "declared window; a zero means the rotation cast no ultimate, "
+            "which the rotation walk measured",
+        ),
     )
 
 
@@ -1555,7 +1849,12 @@ def _empowered_hit_rule(source: ValueSource, entry: Mapping[str, Any]) -> Behavi
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the empowered hit is a sum of sourced shares priced once per "
+            "charge spent; a zero means the fight spent no charge or every "
+            "share resolved to zero, both of which the rule measured",
+        ),
     )
 
 
@@ -1572,7 +1871,12 @@ def _repeating_strike_rule(source: ValueSource, entry: Mapping[str, Any]) -> Beh
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the strike is a sum of sourced shares priced every declared "
+            "number of on-hit applications; a zero means the fight landed "
+            "fewer, which the swing schedule measured",
+        ),
     )
 
 
@@ -1589,7 +1893,12 @@ def _shaped_charge_rule(source: ValueSource, entry: Mapping[str, Any]) -> Behavi
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the charge is a sum of sourced shares of the holder's lethality; "
+            "a zero means the rotation armed none, which the cast walk "
+            "measured",
+        ),
     )
 
 
@@ -1603,7 +1912,10 @@ def _empowered_auto_buff_rule(source: ValueSource, entry: Mapping[str, Any]) -> 
         payload=EmpoweredAutoBuffRule(*references),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.STRUCTURAL_ZERO, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.STRUCTURAL_ZERO,
+            "the window deals no damage of its own; it changes how the " "holder's own attacks land, and the attacks carry the number",
+        ),
     )
 
 
@@ -1616,6 +1928,7 @@ _CHARGED_STRIKE_RULES: Mapping[str, Any] = {
 
 
 class SwingScheduleSchema(NamedTuple):
+
     stack_keys: tuple[str, str, str] | None
     window_keys: tuple[str, str, str, str, str] | None
     schedules_single_rotation: bool
@@ -1665,7 +1978,12 @@ def _swing_schedule_rules(source: ValueSource, entry: Mapping[str, Any]) -> list
                 ),
                 compilability=Compilable(),
                 receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-                zero_policy=ZeroPolicy(Disposition.STRUCTURAL_ZERO, "declared"),
+                zero_policy=ZeroPolicy(
+                    Disposition.STRUCTURAL_ZERO,
+                    "the schedule deals no damage of its own; it re-rates the "
+                    "holder's own attack stream, and the attacks carry the "
+                    "number",
+                ),
             )
         )
     return rules
@@ -1684,6 +2002,8 @@ def _compile_charged_strike(family: RuleFamily, source: ValueSource, entry: Mapp
             "carries neither one of its tags nor a swing-rate key group; a "
             "charged strike that strikes nothing is a parse that failed"
         )
+    for rule in rules:
+        validate_rule(rule)
     return tuple(rules)
 
 
@@ -1694,6 +2014,7 @@ def _compile_cast_proc(family: RuleFamily, source: ValueSource, entry: Mapping[s
         rule = _ultimate_proc_rule(source, entry)
     else:
         rule = _cooldown_proc_rule(source, entry)
+    validate_rule(rule)
     return (rule,)
 
 
@@ -1717,8 +2038,14 @@ def _compile_spellblade(family: RuleFamily, source: ValueSource, entry: Mapping[
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the empowered attack is a sum of sourced shares of the holder's "
+            "stats; a zero means every share resolved to zero, which the "
+            "formula measured",
+        ),
     )
+    validate_rule(rule)
     return (rule,)
 
 
@@ -1740,8 +2067,15 @@ def _compile_periodic(family: RuleFamily, source: ValueSource, entry: Mapping[st
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the tick is a sum of sourced shares priced over the clock the "
+            "cadence declares; a zero means the fight was too short to hold a "
+            "tick or every share resolved to zero, both of which the rule "
+            "measured",
+        ),
     )
+    validate_rule(rule)
     return (rule,)
 
 
@@ -1758,8 +2092,14 @@ def _compile_active_cast(family: RuleFamily, source: ValueSource, entry: Mapping
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the active is a sum of sourced shares of the holder's stats; a "
+            "zero means every share resolved to zero, which the formula "
+            "measured",
+        ),
     )
+    validate_rule(rule)
     return (rule,)
 
 
@@ -1782,7 +2122,12 @@ def _carve_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the reduction is a sourced per-stack ratio averaged over the "
+            "fight's own hit count; a zero means the fight landed no hits, "
+            "which the rule measured",
+        ),
     )
 
 
@@ -1805,7 +2150,12 @@ def _vile_decay_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the reduction is a sourced per-stack ratio at the stack count the "
+            "rotation applied; a zero means no magic ability landed, which the "
+            "rotation walk measured",
+        ),
     )
 
 
@@ -1823,6 +2173,8 @@ def _compile_resistance_shred(family: RuleFamily, source: ValueSource, entry: Ma
             "family and no compiler builds a rule for it; a shred with no "
             "declaration is an item that quietly cuts nothing"
         )
+    for rule in rules:
+        validate_rule(rule)
     return tuple(rules)
 
 
@@ -1848,7 +2200,12 @@ def _crit_damage_bonus_rule(source: ValueSource) -> BehaviorRule:
         payload=CritDamageBonusRule(bonus=source.ref(CRIT_DAMAGE_BONUS_KEY), typing=_all_damage_typing(), subject=Subject.HOLDER),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the bonus is a sourced fraction added to the crit multiplier; a "
+            "zero would be the registry stating the item adds nothing, which "
+            "the rule read rather than assumed",
+        ),
     )
 
 
@@ -1862,7 +2219,12 @@ def _attack_cooldown_refund_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the refund is a sourced fraction of the remaining cooldown per "
+            "attack; a zero means the registry states no refund, which the "
+            "rule read",
+        ),
     )
 
 
@@ -1893,7 +2255,12 @@ def _forced_crit_rule(source: ValueSource, entry: Mapping[str, Any]) -> Behavior
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the forced strike pays a sourced fraction of a full critical "
+            "strike; a zero means the registry states the strike does not "
+            "crit, which the rule read rather than defaulted",
+        ),
     )
 
 
@@ -1914,6 +2281,8 @@ def _compile_crit_profile(family: RuleFamily, source: ValueSource, entry: Mappin
             "modifies nothing is a parse that failed, not an item with no "
             "behaviour"
         )
+    for rule in rules:
+        validate_rule(rule)
     return tuple(rules)
 
 
@@ -1930,7 +2299,12 @@ def _execute_rule(source: ValueSource) -> BehaviorRule:
         payload=ExecuteRule(threshold=source.ref(EXECUTE_THRESHOLD_KEY), typing=_all_damage_typing(), subject=Subject.TARGET),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the threshold is a sourced share of the target's maximum health; "
+            "a zero would be the registry stating nothing is ever executed, "
+            "which the rule read rather than assumed",
+        ),
     )
 
 
@@ -1949,7 +2323,12 @@ def _shield_bypass_rule(source: ValueSource) -> BehaviorRule:
         ),
         compilability=Compilable(),
         receipt=source.receipt(declared=cached_source_receipt(source.owner, CACHED_ITEM_SOURCE)),
-        zero_policy=ZeroPolicy(Disposition.MEASURED, "declared"),
+        zero_policy=ZeroPolicy(
+            Disposition.MEASURED,
+            "the bypassed share is a sourced fraction of the shielding the "
+            "target holds; a zero means the registry states no shielding is "
+            "bypassed, which the rule read",
+        ),
     )
 
 
@@ -1967,6 +2346,8 @@ def _compile_damage_routing(family: RuleFamily, source: ValueSource, entry: Mapp
             f"carrying tag {tag!r} and no routing signature key; a routing rule "
             "that routes nothing is a parse that failed"
         )
+    for rule in rules:
+        validate_rule(rule)
     return tuple(rules)
 
 
@@ -1977,6 +2358,7 @@ SUSTAIN_STAT_KEYS: Mapping[str, SustainStat] = {
 
 
 class SaturatingGrantSchema(NamedTuple):
+
     stat: SustainStat
     ranged_key: str
     per_second_key: str
@@ -2018,7 +2400,12 @@ REGENERATION_KEYS = (
     "health_regen_tick_interval",
 )
 
-_SOURCED_HEAL_ZERO = ZeroPolicy(Disposition.MEASURED, "declared")
+_SOURCED_HEAL_ZERO = ZeroPolicy(
+    Disposition.MEASURED,
+    "every share is a sourced registry number; a zero means the registry "
+    "states the mechanic restores nothing, which the rule read rather than "
+    "defaulted",
+)
 
 
 def _sustain_rule(source: ValueSource, mechanic: str, payload: Any) -> BehaviorRule:
@@ -2101,6 +2488,8 @@ def _compile_sustain(family: RuleFamily, source: ValueSource, entry: Mapping[str
             "carries none of its signature keys; sustain that restores nothing "
             "is a parse that failed, not an item with no behaviour"
         )
+    for rule in rules:
+        validate_rule(rule)
     return tuple(rules)
 
 
@@ -2185,6 +2574,7 @@ COMPILED_SUPPORT_KINDS: frozenset[PacketKind] = frozenset({PacketKind.HEAL, Pack
 
 @dataclass(frozen=True, slots=True)
 class EntryShape:
+
     registry: ValueRegistry
     keys: tuple[str, ...]
 
@@ -2199,6 +2589,7 @@ class EntryShape:
 
 @dataclass(frozen=True, slots=True)
 class AllyPacketDeclaration:
+
     trigger: PacketTrigger
     packets: tuple[PacketSpec, ...]
     secondary_target: Recipients | None
@@ -2293,6 +2684,7 @@ ALLY_ENTRY_SHAPES: Mapping[AllyProducer, EntryShape] = {
         ("front_offset", "area_radius", "bonus_move_speed_duration", "bonus_move_speed_percent", "slow_duration", "slow_percent"),
     ),
 }
+
 
 ALLY_PACKET_DECLARATIONS: Mapping[AllyProducer, AllyPacketDeclaration] = {
     AllyProducer.EVERLASTING: AllyPacketDeclaration(
@@ -2740,6 +3132,8 @@ def _compile_ally_packet(family: RuleFamily, source: ValueSource, entry: Mapping
     rules = tuple(
         _ally_packet_rule(producer, source) for producer in producers_for(source.registry, entry) if producer in ALLY_PACKET_DECLARATIONS
     )
+    for rule in rules:
+        validate_rule(rule)
     return rules
 
 
@@ -2810,6 +3204,7 @@ def _defense_rule(mechanic: DefenseMechanic, source: ValueSource) -> BehaviorRul
         receipt=source.receipt(declared=DEFENSE_RECEIPTS.get(mechanic)),
         zero_policy=declaration.zero_policy,
     )
+    validate_rule(rule)
     return rule
 
 
@@ -2862,6 +3257,7 @@ def _defense_flag_holds(mechanic: DefenseMechanic, entry: Mapping[str, Any]) -> 
 
 
 class StatConversionSchema(NamedTuple):
+
     basis: StatBasis
     granted: DerivedStat
     ranged_key: str | None
@@ -2906,6 +3302,7 @@ MANAFLOW_TRANSFORM_KEYS = ("manaflow_max_charges", "manaflow_transform_bonus_man
 
 
 class StackedStatSchema(NamedTuple):
+
     granted: DerivedStat
     ranged_key: str | None
     max_stacks_key: str | None
@@ -2956,6 +3353,7 @@ STACKED_STATS: Mapping[str, StackedStatSchema] = {
 
 
 class FlatStatGrantSchema(NamedTuple):
+
     granted: DerivedStat
     ranged_key: str | None
     duration_key: str | None
@@ -3007,7 +3405,12 @@ STAT_DERIVATION_DECLARED_ELSEWHERE: Mapping[str, str] = {
     "health_threshold": ("declared as the threshold defence the resolver builds, together with " "the omnivamp its own Lifeline grants"),
 }
 
-_SOURCED_STAT_ZERO = ZeroPolicy(Disposition.MEASURED, "declared")
+_SOURCED_STAT_ZERO = ZeroPolicy(
+    Disposition.MEASURED,
+    "every rate is a sourced registry number; a zero means the registry "
+    "states the derivation grants nothing, which the rule read rather than "
+    "defaulted",
+)
 
 
 def _stat_rule(source: ValueSource, mechanic: str, payload: Any) -> BehaviorRule:
@@ -3260,6 +3663,8 @@ def _compile_stat_derivation(family: RuleFamily, source: ValueSource, entry: Map
                 "that derives nothing is a parse that failed, not an item with "
                 "no behaviour"
             )
+    for rule in rules:
+        validate_rule(rule)
     return tuple(rules)
 
 
@@ -3313,6 +3718,19 @@ def _live_registry_records(owner: str) -> tuple[Any, Any, Any]:
     )
 
 
+PACKET_AUTHORING_FAMILIES: frozenset[RuleFamily] = frozenset(
+    {
+        RuleFamily.ACTIVE_CAST,
+        RuleFamily.CAST_PROC,
+        RuleFamily.CHARGED_STRIKE,
+        RuleFamily.ON_HIT_STRIKE,
+        RuleFamily.PERIODIC,
+        RuleFamily.SECONDARY_TARGET,
+        RuleFamily.SPELLBLADE,
+    }
+)
+
+
 def declared_pricing_home(owner: str) -> str | None:
     homes = set()
     for rule in behavior_rules(owner):
@@ -3322,6 +3740,18 @@ def declared_pricing_home(owner: str) -> str | None:
         pair = capability if capability.engine is trigger_stream.Engine.PAIR else trigger_stream.CAPABILITIES.get(capability.pair_of or "")
         homes.add((pair or capability).impl)
     return homes.pop() if len(homes) == 1 else None
+
+
+def _validate_declared_pricing_homes(rules: tuple[BehaviorRule, ...]) -> None:
+    for rule in rules:
+        if rule.family not in PACKET_AUTHORING_FAMILIES:
+            continue
+        if rule.mechanic_id not in trigger_stream.CAPABILITIES:
+            raise RuntimeError(
+                f"{rule.owner!r} compiles {rule.mechanic_id!r} in the "
+                f"{rule.family.value} family and trigger_stream.CAPABILITIES "
+                "declares no capability for it, so no step owns its price"
+            )
 
 
 def behavior_rules(owner: str) -> tuple[BehaviorRule, ...]:
@@ -3338,6 +3768,7 @@ def behavior_rules(owner: str) -> tuple[BehaviorRule, ...]:
         for claimed in entry_families(registry, family, entry, owner):
             rules.extend(_COMPILERS[claimed](claimed, source, entry))
     compiled = tuple(rules)
+    _validate_declared_pricing_homes(compiled)
     data_registry.store_for_generation(_BEHAVIOR_RULES_MEMO, key, (*_live_registry_records(owner), compiled))
     return compiled
 
@@ -3411,7 +3842,210 @@ def built_per_rule[T](
     return tuple(build(rule, build_context(rule.owner, facts)) for rule in rules)
 
 
+def _validate_tag_closure(tags: frozenset[str] | None = None) -> None:
+    known = frozenset(item_effects.known_effect_types()) if tags is None else tags
+    mapped = frozenset(TAG_FAMILY)
+    if mapped != known:
+        missing = sorted(known - mapped)
+        extra = sorted(mapped - known)
+        raise RuntimeError("TAG_FAMILY must be total over item_effects' effect tags; " f"unmapped={missing} unknown={extra}")
+    for tag, family in TAG_FAMILY.items():
+        if not isinstance(family, RuleFamily):
+            raise RuntimeError(f"TAG_FAMILY[{tag!r}] is not a RuleFamily")
+
+
+def _validate_h4_closure() -> None:
+    if len(H4_DEAD_TAGS) != 4 or len(H4_SELF_REFERENTIAL_TAGS) != 6:
+        raise RuntimeError(
+            "H4 is a four/six split: four dead tags and six self-referential "
+            "ones. Changing the membership is the human's decision, not a "
+            "consequence of an edit here"
+        )
+    ten = H4_DEAD_TAGS | H4_SELF_REFERENTIAL_TAGS
+    if H4_DEAD_TAGS & H4_SELF_REFERENTIAL_TAGS:
+        raise RuntimeError("a tag cannot be both dead and self-referential")
+    unknown = sorted(ten - frozenset(TAG_FAMILY))
+    if unknown:
+        raise RuntimeError(f"H4 names tags no registry declares: {unknown}")
+    unreasoned = sorted(ten - frozenset(H4_TAG_REASONS))
+    if unreasoned or frozenset(H4_TAG_REASONS) != ten:
+        raise RuntimeError("every H4 tag carries an explicit reason for the family it " f"fails closed into; missing={unreasoned}")
+
+
+def _validate_action_kind_closure(kinds: frozenset[Any] | None = None) -> None:
+    mapped = frozenset(ACTION_KIND_FAMILY)
+    declared = frozenset(ActionKind) if kinds is None else kinds
+    if mapped != declared:
+        raise RuntimeError(
+            "ACTION_KIND_FAMILY must be total over ActionKind; unmapped="
+            f"{sorted(str(getattr(kind, 'value', kind)) for kind in declared - mapped)}"
+        )
+
+
+def _validate_defense_source_closure(mechanics: frozenset[DefenseMechanic] | None = None) -> None:
+    declared = frozenset(DefenseMechanic) if mechanics is None else mechanics
+    mapped = frozenset(DEFENSE_SOURCE_FAMILY)
+    if mapped != declared:
+        raise RuntimeError(
+            "DEFENSE_SOURCE_FAMILY must name every DefenseMechanic; unmapped="
+            f"{sorted(str(getattr(m, 'value', m)) for m in declared - mapped)} "
+            f"stale={sorted(str(getattr(m, 'value', m)) for m in mapped - declared)}"
+        )
+
+
+def _validate_event_certification(certified: Mapping[DefenseMechanic, str] | None = None) -> None:
+    claimed = EVENT_CERTIFIED_MECHANICS if certified is None else certified
+    known = frozenset(DEFENSE_DECLARATIONS) | frozenset(UNDECLARED_DEFENSE_MECHANICS)
+    unknown = sorted(str(getattr(mechanic, "value", mechanic)) for mechanic in frozenset(claimed) - known)
+    if unknown:
+        raise RuntimeError("every event-certified mechanic is one this catalog declares or " f"cites; unknown={unknown}")
+    unexplained = sorted(str(getattr(mechanic, "value", mechanic)) for mechanic, reason in claimed.items() if not str(reason).strip())
+    if unexplained:
+        raise RuntimeError(
+            "an event-certified mechanic withholds a calculation, so each one "
+            f"states why its timing cannot be inferred; unexplained={unexplained}"
+        )
+
+
+def _validate_defense_migration() -> None:
+    declared = frozenset(DEFENSE_DECLARATIONS)
+    covered = declared | frozenset(UNDECLARED_DEFENSE_MECHANICS)
+    unnamed = sorted(mechanic.value for mechanic in frozenset(DefenseMechanic) - covered)
+    if unnamed:
+        raise RuntimeError(
+            "every DefenseMechanic is either declared with the entry shape "
+            "that carries it or owned by a champion; unshaped="
+            f"{unnamed}"
+        )
+    for mechanic, declaration in DEFENSE_DECLARATIONS.items():
+        if not declaration.shape.requires:
+            raise RuntimeError(f"{mechanic.value} declares no signature key, so no entry " "could ever carry it")
+        for field in declaration.writes:
+            if field not in DEFENSE_FIELD_COMBINE:
+                raise RuntimeError(f"{mechanic.value} writes {field} with no declared combine")
+    _validate_defense_entry_closure()
+
+
+def _validate_defense_entry_closure() -> None:
+    unclaimed: list[str] = []
+    for owner, entry in item_effects.ITEM_EFFECTS.items():
+        if not isinstance(entry, Mapping) or not _tagged_a_defense(entry):
+            continue
+        if not _claimed_by_a_defense(entry):
+            unclaimed.append(owner)
+    if unclaimed:
+        raise RuntimeError(
+            "every entry tagged as a defence must be claimed by one declared " f"mechanic's signature key; unclaimed={sorted(unclaimed)}"
+        )
+
+
+def _validate_defense_receipts() -> None:
+    for mechanic, declaration in DEFENSE_DECLARATIONS.items():
+        if mechanic in DEFENSE_RECEIPTS:
+            continue
+        for owner, entry in item_effects.ITEM_EFFECTS.items():
+            if not isinstance(entry, Mapping) or not declaration.shape.claims(entry):
+                continue
+            if CITATION_KEYS - frozenset(entry):
+                raise RuntimeError(
+                    f"{mechanic.value} declares no constant receipt and "
+                    f"ITEM_EFFECTS[{owner!r}] carries no complete citation of "
+                    "its own, so the rule would be declared against an "
+                    "unsourced number"
+                )
+
+
+def _validate_compilers() -> None:
+    families = frozenset(RuleFamily)
+    if len(families) != RULE_FAMILY_COUNT:
+        raise RuntimeError(f"RuleFamily is closed at {RULE_FAMILY_COUNT}; it now has " f"{len(families)} members")
+    if frozenset(_COMPILERS) != families:
+        raise RuntimeError(
+            "_COMPILERS must be total over RuleFamily; unmapped=" f"{sorted(family.value for family in families - frozenset(_COMPILERS))}"
+        )
+
+
+def _validate_delta_amp_migration() -> None:
+    declared = frozenset(tag for tag, family in TAG_FAMILY.items() if family is RuleFamily.DELTA_AMP)
+    named = MIGRATED_DELTA_AMP_TAGS | frozenset(DELTA_AMP_UNMIGRATED_TAGS)
+    if MIGRATED_DELTA_AMP_TAGS & frozenset(DELTA_AMP_UNMIGRATED_TAGS):
+        raise RuntimeError("a delta-amp tag cannot be both migrated and awaiting a slice")
+    if named != declared:
+        raise RuntimeError(
+            "every delta_amp tag is either migrated or carries the slice that "
+            f"retires it; unnamed={sorted(declared - named)} "
+            f"stale={sorted(named - declared)}"
+        )
+
+
+def _validate_target_health_gate_closure() -> None:
+    gated = frozenset(owner for owner, slot in RUNE_AMP_SLOTS.items() if slot is AmpChainSlot.TARGET_HEALTH_GATE)
+    declared = frozenset(TARGET_HEALTH_GATE_DIRECTIONS)
+    if gated != declared:
+        raise RuntimeError(
+            "every target-health-gated rune declares which side it arms on; "
+            f"undeclared={sorted(gated - declared)} "
+            f"stale={sorted(declared - gated)}"
+        )
+
+
+def _validate_ally_packet_migration() -> None:
+    declared = frozenset(AllyProducer)
+    migrated = frozenset(ALLY_PACKET_DECLARATIONS)
+    if migrated != declared:
+        raise RuntimeError("every AllyProducer is declared; " f"undeclared={sorted(p.value for p in declared - migrated)}")
+    if frozenset(ALLY_ENTRY_SHAPES) != declared:
+        raise RuntimeError(
+            "every AllyProducer declares the entry shape that carries it; "
+            f"unshaped={sorted(p.value for p in declared - frozenset(ALLY_ENTRY_SHAPES))}"
+        )
+
+
+def _validate_ally_entry_closure() -> None:
+    unclaimed = sorted(
+        owner
+        for owner, entry in item_effects.ALLY_ITEM_EFFECTS.items()
+        if isinstance(entry, Mapping) and not producers_for("ALLY_ITEM_EFFECTS", entry)
+    )
+    if unclaimed:
+        raise RuntimeError(
+            "every ALLY_ITEM_EFFECTS record is an ally packet by construction "
+            "and must match one producer's value keys; unclaimed="
+            f"{unclaimed}"
+        )
+    carried = {
+        producer
+        for registry, records in (("ITEM_EFFECTS", item_effects.ITEM_EFFECTS), ("ALLY_ITEM_EFFECTS", item_effects.ALLY_ITEM_EFFECTS))
+        for entry in records.values()
+        if isinstance(entry, Mapping)
+        for producer in producers_for(registry, entry)
+    }
+    orphans = sorted(producer.value for producer in frozenset(AllyProducer) - carried)
+    if orphans:
+        raise RuntimeError(f"these producers are declared and no registry record carries " f"them: {orphans}")
+
+
+def validate_catalog() -> None:
+    _validate_tag_closure()
+    _validate_h4_closure()
+    _validate_action_kind_closure()
+    _validate_defense_source_closure()
+    _validate_event_certification()
+    _validate_defense_migration()
+    _validate_defense_receipts()
+    _validate_compilers()
+    _validate_delta_amp_migration()
+    _validate_target_health_gate_closure()
+    _validate_ally_packet_migration()
+    _validate_ally_entry_closure()
+
+
+validate_catalog()
+
+
 __all__ = [
+    "ACKNOWLEDGED_READING_DIVERGENCES",
+    "ACTION_KIND_FAMILY",
     "ALLY_DELTA_AMP_KEYS",
     "ALLY_DELTA_AMP_SLOTS",
     "ALLY_ENTRY_SHAPES",
@@ -3423,15 +4057,19 @@ __all__ = [
     "CACHED_RUNE_SOURCE",
     "CITATION_KEYS",
     "COMBAT_START",
+    "COMPILED_KERNEL_CANNOT_AMP",
     "COMPILED_KERNEL_CANNOT_STAGE",
     "COMPILED_KERNEL_CAN_AMP",
     "COMPILED_SUPPORT_KINDS",
     "DEFENSE_DECLARATIONS",
     "DEFENSE_RECEIPTS",
     "DEFENSE_SOURCE_FAMILY",
+    "DELTA_AMP_UNMIGRATED_TAGS",
     "EVENT_CERTIFIED_MECHANICS",
     "H4_DEAD_TAGS",
     "H4_SELF_REFERENTIAL_TAGS",
+    "H4_TAG_REASONS",
+    "MIGRATED_DELTA_AMP_TAGS",
     "MULTIPLIER_ORIGIN",
     "NO_LEADING_STACKS",
     "ON_HIT_FORMULA_FLOORS",
@@ -3440,6 +4078,7 @@ __all__ = [
     "RUNE_AMP_SLOTS",
     "TAG_FAMILY",
     "TARGET_HEALTH_GATE_DIRECTIONS",
+    "UNDECLARED_DEFENSE_MECHANICS",
     "AllyPacketDeclaration",
     "Compiler",
     "DefenseDeclaration",
@@ -3465,7 +4104,3 @@ __all__ = [
     "undeclared_owners",
     "validate_catalog",
 ]
-
-
-def validate_catalog() -> None:
-    pass

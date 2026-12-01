@@ -1014,14 +1014,7 @@ def _unserved_lane_failures(committed: Mapping[str, Any], fresh: Mapping[str, An
 
 
 def _route_failures(recorded: Mapping[str, Any], measured: Mapping[str, Any]) -> list[str]:
-    """The route each dated row claims, diff-gated like every other content.
-
-    The key set alone would let a row silently change which interpreter it
-    says produces its number — the one part of the row that is a claim about
-    code rather than about a schedule.  ``interpreters`` checks the route
-    against its registry at import; this checks it against the committed
-    artifact, so moving a route is a diff a reader meets.
-    """
+    """The route each dated row claims, diff-gated like every other content."""
     failures: list[str] = []
     for key in sorted(set(recorded) & set(measured)):
         was = list(recorded[key].get("via", ()))

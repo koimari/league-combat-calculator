@@ -26,10 +26,17 @@ def evaluate_build(
     combat_context: dict[str, Any] | None = None,
     work_counters: WorkCounterSink | None = None,
     fast_evaluator: Any = None,
+    include_tiebreakers: bool = False,
 ) -> float:
     if work_counters is not None:
         work_counters.measured_proposals += 1
-    if fast_evaluator is not None and combat_context is None and objective == "total_damage" and not require_complete_timeline:
+    if (
+        fast_evaluator is not None
+        and run_fight is _DEFAULT_RUN_FIGHT
+        and combat_context is None
+        and objective in {"total_damage", "dps", "damage_per_gold", "effective_health"}
+        and not require_complete_timeline
+    ):
         if gold_budget is not None and _build_gold(items) > gold_budget:
             return float("-inf")
         fast_score = fast_evaluator.eval_items(items)
@@ -37,8 +44,16 @@ def evaluate_build(
             if work_counters is not None:
                 work_counters.score_memo_misses += 1
             if timeline_audit is not None:
+                exact_sources, coarse_sources, complete = fast_evaluator.coverage_for(items)
                 timeline_audit["evaluations"] += 1
-                timeline_audit["exact_sources"].update(fast_evaluator.exact_sources_base)
+                timeline_audit["exact_sources"].update(exact_sources)
+                timeline_audit["coarse_sources"].update(coarse_sources)
+                if not complete:
+                    timeline_audit["partial_evaluations"] += 1
+                    cov_receipt = {"complete": False, "exact_sources": sorted(exact_sources), "coarse_sources": sorted(coarse_sources)}
+                    timeline_audit.setdefault("withheld_builds", {})[_build_receipt_key(items)] = _public_build_receipt(
+                        items, cov_receipt, "partial_event_order"
+                    )
             return fast_score
     score_memo = combat_context.get("score_memo") if combat_context else None
     if score_memo is None:
@@ -53,9 +68,13 @@ def evaluate_build(
             require_complete_timeline=require_complete_timeline,
             combat_context=combat_context,
             work_counters=work_counters,
+            include_tiebreakers=include_tiebreakers,
         )
-    memo_key = tuple(item["name"] for item in items)
+    memo_key = (tuple(item["name"] for item in items), include_tiebreakers)
     hit = score_memo.get(memo_key)
+    # An entry cached without a timeline_audit (e.g. purchase baseline outside
+    # the candidate audit) carries no audit delta or withheld-build receipt;
+    # serving it to an audited caller would silently omit it from receipts.
     if hit is not None and timeline_audit is not None and hit[1] is None:
         hit = None
     if hit is not None:
@@ -91,6 +110,7 @@ def evaluate_build(
         require_complete_timeline=require_complete_timeline,
         combat_context=combat_context,
         work_counters=work_counters,
+        include_tiebreakers=include_tiebreakers,
     )
     audit_delta = None
     if audit_before is not None:
@@ -118,6 +138,7 @@ def _evaluate_build_uncached(
     require_complete_timeline: bool = False,
     combat_context: dict[str, Any] | None = None,
     work_counters: WorkCounterSink | None = None,
+    include_tiebreakers: bool = False,
 ) -> float:
     if work_counters is not None:
         work_counters.score_memo_misses += 1
@@ -196,7 +217,7 @@ def _evaluate_build_uncached(
         else:
             primary_score = float(main_row["total_damage"])
 
-        if timeline_audit is not None:
+        if include_tiebreakers:
             main_survival = next((row["survival"] for row in combat.get("participants", []) if row.get("participant_id") == "main"), {})
             effective_health = max(0.0, float(main_survival.get("effective_health", 0.0)))
             duration = base_params.fight_duration_seconds

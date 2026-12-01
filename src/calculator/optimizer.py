@@ -3,7 +3,7 @@ import time
 from dataclasses import replace
 from typing import Any
 
-from . import build_evaluation, build_receipts, fast_eval, item_coverage, optimizer_candidates
+from . import build_evaluation, build_receipts, item_coverage, optimizer_candidates, rust_eval
 from .application_errors import NoCompleteEventOrder
 from .build_evaluation import _build_receipt_key
 from .build_search import _greedy_fill, _hill_climb, _score_with_swap
@@ -70,6 +70,7 @@ def optimize_build(
         "objective": objective,
         "gold_budget": gold_budget,
         "timeline_audit": timeline_audit,
+        "include_tiebreakers": True,
         "require_complete_timeline": require_complete_timeline,
         "combat_context": (
             {"enemies": list(enemy_loadouts or ()), "allies": list(ally_loadouts or ())} if enemy_loadouts or ally_loadouts else None
@@ -122,11 +123,18 @@ def optimize_build(
         role=(fight_params[0].role if isinstance(fight_params, tuple) else fight_params.role),
         role_quest_complete=(fight_params[0].role_quest_complete if isinstance(fight_params, tuple) else fight_params.role_quest_complete),
     )
-    if not coupled_objective and not isinstance(fight_params, tuple) and objective == "total_damage" and not require_complete_timeline:
+    if (
+        not coupled_objective
+        and not isinstance(fight_params, tuple)
+        and not require_complete_timeline
+        and build_evaluation.run_fight is build_evaluation._DEFAULT_RUN_FIGHT
+    ):
         eval_pool = [*all_legendaries, *all_boots, *resolved_locked]
         if resolved_locked_boots is not None:
             eval_pool.append(resolved_locked_boots)
-        eval_kwargs["fast_evaluator"] = fast_eval.compile_one_rot_evaluator(champion_data, level, fight_params, eval_pool)
+        eval_kwargs["fast_evaluator"] = rust_eval.compile_build_evaluator(
+            champion_data, level, fight_params, eval_pool, objective=objective
+        )
     locked_gold = _build_gold(([resolved_locked_boots] if resolved_locked_boots else []) + resolved_locked)
     if gold_budget is not None and locked_gold > gold_budget:
         raise ValueError(f"Locked items cost {locked_gold:,} gold, above the {gold_budget:,} budget")
@@ -222,6 +230,10 @@ def optimize_build(
             best_boots = boots
 
     if best_legendaries is not None and not exact_mode and not coupled_objective:
+        from .build_search import _batch_score
+
+        nbr_legs: list[list[dict[str, Any]]] = []
+        nbr_trials: list[list[dict[str, Any]]] = []
         for slot_index, current_item in enumerate(best_legendaries):
             if current_item["name"] in locked_names:
                 continue
@@ -229,23 +241,25 @@ def optimize_build(
             other_names = {item["name"] for item in other_items}
             other_groups = _get_occupied_groups(other_items)
             for candidate in pool:
-                if candidate["name"] in other_names:
+                if candidate["name"] in other_names or _conflicts_with_build(candidate["name"], other_groups):
                     continue
-                if _conflicts_with_build(candidate["name"], other_groups):
-                    continue
-                trial, score = _score_with_swap(
-                    champion_data, level, best_legendaries, slot_index, candidate=candidate, boots=best_boots, eval_kwargs=eval_kwargs
-                )
-                total_evals += 1
+                trial = list(best_legendaries)
+                trial[slot_index] = candidate
+                nbr_legs.append(trial)
+                nbr_trials.append(([best_boots] if best_boots else []) + trial)
+        if nbr_trials:
+            nbr_scores = _batch_score(champion_data, level, nbr_trials, eval_kwargs)
+            total_evals += len(nbr_trials)
+            for trial, score in zip(nbr_legs, nbr_scores):
                 remember_candidate(trial, best_boots, score)
 
         if not boots_locked:
-            for candidate in boots_pool:
-                if best_boots and candidate["name"] == best_boots["name"]:
-                    continue
-                score = build_evaluation.evaluate_build(champion_data, level, [candidate, *best_legendaries], **eval_kwargs)
-                total_evals += 1
-                remember_candidate(best_legendaries, candidate, score)
+            b_cands = [c for c in boots_pool if not (best_boots and c["name"] == best_boots["name"])]
+            if b_cands:
+                b_scores = _batch_score(champion_data, level, [[c, *best_legendaries] for c in b_cands], eval_kwargs)
+                total_evals += len(b_cands)
+                for candidate, score in zip(b_cands, b_scores):
+                    remember_candidate(best_legendaries, candidate, score)
 
     elapsed = time.perf_counter() - start_time
 
