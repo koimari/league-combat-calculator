@@ -5,7 +5,8 @@ from __future__ import annotations
 import pytest
 
 from src.calculator.calculate import calculate_payload
-from src.calculator.resistance import reduce_resistance, rescale_mitigated
+from src.calculator import rust_kernel
+from src.calculator.resistance import reduce_resistance
 
 
 def _tank_enemy() -> dict:
@@ -199,6 +200,6 @@ def test_corki_and_renekton_shreds_propagate_and_chain_in_league_order() -> None
     ornn_ar = next(p["stats"]["armor"] for p in r_both["combat"]["participants"] if p["champion"] == "Ornn")
     after_flat = reduce_resistance(ornn_ar, 0.0, shreds[0]["flat"])
     after_pct = reduce_resistance(after_flat, shreds[1]["fraction"] * 100.0)
-    expected_total = rescale_mitigated(1.0, ornn_ar, after_pct)
+    expected_total = rust_kernel.resist_multiplier(after_pct) / rust_kernel.resist_multiplier(ornn_ar)
     applied_total = shreds[0]["factor"] * shreds[1]["factor"]
     assert applied_total == pytest.approx(expected_total, rel=1e-4)

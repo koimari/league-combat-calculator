@@ -4,7 +4,8 @@ from dataclasses import replace
 from typing import Any, NamedTuple
 
 from ...ability_atoms import ability_field
-from ...resistance import apply_armor_penetration, rescale_mitigated
+from ... import rust_kernel
+from ...resistance import apply_armor_penetration
 from ...survival.pricing import AuthoredDeclaration, restate_declaration
 from ..ledger.breakdown import source_event_phase, source_total_damage
 from ..ledger.event_rows import _finite_numeric_receipt
@@ -230,8 +231,14 @@ class _Pricing:
             if (fraction := self.shreds[index].fraction_at(source_key, time, self.rank.get(source_key, math.inf))) > 0.0
         )
         meets = self.live.at(damage_class, active, extra)
-        repriced = rescale_mitigated(damage, met, meets)
-        if abs(meets - met) <= _MATCH_TOLERANCE or not math.isfinite(repriced):
+        if abs(meets - met) <= _MATCH_TOLERANCE:
+            return 0.0
+        raw_direct = _finite_numeric_receipt(event.get("raw_damage"))
+        if raw_direct is not None and raw_direct > 0.0:
+            repriced = rust_kernel.apply_resistance(raw_direct, meets)
+        else:
+            repriced = rust_kernel.apply_resistance(damage / rust_kernel.resist_multiplier(met), meets)
+        if not math.isfinite(repriced):
             return 0.0
         event["damage"] = repriced
         event["resistance_met"] = meets

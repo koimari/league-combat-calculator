@@ -212,7 +212,6 @@ D49_SURVIVORS: frozenset[str] = frozenset(
         "calculator.item_stat_block._ITEM_STATS_VALIDATION_MEMO",
         "calculator.support_scan._SUPPORT_ATTRS_MEMO",
         "calculator.support_scan._SUPPORT_PROFILE_MEMO",
-        "calculator.survival.receipt_state._STATE_PROTO_MEMO",
     }
 )
 
@@ -417,7 +416,6 @@ def test_the_unbounded_memo_set_is_the_keyed_set_minus_the_bounded_ones() -> Non
     assert bounded_or_rebuilt == {
         "calculator.economy._ITEM_BY_ID_MEMO",
         "calculator.pipeline._CAST_ORDER_PARAMS_MEMO",
-        "calculator.survival.receipt_state._STATE_PROTO_MEMO",
         # One entry per mechanic per generation, and one mechanic declared,
         # so the generation prefix costs it nothing either.  Same key, same
         # bound, for the cadence its heal is delivered on.
@@ -455,85 +453,20 @@ def test_the_ability_atoms_memo_drops_its_superseded_generation(bumped_version, 
     assert len(generations) == 1
 
 
-def test_state_proto_memo_key_carries_the_version_and_every_input() -> None:
-    """The survival prototype memo keys on values, and on all of them.
-
-    The key gained the compiled below-half healing bonus when 3.9 made that
-    number a parameter rather than a read, and lost ``id(combatant)`` at
-    the commit where migration frontier counter 7 reached zero.
-    A key that stopped short of its inputs would serve one participant's
-    state to a caller that asked with another — silently, which is the whole
-    failure the counter exists to catch.
-
-    Read through the key function rather than off the source text: what the
-    key must contain is a set of values, and a text match cannot say whether
-    two of them are the same one.
-    """
+def test_actor_runtime_state_has_no_global_proto_memo_and_rejects_unknown_keys() -> None:
+    """ActorRuntimeState is a strictly slotted typed dataclass with no shared mutable prototype memo."""
     from src.calculator.survival import receipt_state
 
-    key = receipt_state._state_proto_key(_combatant_stub(), 0.25)
-    assert key[0] == data_registry.data_version()
-    assert 0.25 in key
-    assert len(key) == 3 + len(receipt_state._STATE_KEY_STATS)
-
-
-def test_the_state_proto_key_covers_every_stat_the_prototype_reads() -> None:
-    """A read the key cannot see is the one way a value key goes wrong.
-
-    The population is every ``combatant.stats.get("...")`` in the module,
-    read off the AST, so a field the construction starts consuming without
-    joining ``_STATE_KEY_STATS`` fails here rather than serving one
-    participant's resistances to another with the same defences.
-    """
-    from src.calculator.survival import receipt_state
-
-    source = (SRC_ROOT / "calculator" / "survival" / "receipt_state.py").read_text(encoding="utf-8")
-    read = {
-        node.args[0].value
-        for node in ast.walk(ast.parse(source))
-        if isinstance(node, ast.Call)
-        and isinstance(node.func, ast.Attribute)
-        and node.func.attr == "get"
-        and isinstance(node.func.value, ast.Attribute)
-        and node.func.value.attr == "stats"
-        and node.args
-        and isinstance(node.args[0], ast.Constant)
-    }
-    assert read == set(receipt_state._STATE_KEY_STATS)
-
-
-def test_the_prototype_holds_no_health_derived_value() -> None:
-    """The stat the guard above structurally cannot see, removed instead.
-
-    ``_STATE_KEY_STATS`` covers every ``combatant.stats.get(...)`` in this
-    module, and health was never one of them — it was read one call away,
-    through ``transitions.participant_pools``, inside the construction the
-    memo stores.  Two combatants with matching defences and resistances
-    share a prototype now, and one may have 1000 health and the other 2500;
-    that was safe only because ``build_state`` overwrote both fields, which
-    is a fact about the caller.  So the prototype carries the slots and
-    never the values, and this is what says so.
-    """
-    from src.calculator.survival import receipt_state
-
-    proto = receipt_state._build_state_uncached(_combatant_stub(), 0.0)
-    for field in PER_CALL_FIELDS:
-        assert field in proto
-    assert proto["pools"] is None
-    assert proto["starting_shield"] == 0.0
-
-
-def test_the_prototype_builder_never_reaches_the_health_read() -> None:
-    """Read off the source, because the point is that it is unreachable."""
-    from src.calculator.survival import receipt_state
-
-    source = (SRC_ROOT / "calculator" / "survival" / "receipt_state.py").read_text(encoding="utf-8")
-    builder = next(
-        node for node in ast.walk(ast.parse(source)) if isinstance(node, ast.FunctionDef) and node.name == "_build_state_uncached"
-    )
-    called = {node.func.id for node in ast.walk(builder) if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
-    assert "participant_pools" not in called
-    assert "participant_pools" in receipt_state.__dict__
+    assert not hasattr(receipt_state, "_STATE_PROTO_MEMO")
+    combatant = _combatant_stub()
+    combatant.stats = {**combatant.stats, "health": 1500.0}
+    state = receipt_state.build_state(combatant, 0.25)
+    assert isinstance(state, receipt_state.ActorRuntimeState)
+    assert state.below_half_healing_bonus == 0.25
+    with pytest.raises(KeyError):
+        _ = state["undeclared_typo_key"]
+    with pytest.raises(KeyError):
+        state["undeclared_typo_key"] = 123
 
 
 def test_two_combatants_sharing_a_prototype_keep_their_own_health() -> None:

@@ -101,7 +101,7 @@ from .program.views import score as _score_view
 from .program.views import survival as _survival_view
 from .program.views.leaf import DISCARD, LeafWriter
 from .program.walk import AttackerOutcome, WalkResult, walk
-from .resistance import rescale_mitigated
+from . import rust_kernel
 from .roster_composition import (
     ActorRequest,
     Combatant,
@@ -1632,7 +1632,7 @@ def _simulate_survival(
                             else ("_baseline_effective_mr" if damage_type == "magic" else "")
                         )
                         try:
-                            raw_amount = rescale_mitigated(original_amount, float(event[baseline_key]), 0.0)
+                            raw_amount = original_amount / rust_kernel.resist_multiplier(float(event[baseline_key]))
                         except (KeyError, TypeError, ValueError, ZeroDivisionError):
                             raw_amount = None
                     if raw_amount is None or not math.isfinite(raw_amount):

@@ -28,7 +28,3 @@ def apply_armor_penetration(
     return rust_kernel.effective_resistance(
         target_armor, bonus_armor, 0.0, 0.0, percent_penetration, percent_bonus_penetration, flat_penetration
     )
-
-
-def rescale_mitigated(mitigated: float, met: float, meets: float) -> float:
-    return mitigated * (rust_kernel.resist_multiplier(meets) / rust_kernel.resist_multiplier(met))

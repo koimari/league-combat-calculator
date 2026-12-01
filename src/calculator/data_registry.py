@@ -127,10 +127,7 @@ DATA_VERSION_KEYED_MEMOS: dict[str, MemoGovernance] = {
         "one cached ability's shield/heal attribute names and target scope; "
         "keyed (data_version(), id(ability)) with a strong-reference guard"
     ),
-    "calculator.survival.receipt_state._STATE_PROTO_MEMO": _version_keyed(
-        "a participant's survival prototype, derived from cached item stats"
-    ),
-    "calculator.fast_eval._ITEM_ROW_CACHE": _version_keyed("compiled C kernel item descriptor row, keyed on data_version()"),
+    "calculator.fast_eval._ITEM_ROW_CACHE": _version_keyed("compiled Rust kernel item descriptor row, keyed on data_version()"),
     "calculator.interpreters.rule_selection._RULES_OF_MEMO": _governed(Invalidator.DATA_VERSION, Invalidator.REFRESH_CLEAR)(
         "selected BehaviorRules per owner set, keyed on data_version() and cleared by refresh_item_effects()"
     ),

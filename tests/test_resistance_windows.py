@@ -2,8 +2,9 @@
 
 import pytest
 
+from src.calculator import rust_kernel
 from src.calculator.calculate import calculate_payload
-from src.calculator.resistance import apply_resistance, rescale_mitigated
+from src.calculator.resistance import apply_resistance
 
 
 def _fight(champion: str, seconds: float, *, trace: bool = False) -> dict:
@@ -25,9 +26,8 @@ def _fight(champion: str, seconds: float, *, trace: bool = False) -> dict:
     )
 
 
-def test_rescaling_is_the_ratio_of_the_two_mitigations() -> None:
-    mitigated = apply_resistance(300.0, 80.0) * 1.2
-    assert rescale_mitigated(mitigated, 80.0, 50.0) == pytest.approx(apply_resistance(300.0, 50.0) * 1.2)
+def test_resistance_pricing_is_direct_from_raw_damage() -> None:
+    assert rust_kernel.apply_resistance(300.0 * 1.2, 50.0) == pytest.approx(apply_resistance(300.0, 50.0) * 1.2)
 
 
 @pytest.mark.parametrize("champion", ["Sion", "Vi", "Karthus"])
