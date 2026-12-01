@@ -258,19 +258,26 @@ def actor_params_with_resource_restores(
     base: FightParams,
     actor: Combatant,
     resource_restores: Mapping[str, tuple[tuple[float, float], ...]] | None,
-    ally_stat_buffs: Mapping[str, Mapping[str, float]] | None = None,
+    ally_stat_buffs: Mapping[str, Any] | None = None,
 ) -> FightParams:
     params = actor_params(base, actor)
     extra = ally_stat_buffs.get(actor.participant_id) if ally_stat_buffs is not None else None
     merged_bonuses: dict[str, float] | None = None
-    if extra:
+    if isinstance(extra, Mapping) and extra:
         merged_bonuses = dict(base.ally_stat_bonuses or {}) if actor.participant_id == "main" else {}
         for key, value in extra.items():
             if value:
                 merged_bonuses[key] = merged_bonuses.get(key, 0.0) + float(value)
+    as_windows = params.event_attack_speed_windows
+    extra_windows = ally_stat_buffs.get("__as_windows__") if ally_stat_buffs is not None else None
+    if extra_windows:
+        actor_windows = tuple(w for w in extra_windows if w.recipient_id == actor.participant_id)
+        if actor_windows:
+            as_windows = tuple(as_windows) + actor_windows
     return replace(
         params,
         ally_stat_bonuses=(merged_bonuses or None),
+        event_attack_speed_windows=as_windows,
         resource_restore_events=(tuple(resource_restores.get(actor.participant_id, ())) if resource_restores is not None else ()),
         resource_ledger_owner=actor.participant_id,
     )

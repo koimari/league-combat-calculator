@@ -5,6 +5,7 @@ from typing import Any
 
 from ..data_registry import data_version
 from ..delivery_facts import CombatantFacts
+from ..state_machines import LifeStateMachine
 from .defense_contracts import _resolved_defence_contracts
 from .transitions import participant_pools
 
@@ -33,6 +34,7 @@ def build_state(combatant: CombatantFacts, below_half_healing_bonus: float) -> d
     pools = participant_pools(combatant)
     state = dict(proto)
     state["pools"] = pools
+    state["life_fsm"] = LifeStateMachine(revive_available=bool(state["revive_armed_amount"] > 0.0 and state["revive_delay"] > 0.0))
     state["starting_shield"] = sum((pools.magic_shield, pools.physical_shield, pools.general_shield))
     state.update(_resolved_defence_contracts(combatant))
     for key in container_keys:

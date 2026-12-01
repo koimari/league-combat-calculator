@@ -110,6 +110,7 @@ root|control_spec.py
 root|crowd_control_eligibility.py
 root|damage.py
 root|damage_event_row.py
+root|data_bundle.py
 root|data_fetcher.py
 root|data_registry.py
 root|defense_composition.py

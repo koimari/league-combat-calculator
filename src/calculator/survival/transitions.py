@@ -8,8 +8,8 @@ from dataclasses import dataclass, field
 from functools import partial
 from typing import Any, NamedTuple, Protocol
 
-from ..state_machines import BonePlatingFSM, CelestialOppositionFSM, RegenWindowFSM, VenomWindowFSM
-from .. import shield_ledger, shield_pools
+from ..state_machines import BonePlatingFSM, CelestialOppositionFSM, LifeStateMachine, RegenWindowFSM, VenomWindowFSM
+from .. import rust_kernel, shield_ledger, shield_pools
 from ..ability_spec import DamageClass
 from ..cleanse_declarations import item_declaration, resolve_cleanse_item
 from ..cleanse_eligibility import CAST_BLOCKING_CONTROL_KINDS, CleanseEligibility, resolve_excluded_kinds
@@ -23,7 +23,6 @@ from ..crowd_control_eligibility import (
 )
 from ..delivery_facts import CombatantFacts, DefenseWindow, stable_event_key
 from ..healing_reduction import GRIEVOUS_WOUNDS_FACTOR, heal_and_shield_power_factor, matching_healing_reduction
-from ..resistance import apply_armor_penetration, apply_magic_penetration, apply_resistance, reduce_resistance, rescale_mitigated
 from ..spell_shield_eligibility import (
     SPELL_SHIELD_ONE_USE_RULE,
     SpellShieldComposition,
@@ -397,7 +396,8 @@ def reprice_dynamic_resistance(ctx: TransitionContext, action: SurvivalAction, s
     if baseline is None or not math.isfinite(baseline):
         ctx.ledger.write(action, dynamic_resistance_unavailable=label)
         return None
-    repriced = rescale_mitigated(max(0.0, action.amount), baseline, baseline + delta)
+    factor = rust_kernel.resist_multiplier(baseline + delta) / rust_kernel.resist_multiplier(baseline)
+    repriced = max(0.0, action.amount) * factor
     ctx.ledger.write(
         action,
         dynamic_resistance={
@@ -405,7 +405,7 @@ def reprice_dynamic_resistance(ctx: TransitionContext, action: SurvivalAction, s
             "baseline_effective": round(baseline, 6),
             "delta": round(delta, 6),
             "effective": round(baseline + delta, 6),
-            "factor": round(rescale_mitigated(1.0, baseline, baseline + delta), 6),
+            "factor": round(factor, 6),
         },
     )
     return repriced
@@ -750,6 +750,9 @@ def _apply_revive(ctx: TransitionContext, action: SurvivalAction, state: dict[st
     amount = max(0.0, action.amount)
     restore = amount if amount > 0.0 else state["pools"].max_health * ratio
     state["pools"].health = min(state["pools"].max_health, restore)
+    life_fsm = state.get("life_fsm")
+    if isinstance(life_fsm, LifeStateMachine):
+        life_fsm.complete_revive(float(action.time))
     state["death_time"] = None
     state["revive_time"] = float(action.time)
     state["revive_source"] = str(action.source or action.source_key or "Revive")
@@ -1577,10 +1580,13 @@ _MUNDO_P_COOLDOWN_ROW = (60.0, 15.0)
 
 
 def _record_death(ctx: Any, action: SurvivalAction, state: dict, event_time: float) -> None:
+    life_fsm = state.get("life_fsm")
+    if isinstance(life_fsm, LifeStateMachine):
+        life_fsm.take_lethal(float(event_time), float(ctx.duration), float(state["revive_delay"]))
     if state["first_death_time"] is None:
         state["first_death_time"] = float(event_time)
     trigger_defy(ctx, ctx.combatants[action.subject].participant_id, float(event_time))
-    state["death_time"] = min(float(ctx.duration), event_time)
+    state["death_time"] = min(float(ctx.duration), float(event_time))
     state["terminal_phase"] = "dead"
     state["action_downtime_intervals"].append(
         {
@@ -1959,7 +1965,7 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
             subject_stats = combatants[action.subject].stats if 0 <= action.subject < len(combatants) else {}
             if is_phys:
                 raw_target_res = float(subject_stats["armor"]) if "armor" in subject_stats else baseline
-                raw_bonus_armor = float(subject_stats["bonus_armor"]) if "bonus_armor" in subject_stats else None
+                raw_bonus_res: float | None = float(subject_stats["bonus_armor"]) if "bonus_armor" in subject_stats else None
                 flat_pen = float(attacker_stats["flat_armor_penetration"]) if "flat_armor_penetration" in attacker_stats else 0.0
                 pct_pen = (
                     (float(attacker_stats["armor_penetration_percent"]) / 100.0) if "armor_penetration_percent" in attacker_stats else 0.0
@@ -1969,57 +1975,45 @@ def _apply_cross_participant_modifiers(ctx: TransitionContext, action: SurvivalA
                     if "armor_penetration_bonus_percent" in attacker_stats
                     else 0.0
                 )
-
-                def _pen(pre_res: float) -> float:
-                    scaled_bonus = (
-                        None
-                        if raw_bonus_armor is None
-                        else (
-                            0.0
-                            if pre_res <= 0.0
-                            else (raw_bonus_armor * (pre_res / raw_target_res) if raw_target_res > 0.0 else raw_bonus_armor)
-                        )
-                    )
-                    return apply_armor_penetration(pre_res, flat_pen, pct_pen, bonus_pen, bonus_armor=scaled_bonus)
-
             else:
                 raw_target_res = float(subject_stats["magic_resistance"]) if "magic_resistance" in subject_stats else baseline
+                raw_bonus_res = None
                 flat_pen = float(attacker_stats["magic_penetration_flat"]) if "magic_penetration_flat" in attacker_stats else 0.0
                 pct_pen = (
                     (float(attacker_stats["magic_penetration_percent"]) / 100.0) if "magic_penetration_percent" in attacker_stats else 0.0
                 )
                 bonus_pen = 0.0
 
-                def _pen(pre_res: float) -> float:
-                    return apply_magic_penetration(pre_res, flat_pen, pct_pen)
-
-            # Recover pre-penetration target resistance so cross-ally flat/% shreds
-            # strictly precede attacker %pen and flat pen / lethality (League Wiki order).
+            base_from_raw = rust_kernel.effective_resistance(raw_target_res, raw_bonus_res, 0.0, 0.0, pct_pen, bonus_pen, flat_pen)
             if flat_pen == 0.0 and pct_pen == 0.0 and bonus_pen == 0.0:
-                pre_pen_res = baseline
-            elif abs(_pen(raw_target_res) - baseline) <= 1e-6:
-                pre_pen_res = raw_target_res
+                opening_res = baseline
+            elif abs(base_from_raw - baseline) <= 1e-6:
+                opening_res = raw_target_res
             elif baseline > 0.0 and bonus_pen == 0.0 and pct_pen < 1.0:
-                pre_pen_res = (baseline + flat_pen) / (1.0 - pct_pen)
+                opening_res = (baseline + flat_pen) / (1.0 - pct_pen)
             else:
-                pre_pen_res = raw_target_res if baseline >= 0.0 else baseline
+                opening_res = raw_target_res if baseline >= 0.0 else baseline
 
             current_eff = baseline
+            flat_acc = 0.0
+            pct_rem = 1.0
             for modifier, reduction_key, flat_val in flat_shreds:
-                pre_pen_res = reduce_resistance(pre_pen_res, 0.0, flat_val)
-                next_eff = _pen(pre_pen_res)
-                step_factor = rescale_mitigated(1.0, current_eff, next_eff)
-                amount = rescale_mitigated(max(0.0, amount), current_eff, next_eff)
+                flat_acc += flat_val
+                next_eff = rust_kernel.effective_resistance(opening_res, raw_bonus_res, flat_acc, 0.0, pct_pen, bonus_pen, flat_pen)
+                step_factor = rust_kernel.resist_multiplier(next_eff) / rust_kernel.resist_multiplier(current_eff)
+                amount = max(0.0, amount) * step_factor
                 if action.event is not None:
                     action.event.setdefault("support_resistance_reduction", []).append(
                         {"source": modifier["source"], "type": reduction_key, "flat": round(flat_val, 6), "factor": round(step_factor, 6)}
                     )
                 current_eff = next_eff
             for modifier, reduction_key, percentage in pct_shreds:
-                pre_pen_res = reduce_resistance(pre_pen_res, percentage * 100.0)
-                next_eff = _pen(pre_pen_res)
-                step_factor = rescale_mitigated(1.0, current_eff, next_eff)
-                amount = rescale_mitigated(max(0.0, amount), current_eff, next_eff)
+                pct_rem *= 1.0 - percentage
+                next_eff = rust_kernel.effective_resistance(
+                    opening_res, raw_bonus_res, flat_acc, 1.0 - pct_rem, pct_pen, bonus_pen, flat_pen
+                )
+                step_factor = rust_kernel.resist_multiplier(next_eff) / rust_kernel.resist_multiplier(current_eff)
+                amount = max(0.0, amount) * step_factor
                 if action.event is not None:
                     action.event.setdefault("support_resistance_reduction", []).append(
                         {
@@ -2059,7 +2053,7 @@ def _apply_source_on_hit_magic(action: SurvivalAction, source_state: dict[str, A
             if raw_bonus <= 0.0:
                 continue
             effective_mr = action.baseline_effective_mr or 0.0
-            bonus_damage = apply_resistance(raw_bonus, effective_mr)
+            bonus_damage = rust_kernel.apply_resistance(raw_bonus, effective_mr)
             amount = max(0.0, amount) + bonus_damage
             if action.event is not None:
                 action.event.setdefault("support_on_hit_magic", []).append(
@@ -2200,20 +2194,8 @@ def _apply_damage(ctx: TransitionContext, action: SurvivalAction, state: dict[st
         pools.damage_taken += executed_hp
         state["execute_time"] = float(event_time)
         state["execute_source"] = str(action.execute_source)
-        state["death_time"] = min(float(ctx.duration), float(event_time))
-        state["terminal_phase"] = "dead"
-        state["action_downtime_intervals"].append(
-            {
-                "kind": "death",
-                "start": float(event_time),
-                "end": float(ctx.duration),
-                "source": str(action.source or action.source_key or "Death"),
-            }
-        )
         ctx.ledger.write(action, execute_triggered=True, execute_threshold=round(pools.max_health * action.execute_threshold_ratio, 6))
-        if state["first_death_time"] is None:
-            state["first_death_time"] = float(event_time)
-        trigger_defy(ctx, ctx.combatants[action.subject].participant_id, float(event_time))
+        _record_death(ctx, action, state, float(event_time))
         arm_revive_stasis(state, float(event_time))
     if ctx.reduction_profiles is not None:
         attacker_profiles = ctx.reductions_for(action.attacker)

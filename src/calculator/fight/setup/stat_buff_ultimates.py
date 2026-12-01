@@ -78,6 +78,7 @@ def _rate_attack_speed_grant(state: FightState, key: str, bonus_as_pct: float, w
     ramp, kit_ramp = _swing_schedule_for(state)
     if ramp is not None and (kit_ramp is not None or ramp.schedules(one_rotation=state.one_rotation)):
         opening_as = base_as if active_window is not None else state.attack_speed
+        extra_windows = tuple(w for w in state.event_attack_speed_windows if w.recipient_id == state.event_actor_id)
         times = rearmed_swings.swing_times(
             ramp,
             attack_speed=opening_as,
@@ -87,6 +88,7 @@ def _rate_attack_speed_grant(state: FightState, key: str, bonus_as_pct: float, w
             uptime=state.auto_attack_uptime,
             critical_chance=state.champion_stats["critical_strike_chance"] / 100.0,
             active_window=active_window,
+            extra_windows=extra_windows,
             kit_ramp=None if kit_ramp is None else kit_ramp.ramp,
             kit_ramp_stacks_swings=(True if kit_ramp is None else kit_ramp.stacks_from_swings),
             kit_ability_stack_times=(() if kit_ramp is None else _kit_ability_stack_times(state, kit_ramp)),

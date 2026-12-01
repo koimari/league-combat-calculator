@@ -3,7 +3,7 @@ from collections.abc import Iterable
 from typing import NamedTuple
 
 from ... import attack_cadence, rune_effects
-from ...attack_windows import AttackSpeedWindow, attack_times_for_windows
+from ...attack_windows import AttackSpeedWindow, attack_times_for_windows, window_bonus_at
 from ...interpreters import rearmed_swings
 from ...stats import calculate_attack_speed
 from ..state import FightState
@@ -78,18 +78,45 @@ def _install_swing_count(state: FightState, count: int) -> None:
     state.resists.resolve_armor()
 
 
+def _actor_as_windows(state: FightState) -> tuple[AttackSpeedWindow, ...]:
+    return tuple(window for window in state.event_attack_speed_windows if window.recipient_id == state.event_actor_id)
+
+
 def _prepare_support_attack_schedule(state: FightState) -> None:
-    windows = tuple(window for window in state.event_attack_speed_windows if window.recipient_id == state.event_actor_id)
+    windows = _actor_as_windows(state)
     if not windows or state.auto_attack_uptime <= 0:
         return
+    if state.support_attack_times is not None:
+        _install_swing_count(state, len(state.support_attack_times))
+        return
     if isinstance(state.keystone_effect, (rune_effects.KeystoneHailOfBladesEffect, rune_effects.KeystoneLethalTempoEffect)):
-        raise ValueError("Timed Whimsy with a keystone that changes attack cadence " "requires combined schedule support")
-    if (
-        state.declared.charged_strikes.swing_schedule is not None
-        or state.declared.charged_strikes.empowered_auto_buff is not None
-        or (state.item_spellblade is not None and state.item_spellblade.bonus_attack_speed_percent > 0)
-    ):
-        raise ValueError("Timed Whimsy with another temporary attack-speed schedule requires combined support")
+        return
+    schedule = state.declared.charged_strikes.swing_schedule
+    if schedule is not None and schedule.schedules(one_rotation=state.one_rotation):
+        base_rate = state.as_window_base_rate if state.as_window_end > 0 else state.attack_speed
+        active_window = (
+            rearmed_swings.ActiveWindow(
+                state.as_window_start, state.as_window_end, (state.attack_speed - base_rate) / state.attack_speed_ratio * 100.0
+            )
+            if state.as_window_end > 0 and state.attack_speed_ratio > 0
+            else None
+        )
+        state.support_attack_times = rearmed_swings.swing_times(
+            schedule,
+            attack_speed=base_rate,
+            attack_speed_ratio=state.attack_speed_ratio,
+            duration_seconds=state.fight_duration_seconds,
+            phase=state.impact_phase(base_rate),
+            uptime=state.auto_attack_uptime,
+            critical_chance=state.champion_stats["critical_strike_chance"] / 100.0,
+            active_window=active_window,
+            extra_windows=windows,
+        )
+        if state.as_window_end > 0:
+            state.as_window_pre_autos = sum(time < state.as_window_start for time in state.support_attack_times)
+            state.as_window_autos = sum(state.as_window_start <= time < state.as_window_end for time in state.support_attack_times)
+        _install_swing_count(state, len(state.support_attack_times))
+        return
     base_rate = state.attack_speed
     if state.as_window_end > 0:
         base_rate = state.as_window_base_rate
@@ -169,6 +196,7 @@ def _hail_attack_schedule(state: FightState, effect: "rune_effects.KeystoneHailO
     if base_rate <= 0.0 or state.fight_duration_seconds <= 0.0 or effect.initial_stacks <= 0 or effect.stack_duration_seconds <= 0.0:
         return HailSchedule([], [], [])
 
+    windows = _actor_as_windows(state)
     bonus_percent = effect.bonus_attack_speed_percent(state.is_melee)
     active_rate = calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime
     if active_rate <= 0.0:
@@ -177,10 +205,11 @@ def _hail_attack_schedule(state: FightState, effect: "rune_effects.KeystoneHailO
     times: list[float] = []
     active_indexes: list[int] = []
     hail = _HailStacks(effect)
-    current = state.impact_phase(state.attack_speed) / base_rate
+    opening_rate = (
+        calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, window_bonus_at(windows, 0.0)) * state.auto_attack_uptime
+    )
+    current = state.impact_phase(state.attack_speed) / opening_rate
     duration = state.fight_duration_seconds
-    base_interval = 1.0 / base_rate
-    active_interval = 1.0 / active_rate
 
     while current < duration - 1e-12:
         attack_index = len(times)
@@ -188,9 +217,14 @@ def _hail_attack_schedule(state: FightState, effect: "rune_effects.KeystoneHailO
         hail.arm(current)
         if hail.spend(current):
             active_indexes.append(attack_index)
-        next_time = current + (active_interval if hail.stacks > 0 else base_interval)
+        win_bonus = window_bonus_at(windows, current)
+        cur_base_rate = calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, win_bonus) * state.auto_attack_uptime
+        cur_active_rate = (
+            calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent + win_bonus) * state.auto_attack_uptime
+        )
+        next_time = current + (1.0 / cur_active_rate if hail.stacks > 0 else 1.0 / cur_base_rate)
         if hail.expire(next_time):
-            next_time = current + base_interval
+            next_time = current + 1.0 / cur_base_rate
         current = next_time
 
     return HailSchedule(times, active_indexes, hail.activation_times)
@@ -252,11 +286,15 @@ def _lethal_tempo_attack_schedule(
         last_attack = attack_time
 
     if generated:
-        current = state.impact_phase(state.attack_speed) / base_rate
+        windows = _actor_as_windows(state)
+        opening_rate = (
+            calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, window_bonus_at(windows, 0.0)) * state.auto_attack_uptime
+        )
+        current = state.impact_phase(state.attack_speed) / opening_rate
         while current < state.fight_duration_seconds - 1e-12:
             times.append(current)
             swing(current)
-            bonus_percent = effect.attack_speed_percent(state.is_melee, stacks)
+            bonus_percent = effect.attack_speed_percent(state.is_melee, stacks) + window_bonus_at(windows, current)
             rate = calculate_attack_speed(state.attack_speed, state.attack_speed_ratio, bonus_percent) * state.auto_attack_uptime
             if rate <= 0.0:
                 break

@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Sequence
 from dataclasses import dataclass
 
+from ..attack_windows import AttackSpeedWindow, window_bonus_at
 from ..item_behavior import SwingScheduleRule
 from ..stat_formulas import calculate_attack_speed
 from ..value_ref import resolve
@@ -97,6 +98,7 @@ def swing_times(
     uptime: float = 1.0,
     critical_chance: float = 0.0,
     active_window: ActiveWindow | None = None,
+    extra_windows: Sequence[AttackSpeedWindow] = (),
     kit_ramp: DecayingStackRamp | None = None,
     kit_ramp_stacks_swings: bool = True,
     kit_ability_stack_times: Sequence[float] = (),
@@ -104,9 +106,8 @@ def swing_times(
     if duration_seconds <= 0.0 or uptime <= 0.0 or attack_speed <= 0.0:
         return ()
     ramp, window = schedule.ramp, schedule.window
-    opening_rate = (
-        calculate_attack_speed(attack_speed, attack_speed_ratio, 0.0 if active_window is None else active_window.bonus_at(0.0)) * uptime
-    )
+    opening_bonus = (0.0 if active_window is None else active_window.bonus_at(0.0)) + window_bonus_at(extra_windows, 0.0)
+    opening_rate = calculate_attack_speed(attack_speed, attack_speed_ratio, opening_bonus) * uptime
     if opening_rate <= 0.0:
         return ()
     current = phase / opening_rate
@@ -137,6 +138,8 @@ def swing_times(
             bonus += kit_ramp.bonus_percent(len(kit_stack_times))
         if active_window is not None:
             bonus += active_window.bonus_at(current)
+        if extra_windows:
+            bonus += window_bonus_at(extra_windows, current)
         rate = calculate_attack_speed(attack_speed, attack_speed_ratio, bonus) * uptime
         if window is not None and not first_attack and current < active_until:
             rate += calculate_attack_speed(0.0, attack_speed_ratio, window.bonus_percent) * uptime
