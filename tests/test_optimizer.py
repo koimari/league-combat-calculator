@@ -1245,6 +1245,7 @@ def test_coupled_scorer_prefers_faster_kill_over_bystander_tankiness():
             timeline_audit=audit,
             require_complete_timeline=True,
             combat_context=context,
+            include_tiebreakers=True,
         )
 
     fast_kill = coupled_score(["Actualizer", "Rabadon's Deathcap", "Shadowflame", "Stormsurge"])

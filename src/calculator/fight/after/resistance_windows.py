@@ -233,11 +233,7 @@ class _Pricing:
         meets = self.live.at(damage_class, active, extra)
         if abs(meets - met) <= _MATCH_TOLERANCE:
             return 0.0
-        raw_direct = _finite_numeric_receipt(event.get("raw_damage"))
-        if raw_direct is not None and raw_direct > 0.0:
-            repriced = rust_kernel.apply_resistance(raw_direct, meets)
-        else:
-            repriced = rust_kernel.apply_resistance(damage / rust_kernel.resist_multiplier(met), meets)
+        repriced = damage * (rust_kernel.resist_multiplier(meets) / rust_kernel.resist_multiplier(met))
         if not math.isfinite(repriced):
             return 0.0
         event["damage"] = repriced

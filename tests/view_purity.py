@@ -107,7 +107,6 @@ UNRESOLVED_ALLOWED = frozenset(
         # panel, reached since S10 gave the receipt's three panels a
         # ``SumPlan``.  A raise over panel *names*, not arithmetic.
         "KeyError",
-        "_c_stamp_dispositions",
         "_set",  # a bound ``dict.__setitem__``, not a method this package has
         "all",
         "strip",
@@ -116,7 +115,6 @@ UNRESOLVED_ALLOWED = frozenset(
         "dict",
         "enumerate",
         "float",
-        "frozenset",
         "get",
         "int",
         "isdisjoint",

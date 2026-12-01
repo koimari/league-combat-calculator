@@ -2766,7 +2766,18 @@ def _pair_fight_view(ctx: _PairCtx, pair: _Pair) -> PairView:
     request = ctx.request
     pair_params = replace(pair.actor_params, roster_target_index=pair.defender_index, roster_target_count=pair.defender_count)
     cache = request.pair_result_cache if pair.cacheable else None
-    ally_stat_sig = tuple(sorted((key, round(float(val), 6)) for key, val in (pair.actor_params.ally_stat_bonuses or {}).items() if val))
+    ally_stat_sig = tuple(
+        sorted(
+            [
+                *((key, round(float(val), 6)) for key, val in (pair.actor_params.ally_stat_bonuses or {}).items() if val),
+                *(
+                    (f"as_win:{w.stack_group}:{round(w.start, 6)}:{round(w.end, 6)}", round(float(w.bonus_percent), 6))
+                    for w in pair.actor_params.event_attack_speed_windows
+                    if w.recipient_id == pair.attacker.participant_id
+                ),
+            ]
+        )
+    )
     cache_key = _pair_cache_key(
         pair.attacker.participant_id,
         pair.defender.participant_id,

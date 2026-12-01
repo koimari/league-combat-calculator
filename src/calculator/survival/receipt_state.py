@@ -167,6 +167,7 @@ class ActorRuntimeState(MutableMapping[str, Any]):
     _bone_plating_fsm: BonePlatingFSM | None = None
     _dorans_regen_fsm: RegenWindowFSM | None = None
     _venom_fsm: VenomWindowFSM | None = None
+    rune_regeneration_armed_until: float = 0.0
 
     def __getitem__(self, key: str) -> Any:
         if key not in _ACTOR_STATE_SLOTS:

@@ -56,7 +56,7 @@ pub fn effective_cooldown(base_cd: f64, ability_haste: f64) -> f64 {
         return 0.0;
     }
     let denom = 100.0 + ability_haste.max(0.0);
-    base_cd * 100.0 / denom
+    base_cd * (100.0 / denom)
 }
 
 /// Wiki: Movement_speed#Movement_speed_caps
