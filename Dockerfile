@@ -22,6 +22,14 @@ RUN apt-get update \
     && adduser --system --ingroup app app
 
 COPY --chown=app:app src/ src/
+COPY --chown=app:app scripts/build_fast_kernel.py scripts/build_fast_kernel.py
+RUN apt-get update \
+    && apt-get install --no-install-recommends --yes gcc libc6-dev \
+    && python scripts/build_fast_kernel.py \
+    && chown app:app src/calculator/_fast_kernel*.so \
+    && rm -f scripts/build_fast_kernel.py \
+    && apt-get purge --yes --auto-remove gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
 COPY --chown=app:app static/ static/
 COPY --chown=app:app templates/ templates/
 COPY --chown=app:app data/ data/

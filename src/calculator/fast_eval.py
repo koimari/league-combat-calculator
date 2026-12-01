@@ -7,15 +7,18 @@ from dataclasses import dataclass
 from typing import Any
 
 from . import data_registry, item_effects
+from .champion_growth import get_champion_base_stats
 from .champions import parse_champion_abilities
 from .fight_params import FightParams
+from .interpreters import delta_amp, resistance_shred
+from .item_behavior import AmpChainSlot, FightFacts, Resistance
 from .item_stat_block import get_item_stats
 from .optimizer_candidates import item_gold
 from .pipeline import run_fight
 from .rune_effects import RunePage
-from .stats import calculate_total_stats
+from .stats import calculate_total_stats, champion_stat_conversion, item_mana_reaches_pool
 
-_ITEM_ROW_CACHE: dict[tuple[int, str, int, bool], tuple[Any, ...]] = {}
+_ITEM_ROW_CACHE: dict[tuple[Any, ...], tuple[Any, ...]] = {}
 
 try:
     from . import _fast_kernel
@@ -49,6 +52,7 @@ PF_UNENDING = 1 << 22
 PF_VOLTAIC = 1 << 23
 PF_COLLECTOR = 1 << 24
 PF_ABYSSAL = 1 << 25
+PF_WARMOG = 1 << 26
 
 _DMG_TYPE_CODE = {"physical": 0, "magic": 1, "true": 2}
 _SLOT_IDX = {"P": 0, "Q": 1, "W": 2, "E": 3, "R": 4}
@@ -86,6 +90,8 @@ class FastOneRotEvaluator:
     name_to_idx: dict[str, int]
     compilable_names: frozenset[str]
     exact_sources_base: frozenset[str]
+    coarse_sources_base: frozenset[str]
+    base_complete: bool
     item_exact_sources: dict[str, frozenset[str]]
     item_coarse_sources: dict[str, frozenset[str]]
     item_complete: dict[str, bool]
@@ -104,10 +110,28 @@ class FastOneRotEvaluator:
             idxs.append(idx)
         return _fast_kernel.eval_one_rot(self.ctx, idxs)
 
+    def coverage_for(self, items: Sequence[Mapping[str, Any]]) -> tuple[set[str], set[str], bool]:
+        exact = set(self.exact_sources_base)
+        coarse = set(self.coarse_sources_base)
+        complete = self.base_complete
+        for it in items:
+            name = str(it["name"])
+            ex = self.item_exact_sources.get(name)
+            if ex:
+                exact.update(ex)
+            co = self.item_coarse_sources.get(name)
+            if co:
+                coarse.update(co)
+            if not self.item_complete.get(name, True):
+                complete = False
+        return exact, coarse, complete
 
-def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bonus_health: float = 0.0) -> tuple[Any, ...]:
+
+def _item_row(
+    item: Mapping[str, Any], *, level: int, is_melee: bool, fight_duration: float, target_bonus_health: float = 0.0
+) -> tuple[Any, ...]:
     name = str(item["name"])
-    ck = (data_registry.data_version(), name, level, is_melee, target_bonus_health > 0.0)
+    ck = (data_registry.data_version(), name, level, is_melee, round(fight_duration, 6), round(target_bonus_health, 6))
     hit = _ITEM_ROW_CACHE.get(ck)
     if hit is not None:
         return hit
@@ -134,16 +158,24 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
     ap_mult = float(eff.get("ap_percent_increase", 0.0))
     bmana_to_ap = float(eff.get("bonus_mana_to_ap_ratio", 0.0))
     bhp_to_ap = float(eff.get("bonus_health_to_ap_ratio", 0.0))
-    mmana_to_ad = float(eff.get("max_mana_to_ad_ratio", 0.0))
+    mmana_to_ad = float(eff.get("max_mana_to_ad_ratio", 0.0)) if name == "Muramana" else 0.0
     bhp_to_ad = float(eff.get("bonus_health_to_ad_ratio", 0.0))
     base_ad_to_ad = float(eff.get("base_ad_to_bonus_ad_ratio", 0.0)) if etype == "stat_conversion" else 0.0
     bmana_to_hp = float(eff.get("bonus_mana_to_health_ratio", 0.0))
+    item_bhp_mult = float(eff.get("item_bonus_health_ratio", 0.0))
     flat_bonus_ap = 0.0
     flat_bonus_hp = 0.0
     flat_bonus_mana = 0.0
     ap_per_mr_unit = float(eff.get("ap_per_mana_regen_unit", 0.0))
     mr_unit_thresh = float(eff.get("mana_regen_threshold_percent", 100.0))
     blackfire_ap_amp = float(eff.get("ap_amp_per_target", 0.0))
+
+    # Data-driven WHOLE_TOTAL amp directly from Python's canonical delta_amp interpreter
+    facts = FightFacts(
+        level=level, fight_duration_seconds=fight_duration, target_bonus_health=max(0.0, target_bonus_health), holder_is_melee=is_melee
+    )
+    wt_slot = delta_amp.resolve_slot([name], AmpChainSlot.WHOLE_TOTAL, facts=facts)
+    whole_total_amp = float(wt_slot.bonus_fraction) if wt_slot is not None else 0.0
 
     # Static default option bonuses from ITEM_INPUT_OPTIONS (e.g. Rod of Ages stacks, Staff of Flowing Water)
     opt_bonuses = item_effects.input_option_stat_bonuses([item], None)
@@ -159,10 +191,17 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
 
     flags = 0
     p1 = p2 = p3 = p4 = 0.0
-    can_compile = 0 if name in {"Fimbulwinter", "Winter's Approach"} else 1
+    # Items with 1v1 command/expose-weakness amps or coarse-coverage special cases stay on Python
+    has_1v1_amp_override = (
+        delta_amp.resolve_slot([name], AmpChainSlot.POST_IMMOBILIZE, facts=facts) is not None
+        or delta_amp.resolve_slot([name], AmpChainSlot.EXPOSE_WEAKNESS, facts=facts) is not None
+    )
+    can_compile = 0 if (name in {"Fimbulwinter", "Winter's Approach"} or has_1v1_amp_override) else 1
 
     if ap_mult > 0.0:
         flags |= PF_RABADON
+    if item_bhp_mult > 0.0:
+        flags |= PF_WARMOG
 
     if etype in _PASSIVE_NOOP_TYPES:
         pass
@@ -216,17 +255,12 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
         p1 = float(eff["base_total"])
         p2 = float(eff["ap_ratio_total"])
         p3 = float(eff["duration"])
-    elif etype == "damage_amp" and name == "Riftmaker":
-        flags |= PF_RIFTMAKER
-        p1 = float(eff["amp_per_second"])
-        p2 = float(eff["amp_max"])
-    elif etype == "damage_amp" and name == "Spear of Shojin":
-        flags |= PF_SHOJIN
-        p1 = float(eff["amp_per_stack"])
-        p2 = float(eff["max_stacks"])
-    elif etype == "damage_amp" and name == "Lord Dominik's Regards":
-        if target_bonus_health > 0.0:
-            can_compile = 0
+    elif etype == "damage_amp" and name in {"Riftmaker", "Spear of Shojin", "Lord Dominik's Regards"}:
+        # WHOLE_TOTAL amp already resolved cleanly via delta_amp.resolve_slot above
+        if name == "Riftmaker":
+            flags |= PF_RIFTMAKER
+        elif name == "Spear of Shojin":
+            flags |= PF_SHOJIN
     elif etype == "hypershot_amp":
         flags |= PF_HORIZON
         p1 = float(eff["amp"])
@@ -235,16 +269,17 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
         p1 = float(eff["mr_reduction_per_stack"])
         p2 = float(eff["max_stacks"])
     elif etype == "armor_reduction":
-        flags |= PF_BLACK_CLEAVER
-        p1 = float(eff.get("armor_reduction_per_stack", 0.0))
-        p2 = float(eff.get("max_stacks", 5))
+        ar_slot = resistance_shred.resolve_slot([name], Resistance.ARMOR, facts=facts)
+        if ar_slot is not None:
+            flags |= PF_BLACK_CLEAVER
+            p1 = float(ar_slot.average_reduction(0))
+            p2 = float(ar_slot.max_stacks)
+        else:
+            can_compile = 0
     elif etype == "active" and name == "Hextech Gunblade":
         from .interpreters.active_cast import active_sources
-        from .item_behavior import FightFacts
 
-        srcs = active_sources(
-            [name], facts=FightFacts(level=level, fight_duration_seconds=5.0, target_bonus_health=0.0, holder_is_melee=is_melee)
-        )
+        srcs = active_sources([name], facts=facts)
         flags |= PF_GUNBLADE
         inp = item_effects.DamageInputs(
             champion_stats={"ability_power": 0.0, "attack_damage": 0.0, "bonus_attack_damage": 0.0},
@@ -273,7 +308,6 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
         flags |= PF_MURAMANA
         p1 = float(eff["max_mana_ratio_ability_melee"] if is_melee else eff["max_mana_ratio_ability_ranged"])
     elif etype == "on_hit":
-        # Pure auto on-hit (Nashor's, Wit's End, Guinsoo's, Terminus, Titanic): 0 auto attacks in one-rot
         pass
     elif etype == "max_hp_proc" and name == "Eclipse":
         flags |= PF_ECLIPSE
@@ -283,15 +317,13 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
         p1 = float(eff["base_melee"] if is_melee else eff["base_ranged"])
         p2 = float(eff["lethality_ratio_melee"] if is_melee else eff["lethality_ratio_ranged"])
     elif etype == "on_hit_once" and name == "Voltaic Cyclosword":
-        flags |= PF_VOLTAIC
-        p1 = float(eff["current_hp_ratio_melee"] if is_melee else eff["current_hp_ratio_ranged"])
-        p2 = float(eff["damage_cap"])
-        p3 = float(eff["temporary_lethality_melee"] if is_melee else eff["temporary_lethality_ranged"])
+        # Voltaic's temporary lethality window reprices subsequent physical hits via resistance_windows; keep on Python
+        can_compile = 0
     elif etype == "on_hit_once":
         pass
     elif etype == "execute":
-        flags |= PF_COLLECTOR
-        p1 = float(eff["threshold"])
+        # Collector execute threshold interacts with target remaining HP; keep on Python for exact parity
+        can_compile = 0
     else:
         can_compile = 0
 
@@ -319,12 +351,14 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
         bhp_to_ad,
         base_ad_to_ad,
         bmana_to_hp,
+        item_bhp_mult,
         flat_bonus_ap,
         flat_bonus_hp,
         flat_bonus_mana,
         ap_per_mr_unit,
         mr_unit_thresh,
         blackfire_ap_amp,
+        whole_total_amp,
         p1,
         p2,
         p3,
@@ -337,7 +371,7 @@ def _item_row(item: Mapping[str, Any], *, level: int, is_melee: bool, target_bon
 
 
 def _extract_part_raws(ab: Mapping[str, Any], cast_order: Sequence[str]) -> list[tuple[str, int, int, float]]:
-    """Return [(slot, dmg_type_code, hit_count, raw_per_hit), ...] matching event_ledger's per-cast events."""
+    """Return [(slot, dmg_type_code, hit_count, raw_per_hit), ...] matching event_ledger & ability_rotation slot order."""
     out: list[tuple[str, int, int, float]] = []
     for slot in cast_order:
         entry = ab.get(slot)
@@ -345,8 +379,8 @@ def _extract_part_raws(ab: Mapping[str, Any], cast_order: Sequence[str]) -> list
             continue
         casts = max(1, int(entry.get("cast_instances", 1) or 1))
         parts = entry.get("parts")
+        emitted = False
         if parts:
-            # Group parts by damage_type while preserving order (matches event_ledger per-cast rows!)
             by_dt: dict[int, float] = {}
             for p in parts:
                 dt = _DMG_TYPE_CODE.get(str(p.damage_type))
@@ -358,12 +392,51 @@ def _extract_part_raws(ab: Mapping[str, Any], cast_order: Sequence[str]) -> list
                     by_dt[dt] = by_dt.get(dt, 0.0) + amt
             for dt, total_raw in by_dt.items():
                 out.append((slot, dt, casts, total_raw / casts))
+                emitted = True
         else:
             dt = _DMG_TYPE_CODE.get(str(entry.get("damage_type", "")))
             amt = float(entry.get("total_raw", 0.0) or 0.0)
             if dt is not None and amt > 0.0:
                 out.append((slot, dt, casts, amt / casts))
+                emitted = True
+        # Preserve 0-damage magic/mixed/ult slots in cast_order so Bloodletter & Malignance accrue identically to ability_rotation.py
+        if not emitted:
+            slot_dt = str(entry.get("damage_type", ""))
+            if slot_dt in ("magic", "mixed") or slot == "R":
+                dt_code = _DMG_TYPE_CODE.get(slot_dt, 1)
+                out.append((slot, dt_code, casts, 0.0))
     return out
+
+
+def _has_unsupported_kit_features(ab: Mapping[str, Any], base_res: Mapping[str, Any], cast_order: Sequence[str]) -> bool:
+    allowed_keys = set(cast_order) | {"auto_attacks"}
+    breakdown = base_res.get("breakdown") or {}
+    for key, row in breakdown.items():
+        if key not in allowed_keys and isinstance(row, Mapping):
+            if float(row.get("total_damage", 0.0) or 0.0) > 0.0:
+                return True
+        if isinstance(row, Mapping):
+            evs = row.get("damage_events") or []
+            # Multi-timestamp authored DoT/tick events alter Shadowflame/shred ordering
+            if any(float(e.get("time", 0.0) or 0.0) > 1e-9 for e in evs if isinstance(e, Mapping)):
+                return True
+    for entry in ab.values():
+        if not isinstance(entry, Mapping):
+            continue
+        if (
+            entry.get("stat_buff")
+            or entry.get("target_debuff")
+            or entry.get("stored_damage")
+            or entry.get("applies_on_hit")
+            or entry.get("on_hit_triggers")
+            or entry.get("innate_grant")
+            or entry.get("empowered_attacks")
+        ):
+            return True
+        for part in entry.get("parts") or ():
+            if getattr(part, "hp_scaled_damage", None) is not None or getattr(part, "applies_on_hit", False):
+                return True
+    return False
 
 
 def compile_one_rot_evaluator(
@@ -398,15 +471,31 @@ def compile_one_rot_evaluator(
         return None
 
     base_stats = calculate_total_stats(champion_data, level, [])
+    raw_base = get_champion_base_stats(champion_data, level)
+    takes_item_mana = item_mana_reaches_pool(champion_data)
+    conv = champion_stat_conversion(champion_data)
+    hp_to_ad_conv = float(conv.attack_damage_ratio) if conv is not None else 0.0
     is_melee = champion_data.get("attackType", "MELEE") == "MELEE"
     tstats = params.target_stats()
     copts = dict(params.champion_options or {})
 
-    def probe(d_ap=0.0, d_ad=0.0, d_hp=0.0, d_mana=0.0, d_armor=0.0, d_mr=0.0, d_leth=0.0):
+    ab0 = parse_champion_abilities(
+        champion_data,
+        level,
+        base_stats["ability_power"],
+        ability_ranks=params.ability_ranks,
+        champion_stats={**base_stats, "crit_damage_bonus": 0.0},
+        target_stats=tstats,
+        champion_options=copts,
+    )
+    if _has_unsupported_kit_features(ab0, base_res, cast_order):
+        return None
+
+    def probe(d_ap=0.0, d_ad=0.0, d_bad=0.0, d_hp=0.0, d_mana=0.0, d_armor=0.0, d_mr=0.0, d_leth=0.0, d_crit=0.0, d_as=0.0, d_ah=0.0):
         s = dict(base_stats)
         s["ability_power"] = base_stats["ability_power"] + d_ap
         s["attack_damage"] = base_stats["attack_damage"] + d_ad
-        s["bonus_attack_damage"] = base_stats["bonus_attack_damage"] + d_ad
+        s["bonus_attack_damage"] = base_stats["bonus_attack_damage"] + d_bad
         s["health"] = base_stats["health"] + d_hp
         s["bonus_health"] = base_stats["bonus_health"] + d_hp
         s["max_mana"] = base_stats["max_mana"] + d_mana
@@ -416,6 +505,9 @@ def compile_one_rot_evaluator(
         s["magic_resistance"] = base_stats["magic_resistance"] + d_mr
         s["bonus_magic_resistance"] = base_stats["bonus_magic_resistance"] + d_mr
         s["lethality"] = base_stats["lethality"] + d_leth
+        s["critical_strike_chance"] = base_stats["critical_strike_chance"] + d_crit
+        s["bonus_attack_speed"] = base_stats["bonus_attack_speed"] + d_as
+        s["ability_haste"] = base_stats["ability_haste"] + d_ah
         s["crit_damage_bonus"] = 0.0
         ab = parse_champion_abilities(
             champion_data,
@@ -429,41 +521,76 @@ def compile_one_rot_evaluator(
         return _extract_part_raws(ab, cast_order)
 
     p0 = probe()
-    if not p0 or len(p0) > 32:
+    if not p0 or len(p0) > 64:
         return None
     p_ap = probe(d_ap=100.0)
     p_ad = probe(d_ad=100.0)
+    p_bad = probe(d_bad=100.0)
     p_hp = probe(d_hp=500.0)
     p_mana = probe(d_mana=500.0)
     p_arm = probe(d_armor=100.0)
     p_mr = probe(d_mr=100.0)
     p_leth = probe(d_leth=20.0)
-    p_chk = probe(d_ap=137.0, d_ad=83.0, d_hp=410.0, d_mana=350.0, d_armor=40.0, d_mr=30.0, d_leth=10.0)
+    p_crit = probe(d_crit=50.0)
+    p_as = probe(d_as=150.0)
+    p_ah = probe(d_ah=100.0)
+    # Two-point linearity check: mid-game AND late-game (650 AP, 320 AD, 2200 HP, 1600 Mana, 100% Crit)
+    p_mid = probe(d_ap=137.0, d_ad=83.0, d_bad=83.0, d_hp=410.0, d_mana=350.0, d_armor=40.0, d_mr=30.0, d_leth=10.0, d_crit=25.0)
+    p_hi = probe(d_ap=650.0, d_ad=320.0, d_bad=320.0, d_hp=2200.0, d_mana=1600.0, d_armor=200.0, d_mr=150.0, d_leth=60.0, d_crit=100.0)
 
-    if any(len(x) != len(p0) for x in (p_ap, p_ad, p_hp, p_mana, p_arm, p_mr, p_leth, p_chk)):
+    if any(len(x) != len(p0) for x in (p_ap, p_ad, p_bad, p_hp, p_mana, p_arm, p_mr, p_leth, p_crit, p_as, p_ah, p_mid, p_hi)):
         return None
 
     parts_rows: list[tuple[Any, ...]] = []
     for i, (slot, dt, cnt, v0) in enumerate(p0):
+        # Bail out if ability raw damage depends on AS or AH (non-linear / unmodeled)
+        if abs(p_as[i][3] - v0) > 1e-4 or abs(p_ah[i][3] - v0) > 1e-4:
+            return None
         c_ap = (p_ap[i][3] - v0) / 100.0
-        c_bad = (p_ad[i][3] - v0) / 100.0
+        c_ad = (p_ad[i][3] - v0) / 100.0
+        c_bad = (p_bad[i][3] - v0) / 100.0
         c_bhp = (p_hp[i][3] - v0) / 500.0
         c_bmana = (p_mana[i][3] - v0) / 500.0
         c_arm = (p_arm[i][3] - v0) / 100.0
         c_mr = (p_mr[i][3] - v0) / 100.0
         c_leth = (p_leth[i][3] - v0) / 20.0
-        pred = v0 + c_ap * 137.0 + c_bad * 83.0 + c_bhp * 410.0 + c_bmana * 350.0 + c_arm * 40.0 + c_mr * 30.0 + c_leth * 10.0
-        if abs(pred - p_chk[i][3]) > 1e-4:
+        c_crit = (p_crit[i][3] - v0) / 50.0
+
+        pred_mid = (
+            v0
+            + c_ap * 137.0
+            + (c_ad + c_bad) * 83.0
+            + c_bhp * 410.0
+            + c_bmana * 350.0
+            + c_arm * 40.0
+            + c_mr * 30.0
+            + c_leth * 10.0
+            + c_crit * 25.0
+        )
+        pred_hi = (
+            v0
+            + c_ap * 650.0
+            + (c_ad + c_bad) * 320.0
+            + c_bhp * 2200.0
+            + c_bmana * 1600.0
+            + c_arm * 200.0
+            + c_mr * 150.0
+            + c_leth * 60.0
+            + c_crit * 100.0
+        )
+        if abs(pred_mid - p_mid[i][3]) > 1e-4 or abs(pred_hi - p_hi[i][3]) > 1e-4:
             return None
         const_base = (
             v0
             - c_ap * base_stats["ability_power"]
+            - c_ad * base_stats["attack_damage"]
             - c_bad * base_stats["bonus_attack_damage"]
             - c_bhp * base_stats["bonus_health"]
             - c_bmana * base_stats["bonus_mana"]
             - c_arm * base_stats["armor"]
             - c_mr * base_stats["magic_resistance"]
             - c_leth * base_stats["lethality"]
+            - c_crit * base_stats["critical_strike_chance"]
         )
         parts_rows.append(
             (
@@ -475,7 +602,7 @@ def compile_one_rot_evaluator(
                 0.0,
                 const_base,
                 c_ap,
-                0.0,
+                c_ad,
                 c_bad,
                 0.0,
                 c_bhp,
@@ -484,37 +611,47 @@ def compile_one_rot_evaluator(
                 c_arm,
                 c_mr,
                 c_leth,
+                c_crit,
             )
         )
 
-    ab0 = parse_champion_abilities(
-        champion_data,
-        level,
-        base_stats["ability_power"],
-        ability_ranks=params.ability_ranks,
-        champion_stats={**base_stats, "crit_damage_bonus": 0.0},
-        target_stats=tstats,
-        champion_options=copts,
-    )
-    total_cast_instances = sum(
-        max(1, int(ab0.get(s, {}).get("cast_instances", 1) or 1)) for s in cast_order if isinstance(ab0.get(s), Mapping)
-    )
+    # Exact damaging cast counts matching muramana.py & eclipse_stack_gate.py
+    breakdown0 = base_res.get("breakdown") or {}
+    damaging_slots = [
+        s
+        for s in cast_order
+        if isinstance(ab0.get(s), Mapping)
+        and (
+            float((breakdown0.get(s) or {}).get("total_damage", 0.0) or 0.0) > 0.0
+            or any(p.amount > 0.0 for p in (ab0.get(s, {}).get("parts") or ()))
+        )
+    ]
+    muramana_procs = sum(max(1, int(ab0[s].get("cast_instances", 1) or 1)) for s in damaging_slots)
+    damaging_ability_hits = sum(max(1, int(ab0[s].get("cast_instances", 1) or 1)) for s in damaging_slots if s != "P")
     r_cast_instances = max(1, int(ab0.get("R", {}).get("cast_instances", 1) or 1)) if "R" in cast_order else 0
     dot_tail = max((float(v.get("dot_duration", 0.0) or 0.0) for v in ab0.values() if isinstance(v, Mapping)), default=0.0)
+
+    # Unrounded base mana from champion_data (matches stats.py:111)
+    cdm = champion_data["stats"]
+    from .stat_formulas import growth_stat
+
+    raw_base_mana = float(growth_stat(cdm.get("mana", {}).get("flat", 0), cdm.get("mana", {}).get("perLevel", 0), level))
 
     cfg_tuple = (
         int(level),
         1 if is_melee else 0,
+        1 if takes_item_mana else 0,
+        hp_to_ad_conv,
         float(params.fight_duration_seconds),
         float(params.target_health),
         float(params.target_armor),
         float(params.target_magic_resistance),
-        float(base_stats["attack_damage"]),
-        float(base_stats["ability_power"]),
-        float(base_stats["health"]),
-        float(base_stats["max_mana"]),
-        float(base_stats["armor"]),
-        float(base_stats["magic_resistance"]),
+        float(raw_base["attack_damage"]),
+        float(raw_base["ability_power"]),
+        float(raw_base["health"]),
+        raw_base_mana,
+        float(raw_base["armor"]),
+        float(raw_base["magic_resistance"]),
         float(base_stats["ability_haste"]),
         float(base_stats["bonus_attack_speed"]),
         float(base_stats["critical_strike_chance"]),
@@ -524,7 +661,8 @@ def compile_one_rot_evaluator(
         float(base_stats["armor_penetration_percent"]) / 100.0,
         float(base_stats["magic_penetration_percent"]) / 100.0,
         len(cast_order),
-        total_cast_instances,
+        muramana_procs,
+        damaging_ability_hits,
         r_cast_instances,
         1 if "R" in cast_order else 0,
         1,
@@ -537,7 +675,13 @@ def compile_one_rot_evaluator(
     for idx, it in enumerate(candidate_items):
         name = str(it["name"])
         name_to_idx[name] = idx
-        row = _item_row(it, level=level, is_melee=is_melee, target_bonus_health=float(params.target_bonus_health))
+        row = _item_row(
+            it,
+            level=level,
+            is_melee=is_melee,
+            fight_duration=float(params.fight_duration_seconds),
+            target_bonus_health=float(params.target_bonus_health),
+        )
         items_rows.append(row)
         if row[0]:
             compilable.add(name)
@@ -549,14 +693,55 @@ def compile_one_rot_evaluator(
     if c0 is None or abs(c0 - float(base_res["total_damage"])) > 1e-4:
         return None
 
-    # Self-verify passive items once against Python? Even better: verify on-demand or verify the ~30 non-stat items!
     base_cov = base_res.get("timeline_coverage") or {}
+    exact_base = frozenset(base_cov.get("exact_sources", ()))
+    coarse_base = frozenset(base_cov.get("coarse_sources", ()))
+    base_complete = bool(base_cov.get("complete", False))
+
+    item_exact_sources: dict[str, frozenset[str]] = {}
+    item_coarse_sources: dict[str, frozenset[str]] = {}
+    item_complete: dict[str, bool] = {}
+
+    # Fail-closed single-item verification + exact coverage receipt extraction for all non-trivial items
+    # (and one stat-only check to confirm stat-only items produce no extra coverage sources).
+    stat_only_checked = False
+    for idx, it in enumerate(candidate_items):
+        name = str(it["name"])
+        if name not in compilable:
+            continue
+        row = items_rows[idx]
+        is_pure_stat = row[1] == 0 and row[30] == 0.0 and all(row[k] == 0.0 for k in range(16, 30))
+        if is_pure_stat and stat_only_checked:
+            item_complete[name] = True
+            continue
+        try:
+            py_res = run_fight(champion_data, level, [it], params, score_only=True)
+        except Exception:
+            compilable.discard(name)
+            continue
+        c_val = _fast_kernel.eval_one_rot(ctx, [idx])
+        if c_val is None or abs(c_val - float(py_res["total_damage"])) > 1e-3:
+            compilable.discard(name)
+            continue
+        cov = py_res.get("timeline_coverage") or {}
+        ex_delta = frozenset(cov.get("exact_sources", ())) - exact_base
+        co_delta = frozenset(cov.get("coarse_sources", ())) - coarse_base
+        if ex_delta:
+            item_exact_sources[name] = ex_delta
+        if co_delta:
+            item_coarse_sources[name] = co_delta
+        item_complete[name] = bool(cov.get("complete", False))
+        if is_pure_stat:
+            stat_only_checked = True
+
     return FastOneRotEvaluator(
         ctx=ctx,
         name_to_idx=name_to_idx,
         compilable_names=frozenset(compilable),
-        exact_sources_base=frozenset(base_cov.get("exact_sources", ())),
-        item_exact_sources={},
-        item_coarse_sources={},
-        item_complete={},
+        exact_sources_base=exact_base,
+        coarse_sources_base=coarse_base,
+        base_complete=base_complete,
+        item_exact_sources=item_exact_sources,
+        item_coarse_sources=item_coarse_sources,
+        item_complete=item_complete,
     )

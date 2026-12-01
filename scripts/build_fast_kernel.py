@@ -1,9 +1,10 @@
-"""Compile src/calculator/_fast_kernel.c into a native CPython extension."""
+"""Compile src/calculator/_fast_kernel.c into a portable native CPython extension."""
 
 from __future__ import annotations
 
+import os
+import shutil
 import subprocess
-import sys
 import sysconfig
 from pathlib import Path
 
@@ -15,7 +16,8 @@ INC = sysconfig.get_path("include")
 
 
 def build() -> Path:
-    cmd = ["gcc", "-O3", "-march=native", "-shared", "-fPIC", f"-I{INC}", str(SRC), "-o", str(OUT), "-lm"]
+    cc = os.environ.get("CC") or shutil.which("gcc") or shutil.which("cc") or "cc"
+    cmd = [cc, "-O3", "-shared", "-fPIC", f"-I{INC}", str(SRC), "-o", str(OUT), "-lm"]
     subprocess.run(cmd, check=True)
     return OUT
 

@@ -13,6 +13,11 @@ if ! ci_require_python; then
 fi
 PYTEST="$(ci_python_tool pytest)" || { ci_fail "pytest missing from the venv (pip install -r requirements.txt)"; ci_summary; }
 
+ci_section "test: native fast kernel"
+if command -v gcc >/dev/null 2>&1 || command -v cc >/dev/null 2>&1; then
+  run_step "build_fast_kernel" "$CI_PY" scripts/build_fast_kernel.py
+fi
+
 ci_section "test: pytest -n auto"
 run_step "pytest -n auto" "$PYTEST" -n auto -q -p no:cacheprovider
 

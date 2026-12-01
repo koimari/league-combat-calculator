@@ -37,8 +37,16 @@ def evaluate_build(
             if work_counters is not None:
                 work_counters.score_memo_misses += 1
             if timeline_audit is not None:
+                exact_sources, coarse_sources, complete = fast_evaluator.coverage_for(items)
                 timeline_audit["evaluations"] += 1
-                timeline_audit["exact_sources"].update(fast_evaluator.exact_sources_base)
+                timeline_audit["exact_sources"].update(exact_sources)
+                timeline_audit["coarse_sources"].update(coarse_sources)
+                if not complete:
+                    timeline_audit["partial_evaluations"] += 1
+                    cov_receipt = {"complete": False, "exact_sources": sorted(exact_sources), "coarse_sources": sorted(coarse_sources)}
+                    timeline_audit.setdefault("withheld_builds", {})[_build_receipt_key(items)] = _public_build_receipt(
+                        items, cov_receipt, "partial_event_order"
+                    )
             return fast_score
     score_memo = combat_context.get("score_memo") if combat_context else None
     if score_memo is None:
@@ -56,6 +64,9 @@ def evaluate_build(
         )
     memo_key = tuple(item["name"] for item in items)
     hit = score_memo.get(memo_key)
+    # An entry cached without a timeline_audit (e.g. purchase baseline outside
+    # the candidate audit) carries no audit delta or withheld-build receipt;
+    # serving it to an audited caller would silently omit it from receipts.
     if hit is not None and timeline_audit is not None and hit[1] is None:
         hit = None
     if hit is not None:
