@@ -302,6 +302,7 @@ def _item_row(
     elif etype == "periodic_aoe":
         flags |= PF_UNENDING
         p1 = float(eff["bonus_hp_ratio"])
+        p2 = float(eff["interval"])
     elif etype == "on_hit" and name == "Muramana":
         flags |= PF_MURAMANA
         p1 = float(eff["max_mana_ratio_ability_melee"] if is_melee else eff["max_mana_ratio_ability_ranged"])
@@ -368,7 +369,9 @@ def _item_row(
     return row
 
 
-def _extract_part_raws(ab: Mapping[str, Any], cast_order: Sequence[str]) -> list[tuple[str, int, int, float]]:
+def _extract_part_raws(
+    ab: Mapping[str, Any], cast_order: Sequence[str], *, split_slots: frozenset[str] = frozenset()
+) -> list[tuple[str, int, int, float]]:
     """Return [(slot, dmg_type_code, hit_count, raw_per_hit), ...] matching event_ledger & ability_rotation slot order."""
     out: list[tuple[str, int, int, float]] = []
     for slot in cast_order:
@@ -378,7 +381,17 @@ def _extract_part_raws(ab: Mapping[str, Any], cast_order: Sequence[str]) -> list
         casts = max(1, int(entry.get("cast_instances", 1) or 1))
         parts = entry.get("parts")
         emitted = False
-        if parts:
+        if parts and slot in split_slots:
+            for p in parts:
+                dt = _DMG_TYPE_CODE.get(str(p.damage_type))
+                if dt is None:
+                    continue
+                cnt = int(getattr(p, "count", 1) or 1)
+                amt = float(p.amount) * cnt
+                if amt > 0.0:
+                    out.append((slot, dt, casts, amt / casts))
+                    emitted = True
+        elif parts:
             by_dt: dict[int, float] = {}
             for p in parts:
                 dt = _DMG_TYPE_CODE.get(str(p.damage_type))
@@ -412,11 +425,6 @@ def _has_unsupported_kit_features(ab: Mapping[str, Any], base_res: Mapping[str, 
     for key, row in breakdown.items():
         if key not in allowed_keys and isinstance(row, Mapping):
             if float(row.get("total_damage", 0.0) or 0.0) > 0.0:
-                return True
-        if isinstance(row, Mapping):
-            evs = row.get("damage_events") or []
-            # Multi-timestamp authored DoT/tick events alter Shadowflame/shred ordering
-            if any(float(e.get("time", 0.0) or 0.0) > 1e-9 for e in evs if isinstance(e, Mapping)):
                 return True
     for entry in ab.values():
         if not isinstance(entry, Mapping):
@@ -489,6 +497,26 @@ def compile_one_rot_evaluator(
     if _has_unsupported_kit_features(ab0, base_res, cast_order):
         return None
 
+    breakdown0 = base_res.get("breakdown") or {}
+    # Slots whose multiple parts map 1-to-1 to timed damage_events get independent per-part linear probes
+    split_slots_set: set[str] = set()
+    for slot in cast_order:
+        entry0 = ab0.get(slot)
+        row0 = breakdown0.get(slot)
+        if not isinstance(entry0, Mapping) or not isinstance(row0, Mapping):
+            continue
+        evs0 = [e for e in (row0.get("damage_events") or ()) if isinstance(e, Mapping)]
+        if not any(float(e.get("time", 0.0) or 0.0) > 1e-9 for e in evs0):
+            continue
+        parts0 = [p for p in (entry0.get("parts") or ()) if float(p.amount) * int(getattr(p, "count", 1) or 1) > 0.0]
+        if len(parts0) > 1 and len(parts0) == len(evs0):
+            if all(
+                abs(float(p.amount) * int(getattr(p, "count", 1) or 1) - float(e.get("raw_damage", 0.0) or 0.0)) <= 1e-3
+                for p, e in zip(parts0, evs0, strict=False)
+            ):
+                split_slots_set.add(slot)
+    split_slots = frozenset(split_slots_set)
+
     def probe(d_ap=0.0, d_ad=0.0, d_bad=0.0, d_hp=0.0, d_mana=0.0, d_armor=0.0, d_mr=0.0, d_leth=0.0, d_crit=0.0, d_as=0.0, d_ah=0.0):
         s = dict(base_stats)
         s["ability_power"] = base_stats["ability_power"] + d_ap
@@ -516,7 +544,7 @@ def compile_one_rot_evaluator(
             target_stats=tstats,
             champion_options=copts,
         )
-        return _extract_part_raws(ab, cast_order)
+        return _extract_part_raws(ab, cast_order, split_slots=split_slots)
 
     p0 = probe()
     if not p0 or len(p0) > 64:
@@ -539,7 +567,9 @@ def compile_one_rot_evaluator(
     if any(len(x) != len(p0) for x in (p_ap, p_ad, p_bad, p_hp, p_mana, p_arm, p_mr, p_leth, p_crit, p_as, p_ah, p_mid, p_hi)):
         return None
 
+    _CODE_TO_DMG_TYPE = {0: "physical", 1: "magic", 2: "true"}
     parts_rows: list[tuple[Any, ...]] = []
+    split_cursor: dict[str, int] = {}
     for i, (slot, dt, cnt, v0) in enumerate(p0):
         # Bail out if ability raw damage depends on AS or AH (non-linear / unmodeled)
         if abs(p_as[i][3] - v0) > 1e-4 or abs(p_ah[i][3] - v0) > 1e-4:
@@ -590,31 +620,109 @@ def compile_one_rot_evaluator(
             - c_leth * base_stats["lethality"]
             - c_crit * base_stats["critical_strike_chance"]
         )
-        parts_rows.append(
-            (
-                _SLOT_IDX.get(slot, 1),
-                dt,
-                1 if slot == "R" else 0,
-                1 if slot != "P" else 0,
-                cnt,
-                0.0,
-                const_base,
-                c_ap,
-                c_ad,
-                c_bad,
-                0.0,
-                c_bhp,
-                0.0,
-                c_bmana,
-                c_arm,
-                c_mr,
-                c_leth,
-                c_crit,
+        row0 = breakdown0.get(slot)
+        dt_name = _CODE_TO_DMG_TYPE.get(dt, "")
+        if slot in split_slots and isinstance(row0, Mapping):
+            evs_all = [e for e in (row0.get("damage_events") or ()) if isinstance(e, Mapping)]
+            ev_idx = split_cursor.get(slot, 0)
+            split_cursor[slot] = ev_idx + 1
+            ev_time = float(evs_all[ev_idx].get("time", 0.0) or 0.0)
+            parts_rows.append(
+                (
+                    _SLOT_IDX.get(slot, 1),
+                    dt,
+                    1 if (slot == "R" and ev_idx == 0) else 0,
+                    1 if (slot != "P" and ev_idx == 0) else 0,
+                    cnt,
+                    ev_time,
+                    const_base,
+                    c_ap,
+                    c_ad,
+                    c_bad,
+                    0.0,
+                    c_bhp,
+                    0.0,
+                    c_bmana,
+                    c_arm,
+                    c_mr,
+                    c_leth,
+                    c_crit,
+                )
             )
-        )
+            continue
+        slot_evs = [
+            e
+            for e in (row0.get("damage_events") or () if isinstance(row0, Mapping) else ())
+            if isinstance(e, Mapping) and str(e.get("damage_type", "")) == dt_name
+        ]
+        has_timed_evs = any(float(e.get("time", 0.0) or 0.0) > 1e-9 for e in slot_evs)
+        if has_timed_evs and v0 > 0.0:
+            # Fail closed if multiple parts with differing stat ratios collapse onto distinct timestamps
+            entry0 = ab0.get(slot)
+            dt_parts0 = [
+                p
+                for p in (entry0.get("parts") or () if isinstance(entry0, Mapping) else ())
+                if str(p.damage_type) == dt_name and float(p.amount) * int(getattr(p, "count", 1) or 1) > 0.0
+            ]
+            if len(dt_parts0) > 1 and len({round(float(e.get("time", 0.0) or 0.0), 6) for e in slot_evs}) > 1:
+                return None
+            total_ev_raw = sum(float(e.get("raw_damage", 0.0) or 0.0) for e in slot_evs)
+            total_slot_raw = v0 * cnt
+            if total_ev_raw <= 0.0 or abs(total_ev_raw - total_slot_raw) > 1e-3 * max(1.0, total_slot_raw):
+                return None
+            # Group events at identical timestamps to minimize AbilityPartDesc count while preserving exact ordering
+            for ev_idx, ev in enumerate(slot_evs):
+                ev_raw = float(ev.get("raw_damage", 0.0) or 0.0)
+                if ev_raw <= 0.0:
+                    continue
+                scale = (ev_raw / total_ev_raw) * cnt
+                parts_rows.append(
+                    (
+                        _SLOT_IDX.get(slot, 1),
+                        dt,
+                        1 if (slot == "R" and ev_idx == 0) else 0,
+                        1 if (slot != "P" and ev_idx == 0) else 0,
+                        1,
+                        float(ev.get("time", 0.0) or 0.0),
+                        const_base * scale,
+                        c_ap * scale,
+                        c_ad * scale,
+                        c_bad * scale,
+                        0.0,
+                        c_bhp * scale,
+                        0.0,
+                        c_bmana * scale,
+                        c_arm * scale,
+                        c_mr * scale,
+                        c_leth * scale,
+                        c_crit * scale,
+                    )
+                )
+        else:
+            parts_rows.append(
+                (
+                    _SLOT_IDX.get(slot, 1),
+                    dt,
+                    1 if slot == "R" else 0,
+                    1 if slot != "P" else 0,
+                    cnt,
+                    0.0,
+                    const_base,
+                    c_ap,
+                    c_ad,
+                    c_bad,
+                    0.0,
+                    c_bhp,
+                    0.0,
+                    c_bmana,
+                    c_arm,
+                    c_mr,
+                    c_leth,
+                    c_crit,
+                )
+            )
 
     # Exact damaging cast counts matching muramana.py & eclipse_stack_gate.py
-    breakdown0 = base_res.get("breakdown") or {}
     damaging_slots = [
         s
         for s in cast_order

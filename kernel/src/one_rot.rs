@@ -187,7 +187,7 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
     let mut mpen_rem = 1.0 - c.base_mpen_pct;
 
     let mut flags: u32 = 0;
-    let mut ap_mult = 0.0;
+    let mut ap_mult_bonus = 0.0;
     let mut bmana_to_ap = 0.0;
     let mut bhp_to_ap = 0.0;
     let mut mmana_to_ad = 0.0;
@@ -197,7 +197,6 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
     let mut item_bhp_mult = 0.0;
     let mut ap_per_mr_unit = 0.0;
     let mut mr_unit_thresh = 100.0;
-    let mut blackfire_ap_amp = 0.0;
     let mut whole_total_amp = 0.0;
 
     let (mut act_base, mut act_per100) = (0.0, 0.0);
@@ -219,7 +218,7 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
     let mut mura_ratio = 0.0;
     let mut ecl_hp_ratio = 0.0;
     let (mut bast_base, mut bast_leth) = (0.0, 0.0);
-    let mut unend_bhp = 0.0;
+    let (mut unend_bhp, mut unend_interval) = (0.0, 4.0);
     let mut abyssal_amp = 0.0;
 
     for &id in idxs {
@@ -249,7 +248,8 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
             mpen_rem *= 1.0 - it.mpen_pct;
         }
 
-        ap_mult += it.ap_mult;
+        if it.ap_mult > 0.0 { ap_mult_bonus += it.ap_mult; }
+        if it.blackfire_ap_amp > 0.0 { ap_mult_bonus += it.blackfire_ap_amp; }
         bmana_to_ap += it.bmana_to_ap;
         bhp_to_ap += it.bhp_to_ap;
         mmana_to_ad += it.mmana_to_ad;
@@ -260,9 +260,6 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
         if it.ap_per_mr_unit > 0.0 {
             ap_per_mr_unit = it.ap_per_mr_unit;
             mr_unit_thresh = it.mr_unit_thresh;
-        }
-        if it.blackfire_ap_amp > 0.0 {
-            blackfire_ap_amp += it.blackfire_ap_amp;
         }
         whole_total_amp += it.whole_total_amp;
 
@@ -287,7 +284,7 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
         if (f & PF_MURAMANA) != 0 { mura_ratio = it.p1; }
         if (f & PF_ECLIPSE) != 0 { ecl_hp_ratio = it.p1; }
         if (f & PF_BASTION) != 0 { bast_base = it.p1; bast_leth = it.p2; }
-        if (f & PF_UNENDING) != 0 { unend_bhp = it.p1; }
+        if (f & PF_UNENDING) != 0 { unend_bhp = it.p1; unend_interval = it.p2; }
         if (f & PF_ABYSSAL) != 0 { abyssal_amp += it.p1; }
     }
 
@@ -312,8 +309,8 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
     let max_mana = round_even(total_mana_raw);
     let r_mana_bonus = round_even(pool_bonus_mana);
 
-    if ap_mult > 0.0 || blackfire_ap_amp > 0.0 {
-        ap *= 1.0 + ap_mult + blackfire_ap_amp;
+    if ap_mult_bonus > 0.0 {
+        ap *= 1.0 + ap_mult_bonus;
     }
     ap = round_even(ap);
     let total_ad = round_even(c.base_ad + ad_bonus);
@@ -462,7 +459,7 @@ pub fn eval_one_rot(ctx: &OneRotCtx, idxs: &[i32]) -> Option<f64> {
     if (flags & PF_UNENDING) != 0 {
         let d = (unend_bhp * r_hp_bonus) * post_mag_m;
         let ord = evs.len() as f64;
-        push(&mut evs, 0.0, ord, d, DMG_MAGIC, 2);
+        push(&mut evs, unend_interval, ord, d, DMG_MAGIC, 2);
         total_dmg += d;
     }
 

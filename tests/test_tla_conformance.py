@@ -151,3 +151,77 @@ def test_immutable_data_bundle_deterministically_sorted() -> None:
     assert list(bundle.items) == sorted(bundle.items)
     assert list(bundle.runes) == sorted(bundle.runes)
     assert len(bundle.champions) == 173
+
+
+def test_time_indexed_ardent_censer_respects_window_and_preserves_kit_ramp() -> None:
+    """Pillar 4: Ardent Censer AS is time-indexed on [start, end) and stacks with Jinx Pow-Pow Q ramp."""
+    from src.calculator.champion_loadout import ChampionLoadout
+    from src.calculator.data_fetcher import get_champion, get_item_by_name
+    from src.calculator.defensive_effects import resolve_starting_defenses
+    from src.calculator.fight_params import FightParams
+    from src.calculator.participant_timeline import build_participant_timeline
+
+    lulu = get_champion("Lulu")
+    fp = FightParams.from_request(
+        {
+            "fight_duration_seconds": 10.0,
+            "role": "support",
+            "ally_effects_enabled": True,
+            "include_auto_attacks": True,
+            "auto_attack_uptime": 1.0,
+            "fight_mode": "timed",
+        },
+        deterministic=True,
+    )
+    ally = ChampionLoadout.from_request(
+        {
+            "champion": "Jinx",
+            "level": 11,
+            "items": ["Kraken Slayer", "Runaan's Hurricane"],
+            "boots": "Berserker's Greaves",
+            "role": "bottom",
+            "include_auto_attacks": True,
+            "auto_attack_uptime": 1.0,
+        },
+        field="allies[0]",
+    ).resolve()
+    enemy = ChampionLoadout.from_request(
+        {
+            "champion": "Ornn",
+            "level": 14,
+            "items": ["Sunfire Aegis", "Kaenic Rookern", "Thornmail", "Heartsteel"],
+            "boots": "Plated Steelcaps",
+            "role": "top",
+            "include_auto_attacks": True,
+            "auto_attack_uptime": 1.0,
+        },
+        field="enemies[0]",
+    ).resolve()
+
+    def run_for(item_name: str) -> list[float]:
+        items = [get_item_by_name(item_name), get_item_by_name("Ionian Boots of Lucidity")]
+        stats = fp.pre_combat_stats(lulu, 9, items)
+        defs = resolve_starting_defenses(lulu["name"], 9, stats, items, item_options=fp.item_options)
+        combat = build_participant_timeline(
+            lulu, 9, items, fp, main_stats=stats, main_defenses=defs, enemies=[enemy], allies=[ally], published=True
+        )
+        return [float(e["time"]) for e in combat["events"] if e["attacker"] == "ally:Jinx" and e.get("source") == "auto_attacks"]
+
+    ardent_aa = run_for("Ardent Censer")
+    moon_aa = run_for("Moonstone Renewer")
+    assert math.isclose(ardent_aa[0], moon_aa[0], abs_tol=1e-6), "Pre-buff opening auto must not be accelerated before shield lands"
+    assert len(ardent_aa) > len(moon_aa), "Time-indexed Ardent Censer must accelerate Jinx without wiping out Pow-Pow Q ramp"
+
+
+def test_import_order_independence_for_attack_windows_and_fight_params() -> None:
+    """Pillar 5: Importing fight_params before stats/interpreters must never trigger a circular import."""
+    import subprocess
+    import sys
+
+    proc = subprocess.run(
+        [sys.executable, "-c", "import src.calculator.fight_params, src.calculator.attack_windows, src.calculator.data_bundle"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert proc.returncode == 0, proc.stderr

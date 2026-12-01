@@ -2,7 +2,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 
 from .attack_cadence import impact_times
-from .stats import ATTACK_SPEED_CAP, calculate_attack_speed
+from .stat_formulas import ATTACK_SPEED_CAP, calculate_attack_speed
 
 
 @dataclass(frozen=True, slots=True)
